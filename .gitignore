@@ -14,3 +14,18 @@ frontend/public/audio/
 frontend/public/data/
 .tools/
 node-v*-win-x64.zip
+
+# Local runtime / research / environment artifacts (not part of the baseline)
+/.venv-*/
+/data/
+/demix/
+/experiments/
+/output/
+/reference/
+/research/
+/spec/
+/third_party/
+/v1_poc_input/
+frontend/design-export/
+frontend/public/
+/human_harmony_reviewed*.json
