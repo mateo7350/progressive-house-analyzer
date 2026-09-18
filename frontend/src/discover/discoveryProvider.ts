@@ -44,6 +44,10 @@ export interface DiscoveryResult {
    * iframe) - never a raw audio file URL. Undefined if this provider has
    * no embeddable preview for this result. */
   previewEmbedUrl?: string
+  /** Discover Recommendation Memory: stable server proxy path for in-app
+   * audio preview - present only when a real public Bandcamp stream exists
+   * (never a signed URL). Purchase-only releases leave it undefined. */
+  streamPath?: string
   /** Which discovery source(s) surfaced this result, e.g.
    * ["artist:Simon Vuarambon", "electronic:new"] - a result found by
    * multiple sources keeps all of them after deduplication. */

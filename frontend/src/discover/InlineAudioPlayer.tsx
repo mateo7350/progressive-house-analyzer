@@ -1,0 +1,156 @@
+// Minimal in-app preview player for Discover cards with a real public
+// Bandcamp stream. `src` is the server's stable proxy path (never a signed
+// Bandcamp URL) - the proxy re-resolves the signed stream at request time
+// and supports Range, so seeking works and an expired signed URL is
+// recovered server-side. No autoplay, and no network request at all until
+// the user presses play. Unmounting (page navigation, pagination, a new
+// search) always pauses and releases the audio - no zombie playback.
+import { useEffect, useRef, useState } from 'react'
+import { Play, Pause } from 'lucide-react'
+import { colors } from '../app/theme'
+import { claimPlayback, releasePlayback } from './audioPlaybackRegistry'
+
+function fmt(sec: number): string {
+  if (!isFinite(sec) || sec < 0) sec = 0
+  return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
+}
+
+export default function InlineAudioPlayer({
+  src,
+  registerToggle,
+  onPlayingChange,
+}: {
+  src: string
+  /** Lets the card's large artwork Play button drive this same player. */
+  registerToggle?: (toggle: (() => void) | null) => void
+  onPlayingChange?: (playing: boolean) => void
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const stopRef = useRef<() => void>(() => {})
+  const [playing, setPlaying] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [current, setCurrent] = useState(0)
+  const [duration, setDuration] = useState(0)
+
+  function ensureAudio(): HTMLAudioElement {
+    if (audioRef.current) return audioRef.current
+    const audio = new Audio()
+    audio.preload = 'none'
+    audio.addEventListener('play', () => {
+      setPlaying(true)
+      onPlayingChange?.(true)
+    })
+    audio.addEventListener('pause', () => {
+      setPlaying(false)
+      onPlayingChange?.(false)
+    })
+    audio.addEventListener('ended', () => {
+      setPlaying(false)
+      onPlayingChange?.(false)
+      releasePlayback(stopRef.current)
+    })
+    audio.addEventListener('waiting', () => setLoading(true))
+    audio.addEventListener('playing', () => {
+      setLoading(false)
+      setFailed(false)
+    })
+    audio.addEventListener('loadedmetadata', () => setDuration(audio.duration))
+    audio.addEventListener('timeupdate', () => setCurrent(audio.currentTime))
+    audio.addEventListener('error', () => {
+      setLoading(false)
+      setPlaying(false)
+      setFailed(true)
+    })
+    audio.src = src
+    audioRef.current = audio
+    stopRef.current = () => audio.pause()
+    return audio
+  }
+
+  async function togglePlay() {
+    const audio = ensureAudio()
+    if (!audio.paused) {
+      audio.pause()
+      return
+    }
+    setFailed(false)
+    setLoading(true)
+    claimPlayback(stopRef.current)
+    try {
+      await audio.play()
+    } catch {
+      setLoading(false)
+      setFailed(true)
+      releasePlayback(stopRef.current)
+    }
+  }
+
+  function retry() {
+    const audio = audioRef.current
+    if (audio) {
+      audio.removeAttribute('src')
+      audio.load()
+      audioRef.current = null
+    }
+    setFailed(false)
+    setCurrent(0)
+    setDuration(0)
+    void togglePlay()
+  }
+
+  const togglePlayRef = useRef(togglePlay)
+  togglePlayRef.current = togglePlay
+  useEffect(() => {
+    registerToggle?.(() => void togglePlayRef.current())
+    return () => {
+      registerToggle?.(null)
+      const audio = audioRef.current
+      if (audio) {
+        audio.pause()
+        audio.removeAttribute('src')
+        audio.load()
+        audioRef.current = null
+      }
+      releasePlayback(stopRef.current)
+    }
+  }, [])
+
+  if (failed) {
+    return (
+      <div style={{ fontSize: 10.5, color: colors.textFaint, display: 'flex', gap: 8, alignItems: 'center' }}>
+        Preview unavailable right now.
+        <button onClick={retry} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 3, fontSize: 10.5, padding: '2px 8px', cursor: 'pointer' }}>
+          Retry
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <button
+        onClick={togglePlay}
+        aria-label={playing ? 'Pause preview' : 'Play preview'}
+        style={{ background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 4, width: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}
+      >
+        {playing ? <Pause size={13} /> : <Play size={13} />}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={1000}
+        value={duration > 0 ? Math.round((current / duration) * 1000) : 0}
+        disabled={duration <= 0}
+        onChange={(e) => {
+          const audio = audioRef.current
+          if (audio && duration > 0) audio.currentTime = (Number(e.target.value) / 1000) * duration
+        }}
+        style={{ flex: 1, minWidth: 0 }}
+      />
+      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', flex: 'none' }}>
+        {loading ? '…' : `${fmt(current)} / ${fmt(duration)}`}
+      </span>
+    </div>
+  )
+}

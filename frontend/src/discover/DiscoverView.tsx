@@ -18,8 +18,8 @@
 // No checkout/claim/purchase is ever automated: "Open in Bandcamp" just
 // opens the real release URL in a new tab (provider.acquire()) - the user
 // completes name-your-price/email/claim entirely by hand.
-import { useEffect, useState } from 'react'
-import { Play, Square, ExternalLink, Download, RefreshCw, Check, Upload, Search as SearchIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Play, Pause, Square, ExternalLink, Download, RefreshCw, Check, Upload, Search as SearchIcon } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import { BandcampDiscoveryProvider } from './bandcampDiscoveryProvider'
@@ -27,6 +27,7 @@ import { BandcampSubsonicCollectionProvider, type CollectionStatus, type OwnedMa
 import type { DiscoveryResult, InspectError, PricingStatus, SearchDiagnostics } from './discoveryProvider'
 import type { RekordboxColor } from '../app/types/track'
 import { paginate, PAGE_SIZE } from './pagination'
+import InlineAudioPlayer from './InlineAudioPlayer'
 
 // Discover Recommendation Memory V1 (docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md)
 // - the shape /api/discover/recommendations returns. Deliberately thinner
@@ -42,6 +43,7 @@ interface RecommendationApiResult {
   tags: string[]
   pricing: DiscoveryResult['pricing']
   discoveredBy: string[]
+  streamPath?: string
 }
 function toDiscoveryResult(r: RecommendationApiResult): DiscoveryResult {
   return {
@@ -53,6 +55,7 @@ function toDiscoveryResult(r: RecommendationApiResult): DiscoveryResult {
     tags: r.tags,
     pricing: r.pricing,
     discoveredBy: r.discoveredBy,
+    streamPath: r.streamPath,
     relevanceStatus: 'MATCH', // already passed relevanceEngine server-side; badge is not shown in normal UI
     relevanceReasons: [],
   }
@@ -168,6 +171,7 @@ export default function DiscoverView() {
   // this distinction technically - it's one Discover surface either way.
   const [resultMode, setResultMode] = useState<'search' | 'recommended'>('recommended')
   const [recommendationsLoading, setRecommendationsLoading] = useState(false)
+  const [recommendationsPartial, setRecommendationsPartial] = useState(false)
 
   // Classification lives here, outside of `results` - it survives a new
   // search or opening Bandcamp in another tab, for as long as this page
@@ -175,6 +179,10 @@ export default function DiscoverView() {
   const [classify, setClassify] = useState<Record<string, ClassifyState>>({})
   const [openedIds, setOpenedIds] = useState<Set<string>>(new Set())
   const [playingId, setPlayingId] = useState<string | null>(null)
+  // In-app stream previews (recommendation cards): the big artwork Play
+  // button drives the same InlineAudioPlayer as the small control below it.
+  const streamToggles = useRef<Record<string, () => void>>({})
+  const [streamPlayingId, setStreamPlayingId] = useState<string | null>(null)
 
   // ACQUIRED state (§4/§5): separate from discovery/relevance/pricing on
   // purpose - BandcampCollectionProvider is a different responsibility
@@ -243,6 +251,7 @@ export default function DiscoverView() {
       const body = await res.json()
       if (!res.ok) throw new Error(body.error || `recommendations failed (${res.status})`)
       setAllResults((body.recommendations as RecommendationApiResult[]).map(toDiscoveryResult))
+      setRecommendationsPartial((body.diagnostics?.upstreamFailures ?? 0) > 0)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       setAllResults([])
@@ -399,9 +408,9 @@ export default function DiscoverView() {
         ) : (
           <div style={{ display: 'flex', gap: 12 }}>
             <button
-              onClick={() => togglePreview(r)}
-              disabled={!r.previewEmbedUrl}
-              title={r.previewEmbedUrl ? 'Prelisten (official Bandcamp embed)' : 'No preview available'}
+              onClick={() => (r.streamPath ? streamToggles.current[r.id]?.() : togglePreview(r))}
+              disabled={!r.previewEmbedUrl && !r.streamPath}
+              title={r.streamPath ? 'Play / pause preview' : r.previewEmbedUrl ? 'Prelisten (official Bandcamp embed)' : 'No preview available'}
               style={{
                 width: 64,
                 height: 64,
@@ -412,7 +421,7 @@ export default function DiscoverView() {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: r.previewEmbedUrl ? 'pointer' : 'not-allowed',
+                cursor: r.previewEmbedUrl || r.streamPath ? 'pointer' : 'not-allowed',
                 backgroundImage: r.artworkUrl ? `url(${r.artworkUrl})` : undefined,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
@@ -420,7 +429,7 @@ export default function DiscoverView() {
               }}
             >
               <span style={{ background: 'rgba(0,0,0,0.55)', borderRadius: '50%', width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Play size={14} color="#fff" />
+                {streamPlayingId === r.id ? <Pause size={14} color="#fff" /> : <Play size={14} color="#fff" />}
               </span>
             </button>
             <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
@@ -438,6 +447,20 @@ export default function DiscoverView() {
           <button onClick={() => togglePreview(r)} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
             <Square size={12} /> Stop preview
           </button>
+        )}
+
+        {r.streamPath ? (
+          <InlineAudioPlayer
+            key={r.id}
+            src={r.streamPath}
+            registerToggle={(fn) => {
+              if (fn) streamToggles.current[r.id] = fn
+              else delete streamToggles.current[r.id]
+            }}
+            onPlayingChange={(p) => setStreamPlayingId((prev) => (p ? r.id : prev === r.id ? null : prev))}
+          />
+        ) : (
+          !r.previewEmbedUrl && <div style={{ fontSize: 10.5, color: colors.textFaint }}>No public preview available</div>
         )}
 
         {r.tags.length > 0 && (
@@ -698,6 +721,11 @@ export default function DiscoverView() {
       )}
 
       {loading && <div style={{ color: colors.textDim, fontSize: 13 }}>Searching Bandcamp...</div>}
+      {recommendationsPartial && resultMode === 'recommended' && !recommendationsLoading && (
+        <div style={{ fontSize: 11.5, color: colors.warn, marginBottom: 8 }}>
+          Bandcamp did not answer some requests (likely rate limiting), so this list may be partial - try Refresh recommendations in a minute.
+        </div>
+      )}
       {recommendationsLoading && <div style={{ color: colors.textDim, fontSize: 13 }}>Finding recommendations from your taste...</div>}
       {error && <div style={{ color: colors.danger, fontSize: 13 }}>{error}</div>}
 

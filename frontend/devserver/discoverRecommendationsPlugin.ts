@@ -34,6 +34,8 @@ import {
   buildTasteTagWeights,
   scoreCandidate,
 } from './discoverTasteMemory'
+import { pickPublicStream, buildStreamPath, isAllowedBandcampReleaseUrl, isAllowedStreamHost } from './discoverStream'
+import { Readable } from 'node:stream'
 import { computeRelevance, DEFAULT_TRUSTED_SEEDS } from '../src/discover/relevanceEngine'
 import { resolvePricing } from '../src/discover/bandcampDiscoveryProvider'
 
@@ -95,6 +97,11 @@ function accountFromUrl(url: string): string {
   }
 }
 
+// Counts upstream Bandcamp requests that did not return 200 during the
+// current build (429 rate limiting, 5xx, ...) - surfaced in diagnostics so a
+// silently-shrunk list is distinguishable from a genuinely small one.
+let upstreamFailures = 0
+
 async function fetchTralbumTagsArtist(url: string): Promise<{ tags: string[]; artist: string | null; tralbum: unknown } | null> {
   const cached = getCached(url)
   let body: string
@@ -102,7 +109,10 @@ async function fetchTralbumTagsArtist(url: string): Promise<{ tags: string[]; ar
     body = cached.body
   } else {
     const res = await fetchWithOneRetry(url, { headers: { 'User-Agent': USER_AGENT } })
-    if (res.status !== 200) return null
+    if (res.status !== 200) {
+      upstreamFailures += 1
+      return null
+    }
     const html = await res.text()
     const tralbum = extractDataAttr(html, 'tralbum')
     const tags = extractTags(html)
@@ -120,7 +130,10 @@ async function fetchDiscography(accountSlug: string): Promise<string[]> {
     return JSON.parse(cached.body).releaseUrls
   }
   const res = await fetchWithOneRetry(musicUrl, { headers: { 'User-Agent': USER_AGENT } })
-  if (res.status !== 200) return []
+  if (res.status !== 200) {
+    upstreamFailures += 1
+    return []
+  }
   const html = await res.text()
   const releaseUrls = extractDiscographyUrls(html, `https://${accountSlug}.bandcamp.com`)
   setCached(musicUrl, { status: 200, body: JSON.stringify({ releaseUrls }) })
@@ -141,7 +154,10 @@ async function fetchBroadPage(genre: string, sort: 'new' | 'top', page: number):
     body = cached.body
   } else {
     const res = await fetchWithOneRetry(target, { headers: { 'User-Agent': USER_AGENT } })
-    if (res.status !== 200) return []
+    if (res.status !== 200) {
+      upstreamFailures += 1
+      return []
+    }
     body = await res.text()
     setCached(cacheKey, { status: 200, body })
   }
@@ -177,6 +193,10 @@ export interface RecommendationResult {
   tags: string[]
   pricing: ReturnType<typeof resolvePricing>
   discoveredBy: string[]
+  /** Stable proxy path for in-app preview - present only when the release
+   * has a real public stream (purchase-only releases omit it). Never a
+   * signed Bandcamp URL. */
+  streamPath?: string
 }
 
 /** buildRecommendationsForCurrentTaste() - the single entry point, called
@@ -184,6 +204,7 @@ export interface RecommendationResult {
  * every React render). Steps mirror docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md
  * §12 exactly. */
 export async function buildRecommendationsForCurrentTaste(): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number> }> {
+  upstreamFailures = 0
   // 1-3: load Registry taste entries, enrich/cache
   const doc = readRegistry(TRACK_REGISTRY_PATH)
   const realEntries = listBandcampImportTasteEntries(doc).slice(-MAX_TASTE_TRACKS)
@@ -253,6 +274,7 @@ export async function buildRecommendationsForCurrentTaste(): Promise<{ recommend
         tags: fetched.tags,
         discoveredBy: [...c.discoveredByPaths],
         pricing: resolvePricing(fetched.tralbum as Parameters<typeof resolvePricing>[0]),
+        streamPath: pickPublicStream(fetched.tralbum) ? buildStreamPath(c.url) : undefined,
       }
     })
   ).filter((c): c is NonNullable<typeof c> => c !== null)
@@ -281,6 +303,7 @@ export async function buildRecommendationsForCurrentTaste(): Promise<{ recommend
     tags: c.tags,
     pricing: c.pricing,
     discoveredBy: c.discoveredBy,
+    streamPath: c.streamPath,
   }))
 
   return {
@@ -292,7 +315,60 @@ export async function buildRecommendationsForCurrentTaste(): Promise<{ recommend
       enrichedCount: enriched.length,
       relevancePassedCount: passedRelevance.length,
       finalRecommendationCount: recommendations.length,
+      upstreamFailures,
     },
+  }
+}
+
+/** Resolves the current signed public stream URL for a release page at
+ * request time. `forceFresh` bypasses the shared 10-minute cache so an
+ * expired/rejected signed URL is re-derived from a fresh page fetch. Never
+ * persisted anywhere. */
+async function resolveStreamUrl(releaseUrl: string, forceFresh: boolean): Promise<string | null> {
+  if (forceFresh) {
+    const res = await fetchWithOneRetry(releaseUrl, { headers: { 'User-Agent': USER_AGENT } })
+    if (res.status !== 200) return null
+    const html = await res.text()
+    const tralbum = extractDataAttr(html, 'tralbum')
+    setCached(releaseUrl, { status: 200, body: JSON.stringify({ tralbum, tags: extractTags(html) }) })
+    return pickPublicStream(tralbum)?.url ?? null
+  }
+  const fetched = await fetchTralbumTagsArtist(releaseUrl)
+  return fetched ? (pickPublicStream(fetched.tralbum)?.url ?? null) : null
+}
+
+async function handleStreamAudio(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, releaseUrl: string | null) {
+  const fail = (status: number, error: string) => {
+    res.statusCode = status
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ error }))
+  }
+  if (!releaseUrl || !isAllowedBandcampReleaseUrl(releaseUrl)) return fail(400, 'invalid_release_url')
+  try {
+    let streamUrl = await resolveStreamUrl(releaseUrl, false)
+    if (!streamUrl) return fail(404, 'no_public_stream') // purchase-only / unresolvable: no fake audio
+    const range = req.headers.range
+    const open = (u: string) => fetch(u, { headers: { 'User-Agent': USER_AGENT, ...(range ? { Range: range } : {}) } })
+    let upstream = await open(streamUrl)
+    if (upstream.status === 403 || upstream.status === 410 || upstream.status === 404) {
+      // Signed URL expired/rejected: re-resolve once from a fresh page fetch.
+      streamUrl = await resolveStreamUrl(releaseUrl, true)
+      if (!streamUrl || !isAllowedStreamHost(streamUrl)) return fail(404, 'no_public_stream')
+      upstream = await open(streamUrl)
+    }
+    if (!upstream.ok || !upstream.body) return fail(502, 'stream_unavailable')
+    res.statusCode = upstream.status
+    for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
+      const v = upstream.headers.get(h)
+      if (v) res.setHeader(h, v)
+    }
+    const stream = Readable.fromWeb(upstream.body as never)
+    res.on('close', () => stream.destroy())
+    stream.on('error', () => res.destroy())
+    stream.pipe(res)
+  } catch {
+    if (!res.headersSent) fail(502, 'stream_fetch_failed')
+    else res.destroy()
   }
 }
 
@@ -303,6 +379,9 @@ export function discoverRecommendationsPlugin(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url) return next()
         const reqUrl = new URL(req.url, 'http://localhost')
+        if (reqUrl.pathname === '/api/discover/stream-audio' && req.method === 'GET') {
+          return handleStreamAudio(req, res, reqUrl.searchParams.get('url'))
+        }
         if (reqUrl.pathname !== '/api/discover/recommendations' || req.method !== 'GET') return next()
         try {
           const result = await buildRecommendationsForCurrentTaste()

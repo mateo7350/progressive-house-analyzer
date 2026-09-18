@@ -19,6 +19,28 @@ Library · Discover · Prepare · Mix Trainer Games 1–4 · Settings
   3-band view is a CDJ-3000-style mirrored envelope per band with the
   cumulative colour composition.
 
+## Final update: Discover embedded playback (2026-09-18)
+
+The true final pre-design baseline additionally includes the final Discover
+playback fixes, manually validated by the user in the real app at
+`http://localhost:5173/app.html` before this update:
+
+- Embedded playback in Discover "Recommended for you", started from the large
+  card Play button.
+- Public Bandcamp stream resolved on demand; signed stream URLs are never
+  persisted.
+- Range support / seek.
+- Single active player (`audioPlaybackRegistry`).
+- Playback cleanup when leaving Discover.
+- Graceful handling of tracks with no public preview.
+- Partial-results warning when Bandcamp upstream requests are rate-limited.
+- Unchanged: recommendation ranking, Taste Memory, Track Registry.
+
+Checks for this update: `tsc -b` clean; devserver tests pass (incl. 9 in
+`discoverStream`); `tests-manual/audioPlaybackRegistry` 4/4. Python untouched,
+suite not rerun. Baseline commits: `e424eee` (initial baseline) then the
+"Finalize Discover embedded playback before design" commit on the same branch.
+
 ## Verification at checkpoint time
 
 - `tsc -b` (frontend): clean.
