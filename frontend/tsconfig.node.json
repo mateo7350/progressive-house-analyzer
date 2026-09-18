@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "skipLibCheck": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.node.tsbuildinfo"
+  },
+  "include": [
+    "vite.config.ts",
+    "devserver/**/*.ts",
+    "src/discover/relevanceEngine.ts",
+    "src/discover/bandcampDiscoveryProvider.ts",
+    "src/discover/discoveryProvider.ts",
+    "src/discover/styleSearch.ts"
+  ]
+}

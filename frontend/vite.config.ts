@@ -1,0 +1,23 @@
+import { defineConfig, loadEnv } from 'vite'
+import react from '@vitejs/plugin-react'
+import { bandcampProxyPlugin } from './devserver/bandcampProxyPlugin'
+import { analysisProxyPlugin } from './devserver/analysisProxyPlugin'
+import { trackRegistryProxyPlugin } from './devserver/trackRegistryProxyPlugin'
+import { discoverRecommendationsPlugin } from './devserver/discoverRecommendationsPlugin'
+
+export default defineConfig(({ mode }) => {
+  // Server-side only - loaded from frontend/.env.local (gitignored, see
+  // .env.local.example), never exposed to the client bundle. Empty strings
+  // if unset; the proxy itself reports "not configured" rather than
+  // silently failing (see bandcampProxyPlugin.ts's subsonic/status route).
+  const env = loadEnv(mode, process.cwd(), '')
+  const subsonicConfig = {
+    username: env.BANDCAMP_SUBSONIC_USERNAME || '',
+    password: env.BANDCAMP_SUBSONIC_PASSWORD || '',
+  }
+
+  return {
+    plugins: [react(), bandcampProxyPlugin(subsonicConfig), analysisProxyPlugin(), trackRegistryProxyPlugin(), discoverRecommendationsPlugin()],
+    server: { port: 5173 },
+  }
+})

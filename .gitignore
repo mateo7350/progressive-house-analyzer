@@ -1,4 +1,16 @@
 __pycache__/
 .venv/
+.venv-beatnet/
+.venv-beatthis/
+.venv-madmom-infer/
 *.pyc
 .env
+frontend/.env*
+frontend/.local/
+audio/
+frontend/node_modules/
+frontend/dist/
+frontend/public/audio/
+frontend/public/data/
+.tools/
+node-v*-win-x64.zip

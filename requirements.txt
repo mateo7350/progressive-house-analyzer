@@ -1,0 +1,4 @@
+librosa
+numpy
+matplotlib
+pyloudnorm==0.2.0

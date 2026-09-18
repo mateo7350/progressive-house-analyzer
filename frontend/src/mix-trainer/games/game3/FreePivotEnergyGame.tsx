@@ -1,0 +1,509 @@
+// GAME 3: FREE PIVOT / ENERGY CONTINUITY - main UI.
+//
+// Track A and Track B are shown side by side using the SAME CDJScreen
+// component as Game 1/Game 2 - no new waveform renderer, no new marker
+// style beyond what Game 2 already added (solid/glow) to the shared Marker
+// type. The only functional wiring is CDJScreen's existing
+// `onOverviewPointer` prop, reused exactly as Game 2 already established it.
+//
+// FLOW (confirmed):
+//   Phase 1 'pivot-a'      - click/drag on Track A's overview, snap to the
+//                            nearest real HALF-QUADRATURE position (16
+//                            beats / 4 bars - either a quadrature start or
+//                            its midpoint), not a plain beat.
+//   Phase 2 'pivot-b'      - same, on Track B's overview.
+//   Phase 3 'select-launch'- click/drag on Track A's overview again, this
+//                            time snapping to the nearest real BEAT - this
+//                            phase is a direct reuse of Game 2's launch
+//                            mechanic (same snapToNearestBeat/classifyClick,
+//                            same two-step select-then-ENVIAR pattern). The
+//                            answer timer only runs during this phase -
+//                            there is no "correct" pivot to race against in
+//                            phases 1/2, so timing them would be arbitrary.
+//   Phase 4 'reveal'       - shows TIMING (reusing Game 2's engine
+//                            verbatim) and ENERGY CONTINUITY (new, see
+//                            freePivotEnergyEngine.ts) side by side.
+//
+// No score/high-score system exists for this game - the spec for GAME 3
+// never defines a pass/fail or point value for a freely-chosen pivot pair,
+// unlike Game 2's PSSI-anchored questions. This is a deliberate choice, not
+// an oversight: inventing scoring semantics that weren't specified would
+// violate the same "don't invent thresholds/rules" principle the spec
+// applies to ENERGY CONTINUITY's categories.
+import { useEffect, useRef, useState } from 'react'
+import { loadRealTrackWaveform, type RealTrackWaveform } from '../../../data/realWaveformData'
+import { TRAINER_TRACKS } from '../../shared/gameData'
+import { loadBeatGrid } from '../../shared/beatGridData'
+import { loadHalfQuadratureGrid, type HalfQuadratureGrid } from '../../../data/halfQuadratureGridData'
+import { classifyClick, DEFAULT_TIMER_SECONDS, DEFAULT_VALID_WINDOW_BEATS, isWithinValidWindow, snapToNearestBeat, TIMER_OPTIONS_SECONDS, VALID_WINDOW_OPTIONS_BEATS } from '../game2/pivotMatchEngine'
+import { computeEnergyContinuity, computeIdealLaunchFromBeatIndex, findNearestHalfQuadraturePosition, isPivotACandidate, type EnergyContinuityResult, type FreePivot } from './freePivotEnergyEngine'
+import type { BeatGrid, PivotMatchResult } from '../../shared/pivotMatchTypes'
+import type { Marker } from '../../../dj-ui/markers'
+import CDJScreen from '../../../dj-ui/CDJScreen'
+import { TRACKS, makeDeckState, type DeckState } from '../../../dj-ui/mockData'
+
+type Screen = 'menu' | 'loading' | 'pivot-a' | 'pivot-b' | 'select-launch' | 'reveal'
+
+// Same marker vocabulary Game 2 established: green dashed = a confirmed
+// structural pivot, white solid = the in-progress selection, magenta
+// solid+glow = the revealed ideal launch. No new marker styles.
+const PIVOT_COLOR = '#22ff66'
+const SELECTION_COLOR = '#ffffff'
+const IDEAL_COLOR = '#ff36e0'
+
+interface TrackData {
+  trackId: string
+  real: RealTrackWaveform
+  halfGrid: HalfQuadratureGrid
+  beatGrid: BeatGrid
+  bpm: number
+}
+
+function buildDeck(real: RealTrackWaveform, trackId: string, atTimeSeconds: number): DeckState {
+  const trackIndex = Math.max(0, TRACKS.findIndex((t) => t.id === trackId))
+  const base = makeDeckState(trackIndex, 'threeBand', 0)
+  return {
+    ...base,
+    real,
+    trackName: real.meta.title,
+    artist: real.meta.artist,
+    bpm: real.meta.bpm,
+    key: real.meta.key,
+    durationSeconds: real.meta.durationSeconds,
+    currentTime: atTimeSeconds,
+  }
+}
+
+interface Props {
+  active?: boolean
+}
+
+export default function FreePivotEnergyGame({ active = true }: Props) {
+  const [screen, setScreen] = useState<Screen>('menu')
+  const [menuError, setMenuError] = useState<string | null>(null)
+
+  const [trackAId, setTrackAId] = useState(TRAINER_TRACKS[0].id)
+  const [trackBId, setTrackBId] = useState(TRAINER_TRACKS[1]?.id ?? TRAINER_TRACKS[0].id)
+  const [timerSeconds, setTimerSeconds] = useState<number>(DEFAULT_TIMER_SECONDS)
+  const [validWindowBeats, setValidWindowBeats] = useState<number>(DEFAULT_VALID_WINDOW_BEATS)
+
+  const [dataA, setDataA] = useState<TrackData | null>(null)
+  const [dataB, setDataB] = useState<TrackData | null>(null)
+
+  const [pivotA, setPivotA] = useState<FreePivot | null>(null)
+  const [pivotB, setPivotB] = useState<FreePivot | null>(null)
+  const [selectedLaunchBeatTimeSeconds, setSelectedLaunchBeatTimeSeconds] = useState<number | null>(null)
+  const [timeLeft, setTimeLeft] = useState(DEFAULT_TIMER_SECONDS)
+  const [timedOut, setTimedOut] = useState(false)
+
+  const [result, setResult] = useState<PivotMatchResult | null>(null)
+  const [energyResult, setEnergyResult] = useState<EnergyContinuityResult | null>(null)
+
+  const stateRef = useRef({ dataA, dataB, pivotA, pivotB, selectedLaunchBeatTimeSeconds, timerSeconds, validWindowBeats })
+  stateRef.current = { dataA, dataB, pivotA, pivotB, selectedLaunchBeatTimeSeconds, timerSeconds, validWindowBeats }
+
+  // Answer timer - only ticks during phase 3 ('select-launch'), and only
+  // while this game is the active one (see MixTrainerApp's pause fix).
+  useEffect(() => {
+    if (screen !== 'select-launch' || !active) return
+    const interval = setInterval(() => {
+      setTimeLeft((t) => {
+        const next = t - 0.1
+        if (next <= 0) {
+          setTimedOut(true)
+          finishRound(null)
+          return 0
+        }
+        return next
+      })
+    }, 100)
+    return () => clearInterval(interval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, active])
+
+  async function startGame() {
+    setMenuError(null)
+    if (trackAId === trackBId) {
+      setMenuError('Elegí dos tracks distintos para Track A y Track B.')
+      return
+    }
+    setScreen('loading')
+    const [realA, halfGridA, beatGridA, realB, halfGridB, beatGridB] = await Promise.all([
+      loadRealTrackWaveform(trackAId),
+      loadHalfQuadratureGrid(trackAId),
+      loadBeatGrid(trackAId),
+      loadRealTrackWaveform(trackBId),
+      loadHalfQuadratureGrid(trackBId),
+      loadBeatGrid(trackBId),
+    ])
+    if (!realA || !halfGridA || !beatGridA || !realB || !halfGridB || !beatGridB) {
+      setMenuError('No se pudieron cargar los datos reales completos de ambos tracks.')
+      setScreen('menu')
+      return
+    }
+    setDataA({ trackId: trackAId, real: realA, halfGrid: halfGridA, beatGrid: beatGridA, bpm: realA.meta.bpm })
+    setDataB({ trackId: trackBId, real: realB, halfGrid: halfGridB, beatGrid: beatGridB, bpm: realB.meta.bpm })
+    resetRoundState()
+    setScreen('pivot-a')
+  }
+
+  function resetRoundState() {
+    setPivotA(null)
+    setPivotB(null)
+    setSelectedLaunchBeatTimeSeconds(null)
+    setTimedOut(false)
+    setResult(null)
+    setEnergyResult(null)
+    setTimeLeft(stateRef.current.timerSeconds)
+  }
+
+  function newRound() {
+    resetRoundState()
+    setScreen('pivot-a')
+  }
+
+  // Phase 1: free Pivot A selection - snaps to the nearest real
+  // half-quadrature position (16 beats), excluding the track's very first
+  // position (isPivotACandidate) since Pivot A always needs a preceding
+  // 16-beat window for ENERGY CONTINUITY's "before" reading.
+  function handlePivotAPointer(frac: number) {
+    const s = stateRef.current
+    if (!s.dataA) return
+    const durationA = s.dataA.real.meta.durationSeconds
+    const rawTime = frac * durationA
+    const snapped = findNearestHalfQuadraturePosition(s.dataA.halfGrid, rawTime, isPivotACandidate)
+    if (snapped) setPivotA(snapped)
+  }
+
+  // Phase 2: free Pivot B selection - snaps to the nearest real
+  // half-quadrature position on Track B (no restriction - any position,
+  // including the first, is a valid Pivot B).
+  function handlePivotBPointer(frac: number) {
+    const s = stateRef.current
+    if (!s.dataB) return
+    const durationB = s.dataB.real.meta.durationSeconds
+    const rawTime = frac * durationB
+    const snapped = findNearestHalfQuadraturePosition(s.dataB.halfGrid, rawTime)
+    if (snapped) setPivotB(snapped)
+  }
+
+  // Phase 3: launch point selection - identical mechanic to Game 2 (snap to
+  // the nearest real BEAT, not a quadrature start). Never evaluated here.
+  function handleLaunchPointer(frac: number) {
+    const s = stateRef.current
+    if (!s.dataA) return
+    const durationA = s.dataA.real.meta.durationSeconds
+    const rawTime = frac * durationA
+    const snapped = snapToNearestBeat(s.dataA.beatGrid, rawTime)
+    setSelectedLaunchBeatTimeSeconds(snapped)
+  }
+
+  function confirmPivotA() {
+    if (stateRef.current.pivotA) setScreen('pivot-b')
+  }
+
+  function confirmPivotB() {
+    if (stateRef.current.pivotB) setScreen('select-launch')
+  }
+
+  // Phase 4: ENVIAR - the only place TIMING is evaluated. `launchTime` is
+  // null on a timeout (no selection made in time).
+  function finishRound(launchTimeOverride: number | null | undefined) {
+    const s = stateRef.current
+    if (!s.dataA || !s.dataB || !s.pivotA || !s.pivotB) return
+    const launchTime = launchTimeOverride !== undefined ? launchTimeOverride : s.selectedLaunchBeatTimeSeconds
+    const idealLaunch = computeIdealLaunchFromBeatIndex(s.pivotA, s.pivotB, s.dataA.halfGrid)
+    if (launchTime != null && idealLaunch) {
+      const r = classifyClick(launchTime, idealLaunch.timeSeconds, s.dataA.beatGrid, s.dataA.bpm)
+      setResult(r)
+    } else {
+      setResult(null)
+    }
+    const energy = computeEnergyContinuity(s.pivotA, s.pivotB)
+    setEnergyResult(energy)
+    setScreen('reveal')
+  }
+
+  function submitAnswer() {
+    if (stateRef.current.selectedLaunchBeatTimeSeconds == null) return
+    finishRound(undefined)
+  }
+
+  const idealLaunch = dataA && pivotA && pivotB ? computeIdealLaunchFromBeatIndex(pivotA, pivotB, dataA.halfGrid) : null
+
+  const deckA = dataA ? buildDeck(dataA.real, dataA.trackId, pivotA?.timeSeconds ?? 0) : null
+  const deckB = dataB ? buildDeck(dataB.real, dataB.trackId, pivotB?.timeSeconds ?? 0) : null
+
+  const markersA: Marker[] = []
+  const markersB: Marker[] = []
+  if (pivotA) markersA.push({ timeSeconds: pivotA.timeSeconds, label: '', color: PIVOT_COLOR })
+  if (pivotB) markersB.push({ timeSeconds: pivotB.timeSeconds, label: '', color: PIVOT_COLOR })
+  if (screen === 'select-launch' && selectedLaunchBeatTimeSeconds != null) {
+    markersA.push({ timeSeconds: selectedLaunchBeatTimeSeconds, label: '', color: SELECTION_COLOR, style: 'solid' })
+  }
+  if (screen === 'reveal') {
+    if (selectedLaunchBeatTimeSeconds != null) markersA.push({ timeSeconds: selectedLaunchBeatTimeSeconds, label: '', color: SELECTION_COLOR, style: 'solid' })
+    if (idealLaunch) markersA.push({ timeSeconds: idealLaunch.timeSeconds, label: '', color: IDEAL_COLOR, style: 'solid', glow: 10 })
+  }
+
+  const lastResultValid = result ? isWithinValidWindow(result.errorBeats, validWindowBeats) : null
+
+  const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: '±1 BEAT', oneBar: '±1 BAR', wrong: 'WRONG' }
+  const BUCKET_COLOR: Record<string, string> = { exact: '#4ee08a', oneBeat: '#8bd450', oneBar: '#ffd166', wrong: '#ff5c5c' }
+  const DIRECTION_COLOR: Record<string, string> = { RISE: '#8bd450', DROP: '#ff8c1a', NEUTRAL: '#8b8f97', UNAVAILABLE: '#6d7177' }
+
+  const phaseLabel: Record<Screen, string> = {
+    menu: '',
+    loading: '',
+    'pivot-a': 'FASE 1 — Elegí Pivot A sobre Track A (snap a media cuadratura, 16 beats)',
+    'pivot-b': 'FASE 2 — Elegí Pivot B sobre Track B (snap a media cuadratura, 16 beats)',
+    'select-launch': 'FASE 3 — Elegí dónde lanzar Track B sobre Track A (snap a beat real)',
+    reveal: 'RESULTADO',
+  }
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#0d0e11', fontFamily: 'Helvetica,Arial,sans-serif', color: '#e8e8ea', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
+      <div style={{ maxWidth: 1500, margin: '0 auto' }}>
+        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>FREE PIVOT / ENERGY CONTINUITY</div>
+        <div style={{ fontSize: 12, color: '#8b8f97', marginBottom: 20 }}>Mix Trainer — Game 3. Autosync ON. Elegí tus propios pivots y evaluá timing + continuidad de energía.</div>
+
+        {screen === 'menu' && (
+          <div style={{ background: '#171c26', border: '1px solid #2a3242', borderRadius: 6, padding: 24, maxWidth: 640 }}>
+            <div style={{ marginBottom: 18 }}>
+              <div style={{ fontSize: 11, color: '#8b8f97', letterSpacing: 1, marginBottom: 6 }}>TRACK A</div>
+              <select
+                value={trackAId}
+                onChange={(e) => setTrackAId(e.target.value)}
+                style={{ background: '#24262b', border: '1px solid #3a3d44', color: '#d9dadd', fontSize: 13, padding: '8px 10px', borderRadius: 3, width: '100%' }}
+              >
+                {TRAINER_TRACKS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ marginBottom: 18 }}>
+              <div style={{ fontSize: 11, color: '#8b8f97', letterSpacing: 1, marginBottom: 6 }}>TRACK B</div>
+              <select
+                value={trackBId}
+                onChange={(e) => setTrackBId(e.target.value)}
+                style={{ background: '#24262b', border: '1px solid #3a3d44', color: '#d9dadd', fontSize: 13, padding: '8px 10px', borderRadius: 3, width: '100%' }}
+              >
+                {TRAINER_TRACKS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ marginBottom: 18 }}>
+              <div style={{ fontSize: 11, color: '#8b8f97', letterSpacing: 1, marginBottom: 6 }}>TIEMPO PARA EL LAUNCH (FASE 3)</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {TIMER_OPTIONS_SECONDS.map((secs) => (
+                  <button
+                    key={secs}
+                    onClick={() => setTimerSeconds(secs)}
+                    style={{
+                      flex: '1 1 80px',
+                      padding: '10px 8px',
+                      borderRadius: 4,
+                      border: '1px solid ' + (timerSeconds === secs ? '#3b7fd9' : '#3a3d44'),
+                      background: timerSeconds === secs ? '#3b7fd9' : '#24262b',
+                      color: timerSeconds === secs ? '#fff' : '#c7c9cd',
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {secs}s
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 18 }}>
+              <div style={{ fontSize: 11, color: '#8b8f97', letterSpacing: 1, marginBottom: 6 }}>TOLERANCIA (VENTANA VÁLIDA)</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {VALID_WINDOW_OPTIONS_BEATS.map((beats) => (
+                  <button
+                    key={beats}
+                    onClick={() => setValidWindowBeats(beats)}
+                    style={{
+                      flex: '1 1 80px',
+                      padding: '10px 8px',
+                      borderRadius: 4,
+                      border: '1px solid ' + (validWindowBeats === beats ? '#3b7fd9' : '#3a3d44'),
+                      background: validWindowBeats === beats ? '#3b7fd9' : '#24262b',
+                      color: validWindowBeats === beats ? '#fff' : '#c7c9cd',
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ±{beats} beat
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {menuError && <div style={{ color: '#ff6666', fontSize: 12, marginBottom: 12 }}>{menuError}</div>}
+            <button
+              onClick={startGame}
+              style={{ background: '#3b7fd9', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 4, cursor: 'pointer', letterSpacing: 0.5 }}
+            >
+              START
+            </button>
+          </div>
+        )}
+
+        {screen === 'loading' && <div style={{ color: '#8b8f97' }}>Cargando datos reales de ambos tracks...</div>}
+
+        {screen !== 'menu' && screen !== 'loading' && deckA && deckB && (
+          <div style={{ background: '#171c26', border: '1px solid #2a3242', borderRadius: 6, padding: 18 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div style={{ fontSize: 13, color: '#c7c9cd', fontWeight: 700 }}>{phaseLabel[screen]}</div>
+              {screen === 'select-launch' && (
+                <div style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? '#ff5c5c' : '#ff8c1a' }}>
+                  {timeLeft.toFixed(1)}s
+                </div>
+              )}
+            </div>
+            {screen === 'select-launch' && (
+              <div style={{ height: 4, background: '#24262b', borderRadius: 2, marginBottom: 16, overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${Math.max(0, (timeLeft / timerSeconds) * 100)}%`, background: timeLeft <= 3 ? '#ff5c5c' : '#3b7fd9', transition: 'width 0.1s linear' }} />
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
+              <div style={{ flex: '1 1 640px' }}>
+                <CDJScreen
+                  deck={deckA}
+                  mode="threeBand"
+                  isMaster
+                  markers={markersA}
+                  minimal
+                  onOverviewPointer={screen === 'pivot-a' ? handlePivotAPointer : screen === 'select-launch' ? handleLaunchPointer : undefined}
+                />
+              </div>
+              <div style={{ flex: '1 1 640px' }}>
+                <CDJScreen deck={deckB} mode="threeBand" isMaster={false} markers={markersB} minimal onOverviewPointer={screen === 'pivot-b' ? handlePivotBPointer : undefined} />
+              </div>
+            </div>
+
+            {screen === 'pivot-a' && (
+              <div style={{ textAlign: 'center' }}>
+                <button
+                  onClick={confirmPivotA}
+                  disabled={!pivotA}
+                  style={{ background: pivotA ? '#3b7fd9' : '#24262b', border: 'none', color: pivotA ? '#fff' : '#6d7177', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 4, cursor: pivotA ? 'pointer' : 'not-allowed' }}
+                >
+                  CONFIRMAR PIVOT A
+                </button>
+              </div>
+            )}
+
+            {screen === 'pivot-b' && (
+              <div style={{ textAlign: 'center' }}>
+                <button
+                  onClick={confirmPivotB}
+                  disabled={!pivotB}
+                  style={{ background: pivotB ? '#3b7fd9' : '#24262b', border: 'none', color: pivotB ? '#fff' : '#6d7177', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 4, cursor: pivotB ? 'pointer' : 'not-allowed' }}
+                >
+                  CONFIRMAR PIVOT B
+                </button>
+              </div>
+            )}
+
+            {screen === 'select-launch' && (
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: 13, color: '#8b8f97', marginBottom: 12 }}>Click o arrastrá sobre el overview de Track A para elegir el beat de lanzamiento, luego confirmá.</div>
+                <button
+                  onClick={submitAnswer}
+                  disabled={selectedLaunchBeatTimeSeconds == null}
+                  style={{
+                    background: selectedLaunchBeatTimeSeconds == null ? '#24262b' : '#3b7fd9',
+                    border: 'none',
+                    color: selectedLaunchBeatTimeSeconds == null ? '#6d7177' : '#fff',
+                    fontWeight: 700,
+                    fontSize: 13,
+                    padding: '10px 24px',
+                    borderRadius: 4,
+                    cursor: selectedLaunchBeatTimeSeconds == null ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  ENVIAR
+                </button>
+              </div>
+            )}
+
+            {screen === 'reveal' && (
+              <div>
+                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 18 }}>
+                  <div style={{ flex: '1 1 320px', background: '#12151b', border: '1px solid #2a3242', borderRadius: 6, padding: 16 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: '#8b8f97', marginBottom: 10 }}>TIMING</div>
+                    {timedOut || !result ? (
+                      <div style={{ color: '#ff5c5c', fontSize: 13 }}>TIMEOUT — no se envió un launch a tiempo.</div>
+                    ) : (
+                      <>
+                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 4 }}>
+                          Ideal launch: <strong>{idealLaunch ? idealLaunch.timeSeconds.toFixed(2) : '—'}s</strong>
+                        </div>
+                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 4 }}>
+                          Tu launch: <strong>{result.snappedBeatTimeSeconds.toFixed(2)}s</strong>
+                        </div>
+                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 8 }}>
+                          Error: <strong>{result.errorBeats >= 0 ? '+' : ''}{result.errorBeats.toFixed(2)} beats</strong>
+                        </div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: BUCKET_COLOR[result.bucket] }}>{BUCKET_LABEL[result.bucket]}</div>
+                        <div style={{ fontSize: 12, marginTop: 4, color: lastResultValid ? '#4ee08a' : '#ff5c5c' }}>
+                          {lastResultValid ? `VÁLIDO (±${validWindowBeats} beat)` : `FUERA DE TOLERANCIA (±${validWindowBeats} beat)`}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div style={{ flex: '1 1 320px', background: '#12151b', border: '1px solid #2a3242', borderRadius: 6, padding: 16 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: '#8b8f97', marginBottom: 10 }}>ENERGY CONTINUITY</div>
+                    {!energyResult || energyResult.direction === 'UNAVAILABLE' ? (
+                      <div style={{ color: '#6d7177', fontSize: 13 }}>ENERGY DATA UNAVAILABLE</div>
+                    ) : (
+                      <>
+                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 4 }}>
+                          A before: <strong>{energyResult.beforeDbfs!.toFixed(2)} dBFS</strong>
+                        </div>
+                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 8 }}>
+                          B after: <strong>{energyResult.afterDbfs!.toFixed(2)} dBFS</strong>
+                        </div>
+                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 4 }}>DELTA:</div>
+                        <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>
+                          {energyResult.deltaDb! >= 0 ? '+' : ''}
+                          {energyResult.deltaDb!.toFixed(2)} dB
+                        </div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: DIRECTION_COLOR[energyResult.direction] }}>{energyResult.direction}</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ textAlign: 'center', display: 'flex', gap: 10, justifyContent: 'center' }}>
+                  <button onClick={newRound} style={{ background: '#3b7fd9', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 4, cursor: 'pointer' }}>
+                    NUEVA RONDA
+                  </button>
+                  <button
+                    onClick={() => setScreen('menu')}
+                    style={{ background: '#24262b', border: '1px solid #3a3d44', color: '#e8e8ea', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 4, cursor: 'pointer' }}
+                  >
+                    CAMBIAR TRACKS
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

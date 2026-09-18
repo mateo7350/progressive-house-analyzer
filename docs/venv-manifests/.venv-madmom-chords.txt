@@ -1,0 +1,18 @@
+# Venv Manifest: .venv-madmom-chords
+
+- Path: .venv-madmom-chords/
+- Size: 0.19 GB
+- Python version: 3.13.5
+- Package count (pip freeze): 3
+- Requirements/lockfile: none dedicated (close relative of requirements-madmom-infer.txt but pinned to a git ref, not the same pypi release)
+- References found in repo: scripts/run_madmom_chord_probe.py, scripts/summarize_madmom_chord_probe.py
+- Last modified (dir mtime, approx): 2026-09-05
+- Known purpose: madmom-infer (git ref) chord probe -- harmonic numeric research, CLOSED per CLAUDE.md.
+- Classification: D. RESEARCH CLOSED
+
+## pip freeze
+```
+madmom-infer @ git+https://github.com/openmirlab/madmom-infer.git@a3419d4043abeb8cdb73c1f678f93cc1c1016a52
+numpy==2.5.2
+scipy==1.18.1
+```

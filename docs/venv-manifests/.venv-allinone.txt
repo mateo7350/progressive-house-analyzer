@@ -1,0 +1,15 @@
+# Venv Manifest: .venv-allinone
+
+- Path: .venv-allinone/
+- Size: 0.014 GB (14M)
+- Python version: 3.12.10
+- Package count (pip freeze): 0 (only pip itself)
+- Requirements/lockfile: none
+- References found in repo: no code references found
+- Last modified (dir mtime, approx): 2026-09-03
+- Known purpose: Empty/incomplete environment -- only pip installed, nothing else. Appears to be an abandoned first attempt superseded by .venv-allinone-infer (built 6 days later with 66 packages).
+- Classification: F. UNKNOWN (empty; likely an abandoned predecessor of .venv-allinone-infer)
+
+## pip freeze
+```
+```

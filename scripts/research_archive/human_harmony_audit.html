@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preflight humano · Armonía</title>
+<style>
+:root{color-scheme:dark}body{margin:0;background:#11161b;color:#edf2f4;font:16px/1.5 system-ui}main{max-width:920px;margin:auto;padding:24px}h1{font-size:30px;margin-bottom:8px}h2{margin:0 0 10px;font-size:21px}.intro{color:#c4d0d6}.card{background:#1b242c;border:1px solid #3a4852;border-radius:12px;margin:20px 0;padding:22px}button{font:inherit;cursor:pointer;border:1px solid #738491;border-radius:7px;background:#26353f;color:#fff;padding:10px 14px}button.active{background:#206754;border-color:#a5e5d2}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffd17d;outline-offset:3px}.modes,.labels,.transport{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.labels button{font-size:14px}input[type=range]{width:100%;margin:14px 0}textarea{box-sizing:border-box;width:100%;font:inherit;background:#10181e;color:white;border:1px solid #738491;border-radius:6px;padding:10px}.sticky{position:sticky;top:0;background:#11161bf5;padding:12px 0;z-index:2;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.tracks{font-size:14px;color:#c2ced6}.status{min-height:24px;color:#ffcf81}.clock{font-variant-numeric:tabular-nums}.note{font-size:14px;color:#b5c9c4}details{font-size:14px;color:#b9c8cf}summary{cursor:pointer}
+</style></head><body><main>
+<h1>¿Suenan armónicamente bien juntas?</h1>
+<p class="intro">Escuchá A+B y juzgá únicamente la armonía. Podés alternar A, B y A+B en el mismo instante del fragmento.</p>
+<p class="intro">«Armónicamente bien» significa que no percibís un choque tonal que invalide la escucha. La mezcla puede sonar cargada o molesta por las melodías y aun así pasar esta etapa.</p>
+<p class="note">Cada candidato espera tu decisión. Si hay artefactos, desajuste de beats o un problema de nivel, elegí «Problema técnico».</p>
+<div class="sticky"><b id="progress">0/10 revisados</b><button id="export">Exportar CSV</button><button id="export-json">Exportar JSON</button><span id="storage-status" role="status"></span></div>
+<div id="cards"></div>
+<p class="note">Solo los pases humanos de armonía podrán avanzar a una auditoría posterior. Esta pantalla no evalúa competencia melódica.</p>
+</main><script>
+'use strict';
+const DATA=__DATA__;
+const LABELS={HUMAN_HARMONY_PASS:'ARMÓNICAMENTE BIEN',HUMAN_HARMONY_FAIL:'FUERA DE TONO / CHOCA ARMÓNICAMENTE',HUMAN_HARMONY_AMBIGUOUS:'NO ESTOY SEGURO',TECHNICAL_INVALID:'PROBLEMA TÉCNICO'};
+const STORAGE='human-harmony-preflight-v1-'+DATA.dataset_id;
+let state={};try{state=JSON.parse(localStorage.getItem(STORAGE)||'{}')||{}}catch(e){}
+let context=null,activeTransport=null;
+const transports=[];
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmt(t){return Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')}
+function save(){try{localStorage.setItem(STORAGE,JSON.stringify(state));document.querySelector('#storage-status').textContent='Guardado en este navegador'}catch(e){document.querySelector('#storage-status').textContent='No se pudo guardar localmente: exportá tus respuestas'}document.querySelector('#progress').textContent=DATA.pairs.filter(p=>LABELS[state[p.pair_id]?.human_label]).length+'/'+DATA.pairs.length+' revisados'}
+function makeTransport(card,p){
+ let buffers=null,sources=[],gains=[],playing=false,loading=false,offset=0,started=0,mode=2,token=0;
+ const play=card.querySelector('[data-play]'),seek=card.querySelector('[data-seek]'),loop=card.querySelector('[data-loop]'),clock=card.querySelector('.clock'),status=card.querySelector('.status');
+ const duration=p.duration;
+ function position(){if(!playing)return offset;const elapsed=Math.max(0,context.currentTime-started)+offset;return loop.checked?elapsed%duration:Math.min(elapsed,duration)}
+ function stopSources(){sources.forEach(s=>{try{s.stop()}catch(e){}s.disconnect()});gains.forEach(g=>g.disconnect());sources=[];gains=[]}
+ function pause(){offset=position();playing=false;loading=false;token++;stopSources();play.textContent='▶ Reproducir';render()}
+ function begin(){
+  if(offset>=duration)offset=0;
+  started=context.currentTime+0.025;
+  sources=buffers.map((buffer,i)=>{const source=context.createBufferSource(),gain=context.createGain();source.buffer=buffer;source.loop=loop.checked;source.loopEnd=duration;gain.gain.value=i===mode?1:0;source.connect(gain).connect(context.destination);gains.push(gain);source.start(started,offset);return source});
+  playing=true;play.textContent='❚❚ Pausar';
+ }
+ async function start(){
+  if(loading)return;
+  if(activeTransport&&activeTransport!==api)activeTransport.pause();activeTransport=api;
+  if(!context)context=new AudioContext();
+  loading=true;const request=++token;play.textContent='Cargando…';status.textContent='';
+  try{
+   await context.resume();
+   if(!buffers)buffers=await Promise.all(p.files.map(async path=>{const response=await fetch(path);if(!response.ok)throw Error('HTTP '+response.status);return context.decodeAudioData(await response.arrayBuffer())}));
+   if(request!==token)return;
+   if(buffers.some(b=>Math.abs(b.duration-duration)>1/b.sampleRate+0.00001))throw Error('Duraciones inconsistentes');
+   loading=false;begin();
+  }catch(e){if(request===token){pause();status.textContent='No se pudo reproducir: '+e.message+'. Usá la URL local del audit.'}}
+ }
+ function setMode(value){mode=Number(value);gains.forEach((g,i)=>g.gain.setValueAtTime(i===mode?1:0,context.currentTime));card.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('active',Number(b.dataset.mode)===mode);b.setAttribute('aria-pressed',String(Number(b.dataset.mode)===mode))})}
+ function setTime(t){const resume=playing;pause();offset=Math.max(0,Math.min(Number(t)||0,duration));if(resume){begin()}render()}
+ function render(){seek.value=position();clock.textContent=fmt(position())+' / '+fmt(duration)}
+ play.onclick=()=>playing||loading?pause():start();seek.max=duration;seek.oninput=()=>setTime(seek.value);
+ card.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+ loop.onchange=()=>{const t=position(),resume=playing;pause();offset=t;if(resume)begin()};
+ const api={play:start,pause,setMode,seek:setTime,get currentTime(){return position()},get playing(){return playing},get mode(){return mode},get sourceStarts(){return sources.map(()=>started)},get gains(){return gains.map(g=>g.gain.value)},get duration(){return duration}};
+ setMode(2);render();setInterval(()=>{if(playing&&!loop.checked&&position()>=duration)pause();render()},60);
+ return api;
+}
+for(const p of DATA.pairs){
+ const card=document.createElement('section');card.className='card';card.dataset.id=p.pair_id;
+ card.innerHTML=`<h2>${esc(p.pair_id)}</h2><p class="tracks">A · ${esc(p.track_a)} · ${fmt(p.start_a)}–${fmt(p.end_a)}<br>B · ${esc(p.track_b)} · ${fmt(p.start_b)}–${fmt(p.end_b)}</p><div class="modes" role="group" aria-label="Modo de escucha"><button data-mode="0">A</button><button data-mode="1">B</button><button data-mode="2">A+B</button></div><div class="transport"><button data-play>▶ Reproducir</button><label><input type="checkbox" data-loop checked> Repetir</label><span class="clock"></span></div><input data-seek type="range" min="0" step="0.001" value="0" aria-label="Posición ${esc(p.pair_id)}"><div class="status" role="status"></div><div class="labels">${Object.entries(LABELS).map(([v,t])=>`<button data-label="${v}">${t}</button>`).join('')}</div><button data-clear>Quitar respuesta</button><p><label>Notas opcionales<textarea rows="2" placeholder="Lo que escuchaste…"></textarea></label></p><details><summary>Preparación del audio</summary>32 beats · ${p.bpm_a.toFixed(2)} BPM · ajuste de tempo B ${(100*(p.stretch_rate_b-1)).toFixed(2)}% · sin transposición. Beat 1 y encaje estructural pendientes de escucha.</details>`;
+ document.querySelector('#cards').append(card);
+ if(!state[p.pair_id]||!LABELS[state[p.pair_id].human_label])state[p.pair_id]={human_label:'',notes:state[p.pair_id]?.notes||''};
+ function paint(){card.querySelectorAll('[data-label]').forEach(b=>{b.classList.toggle('active',b.dataset.label===state[p.pair_id].human_label);b.setAttribute('aria-pressed',String(b.dataset.label===state[p.pair_id].human_label))})}
+ card.querySelectorAll('[data-label]').forEach(b=>b.onclick=()=>{state[p.pair_id].human_label=b.dataset.label;state[p.pair_id].updated_at=new Date().toISOString();paint();save()});
+ card.querySelector('[data-clear]').onclick=()=>{state[p.pair_id].human_label='';paint();save()};
+ card.querySelector('textarea').value=state[p.pair_id].notes;card.querySelector('textarea').oninput=e=>{state[p.pair_id].notes=e.target.value;save()};paint();
+ transports.push(makeTransport(card,p));
+}
+function exportRows(){return DATA.pairs.map(p=>({dataset_id:DATA.dataset_id,pair_id:p.pair_id,track_a:p.track_a,start_a:p.start_a,end_a:p.end_a,track_b:p.track_b,start_b:p.start_b,end_b:p.end_b,mix_sha256:p.mix_sha256,human_label:state[p.pair_id].human_label,notes:state[p.pair_id].notes,updated_at:state[p.pair_id].updated_at||''}))}
+function download(text,type,name){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+document.querySelector('#export').onclick=()=>{const rows=exportRows(),keys=Object.keys(rows[0]);const quote=s=>'"'+String(s??'').replace(/"/g,'""')+'"';download('\ufeff'+[keys.join(','),...rows.map(r=>keys.map(k=>quote(r[k])).join(','))].join('\r\n'),'text/csv;charset=utf-8','human_harmony_reviewed.csv')};
+document.querySelector('#export-json').onclick=()=>download(JSON.stringify({stage:'HUMAN_HARMONY_ONLY',dataset_id:DATA.dataset_id,rows:exportRows()},null,2),'application/json','human_harmony_reviewed.json');
+window.__HARMONY_AUDIT__={transports,exportRows,datasetId:DATA.dataset_id};save();
+</script></body></html>

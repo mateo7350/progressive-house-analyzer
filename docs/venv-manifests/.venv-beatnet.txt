@@ -1,0 +1,18 @@
+# Venv Manifest: .venv-beatnet
+
+- Path: .venv-beatnet/
+- Size: 0.21 GB
+- Python version: 3.9.13
+- Package count (pip freeze): 3 (Cython, numpy, scipy only -- BeatNet package itself not present)
+- Requirements/lockfile: none
+- References found in repo: scripts/prototype_beatnet_validation.py
+- Last modified (dir mtime, approx): 2026-09-01
+- Known purpose: Intended BeatNet validation prototype, but the BeatNet package itself was never successfully installed -- only its build dependencies (Cython/numpy/scipy) are present. Effectively an incomplete/abandoned setup.
+- Classification: F. UNKNOWN (incomplete build -- BeatNet payload missing)
+
+## pip freeze
+```
+Cython==0.29.36
+numpy==1.23.5
+scipy==1.10.1
+```

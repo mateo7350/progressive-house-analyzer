@@ -1,0 +1,320 @@
+// Discover Recommendation Memory V1 (docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md).
+// Dev-only Vite middleware exposing ONE route: GET /api/discover/recommendations.
+// Everything (Track Registry read, taste-memory cache, candidate generation,
+// relevanceEngine filtering, scoring) happens server-side - the browser only
+// ever receives the final ranked list, never taste-memory details, scores,
+// or provenance (same "sanitize at the source" discipline used throughout
+// this project's research tooling).
+//
+// Reuses, rather than duplicates, the real fetch/parse/cache machinery
+// already proven in bandcampProxyPlugin.ts (same upstream cache, same
+// retry-on-429 behavior, same HTML extraction) and the real relevanceEngine
+// rule vocabulary from the product's own Discover search path - nothing
+// here is a second, different implementation of either.
+import type { Plugin } from 'vite'
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import {
+  BANDCAMP_ORIGIN,
+  USER_AGENT,
+  TRACK_REGISTRY_PATH,
+  fetchWithOneRetry,
+  extractDataAttr,
+  extractTags,
+  extractDiscographyUrls,
+  getCached,
+  setCached,
+} from './bandcampProxyPlugin'
+import { readRegistry, listBandcampImportTasteEntries } from './trackRegistryStore'
+import {
+  type TasteTrack,
+  type CandidateForScoring,
+  computeStarterWeight,
+  buildKnownArtistNames,
+  buildTasteTagWeights,
+  scoreCandidate,
+} from './discoverTasteMemory'
+import { computeRelevance, DEFAULT_TRUSTED_SEEDS } from '../src/discover/relevanceEngine'
+import { resolvePricing } from '../src/discover/bandcampDiscoveryProvider'
+
+const ROOT = join(__dirname, '..', '..')
+const TASTE_CACHE_PATH = join(ROOT, 'data', 'discover_taste_memory_cache.json')
+
+// ---- Bounded limits (documented, not ad-hoc) ----
+const MAX_TASTE_TRACKS = 50 // most recent real Bandcamp imports considered
+const MAX_RELEASES_PER_ACCOUNT = 15
+const BROAD_DISCOVERY_PAGES = 3
+const ENRICH_BUDGET = 120
+const ENRICH_CONCURRENCY = 10
+const MAX_RECOMMENDATIONS = 60 // returned to the client; UI paginates 16/page client-side
+
+// ---- Starter profile (internal cold-start reference only - never shown
+// literally in the UI). Real tags fetched live and validated this session
+// (research/discover_recommendation_memory_v1/) - hardcoded here as the
+// known-good "anchor" tracks so cold start doesn't need a live fetch of
+// these exact releases on every request; the accounts' FULL discography is
+// still fetched live for candidate generation while starterWeight > 0. ----
+const STARTER_ACCOUNTS = ['simonvuarambon', 'guy-j', 'ezequielarias', 'antrim']
+const STARTER_TASTE_TRACKS_BASE: Array<Omit<TasteTrack, 'weight'>> = [
+  { artist: 'Simon Vuarambon', account: 'simonvuarambon', tags: ['deep house', 'electronic', 'house', 'ambient', 'deep techno', 'buenos aires'] },
+  { artist: 'Simon Vuarambon', account: 'simonvuarambon', tags: ['deep house', 'electronic', 'house', 'melodic house & techno', 'ambient', 'deep techno', 'progressive', 'buenos aires'] },
+  { artist: 'Miss Kittin', account: 'simonvuarambon', tags: ['deep house', 'electronic', 'house', 'progressive house', 'ambient', 'deep techno', 'melodic techno', 'buenos aires'] },
+  { artist: 'Simon Vuarambon', account: 'moments4', tags: ['deep house', 'germany'] },
+  { artist: 'Guy J', account: 'guy-j', tags: ['dance', 'electronic', 'antwerp'] },
+  { artist: 'Guy J', account: 'bedrockrecords', tags: ['united kingdom'] },
+  { artist: 'Ezequiel Arias', account: 'ezequielarias', tags: ['dance', 'deep house', 'electronic', 'house', 'progressive house', 'anjunadeep', 'breaks', 'melodic techno', 'progressive dance', 'argentina'] },
+  { artist: 'Antrim', account: 'antrim', tags: ['deep house', 'electronic', 'progressive house', 'córdoba'] },
+]
+
+// ---- Taste-memory enrichment cache (rebuildable, non-authoritative -
+// Track Registry + live Bandcamp remain the source of truth). ----
+interface TasteCacheEntry { tags: string[]; account: string; cachedAt: string }
+interface TasteCacheFile { schemaVersion: 'discover_taste_memory_cache_v1'; entries: Record<string, TasteCacheEntry> }
+
+function loadTasteCache(): TasteCacheFile {
+  if (!existsSync(TASTE_CACHE_PATH)) return { schemaVersion: 'discover_taste_memory_cache_v1', entries: {} }
+  try {
+    const parsed = JSON.parse(readFileSync(TASTE_CACHE_PATH, 'utf-8'))
+    if (parsed && parsed.entries) return parsed
+  } catch {
+    // corrupt/unreadable cache - rebuildable, so just start fresh rather than failing the request
+  }
+  return { schemaVersion: 'discover_taste_memory_cache_v1', entries: {} }
+}
+
+function saveTasteCache(cache: TasteCacheFile) {
+  mkdirSync(dirname(TASTE_CACHE_PATH), { recursive: true })
+  writeFileSync(TASTE_CACHE_PATH, JSON.stringify(cache, null, 2), 'utf-8')
+}
+
+function accountFromUrl(url: string): string {
+  try {
+    return new URL(url).hostname.split('.')[0]
+  } catch {
+    return 'unknown'
+  }
+}
+
+async function fetchTralbumTagsArtist(url: string): Promise<{ tags: string[]; artist: string | null; tralbum: unknown } | null> {
+  const cached = getCached(url)
+  let body: string
+  if (cached) {
+    body = cached.body
+  } else {
+    const res = await fetchWithOneRetry(url, { headers: { 'User-Agent': USER_AGENT } })
+    if (res.status !== 200) return null
+    const html = await res.text()
+    const tralbum = extractDataAttr(html, 'tralbum')
+    const tags = extractTags(html)
+    body = JSON.stringify({ tralbum, tags })
+    setCached(url, { status: 200, body })
+  }
+  const parsed = JSON.parse(body) as { tralbum: { artist?: string } | null; tags: string[] }
+  return { tags: parsed.tags, artist: parsed.tralbum?.artist ?? null, tralbum: parsed.tralbum }
+}
+
+async function fetchDiscography(accountSlug: string): Promise<string[]> {
+  const musicUrl = `https://${accountSlug}.bandcamp.com/music`
+  const cached = getCached(musicUrl)
+  if (cached) {
+    return JSON.parse(cached.body).releaseUrls
+  }
+  const res = await fetchWithOneRetry(musicUrl, { headers: { 'User-Agent': USER_AGENT } })
+  if (res.status !== 200) return []
+  const html = await res.text()
+  const releaseUrls = extractDiscographyUrls(html, `https://${accountSlug}.bandcamp.com`)
+  setCached(musicUrl, { status: 200, body: JSON.stringify({ releaseUrls }) })
+  return releaseUrls
+}
+
+async function fetchBroadPage(genre: string, sort: 'new' | 'top', page: number): Promise<Array<{ url: string; account: string }>> {
+  const target = new URL('/api/discover/3/get_web', BANDCAMP_ORIGIN)
+  target.searchParams.set('s', sort)
+  target.searchParams.set('g', genre)
+  target.searchParams.set('p', String(page))
+  target.searchParams.set('f', 'all')
+  target.searchParams.set('w', '0')
+  const cacheKey = target.toString()
+  let body: string
+  const cached = getCached(cacheKey)
+  if (cached) {
+    body = cached.body
+  } else {
+    const res = await fetchWithOneRetry(target, { headers: { 'User-Agent': USER_AGENT } })
+    if (res.status !== 200) return []
+    body = await res.text()
+    setCached(cacheKey, { status: 200, body })
+  }
+  const parsed = JSON.parse(body) as { items?: Array<{ url_hints?: { custom_domain?: string; subdomain?: string; item_type?: string; slug?: string } }> }
+  const out: Array<{ url: string; account: string }> = []
+  for (const item of parsed.items || []) {
+    const h = item.url_hints
+    const host = h?.custom_domain || (h?.subdomain ? `${h.subdomain}.bandcamp.com` : null)
+    if (!host || !h?.slug) continue
+    out.push({ url: `https://${host}/${h.item_type === 't' ? 'track' : 'album'}/${h.slug}`, account: h.subdomain || host })
+  }
+  return out
+}
+
+async function mapConcurrent<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length)
+  let i = 0
+  async function worker() {
+    while (i < items.length) {
+      const idx = i++
+      results[idx] = await fn(items[idx])
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
+}
+
+export interface RecommendationResult {
+  id: string
+  title: string
+  artist: string
+  sourceUrl: string
+  tags: string[]
+  pricing: ReturnType<typeof resolvePricing>
+  discoveredBy: string[]
+}
+
+/** buildRecommendationsForCurrentTaste() - the single entry point, called
+ * only when recommendations are explicitly loaded/refreshed (never on
+ * every React render). Steps mirror docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md
+ * §12 exactly. */
+export async function buildRecommendationsForCurrentTaste(): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number> }> {
+  // 1-3: load Registry taste entries, enrich/cache
+  const doc = readRegistry(TRACK_REGISTRY_PATH)
+  const realEntries = listBandcampImportTasteEntries(doc).slice(-MAX_TASTE_TRACKS)
+  const cache = loadTasteCache()
+  let cacheDirty = false
+
+  const realTasteTracks: TasteTrack[] = []
+  for (const entry of realEntries) {
+    let hit = cache.entries[entry.sourceUrl]
+    if (!hit) {
+      const fetched = await fetchTralbumTagsArtist(entry.sourceUrl)
+      hit = { tags: fetched?.tags ?? [], account: accountFromUrl(entry.sourceUrl), cachedAt: new Date().toISOString() }
+      cache.entries[entry.sourceUrl] = hit
+      cacheDirty = true
+    }
+    realTasteTracks.push({ artist: entry.artist || 'Unknown artist', account: hit.account, tags: hit.tags, weight: 1.0 })
+  }
+  if (cacheDirty) saveTasteCache(cache)
+
+  // 4: starter profile decay
+  const starterWeight = computeStarterWeight(realEntries.length)
+  const starterTasteTracks: TasteTrack[] = starterWeight > 0 ? STARTER_TASTE_TRACKS_BASE.map((t) => ({ ...t, weight: starterWeight })) : []
+  const tasteTracks = [...realTasteTracks, ...starterTasteTracks]
+  const knownArtistNames = buildKnownArtistNames(tasteTracks)
+  const tagWeights = buildTasteTagWeights(tasteTracks, knownArtistNames)
+
+  const tasteUrls = new Set(realEntries.map((e) => e.sourceUrl))
+
+  // 5: bounded candidate pool
+  const accountsToFetch = new Set<string>([...realTasteTracks.map((t) => t.account), ...(starterWeight > 0 ? STARTER_ACCOUNTS : [])])
+  const dedup = new Map<string, { url: string; account: string; discoveredByPaths: Set<string> }>()
+
+  for (const account of accountsToFetch) {
+    const urls = (await fetchDiscography(account)).slice(0, MAX_RELEASES_PER_ACCOUNT)
+    for (const u of urls) {
+      if (tasteUrls.has(u)) continue
+      const path = `account:${account}`
+      if (!dedup.has(u)) dedup.set(u, { url: u, account, discoveredByPaths: new Set([path]) })
+      else dedup.get(u)!.discoveredByPaths.add(path)
+    }
+  }
+  for (let page = 0; page < BROAD_DISCOVERY_PAGES; page++) {
+    for (const sort of ['new', 'top'] as const) {
+      const items = await fetchBroadPage('electronic', sort, page)
+      for (const item of items) {
+        if (tasteUrls.has(item.url)) continue
+        const path = `broad:${sort}:p${page}`
+        if (!dedup.has(item.url)) dedup.set(item.url, { url: item.url, account: item.account, discoveredByPaths: new Set([path]) })
+        else dedup.get(item.url)!.discoveredByPaths.add(path)
+      }
+    }
+  }
+
+  const rawPool = Array.from(dedup.values())
+  const toEnrich = rawPool.slice(0, ENRICH_BUDGET)
+
+  // 6: enrich candidate tags/pricing
+  const enriched = (
+    await mapConcurrent(toEnrich, ENRICH_CONCURRENCY, async (c) => {
+      const fetched = await fetchTralbumTagsArtist(c.url)
+      if (!fetched) return null
+      return {
+        url: c.url,
+        account: c.account,
+        artist: fetched.artist || 'Unknown artist',
+        title: (fetched.tralbum as { current?: { title?: string } } | null)?.current?.title || '(untitled)',
+        tags: fetched.tags,
+        discoveredBy: [...c.discoveredByPaths],
+        pricing: resolvePricing(fetched.tralbum as Parameters<typeof resolvePricing>[0]),
+      }
+    })
+  ).filter((c): c is NonNullable<typeof c> => c !== null)
+
+  // 7: relevanceEngine filter (real product rules, unchanged)
+  const passedRelevance = enriched.filter((c) => {
+    const relevance = computeRelevance({ artist: c.artist, tags: c.tags, discoveredBy: c.discoveredBy }, DEFAULT_TRUSTED_SEEDS)
+    return relevance.status !== 'NO_MATCH'
+  })
+
+  // 8-9: tag support + secondary bonuses, dedup already done above
+  const scored = passedRelevance
+    .map((c) => {
+      const candidateForScoring: CandidateForScoring = { artist: c.artist, account: c.account, tags: c.tags, discoveredBy: c.discoveredBy }
+      const score = scoreCandidate(candidateForScoring, tasteTracks, tagWeights, knownArtistNames)
+      return { ...c, score }
+    })
+    // 10: sort
+    .sort((a, b) => b.score.total - a.score.total)
+
+  const recommendations: RecommendationResult[] = scored.slice(0, MAX_RECOMMENDATIONS).map((c) => ({
+    id: c.url,
+    title: c.title,
+    artist: c.artist,
+    sourceUrl: c.url,
+    tags: c.tags,
+    pricing: c.pricing,
+    discoveredBy: c.discoveredBy,
+  }))
+
+  return {
+    recommendations,
+    diagnostics: {
+      realTasteTrackCount: realEntries.length,
+      starterWeightPercent: Math.round(starterWeight * 100),
+      rawCandidateCount: rawPool.length,
+      enrichedCount: enriched.length,
+      relevancePassedCount: passedRelevance.length,
+      finalRecommendationCount: recommendations.length,
+    },
+  }
+}
+
+export function discoverRecommendationsPlugin(): Plugin {
+  return {
+    name: 'discover-recommendations-dev-proxy',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url) return next()
+        const reqUrl = new URL(req.url, 'http://localhost')
+        if (reqUrl.pathname !== '/api/discover/recommendations' || req.method !== 'GET') return next()
+        try {
+          const result = await buildRecommendationsForCurrentTaste()
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify(result))
+        } catch (err) {
+          res.statusCode = 500
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify({ error: 'recommendations_failed', message: String(err) }))
+        }
+      })
+    },
+  }
+}

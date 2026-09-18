@@ -1,0 +1,27 @@
+# Venv Manifest: .venv-rekordbox-audit
+
+- Path: .venv-rekordbox-audit/
+- Size: 0.10 GB
+- Python version: 3.11.8
+- Package count (pip freeze): 12
+- Requirements/lockfile: none (small -- easy to pin, only venv with pyrekordbox)
+- References found in repo: The ONLY venv in the repo with pyrekordbox installed (confirmed: no other .venv-* freeze contains it). It is the de-facto runtime for essentially every Rekordbox script: all read-only auditors (export_rekordbox_playlist_paths_v1.py, audit_rekordbox_contentcue_color_v1.py, audit_rekordbox_quantize_alignment_v1.py, inspect_rekordbox_anlz.py, verify_newvalidation_anlz.py, etc.) AND every live-write script (write_materialized_memory_cues_v1.py, run_mvp_live_write_rezident_v1.py, write_rekordbox_quadrature_timing_live_v1.py, correct_rekordbox_memorycue_colors_live_v1.py, organize_written_tracks_playlists_v1.py, run_rekordbox_db6_live_validation_v1.py, run_mvp_final_rekordbox_projection_rezident_v1.py). None of these scripts hardcode its path (they are run directly under it by convention, unlike the SVAD/BeatThis/vocal-separation cross-venv worker pattern).
+- Last modified (dir mtime, approx): 2026-09-14 (most recently touched of all 22 venvs)
+- Known purpose: Rekordbox master.db/ANLZ read+write runtime (pyrekordbox 0.4.4). Small but the single most structurally important specialist venv in the repo -- every Rekordbox read AND every guarded live-write depends on it.
+- Classification: B. FROZEN REQUIRED -- high importance despite small size; do not delete or modify under any circumstance without separate Rekordbox-write approval review
+
+## pip freeze
+```
+bidict==0.24.1
+construct==2.10.70
+greenlet==3.5.5
+numpy==2.4.6
+packaging==26.3
+psutil==7.2.2
+pyrekordbox==0.4.4
+python-dateutil==2.9.0.post0
+six==1.17.0
+SQLAlchemy==2.0.52
+sqlcipher3-wheels==0.5.7
+typing_extensions==4.16.0
+```

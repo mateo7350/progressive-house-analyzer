@@ -1,0 +1,75 @@
+# Venv Manifest: .venv-vocal-separation
+
+- Path: .venv-vocal-separation/
+- Size: 4.9 GB
+- Python version: 3.12.10
+- Package count (pip freeze): 60
+- Requirements/lockfile: none
+- References found in repo: HARDCODED worker venv: scripts/run_bass_quality_stem_diagnostic_v1.py line 40 -- 'VOCAL_SEP_PYTHON = ROOT / ".venv-vocal-separation" / "Scripts" / "python.exe"' (invokes scripts/_bass_quality_stem_worker_v1.py out-of-process); also scripts/run_vocal_exp1_separation.py CLI path ('.venv-vocal-separation/Scripts/audio-separator.exe').
+- Last modified (dir mtime, approx): 2026-09-03
+- Known purpose: audio-separator + CUDA torch stem-separation runtime. Used as the out-of-process separation worker by the bass-swap low-end quality diagnostic, which is CLOSED but explicitly preserved as-is per CLAUDE.md ('LOW_END_QUALITY_RESEARCH: CLOSED... preserved under output/bass_quality_diagnostic_v1/'). Also backs the earlier, closed vocal_exp1 bake-off.
+- Classification: B. FROZEN REQUIRED -- needed to reproduce output/bass_quality_diagnostic_v1/, which CLAUDE.md says must be preserved as-is
+
+## pip freeze
+```
+absl-py==2.5.0
+audio-separator==0.47.0
+audioread==3.1.0
+beartype==0.18.5
+certifi==2026.7.22
+cffi==2.1.1
+charset-normalizer==3.5.1
+cloudpickle==3.1.2
+colorama==0.4.6
+Cython==3.3.0
+decorator==5.3.1
+diffq-fixed==0.2.4
+einops==0.8.2
+filelock==3.32.3
+flatbuffers==25.12.19
+fsspec==2026.7.0
+idna==3.19
+Jinja2==3.1.6
+joblib==1.6.0
+julius==0.2.8
+lazy-loader==0.5
+librosa==1.0.0
+llvmlite==0.49.0
+MarkupSafe==3.0.3
+ml_collections==1.1.0
+ml_dtypes==0.6.0
+mpmath==1.3.0
+msgpack==1.2.2
+narwhals==2.25.0
+networkx==3.6.1
+numba==0.67.0
+numpy==2.5.2
+onnx-weekly==1.23.0.dev20260831
+onnx2torch-py313==1.6.0
+onnxruntime-gpu==1.29.0
+packaging==26.3
+pillow==12.3.0
+platformdirs==4.11.7
+pooch==1.9.0
+protobuf==7.36.1
+pycparser==3.0
+pydub==0.25.1
+PyYAML==6.0.3
+requests==2.34.2
+resampy==0.4.3
+rotary-embedding-torch==0.6.5
+samplerate==0.1.0
+scikit-learn==1.9.0
+scipy==1.18.1
+setuptools==78.1.0
+six==1.17.0
+soundfile==0.14.0
+soxr==1.1.0
+sympy==1.14.0
+threadpoolctl==3.6.0
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+tqdm==4.70.0
+typing_extensions==4.16.0
+urllib3==2.7.0
+```

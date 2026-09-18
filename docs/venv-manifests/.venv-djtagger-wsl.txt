@@ -1,0 +1,32 @@
+# Venv Manifest: .venv-djtagger-wsl
+
+- Path: .venv-djtagger-wsl/
+- Size: 0.723 GB (723M)
+- Python version: 3.11 (WSL/uv-managed Linux venv -- ELF binaries, not runnable from Windows git-bash; version read from pyvenv.cfg)
+- Package count: 17 (counted via *.dist-info directories; pip freeze not executable on this host since the interpreter is a Linux binary)
+- Requirements/lockfile: none at repo root; djtagger itself is a vendored package (third_party/dj-tagger) with its own history
+- References found in repo: scripts/run_dj_tagger_upstream_benchmark_v1.py, finalize_dj_tagger_benchmark_v1.py, prepare_dj_tagger_temp_audio.py, create_dj_tagger_listening_test_5_levels.py, create_dj_tagger_listening_test_20_levels.py -- closed Global Rating/DJ-Tagger benchmark cluster
+- Last modified (dir mtime, approx): 2026-09-14 (most recently touched of the closed-research envs)
+- Known purpose: DJ Tagger (essentia-tensorflow) benchmark runtime, built for WSL via uv rather than as a native Windows venv. Backs the closed automatic Global Rating benchmark (DJ Tagger 46.19% exact match, QWK 0.081, per CODEX_CONTEXT.md).
+- Classification: D. RESEARCH CLOSED (Global Rating closed)
+
+## Installed packages (dist-info directory names; pip freeze unavailable cross-platform)
+```
+annotated_doc-0.0.5.dist-info
+certifi-2026.7.22.dist-info
+cffi-2.1.1.dist-info
+curl_cffi-0.16.3.dist-info
+djtagger-5.0.0.dist-info
+essentia_tensorflow-2.1b6.dev1389.dist-info
+markdown_it_py-4.2.0.dist-info
+mdurl-0.1.2.dist-info
+mutagen-1.48.1.dist-info
+numpy-2.4.6.dist-info
+pycparser-3.0.dist-info
+pygments-2.21.0.dist-info
+pyyaml-6.0.3.dist-info
+rich-15.0.0.dist-info
+shellingham-1.5.4.dist-info
+six-1.17.0.dist-info
+typer-0.27.2.dist-info
+```

@@ -1,0 +1,21 @@
+/* CDJ Mixing Trainer POC — page chrome ported from the Claude Design export's
+   <helmet><style> block. Per-deck layout is inline-styled in the React
+   components themselves (mirroring the export's own inline-style template)
+   so there is no separate layout stylesheet to drift out of sync with it. */
+
+body.cdj-poc-body {
+  margin: 0;
+  background: #0d0e11;
+}
+
+::-webkit-scrollbar { height: 8px; width: 8px; }
+::-webkit-scrollbar-thumb { background: #33363c; border-radius: 4px; }
+
+select { color-scheme: dark; }
+
+.cdj-waveform-canvas,
+.cdj-overview-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

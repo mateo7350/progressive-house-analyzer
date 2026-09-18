@@ -1,0 +1,35 @@
+# Venv Manifest: .venv-beatthis
+
+- Path: .venv-beatthis/
+- Size: 0.73 GB
+- Python version: 3.12.10
+- Package count (pip freeze): 20
+- Requirements/lockfile: requirements-beatthis.txt (root)
+- References found in repo: scripts/run_bass_quality_diagnostic_v1.py (BEATTHIS_PYTHON subprocess worker, graceful fallback to V1 if missing); ~30 timing/anchor-validation benchmark scripts (benchmark_beatthis_grid.py, extract_beatthis_anchor_blind.py, etc.); NOT imported directly by src/beat_anchor.py's in-process path since beat-this is absent from the main .venv (confirms the intentional V1 fallback)
+- Last modified (dir mtime, approx): 2026-09-02
+- Known purpose: BeatThis-based beat activation model, used out-of-process by the closed-but-preserved bass-quality diagnostic and by the timing/Anchor V2 validation research trail. Has its own root-level requirements file -- best-documented of the closed/specialist envs.
+- Classification: B. FROZEN REQUIRED (needed to reproduce output/bass_quality_diagnostic_v1/ and the Anchor V2 validation trail)
+
+## pip freeze
+```
+beat-this==1.1.0
+cffi==2.1.1
+einops==0.8.2
+filelock==3.32.3
+fsspec==2026.7.0
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+mpmath==1.3.0
+networkx==3.6.1
+numpy==2.5.2
+pycparser==3.0
+rotary-embedding-torch==0.9.1
+scipy==1.18.1
+setuptools==78.1.0
+soundfile==0.14.0
+soxr==1.1.0
+sympy==1.14.0
+torch==2.11.0+cpu
+torchaudio==2.11.0+cpu
+typing_extensions==4.16.0
+```

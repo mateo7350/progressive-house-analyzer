@@ -1,0 +1,165 @@
+// Faithful port of the CDJ hardware "black screen" box from the Claude
+// Design export (`design-export/Entrenador de mezcla CDJ-3000/CDJ Mixing
+// Trainer.dc.html`, the deck template inside the `sc-for list="decks"`
+// block). Structure, spacing, and colors are copied 1:1 from that export;
+// the only intentional change is the waveform/overview canvases, which use
+// the new continuous per-pixel renderer instead of the export's inline
+// canvas-drawing code.
+import CDJWaveform, { type WaveformMode } from './CDJWaveform'
+import CDJOverview from './CDJOverview'
+import { fmtClock, fmtElapsed, type DeckState } from './mockData'
+import type { Marker } from './markers'
+
+interface CDJScreenProps {
+  deck: DeckState
+  mode: WaveformMode
+  isMaster: boolean
+  /** Optional fixed points (e.g. Mix Trainer question A/B), drawn on both
+   * the zoomed waveform and the overview instead of/alongside the live
+   * playhead. Undefined for the normal dual-deck POC (unaffected). */
+  markers?: Marker[]
+  /** When true, hides live-playback decorations (playhead, viewport
+   * rectangle, played-region dim) on both children. Defaults to false so
+   * cdj-poc.html is unaffected. */
+  minimal?: boolean
+  /** Optional pointer handler (Mix Trainer GAME 2: Pivot Match's click+drag
+   * beat selection) - passed straight through to CDJOverview's canvas. See
+   * CDJOverview.tsx for the pointer->fraction mapping. Undefined elsewhere
+   * (unaffected). */
+  onOverviewPointer?: (fracX: number, phase: 'down' | 'move' | 'up') => void
+}
+
+const PX_PER_SECOND = 55
+const PLAYHEAD_RATIO = 0.27
+
+export default function CDJScreen({ deck, mode, isMaster, markers, minimal, onOverviewPointer }: CDJScreenProps) {
+  return (
+    <div style={{ background: '#1c1e22', border: '1px solid #2a2d33', borderRadius: 6, padding: 10 }}>
+      <div style={{ background: '#000', borderRadius: 3, padding: '8px 10px 0 10px' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingBottom: 8,
+            borderBottom: '1px solid #1c1e22',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <div
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: 3,
+                background: '#2a2d33',
+                flex: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 9,
+                color: '#888',
+              }}
+            >
+              USB
+            </div>
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                maxWidth: 340,
+              }}
+            >
+              ♪ {deck.trackName}
+            </div>
+            {deck.real && (
+              <div
+                title={`Rekordbox ANLZ: ${deck.real.provenance.anlzExtFile}`}
+                style={{ fontSize: 8, background: '#1f6e5c', color: '#d7fff2', padding: '2px 5px', borderRadius: 2, fontWeight: 700, flex: 'none' }}
+              >
+                REKORDBOX DATA
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12, color: '#c7c9cd', flex: 'none' }}>
+            <span style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace' }}>{fmtElapsed(deck.currentTime)}</span>
+            <span style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace' }}>{deck.bpm.toFixed(1)}</span>
+            <span style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace' }}>{deck.key}</span>
+          </div>
+        </div>
+
+        <div style={{ height: 85, marginTop: 6 }}>
+          <CDJWaveform
+            source={deck.waveform}
+            real={deck.real}
+            currentTimeSeconds={deck.currentTime}
+            beatTimes={deck.beatTimes}
+            phraseSegments={deck.phraseSegments}
+            mode={mode}
+            pxPerSecond={PX_PER_SECOND}
+            playheadRatio={PLAYHEAD_RATIO}
+            markers={markers}
+            minimal={minimal}
+          />
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'stretch', justifyContent: 'space-between', gap: 14, padding: '14px 0 8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 10, color: '#8b8f97', minWidth: 44 }}>
+            <div>
+              PLAYER
+              <div style={{ fontSize: 14, color: '#e8e8ea', fontWeight: 700 }}>00</div>
+            </div>
+            <div>
+              TRACK
+              <div style={{ fontSize: 14, color: '#e8e8ea', fontWeight: 700 }}>{String(deck.trackIndex).padStart(2, '0')}</div>
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: 9, color: '#8b8f97', letterSpacing: 1 }}>REMAIN</div>
+            <div style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>
+              {fmtClock(deck.durationSeconds - deck.currentTime)}
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: 9, color: '#8b8f97', letterSpacing: 1 }}>TEMPO</div>
+            <div style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace', fontSize: 16, color: '#c7c9cd', marginTop: 6 }}>±0.00%</div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            {isMaster && (
+              <div
+                style={{
+                  fontSize: 9,
+                  background: '#ff8c1a',
+                  color: '#1c0f00',
+                  display: 'inline-block',
+                  padding: '1px 5px',
+                  borderRadius: 2,
+                  fontWeight: 700,
+                  marginBottom: 2,
+                }}
+              >
+                MASTER
+              </div>
+            )}
+            <div style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace', fontSize: 34, fontWeight: 700, color: '#ff8c1a', lineHeight: 1 }}>
+              {deck.bpm.toFixed(1)}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 8 }}>
+          <div style={{ fontSize: 9, background: '#2a2d33', color: '#9a9ea5', padding: '3px 6px', borderRadius: 2, flex: 'none' }}>QUANTIZE 1/2</div>
+          <div style={{ flex: 1, height: 55 }}>
+            <CDJOverview source={deck.waveform} real={deck.real} currentTimeSeconds={deck.currentTime} mode={mode} pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} markers={markers} minimal={minimal} onOverviewPointer={onOverviewPointer} />
+          </div>
+          <div style={{ textAlign: 'right', flex: 'none' }}>
+            <div style={{ fontSize: 9, color: '#8b8f97' }}>KEY</div>
+            <div style={{ fontSize: 20, fontWeight: 700 }}>{deck.key}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
