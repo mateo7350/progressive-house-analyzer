@@ -1,0 +1,712 @@
+"""Review flags, persistent decisions, decision-aware snap and write policy (synthetic PQTZ grids, no Rekordbox)."""
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+WRITERS = ROOT / "scripts" / "rekordbox_writers"
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(WRITERS))
+
+import audio_probe  # noqa: E402
+import bar_positions as bp  # noqa: E402
+import review_api as api  # noqa: E402
+import review_decisions as rd  # noqa: E402
+import rekordbox_sync as sync  # noqa: E402
+from review_flags import compute_flags, summarize  # noqa: E402
+
+# 120 BPM, a beat every 500 ms, bar position cycles 1..4, first beat at 1000 ms.
+GRID = [{"beat_index": i, "beat_in_bar": i % 4 + 1, "tempo_x100": 12000, "time_ms": 1000 + 500 * i} for i in range(200)]
+
+
+def plan(times_ms, bits="000", content_id="1", track_id=None):
+    return {"content_id": content_id, "track_id": track_id, "path": "x.wav", "track": "T",
+            "cues": [{"start_seconds": t / 1000, "state_bits": bits, "color_label": "X"} for t in times_ms]}
+
+
+def codes(flags):
+    return sorted(f["code"] for f in flags)
+
+
+BAR_STARTS = [3000 + 12, 5000 + 12, 9000 + 12, 11000 + 12]  # beat_in_bar == 1, +12 ms late
+
+
+class FlagTests(unittest.TestCase):
+    def test_clean_track_has_no_flags_and_is_auto_eligible(self):
+        f = compute_flags(plan(BAR_STARTS), GRID)
+        self.assertEqual(f, [])
+        self.assertTrue(summarize(f)["auto_eligible"])
+
+    def test_constant_phase_is_phase_disagreement_with_shift(self):
+        f = compute_flags(plan([2500 + 15, 4500 + 15, 6500 + 15]), GRID)  # 4th pulse -> next bar (+1)
+        self.assertEqual(codes(f), ["PHASE_DISAGREEMENT", "PHRASE_NO_ANCHOR"])  # no audio given -> the phrase rule cannot help
+        self.assertEqual(f[0]["data"]["constant_shift"], 1)
+        self.assertEqual(f[0]["severity"], "review")
+        self.assertIn("pulso", f[0]["reason_es"])
+
+    def test_plus_minus_two_is_ambiguous(self):
+        f = compute_flags(plan([2000 + 20, 4000 + 20, 6000 + 20]), GRID)  # 3rd pulse
+        self.assertEqual(codes(f), ["PHASE_DISAGREEMENT", "PHRASE_NO_ANCHOR", "SHIFT_AMBIGUOUS"])
+
+    def test_mixed_phase_is_ambiguous(self):
+        self.assertIn("SHIFT_AMBIGUOUS", codes(compute_flags(plan([1500 + 10, 2500 + 10, 5000]), GRID)))
+
+    def test_empty_intro_two_beats(self):
+        f = compute_flags(plan(BAR_STARTS), GRID, first_audible_ms=1000 + 2 * 500)
+        self.assertEqual(codes(f), ["EMPTY_INTRO"])
+        self.assertIn("2 pulsos", f[0]["reason_es"])
+        self.assertEqual(compute_flags(plan(BAR_STARTS), GRID, first_audible_ms=1000 + 100), [])
+        self.assertEqual(compute_flags(plan(BAR_STARTS), GRID, first_audible_ms=None), [])
+
+    def test_large_offset(self):
+        self.assertEqual(codes(compute_flags(plan([3000 + 70, 5000 + 70, 9000 + 70]), GRID)), ["LARGE_OFFSET"])
+
+    def test_cue_count_flags(self):
+        self.assertEqual(codes(compute_flags(plan([3010]), GRID)), ["FEW_CUES"])
+        self.assertEqual(codes(compute_flags(plan([3010, 5010]), GRID)), ["FEW_CUES"])
+        f = compute_flags(plan([]), GRID)
+        self.assertEqual(codes(f), ["NO_CUES"])
+        self.assertEqual(f[0]["severity"], "blocker")
+        over = compute_flags(plan([3000 + 2000 * k + 10 for k in range(11)]), GRID)
+        self.assertEqual(codes(over), ["OVER_LIMIT"])
+
+    def test_blockers_are_not_doubts(self):
+        f = compute_flags(plan(BAR_STARTS), None, in_rekordbox=True)
+        self.assertEqual(codes(f), ["NO_GRID"])
+        self.assertEqual(f[0]["severity"], "blocker")
+        f = compute_flags(plan(BAR_STARTS), None, in_rekordbox=False)
+        self.assertEqual(codes(f), ["NOT_IN_REKORDBOX"])
+        self.assertEqual(summarize(f)["blockers"], ["NOT_IN_REKORDBOX"])
+        self.assertIn("Importá el track en Rekordbox", f[0]["reason_es"])
+
+    def test_snap_failure_is_blocker(self):
+        f = compute_flags(plan([3000, 3004]), GRID)  # two cues on one beat
+        self.assertIn("SNAP_FAILED", codes(f))
+
+    def test_audio_probe_detects_empty_intro(self):
+        sr = 1000
+        x = np.zeros(sr * 10, dtype=np.float32)
+        x[1000:] = 0.5 * np.sin(np.arange(len(x) - 1000) * 0.3)  # music starts at 1.0 s
+        self.assertAlmostEqual(audio_probe.first_audible_ms_from_samples(x, sr), 1000, delta=20)
+
+
+class DecisionStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+        self.plan = plan([2500 + 15, 4500 + 15, 6500 + 15])
+        self.fp = rd.fingerprint(self.plan, GRID)
+
+    def test_save_load_and_history(self):
+        d1 = rd.save_decision("1", self.plan, self.fp, {"status": "approved"}, self.dir)
+        self.assertEqual(rd.load_decision("1", self.dir)["status"], "approved")
+        d2 = rd.save_decision("1", self.plan, self.fp, {"status": "corrected", "phase_offset_beats": 3}, self.dir)
+        self.assertEqual(len(d2["history"]), 1)
+        self.assertEqual(d2["history"][0]["status"], "approved")
+        self.assertTrue(rd.usable(d2, self.fp))
+        self.assertIsNotNone(d1["decided_at"])
+
+    def test_stale_when_grid_or_analysis_change_but_decision_survives(self):
+        rd.save_decision("1", self.plan, self.fp, {"status": "corrected", "phase_offset_beats": 2}, self.dir)
+        new_grid = [{**g, "time_ms": g["time_ms"] + 7} for g in GRID]
+        fp_grid = rd.fingerprint(self.plan, new_grid)
+        fp_plan = rd.fingerprint(plan([2500 + 15, 4500 + 15]), GRID)
+        self.assertNotEqual(fp_grid, self.fp)
+        self.assertNotEqual(fp_plan, self.fp)
+        dec = rd.load_decision("1", self.dir)  # a re-analysis never rewrites it
+        for fp in (fp_grid, fp_plan):
+            self.assertTrue(rd.is_stale(dec, fp))
+            self.assertFalse(rd.usable(dec, fp))
+        self.assertEqual(dec["phase_offset_beats"], 2)  # kept, not deleted
+        self.assertFalse(rd.is_stale(dec, self.fp))
+
+    def test_reanalysis_with_same_result_keeps_decision_valid(self):
+        rd.save_decision("1", self.plan, self.fp, {"status": "approved"}, self.dir)
+        again = plan([2500 + 15, 4500 + 15, 6500 + 15])
+        self.assertTrue(rd.usable(rd.load_decision("1", self.dir), rd.fingerprint(again, GRID)))
+
+    def test_restore_proposal_goes_back_to_pending_keeping_history(self):
+        rd.save_decision("1", self.plan, self.fp, {"status": "corrected", "cue_overrides": {"0": {"action": "delete"}}}, self.dir)
+        doc = rd.restore_proposal("1", self.plan, self.fp, self.dir)
+        self.assertEqual((doc["status"], doc["cue_overrides"]), ("pending", {}))
+        self.assertEqual(doc["history"][-1]["status"], "corrected")
+        self.assertFalse(rd.usable(doc, self.fp))
+
+    def test_validation_rejects_bad_input(self):
+        for bad in ({"status": "nope"}, {"phase_offset_beats": 4}, {"phase_offset_beats": -1},
+                    {"cue_overrides": {"9": {"action": "delete"}}}, {"cue_overrides": {"0": {"action": "fly"}}},
+                    {"global_shift": {"bars": 1000}}, {"cue_overrides": {"0": {"action": "pin"}}},
+                    {"cue_overrides": {"0": {"action": "pin", "ms": -1}}}, {"cue_overrides": {"0": {"action": "pin", "ms": "3000"}}}):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                rd.validate_decision(bad, 3)
+
+    def test_validation_accepts_a_pin_override(self):
+        clean = rd.validate_decision({"cue_overrides": {"0": {"action": "pin", "ms": 4020.5}}}, 3)
+        self.assertEqual(clean["cue_overrides"], {"0": {"action": "pin", "ms": 4020.5}})
+
+    def test_unsafe_key_rejected(self):
+        with self.assertRaises(ValueError):
+            rd.load_decision("../evil", self.dir)
+
+    def test_new_track_decision_migrates_to_content_id(self):
+        p = plan([3000 + 12], content_id=None, track_id="abc123")
+        self.assertEqual(rd.decision_key(p), "pha_abc123")
+        rd.save_decision("pha_abc123", p, "fp", {"status": "approved"}, self.dir)
+        self.assertTrue(rd.migrate_to_content_id(p, "555", self.dir))
+        moved = rd.load_decision("555", self.dir)
+        self.assertEqual((moved["status"], moved["migrated_from"]), ("approved", "pha_abc123.json"))
+        self.assertIsNotNone(rd.load_decision("pha_abc123", self.dir))  # original kept
+        self.assertFalse(rd.migrate_to_content_id(p, "555", self.dir))  # never overwrites
+
+    def test_path_normalization(self):
+        self.assertEqual(rd.normalize_path("C:\\DJ Library\\Band\\A.WAV"), rd.normalize_path("c:/dj library/band/a.wav"))
+
+
+class DecisionSnapTests(unittest.TestCase):
+    def cues(self, d):
+        return [(c["pqtz_ms"], c["beat_in_bar"]) for c in d["cues"]]
+
+    def test_no_decision_uses_automatic_rule(self):
+        d = sync.decide_track(plan([2500 + 15, 4500 + 15]), GRID)
+        self.assertEqual(self.cues(d), [(3000, 1), (5000, 1)])
+
+    def test_phase_decision_redefines_bar_start(self):
+        # the user says the bar starts on the 4th pulse (phase 3): cues on pulse 4 stay where they are
+        d = sync.decide_track(plan([2500 + 15, 4500 + 15]), GRID, decision={"phase_offset_beats": 3})
+        self.assertEqual(d["status"], "OK")
+        self.assertEqual(self.cues(d), [(2500, 4), (4500, 4)])
+        self.assertTrue(all(c["shift_beats"] == 0 for c in d["cues"]))
+
+    def test_delete_and_move_overrides(self):
+        p = plan([3012, 5012, 9012])
+        dec = {"cue_overrides": {"0": {"action": "delete"}, "1": {"action": "move", "bars": 1}}}
+        d = sync.decide_track(p, GRID, decision=dec)
+        self.assertEqual(sorted(self.cues(d)), [(7000, 1), (9000, 1)])
+        self.assertEqual(sorted(c["source_index"] for c in d["cues"]), [1, 2])
+
+    def test_global_shift_in_bars(self):
+        d = sync.decide_track(plan([3012, 9012]), GRID, decision={"global_shift": {"bars": -1}})
+        self.assertEqual(sorted(self.cues(d)), [(1000, 1), (7000, 1)])
+
+    def test_override_collision_blocks(self):
+        d = sync.decide_track(plan([3012, 5012]), GRID, decision={"cue_overrides": {"0": {"action": "move", "bars": 1}}})
+        self.assertEqual(d["status"], "BLOCKED")
+        self.assertIn("mismo compás", d["reasons"][0])
+
+    def test_shift_outside_grid_blocks(self):
+        d = sync.decide_track(plan([3012]), GRID, decision={"global_shift": {"bars": 500}})
+        self.assertEqual(d["status"], "BLOCKED")
+
+    def test_all_cues_deleted_writes_nothing(self):
+        d = sync.decide_track(plan([3012]), GRID, decision={"cue_overrides": {"0": {"action": "delete"}}})
+        self.assertEqual(d["status"], "SKIP_NO_CUES")
+
+    def test_limit_counts_manual_cues_after_deletions(self):
+        p = plan([3000 + 2000 * k + 12 for k in range(11)])
+        self.assertEqual(sync.decide_track(p, GRID, 0, decision={"cue_overrides": {}})["status"], "BLOCKED")
+        self.assertEqual(sync.decide_track(p, GRID, 0, decision={"cue_overrides": {"0": {"action": "delete"}}})["status"], "OK")
+
+    def test_decision_still_uses_half_beat_guard(self):
+        d = sync.decide_track(plan([3250]), GRID, decision={"phase_offset_beats": 0})
+        self.assertEqual(d["status"], "BLOCKED")
+
+    def test_pin_places_a_cue_exactly_at_the_marked_beat_even_off_downbeat(self):
+        # 4000 ms is beat_index 6, beat_in_bar 3 - not a downbeat, and phase_offset_beats never touches a pin.
+        d = sync.decide_track(plan([3012]), GRID, decision={"cue_overrides": {"0": {"action": "pin", "ms": 4020}}, "phase_offset_beats": 2})
+        self.assertEqual(self.cues(d), [(4000, 3)])
+        self.assertTrue(d["cues"][0]["pinned"])
+        self.assertFalse(d["cues"][0]["moved_to_downbeat"])
+
+    def test_pin_is_immune_to_phase_offset_beats_and_global_shift(self):
+        p = plan([3012, 9012])
+        d0 = sync.decide_track(p, GRID, decision={"cue_overrides": {"0": {"action": "pin", "ms": 4020}}, "phase_offset_beats": 0})
+        d2 = sync.decide_track(p, GRID, decision={"cue_overrides": {"0": {"action": "pin", "ms": 4020}}, "phase_offset_beats": 2, "global_shift": {"bars": 1}})
+        pinned0 = next(c for c in d0["cues"] if c["source_index"] == 0)
+        pinned2 = next(c for c in d2["cues"] if c["source_index"] == 0)
+        self.assertEqual(pinned0["pqtz_ms"], 4000)
+        self.assertEqual(pinned2["pqtz_ms"], 4000)  # same exact grid beat regardless of phase/global_shift
+        phased2 = next(c for c in d2["cues"] if c["source_index"] == 1)
+        self.assertNotEqual(phased2["pqtz_ms"], next(c for c in d0["cues"] if c["source_index"] == 1)["pqtz_ms"])  # the non-pinned cue DID move
+
+    def test_pin_colliding_with_a_phased_cue_blocks_like_any_other_collision(self):
+        d = sync.decide_track(plan([3012, 9012]), GRID, decision={"cue_overrides": {"0": {"action": "pin", "ms": 9010}}, "phase_offset_beats": 0})
+        self.assertEqual(d["status"], "BLOCKED")
+        self.assertIn("mismo compás", d["reasons"][0])
+
+    def test_pin_rejects_a_position_too_far_from_any_real_grid_beat(self):
+        d = sync.decide_track(plan([3012]), GRID, decision={"cue_overrides": {"0": {"action": "pin", "ms": 4250}}})  # exactly half interval from both 4000 and 4500
+        self.assertEqual(d["status"], "BLOCKED")
+
+
+class WritePolicyTests(unittest.TestCase):
+    def info(self, times, dec=None, flags=None, fp="fp", decision_usable=True):
+        p = plan(times)
+        flags = compute_flags(p, GRID) if flags is None else flags
+        d = sync.decide_track(p, GRID, decision=dec if (dec and decision_usable) else None)
+        return flags, d
+
+    def test_blocker_never_writes(self):
+        flags = compute_flags(plan([]), GRID)
+        d = sync.decide_track(plan([]), GRID)
+        ok, why = sync.eligibility(flags, {"status": "approved", "fingerprint": "fp"}, "fp", d)
+        self.assertFalse(ok)
+        self.assertIn("cue", why)
+
+    def test_review_flag_needs_current_approval(self):
+        flags, d = self.info([2515, 4515, 6515])
+        self.assertTrue(flags)
+        self.assertFalse(sync.eligibility(flags, None, "fp", d)[0])
+        self.assertFalse(sync.eligibility(flags, {"status": "pending", "fingerprint": "fp"}, "fp", d)[0])
+        ok, _ = sync.eligibility(flags, {"status": "corrected", "fingerprint": "fp"}, "fp", d)
+        self.assertTrue(ok)
+
+    def test_stale_approval_does_not_write(self):
+        flags, d = self.info([2515, 4515, 6515])
+        ok, why = sync.eligibility(flags, {"status": "approved", "fingerprint": "OLD"}, "fp", d)
+        self.assertFalse(ok)
+        self.assertIn("vieja", why)
+
+    def test_clean_track_still_needs_user_approval(self):
+        flags, d = self.info(BAR_STARTS)
+        self.assertEqual(flags, [])
+        self.assertFalse(sync.eligibility(flags, None, "fp", d)[0])
+        self.assertTrue(sync.eligibility(flags, {"status": "approved", "fingerprint": "fp"}, "fp", d)[0])
+
+    def test_guard_failure_blocks_even_when_approved(self):
+        p = plan([3000 + 2000 * k + 12 for k in range(11)])
+        flags = compute_flags(p, GRID)
+        d = sync.decide_track(p, GRID, decision={"cue_overrides": {}})
+        self.assertFalse(sync.eligibility(flags, {"status": "approved", "fingerprint": "fp"}, "fp", d)[0])
+
+    def test_state_hash_changes_with_decision(self):
+        p = plan([2515, 4515])
+        d0 = sync.decide_track(p, GRID, decision={"phase_offset_beats": 0})
+        d3 = sync.decide_track(p, GRID, decision={"phase_offset_beats": 3})
+        h0 = sync.state_hash("fp", {"status": "approved", "phase_offset_beats": 0}, d0)
+        h3 = sync.state_hash("fp", {"status": "approved", "phase_offset_beats": 3}, d3)
+        self.assertNotEqual(h0, h3)
+        self.assertEqual(h0, sync.state_hash("fp", {"status": "approved", "phase_offset_beats": 0}, d0))
+
+
+class FakeResult:
+    def __init__(self, value):
+        self.value = value
+
+    def scalar(self):
+        return self.value
+
+    def fetchone(self):
+        return self.value
+
+
+class FakeSession:
+    checkpoint = (0, 0, 0)
+
+    def close(self):
+        pass
+
+    def flush(self):
+        pass
+
+    def execute(self, stmt):
+        return FakeResult(FakeSession.checkpoint if "wal_checkpoint" in str(stmt) else "ok")
+
+
+class FakeDb:
+    instances = []
+
+    def __init__(self, **kw):
+        self.session = FakeSession()
+        self.committed = self.rolled_back = self.closed = False
+        self.wrote = []
+        FakeDb.instances.append(self)
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
+
+    def close(self):
+        self.closed = True
+
+
+class BatchAllOrNothingTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.db_path = Path(self.tmp.name) / "master.db"
+        self.db_path.write_bytes(b"fake-db")
+        FakeDb.instances = []
+        self._orig = (sync._db_modules, sync.inspect_track, sync._write_track)
+        sync._db_modules = lambda: (FakeDb, object(), lambda: 0)
+        self.written = []
+        sync._write_track = lambda db, tables, d: self.written.append(d["key"]) or {"content_id": d["key"], "expected": [], "unchanged": False}
+        self.addCleanup(lambda: setattr(sync, "_db_modules", self._orig[0]))
+        self.addCleanup(lambda: setattr(sync, "inspect_track", self._orig[1]))
+        self.addCleanup(lambda: setattr(sync, "_write_track", self._orig[2]))
+
+    def infos(self, table):
+        sync.inspect_track = lambda session, tables, plan, **kw: table[plan["track"]]
+
+    @staticmethod
+    def info(key, eligible, reason="", h="h"):
+        return {"key": key, "eligible": eligible, "eligibility_reason": reason, "status": "OK" if eligible else "BLOCKED",
+                "state_hash": h, "cues": [], "reasons": []}
+
+    def test_one_blocked_track_writes_nothing(self):
+        self.infos({"a": self.info("a", True), "b": self.info("b", False, "Falta tu aprobación.")})
+        plans = [{"track": "a"}, {"track": "b"}]
+        with self.assertRaises(sync.BatchBlocked) as cm:
+            sync.run_write(plans, Path(self.tmp.name) / "out", self.db_path)
+        self.assertEqual([b["key"] for b in cm.exception.blocked], ["b"])
+        self.assertEqual(self.written, [])  # no track was touched, not even the good one
+        db = FakeDb.instances[-1]
+        self.assertFalse(db.committed)
+        self.assertTrue(db.rolled_back)
+
+    def test_stale_preview_hash_blocks_everything(self):
+        self.infos({"a": self.info("a", True, h="new")})
+        with self.assertRaises(sync.BatchBlocked) as cm:
+            sync.run_write([{"track": "a"}], Path(self.tmp.name) / "out", self.db_path, expected_hashes={"a": "old"})
+        self.assertEqual(cm.exception.blocked[0]["status"], "PREVIEW_STALE")
+        self.assertEqual(self.written, [])
+
+    def test_blocked_batch_makes_no_backup_and_no_output_dir(self):
+        self.infos({"a": self.info("a", False, "x")})
+        out = Path(self.tmp.name) / "out"
+        with self.assertRaises(sync.BatchBlocked):
+            sync.run_write([{"track": "a"}], out, self.db_path)
+        self.assertEqual(list(Path(self.tmp.name).glob("master.db.pha_sync*.bak")), [])
+        self.assertFalse(out.exists())
+
+    def test_backup_is_made_and_hash_verified_before_the_first_write(self):
+        self.infos({"a": self.info("a", True)})
+        seen = {}
+
+        def fake_write(db, tables, d):
+            seen["backups"] = [p.read_bytes() for p in Path(self.tmp.name).glob("master.db.pha_sync*.bak")]
+            raise RuntimeError("stop here")
+
+        sync._write_track = fake_write
+        with self.assertRaisesRegex(RuntimeError, "stop here"):
+            sync.run_write([{"track": "a"}], Path(self.tmp.name) / "out", self.db_path)
+        self.assertEqual(seen["backups"], [b"fake-db"])  # backup existed, identical, before the first write
+        db = FakeDb.instances[-1]
+        self.assertTrue(db.rolled_back)  # and the failure rolled everything back
+        self.assertFalse(db.committed)
+
+    def test_rekordbox_open_aborts_before_backup(self):
+        sync._db_modules = lambda: (FakeDb, object(), lambda: 4242)
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED_REKORDBOX_OPEN"):
+            sync.run_write([{"track": "a"}], Path(self.tmp.name) / "out", self.db_path)
+        self.assertEqual(list(Path(self.tmp.name).glob("*.bak")), [])
+
+
+class PersistenceConfirmationTests(unittest.TestCase):
+    """The reported 'written and verified' must mean master.db on disk really holds the change."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.db_path = Path(self.tmp.name) / "master.db"
+        self.db_path.write_bytes(b"before")
+        self.sha_before = sync.sha256(self.db_path)
+        FakeDb.instances = []
+        FakeSession.checkpoint = (0, 0, 0)
+        self._orig = (sync._db_modules, sync.inspect_track, sync._write_track, sync._readback, sync._verify_in_new_process)
+        sync._db_modules = lambda: (FakeDb, object(), lambda: 0)
+        sync.inspect_track = lambda session, tables, plan, **kw: {
+            "key": "1", "eligible": True, "eligibility_reason": "", "status": "OK", "state_hash": "h", "cues": [], "reasons": []}
+        self.unchanged = False
+        sync._write_track = lambda db, tables, d: {"content_id": "1", "expected": [], "unchanged": self.unchanged}
+        sync._readback = lambda db, tables, audit: [{"content_id": "1", "ok": True}]
+        self.child = {"ok": True, "tracks_checked": 1, "mismatches": []}
+        sync._verify_in_new_process = lambda db_path, audit: self.child
+        for i, name in enumerate(("_db_modules", "inspect_track", "_write_track", "_readback", "_verify_in_new_process")):
+            self.addCleanup(lambda n=name, o=self._orig[i]: setattr(sync, n, o))
+
+    def run_write(self):
+        return sync.run_write([{"track": "a"}], Path(self.tmp.name) / "out", self.db_path)
+
+    def test_file_unchanged_after_a_rewrite_is_not_confirmed(self):
+        # after == before with rewritten > 0: the exact symptom seen from the UI
+        with self.assertRaises(sync.PersistenceUnconfirmed) as cm:
+            self.run_write()
+        pr = cm.exception.payload["persisted"]
+        self.assertFalse(pr["ok"])
+        self.assertFalse(pr["file_changed"])
+        self.assertEqual(pr["rewritten"], 1)
+        result = json.loads((Path(self.tmp.name) / "out" / "write_result.json").read_text(encoding="utf-8"))
+        self.assertFalse(result["passed"])  # never reported as passed
+        self.assertEqual(result["db_sha256_after"], result["db_sha256_before"])
+
+    def test_file_changed_and_new_process_readback_ok_confirms(self):
+        def verifier(db_path, audit):
+            self.db_path.write_bytes(b"after: checkpointed into the main file")
+            return self.child
+
+        sync._verify_in_new_process = verifier
+        result = self.run_write()
+        self.assertTrue(result["passed"])
+        self.assertTrue(result["persisted"]["ok"])
+        self.assertTrue(result["persisted"]["file_changed"])
+        self.assertNotEqual(result["db_sha256_after"], result["db_sha256_before"])
+
+    def test_wal_left_unconsolidated_is_not_confirmed(self):
+        self.db_path.write_bytes(b"changed")
+        Path(str(self.db_path) + "-wal").write_bytes(b"x" * 4096)
+        with self.assertRaises(sync.PersistenceUnconfirmed) as cm:
+            self.run_write()
+        self.assertEqual(cm.exception.payload["persisted"]["wal_bytes"], 4096)
+
+    def test_busy_checkpoint_is_not_confirmed(self):
+        self.db_path.write_bytes(b"changed")
+        FakeSession.checkpoint = (1, 10, 3)  # busy=1: the WAL could not be consolidated
+        with self.assertRaises(sync.PersistenceUnconfirmed):
+            self.run_write()
+
+    def test_new_process_readback_mismatch_is_not_confirmed(self):
+        self.db_path.write_bytes(b"changed")
+        self.child = {"ok": False, "tracks_checked": 1, "mismatches": [{"content_id": "1", "cues_match": False}]}
+        with self.assertRaises(sync.PersistenceUnconfirmed) as cm:
+            self.run_write()
+        self.assertFalse(cm.exception.payload["persisted"]["new_process_readback_ok"])
+
+    def test_verifier_that_cannot_run_is_not_confirmed(self):
+        self.db_path.write_bytes(b"changed")
+        self.child = {"ok": False, "tracks_checked": 0, "mismatches": [], "error": "verifier could not run"}
+        with self.assertRaises(sync.PersistenceUnconfirmed):
+            self.run_write()
+
+    def test_only_unchanged_tracks_do_not_need_the_file_to_change(self):
+        self.unchanged = True
+        result = self.run_write()  # idempotent re-write: nothing to persist, file legitimately identical
+        self.assertTrue(result["persisted"]["ok"])
+        self.assertFalse(result["persisted"]["file_changed"])
+        self.assertEqual(result["tracks_rewritten"], 0)
+
+    def test_confirm_persisted_direct(self):
+        audit = [{"content_id": "1", "expected": [], "unchanged": False}]
+        self.assertFalse(sync.confirm_persisted(self.db_path, audit, self.sha_before, [0, 0, 0])["ok"])
+        self.db_path.write_bytes(b"changed")
+        self.assertTrue(sync.confirm_persisted(self.db_path, audit, self.sha_before, [0, 0, 0])["ok"])
+        self.assertFalse(sync.confirm_persisted(self.db_path, audit, self.sha_before, None)["ok"])
+
+
+class ConnectionReleaseTests(unittest.TestCase):
+    def test_no_leaked_engines_in_the_ui_api_or_the_writer(self):
+        api = (WRITERS / "review_api.py").read_text(encoding="utf-8")
+        self.assertNotIn("db.session.close()", api)  # closing only the session leaves the pooled connection (and the WAL) open
+        self.assertIn("sync._release_db(db)", api)
+        sync_src = (WRITERS / "rekordbox_sync.py").read_text(encoding="utf-8")
+        self.assertNotIn("db.session.close()", sync_src)
+        self.assertIn("engine.dispose()", sync_src)
+        self.assertIn("wal_checkpoint(TRUNCATE)", sync_src)
+        self.assertIn("--verify-persisted", sync_src)  # independent fresh-process read-back
+
+    def test_release_disposes_the_engine(self):
+        events = []
+
+        class Eng:
+            def dispose(self):
+                events.append("dispose")
+
+        class Db:
+            engine = Eng()
+
+            def close(self):
+                events.append("close")
+
+        sync._release_db(Db())
+        self.assertEqual(events, ["close", "dispose"])
+
+    def test_api_reports_unconfirmed_persistence_in_spanish(self):
+        api = (WRITERS / "review_api.py").read_text(encoding="utf-8")
+        self.assertIn("No se pudo confirmar que quedó guardado en Rekordbox", api)
+        self.assertIn("PERSISTENCE_UNCONFIRMED", api)
+
+
+def dreams_like_grid():
+    """Like dreams: the Rekordbox grid starts MID-BAR (idx 0 = pulse 3, idx 1 = pulse 4), so bar 1 starts at idx 2."""
+    return [{"beat_index": i, "beat_in_bar": (i + 2) % 4 + 1, "tempo_x100": 13200, "time_ms": round(48 + 454.545 * i)} for i in range(300)]
+
+
+class BarPulseTests(unittest.TestCase):
+    def setUp(self):
+        self.grid = dreams_like_grid()
+        self.loc = bp.Locator(self.grid)
+
+    def test_first_beats_are_before_bar_one(self):
+        self.assertEqual([self.grid[i]["beat_in_bar"] for i in range(6)], [3, 4, 1, 2, 3, 4])
+        p0, p1, p2 = self.loc.locate(48), self.loc.locate(503), self.loc.locate(957)
+        self.assertEqual((p0["bar"], p0["pulse"]), (0, 3))
+        self.assertEqual((p1["bar"], p1["pulse"]), (0, 4))
+        self.assertEqual((p2["bar"], p2["pulse"]), (1, 1))  # bar 1 = first beat_in_bar == 1
+
+    def test_bar_numbers_count_from_the_first_bar_start(self):
+        for idx, (bar, pulse) in {2: (1, 1), 5: (1, 4), 6: (2, 1), 98: (25, 1), 96: (24, 3), 94: (24, 1)}.items():
+            p = self.loc.locate(self.grid[idx]["time_ms"] + 12)  # 12 ms late still reads the same beat
+            self.assertEqual((p["bar"], p["pulse"], p["beat_index"]), (bar, pulse, idx), idx)
+
+    def test_labels_in_spanish(self):
+        self.assertEqual(bp.bar_pulse_label(24, 3), "Compás 24 · pulso 3")
+        self.assertEqual(bp.bar_pulse_label(0, 3), "Antes del compás 1 · pulso 3")
+        self.assertEqual(bp.bar_pulse_label(None, 1), "—")
+
+    def test_empty_grid_and_none(self):
+        self.assertIsNone(bp.Locator([]).locate(1000))
+        self.assertIsNone(self.loc.locate(None))
+
+
+class PhaseSemanticsTests(unittest.TestCase):
+    """phase k = the real bar starts on the Rekordbox pulses whose beat_in_bar == k + 1; cues go to the nearest such pulse."""
+
+    def setUp(self):
+        self.grid = dreams_like_grid()
+        self.by_ms = {g["time_ms"]: g["beat_in_bar"] for g in self.grid}
+        # the analyzer's cues sit on Rekordbox pulse 3 (beat_in_bar == 3), like dreams
+        self.plan = plan([self.grid[i]["time_ms"] + 9 for i in (96, 128, 160, 224)], bits="101")
+
+    def test_phase_maps_to_pulse(self):
+        self.assertEqual([bp.phase_bar_pulse(k) for k in range(4)], [1, 2, 3, 4])
+        self.assertEqual([((1 + k - 1) % 4) + 1 for k in range(4)], [bp.phase_bar_pulse(k) for k in range(4)])
+        self.assertIn("pulso 3", bp.phase_sentence(2))
+
+    def test_every_phase_lands_every_cue_on_that_pulse(self):
+        for k in range(4):
+            d = sync.decide_track(self.plan, self.grid, 0, decision={"phase_offset_beats": k})
+            self.assertEqual(d["status"], "OK", k)
+            self.assertEqual({c["beat_in_bar"] for c in d["cues"]}, {k + 1}, k)
+            self.assertEqual({self.by_ms[c["pqtz_ms"]] for c in d["cues"]}, {k + 1}, k)  # really on that Rekordbox pulse
+
+    def test_phase_equal_to_the_cue_pulse_does_not_move_them(self):
+        d = sync.decide_track(self.plan, self.grid, 0, decision={"phase_offset_beats": 2})  # pulse 3
+        self.assertTrue(all(c["shift_beats"] == 0 for c in d["cues"]))
+
+    def test_phase_is_stored_and_applied_end_to_end(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for k in range(4):
+                fp = rd.fingerprint(self.plan, self.grid)
+                rd.save_decision("55", self.plan, fp, {"status": "corrected", "phase_offset_beats": k}, Path(tmp))
+                loaded = rd.load_decision("55", Path(tmp))
+                self.assertEqual(loaded["phase_offset_beats"], k)
+                self.assertTrue(rd.usable(loaded, fp))
+                d = sync.decide_track(self.plan, self.grid, 0, decision=loaded)
+                self.assertEqual({c["beat_in_bar"] for c in d["cues"]}, {k + 1})
+
+    def test_phase_table_for_the_ui_matches_the_engine(self):
+        loc = bp.Locator(self.grid)
+        table = api._phase_table(self.plan, self.grid, 0, {}, loc)
+        self.assertEqual(sorted(table), ["0", "1", "2", "3"])
+        for k in range(4):
+            cues = table[str(k)]["cues"]
+            self.assertEqual({c["pulse"] for c in cues}, {k + 1})
+            self.assertEqual(table[str(k)]["pulse"], k + 1)
+            self.assertEqual([c["index"] for c in cues], [0, 1, 2, 3])
+            self.assertTrue(all(c["bar"] >= 1 for c in cues))
+            self.assertEqual(table[str(k)]["sentence"], bp.phase_sentence(k))
+
+    def test_phase_table_keeps_the_users_other_corrections(self):
+        loc = bp.Locator(self.grid)
+        base = {"cue_overrides": {"0": {"action": "delete"}, "1": {"action": "move", "bars": 1}}, "global_shift": {"bars": 0, "beats": 0}}
+        table = api._phase_table(self.plan, self.grid, 0, base, loc)
+        for k in range(4):
+            self.assertEqual([c["index"] for c in table[str(k)]["cues"]], [1, 2, 3])  # cue 0 removed in every phase
+        plain = api._phase_table(self.plan, self.grid, 0, {}, loc)["2"]["cues"]
+        moved = api._phase_table(self.plan, self.grid, 0, base, loc)["2"]["cues"]
+        self.assertEqual(moved[0]["bar"], plain[1]["bar"] + 1)  # +1 bar on cue 1
+
+
+class RekordboxProcessGuardTests(unittest.TestCase):
+    def test_agent_and_app_are_recognised_and_unrelated_processes_are_not(self):
+        f = sync.find_rekordbox_process
+        self.assertEqual(f([(1, "python.exe"), (2, "rekordboxAgent.exe")]), (2, "rekordboxAgent.exe"))
+        self.assertEqual(f([(7, "rekordbox.exe")]), (7, "rekordbox.exe"))
+        self.assertEqual(f([(9, "REKORDBOXAGENT.EXE")])[0], 9)
+        self.assertEqual(f([(9, "rekordbox")])[0], 9)
+        self.assertIsNone(f([(1, "python.exe"), (2, "node.exe"), (3, "AWCC.SCSubAgent.exe"), (4, "notrekordbox.exe")]))
+        self.assertIsNone(f([]))
+
+    def test_rekordbox_pid_sees_a_lone_agent(self):
+        orig = sync._running_processes
+        self.addCleanup(lambda: setattr(sync, "_running_processes", orig))
+        sync._running_processes = lambda: iter([(10, "python.exe"), (4321, "rekordboxAgent.exe")])
+        self.assertEqual(sync.rekordbox_pid(), 4321)
+        sync._running_processes = lambda: iter([(10, "python.exe")])
+        self.assertEqual(sync.rekordbox_pid(), 0)
+
+    def test_the_guard_is_the_one_the_db_helpers_hand_out(self):
+        text = (WRITERS / "rekordbox_sync.py").read_text(encoding="utf-8")
+        self.assertIn("return Rekordbox6Database, tables, rekordbox_pid", text)  # write path + status checks share it
+
+    def test_write_is_refused_when_only_the_agent_runs(self):
+        orig = sync._running_processes
+        self.addCleanup(lambda: setattr(sync, "_running_processes", orig))
+        sync._running_processes = lambda: iter([(4321, "rekordboxAgent.exe")])
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "master.db"
+            db.write_bytes(b"x")
+            with self.assertRaisesRegex(RuntimeError, "BLOCKED_REKORDBOX_OPEN"):
+                sync.run_write([{"track": "a"}], Path(tmp) / "out", db)
+            self.assertEqual(list(Path(tmp).glob("*.bak")), [])  # refused before any backup
+
+    def test_api_message_mentions_the_agent(self):
+        with self.assertRaises(api.ApiError) as cm:
+            api._need_closed_for_write(lambda: 4321)
+        self.assertEqual(cm.exception.code, "REKORDBOX_OPEN")
+        self.assertIn("Agent", cm.exception.message)
+        api._need_closed_for_write(lambda: 0)  # closed -> no error
+
+
+class AudioProbeFormatTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not on PATH")
+    def test_mp3_is_decoded_with_ffmpeg_and_the_intro_is_found(self):
+        import numpy as np
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav, mp3 = Path(tmp) / "a.wav", Path(tmp) / "a.mp3"
+            sr = 22050
+            x = np.zeros(sr * 4, dtype=np.float32)
+            x[sr:] = 0.5 * np.sin(np.arange(len(x) - sr) * 0.2)  # silence for 1 s, then music
+            with wave.open(str(wav), "wb") as w:
+                w.setnchannels(1), w.setsampwidth(2), w.setframerate(sr)
+                w.writeframes((x * 32767).astype("<i2").tobytes())
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), str(mp3)], check=True)
+            ms = audio_probe.first_audible_ms(mp3, use_cache=False)
+            self.assertIsNotNone(ms)
+            self.assertAlmostEqual(ms, 1000, delta=120)
+
+    def test_without_ffmpeg_a_non_wav_is_unknown_not_an_error(self):
+        orig = shutil.which
+        self.addCleanup(lambda: setattr(shutil, "which", orig))
+        shutil.which = lambda name, *a, **k: None
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "x.mp3"
+            f.write_bytes(b"not really an mp3")
+            self.assertIsNone(audio_probe.first_audible_ms(f, use_cache=False))
+
+
+class StaticSafetyTests(unittest.TestCase):
+    def test_new_modules_never_touch_the_db_writer_apis(self):
+        for name in ("review_flags.py", "review_decisions.py", "audio_probe.py", "review_api.py"):
+            text = (WRITERS / name).read_text(encoding="utf-8")
+            self.assertNotIn("tables.DjmdCue(", text, name)
+            self.assertNotIn("db.commit(", text, name)
+
+    def test_review_flags_is_pure(self):
+        text = (WRITERS / "review_flags.py").read_text(encoding="utf-8")
+        for forbidden in ("open(", "read_text", "write_text", "pyrekordbox", "os.environ"):
+            self.assertNotIn(forbidden, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

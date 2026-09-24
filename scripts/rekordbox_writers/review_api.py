@@ -311,6 +311,42 @@ def cmd_decision(req: dict) -> dict:
         _close(db)
 
 
+def cmd_vocal_mark_beat(req: dict) -> dict:
+    """Marks the exact beat the user identified while listening to a vocal question's (extended-context) audio, as a
+    real, persisted cue correction - NOT a vocal si/no/no_se answer (that stays a separate, independent action; see
+    VocalSection.tsx). Finds the proposed cue nearest ``ms`` and pins it there via cue_overrides (review_decisions.py),
+    merged into whatever decision already exists so other corrections (phase, global shift, other overrides) survive."""
+    key = str(req.get("key") or "")
+    if not key:
+        raise ApiError("BAD_KEY", "Identificador de track inválido.")
+    ms = req.get("ms")
+    if not isinstance(ms, (int, float)) or isinstance(ms, bool) or ms < 0:
+        raise ApiError("BAD_MS", "Posición inválida.")
+    db, tables, pid = _open_db()
+    try:
+        plan = _resolve(db, tables, key)
+        cues = plan.get("cues") or []
+        if not cues:
+            raise ApiError("NO_CUES", "Este track no tiene cues propuestos para corregir.")
+        idx = min(range(len(cues)), key=lambda i: abs(float(cues[i]["start_seconds"]) * 1000.0 - float(ms)))
+        d = sync.inspect_track(db.session, tables, plan, probe=False)
+        fp = d["fingerprint"]
+        if fp is None:
+            raise ApiError("NOT_IN_REKORDBOX", "Importá el track en Rekordbox y esperá a que analice antes de decidir.")
+        base = d["decision"] or {}
+        overrides = dict(base.get("cue_overrides") or {})
+        overrides[str(idx)] = {"action": "pin", "ms": float(ms)}
+        payload = {"status": "corrected", "phase_offset_beats": base.get("phase_offset_beats", 0),
+                   "global_shift": base.get("global_shift") or {"bars": 0, "beats": 0}, "cue_overrides": overrides}
+        try:
+            doc = rd.save_decision(d["key"], plan, fp, payload)
+        except ValueError as exc:
+            raise ApiError("BAD_DECISION", str(exc))
+        return {"ok": True, "decision": _decision_view(doc), "key": d["key"], "pinnedCueIndex": idx}
+    finally:
+        _close(db)
+
+
 def cmd_write(req: dict) -> dict:
     keys = [str(k) for k in req.get("keys") or []]
     hashes = {str(k): v for k, v in (req.get("previewHashes") or {}).items()}
@@ -657,8 +693,8 @@ def cmd_waveform_3band(req: dict) -> dict:
 COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "vocal-undo": cmd_vocal_undo, "vocal-audio-info": cmd_vocal_audio_info,
             "vocal-siblings": cmd_vocal_siblings, "vocal-batch-answer": cmd_vocal_batch_answer, "vocal-batch-undo": cmd_vocal_batch_undo,
             "vocal-policy": cmd_vocal_policy, "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
-            "decision": cmd_decision, "write": cmd_write, "delete-preview": cmd_delete_preview, "delete": cmd_delete,
-            "waveform-3band": cmd_waveform_3band}
+            "decision": cmd_decision, "vocal-mark-beat": cmd_vocal_mark_beat, "write": cmd_write,
+            "delete-preview": cmd_delete_preview, "delete": cmd_delete, "waveform-3band": cmd_waveform_3band}
 
 
 def main(argv=None) -> int:

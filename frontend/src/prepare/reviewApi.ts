@@ -1,0 +1,133 @@
+// Thin client for /api/rekordbox-review/* (frontend/devserver/rekordboxReviewPlugin.ts).
+// Every failure is turned into a plain-Spanish message; nothing here decides
+// anything about cues or Rekordbox - the backend is the only authority.
+import type { DecisionData, DeletePreview, DeleteResult, PlaylistGroup, ReviewEntry, ReviewPreview } from './reviewLogic'
+import type { VocalQuestion, VocalResponse, VocalSibling } from './vocalLogic'
+
+const BASE = '/api/rekordbox-review'
+
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; message: string }
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<ApiResult<T>> {
+  try {
+    const res = await fetch(`${BASE}/${path}`, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok || !json || json.ok === false) {
+      return { ok: false, error: json?.error ?? `HTTP_${res.status}`, message: json?.message ?? 'No pude comunicarme con el servidor local. ¿Está corriendo el dev server?' }
+    }
+    return { ok: true, data: json as T }
+  } catch {
+    return { ok: false, error: 'NETWORK', message: 'No pude comunicarme con el servidor local. ¿Está corriendo el dev server?' }
+  }
+}
+
+export interface ReviewListResponse {
+  rekordboxOpen: boolean
+  generatedAt: string
+  tracks: ReviewEntry[]
+  groups: PlaylistGroup[]
+  playlistsAvailable: boolean
+  masterDbUnchanged: boolean
+}
+
+export interface VocalListResponse {
+  questions: VocalQuestion[]
+  groups: PlaylistGroup[]
+  playlistsAvailable: boolean
+  progress: { answered: number; total: number }
+  policy: { old_library_auto_rule: 'v1' | 'v2' }
+  doubtBand: [number, number]
+  masterDbUnchanged: boolean
+}
+
+export interface BatchPreviewRow {
+  key: string
+  name: string
+  stateHash: string | null
+  eligible: boolean
+  eligibilityReason: string
+  dbMatchesDecision: boolean | null
+}
+
+export interface WriteResponse {
+  backup: string
+  integrity: string
+  tracksWritten: number
+  tracksUnchanged: number
+  cuesVerified: number
+  readback: Array<{ content_id: string; ok: boolean; delta_zero_vs_pqtz: boolean; hot_cues_unchanged: boolean; manual_cues_unchanged: boolean; contentcue_consistent: boolean }>
+  othersUnchanged: boolean
+  /** Read back from a NEW process after closing the DB; without this the write is never reported as done. */
+  persisted: { ok: boolean; file_changed: boolean; wal_bytes: number; new_process_readback_ok: boolean; tracks_checked: number }
+  dbSha256Before: string
+  dbSha256After: string
+  message: string
+}
+
+export interface HealthCheckItem {
+  id: string
+  label: string
+  status: 'ok' | 'warn' | 'fail'
+  message: string
+  fix: string
+}
+
+export interface HealthReport {
+  ok: boolean
+  ready_to_write: boolean
+  generated_at: string
+  summary: string
+  checks: HealthCheckItem[]
+  backups: { count: number; total_mb: number; files: Array<{ name: string; mb: number; modified: string }> }
+}
+
+export type DecisionPayload = Omit<DecisionData, 'decided_at'>
+
+/** Wire shape of GET waveform-3band (scripts/rekordbox_writers/review_api.py's `waveform-3band` command) -
+ * `available: false` omits every other field (Python never sends fields it doesn't have real data for). */
+export interface ThreeBandWaveformResponse {
+  available: boolean
+  resolutionHz?: number
+  durationSeconds?: number
+  detail?: { low: number[]; mid: number[]; high: number[] }
+  preview?: { low: number[]; mid: number[]; high: number[] }
+}
+
+export const reviewApi = {
+  health: () => call<{ health: HealthReport }>('GET', 'health'),
+  list: () => call<ReviewListResponse>('GET', 'review-list'),
+  status: (trackId: string) => call<{ rekordboxOpen: boolean; inRekordbox: boolean | null; hasPqtz: boolean | null; contentId: string | null; message: string }>('GET', `status?trackId=${encodeURIComponent(trackId)}`),
+  preview: (key: string, decision?: DecisionPayload) => call<ReviewPreview>('POST', 'preview', { key, decision }),
+  previewBatch: (keys: string[]) => call<{ tracks: BatchPreviewRow[]; rekordboxOpen: boolean }>('POST', 'preview', { keys }),
+  saveDecision: (key: string, decision: DecisionPayload) => call<{ decision: DecisionData; key: string }>('POST', 'decision', { action: 'save', key, decision }),
+  restore: (key: string) => call<{ decision: DecisionData; key: string }>('POST', 'decision', { action: 'restore', key }),
+  approveClean: () => call<{ approved: number }>('POST', 'decision', { action: 'approve_clean' }),
+  write: (keys: string[], previewHashes: Record<string, string>) => call<WriteResponse>('POST', 'write', { keys, previewHashes }),
+  vocalList: (playlist?: string) => call<VocalListResponse>('GET', `vocal-list${playlist ? `?playlist=${encodeURIComponent(playlist)}` : ''}`),
+  vocalAnswer: (contentId: string, quadrature: number, respuesta: VocalResponse) =>
+    call<{ answer: unknown; cuesChanged: boolean; message: string }>('POST', 'vocal-answer', { contentId, quadrature, respuesta }),
+  vocalUndo: (contentId: string, quadrature: number) => call<{ undone: boolean; cuesChanged: boolean; message: string }>('POST', 'vocal-undo', { contentId, quadrature }),
+  vocalPolicy: (rule?: 'v1' | 'v2') => call<{ policy: { old_library_auto_rule: 'v1' | 'v2' } }>(rule ? 'POST' : 'GET', 'vocal-policy', rule ? { rule } : undefined),
+  vocalSiblings: (contentId: string, quadrature: number) =>
+    call<{ siblings: VocalSibling[] }>('GET', `vocal-siblings?contentId=${encodeURIComponent(contentId)}&quadrature=${quadrature}`),
+  vocalBatchAnswer: (contentId: string, quadratures: number[], respuesta: VocalResponse) =>
+    call<{ applied: unknown[]; quadratures: number[]; cuesChanged: boolean; message: string }>('POST', 'vocal-batch-answer', { contentId, quadratures, respuesta }),
+  vocalBatchUndo: (contentId: string, quadratures: number[]) =>
+    call<{ undone: number[]; cuesChanged: boolean; message: string }>('POST', 'vocal-batch-undo', { contentId, quadratures }),
+  /** Marks the exact beat heard while listening in "Vocales" as a real, persisted cue correction (a "pin" cue
+   * override, immune to phase/global-shift) - independent of the si/no/no_se vocal answer for the same quadrature.
+   * `key` is the track's "Para revisar" key (not contentId); `ms` is the absolute position in the track. */
+  vocalMarkBeat: (key: string, ms: number) => call<{ decision: DecisionData; key: string; pinnedCueIndex: number }>('POST', 'vocal-mark-beat', { key, ms }),
+  /** Mono envelope (blueDetail/overviewPreview) - kept working, currently unused: "Para revisar" draws mode='threeBand'. */
+  waveform: (key: string) => call<{ peaksPerSecond: number; durationMs: number; peaks: Array<[number, number]> }>('GET', `waveform?key=${encodeURIComponent(key)}`),
+  /** Real Rekordbox 3-band waveform (PWV6/PWV7 from ANLZ, via pyrekordbox) - the one "Para revisar" actually draws.
+   * `available: false` responses omit resolutionHz/durationSeconds/detail/preview entirely (nothing to send). */
+  waveform3Band: (key: string) => call<ThreeBandWaveformResponse>('GET', `waveform-3band?key=${encodeURIComponent(key)}`),
+  deletePreview: (key: string) => call<DeletePreview>('GET', `delete-preview?key=${encodeURIComponent(key)}`),
+  /** Real deletion - NEVER call without the user having confirmed twice in the UI's own dialog first. */
+  deleteTrack: (key: string) => call<DeleteResult>('POST', 'delete', { key, confirm: true }),
+}
