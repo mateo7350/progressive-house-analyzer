@@ -252,15 +252,6 @@ export default function CDJOverview({ source, real, currentTimeSeconds, mode, px
       ctx.fillStyle = 'rgba(5,6,7,0.5)'
       ctx.fillRect(playedX, 0, w - playedX, h)
 
-      // zoomed-viewport indicator
-      const windowStart = currentTimeSeconds - (playheadRatio * w) / pxPerSecond
-      const windowEnd = currentTimeSeconds + ((1 - playheadRatio) * w) / pxPerSecond
-      const vx0 = Math.max(0, (windowStart / duration) * w)
-      const vx1 = Math.min(w, (windowEnd / duration) * w)
-      ctx.strokeStyle = 'rgba(234, 246, 255, 0.6)'
-      ctx.lineWidth = 1
-      ctx.strokeRect(vx0, 1, Math.max(1, vx1 - vx0), h - 2)
-
       // playhead
       ctx.strokeStyle = '#ffffff'
       ctx.lineWidth = 1.5
