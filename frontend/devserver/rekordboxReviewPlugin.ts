@@ -13,7 +13,7 @@ import { existsSync } from 'node:fs'
 import { execFile, spawn } from 'node:child_process'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
-import { MESSAGES_ES, REVIEW_BASE, createReviewHandler, parseAudioClipQuery, parseCueAudioQuery, parseWaveformQuery, type RunPython } from './reviewGuards'
+import { MESSAGES_ES, REVIEW_BASE, createReviewHandler, parseAudioClipQuery, parseCueAudioQuery, parseRangeHeader, parseWaveformQuery, type RunPython } from './reviewGuards'
 import { WAVEFORM_SAMPLE_RATE, waveformFor } from './waveformCache'
 
 const ROOT = join(__dirname, '..', '..')
@@ -119,6 +119,53 @@ function streamClip(req: IncomingMessage, res: ServerResponse, send: (status: nu
   req.on('close', () => child.kill())
 }
 
+/** Transcodes the WHOLE remaining track (from ``startSeconds`` to real EOF) into memory first, then serves it with
+ * real HTTP Range/206 support - unlike streamClip's direct pipe (no Content-Length, no Accept-Ranges), which
+ * Chrome's <audio> element reliably rejects with MEDIA_ERR_SRC_NOT_SUPPORTED for anything beyond a very small
+ * file. Confirmed by direct investigation (driving a real browser against this exact endpoint): Chrome issues a
+ * follow-up Range request while resolving metadata for a larger stream, and gives up entirely - "stuck at
+ * 0:00/0:00" - when the server can't honor it; adding real Range support was the only thing that fixed it in
+ * testing, regardless of preload value, VBR vs CBR, or streaming-vs-single-write timing (all independently ruled
+ * out). Used only for full-track mode ("Escuchar completo") - the short pad-bounded clip stays on streamClip's
+ * cheaper direct pipe, which has always worked fine at that size. */
+function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send: (status: number, body: unknown) => void, ffmpeg: string, path: string, startSeconds: number) {
+  const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, '-f', 'mp3', '-q:a', '4', '-']
+  const child = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+  const chunks: Buffer[] = []
+  let stderr = ''
+  child.stdout.on('data', (d) => chunks.push(d))
+  child.stderr.on('data', (d) => (stderr += String(d)))
+  child.on('error', () => {
+    if (!res.headersSent) send(500, { ok: false, error: 'FFMPEG_FAILED', message: 'No pude preparar el audio.' })
+  })
+  child.on('close', (code) => {
+    if (res.headersSent) return
+    if (code !== 0) {
+      send(500, { ok: false, error: 'FFMPEG_FAILED', message: `No pude preparar el audio: ${stderr.slice(0, 200)}` })
+      return
+    }
+    const buf = Buffer.concat(chunks)
+    const range = parseRangeHeader(req.headers.range, buf.length)
+    if (range === 'unsatisfiable') {
+      res.statusCode = 416
+      res.setHeader('Content-Range', `bytes */${buf.length}`)
+      res.end()
+      return
+    }
+    if (range === 'none') {
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'Content-Length': String(buf.length) })
+      res.end(buf)
+      return
+    }
+    res.writeHead(206, {
+      'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes',
+      'Content-Range': `bytes ${range.start}-${range.end}/${buf.length}`, 'Content-Length': String(range.end - range.start + 1),
+    })
+    res.end(buf.subarray(range.start, range.end + 1))
+  })
+  req.on('close', () => child.kill())
+}
+
 export function rekordboxReviewPlugin(): Plugin {
   const handler = createReviewHandler({ runPython })
   return {
@@ -150,7 +197,8 @@ export function rekordboxReviewPlugin(): Plugin {
           const ffmpeg = await findFfmpeg()
           if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
           // The path comes only from review_api.py's own resolution above, never from this request.
-          streamClip(req, res, send, ffmpeg, String(info.path), Number(info.startSeconds), Number(info.durationSeconds))
+          if (parsed.value.full) bufferAndServeWithRange(req, res, send, ffmpeg, String(info.path), Number(info.startSeconds))
+          else streamClip(req, res, send, ffmpeg, String(info.path), Number(info.startSeconds), Number(info.durationSeconds))
           return
         }
 
@@ -160,14 +208,14 @@ export function rekordboxReviewPlugin(): Plugin {
           const resolved = await resolveAudioPath(parsed.value.key)
           if (!resolved.ok) return send(resolved.status, resolved.body)
           const { centerMs, pad, full } = parsed.value
-          // full: true streams the whole track (startSeconds 0, a generous EOF-bounded duration sentinel - ffmpeg
-          // just stops at the real end) instead of the pad-bounded clip around centerMs - see FULL_TRACK_STREAM_SECONDS
-          // in review_api.py's own vocal-audio-info for the same convention.
+          // full: true streams the whole track (startSeconds 0, real EOF via bufferAndServeWithRange - no
+          // duration hint needed there) instead of the pad-bounded clip around centerMs.
           const startSeconds = full ? 0 : Math.max(0, centerMs / 1000 - pad)
-          const durationSeconds = full ? 6 * 60 * 60 : Math.max(0, centerMs / 1000 + pad - startSeconds)
+          const durationSeconds = Math.max(0, centerMs / 1000 + pad - startSeconds)
           const ffmpeg = await findFfmpeg()
           if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
-          streamClip(req, res, send, ffmpeg, resolved.path, startSeconds, durationSeconds)
+          if (full) bufferAndServeWithRange(req, res, send, ffmpeg, resolved.path, startSeconds)
+          else streamClip(req, res, send, ffmpeg, resolved.path, startSeconds, durationSeconds)
           return
         }
 

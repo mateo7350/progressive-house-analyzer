@@ -141,6 +141,26 @@ export interface CueAudioRequest {
   full: boolean
 }
 
+/** Parses a `Range: bytes=<start>-<end>` request header against a known total length - used by
+ * rekordboxReviewPlugin.ts's bufferAndServeWithRange (the full-track "Escuchar completo" streams). Real HTTP Range
+ * support is what actually fixed "Escuchar completo" getting stuck: investigated by driving a real browser against
+ * the endpoint - Chrome's <audio> element issues a Range request while resolving metadata for anything beyond a
+ * very small file, and reports MEDIA_ERR_SRC_NOT_SUPPORTED if the server can't honor it (confirmed by reproducing
+ * the exact same failure with a plain Node static file server that also ignored Range, and confirming it went away
+ * the moment 206 support was added - see the ScrubbablePlayer.tsx history for the full investigation notes).
+ * 'none' = no Range header (serve the whole thing, 200). 'unsatisfiable' = a Range header that doesn't fit
+ * totalLength (416, per RFC 7233). An open end (`bytes=500-`) is clamped to the last byte, not rejected. */
+export type RangeResult = { start: number; end: number } | 'none' | 'unsatisfiable'
+
+export function parseRangeHeader(rangeHeader: string | undefined, totalLength: number): RangeResult {
+  const m = /^bytes=(\d+)-(\d*)$/.exec(rangeHeader ?? '')
+  if (!m) return 'none'
+  const start = Number(m[1])
+  const end = m[2] ? Math.min(Number(m[2]), totalLength - 1) : totalLength - 1
+  if (totalLength <= 0 || start >= totalLength || end < start) return 'unsatisfiable'
+  return { start, end }
+}
+
 const MAX_CUE_MS = 6 * 60 * 60 * 1000 // 6h - generous upper bound, no track runs that long
 
 /** GET .../cue-audio?key=&centerMs=&pad=&full= - "Para revisar"'s audio player (redesign point 0). Mirrors

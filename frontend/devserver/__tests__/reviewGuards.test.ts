@@ -8,7 +8,7 @@
 //
 // No Python, no Rekordbox, no files: runPython is a fake.
 import assert from 'node:assert/strict'
-import { PreviewRegistry, checkWriteRequest, createReviewHandler, parseAudioClipQuery, parseCueAudioQuery, parseWaveformQuery, validateDecisionBody, validateVocalAnswerBody, validateVocalBatchAnswerBody, type RunPython } from '../reviewGuards'
+import { PreviewRegistry, checkWriteRequest, createReviewHandler, parseAudioClipQuery, parseCueAudioQuery, parseRangeHeader, parseWaveformQuery, validateDecisionBody, validateVocalAnswerBody, validateVocalBatchAnswerBody, type RunPython } from '../reviewGuards'
 
 let passed = 0
 async function test(name: string, fn: () => void | Promise<void>) {
@@ -272,6 +272,30 @@ async function main() {
     const full = parseCueAudioQuery(q('key=1&centerMs=43684&full=1'))
     assert.deepEqual(full, { ok: true, value: { key: '1', centerMs: 43684, pad: 4, full: true } })
     assert.equal((parseCueAudioQuery(q('key=1&centerMs=43684&full=0')) as { value: { full: boolean } }).value.full, false)
+  })
+
+  await test('parseRangeHeader: no header -> "none" (serve the whole buffer, 200)', () => {
+    assert.equal(parseRangeHeader(undefined, 1000), 'none')
+    assert.equal(parseRangeHeader('', 1000), 'none')
+    assert.equal(parseRangeHeader('bogus', 1000), 'none')
+  })
+
+  await test('parseRangeHeader: a normal bytes=start-end range within bounds', () => {
+    assert.deepEqual(parseRangeHeader('bytes=0-99', 1000), { start: 0, end: 99 })
+    assert.deepEqual(parseRangeHeader('bytes=500-599', 1000), { start: 500, end: 599 })
+  })
+
+  await test('parseRangeHeader: an open-ended range (bytes=500-) clamps to the last byte, not rejected', () => {
+    assert.deepEqual(parseRangeHeader('bytes=500-', 1000), { start: 500, end: 999 })
+  })
+
+  await test('parseRangeHeader: an end past the buffer clamps down instead of overflowing', () => {
+    assert.deepEqual(parseRangeHeader('bytes=990-999999', 1000), { start: 990, end: 999 })
+  })
+
+  await test('parseRangeHeader: unsatisfiable when start is past the end of the buffer, or the buffer is empty', () => {
+    assert.equal(parseRangeHeader('bytes=1000-1010', 1000), 'unsatisfiable')
+    assert.equal(parseRangeHeader('bytes=0-99', 0), 'unsatisfiable')
   })
 
   await test('parseCueAudioQuery rejects unsafe key (no path traversal) and bad centerMs', () => {
