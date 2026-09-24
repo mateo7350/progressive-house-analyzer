@@ -132,7 +132,17 @@ function StageTracker({ track }: { track: Track }) {
   )
 }
 
+const PREP_TABS: Array<{ id: 'finder' | 'review' | 'pipeline'; label: string }> = [
+  { id: 'finder', label: 'Finder' },
+  { id: 'review', label: 'Review' },
+  { id: 'pipeline', label: 'Pipeline' },
+]
+
 export default function PrepareView() {
+  // Puramente de presentación - agrupa los 4 bloques ya existentes (scan header + Tracks sin analizar, Para
+  // revisar, y el rail Tracks(N)+StageTracker) bajo pestañas; ninguno cambió de lógica, solo de dónde se
+  // renderiza. Todo el estado de más abajo sigue viviendo acá arriba, compartido entre pestañas igual que antes.
+  const [prepTab, setPrepTab] = useState<'finder' | 'review' | 'pipeline'>('review')
   const [tracks, setTracks] = useState<Track[]>(OLD_LIBRARY_MOCKS)
   const [selectedId, setSelectedId] = useState<string>(OLD_LIBRARY_MOCKS[0]?.identity.id ?? '')
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -281,38 +291,58 @@ export default function PrepareView() {
     <div style={pageContentStyle}>
       <SectionHeader title="Prepare" subtitle="Analyze never implies Write to Rekordbox — each stage is a separate, explicit action" />
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-        <button
-          onClick={runScan}
-          disabled={scanning}
-          style={{ ...(scanning ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', gap: 6, background: scanning ? undefined : 'transparent', border: `1px solid ${colors.inputBorder}`, color: scanning ? undefined : colors.textDim }}
-        >
-          <RefreshCw size={12} />
-          {scanning ? 'Scanning…' : 'Rescan New Official Library'}
-        </button>
-        {scanInfo?.configured && (
-          <span style={{ fontSize: 10.5, color: colors.textFaint }}>
-            {scanInfo.libraryPath} · {newCount} track{newCount === 1 ? '' : 's'} · {scanInfo.filesFound} file{scanInfo.filesFound === 1 ? '' : 's'} scanned
-            {scanInfo.invalid.length > 0 && ` · ${scanInfo.invalid.length} invalid/orphaned`}
-          </span>
-        )}
-        {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>New Official Library path not configured — see Settings.</span>}
+      <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
+        {PREP_TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setPrepTab(t.id)}
+            style={prepTab === t.id ? { ...buttonPrimary, padding: '5px 14px', fontSize: 12 } : { ...buttonPrimary, padding: '5px 14px', fontSize: 12, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim }}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
-      {scanError && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{scanError}</div>}
-      <UnanalyzedTracksSection onAnalyzed={() => void review.refresh()} />
-      <AudioExclusivityContext.Provider value={audioExclusivity}>
-        <ReviewSection state={review} vocal={vocal} />
-      </AudioExclusivityContext.Provider>
-      {scanInfo && scanInfo.invalid.length > 0 && (
-        <div style={{ fontSize: 10.5, color: colors.textFaint, marginBottom: 14, lineHeight: 1.6 }}>
-          {scanInfo.invalid.map((e) => (
-            <div key={e.path}>
-              ⚠ {e.reason.replace(/_/g, ' ')}: {e.path}
+
+      {prepTab === 'finder' && (
+        <>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+            <button
+              onClick={runScan}
+              disabled={scanning}
+              style={{ ...(scanning ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', gap: 6, background: scanning ? undefined : 'transparent', border: `1px solid ${colors.inputBorder}`, color: scanning ? undefined : colors.textDim }}
+            >
+              <RefreshCw size={12} />
+              {scanning ? 'Scanning…' : 'Rescan New Official Library'}
+            </button>
+            {scanInfo?.configured && (
+              <span style={{ fontSize: 10.5, color: colors.textFaint }}>
+                {scanInfo.libraryPath} · {newCount} track{newCount === 1 ? '' : 's'} · {scanInfo.filesFound} file{scanInfo.filesFound === 1 ? '' : 's'} scanned
+                {scanInfo.invalid.length > 0 && ` · ${scanInfo.invalid.length} invalid/orphaned`}
+              </span>
+            )}
+            {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>New Official Library path not configured — see Settings.</span>}
+          </div>
+          {scanError && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{scanError}</div>}
+          <UnanalyzedTracksSection onAnalyzed={() => void review.refresh()} />
+          {scanInfo && scanInfo.invalid.length > 0 && (
+            <div style={{ fontSize: 10.5, color: colors.textFaint, marginBottom: 14, lineHeight: 1.6 }}>
+              {scanInfo.invalid.map((e) => (
+                <div key={e.path}>
+                  ⚠ {e.reason.replace(/_/g, ' ')}: {e.path}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
 
+      {prepTab === 'review' && (
+        <AudioExclusivityContext.Provider value={audioExclusivity}>
+          <ReviewSection state={review} vocal={vocal} />
+        </AudioExclusivityContext.Provider>
+      )}
+
+      {prepTab === 'pipeline' && (
       <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
         {/* Track queue rail (design 07): same tracks / same selection state
             as the old <select>, just a list. */}
@@ -464,6 +494,7 @@ export default function PrepareView() {
 
         </div>
       </div>
+      )}
 
       {previewOpen && track && (
         <div
