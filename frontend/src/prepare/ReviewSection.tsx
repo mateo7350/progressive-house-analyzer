@@ -1,0 +1,750 @@
+// "Para revisar" - the section of Prepare where the user approves or corrects
+// the Memory Cues the app is not sure about, and (only after that) writes them
+// to Rekordbox. All decisions and writes go through /api/rekordbox-review/*;
+// this file only renders state and forwards the user's intent. Approvals are
+// persisted server-side (data/review_decisions), never only in React state.
+import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
+import { colors, REKORDBOX_COLOR_HEX, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
+import { reviewApi, type ThreeBandWaveformResponse, type WriteResponse } from './reviewApi'
+import { ALL_GROUP, filterByGroup, groupLabel, loadPersistedPlaylistFilter, resolveInitialGroup, savePersistedPlaylistFilter } from './playlistLogic'
+import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
+import { AudioExclusivityContext } from './audioExclusivity'
+import CDJWaveform from '../dj-ui/CDJWaveform'
+import CDJOverview from '../dj-ui/CDJOverview'
+import DeleteTrackDialog from './DeleteTrackDialog'
+import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
+import {
+  NO_CHANGE_MESSAGE, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailMsAtX, changeSummary, changeText, chipsFor, cleanPending, countByReason,
+  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
+  draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue,
+  setPhase, shiftAll, shiftText, toggleDeleteCue, toThreeBandWaveform, writeState,
+  type DecisionData, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
+} from './reviewLogic'
+
+// ------------------------------------------------------------------ shared state
+export interface ReviewState {
+  entries: ReviewEntry[]
+  groups: PlaylistGroup[]
+  playlistsAvailable: boolean
+  rekordboxOpen: boolean
+  loading: boolean
+  error: string | null
+  notice: string | null
+  selectedKey: string | null
+  select: (key: string | null) => void
+  refresh: () => Promise<void>
+  previews: Record<string, ReviewPreview>
+  loadPreview: (key: string, draft?: DecisionData) => Promise<ReviewPreview | null>
+  save: (key: string, draft: DecisionData, note?: string) => Promise<boolean>
+  restore: (key: string) => Promise<boolean>
+  approveClean: () => Promise<void>
+  writeKeys: (keys: string[]) => Promise<void>
+  writing: boolean
+  lastWrite: (WriteResponse & { keys: string[] }) | null
+  /** key -> state hash of the preview for which the user confirmed "save anyway, nothing moves". */
+  noChangeOk: Record<string, string>
+  confirmNoChange: (key: string, hash: string | null) => void
+  /** "Eliminar track": drops it from the local list immediately (it's already gone, verified) - no refresh(). */
+  removeEntry: (key: string) => void
+}
+
+export function useReviewState(): ReviewState {
+  const [entries, setEntries] = useState<ReviewEntry[]>([])
+  const [groups, setGroups] = useState<PlaylistGroup[]>([])
+  const [playlistsAvailable, setPlaylistsAvailable] = useState(true)
+  const [rekordboxOpen, setRekordboxOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [previews, setPreviews] = useState<Record<string, ReviewPreview>>({})
+  const [writing, setWriting] = useState(false)
+  const [lastWrite, setLastWrite] = useState<ReviewState['lastWrite']>(null)
+  const [noChangeOk, setNoChangeOk] = useState<Record<string, string>>({})
+  const confirmNoChange = useCallback((key: string, hash: string | null) => {
+    setNoChangeOk((prev) => {
+      const next = { ...prev }
+      if (hash) next[key] = hash
+      else delete next[key]
+      return next
+    })
+  }, [])
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    const res = await reviewApi.list()
+    if (res.ok) {
+      setEntries(res.data.tracks)
+      setGroups(res.data.groups)
+      setPlaylistsAvailable(res.data.playlistsAvailable)
+      setRekordboxOpen(res.data.rekordboxOpen)
+    } else setError(res.message)
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  const loadPreview = useCallback(async (key: string, draft?: DecisionData) => {
+    const res = await reviewApi.preview(key, draft ? draftToPayload(draft) : undefined)
+    if (!res.ok) {
+      setNotice(res.message)
+      return null
+    }
+    setPreviews((p) => ({ ...p, [key]: res.data }))
+    setRekordboxOpen(res.data.rekordboxOpen)
+    return res.data
+  }, [])
+
+  const save = useCallback(async (key: string, draft: DecisionData, note?: string) => {
+    const res = await reviewApi.saveDecision(key, draftToPayload(draft))
+    setNotice(res.ok ? (note ? `Decisión guardada: ${note}.` : 'Decisión guardada.') : res.message)
+    if (res.ok) {
+      await refresh()
+      await loadPreview(key, draft)
+    }
+    return res.ok
+  }, [refresh, loadPreview])
+
+  const restore = useCallback(async (key: string) => {
+    const res = await reviewApi.restore(key)
+    setNotice(res.ok ? 'Volviste a la propuesta original.' : res.message)
+    if (res.ok) {
+      await refresh()
+      await loadPreview(key)
+    }
+    return res.ok
+  }, [refresh, loadPreview])
+
+  const approveClean = useCallback(async () => {
+    const res = await reviewApi.approveClean()
+    setNotice(res.ok ? `Aprobaste ${res.data.approved} tracks sin dudas.` : res.message)
+    await refresh()
+  }, [refresh])
+
+  const writeKeys = useCallback(async (keys: string[]) => {
+    setWriting(true)
+    setNotice(null)
+    try {
+      let hashes: Record<string, string> = {}
+      if (keys.length === 1 && previews[keys[0]]?.stateHash) hashes[keys[0]] = previews[keys[0]].stateHash as string
+      else {
+        const batch = await reviewApi.previewBatch(keys)
+        if (!batch.ok) return setNotice(batch.message)
+        const bad = batch.data.tracks.find((t) => !t.eligible || !t.stateHash)
+        if (bad) return setNotice(`No se escribió nada: ${bad.name}: ${bad.eligibilityReason || 'no se puede escribir'}`)
+        hashes = Object.fromEntries(batch.data.tracks.map((t) => [t.key, t.stateHash as string]))
+      }
+      const res = await reviewApi.write(keys, hashes)
+      if (!res.ok) return setNotice(res.message)
+      setLastWrite({ ...res.data, keys })
+      setNotice(res.data.message)
+      await refresh()
+      await Promise.all(keys.map((k) => loadPreview(k)))
+    } finally {
+      setWriting(false)
+    }
+  }, [previews, refresh, loadPreview])
+
+  // "Eliminar track": the track is already gone (verified) by the time this runs - just drop it from the local
+  // list, like every other mutation here, instead of a full refresh() (spawns Python, re-reads everything).
+  const removeEntry = useCallback((key: string) => {
+    setEntries((es) => es.filter((e) => e.key !== key))
+    setSelectedKey((k) => (k === key ? null : k))
+  }, [])
+
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, save, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry }
+}
+
+// ------------------------------------------------------------------ small pieces
+const chipColors = { blocker: { bg: colors.dangerWash, fg: colors.danger }, review: { bg: colors.warnWash, fg: colors.warn } }
+
+function Chip({ code, severity, title }: { code: string; severity: 'blocker' | 'review'; title: string }) {
+  const c = chipColors[severity]
+  return (
+    <span title={title} style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: c.bg, color: c.fg, whiteSpace: 'nowrap' }}>
+      {reasonLabel(code)}
+    </span>
+  )
+}
+
+function swatch(label: string | null) {
+  const key = (label ?? '').toLowerCase().replace('aquamarine', 'aqua')
+  return REKORDBOX_COLOR_HEX[key] ?? colors.inputBorder
+}
+
+const smallBtn = { ...buttonSecondary, padding: '3px 8px', fontSize: 11 } as const
+
+/** "Nothing moves" flags for the write rule: the option equals what Rekordbox has, and whether the user confirmed it anyway. */
+function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview | null) {
+  const s = changeSummary(preview)
+  return { noChange: !!s?.noChange, noChangeConfirmed: !!preview && state.noChangeOk[key] === preview.stateHash }
+}
+
+// ------------------------------------------------------------------ write box (shared by Review detail and Prepare)
+export function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefined; state: ReviewState; dirty: boolean }) {
+  const preview = entry ? state.previews[entry.key] ?? null : null
+  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty, preview, writing: state.writing, ...(entry ? noChangeFlags(state, entry.key, preview) : {}) })
+  const result = entry && state.lastWrite?.keys.includes(entry.key) ? state.lastWrite : null
+  return (
+    <div>
+      <button
+        disabled={!ws.enabled}
+        onClick={() => entry && state.writeKeys([entry.key])}
+        style={ws.enabled ? { ...buttonPrimary, background: colors.dangerSolid } : buttonDisabled}
+      >
+        Escribir en Rekordbox
+      </button>
+      {ws.reason && <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 6, lineHeight: 1.5 }}>{ws.reason}</div>}
+      {result && <WriteResult result={result} />}
+    </div>
+  )
+}
+
+function WriteResult({ result }: { result: NonNullable<ReviewState['lastWrite']> }) {
+  const allOk = result.readback.every((r) => r.ok) && result.integrity === 'ok' && result.othersUnchanged && result.persisted?.ok === true
+  return (
+    <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: allOk ? colors.goodWash : colors.dangerWash, fontSize: 11, lineHeight: 1.6, color: colors.text }}>
+      <div style={{ fontWeight: 700, color: allOk ? colors.good : colors.danger }}>{allOk ? 'Escrito y verificado' : 'Verificación fallida'}</div>
+      <div>
+        {result.tracksWritten} escritos · {result.tracksUnchanged} sin cambios · {result.cuesVerified} cues verificados
+      </div>
+      <div>Lectura posterior: cada cue en un beat de Rekordbox y en el compás decidido · integridad de la base: {result.integrity} · el resto de la base: {result.othersUnchanged ? 'sin cambios' : 'CAMBIÓ'}</div>
+      <div>Guardado en disco: {result.persisted?.ok ? `confirmado (leído desde un proceso nuevo, archivo ${result.persisted.file_changed ? 'modificado' : 'sin cambios: nada que reescribir'})` : 'NO confirmado'}</div>
+      <div style={{ color: colors.textFaint, wordBreak: 'break-all' }}>Copia de seguridad: {result.backup}</div>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ timeline: real Rekordbox-style waveform
+// Reuses dj-ui/CDJWaveform.tsx (zoomed detail rail, on top) + dj-ui/CDJOverview.tsx (full-track rail, below) -
+// the SAME renderer Mix Trainer already uses, never rewritten here. "Para revisar"'s own data (cached peaks, the
+// PQTZ grid, the cues) is only ever turned into the plain shapes those two components already know how to draw -
+// see reviewWaveformAdapter.ts (RealTrackWaveform) and reviewLogic.ts (Marker points, mode='threeBand' for both).
+const grey = { color: colors.textFaint, fontSize: 10.5 } as const
+const CDJ_PX_PER_SECOND = 55
+const CDJ_PLAYHEAD_RATIO = 0.27
+
+function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform, threeBand, currentTimeSeconds, onSeek, onJumpPulses }: {
+  entryKey: string
+  trackName: string
+  preview: ReviewPreview
+  draft: DecisionData
+  selectedIndex: number | null
+  /** Cached mono peaks (frontend/devserver/waveformCache.ts); feeds blueDetail/overviewPreview, unused since this
+   * draws mode='threeBand' - kept only so reviewWaveformAdapter.ts's RealTrackWaveform stays fully populated. */
+  waveform: WaveformPeaks | null
+  /** REAL Rekordbox 3-band waveform (PWV6/PWV7 via pyrekordbox) - what this actually draws. Null while still
+   * loading; once loaded, `available: false` means Rekordbox hasn't generated that analysis for this track yet -
+   * shown as a plain note below, never a fabricated band. */
+  threeBand: ThreeBandWaveform | null
+  /** CueAudioPlayer's current position in absolute track seconds - both rails follow this as their live playhead. */
+  currentTimeSeconds: number
+  /** Clicking either rail calls this with the clicked ms - wired to CueAudioPlayer.seekTo in ReviewDetail. */
+  onSeek?: (ms: number) => void
+  /** "-32/-16/+16/+32 pulsos" - moves the player by that many PQTZ grid pulses from wherever it is now. */
+  onJumpPulses: (deltaPulses: number) => void
+}) {
+  const real = useMemo(() => toRealTrackWaveform(entryKey, trackName, threeBand, waveform), [entryKey, trackName, threeBand, waveform])
+  const source = useMemo(() => silentWaveformSource(real.meta.durationSeconds || 1), [real])
+  const durationMs = real.meta.durationSeconds * 1000
+
+  const gridMks = useMemo(() => gridMarkers(preview.grid, draft.phase_offset_beats, currentTimeSeconds), [preview.grid, draft.phase_offset_beats, currentTimeSeconds])
+  const cueMks = useMemo(() => cueMarkers(preview.after, swatch, selectedIndex), [preview.after, selectedIndex])
+  const audibleMks = useMemo(() => audibleMarker(preview.firstAudibleMs, colors.warn), [preview.firstAudibleMs])
+
+  const handleDetailClick = onSeek ? (e: MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    onSeek(cdjDetailMsAtX(e.clientX - rect.left, rect.width, currentTimeSeconds, CDJ_PX_PER_SECOND, CDJ_PLAYHEAD_RATIO))
+  } : undefined
+  const handleOverviewPointer = onSeek && durationMs > 0 ? (frac: number, phase: 'down' | 'move' | 'up') => {
+    if (phase !== 'up') return // seek once, on release - not on every pixel of a drag
+    onSeek(overviewMsAtFrac(frac, durationMs))
+  } : undefined
+
+  const focus = selectedIndex !== null ? preview.after.find((c) => c.index === selectedIndex) ?? preview.proposal.find((c) => c.index === selectedIndex) : undefined
+
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ ...grey, marginBottom: 4 }}>
+        Forma de onda real, estilo Rekordbox: arriba, zoom con la grilla de compás/pulso (acento = línea brillante y sólida, pulso normal = tenue y punteada); abajo, el track completo. Los cues muestran su color de Rekordbox. Tocá cualquiera de los dos carriles para saltar el reproductor ahí.
+      </div>
+      {threeBand !== null && !threeBand.available && (
+        <div style={{ fontSize: 10.5, color: colors.warn, marginBottom: 4 }}>
+          Rekordbox todavía no generó el análisis de forma de onda a color para este track: se ve la grilla y los cues, sin el relleno de la onda.
+        </div>
+      )}
+      <div onClick={handleDetailClick} style={{ height: 110, cursor: handleDetailClick ? 'pointer' : 'default', border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
+        <CDJWaveform
+          source={source}
+          real={real}
+          currentTimeSeconds={currentTimeSeconds}
+          beatTimes={preview.grid.slice(0, 2).map(([ms]) => ms / 1000)}
+          phraseSegments={[]}
+          mode="threeBand"
+          pxPerSecond={CDJ_PX_PER_SECOND}
+          playheadRatio={CDJ_PLAYHEAD_RATIO}
+          markers={[...gridMks, ...cueMks, ...audibleMks]}
+        />
+      </div>
+      <div style={{ display: 'flex', gap: 6, margin: '6px 0', flexWrap: 'wrap' }}>
+        <button style={smallBtn} onClick={() => onJumpPulses(-32)}>◀◀ −32 pulsos</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(-16)}>◀ −16 pulsos</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(16)}>+16 pulsos ▶</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(32)}>+32 pulsos ▶▶</button>
+      </div>
+      <div style={{ height: 50, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
+        <CDJOverview
+          source={source}
+          real={real}
+          currentTimeSeconds={currentTimeSeconds}
+          mode="threeBand"
+          pxPerSecond={CDJ_PX_PER_SECOND}
+          playheadRatio={CDJ_PLAYHEAD_RATIO}
+          markers={[...cueMks, ...audibleMks]}
+          onOverviewPointer={handleOverviewPointer}
+        />
+      </div>
+      <div style={{ ...grey, marginTop: 3, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+        {focus && <span style={{ color: colors.text }}>Cue {(focus.index ?? 0) + 1}: {barPulseLabel((preview.after.find((c) => c.index === selectedIndex) ?? focus).bar, (preview.after.find((c) => c.index === selectedIndex) ?? focus).pulse)} <span style={grey}>({formatMs(focus.ms ?? focus.simple_ms)})</span></span>}
+        {preview.firstAudibleMs !== null && <span style={{ color: colors.warn }}>Línea punteada naranja: primer sonido audible</span>}
+      </div>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ listen without leaving the app (redesign point 0)
+/** Audio around the FIRST proposed cue, over the timeline - reuses ScrubbablePlayer (same seek bar as "Vocales")
+ * and the same cross-section AudioExclusivityContext, so only one clip in the whole Prepare page ever plays.
+ * ``src`` is keyed on the cue's ms, so a phase/shift edit that moves it swaps in a new clip automatically -
+ * ScrubbablePlayer already resets itself on a new ``src`` (see its own `src` effect), which IS the "jump to the
+ * new proposed point" the redesign asks for: no separate button/API needed. Exposes seekTo/pause upward (via
+ * ``ref``) so the waveform above it can seek this same player when clicked. */
+const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, { entryKey: string; preview: ReviewPreview | null; onTimeUpdate?: (seconds: number) => void; onPlayingChange?: (playing: boolean) => void }>(
+  function CueAudioPlayer({ entryKey, preview, onTimeUpdate, onPlayingChange }, handleRef) {
+    const playerRef = useRef<ScrubbablePlayerHandle>(null)
+    const exclusivity = useContext(AudioExclusivityContext)
+    const centerMs = preview ? firstCueMs(preview) : null
+    const id = `review:${entryKey}`
+    useEffect(() => {
+      if (!exclusivity) return
+      exclusivity.register(id, () => playerRef.current?.pause())
+      return () => exclusivity.unregister(id)
+    }, [exclusivity, id])
+    useImperativeHandle(handleRef, () => ({
+      seekTo: (seconds: number) => playerRef.current?.seekTo(seconds),
+      pause: () => playerRef.current?.pause(),
+      getCurrentTime: () => playerRef.current?.getCurrentTime() ?? 0,
+    }), [])
+    if (centerMs === null) {
+      return <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>Todavía no hay un cue propuesto para escuchar.</div>
+    }
+    return (
+      <div style={{ marginBottom: 12 }}>
+        <ScrubbablePlayer
+          ref={playerRef}
+          src={cueClipUrl(entryKey, centerMs)}
+          duration={cueClipDuration(centerMs)}
+          onPlayingChange={(playing) => { if (playing) exclusivity?.notifyPlaying(id); onPlayingChange?.(playing) }}
+          onTimeUpdate={onTimeUpdate}
+        />
+        <div style={{ fontSize: 10.5, color: colors.textFaint, marginTop: 4 }}>
+          Fragmento alrededor del primer cue propuesto, con contexto antes y después. Se actualiza solo si cambiás la fase o el corrimiento.
+        </div>
+      </div>
+    )
+  },
+)
+
+// ------------------------------------------------------------------ "this changes nothing" guard (shared by both the default prompt and the adjust section)
+function NoChangeGuard({ entry, noChangeConfirmed, onConfirm }: { entry: ReviewEntry; noChangeConfirmed: boolean; onConfirm: (checked: boolean) => void }) {
+  return (
+    <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, marginBottom: 10 }}>
+      <AlertTriangle size={14} style={{ flex: 'none', marginTop: 2 }} />
+      <div>
+        <b>{NO_CHANGE_MESSAGE}</b> Cambiá la fase, el corrimiento o algún cue, o confirmá que querés guardar igual.
+        <label style={{ display: 'block', marginTop: 4, color: colors.text, cursor: 'pointer' }}>
+          <input type="checkbox" checked={noChangeConfirmed} onChange={(e) => onConfirm(e.target.checked)} /> Guardar igual, aunque no cambie nada
+        </label>
+      </div>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ detail panel
+function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState }) {
+  const [draft, setDraft] = useState<DecisionData>(() => draftFromEntry(entry))
+  const [selected, setSelected] = useState<number | null>(null)
+  // Redesign: collapsed by default (motivo + línea de tiempo + "¿Está bien así?"); "No, ajustar" expands the
+  // single-phase-selector adjust section; the per-cue table stays hidden behind its own link even inside that.
+  const [adjusting, setAdjusting] = useState(false)
+  const [cueTableOpen, setCueTableOpen] = useState(false)
+  const preview = state.previews[entry.key] ?? null
+  const saved = useMemo(() => draftFromEntry(entry), [entry])
+  const dirty = isDirty(draft, saved)
+  const { loadPreview } = state
+
+  // Real waveform: fetched once per track and cached server-side, not per zoom/phase change (the timeline just
+  // resamples/redraws for whatever window it's showing). `waveform` (mono, frontend/devserver/waveformCache.ts)
+  // feeds blueDetail/overviewPreview - kept working, currently unused. `threeBand` (real Rekordbox PWV6/PWV7 via
+  // pyrekordbox, frontend/devserver's /waveform-3band route) is what the timeline actually draws.
+  const [waveform, setWaveform] = useState<WaveformPeaks | null>(null)
+  const [threeBand, setThreeBand] = useState<ThreeBandWaveform | null>(null)
+  const cuePlayerRef = useRef<ScrubbablePlayerHandle>(null)
+  const [playheadSeconds, setPlayheadSeconds] = useState(0)
+  // The waveform's playhead/scroll looked jumpy during playback: <audio>'s own `timeupdate` (driving
+  // onTimeUpdate/setPlayheadSeconds below) only fires a few times a second, but CDJWaveform.tsx (never edited -
+  // shared with Mix Trainer) redraws on every `currentTimeSeconds` change, so it visibly stepped between updates.
+  // While playing, a requestAnimationFrame loop samples the <audio> element's real currentTime every frame instead
+  // (ScrubbablePlayer.getCurrentTime(), bypassing the throttled event) for a properly smooth ~60fps redraw.
+  // onTimeUpdate above stays wired too, so pausing/scrubbing/seeking still update the playhead when the loop isn't running.
+  const [cuePlaying, setCuePlaying] = useState(false)
+  useEffect(() => {
+    if (!cuePlaying) return
+    let raf = 0
+    const tick = () => {
+      setPlayheadSeconds(cuePlayerRef.current?.getCurrentTime() ?? 0)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [cuePlaying])
+
+  useEffect(() => {
+    setDraft(draftFromEntry(entry))
+    setAdjusting(false)
+    setCueTableOpen(false)
+    setWaveform(null)
+    setThreeBand(null)
+    setPlayheadSeconds(0)
+    setCuePlaying(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry.key, entry.decision.decided_at, entry.stale])
+
+  useEffect(() => {
+    if (!entry.inRekordbox) return
+    let cancelled = false
+    void reviewApi.waveform(entry.key).then((res) => {
+      if (!cancelled && res.ok) setWaveform({ peaksPerSecond: res.data.peaksPerSecond, durationMs: res.data.durationMs, peaks: res.data.peaks })
+    })
+    return () => { cancelled = true }
+  }, [entry.key, entry.inRekordbox])
+
+  useEffect(() => {
+    if (!entry.inRekordbox) return
+    let cancelled = false
+    void reviewApi.waveform3Band(entry.key).then((res) => {
+      if (!cancelled && res.ok) setThreeBand(toThreeBandWaveform(res.data))
+    })
+    return () => { cancelled = true }
+  }, [entry.key, entry.inRekordbox])
+
+  useEffect(() => {
+    if (!entry.inRekordbox) return
+    const t = setTimeout(() => void loadPreview(entry.key, draft), 350)
+    return () => clearTimeout(t)
+  }, [entry.key, entry.inRekordbox, draft, loadPreview])
+
+  const centerMs = preview ? firstCueMs(preview) : null
+  const playheadMs = centerMs !== null ? cueClipStartSeconds(centerMs) * 1000 + playheadSeconds * 1000 : null
+  const currentTimeSeconds = playheadMs !== null ? playheadMs / 1000 : centerMs !== null ? centerMs / 1000 : 0
+
+  const handleJumpPulses = (delta: number) => {
+    if (!preview || centerMs === null) return
+    const target = jumpByPulses(preview.grid, playheadMs ?? centerMs, delta)
+    if (target !== null) cuePlayerRef.current?.seekTo(target / 1000 - cueClipStartSeconds(centerMs))
+  }
+
+  const rows = preview ? cueComparison(preview) : []
+  const phase = draft.phase_offset_beats
+  const approveLabel = hasCorrections(draft) ? 'Guardar corrección y aprobar' : 'Aprobar'
+  const summary = changeSummary(preview)
+  const noChangeConfirmed = !!preview && state.noChangeOk[entry.key] === preview.stateHash
+  const blockedByNoChange = !!summary?.noChange && !noChangeConfirmed
+  const [savedNote, setSavedNote] = useState<string | null>(null)
+  const correctionsKey = JSON.stringify([draft.phase_offset_beats, draft.global_shift, draft.cue_overrides])
+  useEffect(() => setSavedNote(null), [correctionsKey])
+  const canApprove = canApproveEntry({ entry, writing: state.writing, blockedByNoChange })
+  const confirmNoChange = (checked: boolean) => state.confirmNoChange(entry.key, checked && preview ? preview.stateHash : null)
+  const th = { textAlign: 'left', fontWeight: 600, padding: '2px 6px', color: colors.textFaint } as const
+  const td = { padding: '4px 6px', verticalAlign: 'top' } as const
+
+  const handleApprove = async () => {
+    const note = summary ? changeText(summary) : ''
+    const ok = await state.save(entry.key, draft, note)
+    if (ok) setSavedNote(note ? `Decisión guardada: ${note}.` : 'Decisión guardada.')
+  }
+
+  return (
+    <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 16, background: colors.card }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{entry.name}</div>
+          <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>
+            {entry.source === 'old' ? 'Biblioteca vieja' : entry.source === 'new' ? 'Biblioteca nueva' : 'Track de desarrollo'} · {decisionLabel(entry)} · {entry.proposedCues} cues propuestos
+          </div>
+        </div>
+        <DeleteTrackDialog entryKey={entry.key} onDeleted={state.removeEntry} />
+      </div>
+
+      {entry.stale && (
+        <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, marginBottom: 10 }}>
+          <AlertTriangle size={14} style={{ flex: 'none', marginTop: 2 }} />
+          <span>Tu decisión quedó vieja porque cambió el análisis o la grilla de Rekordbox. No se borró: revisala y aprobala de nuevo para poder escribir.</span>
+        </div>
+      )}
+
+      <ul style={{ margin: '0 0 12px', paddingLeft: 18, fontSize: 12, lineHeight: 1.6, color: colors.textDim }}>
+        {entry.flags.length === 0 && <li>Sin dudas: el análisis y Rekordbox coinciden.</li>}
+        {chipsFor(entry).map((c) => <li key={c.code}><b style={{ color: chipColors[c.severity].fg }}>{c.label}:</b> {c.title}</li>)}
+      </ul>
+
+      {!entry.inRekordbox || !entry.hasGrid ? (
+        <div style={{ fontSize: 12, color: colors.textDim }}>{entry.flags.find((f) => f.severity === 'blocker')?.reason_es}</div>
+      ) : (
+        <>
+          {preview && (
+            <div style={{ fontSize: 11.5, color: colors.textDim, lineHeight: 1.7, marginBottom: 10, padding: '8px 10px', background: colors.inputBg, borderRadius: 8 }}>
+              <div>En la grilla de Rekordbox, el <b>compás 1</b> empieza en {formatMs(preview.bar1Ms)}.</div>
+              {phraseLabel(preview) && <div style={{ color: preview.phrase?.status === 'ALIGNED' ? colors.good : colors.warn, fontWeight: 600 }}>{phraseLabel(preview)}</div>}
+              {preview.firstAudible && <div>Primer sonido: <b>{barPulseLabel(preview.firstAudible.bar, preview.firstAudible.pulse)}</b> <span style={grey}>({formatMs(preview.firstAudible.ms)})</span></div>}
+              {preview.analyzerBeat1 && <div>El análisis cuenta su primer pulso en: <b>{barPulseLabel(preview.analyzerBeat1.bar, preview.analyzerBeat1.pulse)}</b> <span style={grey}>({formatMs(preview.analyzerBeat1.ms)})</span></div>}
+            </div>
+          )}
+          <CueAudioPlayer ref={cuePlayerRef} entryKey={entry.key} preview={preview} onTimeUpdate={setPlayheadSeconds} onPlayingChange={setCuePlaying} />
+          <Timeline
+            entryKey={entry.key}
+            trackName={entry.name}
+            preview={preview ?? ({ ...entry, after: [], proposal: [], grid: [], firstAudibleMs: null } as unknown as ReviewPreview)}
+            draft={draft}
+            selectedIndex={selected}
+            waveform={waveform}
+            threeBand={threeBand}
+            currentTimeSeconds={currentTimeSeconds}
+            onSeek={centerMs !== null ? (ms) => cuePlayerRef.current?.seekTo(ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
+            onJumpPulses={handleJumpPulses}
+          />
+
+          {preview && preview.afterStatus !== 'OK' && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 8 }}>Con estos cambios no se puede escribir: {preview.afterReasons.join('; ')}</div>}
+          {preview && preview.manualCues > 0 && <div style={{ ...grey, marginBottom: 8 }}>Este track tiene {preview.manualCues} memory cues manuales: se conservan, igual que los hot cues.</div>}
+
+          {!adjusting && (
+            <div style={{ marginBottom: 4 }}>
+              {summary && summary.noChange && <NoChangeGuard entry={entry} noChangeConfirmed={noChangeConfirmed} onConfirm={confirmNoChange} />}
+              {summary && !summary.noChange && <div style={{ ...grey, marginBottom: 8 }}>Con esta opción: {changeText(summary)}.</div>}
+              <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>¿Está bien así?</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                <button disabled={!canApprove} title={blockedByNoChange ? NO_CHANGE_MESSAGE : undefined} style={canApprove ? buttonPrimary : buttonDisabled} onClick={() => void handleApprove()}>
+                  <Check size={12} style={{ marginRight: 4, verticalAlign: -1 }} />Sí, está bien
+                </button>
+                <button style={smallBtn} onClick={() => setAdjusting(true)}>No, ajustar</button>
+              </div>
+              {savedNote && <div style={{ fontSize: 12, color: colors.good, marginBottom: 8 }}>{savedNote}</div>}
+            </div>
+          )}
+
+          {adjusting && (
+            <div style={{ marginBottom: 4 }}>
+              <button style={{ ...smallBtn, marginBottom: 10 }} onClick={() => setAdjusting(false)}>‹ Ocultar ajustes</button>
+
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>¿Dónde empieza el compás de verdad?</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                  {[0, 1, 2, 3].map((k) => (
+                    <button key={k} title={phaseSentence(k)} style={{ ...smallBtn, ...(phase === k ? { background: colors.accent, color: colors.accentText } : {}) }} onClick={() => setDraft(setPhase(draft, k))}>
+                      Pulso {k + 1}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ fontSize: 11.5, color: colors.textDim }}>
+                  {phaseSentence(phase)} Cada cue se ajusta al pulso {phase + 1} más cercano. La línea de tiempo de arriba muestra la vista previa al toque.
+                  {phase !== saved.phase_offset_beats && <span style={{ color: colors.warn }}> (Guardada: pulso {saved.phase_offset_beats + 1}. Tocá Aprobar para guardar el cambio.)</span>}
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 2 }}>Ajuste fino adicional: correr todos los cues <span style={{ fontWeight: 400, color: colors.textDim }}>({globalShiftText(draft.global_shift)})</span></div>
+                <div style={{ ...grey, marginBottom: 4 }}>Usá esto solo si, además del pulso elegido arriba, hace falta correr todo un poco más (por ejemplo, medio compás) - no es otra forma de elegir la fase.</div>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'bars', -1))}>− 1 compás</button>
+                  <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'bars', 1))}>+ 1 compás</button>
+                  <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'beats', -2))}>− 2 pulsos</button>
+                  <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'beats', -1))}>− 1 pulso</button>
+                  <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'beats', 1))}>+ 1 pulso</button>
+                  <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'beats', 2))}>+ 2 pulsos</button>
+                  <button style={smallBtn} disabled={!draft.global_shift.bars && !draft.global_shift.beats} onClick={() => setDraft({ ...draft, global_shift: { bars: 0, beats: 0 } })}>Sin corrimiento</button>
+                </div>
+              </div>
+
+              <button style={{ ...smallBtn, marginBottom: 8 }} onClick={() => setCueTableOpen((v) => !v)}>
+                {cueTableOpen ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />} Ajustar un cue en particular
+              </button>
+              {cueTableOpen && (
+                <table style={{ width: '100%', fontSize: 11.5, borderCollapse: 'collapse', marginBottom: 12 }}>
+                  <thead>
+                    <tr>
+                      <th style={th}>#</th><th style={th}>Estado</th><th style={th}>Hoy en Rekordbox</th><th style={th}>Propuesta del análisis</th><th style={th}>Con tu elección</th><th style={th}>Corrimiento</th><th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => {
+                      const removed = r.after === null
+                      return (
+                        <tr key={r.index} onClick={() => setSelected(r.index)} style={{ cursor: 'pointer', background: selected === r.index ? colors.raised : 'transparent', opacity: removed ? 0.5 : 1, borderTop: `1px solid ${colors.rowDivider}` }}>
+                          <td style={td}>{r.index + 1}</td>
+                          <td style={td}><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: swatch(r.colorLabel), marginRight: 6 }} />{r.state}</td>
+                          <td style={td}>{r.current}{r.currentMs !== null && <div style={grey}>{formatMs(r.currentMs)}</div>}</td>
+                          <td style={td}>{r.analyzer}</td>
+                          <td style={{ ...td, textDecoration: removed ? 'line-through' : 'none' }}>
+                            {removed ? 'Quitado' : r.after}
+                            {!removed && <div style={grey}>{formatMs(r.afterMs)} <span style={{ color: colors.warn }}>{cueOverrideLabel(draft, r.index)}</span></div>}
+                          </td>
+                          <td style={td}>{removed ? '' : shiftText(r.shift)}</td>
+                          <td style={{ ...td, whiteSpace: 'nowrap' }}>
+                            <button style={smallBtn} onClick={(e) => { e.stopPropagation(); setDraft(moveCue(draft, r.index, -1)) }}>◀ 1 compás</button>{' '}
+                            <button style={smallBtn} onClick={(e) => { e.stopPropagation(); setDraft(moveCue(draft, r.index, 1)) }}>1 compás ▶</button>{' '}
+                            <button style={smallBtn} onClick={(e) => { e.stopPropagation(); setDraft(removed ? resetCue(draft, r.index) : toggleDeleteCue(draft, r.index)) }}>{removed ? 'Devolver' : 'Quitar'}</button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              )}
+
+              {summary && summary.noChange && <NoChangeGuard entry={entry} noChangeConfirmed={noChangeConfirmed} onConfirm={confirmNoChange} />}
+              {summary && !summary.noChange && <div style={{ ...grey, marginBottom: 8 }}>Con esta opción: {changeText(summary)}.</div>}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                <button disabled={!canApprove} title={blockedByNoChange ? NO_CHANGE_MESSAGE : undefined} style={canApprove ? buttonPrimary : buttonDisabled} onClick={() => void handleApprove()}>
+                  <Check size={12} style={{ marginRight: 4, verticalAlign: -1 }} />{approveLabel}
+                </button>
+                <button disabled={!entry.inRekordbox} style={entry.inRekordbox ? smallBtn : buttonDisabled} onClick={() => { setDraft(defaultDraft()); void state.restore(entry.key) }}>
+                  Restaurar propuesta
+                </button>
+              </div>
+              {savedNote && <div style={{ fontSize: 12, color: colors.good, marginBottom: 8 }}>{savedNote}</div>}
+            </div>
+          )}
+        </>
+      )}
+
+      <WriteBox entry={entry} state={state} dirty={dirty} />
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ the section
+export default function ReviewSection({ state }: { state: ReviewState }) {
+  const [filter, setFilter] = useState<ReviewFilter>('TODOS')
+  const [query, setQuery] = useState('')
+  const [playlist, setPlaylist] = useState<string>(ALL_GROUP)
+  const { entries, groups } = state
+  useEffect(() => setPlaylist(resolveInitialGroup(groups, loadPersistedPlaylistFilter())), [groups])
+  const choosePlaylist = (id: string) => {
+    setPlaylist(id)
+    savePersistedPlaylistFilter(id === ALL_GROUP ? null : id)
+  }
+  const byPlaylist = useMemo(() => filterByGroup(entries, playlist), [entries, playlist])
+  const reviewCount = byPlaylist.filter(needsReview).length
+  const visible = useMemo(() => filterEntries(byPlaylist, filter, query), [byPlaylist, filter, query])
+  const selected = entries.find((e) => e.key === state.selectedKey) ?? null
+  const reasons = countByReason(byPlaylist)
+  const clean = cleanPending(byPlaylist)
+  const writable = batchWritable(byPlaylist)
+  const filterBtn = (id: ReviewFilter, label: string, n: number) => (
+    <button key={id} onClick={() => setFilter(id)} style={{ ...smallBtn, ...(filter === id ? { background: colors.accent, color: colors.accentText } : {}) }}>
+      {label} ({n})
+    </button>
+  )
+
+  return (
+    <div id={REVIEW_SECTION_ANCHOR_ID} style={{ marginBottom: 24, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16, background: colors.bg }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>Para revisar <span style={{ color: colors.warn }}>({reviewCount})</span></div>
+        <span style={{ fontSize: 11, color: state.rekordboxOpen ? colors.warn : colors.textFaint }}>{state.rekordboxOpen ? 'Rekordbox está abierto: cerralo para escribir.' : 'Rekordbox cerrado'}</span>
+        <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => void state.refresh()} disabled={state.loading}>
+          <RefreshCw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />{state.loading ? 'Actualizando…' : 'Actualizar'}
+        </button>
+        <button style={clean.length ? smallBtn : buttonDisabled} disabled={!clean.length} onClick={() => void state.approveClean()}>Aprobar todos los que no tienen dudas ({clean.length})</button>
+        <button
+          style={writable.length && !state.rekordboxOpen ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
+          disabled={!writable.length || state.rekordboxOpen || state.writing}
+          title={state.rekordboxOpen ? 'Cerrá Rekordbox para escribir.' : undefined}
+          onClick={() => window.confirm(`Escribir ${writable.length} tracks aprobados en Rekordbox? Es todo o nada y se hace una copia de seguridad antes.`) && void state.writeKeys(writable.map((e) => e.key))}
+        >
+          Escribir todos los aprobados ({writable.length})
+        </button>
+      </div>
+      {!state.playlistsAvailable && <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>Cerrá Rekordbox para ver las playlists de Rekordbox (por ahora solo se agrupa por descargas sin importar).</div>}
+      {groups.length > 0 && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+          <button onClick={() => choosePlaylist(ALL_GROUP)} style={{ ...smallBtn, ...(playlist === ALL_GROUP ? { background: colors.accent, color: colors.accentText } : {}) }}>Todas</button>
+          {groups.map((g) => (
+            <button key={g.id} onClick={() => choosePlaylist(g.id)} title={groupLabel(g)} style={{ ...smallBtn, ...(playlist === g.id ? { background: colors.accent, color: colors.accentText } : {}) }}>
+              {groupLabel(g)} ({g.total})
+            </button>
+          ))}
+        </div>
+      )}
+      {state.error && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{state.error}</div>}
+      {state.notice && <div style={{ color: colors.textDim, fontSize: 12, marginBottom: 8 }}>{state.notice}</div>}
+      {state.lastWrite && state.lastWrite.keys.length > 1 && <WriteResult result={state.lastWrite} />}
+
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
+        {filterBtn('TODOS', 'Con dudas', reviewCount)}
+        {reasons.map((r) => filterBtn(r.code, reasonLabel(r.code), r.count))}
+        {filterBtn('VIEJAS', 'Decisión vieja', entries.filter((e) => e.stale).length)}
+        {filterBtn('APROBADOS', 'Aprobados', entries.filter((e) => e.decision.status !== 'pending' && !e.stale).length)}
+        {filterBtn('SIN_DUDAS', 'Sin dudas', entries.filter((e) => !needsReview(e)).length)}
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar…" style={{ marginLeft: 'auto', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '3px 8px', fontSize: 11 }} />
+      </div>
+
+      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+        <div style={{ width: 380, flex: 'none', maxHeight: 520, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
+          {visible.length === 0 && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>{state.loading ? 'Cargando…' : 'No hay tracks en este filtro.'}</div>}
+          {visible.map((e) => (
+            <button key={e.key} onClick={() => state.select(e.key)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 12px', border: 'none', borderBottom: `1px solid ${colors.rowDivider}`, borderLeft: `2px solid ${e.key === state.selectedKey ? colors.accent : 'transparent'}`, background: e.key === state.selectedKey ? colors.card : 'transparent', color: colors.text, fontFamily: 'inherit', cursor: 'pointer' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
+                {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} />)}
+                <span style={{ fontSize: 10, color: e.stale ? colors.warn : colors.textFaint, marginLeft: 'auto' }}>{decisionLabel(e)} · {e.proposedCues} cues</span>
+              </div>
+            </button>
+          ))}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ selected-track actions inside Prepare's pipeline panel
+export function TrackReviewActions({ entry, state }: { entry: ReviewEntry | undefined; state: ReviewState }) {
+  if (!entry) {
+    return <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.5 }}>Este track no está conectado a Rekordbox (solo datos de ejemplo), así que no se puede aprobar ni escribir.</div>
+  }
+  const quick = entry.summary.auto_eligible && entry.decision.status === 'pending' && entry.inRekordbox
+  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty: false, preview: state.previews[entry.key] ?? null, writing: state.writing, ...noChangeFlags(state, entry.key, state.previews[entry.key] ?? null) })
+  return (
+    <>
+      <button
+        disabled={!quick}
+        style={quick ? buttonPrimary : buttonDisabled}
+        onClick={() => void state.save(entry.key, defaultDraft())}
+      >
+        Aprobar
+      </button>
+      {!quick && <div style={{ fontSize: 10.5, color: colors.textFaint }}>{entry.decision.status !== 'pending' ? `${decisionLabel(entry)}.` : entry.flags.length ? 'Tiene dudas: revisalo en «Para revisar».' : ''}</div>}
+      <button onClick={() => state.select(entry.key)} style={smallBtn}>Abrir en «Para revisar»</button>
+      <button disabled={!ws.enabled} style={ws.enabled ? { ...buttonPrimary, background: colors.dangerSolid } : buttonDisabled} onClick={() => void state.writeKeys([entry.key])}>
+        Escribir en Rekordbox
+      </button>
+      {ws.reason && <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.5 }}>{ws.reason}</div>}
+    </>
+  )
+}
