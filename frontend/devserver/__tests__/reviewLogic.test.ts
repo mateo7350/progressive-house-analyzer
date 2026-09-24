@@ -185,6 +185,14 @@ test('gridMarkers: the accent pulse (bar start under the chosen phase) is solid/
   assert.ok(accents.every((m) => (m.glow ?? 0) > (marks.find((x) => x.style === 'dashed')?.glow ?? 99)))
 })
 
+test('gridMarkers: the accent pulse is NOT white - it must be distinguishable from CDJWaveform\'s own opaque-white playhead (pixel-sampling the rendered canvas confirmed both read as "a plain white line" ~7px apart)', () => {
+  const grid: Array<[number, number]> = [[1000, 1], [1500, 2]]
+  const marks = gridMarkers(grid, 0, 1, 5)
+  const accent = marks.find((m) => m.style === 'solid')!
+  assert.ok(accent, 'expected an accent marker')
+  assert.doesNotMatch(accent.color, /^(#fff|#ffffff|white|rgba?\(255,\s*255,\s*255)/i)
+})
+
 test('gridMarkers: the accent follows the chosen phase, not always beat_in_bar===1', () => {
   const grid: Array<[number, number]> = [[1000, 1], [1500, 2], [2000, 3], [2500, 4]]
   const marks = gridMarkers(grid, 2, 2, 5) // phase 2 -> beat_in_bar 3 is the accent

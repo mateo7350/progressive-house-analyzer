@@ -451,8 +451,16 @@ export interface WaveformMarker {
   glow?: number
 }
 
-const ACCENT_COLOR = 'rgba(255,255,255,0.95)'
-const PULSE_COLOR = 'rgba(255,255,255,0.3)'
+// A near-white ACCENT_COLOR used to sit right next to CDJWaveform's own opaque-white playhead (#ffffff) - at only
+// ~7px apart in practice, both read as "a plain white line" and were impossible to tell apart at a glance
+// (confirmed by pixel-sampling the rendered canvas: playhead x≈175 vs a bar-start marker at x≈182, both >220
+// brightness, neutral color). A cool teal keeps the "bar start" identity clearly distinct from the white playhead,
+// from every cue's own saturated Rekordbox color (REKORDBOX_COLOR_HEX - pink/red/orange/yellow/green/aqua/blue/
+// purple), from the audible-sound marker's amber (colors.warn), and from the reference-cue marker's violet
+// (colors.accent) - while staying visually secondary (dim pulses, moderate glow) to all of those, per its role as
+// a background structural guide rather than a doubt/decision marker.
+const ACCENT_COLOR = 'rgba(110,210,225,0.92)'
+const PULSE_COLOR = 'rgba(110,210,225,0.32)'
 
 /**
  * Every PQTZ grid pulse within ``centerSeconds`` ± ``windowSeconds`` as a WaveformMarker - the accent pulse
