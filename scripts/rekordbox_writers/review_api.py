@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rekordbox_sync as sync  # noqa: E402
 import review_decisions as rd  # noqa: E402
 import playlists_readonly as pl  # noqa: E402
+import unanalyzed_tracks as ut  # noqa: E402
 import vocal_questions as vq  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
 import forgotten_tracks as ft  # noqa: E402
@@ -233,6 +234,22 @@ def cmd_review_list(req: dict) -> dict:
     out.sort(key=lambda e: (-e["summary"]["doubt_score"], e["name"] or ""))
     return {"ok": True, "rekordboxOpen": bool(pid()), "generatedAt": datetime.now().isoformat(), "tracks": out, "groups": groups, "playlistsAvailable": available,
             "masterDbUnchanged": sync.sha256(DB) == sha_before}
+
+
+def cmd_unanalyzed_tracks(req: dict) -> dict:
+    """Rekordbox tracks with no PHA analysis at all yet (old/dev/new library plans don't know their path) -
+    read-only, same "needs Rekordbox closed" gate as playlists (a bulk DjmdContent scan, like reading real
+    playlists, needs the pyrekordbox session)."""
+    db, tables, pid = _open_db()
+    try:
+        available = not pid()
+        if not available:
+            return {"ok": True, "rekordboxOpen": True, "available": False, "tracks": []}
+        known_paths = {pl.normalize_path(p.get("path")) for p in all_plans()}
+        tracks = ut.find_unanalyzed_tracks(db.session, tables, known_paths)
+    finally:
+        _close(db)
+    return {"ok": True, "rekordboxOpen": bool(pid()), "available": True, "tracks": tracks}
 
 
 def _resolve(db, tables, key: str, draft: dict | None = None):
@@ -857,7 +874,7 @@ COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "voc
             "decision": cmd_decision, "vocal-mark-beat": cmd_vocal_mark_beat, "write": cmd_write,
             "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
-            "waveform-3band": cmd_waveform_3band}
+            "waveform-3band": cmd_waveform_3band, "unanalyzed-tracks": cmd_unanalyzed_tracks}
 
 
 def main(argv=None) -> int:

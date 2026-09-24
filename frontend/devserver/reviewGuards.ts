@@ -286,6 +286,7 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         return safe('status', { trackId })
       }
       if (route === 'review-list' && method === 'GET') return safe('review-list', {})
+      if (route === 'unanalyzed-tracks' && method === 'GET') return safe('unanalyzed-tracks', {})
       if (route === 'health' && method === 'GET') return safe('health', {})
       if (route === 'vocal-list' && method === 'GET') return safe('vocal-list', { playlist: query.get('playlist') ?? '' })
       if (route === 'vocal-policy' && method === 'GET') return safe('vocal-policy', {})

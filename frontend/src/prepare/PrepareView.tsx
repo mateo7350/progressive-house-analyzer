@@ -23,6 +23,8 @@ import ReviewSection, { TrackReviewActions, useReviewState } from './ReviewSecti
 import { useVocalState } from './VocalSection'
 import { findEntryByPath, overlayMemoryCueStatus } from './reviewLogic'
 import { AudioExclusivityContext, useAudioExclusivity } from './audioExclusivity'
+import { runPhaAnalysis, type RealAnalysisSummary } from './phaAnalysis'
+import UnanalyzedTracksSection from './UnanalyzedTracksSection'
 
 // Old Library stays on MOCK_TRACKS (Shell V1 placeholder data, unchanged).
 // The mock 'new_official' rows (deep_horizon/night_current/slow_tide) were
@@ -41,21 +43,6 @@ function withReviewStatus(t: Track, status: 'proposed' | 'approved' | 'written' 
 
 function nowIso() {
   return new Date().toISOString()
-}
-
-// Shape of scripts/analyze_new_library_track_v1.py's summary.json - only
-// the fields this view actually reads from it.
-interface RealAnalysisSummary {
-  final_status: 'READY' | 'MANUAL_REVIEW' | 'FAILED'
-  failed_stage?: string
-  error?: string
-  beat_anchor?: { status: string; anchor_method?: string; bpm?: number; beat_count?: number }
-  quadratures?: { status: string; count?: number }
-  harmonic?: { status: string }
-  rhythm?: { status: string }
-  vocal?: { status: string; region_count?: number }
-  timeline?: { status: string; state_runs?: number; unique_states?: string[] }
-  memory_cues?: { status: string; cue_count?: number }
 }
 
 type Tier = 'pending' | 'computed' | 'approved' | 'written' | 'error'
@@ -234,33 +221,10 @@ export default function PrepareView() {
     setAnalyzeError(null)
     const trackId = t.identity.id
     try {
-      const res = await fetch('/api/pha-analysis/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audioPath: t.identity.audioPath, sourceUrl: t.identity.sourceUrl }),
-      })
-      if (res.status !== 202) {
-        const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || `analyze failed to start (${res.status})`)
-      }
-      const { runId } = await res.json()
-
-      // Poll a small, bounded-size status file - not a real percentage
-      // (the user explicitly doesn't want a fake one), just which frozen
-      // stage is currently running.
-      // eslint-disable-next-line no-constant-condition
-      while (true) {
-        await new Promise((r) => setTimeout(r, 2000))
-        const poll = await fetch(`/api/pha-analysis/status?runId=${encodeURIComponent(runId)}`)
-        if (!poll.ok) throw new Error(`lost track of analysis run (${poll.status})`)
-        const { status, summary } = await poll.json()
-        if (status?.stage) setAnalyzeStage(status.stage)
-        if (summary) {
-          setAnalyzeSummaries((prev) => ({ ...prev, [trackId]: summary }))
-          applyRealAnalysisResult(trackId, summary)
-          break
-        }
-      }
+      if (!t.identity.audioPath) throw new Error('missing_audioPath') // New Official Library tracks always have one; a mock/old track reaching here would be a real bug elsewhere
+      const summary = await runPhaAnalysis({ audioPath: t.identity.audioPath, sourceUrl: t.identity.sourceUrl }, setAnalyzeStage)
+      setAnalyzeSummaries((prev) => ({ ...prev, [trackId]: summary }))
+      applyRealAnalysisResult(trackId, summary)
     } catch (err) {
       setAnalyzeError(err instanceof Error ? err.message : String(err))
       updateTrack(trackId, (prev) => ({
@@ -335,6 +299,7 @@ export default function PrepareView() {
         {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>New Official Library path not configured — see Settings.</span>}
       </div>
       {scanError && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{scanError}</div>}
+      <UnanalyzedTracksSection onAnalyzed={() => void review.refresh()} />
       <AudioExclusivityContext.Provider value={audioExclusivity}>
         <ReviewSection state={review} vocal={vocal} />
       </AudioExclusivityContext.Provider>
