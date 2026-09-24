@@ -188,6 +188,10 @@ function swatch(label: string | null) {
 }
 
 const smallBtn = { ...buttonSecondary, padding: '3px 8px', fontSize: 11 } as const
+// buttonDisabled (theme.ts) carries buttonBase's own padding/fontSize (bigger than smallBtn's), so a button that
+// switches between smallBtn and buttonDisabled visibly changes width and pushes its neighbors - e.g. the CUE button
+// above going smallBtn -> buttonDisabled the moment playback starts. Same disabled look, smallBtn's own sizing kept.
+const smallBtnDisabled = { ...smallBtn, background: buttonDisabled.background, border: buttonDisabled.border, color: buttonDisabled.color, cursor: buttonDisabled.cursor } as const
 
 /** "Nothing moves" flags for the write rule: the option equals what Rekordbox has, and whether the user confirmed it anyway. */
 function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview | null) {
@@ -421,7 +425,7 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
           <button
             disabled={playing}
             title={playing ? 'CUE no hace nada mientras reproduce' : 'Ajusta la posición al pulso más cercano de la grilla, sin reproducir'}
-            style={playing ? buttonDisabled : smallBtn}
+            style={playing ? smallBtnDisabled : smallBtn}
             onClick={handleCue}
           >
             CUE
