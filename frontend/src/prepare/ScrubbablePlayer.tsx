@@ -91,7 +91,13 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       <audio
         ref={ref}
         src={src}
-        preload="metadata"
+        // "metadata" (a lightweight partial fetch just to resolve duration) is fine for a small pad-bounded clip,
+        // but the server has no Range-request support (a plain 200 + the full re-transcoded body every time, no
+        // Content-Length) - for a full-track stream (no `duration` prop given, e.g. "Escuchar completo") the
+        // browser's metadata-only probe never resolves against that, and playback can get stuck even after
+        // play() is called. "auto" (eager loading) avoids that: only kicks in when the caller doesn't already
+        // know the duration, so the normal clip case is unaffected.
+        preload={isValidDuration(knownDuration ?? NaN) ? 'metadata' : 'auto'}
         onPlay={() => {
           setPlaying(true)
           onPlayingChange?.(true)
