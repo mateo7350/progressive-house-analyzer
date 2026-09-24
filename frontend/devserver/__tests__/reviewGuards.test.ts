@@ -197,6 +197,34 @@ async function main() {
     assert.deepEqual(calls[0], { command: 'forget-track', payload: { key: '1' } })
   })
 
+  await test('delete-preview-batch: needs a non-empty key list, rejects unsafe keys, forwards a valid one', async () => {
+    const { handler, calls } = makeHandler({ 'delete-preview-batch': { ok: true, tracks: [], rekordboxOpen: false } })
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/delete-preview-batch', q(), { keys: [] }))!.status, 400)
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/delete-preview-batch', q(), { keys: ['../evil'] }))!.status, 400)
+    assert.equal(calls.length, 0)
+    const ok = await handler.handle('POST', '/api/rekordbox-review/delete-preview-batch', q(), { keys: ['1', '2'] })
+    assert.equal(ok!.status, 200)
+    assert.deepEqual(calls[0], { command: 'delete-preview-batch', payload: { keys: ['1', '2'] } })
+  })
+
+  await test('delete-batch: needs a valid key list AND confirm:true (Node-side, never reaches Python without it)', async () => {
+    const { handler, calls } = makeHandler({ 'delete-batch': { ok: true, tracks: [] } })
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/delete-batch', q(), { keys: ['1'] }))!.status, 400)
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/delete-batch', q(), { keys: [], confirm: true }))!.status, 400)
+    assert.equal(calls.length, 0)
+    const ok = await handler.handle('POST', '/api/rekordbox-review/delete-batch', q(), { keys: ['1', '2'], confirm: true })
+    assert.equal(ok!.status, 200)
+    assert.deepEqual(calls[0], { command: 'delete-batch', payload: { keys: ['1', '2'], confirm: true } })
+  })
+
+  await test('forget-batch: needs a non-empty valid key list, no confirm required (nothing to lose in Rekordbox)', async () => {
+    const { handler, calls } = makeHandler({ 'forget-batch': { ok: true, tracks: [] } })
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/forget-batch', q(), { keys: [] }))!.status, 400)
+    const ok = await handler.handle('POST', '/api/rekordbox-review/forget-batch', q(), { keys: ['1', '2'] })
+    assert.equal(ok!.status, 200)
+    assert.deepEqual(calls[0], { command: 'forget-batch', payload: { keys: ['1', '2'] } })
+  })
+
   await test('unsafe keys and unknown routes are rejected; other paths fall through', async () => {
     const { handler, calls } = makeHandler()
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '../../etc' }))!.status, 400)

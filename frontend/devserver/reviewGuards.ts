@@ -46,6 +46,8 @@ const ERROR_STATUS: Record<string, number> = {
   STILL_IN_REKORDBOX: 409,
   NO_AUDIO: 404,
   NOTHING_TO_WRITE: 400,
+  NOTHING_SELECTED: 400,
+  DELETE_FAILED: 500,
   NO_DB: 500,
   CONFIRM_REQUIRED: 400,
   PERSISTENCE_UNCONFIRMED: 500,
@@ -209,6 +211,14 @@ export function validateVocalBatchAnswerBody(body: VocalBatchAnswerBody): { ok: 
   return { ok: true, contentId: body.contentId, quadratures: list.quadratures, respuesta: body.respuesta }
 }
 
+/** A non-empty, bounded list of safe keys - shared by the batch delete/forget routes (point 2's multi-select). */
+export function validateKeyList(keys: unknown): { ok: true; keys: string[] } | { ok: false; error: string; message: string } {
+  if (!Array.isArray(keys) || keys.length === 0) return { ok: false, error: 'NOTHING_SELECTED', message: 'No hay tracks seleccionados.' }
+  if (keys.length > MAX_WRITE_KEYS) return { ok: false, error: 'TOO_MANY', message: MESSAGES_ES.tooMany }
+  if (!keys.every((k) => typeof k === 'string' && SAFE_KEY.test(k))) return { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey }
+  return { ok: true, keys: keys as string[] }
+}
+
 /** Preconditions checked in Node before anything is sent to the Python writer. */
 export function checkWriteRequest(body: WriteBody, registry: PreviewRegistry): { ok: true; keys: string[]; hashes: Record<string, string> } | { ok: false; status: number; error: string; message: string } {
   const keys = body.keys
@@ -343,6 +353,23 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         const check = checkWriteRequest(body as WriteBody, registry)
         if (!check.ok) return { status: check.status, body: { ok: false, error: check.error, message: check.message } }
         return safe('write', { keys: check.keys, previewHashes: check.hashes })
+      }
+      if (route === 'delete-preview-batch') {
+        const keys = validateKeyList(body.keys)
+        if (!keys.ok) return { status: 400, body: { ok: false, error: keys.error, message: keys.message } }
+        return safe('delete-preview-batch', { keys: keys.keys })
+      }
+      if (route === 'delete-batch') {
+        const keys = validateKeyList(body.keys)
+        if (!keys.ok) return { status: 400, body: { ok: false, error: keys.error, message: keys.message } }
+        // Same rule as single delete: the explicit confirmation flag is REQUIRED here too, never just Python-side.
+        if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: 'Falta la confirmación explícita: no se borró nada.' } }
+        return safe('delete-batch', { keys: keys.keys, confirm: true })
+      }
+      if (route === 'forget-batch') {
+        const keys = validateKeyList(body.keys)
+        if (!keys.ok) return { status: 400, body: { ok: false, error: keys.error, message: keys.message } }
+        return safe('forget-batch', { keys: keys.keys })
       }
       if (route === 'delete') {
         if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }

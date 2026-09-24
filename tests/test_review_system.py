@@ -19,6 +19,7 @@ from unittest.mock import patch
 
 import audio_probe  # noqa: E402
 import bar_positions as bp  # noqa: E402
+import delete_track_v1 as dt  # noqa: E402
 import forgotten_tracks as ft  # noqa: E402
 import review_api as api  # noqa: E402
 import review_decisions as rd  # noqa: E402
@@ -204,6 +205,104 @@ class ForgottenTracksTests(unittest.TestCase):
             finally:
                 api._reset_plans_cache()
         self.assertEqual([p.get("content_id") for p in out], ["2"])
+
+
+class BatchDeleteForgetTests(unittest.TestCase):
+    """cmd_delete_preview_batch/cmd_delete_batch/cmd_forget_batch (point 2: multi-select) - orchestration only
+    (looping, confirm/Rekordbox gating, per-row ok:true/false reporting that never hides a sibling row's real
+    result). The underlying per-track safety (backup, verified transaction, rollback) is delete_track_v1's own
+    job and is already covered end-to-end, with a real DB, by test_delete_track_v1.py."""
+
+    def setUp(self):
+        self.rekordbox_open = False
+        self._orig_open_db, self._orig_close = api._open_db, api._close
+        api._open_db = lambda: (None, None, (lambda: 12345 if self.rekordbox_open else 0))
+        api._close = lambda db: None
+        self.addCleanup(setattr, api, "_open_db", self._orig_open_db)
+        self.addCleanup(setattr, api, "_close", self._orig_close)
+
+    def test_batch_keys_rejects_an_empty_or_missing_list(self):
+        for fn in (api.cmd_delete_preview_batch, api.cmd_delete_batch, api.cmd_forget_batch):
+            with self.assertRaises(api.ApiError) as cm:
+                fn({"keys": []})
+            self.assertEqual(cm.exception.code, "NOTHING_SELECTED")
+
+    def test_delete_preview_batch_reports_one_row_per_key_never_raises_for_a_bad_one(self):
+        def fake_resolve(db, tables, key):
+            if key == "bad":
+                raise api.ApiError("UNKNOWN_TRACK", "no existe")
+            return {"track": f"T{key}"}, f"cid-{key}"
+        with patch.object(api, "_resolve_content_id", side_effect=fake_resolve), \
+             patch.object(api.dt, "preview_delete", side_effect=lambda cid: {"ok": True, "contentId": cid, "title": f"Title {cid}"}):
+            result = api.cmd_delete_preview_batch({"keys": ["1", "bad", "2"]})
+        rows = {r["key"]: r for r in result["tracks"]}
+        self.assertTrue(rows["1"]["ok"])
+        self.assertEqual(rows["1"]["title"], "Title cid-1")
+        self.assertFalse(rows["bad"]["ok"])
+        self.assertEqual(rows["bad"]["error"], "UNKNOWN_TRACK")
+        self.assertTrue(rows["2"]["ok"])
+
+    def test_delete_batch_requires_confirm_true(self):
+        with self.assertRaises(api.ApiError) as cm:
+            api.cmd_delete_batch({"keys": ["1"]})
+        self.assertEqual(cm.exception.code, "CONFIRM_REQUIRED")
+
+    def test_delete_batch_requires_rekordbox_closed(self):
+        self.rekordbox_open = True
+        with self.assertRaises(api.ApiError) as cm:
+            api.cmd_delete_batch({"keys": ["1"], "confirm": True})
+        self.assertEqual(cm.exception.code, "REKORDBOX_OPEN")
+
+    def test_delete_batch_one_blocked_track_never_hides_the_others_successes(self):
+        def fake_resolve(db, tables, key):
+            return {"track_id": key}, f"cid-{key}"
+
+        def fake_delete_track(content_id, confirm, track_id):
+            if content_id == "cid-2":
+                raise dt.DeleteBlocked("bloqueado", "BLOCKED")
+            return {"ok": True, "db": {}, "audio": {}, "sidecars": {}}
+
+        with patch.object(api, "_resolve_content_id", side_effect=fake_resolve), \
+             patch.object(api.dt, "delete_track", side_effect=fake_delete_track):
+            result = api.cmd_delete_batch({"keys": ["1", "2", "3"], "confirm": True})
+        rows = {r["key"]: r for r in result["tracks"]}
+        self.assertTrue(rows["1"]["ok"])
+        self.assertFalse(rows["2"]["ok"])
+        self.assertEqual(rows["2"]["error"], "BLOCKED")
+        self.assertTrue(rows["3"]["ok"])  # never stopped by #2's failure
+
+    def test_delete_batch_survives_an_unexpected_per_track_exception(self):
+        def fake_resolve(db, tables, key):
+            return {"track_id": key}, f"cid-{key}"
+
+        def fake_delete_track(content_id, confirm, track_id):
+            if content_id == "cid-2":
+                raise RuntimeError("ABORT_UNEXPECTED_CONTENT_COUNT_DELTA")
+            return {"ok": True, "db": {}, "audio": {}, "sidecars": {}}
+
+        with patch.object(api, "_resolve_content_id", side_effect=fake_resolve), \
+             patch.object(api.dt, "delete_track", side_effect=fake_delete_track):
+            result = api.cmd_delete_batch({"keys": ["1", "2", "3"], "confirm": True})
+        rows = {r["key"]: r for r in result["tracks"]}
+        self.assertTrue(rows["1"]["ok"])
+        self.assertFalse(rows["2"]["ok"])
+        self.assertEqual(rows["2"]["error"], "DELETE_FAILED")
+        self.assertTrue(rows["3"]["ok"])
+
+    def test_forget_batch_reports_one_row_per_key_including_still_in_rekordbox(self):
+        def fake_cmd_forget_track(req):
+            key = req["key"]
+            if key == "still-there":
+                raise api.ApiError("STILL_IN_REKORDBOX", "todavía está")
+            return {"ok": True, "key": key, "forgottenAt": "t"}
+
+        with patch.object(api, "cmd_forget_track", side_effect=fake_cmd_forget_track):
+            result = api.cmd_forget_batch({"keys": ["1", "still-there", "2"]})
+        rows = {r["key"]: r for r in result["tracks"]}
+        self.assertTrue(rows["1"]["ok"])
+        self.assertFalse(rows["still-there"]["ok"])
+        self.assertEqual(rows["still-there"]["error"], "STILL_IN_REKORDBOX")
+        self.assertTrue(rows["2"]["ok"])
 
 
 class DecisionStoreTests(unittest.TestCase):

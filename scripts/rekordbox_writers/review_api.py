@@ -716,6 +716,92 @@ def cmd_forget_track(req: dict) -> dict:
     return {"ok": True, "key": key, "forgottenAt": entry_doc["forgotten_at"]}
 
 
+MAX_BATCH_KEYS = 300  # matches the existing batch-preview slicing convention (cmd_preview's batch branch)
+
+
+def _batch_keys(req: dict) -> list[str]:
+    keys = [str(k) for k in (req.get("keys") or [])][:MAX_BATCH_KEYS]
+    if not keys:
+        raise ApiError("NOTHING_SELECTED", "No hay tracks seleccionados.")
+    return keys
+
+
+def cmd_delete_preview_batch(req: dict) -> dict:
+    """Read-only: preview_delete() for every given key, one row each - never a partial mutation (see
+    cmd_delete_preview). A key not in Rekordbox reports its own NOT_IN_REKORDBOX row instead of raising, so the
+    frontend can show the whole batch (splitting it into "Eliminar" vs "Olvidar" candidates) in one dialog."""
+    keys = _batch_keys(req)
+    db, tables, pid = _open_db()
+    try:
+        rows = []
+        for key in keys:
+            try:
+                _plan, content_id = _resolve_content_id(db, tables, key)
+                result = dt.preview_delete(content_id)
+                rows.append({**result, "key": key} if result.get("ok") else
+                            {"ok": False, "key": key, "error": result.get("error", "UNKNOWN_TRACK"), "message": result.get("message")})
+            except ApiError as exc:
+                rows.append({"ok": False, "key": key, "error": exc.code, "message": exc.message})
+        return {"ok": True, "tracks": rows, "rekordboxOpen": bool(pid())}
+    finally:
+        _close(db)
+
+
+def cmd_delete_batch(req: dict) -> dict:
+    """Batch "Eliminar track": the same all-or-nothing-PER-TRACK machinery as cmd_delete (backup, verified
+    transaction, readback), run in sequence for every given key - never one all-or-nothing transaction across
+    multiple tracks (each track's own audio-file move and DB delete stay independently safe). Requires Rekordbox
+    closed AND confirm:true, exactly like the single-track version: the frontend's batch dialog gates this behind
+    the same rigor (an acknowledgement checkbox + a typed confirmation bound to the exact count), just without
+    retyping every individual title. One track's failure (blocked, or an unexpected integrity abort) is reported as
+    its own row and never hides whether the OTHER tracks in the same batch actually succeeded."""
+    keys = _batch_keys(req)
+    if req.get("confirm") is not True:
+        raise ApiError("CONFIRM_REQUIRED", "Falta la confirmación explícita: no se borró nada.")
+    db, tables, pid = _open_db()
+    try:
+        if pid():
+            raise ApiError("REKORDBOX_OPEN", "Cerrá Rekordbox para borrar (también su Agent, si sigue abierto en segundo plano).")
+        resolved: list[tuple[str, dict | None, str | ApiError]] = []
+        for key in keys:
+            try:
+                plan, content_id = _resolve_content_id(db, tables, key)
+                resolved.append((key, plan, content_id))
+            except ApiError as exc:
+                resolved.append((key, None, exc))
+    finally:
+        _close(db)
+    rows = []
+    for key, plan, content_id_or_err in resolved:
+        if plan is None:
+            exc = content_id_or_err
+            rows.append({"ok": False, "key": key, "error": exc.code, "message": exc.message})
+            continue
+        try:
+            result = dt.delete_track(content_id_or_err, confirm=True, track_id=plan.get("track_id"))
+            rows.append({**result, "key": key})
+        except dt.DeleteBlocked as exc:
+            rows.append({"ok": False, "key": key, "error": exc.code, "message": str(exc)})
+        except Exception as exc:  # noqa: BLE001 - an unexpected per-track abort must never erase the others' real results
+            rows.append({"ok": False, "key": key, "error": "DELETE_FAILED", "message": str(exc)})
+    _reset_plans_cache()
+    return {"ok": True, "tracks": rows}
+
+
+def cmd_forget_batch(req: dict) -> dict:
+    """Batch "Olvidar" - runs cmd_forget_track for every given key, one row each. No Rekordbox/confirm requirement
+    (matches the single-track version: nothing there to lose). A key still IN Rekordbox reports its own
+    STILL_IN_REKORDBOX row instead of raising - the frontend routes those through delete-batch instead."""
+    keys = _batch_keys(req)
+    rows = []
+    for key in keys:
+        try:
+            rows.append(cmd_forget_track({"key": key}))
+        except ApiError as exc:
+            rows.append({"ok": False, "key": key, "error": exc.code, "message": exc.message})
+    return {"ok": True, "tracks": rows}
+
+
 def cmd_waveform_3band(req: dict) -> dict:
     """Real Rekordbox 3-band waveform (PWV6 preview + PWV7 detail), read straight from this track's own ANLZ .2EX
     file via pyrekordbox - read-only, no audio decode of any kind. This is the SAME extraction
@@ -770,6 +856,7 @@ COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "voc
             "vocal-policy": cmd_vocal_policy, "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
             "decision": cmd_decision, "vocal-mark-beat": cmd_vocal_mark_beat, "write": cmd_write,
             "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
+            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
             "waveform-3band": cmd_waveform_3band}
 
 

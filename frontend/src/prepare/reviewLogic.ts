@@ -766,3 +766,81 @@ export function deleteConsequences(preview: DeletePreview): string[] {
   if (preview.inTrackRegistry) out.push('Se quita del registro interno de tracks')
   return out
 }
+
+// ---------------------------------------------------------------- batch delete/forget (point 2: multi-select)
+// One row per selected track - `ok: true` mirrors DeletePreview/DeleteResult/the single "Olvidar" result exactly
+// (review_api.py's cmd_delete_preview_batch/cmd_delete_batch/cmd_forget_batch spread the same per-track dict a
+// single call would return, plus `key`); `ok: false` means that one track's own operation failed or didn't apply
+// (e.g. it's on the wrong side - NOT_IN_REKORDBOX in a delete batch, STILL_IN_REKORDBOX in a forget batch) -
+// never hides whether the OTHER rows in the same batch succeeded.
+export type BatchDeletePreviewRow = ({ ok: true } & DeletePreview) | { ok: false; key: string; error: string; message?: string }
+export type BatchDeleteResultRow = ({ ok: true } & DeleteResult) | { ok: false; key: string; error: string; message?: string }
+export type BatchForgetResultRow = { ok: true; key: string; forgottenAt: string } | { ok: false; key: string; error: string; message?: string }
+
+export function toggleKeySelection(selected: ReadonlySet<string>, key: string): Set<string> {
+  const next = new Set(selected)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  return next
+}
+
+/** Splits a selection into keys whose entry IS in Rekordbox (go through delete-batch, "Eliminar") vs NOT (go
+ * through forget-batch, "Olvidar") - mirrors how a single track's DeleteTrackDialog picks between the two flows
+ * (NOT_IN_REKORDBOX -> ghost -> "Olvidar" instead). A key with no matching entry (stale selection, e.g. the list
+ * refreshed) is silently dropped rather than guessed at. */
+export function splitBatchTargets(entries: ReviewEntry[], keys: ReadonlySet<string>): { toDelete: string[]; toForget: string[] } {
+  const byKey = new Map(entries.map((e) => [e.key, e]))
+  const toDelete: string[] = []
+  const toForget: string[] = []
+  for (const key of keys) {
+    const e = byKey.get(key)
+    if (!e) continue
+    if (e.inRekordbox) toDelete.push(key)
+    else toForget.push(key)
+  }
+  return { toDelete, toForget }
+}
+
+export interface BatchDeleteDialogState {
+  acknowledged: boolean
+  typedConfirmation: string
+}
+
+export const DEFAULT_BATCH_DELETE_DIALOG_STATE: BatchDeleteDialogState = { acknowledged: false, typedConfirmation: '' }
+
+/** The phrase a batch delete requires typed back - bound to the exact count (not each individual title: retyping
+ * N titles is the "tedious" thing point 2 explicitly asked to avoid), so a stray extra/missing selection still
+ * gets caught before anything is deleted. */
+export function batchDeleteConfirmPhrase(count: number): string {
+  return `BORRAR ${count}`
+}
+
+/** Same rigor as canConfirmDelete (a checkbox AND a typed, exact confirmation, only while Rekordbox is closed),
+ * generalized to a batch: the typed phrase is batchDeleteConfirmPhrase(count) instead of the track's own title. */
+export function canConfirmBatchDelete(count: number, rekordboxOpen: boolean, state: BatchDeleteDialogState): boolean {
+  if (count === 0 || rekordboxOpen) return false
+  if (!state.acknowledged) return false
+  return state.typedConfirmation.trim() === batchDeleteConfirmPhrase(count)
+}
+
+export interface BatchForgetDialogState {
+  acknowledged: boolean
+}
+
+export const DEFAULT_BATCH_FORGET_DIALOG_STATE: BatchForgetDialogState = { acknowledged: false }
+
+/** Same rigor as canConfirmForget (one checkbox, nothing else) - a batch of ghost tracks is still nothing lost
+ * on Rekordbox's side, so it stays lighter than canConfirmBatchDelete. */
+export function canConfirmBatchForget(count: number, state: BatchForgetDialogState): boolean {
+  return count > 0 && state.acknowledged
+}
+
+/** Keys whose row actually succeeded (ok: true) - what the caller should drop from the local list afterward. */
+export function succeededKeys(rows: Array<{ ok: boolean; key: string }>): string[] {
+  return rows.filter((r) => r.ok).map((r) => r.key)
+}
+
+/** One line per failed row, for a plain-Spanish summary after a batch runs partway - never silently swallowed. */
+export function failureLines(rows: Array<{ ok: boolean; key: string; message?: string }>, nameByKey: Map<string, string>): string[] {
+  return rows.filter((r) => !r.ok).map((r) => `${nameByKey.get(r.key) ?? r.key}: ${r.message ?? 'no se pudo completar'}`)
+}

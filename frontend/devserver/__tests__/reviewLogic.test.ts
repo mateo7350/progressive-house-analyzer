@@ -7,8 +7,9 @@
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, canApproveEntry, canConfirmDelete, canConfirmForget, cdjDetailMsAtX, changeSummary, changeText, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
-  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
+  NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailMsAtX, changeSummary, changeText, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
+  failureLines, splitBatchTargets, succeededKeys, toggleKeySelection,
+  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
   setPhase, shiftAll, shiftText, toggleDeleteCue, toThreeBandWaveform, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
@@ -521,6 +522,62 @@ test('canConfirmForget needs just the one checkbox - no title retype, unlike can
   assert.equal(canConfirmForget(DEFAULT_FORGET_DIALOG_STATE), false)
   assert.equal(canConfirmForget({ acknowledged: false }), false)
   assert.equal(canConfirmForget({ acknowledged: true }), true)
+})
+
+// ---------------------------------------------------------------- batch delete/forget (point 2: multi-select)
+test('toggleKeySelection adds/removes exactly the given key, leaving others untouched', () => {
+  const s0 = new Set(['a', 'b'])
+  const s1 = toggleKeySelection(s0, 'c')
+  assert.deepEqual([...s1].sort(), ['a', 'b', 'c'])
+  assert.deepEqual([...s0].sort(), ['a', 'b']) // original set never mutated
+  const s2 = toggleKeySelection(s1, 'b')
+  assert.deepEqual([...s2].sort(), ['a', 'c'])
+})
+
+test('splitBatchTargets routes each key by its OWN entry.inRekordbox - in-Rekordbox tracks to delete, ghosts to forget', () => {
+  const entries = [entry({ key: 'a', inRekordbox: true }), entry({ key: 'b', inRekordbox: false }), entry({ key: 'c', inRekordbox: true })]
+  const { toDelete, toForget } = splitBatchTargets(entries, new Set(['a', 'b', 'c']))
+  assert.deepEqual(toDelete.sort(), ['a', 'c'])
+  assert.deepEqual(toForget, ['b'])
+})
+
+test('splitBatchTargets silently drops a key with no matching entry (a stale selection) instead of guessing', () => {
+  const entries = [entry({ key: 'a', inRekordbox: true })]
+  const { toDelete, toForget } = splitBatchTargets(entries, new Set(['a', 'ghost-key']))
+  assert.deepEqual(toDelete, ['a'])
+  assert.deepEqual(toForget, [])
+})
+
+test('batchDeleteConfirmPhrase binds the typed confirmation to the exact count - not each individual title', () => {
+  assert.equal(batchDeleteConfirmPhrase(1), 'BORRAR 1')
+  assert.equal(batchDeleteConfirmPhrase(7), 'BORRAR 7')
+})
+
+test('canConfirmBatchDelete needs the checkbox, the count-bound phrase exactly, Rekordbox closed, and a non-empty batch', () => {
+  assert.equal(canConfirmBatchDelete(0, false, DEFAULT_BATCH_DELETE_DIALOG_STATE), false) // nothing to delete
+  assert.equal(canConfirmBatchDelete(3, false, DEFAULT_BATCH_DELETE_DIALOG_STATE), false) // nothing confirmed yet
+  assert.equal(canConfirmBatchDelete(3, false, { acknowledged: true, typedConfirmation: 'BORRAR 3' }), true)
+  assert.equal(canConfirmBatchDelete(3, true, { acknowledged: true, typedConfirmation: 'BORRAR 3' }), false) // Rekordbox open
+  assert.equal(canConfirmBatchDelete(3, false, { acknowledged: false, typedConfirmation: 'BORRAR 3' }), false) // checkbox only
+  assert.equal(canConfirmBatchDelete(3, false, { acknowledged: true, typedConfirmation: 'BORRAR 4' }), false) // wrong count catches a stray selection
+  assert.equal(canConfirmBatchDelete(3, false, { acknowledged: true, typedConfirmation: '  BORRAR 3  ' }), true) // surrounding whitespace tolerated
+})
+
+test('canConfirmBatchForget needs just the one checkbox and a non-empty batch, same lighter rigor as the single-track version', () => {
+  assert.equal(canConfirmBatchForget(0, { acknowledged: true }), false)
+  assert.equal(canConfirmBatchForget(2, DEFAULT_BATCH_FORGET_DIALOG_STATE), false)
+  assert.equal(canConfirmBatchForget(2, { acknowledged: true }), true)
+})
+
+test('succeededKeys returns only the ok:true rows\' keys - a partial batch never drags failed keys along', () => {
+  const rows = [{ ok: true, key: 'a' }, { ok: false, key: 'b' }, { ok: true, key: 'c' }]
+  assert.deepEqual(succeededKeys(rows), ['a', 'c'])
+})
+
+test('failureLines summarizes each failed row in plain Spanish, by track name when known', () => {
+  const rows = [{ ok: true, key: 'a' }, { ok: false, key: 'b', message: 'Cerrá Rekordbox para borrar.' }, { ok: false, key: 'c' }]
+  const names = new Map([['b', 'Track B']])
+  assert.deepEqual(failureLines(rows, names), ['Track B: Cerrá Rekordbox para borrar.', 'c: no se pudo completar'])
 })
 
 test('deleteConsequences lists cue count, playlists, and which saved app data would be lost', () => {

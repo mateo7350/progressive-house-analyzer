@@ -13,12 +13,13 @@ import { AudioExclusivityContext } from './audioExclusivity'
 import CDJWaveform from '../dj-ui/CDJWaveform'
 import CDJOverview from '../dj-ui/CDJOverview'
 import DeleteTrackDialog from './DeleteTrackDialog'
+import BatchDeleteDialog from './BatchDeleteDialog'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
 import {
   NO_CHANGE_MESSAGE, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailMsAtX, changeSummary, changeText, chipsFor, cleanPending, countByReason,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue,
-  setPhase, shiftAll, shiftText, toggleDeleteCue, toThreeBandWaveform, writeState,
+  setPhase, shiftAll, shiftText, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
 } from './reviewLogic'
 
@@ -47,6 +48,8 @@ export interface ReviewState {
   confirmNoChange: (key: string, hash: string | null) => void
   /** "Eliminar track": drops it from the local list immediately (it's already gone, verified) - no refresh(). */
   removeEntry: (key: string) => void
+  /** Batch delete/forget (point 2): same as removeEntry, for a whole set of keys in one state update. */
+  removeEntries: (keys: string[]) => void
 }
 
 export function useReviewState(): ReviewState {
@@ -156,7 +159,15 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k === key ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, save, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry }
+  // Batch delete/forget (point 2): same idea as removeEntry, for however many keys a batch actually succeeded on.
+  const removeEntries = useCallback((keys: string[]) => {
+    if (keys.length === 0) return
+    const gone = new Set(keys)
+    setEntries((es) => es.filter((e) => !gone.has(e.key)))
+    setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
+  }, [])
+
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, save, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -637,6 +648,10 @@ export default function ReviewSection({ state }: { state: ReviewState }) {
   const [filter, setFilter] = useState<ReviewFilter>('TODOS')
   const [query, setQuery] = useState('')
   const [playlist, setPlaylist] = useState<string>(ALL_GROUP)
+  // Multi-select "Eliminar/olvidar seleccionados" (point 2) - a plain checkbox per row, independent of state.selectedKey
+  // (which track's detail panel is open), so picking a batch never disturbs whatever you're currently reviewing.
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
+  const [batchDialogOpen, setBatchDialogOpen] = useState(false)
   const { entries, groups } = state
   useEffect(() => setPlaylist(resolveInitialGroup(groups, loadPersistedPlaylistFilter())), [groups])
   const choosePlaylist = (id: string) => {
@@ -673,6 +688,14 @@ export default function ReviewSection({ state }: { state: ReviewState }) {
         >
           Escribir todos los aprobados ({writable.length})
         </button>
+        {selectedKeys.size > 0 && (
+          <>
+            <button style={{ ...smallBtn, background: colors.dangerSolid, color: colors.accentText }} onClick={() => setBatchDialogOpen(true)}>
+              Eliminar/olvidar seleccionados ({selectedKeys.size})
+            </button>
+            <button style={smallBtn} onClick={() => setSelectedKeys(new Set())}>Cancelar selección</button>
+          </>
+        )}
       </div>
       {!state.playlistsAvailable && <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>Cerrá Rekordbox para ver las playlists de Rekordbox (por ahora solo se agrupa por descargas sin importar).</div>}
       {groups.length > 0 && (
@@ -702,19 +725,41 @@ export default function ReviewSection({ state }: { state: ReviewState }) {
         <div style={{ width: 380, flex: 'none', maxHeight: 520, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
           {visible.length === 0 && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>{state.loading ? 'Cargando…' : 'No hay tracks en este filtro.'}</div>}
           {visible.map((e) => (
-            <button key={e.key} onClick={() => state.select(e.key)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 12px', border: 'none', borderBottom: `1px solid ${colors.rowDivider}`, borderLeft: `2px solid ${e.key === state.selectedKey ? colors.accent : 'transparent'}`, background: e.key === state.selectedKey ? colors.card : 'transparent', color: colors.text, fontFamily: 'inherit', cursor: 'pointer' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
-                {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} />)}
-                <span style={{ fontSize: 10, color: e.stale ? colors.warn : colors.textFaint, marginLeft: 'auto' }}>{decisionLabel(e)} · {e.proposedCues} cues</span>
-              </div>
-            </button>
+            <div key={e.key} style={{ display: 'flex', alignItems: 'stretch', borderBottom: `1px solid ${colors.rowDivider}`, borderLeft: `2px solid ${e.key === state.selectedKey ? colors.accent : 'transparent'}`, background: e.key === state.selectedKey ? colors.card : 'transparent' }}>
+              <label style={{ display: 'flex', alignItems: 'center', padding: '0 4px 0 8px', cursor: 'pointer' }} onClick={(ev) => ev.stopPropagation()}>
+                <input type="checkbox" checked={selectedKeys.has(e.key)} onChange={() => setSelectedKeys((s) => toggleKeySelection(s, e.key))} />
+              </label>
+              <button onClick={() => state.select(e.key)} style={{ display: 'block', flex: 1, minWidth: 0, textAlign: 'left', padding: '9px 12px 9px 4px', border: 'none', background: 'transparent', color: colors.text, fontFamily: 'inherit', cursor: 'pointer' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
+                  {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} />)}
+                  <span style={{ fontSize: 10, color: e.stale ? colors.warn : colors.textFaint, marginLeft: 'auto' }}>{decisionLabel(e)} · {e.proposedCues} cues</span>
+                </div>
+              </button>
+            </div>
           ))}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
         </div>
       </div>
+
+      {batchDialogOpen && (
+        <BatchDeleteDialog
+          keys={[...selectedKeys]}
+          entries={entries}
+          rekordboxOpen={state.rekordboxOpen}
+          onClose={() => setBatchDialogOpen(false)}
+          onDone={(removed) => {
+            state.removeEntries(removed)
+            setSelectedKeys((s) => {
+              const next = new Set(s)
+              for (const k of removed) next.delete(k)
+              return next
+            })
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 // Thin client for /api/rekordbox-review/* (frontend/devserver/rekordboxReviewPlugin.ts).
 // Every failure is turned into a plain-Spanish message; nothing here decides
 // anything about cues or Rekordbox - the backend is the only authority.
-import type { DecisionData, DeletePreview, DeleteResult, PlaylistGroup, ReviewEntry, ReviewPreview } from './reviewLogic'
+import type { BatchDeletePreviewRow, BatchDeleteResultRow, BatchForgetResultRow, DecisionData, DeletePreview, DeleteResult, PlaylistGroup, ReviewEntry, ReviewPreview } from './reviewLogic'
 import type { VocalQuestion, VocalResponse, VocalSibling } from './vocalLogic'
 
 const BASE = '/api/rekordbox-review'
@@ -134,4 +134,9 @@ export const reviewApi = {
    * outside the app) - never touches Rekordbox nor the track's original analysis source (see forgotten_tracks.py).
    * Refused (STILL_IN_REKORDBOX) if the track IS still there - use deleteTrack for that instead. */
   forgetTrack: (key: string) => call<{ key: string; forgottenAt: string }>('POST', 'forget-track', { key }),
+  // ---- batch delete/forget (point 2: multi-select) - same underlying per-track operations, one call for many keys.
+  deletePreviewBatch: (keys: string[]) => call<{ tracks: BatchDeletePreviewRow[]; rekordboxOpen: boolean }>('POST', 'delete-preview-batch', { keys }),
+  /** Real batch deletion - NEVER call without the user having confirmed via BatchDeleteDialog first. */
+  deleteBatch: (keys: string[]) => call<{ tracks: BatchDeleteResultRow[] }>('POST', 'delete-batch', { keys, confirm: true }),
+  forgetBatch: (keys: string[]) => call<{ tracks: BatchForgetResultRow[] }>('POST', 'forget-batch', { keys }),
 }
