@@ -93,11 +93,64 @@ class FlagTests(unittest.TestCase):
         f = compute_flags(plan([3000, 3004]), GRID)  # two cues on one beat
         self.assertIn("SNAP_FAILED", codes(f))
 
+    def test_vocal_questions_pending_is_a_review_doubt_not_a_blocker(self):
+        f = compute_flags({**plan(BAR_STARTS), "vocal_pending": True}, GRID)
+        self.assertIn("VOCAL_QUESTIONS_PENDING", codes(f))
+        self.assertFalse(summarize(f)["auto_eligible"])
+        vp = next(x for x in f if x["code"] == "VOCAL_QUESTIONS_PENDING")
+        self.assertEqual(vp["severity"], "review")
+        self.assertEqual(compute_flags(plan(BAR_STARTS), GRID), [])  # no vocal_pending key at all -> unaffected
+
     def test_audio_probe_detects_empty_intro(self):
         sr = 1000
         x = np.zeros(sr * 10, dtype=np.float32)
         x[1000:] = 0.5 * np.sin(np.arange(len(x) - 1000) * 0.3)  # music starts at 1.0 s
         self.assertAlmostEqual(audio_probe.first_audible_ms_from_samples(x, sr), 1000, delta=20)
+
+
+class VocalPendingLazyTests(unittest.TestCase):
+    """vocal_pending (VOCAL_QUESTIONS_PENDING's input) used to be computed eagerly for EVERY plan inside
+    all_plans() on every call - measured at ~3.5s of a ~4s all_plans() call for a ~120-track library, paid by
+    every single-track command (delete-preview, forget-track, decision save/restore, vocal-mark-beat, a single
+    preview) even though only review-list and approve_clean actually need it for more than one plan at a time.
+    These test that the lazy replacement (plan_vocal_pending/with_vocal_pending) is wired correctly, using a fake
+    _has_pending_vocal_questions so no real vocal-analysis data is needed."""
+
+    def test_all_plans_no_longer_attaches_vocal_pending_itself(self):
+        p = {**plan([3012], content_id="1"), "source": "old"}
+        with patch.object(api, "_base_plans", return_value=[p]), \
+             patch.object(api, "_vocal_contexts", return_value=({"1": {"source": "old", "content_id": "1"}}, {})), \
+             patch.object(api.vq, "load_policy", return_value={"old_library_auto_rule": "v1"}), \
+             patch.object(api, "_has_pending_vocal_questions") as mocked:
+            api._reset_plans_cache()
+            try:
+                out = api.all_plans()
+            finally:
+                api._reset_plans_cache()
+        mocked.assert_not_called()  # the actual regression: all_plans() itself must never call this
+        self.assertNotIn("vocal_pending", out[0])
+
+    def test_plan_vocal_pending_attaches_the_flag_input_only_when_pending(self):
+        p = {**plan([3012], content_id="1"), "source": "old"}
+        old = {"1": {"source": "old", "content_id": "1"}}
+        with patch.object(api, "_has_pending_vocal_questions", return_value=True):
+            self.assertTrue(api.plan_vocal_pending(p, old, {}, {})["vocal_pending"])
+        with patch.object(api, "_has_pending_vocal_questions", return_value=False):
+            self.assertNotIn("vocal_pending", api.plan_vocal_pending(p, old, {}, {}))
+
+    def test_plan_vocal_pending_is_a_no_op_when_the_plan_has_no_vocal_context(self):
+        p = plan([3012], content_id="99")  # not present in either dict - no ctx to check
+        with patch.object(api, "_has_pending_vocal_questions") as mocked:
+            out = api.plan_vocal_pending(p, {}, {}, {})
+        mocked.assert_not_called()
+        self.assertIs(out, p)
+
+    def test_with_vocal_pending_is_the_single_plan_convenience_form(self):
+        p = {**plan([3012], content_id="1"), "source": "old"}
+        with patch.object(api, "_vocal_contexts", return_value=({"1": {"source": "old", "content_id": "1"}}, {})), \
+             patch.object(api.vq, "load_policy", return_value={}), \
+             patch.object(api, "_has_pending_vocal_questions", return_value=True):
+            self.assertTrue(api.with_vocal_pending(p)["vocal_pending"])
 
 
 class ForgottenTracksTests(unittest.TestCase):

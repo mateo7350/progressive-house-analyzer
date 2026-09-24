@@ -55,11 +55,35 @@ def _vocal_contexts() -> tuple[dict, dict]:
 
 def _has_pending_vocal_questions(ctx: dict, policy: dict | None) -> bool:
     """True if ``ctx`` has any doubtful quadrature with no current (non-stale) answer - same "pending" definition
-    vocal_questions.build_questions() uses for the UI, computed via the cheaper effective_state() (no score_profile())."""
+    vocal_questions.build_questions() uses for the UI, computed via the cheaper effective_state() (no score_profile()).
+
+    Expensive (quadrature_facts() decodes/scores every quadrature of the track, ~30-50ms each) - see
+    with_vocal_pending()/plan_vocal_pending() below for why this is never called for every plan up front any more."""
     st = vq.effective_state(ctx, policy=policy)
     answered_qs = {int(a["quadrature"]) for a in st["doc"]["answers"]}
     stale = set(st["stale"])
     return any(f["doubtful"] and (f["quadrature"] not in answered_qs or f["quadrature"] in stale) for f in st["facts"])
+
+
+def _vocal_ctx_for_plan(plan: dict, old: dict, new: dict) -> dict | None:
+    return old.get(plan.get("content_id")) if plan.get("source") == "old" else new.get(plan.get("track_id")) if plan.get("source") == "new" else None
+
+
+def plan_vocal_pending(plan: dict, old: dict, new: dict, policy: dict) -> dict:
+    """Attaches vocal_pending (the VOCAL_QUESTIONS_PENDING flag's input) to ONE plan - the loop-friendly form: hoist
+    ``old``/``new``/``policy`` out of the caller's own loop instead of recomputing them per plan."""
+    ctx = _vocal_ctx_for_plan(plan, old, new)
+    if ctx is not None and _has_pending_vocal_questions(ctx, policy):
+        return {**plan, "vocal_pending": True}
+    return plan
+
+
+def with_vocal_pending(plan: dict) -> dict:
+    """Single-plan convenience for plan_vocal_pending() - computes its own old/new/policy. Call this ONLY for the
+    one plan actually about to be inspected/shown (never in a loop - use plan_vocal_pending there instead), and
+    only where the caller's response actually surfaces flags/summary to the user."""
+    old, new = _vocal_contexts()
+    return plan_vocal_pending(plan, old, new, vq.load_policy())
 
 
 def all_plans() -> list[dict]:
@@ -67,6 +91,15 @@ def all_plans() -> list[dict]:
 
     Tracks with no answers (and old-library tracks while the policy is still v1) keep their original cues untouched, so
     their decision fingerprints do not move. Preview, list and write all read plans from here.
+
+    Deliberately does NOT compute vocal_pending here (unlike the cue-recomputation step below): that used to run
+    _has_pending_vocal_questions for every plan on every call, which made EVERY command that resolves even a single
+    track (delete-preview, forget-track, decision save/restore, vocal-mark-beat, a single preview) pay for the
+    whole library's worth of quadrature scoring, since a fresh Python process (no cross-request cache) rebuilds
+    this list from scratch on every CLI invocation - measured at ~3.5s of a ~4s all_plans() call, for a ~120-track
+    library. vocal_pending is instead attached on demand, per plan, only where it is actually used - see
+    plan_vocal_pending()/with_vocal_pending() and their call sites (review-list, decision's approve_clean, and a
+    single preview).
     """
     global _PLANS_CACHE
     if _PLANS_CACHE is not None:
@@ -77,12 +110,10 @@ def all_plans() -> list[dict]:
     policy = vq.load_policy()
     out = []
     for p in plans:
-        ctx = old.get(p.get("content_id")) if p.get("source") == "old" else new.get(p.get("track_id")) if p.get("source") == "new" else None
+        ctx = _vocal_ctx_for_plan(p, old, new)
         has_answers = ctx is not None and (vq.ANSWERS_DIR / f"{vq.context_key(ctx)}.json").is_file()
         if ctx is not None and (has_answers or ctx["source"] == "new" or policy.get("old_library_auto_rule") == "v2"):
             p = vq.apply_to_plan(p, ctx, policy=policy)
-        if ctx is not None and _has_pending_vocal_questions(ctx, policy):
-            p = {**p, "vocal_pending": True}
         out.append(p)
     _PLANS_CACHE = out
     return out
@@ -185,8 +216,11 @@ def cmd_review_list(req: dict) -> dict:
     sha_before = sync.sha256(DB)
     db, tables, pid = _open_db()
     out = []
+    old, new = _vocal_contexts()
+    policy = vq.load_policy()
     try:
         for plan in all_plans():
+            plan = plan_vocal_pending(plan, old, new, policy)
             d = sync.inspect_track(db.session, tables, plan)
             if d.get("in_rekordbox") and plan.get("track_id") and not plan.get("content_id"):
                 rd.migrate_to_content_id(plan, d["content_id"])
@@ -250,7 +284,7 @@ def cmd_preview(req: dict) -> dict:
     key = str(req.get("key") or "")
     db, tables, pid = _open_db()
     try:
-        plan = _resolve(db, tables, key)
+        plan = with_vocal_pending(_resolve(db, tables, key))
         override = None
         if req.get("decision") is not None:
             try:
@@ -286,7 +320,10 @@ def cmd_decision(req: dict) -> dict:
     try:
         if action == "approve_clean":
             n = 0
+            old, new = _vocal_contexts()
+            policy = vq.load_policy()
             for plan in all_plans():
+                plan = plan_vocal_pending(plan, old, new, policy)
                 d = sync.inspect_track(db.session, tables, plan)
                 dec = d["decision"]
                 if d["in_rekordbox"] and d["summary"]["auto_eligible"] and (dec is None or dec.get("status") == "pending"):
