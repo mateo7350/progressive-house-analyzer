@@ -7,7 +7,7 @@
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailMsAtX, changeSummary, changeText, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
+  NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
   failureLines, splitBatchTargets, succeededKeys, toggleKeySelection,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
@@ -240,6 +240,19 @@ test('cdjDetailMsAtX is the MIRROR of CDJWaveform.tsx\'s own x<->time mapping - 
   assert.equal(cdjDetailMsAtX(325, 1000, 10, 55, 0.27), 9000)
   // 55px to the LEFT of the playhead is 1 second LATER
   assert.equal(cdjDetailMsAtX(215, 1000, 10, 55, 0.27), 11000)
+})
+
+test('cdjDetailDragMs has no fixed pivot point - only the cumulative distance from where the drag started matters, unlike cdjDetailMsAtX which anchors every point to the playhead pixel', () => {
+  // dragStartMs=10000, pxPerSec=55: moving 55px LEFT of the drag start (negative delta) is 1s LATER (advances)
+  assert.equal(cdjDetailDragMs(10000, -55, 55), 11000)
+  // moving 55px RIGHT of the drag start is 1s EARLIER (rewinds)
+  assert.equal(cdjDetailDragMs(10000, 55, 55), 9000)
+  // no movement at all is a no-op, regardless of where the drag started relative to any playhead
+  assert.equal(cdjDetailDragMs(10000, 0, 55), 10000)
+  // the function takes no playheadX/playheadRatio at all - the same cumulative pixel delta always advances/rewinds
+  // by the same amount of time regardless of the drag's starting point, so there is nowhere for a discontinuity
+  // ("pivot point") to come from when the cursor crosses the fixed playhead pixel mid-drag
+  assert.equal(cdjDetailDragMs(3000, -220, 55) - 3000, cdjDetailDragMs(30000, -220, 55) - 30000)
 })
 
 test('overviewMsAtFrac turns CDJOverview.tsx\'s own 0..1 click fraction into a real ms, clamped to the track duration', () => {

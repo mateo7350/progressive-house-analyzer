@@ -522,6 +522,17 @@ export function cdjDetailMsAtX(x: number, widthPx: number, currentTimeSeconds: n
   return (currentTimeSeconds - (x - playheadX) / pxPerSecond) * 1000
 }
 
+/** Continuous drag on the detail rail, once a drag has started: purely a function of how far the pointer has moved
+ * SINCE the drag began (``deltaXPixels`` = current clientX - the clientX at pointerdown), with no reference to the
+ * fixed playhead pixel at all - unlike cdjDetailMsAtX, which anchors every computation to that fixed pixel and so
+ * produces a "pivot point" right where the cursor crosses it (confirmed: felt like the drag direction/rate changed
+ * exactly at the playhead line). A real jog-wheel drag has no such anchor - only cumulative distance travelled
+ * matters. ``dragStartMs`` is the absolute ms position the drag started from (the pointerdown target, not a live
+ * prop - captured once so this stays correct regardless of React's render timing during the drag). */
+export function cdjDetailDragMs(dragStartMs: number, deltaXPixels: number, pxPerSecond: number): number {
+  return dragStartMs - (deltaXPixels / pxPerSecond) * 1000
+}
+
 /** CDJOverview.tsx already reports a click as a 0..1 fraction of the full-track canvas (`onOverviewPointer`) -
  * this just turns that fraction into a real ms position, clamped to the track's own duration. */
 export function overviewMsAtFrac(frac: number, durationMs: number): number {

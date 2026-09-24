@@ -16,7 +16,7 @@ import DeleteTrackDialog from './DeleteTrackDialog'
 import BatchDeleteDialog from './BatchDeleteDialog'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
 import {
-  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailMsAtX, changeSummary, changeText, chipsFor, cleanPending, countByReason,
+  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipsFor, cleanPending, countByReason,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
   setPhase, shiftAll, shiftText, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
@@ -276,25 +276,29 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
   const audibleMks = useMemo(() => audibleMarker(preview.firstAudibleMs, colors.warn), [preview.firstAudibleMs])
   const triggerMks = useMemo(() => triggerMarker(triggerCenterMs, colors.accent), [triggerCenterMs])
 
-  // Drag-to-scrub (point 1): a continuous gesture, not just a click - every pointermove while the primary
-  // button/touch is held re-seeks to wherever the pointer now is, re-centering the (still playing) waveform under
-  // it each time, the same way a single click already worked. Pointer capture keeps the drag going even if the
-  // pointer strays outside the rail's bounds mid-gesture.
-  const detailSeek = (e: PointerEvent<HTMLDivElement>) => {
-    if (!onSeek) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    onSeek(cdjDetailMsAtX(e.clientX - rect.left, rect.width, currentTimeSeconds, CDJ_PX_PER_SECOND, CDJ_PLAYHEAD_RATIO))
-  }
+  // Drag-to-scrub (point 1): a continuous gesture, not just a click. The tap itself (pointerdown) still jumps to
+  // the clicked point, same as before (cdjDetailMsAtX, playhead-relative). Once dragging, though, every further
+  // move is purely cumulative distance from THAT tap point (cdjDetailDragMs) - NOT re-anchored to the fixed
+  // playhead pixel on every move like the tap is. Anchoring every move to the playhead produced a "pivot point"
+  // right where the cursor crossed it mid-drag (direction/rate visibly changed there) - a real jog-wheel drag has
+  // no such anchor, only how far you've moved since you grabbed it. dragStartRef captures the computed tap target
+  // (not the live currentTimeSeconds prop) so the drag's baseline is correct even before React re-renders.
+  const dragStartRef = useRef<{ x: number; ms: number } | null>(null)
   const handleDetailPointerDown = onSeek ? (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
-    detailSeek(e)
+    const rect = e.currentTarget.getBoundingClientRect()
+    const targetMs = cdjDetailMsAtX(e.clientX - rect.left, rect.width, currentTimeSeconds, CDJ_PX_PER_SECOND, CDJ_PLAYHEAD_RATIO)
+    dragStartRef.current = { x: e.clientX, ms: targetMs }
+    onSeek(targetMs)
   } : undefined
   const handleDetailPointerMove = onSeek ? (e: PointerEvent<HTMLDivElement>) => {
     if (e.buttons !== 1) return // only while actually dragging (mirrors CDJOverview's own onPointerMove gate)
-    detailSeek(e)
+    if (!dragStartRef.current) return
+    onSeek(cdjDetailDragMs(dragStartRef.current.ms, e.clientX - dragStartRef.current.x, CDJ_PX_PER_SECOND))
   } : undefined
   const handleDetailPointerUp = onSeek ? (e: PointerEvent<HTMLDivElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+    dragStartRef.current = null
   } : undefined
   // CDJOverview already reports 'down'/'move'/'up' with its own pointer-capture drag handling (gated on the
   // primary button, same as above) - acting on every phase here (not just 'up') is what turns its existing click
