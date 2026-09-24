@@ -56,11 +56,20 @@ function findFfmpeg(): Promise<string | null> {
   return ffmpegPathPromise
 }
 
+// key -> resolved path, so a track already resolved once this session doesn't re-spawn Python (runPython('preview'))
+// on every single /cue-audio or /waveform request - confirmed via direct timing that this spawn alone costs ~1.5s
+// every time, on top of bufferAndServeWithRange's own (now-cached) transcode cost, part of the same "parece que
+// tiene que recargar" delay on any repeat action for a track already open. A key's audio path isn't expected to
+// change mid-session (relinking a track in Rekordbox while it's open for review isn't a supported workflow here).
+const audioPathCache = new Map<string, string>()
+
 /** Re-asks the existing `preview` command for ``key``'s path, fresh - never a path the client might send. No
  * Python change needed: `preview` already returns `path` (it's how ReviewEntry.path reaches the browser in the
  * first place); this just calls it again and validates the result is a real, registered audio file. Shared by
  * /cue-audio and /waveform so both routes resolve a track's audio the exact same (safe) way. */
 async function resolveAudioPath(key: string): Promise<{ ok: true; path: string } | { ok: false; status: number; body: Record<string, unknown> }> {
+  const cachedPath = audioPathCache.get(key)
+  if (cachedPath !== undefined) return { ok: true, path: cachedPath }
   let result: Record<string, unknown>
   try {
     result = await runPython('preview', { key })
@@ -76,6 +85,7 @@ async function resolveAudioPath(key: string): Promise<{ ok: true; path: string }
   if (!path || !AUDIO_EXTENSIONS.includes(ext) || !existsSync(path)) {
     return { ok: false, status: 404, body: { ok: false, error: 'NO_AUDIO', message: 'No encuentro el archivo de audio de este track.' } }
   }
+  audioPathCache.set(key, path)
   return { ok: true, path }
 }
 
@@ -119,6 +129,43 @@ function streamClip(req: IncomingMessage, res: ServerResponse, send: (status: nu
   req.on('close', () => child.kill())
 }
 
+/** In-memory cache for bufferAndServeWithRange's transcoded output, keyed by ``${path}::${startSeconds}`` - both
+ * are always server-resolved (never client input), so this never caches anything path-traversal-adjacent. Without
+ * this, EVERY request re-ran the whole-track ffmpeg transcode from scratch (several seconds), even a byte-for-byte
+ * repeat of one just served. That repeat isn't hypothetical: confirmed the <audio> element only keeps a `buffered`
+ * range covering PART of what it already received (not the full response, despite Content-Range covering the whole
+ * thing) - so simply playing far enough into a long track, or the browser reclaiming media buffers while the tab is
+ * backgrounded (e.g. the app minimized for a while), makes Chrome issue a fresh network request for the same
+ * resource. With `Cache-Control: no-store` (kept - see below) that fresh request always re-triggered the full
+ * transcode, which read as "parece que tiene que recargar" - a several-second stall on ANY behavior that needed more
+ * of the track loaded, well after the first play. `path`+`startSeconds` alone determine the ffmpeg output
+ * deterministically (same source file, same cut point - a phase/cue edit changes `centerMs`, which full-track mode
+ * never uses, always cutting from 0), so serving a repeat from cache is exactly the same bytes the client would
+ * have gotten from a second transcode, just without the wait. Capped so a long review session can't grow this
+ * unboundedly; a dev server restart clears it, which is fine (nothing here is meant to survive that). */
+const fullTrackCache = new Map<string, Buffer>()
+const FULL_TRACK_CACHE_MAX_ENTRIES = 20
+
+function respondWithBufferRange(req: IncomingMessage, res: ServerResponse, buf: Buffer) {
+  const range = parseRangeHeader(req.headers.range, buf.length)
+  if (range === 'unsatisfiable') {
+    res.statusCode = 416
+    res.setHeader('Content-Range', `bytes */${buf.length}`)
+    res.end()
+    return
+  }
+  if (range === 'none') {
+    res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'Content-Length': String(buf.length) })
+    res.end(buf)
+    return
+  }
+  res.writeHead(206, {
+    'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes',
+    'Content-Range': `bytes ${range.start}-${range.end}/${buf.length}`, 'Content-Length': String(range.end - range.start + 1),
+  })
+  res.end(buf.subarray(range.start, range.end + 1))
+}
+
 /** Transcodes the WHOLE remaining track (from ``startSeconds`` to real EOF) into memory first, then serves it with
  * real HTTP Range/206 support - unlike streamClip's direct pipe (no Content-Length, no Accept-Ranges), which
  * Chrome's <audio> element reliably rejects with MEDIA_ERR_SRC_NOT_SUPPORTED for anything beyond a very small
@@ -129,6 +176,12 @@ function streamClip(req: IncomingMessage, res: ServerResponse, send: (status: nu
  * out). Used only for full-track mode ("Escuchar completo") - the short pad-bounded clip stays on streamClip's
  * cheaper direct pipe, which has always worked fine at that size. */
 function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send: (status: number, body: unknown) => void, ffmpeg: string, path: string, startSeconds: number) {
+  const cacheKey = `${path}::${startSeconds}`
+  const cached = fullTrackCache.get(cacheKey)
+  if (cached) {
+    respondWithBufferRange(req, res, cached)
+    return
+  }
   const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, '-f', 'mp3', '-q:a', '4', '-']
   const child = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
   const chunks: Buffer[] = []
@@ -145,23 +198,12 @@ function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send
       return
     }
     const buf = Buffer.concat(chunks)
-    const range = parseRangeHeader(req.headers.range, buf.length)
-    if (range === 'unsatisfiable') {
-      res.statusCode = 416
-      res.setHeader('Content-Range', `bytes */${buf.length}`)
-      res.end()
-      return
+    if (fullTrackCache.size >= FULL_TRACK_CACHE_MAX_ENTRIES) {
+      const oldestKey = fullTrackCache.keys().next().value
+      if (oldestKey !== undefined) fullTrackCache.delete(oldestKey)
     }
-    if (range === 'none') {
-      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'Content-Length': String(buf.length) })
-      res.end(buf)
-      return
-    }
-    res.writeHead(206, {
-      'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes',
-      'Content-Range': `bytes ${range.start}-${range.end}/${buf.length}`, 'Content-Length': String(range.end - range.start + 1),
-    })
-    res.end(buf.subarray(range.start, range.end + 1))
+    fullTrackCache.set(cacheKey, buf)
+    respondWithBufferRange(req, res, buf)
   })
   req.on('close', () => child.kill())
 }
