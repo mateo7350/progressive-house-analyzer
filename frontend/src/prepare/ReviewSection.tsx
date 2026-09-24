@@ -388,10 +388,14 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
   const { loadPreview } = state
 
   // Real waveform: fetched once per track and cached server-side, not per zoom/phase change (the timeline just
-  // resamples/redraws for whatever window it's showing). `waveform` (mono, frontend/devserver/waveformCache.ts)
-  // feeds blueDetail/overviewPreview - kept working, currently unused. `threeBand` (real Rekordbox PWV6/PWV7 via
-  // pyrekordbox, frontend/devserver's /waveform-3band route) is what the timeline actually draws.
-  const [waveform, setWaveform] = useState<WaveformPeaks | null>(null)
+  // resamples/redraws for whatever window it's showing). `threeBand` (real Rekordbox PWV6/PWV7 via pyrekordbox,
+  // frontend/devserver's /waveform-3band route) is what the timeline actually draws - both CDJWaveform and
+  // CDJOverview below are hardcoded to mode="threeBand". `waveform` (the mono envelope, feeding
+  // blueDetail/overviewPreview) used to also be fetched here "to keep RealTrackWaveform fully populated", but
+  // nothing ever reads those fields in this mode: that was a whole extra Python process spawn (~1s) wasted on
+  // every track selection (point 3's investigation) - toRealTrackWaveform() already gives valid placeholders when
+  // no mono envelope is passed at all, so it's simply never requested any more. reviewApi.waveform() itself is
+  // left in place (unused here now) in case a future mode needs it.
   const [threeBand, setThreeBand] = useState<ThreeBandWaveform | null>(null)
   const cuePlayerRef = useRef<ScrubbablePlayerHandle>(null)
   const [playheadSeconds, setPlayheadSeconds] = useState(0)
@@ -417,21 +421,11 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
     setDraft(draftFromEntry(entry))
     setAdjusting(false)
     setCueTableOpen(false)
-    setWaveform(null)
     setThreeBand(null)
     setPlayheadSeconds(0)
     setCuePlaying(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.key, entry.decision.decided_at, entry.stale])
-
-  useEffect(() => {
-    if (!entry.inRekordbox) return
-    let cancelled = false
-    void reviewApi.waveform(entry.key).then((res) => {
-      if (!cancelled && res.ok) setWaveform({ peaksPerSecond: res.data.peaksPerSecond, durationMs: res.data.durationMs, peaks: res.data.peaks })
-    })
-    return () => { cancelled = true }
-  }, [entry.key, entry.inRekordbox])
 
   useEffect(() => {
     if (!entry.inRekordbox) return
@@ -521,7 +515,7 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
             preview={preview ?? ({ ...entry, after: [], proposal: [], grid: [], firstAudibleMs: null } as unknown as ReviewPreview)}
             draft={draft}
             selectedIndex={selected}
-            waveform={waveform}
+            waveform={null}
             threeBand={threeBand}
             currentTimeSeconds={currentTimeSeconds}
             onSeek={centerMs !== null ? (ms) => cuePlayerRef.current?.seekTo(ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
