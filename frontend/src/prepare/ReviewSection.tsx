@@ -542,10 +542,20 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
   const playheadMs = centerMs !== null ? cueClipStartSeconds(centerMs, REVIEW_CLIP_PAD_SECONDS, audioMode === 'full') * 1000 + playheadSeconds * 1000 : null
   const currentTimeSeconds = playheadMs !== null ? playheadMs / 1000 : centerMs !== null ? centerMs / 1000 : 0
 
+  // Repositioning (drag/click on either waveform rail, "jump N pulsos") must never itself start playback - only
+  // an explicit tap on Play should. seekTo always calls play(), which was fine back when the only way to reach it
+  // was a single click meant as "jump there and listen", but dragging while paused (to just look around) started
+  // audio the moment you released the drag. Keeps play() only when playback was already running (seek-while-
+  // playing still tracks continuously, same as before); otherwise moves the position without touching play state.
+  const seekPreservingPlayState = (seconds: number) => {
+    if (cuePlaying) cuePlayerRef.current?.seekTo(seconds)
+    else cuePlayerRef.current?.seekToSilent(seconds)
+  }
+
   const handleJumpPulses = (delta: number) => {
     if (!preview || centerMs === null) return
     const target = jumpByPulses(preview.grid, playheadMs ?? centerMs, delta)
-    if (target !== null) cuePlayerRef.current?.seekTo(audioMode === 'full' ? target / 1000 : target / 1000 - cueClipStartSeconds(centerMs))
+    if (target !== null) seekPreservingPlayState(audioMode === 'full' ? target / 1000 : target / 1000 - cueClipStartSeconds(centerMs))
   }
 
   const rows = preview ? cueComparison(preview) : []
@@ -615,7 +625,7 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
             threeBand={threeBand}
             currentTimeSeconds={currentTimeSeconds}
             triggerCenterMs={audioMode === 'full' ? centerMs : null}
-            onSeek={centerMs !== null ? (ms) => cuePlayerRef.current?.seekTo(audioMode === 'full' ? ms / 1000 : ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
+            onSeek={centerMs !== null ? (ms) => seekPreservingPlayState(audioMode === 'full' ? ms / 1000 : ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
             onJumpPulses={handleJumpPulses}
           />
 
