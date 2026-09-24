@@ -674,10 +674,19 @@ export default function ReviewSection({ state }: { state: ReviewState }) {
   const [filter, setFilter] = useState<ReviewFilter>('TODOS')
   const [query, setQuery] = useState('')
   const [playlist, setPlaylist] = useState<string>(ALL_GROUP)
-  // Multi-select "Eliminar/olvidar seleccionados" (point 2) - a plain checkbox per row, independent of state.selectedKey
-  // (which track's detail panel is open), so picking a batch never disturbs whatever you're currently reviewing.
+  // Multi-select "Eliminar/olvidar seleccionados": OFF by default, the list behaves exactly as always (a row's
+  // own click opens it, no checkbox visible anywhere). "Seleccionar" turns select mode ON: a row's click now
+  // toggles it into/out of the marked set instead of opening it (the touch itself IS the mark - no checkbox), and
+  // the row is highlighted while marked. Independent of state.selectedKey (which track's detail panel is open),
+  // so picking a batch never disturbs whatever you're currently reviewing. Turning select mode back off always
+  // clears the selection - there's no way to see who's marked once the highlight goes away.
+  const [selectMode, setSelectMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
   const [batchDialogOpen, setBatchDialogOpen] = useState(false)
+  const toggleSelectMode = () => {
+    setSelectMode((v) => !v)
+    setSelectedKeys(new Set())
+  }
   const { entries, groups } = state
   useEffect(() => setPlaylist(resolveInitialGroup(groups, loadPersistedPlaylistFilter())), [groups])
   const choosePlaylist = (id: string) => {
@@ -714,13 +723,13 @@ export default function ReviewSection({ state }: { state: ReviewState }) {
         >
           Escribir todos los aprobados ({writable.length})
         </button>
-        {selectedKeys.size > 0 && (
-          <>
-            <button style={{ ...smallBtn, background: colors.dangerSolid, color: colors.accentText }} onClick={() => setBatchDialogOpen(true)}>
-              Eliminar/olvidar seleccionados ({selectedKeys.size})
-            </button>
-            <button style={smallBtn} onClick={() => setSelectedKeys(new Set())}>Cancelar selección</button>
-          </>
+        <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
+          {selectMode ? 'Cancelar selección' : 'Seleccionar'}
+        </button>
+        {selectMode && selectedKeys.size > 0 && (
+          <button style={{ ...smallBtn, background: colors.dangerSolid, color: colors.accentText }} onClick={() => setBatchDialogOpen(true)}>
+            Eliminar/olvidar seleccionados ({selectedKeys.size})
+          </button>
         )}
       </div>
       {!state.playlistsAvailable && <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>Cerrá Rekordbox para ver las playlists de Rekordbox (por ahora solo se agrupa por descargas sin importar).</div>}
@@ -750,20 +759,28 @@ export default function ReviewSection({ state }: { state: ReviewState }) {
       <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
         <div style={{ width: 380, flex: 'none', maxHeight: 520, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
           {visible.length === 0 && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>{state.loading ? 'Cargando…' : 'No hay tracks en este filtro.'}</div>}
-          {visible.map((e) => (
-            <div key={e.key} style={{ display: 'flex', alignItems: 'stretch', borderBottom: `1px solid ${colors.rowDivider}`, borderLeft: `2px solid ${e.key === state.selectedKey ? colors.accent : 'transparent'}`, background: e.key === state.selectedKey ? colors.card : 'transparent' }}>
-              <label style={{ display: 'flex', alignItems: 'center', padding: '0 4px 0 8px', cursor: 'pointer' }} onClick={(ev) => ev.stopPropagation()}>
-                <input type="checkbox" checked={selectedKeys.has(e.key)} onChange={() => setSelectedKeys((s) => toggleKeySelection(s, e.key))} />
-              </label>
-              <button onClick={() => state.select(e.key)} style={{ display: 'block', flex: 1, minWidth: 0, textAlign: 'left', padding: '9px 12px 9px 4px', border: 'none', background: 'transparent', color: colors.text, fontFamily: 'inherit', cursor: 'pointer' }}>
+          {visible.map((e) => {
+            const marked = selectMode && selectedKeys.has(e.key)
+            const openHere = !selectMode && e.key === state.selectedKey
+            return (
+              <button
+                key={e.key}
+                onClick={() => (selectMode ? setSelectedKeys((s) => toggleKeySelection(s, e.key)) : state.select(e.key))}
+                style={{
+                  display: 'block', width: '100%', textAlign: 'left', padding: '9px 12px', border: 'none',
+                  borderBottom: `1px solid ${colors.rowDivider}`, borderLeft: `2px solid ${marked || openHere ? colors.accent : 'transparent'}`,
+                  background: marked ? colors.accentWash : openHere ? colors.card : 'transparent',
+                  color: colors.text, fontFamily: 'inherit', cursor: 'pointer',
+                }}
+              >
                 <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
                   {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} />)}
                   <span style={{ fontSize: 10, color: e.stale ? colors.warn : colors.textFaint, marginLeft: 'auto' }}>{decisionLabel(e)} · {e.proposedCues} cues</span>
                 </div>
               </button>
-            </div>
-          ))}
+            )
+          })}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
