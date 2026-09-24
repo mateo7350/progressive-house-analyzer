@@ -159,10 +159,12 @@ export function rekordboxReviewPlugin(): Plugin {
           if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
           const resolved = await resolveAudioPath(parsed.value.key)
           if (!resolved.ok) return send(resolved.status, resolved.body)
-          const { centerMs, pad } = parsed.value
-          const centerSeconds = centerMs / 1000
-          const startSeconds = Math.max(0, centerSeconds - pad)
-          const durationSeconds = Math.max(0, centerSeconds + pad - startSeconds)
+          const { centerMs, pad, full } = parsed.value
+          // full: true streams the whole track (startSeconds 0, a generous EOF-bounded duration sentinel - ffmpeg
+          // just stops at the real end) instead of the pad-bounded clip around centerMs - see FULL_TRACK_STREAM_SECONDS
+          // in review_api.py's own vocal-audio-info for the same convention.
+          const startSeconds = full ? 0 : Math.max(0, centerMs / 1000 - pad)
+          const durationSeconds = full ? 6 * 60 * 60 : Math.max(0, centerMs / 1000 + pad - startSeconds)
           const ffmpeg = await findFfmpeg()
           if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
           streamClip(req, res, send, ffmpeg, resolved.path, startSeconds, durationSeconds)

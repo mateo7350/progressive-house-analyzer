@@ -261,11 +261,17 @@ async function main() {
 
   await test('parseCueAudioQuery: valid key/centerMs, default and bounded pad ("Para revisar" audio player)', () => {
     const ok = parseCueAudioQuery(q('key=1&centerMs=43684'))
-    assert.deepEqual(ok, { ok: true, value: { key: '1', centerMs: 43684, pad: 4 } })
+    assert.deepEqual(ok, { ok: true, value: { key: '1', centerMs: 43684, pad: 4, full: false } })
     const withPad = parseCueAudioQuery(q('key=1&centerMs=43684&pad=2'))
     assert.equal((withPad as { value: { pad: number } }).value.pad, 2)
     assert.equal(parseCueAudioQuery(q('key=1&centerMs=43684&pad=99')).ok, false)
     assert.equal(parseCueAudioQuery(q('key=1&centerMs=43684&pad=-1')).ok, false)
+  })
+
+  await test('parseCueAudioQuery: full=1 streams the whole track ("Escuchar completo" in "Para revisar")', () => {
+    const full = parseCueAudioQuery(q('key=1&centerMs=43684&full=1'))
+    assert.deepEqual(full, { ok: true, value: { key: '1', centerMs: 43684, pad: 4, full: true } })
+    assert.equal((parseCueAudioQuery(q('key=1&centerMs=43684&full=0')) as { value: { full: boolean } }).value.full, false)
   })
 
   await test('parseCueAudioQuery rejects unsafe key (no path traversal) and bad centerMs', () => {

@@ -16,7 +16,7 @@ import DeleteTrackDialog from './DeleteTrackDialog'
 import BatchDeleteDialog from './BatchDeleteDialog'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
 import {
-  NO_CHANGE_MESSAGE, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailMsAtX, changeSummary, changeText, chipsFor, cleanPending, countByReason,
+  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailMsAtX, changeSummary, changeText, chipsFor, cleanPending, countByReason,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue,
   setPhase, shiftAll, shiftText, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
@@ -334,11 +334,22 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
  * ScrubbablePlayer already resets itself on a new ``src`` (see its own `src` effect), which IS the "jump to the
  * new proposed point" the redesign asks for: no separate button/API needed. Exposes seekTo/pause upward (via
  * ``ref``) so the waveform above it can seek this same player when clicked. */
-const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, { entryKey: string; preview: ReviewPreview | null; onTimeUpdate?: (seconds: number) => void; onPlayingChange?: (playing: boolean) => void }>(
-  function CueAudioPlayer({ entryKey, preview, onTimeUpdate, onPlayingChange }, handleRef) {
+const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
+  entryKey: string
+  preview: ReviewPreview | null
+  onTimeUpdate?: (seconds: number) => void
+  onPlayingChange?: (playing: boolean) => void
+  /** 'clip' (the small fragment around the first proposed cue, as before) or 'full' (the whole track - "Escuchar
+   * completo"). Lifted up to ReviewDetail because its seek math (the waveform above this player, and the "jump N
+   * pulsos" buttons) needs to know which one is active too, not just this component. */
+  mode: 'clip' | 'full'
+  onModeChange: (mode: 'clip' | 'full') => void
+}>(
+  function CueAudioPlayer({ entryKey, preview, onTimeUpdate, onPlayingChange, mode, onModeChange }, handleRef) {
     const playerRef = useRef<ScrubbablePlayerHandle>(null)
     const exclusivity = useContext(AudioExclusivityContext)
     const centerMs = preview ? firstCueMs(preview) : null
+    const full = mode === 'full'
     const id = `review:${entryKey}`
     useEffect(() => {
       if (!exclusivity) return
@@ -356,14 +367,24 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, { entryKey: string; pr
     return (
       <div style={{ marginBottom: 12 }}>
         <ScrubbablePlayer
+          key={mode /* a different mode is a different clip URL/duration - remount instead of reusing stale <audio> state */}
           ref={playerRef}
-          src={cueClipUrl(entryKey, centerMs)}
-          duration={cueClipDuration(centerMs)}
+          src={cueClipUrl(entryKey, centerMs, REVIEW_CLIP_PAD_SECONDS, full)}
+          duration={cueClipDuration(centerMs, REVIEW_CLIP_PAD_SECONDS, full)}
           onPlayingChange={(playing) => { if (playing) exclusivity?.notifyPlaying(id); onPlayingChange?.(playing) }}
           onTimeUpdate={onTimeUpdate}
         />
-        <div style={{ fontSize: 10.5, color: colors.textFaint, marginTop: 4 }}>
-          Fragmento alrededor del primer cue propuesto, con contexto antes y después. Se actualiza solo si cambiás la fase o el corrimiento.
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 10.5, color: colors.textFaint }}>
+            {full ? 'Reproduciendo el track completo.' : 'Fragmento alrededor del primer cue propuesto, con contexto antes y después. Se actualiza solo si cambiás la fase o el corrimiento.'}
+          </span>
+          <button
+            title={full ? 'Volver al fragmento acotado alrededor del primer cue propuesto' : 'Escuchar el track completo, para moverte libremente por él (tocando el carril de abajo, por ejemplo)'}
+            style={full ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
+            onClick={() => onModeChange(full ? 'clip' : 'full')}
+          >
+            {full ? 'Volver al fragmento' : 'Escuchar completo'}
+          </button>
         </div>
       </div>
     )
@@ -417,6 +438,10 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
   // (ScrubbablePlayer.getCurrentTime(), bypassing the throttled event) for a properly smooth ~60fps redraw.
   // onTimeUpdate above stays wired too, so pausing/scrubbing/seeking still update the playhead when the loop isn't running.
   const [cuePlaying, setCuePlaying] = useState(false)
+  // 'clip' (small fragment around the first proposed cue) or 'full' (the whole track) - "Escuchar completo" in
+  // CueAudioPlayer below. Affects the seek math here too: in 'full' mode the clip's own start is 0 (it IS the
+  // track), so clicking the waveform/overview or "jump N pulsos" seeks to the absolute position directly.
+  const [audioMode, setAudioMode] = useState<'clip' | 'full'>('clip')
   useEffect(() => {
     if (!cuePlaying) return
     let raf = 0
@@ -435,6 +460,7 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
     setThreeBand(null)
     setPlayheadSeconds(0)
     setCuePlaying(false)
+    setAudioMode('clip')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.key, entry.decision.decided_at, entry.stale])
 
@@ -454,13 +480,13 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
   }, [entry.key, entry.inRekordbox, draft, loadPreview])
 
   const centerMs = preview ? firstCueMs(preview) : null
-  const playheadMs = centerMs !== null ? cueClipStartSeconds(centerMs) * 1000 + playheadSeconds * 1000 : null
+  const playheadMs = centerMs !== null ? cueClipStartSeconds(centerMs, REVIEW_CLIP_PAD_SECONDS, audioMode === 'full') * 1000 + playheadSeconds * 1000 : null
   const currentTimeSeconds = playheadMs !== null ? playheadMs / 1000 : centerMs !== null ? centerMs / 1000 : 0
 
   const handleJumpPulses = (delta: number) => {
     if (!preview || centerMs === null) return
     const target = jumpByPulses(preview.grid, playheadMs ?? centerMs, delta)
-    if (target !== null) cuePlayerRef.current?.seekTo(target / 1000 - cueClipStartSeconds(centerMs))
+    if (target !== null) cuePlayerRef.current?.seekTo(audioMode === 'full' ? target / 1000 : target / 1000 - cueClipStartSeconds(centerMs))
   }
 
   const rows = preview ? cueComparison(preview) : []
@@ -519,7 +545,7 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
               {preview.analyzerBeat1 && <div>El análisis cuenta su primer pulso en: <b>{barPulseLabel(preview.analyzerBeat1.bar, preview.analyzerBeat1.pulse)}</b> <span style={grey}>({formatMs(preview.analyzerBeat1.ms)})</span></div>}
             </div>
           )}
-          <CueAudioPlayer ref={cuePlayerRef} entryKey={entry.key} preview={preview} onTimeUpdate={setPlayheadSeconds} onPlayingChange={setCuePlaying} />
+          <CueAudioPlayer ref={cuePlayerRef} entryKey={entry.key} preview={preview} onTimeUpdate={setPlayheadSeconds} onPlayingChange={setCuePlaying} mode={audioMode} onModeChange={setAudioMode} />
           <Timeline
             entryKey={entry.key}
             trackName={entry.name}
@@ -529,7 +555,7 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
             waveform={null}
             threeBand={threeBand}
             currentTimeSeconds={currentTimeSeconds}
-            onSeek={centerMs !== null ? (ms) => cuePlayerRef.current?.seekTo(ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
+            onSeek={centerMs !== null ? (ms) => cuePlayerRef.current?.seekTo(audioMode === 'full' ? ms / 1000 : ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
             onJumpPulses={handleJumpPulses}
           />
 

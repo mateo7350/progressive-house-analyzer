@@ -364,18 +364,25 @@ test('cueClipUrl/cueClipStartSeconds/cueClipDuration: a safe key + centerMs quer
   const url = cueClipUrl('1', 43684)
   assert.equal(url, '/api/rekordbox-review/cue-audio?key=1&centerMs=43684&pad=4')
   assert.ok(Math.abs(cueClipStartSeconds(43684) - 39.684) < 1e-9)
-  assert.ok(Math.abs(cueClipDuration(43684) - 8) < 1e-9) // 4s before + 4s after
+  assert.ok(Math.abs(cueClipDuration(43684)! - 8) < 1e-9) // 4s before + 4s after
 })
 
 test('cueClipStartSeconds never goes negative for a cue near the very start of the track', () => {
   assert.equal(cueClipStartSeconds(1000, 4), 0)
-  assert.ok(Math.abs(cueClipDuration(1000, 4) - 5) < 1e-9) // clamped start -> duration is centerSeconds + pad, not 2*pad
+  assert.ok(Math.abs(cueClipDuration(1000, 4)! - 5) < 1e-9) // clamped start -> duration is centerSeconds + pad, not 2*pad
 })
 
 test('cueClipUrl/cueClipDuration agree on a custom pad', () => {
   assert.match(cueClipUrl('1', 5000, 2), /pad=2$/)
   assert.equal(cueClipStartSeconds(5000, 2), 3) // 5s - 2s pad
   assert.equal(cueClipDuration(5000, 2), 4) // 2s before + 2s after
+})
+
+test('cueClipUrl/cueClipStartSeconds/cueClipDuration with full:true - "Escuchar completo" streams the whole track, not the pad-bounded clip', () => {
+  assert.match(cueClipUrl('1', 43684, 4, true), /full=1$/)
+  assert.equal(cueClipUrl('1', 43684, 4, false).includes('full='), false)
+  assert.equal(cueClipStartSeconds(43684, 4, true), 0) // the clip IS the track - always starts at 0
+  assert.equal(cueClipDuration(43684, 4, true), undefined) // real length unknown here - ScrubbablePlayer falls back to the browser's own duration
 })
 
 test('phrase rule is visible in plain Spanish', () => {

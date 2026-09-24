@@ -678,21 +678,30 @@ export function firstCueMs(preview: Pick<ReviewPreview, 'after'>): number | null
 export const REVIEW_CLIP_PAD_SECONDS = 4
 
 /** URL of the audio fragment around ``centerMs`` - the server re-resolves the real file path itself (from the
- * `preview` command, by ``key``) and never trusts a path from this request; see rekordboxReviewPlugin.ts. */
-export function cueClipUrl(key: string, centerMs: number, pad = REVIEW_CLIP_PAD_SECONDS): string {
+ * `preview` command, by ``key``) and never trusts a path from this request; see rekordboxReviewPlugin.ts.
+ * `full: true` streams the WHOLE track instead (the "Escuchar completo" toggle - this player used to have no way
+ * to hear more than the small clip around the first proposed cue; `pad` is ignored server-side in that case). */
+export function cueClipUrl(key: string, centerMs: number, pad = REVIEW_CLIP_PAD_SECONDS, full = false): string {
   const params = new URLSearchParams({ key, centerMs: String(Math.round(centerMs)), pad: String(pad) })
+  if (full) params.set('full', '1')
   return `/api/rekordbox-review/cue-audio?${params.toString()}`
 }
 
-/** Seconds into the track where the clip starts - never negative even when the cue is near the very start. */
-export function cueClipStartSeconds(centerMs: number, pad = REVIEW_CLIP_PAD_SECONDS): number {
+/** Seconds into the track where the clip starts - never negative even when the cue is near the very start. In
+ * `full` mode the "clip" IS the track, so it starts at 0. */
+export function cueClipStartSeconds(centerMs: number, pad = REVIEW_CLIP_PAD_SECONDS, full = false): number {
+  if (full) return 0
   return Math.max(0, centerMs / 1000 - pad)
 }
 
 /** Exact clip duration cueClipUrl serves, computed the same way the server does - so ScrubbablePlayer never has to
  * trust a streamed clip's own (often missing/Infinity) container duration. Reproducing a new proposed cue's
- * position after a phase/shift edit is just a new ``centerMs`` -> a new URL -> ScrubbablePlayer resets itself. */
-export function cueClipDuration(centerMs: number, pad = REVIEW_CLIP_PAD_SECONDS): number {
+ * position after a phase/shift edit is just a new ``centerMs`` -> a new URL -> ScrubbablePlayer resets itself.
+ * Undefined for `full` (the real track length isn't known here either) - callers should pass no duration override
+ * to ScrubbablePlayer in that mode and let the browser's own loadedmetadata resolve it, same as vocalLogic's
+ * "escuchar el track completo" in Vocales. */
+export function cueClipDuration(centerMs: number, pad = REVIEW_CLIP_PAD_SECONDS, full = false): number | undefined {
+  if (full) return undefined
   const start = cueClipStartSeconds(centerMs, pad)
   return Math.max(0, centerMs / 1000 + pad - start)
 }

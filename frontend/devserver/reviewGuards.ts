@@ -136,11 +136,14 @@ export interface CueAudioRequest {
   key: string
   centerMs: number
   pad: number
+  /** Stream the whole track instead of a pad-bounded clip around centerMs (mirrors vocal-audio's `full`) -
+   * "Para revisar"'s own player had no way to hear more than the small clip around the first proposed cue. */
+  full: boolean
 }
 
 const MAX_CUE_MS = 6 * 60 * 60 * 1000 // 6h - generous upper bound, no track runs that long
 
-/** GET .../cue-audio?key=&centerMs=&pad= - "Para revisar"'s audio player (redesign point 0). Mirrors
+/** GET .../cue-audio?key=&centerMs=&pad=&full= - "Para revisar"'s audio player (redesign point 0). Mirrors
  * parseAudioClipQuery: the client only ever sends the review entry's key (validated the same way as every other
  * review route) and the cue's ms position it already has from the preview it loaded - never a filesystem path.
  * The path is re-resolved server-side (rekordboxReviewPlugin.ts asks review_api.py's existing `preview` command
@@ -158,7 +161,8 @@ export function parseCueAudioQuery(query: URLSearchParams): { ok: true; value: C
     pad = Number(padRaw)
     if (!Number.isFinite(pad) || pad < 0 || pad > 10) return { ok: false, message: 'El contexto debe ser de 0 a 10 segundos.' }
   }
-  return { ok: true, value: { key, centerMs, pad } }
+  const full = query.get('full') === '1'
+  return { ok: true, value: { key, centerMs, pad, full } }
 }
 
 export interface WaveformRequest {
