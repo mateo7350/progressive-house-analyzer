@@ -488,6 +488,18 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
   const [tab, setTab] = useState<'cues' | 'vocals'>('cues')
   const vocalPendingCount = useMemo(() => (entry.contentId ? pendingCountByContentId(vocal.questions).get(entry.contentId) ?? 0 : 0), [vocal.questions, entry.contentId])
   const cueHasDoubts = hasCueDoubts(entry)
+  // Opening a track always landed on "Corregir cues" even for a track whose ONLY doubt is vocal (nothing to
+  // correct there at all) - confusing first impression, since the tab with actual content wasn't the one shown.
+  // `autoTab` picks whichever tab currently has something to do (vocals wins only when cues doesn't); it stops
+  // once the user clicks a tab themselves, so answering questions down to 0 pending mid-session doesn't yank them
+  // back to cues while they're still looking at Vocales. vocalPendingCount starts at 0 before VocalState's own
+  // fetch resolves (~a few seconds), so this re-evaluates once it loads instead of only at mount.
+  const [autoTab, setAutoTab] = useState(true)
+  const effectiveTab = autoTab ? (!cueHasDoubts && vocalPendingCount > 0 ? 'vocals' : 'cues') : tab
+  const selectTab = (t: 'cues' | 'vocals') => {
+    setAutoTab(false)
+    setTab(t)
+  }
   const [draft, setDraft] = useState<DecisionData>(() => draftFromEntry(entry))
   const [selected, setSelected] = useState<number | null>(null)
   // Redesign: collapsed by default (motivo + línea de tiempo + "¿Está bien así?"); "No, ajustar" expands the
@@ -535,6 +547,7 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
 
   useEffect(() => {
     setTab('cues')
+    setAutoTab(true)
     setDraft(draftFromEntry(entry))
     setAdjusting(false)
     setCueTableOpen(false)
@@ -615,21 +628,21 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
       <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
         <button
           title={cueHasDoubts ? undefined : 'Sin dudas de cues para este track'}
-          style={tabBtnStyle(tab === 'cues', cueHasDoubts)}
-          onClick={() => setTab('cues')}
+          style={tabBtnStyle(effectiveTab === 'cues', cueHasDoubts)}
+          onClick={() => selectTab('cues')}
         >
           Corregir cues
         </button>
         <button
           title={vocalPendingCount > 0 ? undefined : 'Sin dudas de voz para este track'}
-          style={tabBtnStyle(tab === 'vocals', vocalPendingCount > 0)}
-          onClick={() => setTab('vocals')}
+          style={tabBtnStyle(effectiveTab === 'vocals', vocalPendingCount > 0)}
+          onClick={() => selectTab('vocals')}
         >
           Vocales{vocalPendingCount > 0 ? ` (${vocalPendingCount})` : ''}
         </button>
       </div>
 
-      {tab === 'vocals' ? (
+      {effectiveTab === 'vocals' ? (
         <VocalTab vocal={vocal} review={state} entry={entry} />
       ) : (
         <>
