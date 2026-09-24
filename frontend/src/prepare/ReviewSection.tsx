@@ -18,7 +18,7 @@ import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapt
 import VocalTab, { type VocalState } from './VocalSection'
 import { pendingCountByContentId } from './vocalLogic'
 import {
-  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason,
+  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
   setPhase, shiftAll, shiftText, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
@@ -194,6 +194,9 @@ const smallBtn = { ...buttonSecondary, padding: '3px 8px', fontSize: 11 } as con
 // switches between smallBtn and buttonDisabled visibly changes width and pushes its neighbors - e.g. the CUE button
 // above going smallBtn -> buttonDisabled the moment playback starts. Same disabled look, smallBtn's own sizing kept.
 const smallBtnDisabled = { ...smallBtn, background: buttonDisabled.background, border: buttonDisabled.border, color: buttonDisabled.color, cursor: buttonDisabled.cursor } as const
+// A tab with nothing to correct (see hasCueDoubts / vocalPendingCount) stays fully clickable - unlike
+// smallBtnDisabled, this is never actually disabled, just visually muted so it doesn't read as "needs attention".
+const mutedTabBtn = { ...smallBtn, color: colors.textFaint, opacity: 0.55 } as const
 
 /** "Nothing moves" flags for the write rule: the option equals what Rekordbox has, and whether the user confirmed it anyway. */
 function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview | null) {
@@ -473,6 +476,7 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
   // whole separate, standalone, cross-track section; now scoped to just this track (VocalTab).
   const [tab, setTab] = useState<'cues' | 'vocals'>('cues')
   const vocalPendingCount = useMemo(() => (entry.contentId ? pendingCountByContentId(vocal.questions).get(entry.contentId) ?? 0 : 0), [vocal.questions, entry.contentId])
+  const cueHasDoubts = hasCueDoubts(entry)
   const [draft, setDraft] = useState<DecisionData>(() => draftFromEntry(entry))
   const [selected, setSelected] = useState<number | null>(null)
   // Redesign: collapsed by default (motivo + línea de tiempo + "¿Está bien así?"); "No, ajustar" expands the
@@ -598,8 +602,18 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
       </div>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-        <button style={tab === 'cues' ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => setTab('cues')}>Corregir cues</button>
-        <button style={tab === 'vocals' ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => setTab('vocals')}>
+        <button
+          title={cueHasDoubts ? undefined : 'Sin dudas de cues para este track'}
+          style={tab === 'cues' ? { ...smallBtn, background: colors.accent, color: colors.accentText } : cueHasDoubts ? smallBtn : mutedTabBtn}
+          onClick={() => setTab('cues')}
+        >
+          Corregir cues
+        </button>
+        <button
+          title={vocalPendingCount > 0 ? undefined : 'Sin dudas de voz para este track'}
+          style={tab === 'vocals' ? { ...smallBtn, background: colors.accent, color: colors.accentText } : vocalPendingCount > 0 ? smallBtn : mutedTabBtn}
+          onClick={() => setTab('vocals')}
+        >
           Vocales{vocalPendingCount > 0 ? ` (${vocalPendingCount})` : ''}
         </button>
       </div>
@@ -847,12 +861,14 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar…" style={{ marginLeft: 'auto', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '3px 8px', fontSize: 11 }} />
       </div>
 
-      {/* The list was always a hard-capped 380px, even with no track selected and the whole right column empty
-          next to it (confirmed from a screenshot: a narrow list with a large blank area beside it). It now only
-          narrows to 380px once a track is actually open and needs room for the detail pane; with nothing selected
-          it takes the full row instead of leaving that space unused. */}
-      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-        <div style={{ width: selected ? 380 : '100%', flex: selected ? 'none' : 1, maxHeight: 520, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
+      {/* The list was capped at maxHeight:520 regardless of how tall its sibling (the detail pane) actually was -
+          with a long detail panel open, the list's own bordered box stopped at 520px while the row it's in kept
+          going for hundreds more pixels to match the detail pane, leaving a visibly empty gap below the list's own
+          border (per a screenshot with the empty area marked). Dropping the cap and switching the row to the
+          default 'stretch' cross-alignment (was 'flex-start') makes the list's box match the detail pane's own
+          height instead - overflowY:auto still scrolls internally on the rare case the row list itself is taller. */}
+      <div style={{ display: 'flex', gap: 16 }}>
+        <div style={{ width: 380, flex: 'none', overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
           {visible.length === 0 && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>{state.loading ? 'Cargando…' : 'No hay tracks en este filtro.'}</div>}
           {visible.map((e) => {
             const marked = selectMode && selectedKeys.has(e.key)
@@ -877,11 +893,9 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
             )
           })}
         </div>
-        {selected && (
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <ReviewDetail key={selected.key} entry={selected} state={state} vocal={vocal} />
-          </div>
-        )}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} vocal={vocal} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
+        </div>
       </div>
 
       {batchDialogOpen && (

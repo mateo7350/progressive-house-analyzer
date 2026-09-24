@@ -7,7 +7,7 @@
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
+  NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
   failureLines, splitBatchTargets, succeededKeys, toggleKeySelection,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
@@ -55,6 +55,18 @@ test('chipLabel: appends a live count only to the VOCAL_QUESTIONS_PENDING chip -
   assert.equal(chipLabel(vocalChip, undefined), 'Preguntas de voz sin responder') // no count known yet - static label, no "(undefined)"
   assert.equal(chipLabel(vocalChip, 0), 'Preguntas de voz sin responder') // 0 pending - never happens in practice (the flag itself implies >=1), but must not render "(0)"
   assert.equal(chipLabel(cuesChip, 5), 'Pocos cues') // any other chip code ignores the count entirely
+})
+
+test('hasCueDoubts: VOCAL_QUESTIONS_PENDING alone means nothing wrong with the cues themselves - the "Corregir cues" tab has nothing to do', () => {
+  assert.equal(hasCueDoubts(entry({ flags: [flag('VOCAL_QUESTIONS_PENDING')] })), false)
+  assert.equal(hasCueDoubts(entry({ flags: [] })), false)
+  assert.equal(hasCueDoubts(entry({ flags: [flag('FEW_CUES')] })), true)
+  // both flags together - still true, the cue-side flag alone is enough
+  assert.equal(hasCueDoubts(entry({ flags: [flag('VOCAL_QUESTIONS_PENDING'), flag('FEW_CUES')] })), true)
+  // VOCAL_ANSWER_CHANGED means the cues WERE recomputed and need re-approval - that IS a cue doubt, not vocal-only
+  assert.equal(hasCueDoubts(entry({ flags: [flag('VOCAL_ANSWER_CHANGED')] })), true)
+  // a stale decision always needs re-review regardless of flags
+  assert.equal(hasCueDoubts(entry({ flags: [], stale: true })), true)
 })
 
 test('filters: con dudas / sin dudas / by reason / viejas / aprobados / search', () => {

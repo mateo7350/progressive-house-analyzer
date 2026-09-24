@@ -228,6 +228,18 @@ export function needsReview(e: ReviewEntry): boolean {
   return e.flags.length > 0 || e.stale
 }
 
+/** Flag codes that are purely about "Vocales" doubts, not about the cues themselves - VOCAL_ANSWER_CHANGED means
+ * the cues WERE already recomputed from an answer and need re-approval, so it still counts as a cue doubt (the
+ * "Corregir cues" tab has something to do); only VOCAL_QUESTIONS_PENDING is excluded. */
+const VOCAL_ONLY_FLAG = 'VOCAL_QUESTIONS_PENDING'
+
+/** Whether the "Corregir cues" tab has anything to actually correct - the tab always renders (never removed), but
+ * a track whose only flag is "preguntas de voz sin responder" has nothing wrong with its cues specifically; used to
+ * show that tab in a muted style instead of hiding it. */
+export function hasCueDoubts(e: Pick<ReviewEntry, 'flags' | 'stale'>): boolean {
+  return e.stale || e.flags.some((f) => f.code !== VOCAL_ONLY_FLAG)
+}
+
 export type ReviewFilter = 'TODOS' | 'SIN_DUDAS' | 'VIEJAS' | 'APROBADOS' | string
 
 export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, query = ''): ReviewEntry[] {
