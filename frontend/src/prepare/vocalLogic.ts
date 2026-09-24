@@ -68,6 +68,18 @@ export function progressOf(questions: VocalQuestion[]): { answered: number; tota
   return { answered: questions.filter((q) => !isPending(q)).length, total: questions.length }
 }
 
+/** How many PENDING vocal questions each track (by contentId) has - the "Preguntas de voz sin responder" chip in
+ * "Para revisar" used to show no number at all (the flag itself was already correct, just a static label with no
+ * count attached). Keyed by contentId so a caller can look up a specific track's own count in O(1). */
+export function pendingCountByContentId(questions: VocalQuestion[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const q of questions) {
+    if (!isPending(q)) continue
+    counts.set(q.contentId, (counts.get(q.contentId) ?? 0) + 1)
+  }
+  return counts
+}
+
 export function progressText(progress: { answered: number; total: number }): string {
   return `${progress.answered} de ${progress.total} respondidas`
 }

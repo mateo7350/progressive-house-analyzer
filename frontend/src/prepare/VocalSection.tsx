@@ -1,8 +1,11 @@
 // "Vocales" - one doubt question at a time: does this quadrature actually contain vocals? Every answer is saved
 // server-side (data/vocal_answers) and wins over the automatic rule; "no sé" or leaving it unanswered keeps the
 // automatic result. Never writes to Rekordbox by itself - a track whose cues change from an answer falls back into
-// "Para revisar" (VOCAL_ANSWER_CHANGED), where the user must look at the preview and approve it again - the "Ver
-// este track en «Para revisar»" button jumps straight there instead of having to search for it.
+// "Para revisar" (VOCAL_ANSWER_CHANGED), where the user must look at the preview and approve it again.
+//
+// VocalTab (below) is the "Vocales" tab of a single track's ReviewDetail - scoped to just that track's own
+// questions. useVocalState/VocalState are shared with ReviewSection.tsx: PrepareView creates ONE instance, used
+// both for this tab and for the "Preguntas de voz sin responder (N)" chip count on each row of the track list.
 //
 // Answering also offers to apply the same response to the track's other pending doubts (never automatic: the
 // exact list is shown, each row individually verifiable - its own mini player + mini chart, collapsed by default -
@@ -19,8 +22,7 @@ import { ChevronDown, ChevronRight, HelpCircle, RotateCcw, Volume2 } from 'lucid
 import { colors, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
 import { reviewApi } from './reviewApi'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
-import { ALL_GROUP, filterByGroup, groupLabel, loadPersistedPlaylistFilter, resolveInitialGroup, savePersistedPlaylistFilter } from './playlistLogic'
-import { findEntryByContentId, REVIEW_SECTION_ANCHOR_ID, type PlaylistGroup } from './reviewLogic'
+import type { PlaylistGroup, ReviewEntry } from './reviewLogic'
 import type { ReviewState } from './ReviewSection'
 import { AudioExclusivityContext } from './audioExclusivity'
 import DeleteTrackDialog from './DeleteTrackDialog'
@@ -51,7 +53,7 @@ interface LastBatch {
   groups: string[]
 }
 
-function useVocalState() {
+export function useVocalState() {
   const [questions, setQuestions] = useState<VocalQuestion[]>([])
   const [groups, setGroups] = useState<PlaylistGroup[]>([])
   const [playlistsAvailable, setPlaylistsAvailable] = useState(true)
@@ -151,6 +153,10 @@ function useVocalState() {
 
   return { questions, groups, playlistsAvailable, loading, error, notice, saving, refresh, answer, undo, batchAnswer, batchUndo, removeTrack }
 }
+
+/** Shared with ReviewSection.tsx: PrepareView creates ONE instance (same pattern as ReviewState) and passes it down
+ * both for the per-row "Preguntas de voz sin responder (N)" chip count and for the "Vocales" tab in ReviewDetail. */
+export type VocalState = ReturnType<typeof useVocalState>
 
 function MiniChart({ profile }: { profile: VocalQuestion['profile'] }) {
   const W = 480
@@ -339,7 +345,9 @@ function QuestionCard({ question, onAnswer, onUndo, saving, onOpenInReview, onDe
   onAnswer: (r: VocalResponse) => void
   onUndo: () => void
   saving: boolean
-  onOpenInReview: (() => void) | null
+  /** Omitted entirely inside VocalTab (the per-track tab) - "jump to Para revisar" makes no sense from a tab
+   * that's already inside that same track's Para-revisar detail. */
+  onOpenInReview?: () => void
   onDeleted: (contentId: string) => void
   onMarkBeat?: (ms: number) => void
   marking?: boolean
@@ -385,23 +393,23 @@ function QuestionCard({ question, onAnswer, onUndo, saving, onOpenInReview, onDe
         <button disabled={saving || question.answer === null} style={question.answer === null ? buttonDisabled : smallBtn} onClick={onUndo}>
           <RotateCcw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />Deshacer
         </button>
-        <button
-          disabled={!onOpenInReview}
-          title={onOpenInReview ? 'Seleccioná este track en «Para revisar» para aprobarlo y escribirlo' : 'Este track todavía no está disponible en «Para revisar»'}
-          style={onOpenInReview ? smallBtn : buttonDisabled}
-          onClick={() => onOpenInReview?.()}
-        >
-          Ver este track en «Para revisar»
-        </button>
+        {onOpenInReview && (
+          <button title="Seleccioná este track en «Para revisar» para aprobarlo y escribirlo" style={smallBtn} onClick={onOpenInReview}>
+            Ver este track en «Para revisar»
+          </button>
+        )}
       </div>
     </div>
   )
 }
 
-export default function VocalSection({ review }: { review: ReviewState }) {
-  const state = useVocalState()
-  const [playlist, setPlaylist] = useState<string>(ALL_GROUP)
-  const [query, setQuery] = useState('')
+/** The "Vocales" tab of a single track's ReviewDetail (replaces the old standalone, cross-track "Vocales" section -
+ * that one's own global Anterior/Siguiente queue and playlist filter don't apply once this is scoped to one track;
+ * the batch-apply-to-siblings flow does still apply unchanged, since a sibling was always "another doubtful
+ * quadrature of the SAME track" by construction). `vocal` is the ONE shared VocalState instance (PrepareView), same
+ * pattern as `review`/ReviewState - so answering here is immediately reflected in the row list's chip count too. */
+export default function VocalTab({ vocal, review, entry }: { vocal: VocalState; review: ReviewState; entry: ReviewEntry }) {
+  const trackQuestions = useMemo(() => vocal.questions.filter((q) => q.contentId === entry.contentId), [vocal.questions, entry.contentId])
   const [index, setIndex] = useState(0)
   const [batchOffer, setBatchOffer] = useState<BatchOffer | null>(null)
   const [lastBatch, setLastBatch] = useState<LastBatch | null>(null)
@@ -415,25 +423,13 @@ export default function VocalSection({ review }: { review: ReviewState }) {
   }
   useEffect(() => clearAdvanceTimer, [])
 
-  useEffect(() => setPlaylist(resolveInitialGroup(state.groups, loadPersistedPlaylistFilter())), [state.groups])
-  const choosePlaylist = (id: string) => {
-    clearAdvanceTimer()
-    setPlaylist(id)
-    savePersistedPlaylistFilter(id === ALL_GROUP ? null : id)
-    setIndex(0)
-    setBatchOffer(null)
-    void state.refresh(id === ALL_GROUP ? undefined : id) // the ONLY case that re-fetches the whole list
-  }
-  const byPlaylist = useMemo(() => filterByGroup(state.questions, playlist), [state.questions, playlist])
-  const q = query.trim().toLowerCase()
-  const visible = useMemo(() => (q ? byPlaylist.filter((x) => x.track.toLowerCase().includes(q)) : byPlaylist), [byPlaylist, q])
-  const progress = progressOf(visible)
-  const safeIndex = visible.length ? Math.min(index, visible.length - 1) : 0
-  const current = visible[safeIndex]
+  const progress = progressOf(trackQuestions)
+  const safeIndex = trackQuestions.length ? Math.min(index, trackQuestions.length - 1) : 0
+  const current = trackQuestions[safeIndex]
   // Manual Anterior/Siguiente skip already-answered quadraturas - individually or via a batch apply - same as the
   // automatic advance after answering. -1 means there is nothing pending in that direction.
-  const prevPendingIdx = adjacentPendingIndex(visible, safeIndex, -1)
-  const nextPendingIdx = adjacentPendingIndex(visible, safeIndex, 1)
+  const prevPendingIdx = adjacentPendingIndex(trackQuestions, safeIndex, -1)
+  const nextPendingIdx = adjacentPendingIndex(trackQuestions, safeIndex, 1)
 
   const goTo = (i: number) => {
     clearAdvanceTimer()
@@ -445,15 +441,15 @@ export default function VocalSection({ review }: { review: ReviewState }) {
   const advanceTarget = safeIndex
 
   const advanceToNextPending = () => {
-    const next = nextPendingIndex(visible, advanceTarget)
+    const next = nextPendingIndex(trackQuestions, advanceTarget)
     setIndex(next === -1 ? advanceTarget : next)
   }
 
   const handleAnswer = async (respuesta: VocalResponse) => {
     if (!current) return
     const { contentId, quadrature, track } = current
-    const message = await state.answer(current, respuesta)
-    if (message === null) return // failed - state.notice already shows why; stay put
+    const message = await vocal.answer(current, respuesta)
+    if (message === null) return // failed - vocal.notice already shows why; stay put
     const sib = await reviewApi.vocalSiblings(contentId, quadrature)
     if (sib.ok && sib.data.siblings.length > 0) {
       setBatchOffer({ contentId, track, respuesta, siblings: sib.data.siblings })
@@ -466,7 +462,7 @@ export default function VocalSection({ review }: { review: ReviewState }) {
     if (!current) return
     clearAdvanceTimer()
     setBatchOffer(null)
-    await state.undo(current)
+    await vocal.undo(current)
   }
   const dismissBatchOffer = () => {
     setBatchOffer(null)
@@ -474,57 +470,34 @@ export default function VocalSection({ review }: { review: ReviewState }) {
   }
   const confirmBatch = async (quadratures: number[]) => {
     if (!batchOffer) return
-    const message = await state.batchAnswer(batchOffer.contentId, quadratures, batchOffer.respuesta, current?.groups ?? [])
+    const message = await vocal.batchAnswer(batchOffer.contentId, quadratures, batchOffer.respuesta, current?.groups ?? [])
     if (message) setLastBatch({ contentId: batchOffer.contentId, track: batchOffer.track, quadratures, groups: current?.groups ?? [] })
     dismissBatchOffer()
   }
   const undoLastBatch = async () => {
     if (!lastBatch) return
-    await state.batchUndo(lastBatch.contentId, lastBatch.quadratures, lastBatch.groups)
+    await vocal.batchUndo(lastBatch.contentId, lastBatch.quadratures, lastBatch.groups)
     setLastBatch(null)
   }
-
-  const currentReviewEntry = current ? findEntryByContentId(review.entries, current.contentId) : undefined
-  const openInReview = currentReviewEntry
-    ? () => {
-        review.select(currentReviewEntry.key)
-        document.getElementById(REVIEW_SECTION_ANCHOR_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }
-    : null
 
   const [marking, setMarking] = useState(false)
   const [markNotice, setMarkNotice] = useState<string | null>(null)
   useEffect(() => setMarkNotice(null), [current?.id])
-  const handleMarkBeat = currentReviewEntry
-    ? async (ms: number) => {
-        setMarking(true)
-        setMarkNotice(null)
-        const res = await reviewApi.vocalMarkBeat(currentReviewEntry.key, ms)
-        setMarking(false)
-        setMarkNotice(res.ok ? 'Acento marcado: queda guardado como corrección del cue, revisalo en «Para revisar».' : res.message)
-      }
-    : undefined
+  const handleMarkBeat = async (ms: number) => {
+    setMarking(true)
+    setMarkNotice(null)
+    const res = await reviewApi.vocalMarkBeat(entry.key, ms)
+    setMarking(false)
+    setMarkNotice(res.ok ? 'Acento marcado: queda guardado como corrección del cue, revisalo en la pestaña de cues.' : res.message)
+  }
 
   return (
-    <div style={{ marginBottom: 24, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16, background: colors.bg }}>
+    <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>Vocales</div>
-        <span style={{ fontSize: 11, color: colors.textFaint }}>{visible.length ? progressText(progress) : 'Sin dudas de voz por ahora'}</span>
-        <input value={query} onChange={(e) => { setQuery(e.target.value); goTo(0) }} placeholder="Buscar track…" style={{ marginLeft: 'auto', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '3px 8px', fontSize: 11 }} />
+        <span style={{ fontSize: 11, color: colors.textFaint }}>{trackQuestions.length ? progressText(progress) : 'Sin dudas de voz para este track'}</span>
       </div>
-      {!state.playlistsAvailable && <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>Cerrá Rekordbox para ver las playlists de Rekordbox.</div>}
-      {state.groups.length > 0 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-          <button onClick={() => choosePlaylist(ALL_GROUP)} style={{ ...smallBtn, ...(playlist === ALL_GROUP ? { background: colors.accent, color: colors.accentText } : {}) }}>Todas</button>
-          {state.groups.map((g) => (
-            <button key={g.id} onClick={() => choosePlaylist(g.id)} title={groupLabel(g)} style={{ ...smallBtn, ...(playlist === g.id ? { background: colors.accent, color: colors.accentText } : {}) }}>
-              {groupLabel(g)} ({g.pending ?? 0}/{g.questions ?? 0})
-            </button>
-          ))}
-        </div>
-      )}
-      {state.error && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{state.error}</div>}
-      {state.notice && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{state.notice}</div>}
+      {vocal.error && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{vocal.error}</div>}
+      {vocal.notice && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{vocal.notice}</div>}
       {lastBatch && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: colors.good, marginBottom: 8 }}>
           Se aplicó a {lastBatch.quadratures.length} {lastBatch.quadratures.length === 1 ? 'cuadratura más' : 'cuadraturas más'} de {lastBatch.track}.
@@ -532,31 +505,32 @@ export default function VocalSection({ review }: { review: ReviewState }) {
         </div>
       )}
 
-      {state.loading && <div style={{ fontSize: 12, color: colors.textFaint }}>Cargando…</div>}
-      {!state.loading && !current && <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>No hay preguntas de voz pendientes en este filtro.</div>}
+      {vocal.loading && <div style={{ fontSize: 12, color: colors.textFaint }}>Cargando…</div>}
+      {!vocal.loading && !current && <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Este track no tiene dudas de voz.</div>}
       {current && (
         <>
-          <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-            <button style={smallBtn} disabled={prevPendingIdx === -1} onClick={() => goTo(prevPendingIdx)}>◀ Anterior</button>
-            <button style={smallBtn} disabled={nextPendingIdx === -1} onClick={() => goTo(nextPendingIdx)}>Siguiente ▶</button>
-            <span style={{ fontSize: 11, color: colors.textFaint, alignSelf: 'center' }}>{safeIndex + 1} de {visible.length}</span>
-          </div>
+          {trackQuestions.length > 1 && (
+            <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+              <button style={smallBtn} disabled={prevPendingIdx === -1} onClick={() => goTo(prevPendingIdx)}>◀ Anterior</button>
+              <button style={smallBtn} disabled={nextPendingIdx === -1} onClick={() => goTo(nextPendingIdx)}>Siguiente ▶</button>
+              <span style={{ fontSize: 11, color: colors.textFaint, alignSelf: 'center' }}>{safeIndex + 1} de {trackQuestions.length}</span>
+            </div>
+          )}
           <QuestionCard
             question={current}
             onAnswer={(r) => void handleAnswer(r)}
             onUndo={() => void handleUndo()}
-            saving={state.saving}
-            onOpenInReview={openInReview}
+            saving={vocal.saving}
             onMarkBeat={handleMarkBeat}
             marking={marking}
             markNotice={markNotice}
             onDeleted={(contentId) => {
-              state.removeTrack(contentId)
+              vocal.removeTrack(contentId)
               review.removeEntry(contentId)
             }}
           />
           {batchOffer && batchOffer.contentId === current.contentId && (
-            <BatchDialog offer={batchOffer} questions={state.questions} saving={state.saving} onCancel={dismissBatchOffer} onConfirm={(qs) => void confirmBatch(qs)} />
+            <BatchDialog offer={batchOffer} questions={vocal.questions} saving={vocal.saving} onCancel={dismissBatchOffer} onConfirm={(qs) => void confirmBatch(qs)} />
           )}
         </>
       )}

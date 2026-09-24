@@ -7,7 +7,7 @@
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
+  NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
   failureLines, splitBatchTargets, succeededKeys, toggleKeySelection,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
@@ -46,6 +46,15 @@ test('chips are plain-language, blockers and doubts keep their severity, ordered
   assert.deepEqual(chips.map((c) => c.label), ['No está en Rekordbox', 'Compás corrido', 'Desfase grande'])
   assert.equal(chips[0].severity, 'blocker')
   assert.match(chips[1].title, /motivo/)
+})
+
+test('chipLabel: appends a live count only to the VOCAL_QUESTIONS_PENDING chip - the flag itself never carries a number, that only comes from VocalState.questions, joined by contentId elsewhere', () => {
+  const e = entry({ flags: [flag('VOCAL_QUESTIONS_PENDING'), flag('FEW_CUES')] })
+  const [vocalChip, cuesChip] = chipsFor(e)
+  assert.equal(chipLabel(vocalChip, 3), 'Preguntas de voz sin responder (3)')
+  assert.equal(chipLabel(vocalChip, undefined), 'Preguntas de voz sin responder') // no count known yet - static label, no "(undefined)"
+  assert.equal(chipLabel(vocalChip, 0), 'Preguntas de voz sin responder') // 0 pending - never happens in practice (the flag itself implies >=1), but must not render "(0)"
+  assert.equal(chipLabel(cuesChip, 5), 'Pocos cues') // any other chip code ignores the count entirely
 })
 
 test('filters: con dudas / sin dudas / by reason / viejas / aprobados / search', () => {

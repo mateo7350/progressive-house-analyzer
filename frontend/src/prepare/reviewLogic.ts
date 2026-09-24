@@ -180,6 +180,13 @@ export function chipsFor(entry: ReviewEntry): Chip[] {
     .map((f) => ({ code: f.code, label: reasonLabel(f.code), severity: f.severity, title: f.reason_es }))
 }
 
+/** Appends a live count to the "Preguntas de voz sin responder" chip specifically - it's built from entry.flags
+ * alone (a static boolean, set server-side) and never carried a number; VocalState.questions is the only place
+ * that count actually lives (a separate fetch, joined here by contentId). Every other chip is returned unchanged. */
+export function chipLabel(chip: Chip, vocalPendingCount: number | undefined): string {
+  return chip.code === 'VOCAL_QUESTIONS_PENDING' && vocalPendingCount ? `${chip.label} (${vocalPendingCount})` : chip.label
+}
+
 /** "Alineado a la frase, compás N" (high confidence, applied automatically) or why the rule could not decide; null when not relevant. */
 export function phraseLabel(entry: Pick<ReviewEntry, 'phrase'>): string | null {
   const p = entry.phrase

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import {
   ANSWER_LABEL, adjacentPendingIndex, adjustGroupPending, answerStatusLabel, applyLocalAnswer, batchButtonLabel, batchConfirmLabel, chartModel, CLIP_CONTEXT_PAD_SECONDS,
   EXTENDED_CLIP_CONTEXT_PAD_SECONDS, absoluteMsInClip, clipDuration, clipDurationForPad, clipUrl, coveragePercentLabel, defaultBatchSelection, findQuestion,
-  firstVocalHitOffsetSeconds, isPending, nextPendingIndex, othersToPause,
+  firstVocalHitOffsetSeconds, isPending, nextPendingIndex, othersToPause, pendingCountByContentId,
   progressOf, progressText, selectedQuadratures, sortSiblings, toggleBatchSelection,
   type VocalProfile, type VocalQuestion, type VocalSibling,
 } from '../../src/prepare/vocalLogic'
@@ -50,6 +50,24 @@ test('progressOf / progressText: "N de M respondidas"', () => {
   assert.deepEqual(p, { answered: 1, total: 3 })
   assert.equal(progressText(p), '1 de 3 respondidas')
   assert.equal(progressText(progressOf([])), '0 de 0 respondidas')
+})
+
+test('pendingCountByContentId: only PENDING questions count, grouped per track - the "Para revisar" row chip has no other source for this number', () => {
+  const qs = [
+    question({ id: 'a', contentId: 'track1', answer: null }),
+    question({ id: 'b', contentId: 'track1', answer: 'si' }), // answered - does not count
+    question({ id: 'c', contentId: 'track1', answer: 'no', answerStale: true }), // stale counts as pending again
+    question({ id: 'd', contentId: 'track2', answer: null }),
+  ]
+  const counts = pendingCountByContentId(qs)
+  assert.equal(counts.get('track1'), 2)
+  assert.equal(counts.get('track2'), 1)
+  assert.equal(counts.get('track3'), undefined) // no questions at all for a track - not in the map, not zero
+})
+
+test('pendingCountByContentId is empty for an all-answered list, not a map of zeros', () => {
+  const qs = [question({ id: 'a', contentId: 'track1', answer: 'si' })]
+  assert.equal(pendingCountByContentId(qs).size, 0)
 })
 
 test('answerStatusLabel in plain Spanish, including stale', () => {

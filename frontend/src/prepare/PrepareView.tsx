@@ -1,9 +1,10 @@
-// PREPARE V1 - mock pipeline UI for a selected track. No real analysis
-// runs; each action button only mutates local mock state. The four actions
-// are kept deliberately separate (Analyze / Preview Cues / Approve / Write
-// to Rekordbox) so ANALYZE never implies WRITE TO REKORDBOX - Write is only
-// ever enabled after an explicit Approve, mirroring
-// docs/PRODUCT_ARCHITECTURE_V1.md §3's lifecycle.
+// PREPARE - pipeline UI for a selected track plus the "Para revisar" section.
+// Analyze / Preview Cues stay as before (mock for Old Library, real for New
+// Official). Approve and Write to Rekordbox are REAL now: the approval is a
+// persisted decision (data/review_decisions) and the write goes through the
+// all-or-nothing Rekordbox sync (see ReviewSection.tsx / reviewLogic.ts);
+// tracks without a Rekordbox counterpart (mock data) cannot be approved or
+// written. ANALYZE still never implies WRITE TO REKORDBOX.
 //
 // The 5-stage horizontal tracker (Audio -> Analysis -> Memory Cues ->
 // Approval -> Rekordbox) is the primary "where is this track" visual;
@@ -18,6 +19,10 @@ import SectionHeader from '../app/SectionHeader'
 import type { Track, TrackAnalysisStatus } from '../app/types/track'
 import { scanNewOfficialLibrary, type LibraryScanResult } from './newLibraryScan'
 import SectionGroundTruthEditor from './SectionGroundTruthEditor'
+import ReviewSection, { TrackReviewActions, useReviewState } from './ReviewSection'
+import { useVocalState } from './VocalSection'
+import { findEntryByPath, overlayMemoryCueStatus } from './reviewLogic'
+import { AudioExclusivityContext, useAudioExclusivity } from './audioExclusivity'
 
 // Old Library stays on MOCK_TRACKS (Shell V1 placeholder data, unchanged).
 // The mock 'new_official' rows (deep_horizon/night_current/slow_tide) were
@@ -26,6 +31,13 @@ import SectionGroundTruthEditor from './SectionGroundTruthEditor'
 // scan instead, per "No depender de MOCK_TRACKS para estos tracks nuevos".
 // mockTracks.ts itself is untouched - LibraryView still sees the full set.
 const OLD_LIBRARY_MOCKS = MOCK_TRACKS.filter((t) => t.identity.library === 'old')
+
+// Memory-cue stage of the selected track comes from the persisted review state when the track exists in
+// Rekordbox; otherwise the (mock/local) status is left untouched.
+function withReviewStatus(t: Track, status: 'proposed' | 'approved' | 'written' | null): Track {
+  if (!status || t.analysisStatus.memoryCues.status === 'none') return t
+  return { ...t, analysisStatus: { ...t.analysisStatus, memoryCues: { ...t.analysisStatus.memoryCues, status } } }
+}
 
 function nowIso() {
   return new Date().toISOString()
@@ -156,6 +168,15 @@ export default function PrepareView() {
   // load error if the grid doesn't exist yet.
   const [sectionEditorOpen, setSectionEditorOpen] = useState(false)
 
+  // Real, persisted review/approval/write state (backend-owned, not React state).
+  const review = useReviewState()
+  // "Vocales" no longer has its own standalone section - it's now a tab of each track's ReviewDetail (below),
+  // sharing this ONE instance so answering there is reflected immediately in the row list's chip count too.
+  const vocal = useVocalState()
+  // One audio-exclusivity registry for the whole page: "Para revisar"'s cue player and "Vocales"'s question/batch
+  // players all share it, so playing a clip in one section always pauses whatever was playing in the other.
+  const audioExclusivity = useAudioExclusivity()
+
   async function runScan() {
     setScanning(true)
     setScanError(null)
@@ -280,27 +301,11 @@ export default function PrepareView() {
     }
   }
 
-  function approve() {
-    updateTrack(selectedId, (t) => ({
-      ...t,
-      analysisStatus: { ...t.analysisStatus, memoryCues: { ...t.analysisStatus.memoryCues, status: 'approved', approvedAt: nowIso() } },
-      workflowStatus: 'cues_approved',
-    }))
-  }
-
-  function writeToRekordbox() {
-    updateTrack(selectedId, (t) => ({
-      ...t,
-      analysisStatus: { ...t.analysisStatus, memoryCues: { ...t.analysisStatus.memoryCues, status: 'written', writtenAt: nowIso() } },
-      workflowStatus: 'rekordbox_synced',
-    }))
-  }
-
-  const rows = track ? buildPipelineRows(track) : []
+  const reviewEntry = track ? findEntryByPath(review.entries, track.identity.audioPath) : undefined
+  const displayTrack = track ? withReviewStatus(track, overlayMemoryCueStatus(reviewEntry)) : undefined
+  const rows = displayTrack ? buildPipelineRows(displayTrack) : []
   const canAnalyze = (track?.analysisStatus.memoryCues.status === 'none' || track?.analysisStatus.memoryCues.status === 'error') && !analyzing
   const canPreview = track?.analysisStatus.memoryCues.status !== 'none' && track?.analysisStatus.memoryCues.status !== 'error'
-  const canApprove = track?.analysisStatus.memoryCues.status === 'proposed'
-  const canWrite = track?.analysisStatus.memoryCues.status === 'approved'
   const lastSummary = track ? analyzeSummaries[track.identity.id] : undefined
   const newCount = tracks.filter((t) => t.identity.library === 'new_official').length
 
@@ -330,6 +335,9 @@ export default function PrepareView() {
         {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>New Official Library path not configured — see Settings.</span>}
       </div>
       {scanError && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{scanError}</div>}
+      <AudioExclusivityContext.Provider value={audioExclusivity}>
+        <ReviewSection state={review} vocal={vocal} />
+      </AudioExclusivityContext.Provider>
       {scanInfo && scanInfo.invalid.length > 0 && (
         <div style={{ fontSize: 10.5, color: colors.textFaint, marginBottom: 14, lineHeight: 1.6 }}>
           {scanInfo.invalid.map((e) => (
@@ -340,22 +348,49 @@ export default function PrepareView() {
         </div>
       )}
 
+      <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
+        {/* Track queue rail (design 07): same tracks / same selection state
+            as the old <select>, just a list. */}
+        <div style={{ width: 240, flex: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, overflow: 'hidden', background: colors.bg }}>
+          <div style={{ padding: '14px 16px', fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', color: colors.textFaint, borderBottom: `1px solid ${colors.divider}` }}>
+            Tracks ({tracks.length})
+          </div>
+          <div style={{ maxHeight: 640, overflowY: 'auto' }}>
+            {tracks.map((t) => {
+              const active = t.identity.id === selectedId
+              return (
+                <button
+                  key={t.identity.id}
+                  onClick={() => setSelectedId(t.identity.id)}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '10px 16px',
+                    border: 'none',
+                    borderBottom: `1px solid ${colors.rowDivider}`,
+                    borderLeft: `2px solid ${active ? colors.accent : 'transparent'}`,
+                    background: active ? colors.card : 'transparent',
+                    color: colors.text,
+                    fontFamily: 'inherit',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.identity.title}</div>
+                  <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {t.identity.artist} · {t.identity.library === 'new_official' ? 'New Official' : 'Old Library'}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
       {!track ? (
         <div style={{ color: colors.textFaint, fontSize: 13 }}>No tracks yet — import something from Discover or check Old Library data.</div>
       ) : (
         <>
-          <div style={{ marginBottom: 22, maxWidth: 420 }}>
-            <div style={{ fontSize: 10.5, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 6 }}>Track</div>
-            <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={inputStyle}>
-              {tracks.map((t) => (
-                <option key={t.identity.id} value={t.identity.id}>
-                  {t.identity.title} — {t.identity.artist} {t.identity.library === 'new_official' ? '(New Official)' : '(Old Library)'}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 6, padding: '20px 24px', marginBottom: 18 }}>
+          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '20px 24px', marginBottom: 18 }}>
             <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>{track.identity.title}</div>
             <div style={{ fontSize: 11.5, color: colors.textDim, marginBottom: 14 }}>{track.identity.artist}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 10, rowGap: 3, fontSize: 11, color: colors.textFaint, marginBottom: 18, maxWidth: 640 }}>
@@ -404,14 +439,14 @@ export default function PrepareView() {
               <span>workflowStatus</span>
               <span style={{ color: colors.textDim }}>{track.workflowStatus}</span>
             </div>
-            <StageTracker track={track} />
+            <StageTracker track={displayTrack ?? track} />
           </div>
         </>
       )}
 
       {track && (
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-          <div style={{ flex: '1 1 360px', background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 6, padding: '6px 18px' }}>
+          <div style={{ flex: '1 1 360px', background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '6px 18px' }}>
             {rows.map((r) => (
               <div key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: `1px solid ${colors.cardBorder}` }}>
                 <span style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: TIER_COLOR[r.tier] }} />
@@ -429,13 +464,8 @@ export default function PrepareView() {
             <button onClick={() => setPreviewOpen(true)} disabled={!canPreview} style={canPreview ? buttonPrimary : buttonDisabled}>
               Preview Cues
             </button>
-            <button onClick={approve} disabled={!canApprove} style={canApprove ? buttonPrimary : buttonDisabled}>
-              Approve
-            </button>
-            <button onClick={writeToRekordbox} disabled={!canWrite} style={canWrite ? { ...buttonPrimary, background: colors.danger } : buttonDisabled}>
-              Write to Rekordbox
-            </button>
-            <div style={{ fontSize: 10.5, color: colors.textFaint, marginTop: 4, lineHeight: 1.5 }}>Write to Rekordbox only enables after Approve. Nothing here touches a real file yet.</div>
+            <TrackReviewActions entry={reviewEntry} state={review} />
+            <div style={{ fontSize: 10.5, color: colors.textFaint, marginTop: 4, lineHeight: 1.5 }}>Escribir solo se habilita con una aprobación vigente, una vista previa reciente, Rekordbox cerrado y sin bloqueos.</div>
 
             {track.identity.library === 'new_official' && (
               <button
@@ -447,7 +477,7 @@ export default function PrepareView() {
             )}
 
             {lastSummary && (
-              <div style={{ marginTop: 10, padding: '10px 12px', background: colors.inputBg, border: `1px solid ${colors.cardBorder}`, borderRadius: 5, fontSize: 10.5, color: colors.textDim, lineHeight: 1.6 }}>
+              <div style={{ marginTop: 10, padding: '10px 12px', background: colors.inputBg, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, fontSize: 10.5, color: colors.textDim, lineHeight: 1.6 }}>
                 <div style={{ fontWeight: 700, marginBottom: 4, color: lastSummary.final_status === 'READY' ? colors.good : lastSummary.final_status === 'MANUAL_REVIEW' ? colors.warn : colors.danger }}>
                   {lastSummary.final_status}
                 </div>
@@ -467,12 +497,15 @@ export default function PrepareView() {
         </div>
       )}
 
+        </div>
+      </div>
+
       {previewOpen && track && (
         <div
           onClick={() => setPreviewOpen(false)}
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
         >
-          <div onClick={(e) => e.stopPropagation()} style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 6, padding: 24, maxWidth: 440 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 24, maxWidth: 440 }}>
             <div style={{ fontWeight: 700, marginBottom: 10 }}>Preview Cues — {track.identity.title}</div>
             <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 16 }}>
               Placeholder. The real Preview will reuse the same CDJ screen renderer Mix Trainer already uses (CDJScreen/CDJOverview), showing the proposed Memory Cue points on the actual waveform - not built in Shell V1.

@@ -15,8 +15,10 @@ import CDJOverview from '../dj-ui/CDJOverview'
 import DeleteTrackDialog from './DeleteTrackDialog'
 import BatchDeleteDialog from './BatchDeleteDialog'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
+import VocalTab, { type VocalState } from './VocalSection'
+import { pendingCountByContentId } from './vocalLogic'
 import {
-  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipsFor, cleanPending, countByReason,
+  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
   setPhase, shiftAll, shiftText, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
@@ -173,11 +175,11 @@ export function useReviewState(): ReviewState {
 // ------------------------------------------------------------------ small pieces
 const chipColors = { blocker: { bg: colors.dangerWash, fg: colors.danger }, review: { bg: colors.warnWash, fg: colors.warn } }
 
-function Chip({ code, severity, title }: { code: string; severity: 'blocker' | 'review'; title: string }) {
+function Chip({ code, severity, title, label }: { code: string; severity: 'blocker' | 'review'; title: string; label?: string }) {
   const c = chipColors[severity]
   return (
     <span title={title} style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: c.bg, color: c.fg, whiteSpace: 'nowrap' }}>
-      {reasonLabel(code)}
+      {label ?? reasonLabel(code)}
     </span>
   )
 }
@@ -466,7 +468,11 @@ function NoChangeGuard({ entry, noChangeConfirmed, onConfirm }: { entry: ReviewE
 }
 
 // ------------------------------------------------------------------ detail panel
-function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState }) {
+function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: ReviewState; vocal: VocalState }) {
+  // Two tabs: this track's cue corrections (unchanged, everything below), and its "Vocales" doubts - previously a
+  // whole separate, standalone, cross-track section; now scoped to just this track (VocalTab).
+  const [tab, setTab] = useState<'cues' | 'vocals'>('cues')
+  const vocalPendingCount = useMemo(() => (entry.contentId ? pendingCountByContentId(vocal.questions).get(entry.contentId) ?? 0 : 0), [vocal.questions, entry.contentId])
   const [draft, setDraft] = useState<DecisionData>(() => draftFromEntry(entry))
   const [selected, setSelected] = useState<number | null>(null)
   // Redesign: collapsed by default (motivo + línea de tiempo + "¿Está bien así?"); "No, ajustar" expands the
@@ -513,6 +519,7 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
   }, [cuePlaying])
 
   useEffect(() => {
+    setTab('cues')
     setDraft(draftFromEntry(entry))
     setAdjusting(false)
     setCueTableOpen(false)
@@ -590,6 +597,17 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
         <DeleteTrackDialog entryKey={entry.key} onDeleted={state.removeEntry} />
       </div>
 
+      <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+        <button style={tab === 'cues' ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => setTab('cues')}>Corregir cues</button>
+        <button style={tab === 'vocals' ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => setTab('vocals')}>
+          Vocales{vocalPendingCount > 0 ? ` (${vocalPendingCount})` : ''}
+        </button>
+      </div>
+
+      {tab === 'vocals' ? (
+        <VocalTab vocal={vocal} review={state} entry={entry} />
+      ) : (
+        <>
       {entry.stale && (
         <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, marginBottom: 10 }}>
           <AlertTriangle size={14} style={{ flex: 'none', marginTop: 2 }} />
@@ -599,7 +617,7 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
 
       <ul style={{ margin: '0 0 12px', paddingLeft: 18, fontSize: 12, lineHeight: 1.6, color: colors.textDim }}>
         {entry.flags.length === 0 && <li>Sin dudas: el análisis y Rekordbox coinciden.</li>}
-        {chipsFor(entry).map((c) => <li key={c.code}><b style={{ color: chipColors[c.severity].fg }}>{c.label}:</b> {c.title}</li>)}
+        {chipsFor(entry).map((c) => <li key={c.code}><b style={{ color: chipColors[c.severity].fg }}>{chipLabel(c, vocalPendingCount)}:</b> {c.title}</li>)}
       </ul>
 
       {!entry.inRekordbox || !entry.hasGrid ? (
@@ -735,12 +753,14 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
       )}
 
       <WriteBox entry={entry} state={state} dirty={dirty} />
+        </>
+      )}
     </div>
   )
 }
 
 // ------------------------------------------------------------------ the section
-export default function ReviewSection({ state }: { state: ReviewState }) {
+export default function ReviewSection({ state, vocal }: { state: ReviewState; vocal: VocalState }) {
   const [filter, setFilter] = useState<ReviewFilter>('TODOS')
   const [query, setQuery] = useState('')
   const [playlist, setPlaylist] = useState<string>(ALL_GROUP)
@@ -758,6 +778,7 @@ export default function ReviewSection({ state }: { state: ReviewState }) {
     setSelectedKeys(new Set())
   }
   const { entries, groups } = state
+  const vocalPendingByContentId = useMemo(() => pendingCountByContentId(vocal.questions), [vocal.questions])
   useEffect(() => setPlaylist(resolveInitialGroup(groups, loadPersistedPlaylistFilter())), [groups])
   const choosePlaylist = (id: string) => {
     setPlaylist(id)
@@ -826,8 +847,12 @@ export default function ReviewSection({ state }: { state: ReviewState }) {
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar…" style={{ marginLeft: 'auto', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '3px 8px', fontSize: 11 }} />
       </div>
 
+      {/* The list was always a hard-capped 380px, even with no track selected and the whole right column empty
+          next to it (confirmed from a screenshot: a narrow list with a large blank area beside it). It now only
+          narrows to 380px once a track is actually open and needs room for the detail pane; with nothing selected
+          it takes the full row instead of leaving that space unused. */}
       <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-        <div style={{ width: 380, flex: 'none', maxHeight: 520, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
+        <div style={{ width: selected ? 380 : '100%', flex: selected ? 'none' : 1, maxHeight: 520, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
           {visible.length === 0 && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>{state.loading ? 'Cargando…' : 'No hay tracks en este filtro.'}</div>}
           {visible.map((e) => {
             const marked = selectMode && selectedKeys.has(e.key)
@@ -845,16 +870,18 @@ export default function ReviewSection({ state }: { state: ReviewState }) {
               >
                 <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
-                  {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} />)}
+                  {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, e.contentId ? vocalPendingByContentId.get(e.contentId) : undefined)} />)}
                   <span style={{ fontSize: 10, color: e.stale ? colors.warn : colors.textFaint, marginLeft: 'auto' }}>{decisionLabel(e)} · {e.proposedCues} cues</span>
                 </div>
               </button>
             )
           })}
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
-        </div>
+        {selected && (
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <ReviewDetail key={selected.key} entry={selected} state={state} vocal={vocal} />
+          </div>
+        )}
       </div>
 
       {batchDialogOpen && (
