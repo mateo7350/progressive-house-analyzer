@@ -509,12 +509,17 @@ export function triggerMarker(centerMs: number | null, color: string): WaveformM
   return centerMs === null ? [] : [{ timeSeconds: centerMs / 1000, label: '', color, style: 'dashed', glow: 16 }]
 }
 
-/** Inverse of CDJWaveform.tsx's own internal x<->time mapping (`t = currentTimeSeconds + (x - playheadX) / pxPerSec`,
- * see its render effect) - since that component takes no click handler of its own, "Para revisar" wraps it in a
- * plain div and does this math itself to turn a click into a seek, without touching CDJWaveform.tsx. */
+/** Turns a click/drag position on the detail rail into a seek target - since CDJWaveform.tsx takes no click handler
+ * of its own, "Para revisar" wraps it in a plain div and does this math itself, without touching CDJWaveform.tsx.
+ * Deliberately the MIRROR of CDJWaveform.tsx's own internal x<->time mapping (`t = currentTimeSeconds + (x -
+ * playheadX) / pxPerSec`, see its render effect), not its inverse: dragging is meant to feel like moving the tape
+ * under a fixed jog/playhead (Rekordbox-style), not like a plain seek bar - so moving the cursor LEFT of the
+ * playhead (where a seek bar would go backward) instead advances, and moving it RIGHT rewinds. The overview rail
+ * below (CDJOverview.tsx via overviewMsAtFrac) is a plain seek bar on purpose and stays that way - only this rail
+ * uses the tape-drag convention. */
 export function cdjDetailMsAtX(x: number, widthPx: number, currentTimeSeconds: number, pxPerSecond: number, playheadRatio: number): number {
   const playheadX = widthPx * playheadRatio
-  return (currentTimeSeconds + (x - playheadX) / pxPerSecond) * 1000
+  return (currentTimeSeconds - (x - playheadX) / pxPerSecond) * 1000
 }
 
 /** CDJOverview.tsx already reports a click as a 0..1 fraction of the full-track canvas (`onOverviewPointer`) -

@@ -233,12 +233,13 @@ test('triggerMarker: a dashed, taller-glow marker at the reference cue - or none
   assert.ok(trigger.glow! > 12)
 })
 
-test('cdjDetailMsAtX is the inverse of CDJWaveform.tsx\'s own x<->time mapping (t = currentTime + (x - playheadX)/pxPerSec)', () => {
+test('cdjDetailMsAtX is the MIRROR of CDJWaveform.tsx\'s own x<->time mapping - tape-under-a-fixed-playhead, not a plain seek bar: left of the playhead advances, right rewinds', () => {
   // width=1000, playheadRatio=0.27 -> playheadX=270; clicking exactly there is "now"
   assert.equal(cdjDetailMsAtX(270, 1000, 10, 55, 0.27), 10000)
-  // clicking 55px to the right of the playhead is exactly 1 second later
-  assert.equal(cdjDetailMsAtX(325, 1000, 10, 55, 0.27), 11000)
-  assert.equal(cdjDetailMsAtX(215, 1000, 10, 55, 0.27), 9000)
+  // 55px to the RIGHT of the playhead is 1 second EARLIER (Rekordbox-style tape drag, not a plain seek bar)
+  assert.equal(cdjDetailMsAtX(325, 1000, 10, 55, 0.27), 9000)
+  // 55px to the LEFT of the playhead is 1 second LATER
+  assert.equal(cdjDetailMsAtX(215, 1000, 10, 55, 0.27), 11000)
 })
 
 test('overviewMsAtFrac turns CDJOverview.tsx\'s own 0..1 click fraction into a real ms, clamped to the track duration', () => {
