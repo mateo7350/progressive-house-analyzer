@@ -602,8 +602,15 @@ def cmd_vocal_batch_undo(req: dict) -> dict:
     return _vocal_result(ctx, {"undone": undone})
 
 
+FULL_TRACK_STREAM_SECONDS = 6 * 60 * 60  # generous upper bound (matches reviewGuards.ts's MAX_CUE_MS) - ffmpeg just
+                                          # stops at EOF, so this is never actually reached by a real track
+
+
 def cmd_vocal_audio_info(req: dict) -> dict:
-    """Where to cut the audio of ONE quadrature (+ context) from. Only tracks registered in the library, only audio files."""
+    """Where to cut the audio of ONE quadrature (+ context, or the WHOLE track when ``full`` is true - point 2's
+    "reproducción extendida real": the previous wider-pad control (still available, capped at 10s) was not what was
+    asked for - genuine full-track playback, reusing the exact same ffmpeg streamClip() the short clip already
+    uses, just with a 0 start and no meaningful end. Only tracks registered in the library, only audio files."""
     ctx, q = _answer_common(req)
     fact = next((f for f in vq.quadrature_facts(ctx) if f["quadrature"] == q), None)
     if fact is None:
@@ -611,6 +618,9 @@ def cmd_vocal_audio_info(req: dict) -> dict:
     path = Path(ctx["path"])
     if path.suffix.lower() not in vq.AUDIO_EXTENSIONS or not path.is_file():
         raise ApiError("NO_AUDIO", "No encuentro el archivo de audio de este track.")
+    if req.get("full") is True:
+        return {"ok": True, "path": str(path), "startSeconds": 0.0, "durationSeconds": FULL_TRACK_STREAM_SECONDS,
+                "quadStartOffset": round(fact["start_seconds"], 3), "quadDuration": round(fact["end_seconds"] - fact["start_seconds"], 3)}
     pad = max(0.0, min(10.0, float(req.get("pad", 3.0))))
     start = max(0.0, fact["start_seconds"] - pad)
     return {"ok": True, "path": str(path), "startSeconds": round(start, 3), "durationSeconds": round(fact["end_seconds"] + pad - start, 3),

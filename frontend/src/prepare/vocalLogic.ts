@@ -93,9 +93,12 @@ export function nextPendingIndex(questions: VocalQuestion[], fromIndex: number):
 /** Context padding clipUrl() asks the server for, in seconds - shared with clipDuration() so both always agree. */
 export const CLIP_CONTEXT_PAD_SECONDS = 3
 
-/** URL of the audio fragment for one question (server resolves the real path; nothing here names a filesystem path). */
-export function clipUrl(question: Pick<VocalQuestion, 'contentId' | 'quadrature'>, pad = CLIP_CONTEXT_PAD_SECONDS): string {
+/** URL of the audio fragment for one question (server resolves the real path; nothing here names a filesystem path).
+ * `full: true` streams the WHOLE track instead of a pad-bounded clip (point 2's "reproducción extendida real") -
+ * `pad` is ignored server-side in that case. */
+export function clipUrl(question: Pick<VocalQuestion, 'contentId' | 'quadrature'>, pad = CLIP_CONTEXT_PAD_SECONDS, full = false): string {
   const params = new URLSearchParams({ contentId: question.contentId, quadrature: String(question.quadrature), pad: String(pad) })
+  if (full) params.set('full', '1')
   return `/api/rekordbox-review/vocal-audio?${params.toString()}`
 }
 
@@ -126,8 +129,10 @@ export function clipDurationForPad(profile: Pick<VocalProfile, 'quadStart' | 'qu
 
 /** Absolute track position (ms) of ``clipSeconds`` into a clip served with the given pad - the inverse of the
  * backend's `start = max(0, quadStart - pad)` (cmd_vocal_audio_info) - used to turn "where the player's currentTime
- * is right now" into a real track position when marking the accent beat while listening. */
-export function absoluteMsInClip(profile: Pick<VocalProfile, 'quadStart'>, pad: number, clipSeconds: number): number {
+ * is right now" into a real track position when marking the accent beat while listening. In `full` (whole-track)
+ * mode the clip's own start is track position 0, so the player's currentTime already IS the track position. */
+export function absoluteMsInClip(profile: Pick<VocalProfile, 'quadStart'>, pad: number, clipSeconds: number, full = false): number {
+  if (full) return Math.round(clipSeconds * 1000)
   const start = Math.max(0, profile.quadStart - pad)
   return Math.round((start + clipSeconds) * 1000)
 }

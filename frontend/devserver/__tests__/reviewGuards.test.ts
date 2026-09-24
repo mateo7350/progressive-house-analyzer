@@ -209,11 +209,18 @@ async function main() {
 
   await test('parseAudioClipQuery: valid contentId/quadrature, default and bounded pad', () => {
     const ok = parseAudioClipQuery(q('contentId=113804395&quadrature=18'))
-    assert.deepEqual(ok, { ok: true, value: { contentId: '113804395', quadrature: 18, pad: 3 } })
+    assert.deepEqual(ok, { ok: true, value: { contentId: '113804395', quadrature: 18, pad: 3, full: false } })
     const withPad = parseAudioClipQuery(q('contentId=113804395&quadrature=18&pad=5'))
     assert.equal((withPad as { value: { pad: number } }).value.pad, 5)
     assert.equal(parseAudioClipQuery(q('contentId=113804395&quadrature=18&pad=99')).ok, false)
     assert.equal(parseAudioClipQuery(q('contentId=113804395&quadrature=18&pad=-1')).ok, false)
+  })
+
+  await test('parseAudioClipQuery: full=1 streams the whole track (point 2) - pad is still parsed but the server ignores it in that mode', () => {
+    const full = parseAudioClipQuery(q('contentId=113804395&quadrature=18&full=1'))
+    assert.deepEqual(full, { ok: true, value: { contentId: '113804395', quadrature: 18, pad: 3, full: true } })
+    assert.equal(parseAudioClipQuery(q('contentId=113804395&quadrature=18&full=0')).ok, true)
+    assert.equal((parseAudioClipQuery(q('contentId=113804395&quadrature=18&full=0')) as { value: { full: boolean } }).value.full, false)
   })
 
   await test('parseAudioClipQuery rejects unsafe contentId (no path traversal) and bad quadrature', () => {

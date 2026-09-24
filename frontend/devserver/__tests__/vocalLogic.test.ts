@@ -76,6 +76,12 @@ test('clipUrl builds a safe, server-resolved query - never a filesystem path', (
   assert.match(withPad, /pad=5$/)
 })
 
+test('clipUrl with full:true asks the server to stream the whole track (point 2\'s "reproducción extendida real")', () => {
+  const url = clipUrl({ contentId: '113804395', quadrature: 18 }, 3, true)
+  assert.match(url, /full=1$/)
+  assert.equal(clipUrl({ contentId: '113804395', quadrature: 18 }, 3, false).includes('full='), false)
+})
+
 // Regression: ScrubbablePlayer showed "0:07 / 0:00" and a frozen, non-draggable bar because a piped/streamed
 // ffmpeg mp3 has no reliable duration in its container, so <audio>'s loadedmetadata gave 0/NaN/Infinity. The fix:
 // the exact clip length is derived from the same numbers the backend used to cut the clip (question.profile),
@@ -130,6 +136,12 @@ test('absoluteMsInClip is the inverse of the backend clip-cutting formula (start
 test('absoluteMsInClip clamps the clip start at 0 exactly like the backend, for a quadrature near the very start', () => {
   const profile: Pick<VocalProfile, 'quadStart'> = { quadStart: 2 }
   assert.equal(absoluteMsInClip(profile, 5, 1.5), 1500) // start = max(0, 2-5) = 0, so 1.5s in the clip = 1500ms in the track
+})
+
+test('absoluteMsInClip in full (whole-track) mode ignores pad/quadStart entirely - the clip IS the track, so currentTime already is the track position', () => {
+  const profile = question().profile // quadStart 269.77 - would matter a lot if this leaked into the full-mode formula
+  assert.equal(absoluteMsInClip(profile, CLIP_CONTEXT_PAD_SECONDS, 47.25, true), 47250)
+  assert.equal(absoluteMsInClip(profile, EXTENDED_CLIP_CONTEXT_PAD_SECONDS, 0, true), 0)
 })
 
 test('coveragePercentLabel rounds to a whole percent', () => {

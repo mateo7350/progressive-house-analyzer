@@ -180,29 +180,37 @@ function AudioClip({ question, id, onMarkBeat, marking, markNotice }: {
 }) {
   const playerRef = useRef<ScrubbablePlayerHandle>(null)
   const exclusivity = useContext(AudioExclusivityContext)
-  const [pad, setPad] = useState(CLIP_CONTEXT_PAD_SECONDS)
+  // 'short'/'wide' are still a pad-bounded clip around the quadrature (3s/10s of context); 'full' streams the
+  // WHOLE track (point 2's "reproducción extendida real" - the pad widening alone wasn't what was asked for).
+  const [mode, setMode] = useState<'short' | 'wide' | 'full'>('short')
+  const pad = mode === 'wide' ? EXTENDED_CLIP_CONTEXT_PAD_SECONDS : CLIP_CONTEXT_PAD_SECONDS
+  const full = mode === 'full'
   const currentTimeRef = useRef(0)
   useEffect(() => {
     if (!exclusivity) return
     exclusivity.register(id, () => playerRef.current?.pause())
     return () => exclusivity.unregister(id)
   }, [exclusivity, id])
-  useEffect(() => { currentTimeRef.current = 0; setPad(CLIP_CONTEXT_PAD_SECONDS) }, [question.id])
+  useEffect(() => { currentTimeRef.current = 0; setMode('short') }, [question.id])
   // Exact clip length from the backend's own numbers (question.profile), not from the browser parsing the
   // streamed ffmpeg mp3 - a piped clip has no reliable duration in its container (see vocalLogic.clipDurationForPad).
+  // In 'full' mode there is no such precomputed number (the backend doesn't know the track's real length either
+  // without decoding it) - duration is left to the browser's own `loadedmetadata` there, same as any normal player.
   const jumpTarget = firstVocalHitOffsetSeconds(question.profile)
   return (
     <div>
       <ScrubbablePlayer
-        key={pad /* a different pad is a different clip URL/duration - remount instead of reusing stale <audio> state */}
+        key={mode /* a different mode is a different clip URL/duration - remount instead of reusing stale <audio> state */}
         ref={playerRef}
-        src={clipUrl(question, pad)}
-        duration={clipDurationForPad(question.profile, pad)}
+        src={clipUrl(question, pad, full)}
+        duration={full ? undefined : clipDurationForPad(question.profile, pad)}
         onPlayingChange={(playing) => { if (playing) exclusivity?.notifyPlaying(id) }}
         onTimeUpdate={(t) => { currentTimeRef.current = t }}
       />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 10.5, color: colors.textFaint }}>{question.startLabel} → {question.endLabel} (con un poco de contexto antes y después)</span>
+        <span style={{ fontSize: 10.5, color: colors.textFaint }}>
+          {question.startLabel} → {question.endLabel}{full ? ' (track completo)' : ' (con un poco de contexto antes y después)'}
+        </span>
         <button
           disabled={jumpTarget === null}
           title="Salta a la primera marca verde del gráfico, dentro de esta cuadratura, para decidir sin escuchar todo el fragmento"
@@ -212,11 +220,18 @@ function AudioClip({ question, id, onMarkBeat, marking, markNotice }: {
           <Volume2 size={11} style={{ marginRight: 4, verticalAlign: -1 }} />Ir a donde detectó voz
         </button>
         <button
-          title="Escuchar más antes y después de esta cuadratura, para identificar mejor en qué beat cae el acento real"
-          style={pad === CLIP_CONTEXT_PAD_SECONDS ? smallBtn : { ...smallBtn, background: colors.accent, color: colors.accentText }}
-          onClick={() => setPad((p) => (p === CLIP_CONTEXT_PAD_SECONDS ? EXTENDED_CLIP_CONTEXT_PAD_SECONDS : CLIP_CONTEXT_PAD_SECONDS))}
+          title="Un poco más de contexto antes y después de esta cuadratura (10 s)"
+          style={mode === 'wide' ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
+          onClick={() => setMode((m) => (m === 'wide' ? 'short' : 'wide'))}
         >
-          {pad === CLIP_CONTEXT_PAD_SECONDS ? 'Escuchar más contexto' : 'Volver al contexto corto'}
+          {mode === 'wide' ? 'Volver al contexto corto' : 'Escuchar más contexto'}
+        </button>
+        <button
+          title="Reproduce el track completo, para poder ubicar con confianza dónde arranca el compás con todo el contexto musical"
+          style={full ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
+          onClick={() => setMode((m) => (m === 'full' ? 'short' : 'full'))}
+        >
+          {full ? 'Volver al fragmento' : 'Escuchar el track completo'}
         </button>
       </div>
       {onMarkBeat && (
@@ -225,7 +240,7 @@ function AudioClip({ question, id, onMarkBeat, marking, markNotice }: {
             disabled={marking}
             title="Marca, en el momento exacto donde va el reproductor ahora, dónde cae el acento real - queda guardado como corrección real del cue, no solo como una marca visual"
             style={marking ? buttonDisabled : smallBtn}
-            onClick={() => onMarkBeat(absoluteMsInClip(question.profile, pad, currentTimeRef.current))}
+            onClick={() => onMarkBeat(absoluteMsInClip(question.profile, pad, currentTimeRef.current, full))}
           >
             Marcar acento aquí
           </button>

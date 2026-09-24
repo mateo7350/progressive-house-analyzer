@@ -107,10 +107,13 @@ export interface AudioClipRequest {
   contentId: string
   quadrature: number
   pad: number
+  /** Stream the whole track instead of a pad-bounded clip around the quadrature (point 2's "reproducción
+   * extendida real") - `pad` is ignored server-side when this is set. */
+  full: boolean
 }
 
-/** GET .../vocal-audio?contentId=&quadrature=&pad= - the only place a client-given path could sneak in, so it is
- * validated here (contentId/quadrature only; the actual filesystem path is always resolved server-side, in
+/** GET .../vocal-audio?contentId=&quadrature=&pad=&full= - the only place a client-given path could sneak in, so
+ * it is validated here (contentId/quadrature only; the actual filesystem path is always resolved server-side, in
  * scripts/rekordbox_writers/vocal_questions.py, from a registered library context - never from this request). */
 export function parseAudioClipQuery(query: URLSearchParams): { ok: true; value: AudioClipRequest } | { ok: false; message: string } {
   const contentId = query.get('contentId') ?? ''
@@ -123,7 +126,8 @@ export function parseAudioClipQuery(query: URLSearchParams): { ok: true; value: 
     pad = Number(padRaw)
     if (!Number.isFinite(pad) || pad < 0 || pad > 10) return { ok: false, message: 'El contexto debe ser de 0 a 10 segundos.' }
   }
-  return { ok: true, value: { contentId, quadrature, pad } }
+  const full = query.get('full') === '1'
+  return { ok: true, value: { contentId, quadrature, pad, full } }
 }
 
 export interface CueAudioRequest {
