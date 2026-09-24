@@ -3,7 +3,7 @@
 // to Rekordbox. All decisions and writes go through /api/rekordbox-review/*;
 // this file only renders state and forwards the user's intent. Approvals are
 // persisted server-side (data/review_decisions), never only in React state.
-import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { AlertTriangle, Check, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
 import { colors, REKORDBOX_COLOR_HEX, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
 import { reviewApi, type ThreeBandWaveformResponse, type WriteResponse } from './reviewApi'
@@ -197,6 +197,17 @@ const smallBtnDisabled = { ...smallBtn, background: buttonDisabled.background, b
 // A tab with nothing to correct (see hasCueDoubts / vocalPendingCount) stays fully clickable - unlike
 // smallBtnDisabled, this is never actually disabled, just visually muted so it doesn't read as "needs attention".
 const mutedTabBtn = { ...smallBtn, color: colors.textFaint, opacity: 0.55 } as const
+const activeTabBtn = { ...smallBtn, background: colors.accent, color: colors.accentText } as const
+// "Corregir cues" is the tab that's active by default whenever a track is opened - a style ternary that checked
+// `active` before `hasContent` (as this used to) meant the default-active tab ALWAYS showed the plain "active"
+// style, muted or not, since being active won that check first; the muted state was never visible in practice for
+// whichever tab happened to be selected. This keeps the active tab visually distinct either way (still accent-
+// colored so it's clear which one you're on) but dims it too when there's nothing in it.
+const activeMutedTabBtn = { ...activeTabBtn, opacity: 0.55 } as const
+function tabBtnStyle(active: boolean, hasContent: boolean) {
+  if (active) return hasContent ? activeTabBtn : activeMutedTabBtn
+  return hasContent ? smallBtn : mutedTabBtn
+}
 
 /** "Nothing moves" flags for the write rule: the option equals what Rekordbox has, and whether the user confirmed it anyway. */
 function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview | null) {
@@ -604,14 +615,14 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
       <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
         <button
           title={cueHasDoubts ? undefined : 'Sin dudas de cues para este track'}
-          style={tab === 'cues' ? { ...smallBtn, background: colors.accent, color: colors.accentText } : cueHasDoubts ? smallBtn : mutedTabBtn}
+          style={tabBtnStyle(tab === 'cues', cueHasDoubts)}
           onClick={() => setTab('cues')}
         >
           Corregir cues
         </button>
         <button
           title={vocalPendingCount > 0 ? undefined : 'Sin dudas de voz para este track'}
-          style={tab === 'vocals' ? { ...smallBtn, background: colors.accent, color: colors.accentText } : vocalPendingCount > 0 ? smallBtn : mutedTabBtn}
+          style={tabBtnStyle(tab === 'vocals', vocalPendingCount > 0)}
           onClick={() => setTab('vocals')}
         >
           Vocales{vocalPendingCount > 0 ? ` (${vocalPendingCount})` : ''}
@@ -773,8 +784,37 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
   )
 }
 
+/** Height (px) the list can use before it would run off the bottom of the window - real available screen space,
+ * not a number guessed from one screenshot. Recomputed on window resize and whenever the page's own layout above
+ * the list changes size (the filter-chip row wraps to a different number of lines depending on window width,
+ * shifting the list's own top) via a ResizeObserver on the whole "Para revisar" section. A fixed maxHeight (not
+ * stretched to match the detail pane) so the list keeps its own scrollbar and doesn't resize just because a
+ * different track's detail happens to be taller or shorter. */
+function useAvailableListHeight(sectionRef: RefObject<HTMLElement | null>, listRef: RefObject<HTMLElement | null>) {
+  const [height, setHeight] = useState(520)
+  useEffect(() => {
+    const recompute = () => {
+      const top = listRef.current?.getBoundingClientRect().top
+      if (top === undefined) return
+      setHeight(Math.max(240, Math.round(window.innerHeight - top - 16))) // 16px of breathing room at the bottom
+    }
+    recompute()
+    window.addEventListener('resize', recompute)
+    const ro = sectionRef.current ? new ResizeObserver(recompute) : null
+    if (sectionRef.current && ro) ro.observe(sectionRef.current)
+    return () => {
+      window.removeEventListener('resize', recompute)
+      ro?.disconnect()
+    }
+  }, [sectionRef, listRef])
+  return height
+}
+
 // ------------------------------------------------------------------ the section
 export default function ReviewSection({ state, vocal }: { state: ReviewState; vocal: VocalState }) {
+  const sectionRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const listMaxHeight = useAvailableListHeight(sectionRef, listRef)
   const [filter, setFilter] = useState<ReviewFilter>('TODOS')
   const [query, setQuery] = useState('')
   const [playlist, setPlaylist] = useState<string>(ALL_GROUP)
@@ -812,7 +852,7 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
   )
 
   return (
-    <div id={REVIEW_SECTION_ANCHOR_ID} style={{ marginBottom: 24, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16, background: colors.bg }}>
+    <div ref={sectionRef} id={REVIEW_SECTION_ANCHOR_ID} style={{ marginBottom: 24, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16, background: colors.bg }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>Para revisar <span style={{ color: colors.warn }}>({reviewCount})</span></div>
         <span style={{ fontSize: 11, color: state.rekordboxOpen ? colors.warn : colors.textFaint }}>{state.rekordboxOpen ? 'Rekordbox está abierto: cerralo para escribir.' : 'Rekordbox cerrado'}</span>
@@ -861,14 +901,14 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar…" style={{ marginLeft: 'auto', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '3px 8px', fontSize: 11 }} />
       </div>
 
-      {/* The list was capped at maxHeight:520 regardless of how tall its sibling (the detail pane) actually was -
-          with a long detail panel open, the list's own bordered box stopped at 520px while the row it's in kept
-          going for hundreds more pixels to match the detail pane, leaving a visibly empty gap below the list's own
-          border (per a screenshot with the empty area marked). Dropping the cap and switching the row to the
-          default 'stretch' cross-alignment (was 'flex-start') makes the list's box match the detail pane's own
-          height instead - overflowY:auto still scrolls internally on the rare case the row list itself is taller. */}
-      <div style={{ display: 'flex', gap: 16 }}>
-        <div style={{ width: 380, flex: 'none', overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
+      {/* The list was capped at a hardcoded maxHeight:520 regardless of how much real screen space was actually
+          available below it - left a visibly empty gap under the list's own border on a taller window (per a
+          screenshot with the empty area marked). listMaxHeight (useAvailableListHeight) measures the real gap to
+          the bottom of the window instead of guessing a fixed number, while keeping a fixed height (not stretched
+          to match the detail pane - the list keeps its own scrollbar/overflowY:auto and doesn't resize just
+          because a different track's detail happens to be taller or shorter). */}
+      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+        <div ref={listRef} style={{ width: 380, flex: 'none', maxHeight: listMaxHeight, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
           {visible.length === 0 && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>{state.loading ? 'Cargando…' : 'No hay tracks en este filtro.'}</div>}
           {visible.map((e) => {
             const marked = selectMode && selectedKeys.has(e.key)
