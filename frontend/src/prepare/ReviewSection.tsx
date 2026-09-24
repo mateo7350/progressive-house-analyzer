@@ -362,19 +362,6 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
       exclusivity.register(id, () => playerRef.current?.pause())
       return () => exclusivity.unregister(id)
     }, [exclusivity, id])
-    // Toggling "Escuchar completo"/"Volver al fragmento" remounts the underlying <audio> (key={mode} below), which
-    // mounts paused like any fresh clip - so tapping the button alone did nothing audible until the user separately
-    // found and pressed ▶ (reported as "no carga nada, no suena"). seekTo(0) both resets position and explicitly
-    // calls .play() (see ScrubbablePlayer.seekTo), so the toggle itself starts playback. Skipped on the very first
-    // mount (mode starts at 'clip' and must still start paused, same as every other fragment in this app).
-    const mountedRef = useRef(false)
-    useEffect(() => {
-      if (!mountedRef.current) {
-        mountedRef.current = true
-        return
-      }
-      playerRef.current?.seekTo(0)
-    }, [mode])
     useImperativeHandle(handleRef, () => ({
       seekTo: (seconds: number) => playerRef.current?.seekTo(seconds),
       pause: () => playerRef.current?.pause(),
