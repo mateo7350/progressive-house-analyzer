@@ -492,6 +492,15 @@ export function audibleMarker(firstAudibleMs: number | null, color: string): Wav
   return firstAudibleMs === null ? [] : [{ timeSeconds: firstAudibleMs / 1000, label: '', color, style: 'dashed', glow: 5 }]
 }
 
+/** The first proposed cue (the player's own default reference point, "centerMs") as a distinct marker - shown only
+ * while listening to the WHOLE track ("Escuchar completo"), where that reference is otherwise lost as the playhead
+ * moves through the rest of the track; redundant in clip mode, where the player is already centered there. Not
+ * "the cue that caused the doubt" - several review flags (e.g. PHRASE_UNCERTAIN) aren't tied to any one cue, so
+ * this only ever claims to be the reference point, never a cause. */
+export function triggerMarker(centerMs: number | null, color: string): WaveformMarker[] {
+  return centerMs === null ? [] : [{ timeSeconds: centerMs / 1000, label: '', color, style: 'dashed', glow: 16 }]
+}
+
 /** Inverse of CDJWaveform.tsx's own internal x<->time mapping (`t = currentTimeSeconds + (x - playheadX) / pxPerSec`,
  * see its render effect) - since that component takes no click handler of its own, "Para revisar" wraps it in a
  * plain div and does this math itself to turn a click into a seek, without touching CDJWaveform.tsx. */

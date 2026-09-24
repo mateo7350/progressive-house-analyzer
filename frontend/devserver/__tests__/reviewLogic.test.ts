@@ -11,7 +11,7 @@ import {
   failureLines, splitBatchTargets, succeededKeys, toggleKeySelection,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
-  setPhase, shiftAll, shiftText, toggleDeleteCue, toThreeBandWaveform, writeState,
+  setPhase, shiftAll, shiftText, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
 
@@ -215,6 +215,14 @@ test('cueMarkers skips a cue with no resolved ms instead of drawing a marker at 
 test('audibleMarker: a dashed marker at the first audible sound, or none when there is no audible-sound data', () => {
   assert.deepEqual(audibleMarker(2000, '#ffb020'), [{ timeSeconds: 2, label: '', color: '#ffb020', style: 'dashed', glow: 5 }])
   assert.deepEqual(audibleMarker(null, '#ffb020'), [])
+})
+
+test('triggerMarker: a dashed, taller-glow marker at the reference cue - or none when not applicable (clip mode, or no proposed cue yet)', () => {
+  assert.deepEqual(triggerMarker(61925, '#7c5cff'), [{ timeSeconds: 61.925, label: '', color: '#7c5cff', style: 'dashed', glow: 16 }])
+  assert.deepEqual(triggerMarker(null, '#7c5cff'), [])
+  // taller glow than any cue marker (6/12) or the audible-sound marker (5), so it visually outranks both
+  const [trigger] = triggerMarker(0, '#7c5cff')
+  assert.ok(trigger.glow! > 12)
 })
 
 test('cdjDetailMsAtX is the inverse of CDJWaveform.tsx\'s own x<->time mapping (t = currentTime + (x - playheadX)/pxPerSec)', () => {

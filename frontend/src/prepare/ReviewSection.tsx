@@ -18,7 +18,7 @@ import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapt
 import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailMsAtX, changeSummary, changeText, chipsFor, cleanPending, countByReason,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
-  draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue,
+  draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
   setPhase, shiftAll, shiftText, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
 } from './reviewLogic'
@@ -239,7 +239,7 @@ const grey = { color: colors.textFaint, fontSize: 10.5 } as const
 const CDJ_PX_PER_SECOND = 55
 const CDJ_PLAYHEAD_RATIO = 0.27
 
-function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform, threeBand, currentTimeSeconds, onSeek, onJumpPulses }: {
+function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform, threeBand, currentTimeSeconds, triggerCenterMs, onSeek, onJumpPulses }: {
   entryKey: string
   trackName: string
   preview: ReviewPreview
@@ -254,6 +254,10 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
   threeBand: ThreeBandWaveform | null
   /** CueAudioPlayer's current position in absolute track seconds - both rails follow this as their live playhead. */
   currentTimeSeconds: number
+  /** The first proposed cue's ms - CueAudioPlayer's default reference point - ONLY while listening to the whole
+   * track ("Escuchar completo"); null in clip mode, where the player is already centered there so the marker
+   * would be redundant. Not "the cue that caused the doubt" - see triggerMarker(). */
+  triggerCenterMs: number | null
   /** Clicking either rail calls this with the clicked ms - wired to CueAudioPlayer.seekTo in ReviewDetail. */
   onSeek?: (ms: number) => void
   /** "-32/-16/+16/+32 pulsos" - moves the player by that many PQTZ grid pulses from wherever it is now. */
@@ -266,6 +270,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
   const gridMks = useMemo(() => gridMarkers(preview.grid, draft.phase_offset_beats, currentTimeSeconds), [preview.grid, draft.phase_offset_beats, currentTimeSeconds])
   const cueMks = useMemo(() => cueMarkers(preview.after, swatch, selectedIndex), [preview.after, selectedIndex])
   const audibleMks = useMemo(() => audibleMarker(preview.firstAudibleMs, colors.warn), [preview.firstAudibleMs])
+  const triggerMks = useMemo(() => triggerMarker(triggerCenterMs, colors.accent), [triggerCenterMs])
 
   const handleDetailClick = onSeek ? (e: MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -298,7 +303,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
           mode="threeBand"
           pxPerSecond={CDJ_PX_PER_SECOND}
           playheadRatio={CDJ_PLAYHEAD_RATIO}
-          markers={[...gridMks, ...cueMks, ...audibleMks]}
+          markers={[...gridMks, ...cueMks, ...audibleMks, ...triggerMks]}
         />
       </div>
       <div style={{ display: 'flex', gap: 6, margin: '6px 0', flexWrap: 'wrap' }}>
@@ -315,13 +320,14 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
           mode="threeBand"
           pxPerSecond={CDJ_PX_PER_SECOND}
           playheadRatio={CDJ_PLAYHEAD_RATIO}
-          markers={[...cueMks, ...audibleMks]}
+          markers={[...cueMks, ...audibleMks, ...triggerMks]}
           onOverviewPointer={handleOverviewPointer}
         />
       </div>
       <div style={{ ...grey, marginTop: 3, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
         {focus && <span style={{ color: colors.text }}>Cue {(focus.index ?? 0) + 1}: {barPulseLabel((preview.after.find((c) => c.index === selectedIndex) ?? focus).bar, (preview.after.find((c) => c.index === selectedIndex) ?? focus).pulse)} <span style={grey}>({formatMs(focus.ms ?? focus.simple_ms)})</span></span>}
         {preview.firstAudibleMs !== null && <span style={{ color: colors.warn }}>Línea punteada naranja: primer sonido audible</span>}
+        {triggerCenterMs !== null && <span style={{ color: colors.accent }}>Línea punteada de acento: el primer cue propuesto (tu punto de referencia)</span>}
       </div>
     </div>
   )
@@ -568,6 +574,7 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
             waveform={null}
             threeBand={threeBand}
             currentTimeSeconds={currentTimeSeconds}
+            triggerCenterMs={audioMode === 'full' ? centerMs : null}
             onSeek={centerMs !== null ? (ms) => cuePlayerRef.current?.seekTo(audioMode === 'full' ? ms / 1000 : ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
             onJumpPulses={handleJumpPulses}
           />
