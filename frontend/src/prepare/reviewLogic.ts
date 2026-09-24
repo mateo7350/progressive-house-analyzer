@@ -743,6 +743,19 @@ export function canConfirmDelete(preview: DeletePreview | null, state: DeleteDia
   return typed.length > 0 && typed === preview.title.trim()
 }
 
+// ---------------------------------------------------------------- "Olvidar" (a ghost track: deleted by hand in
+// Rekordbox, and its audio file, but still shown here - see forgotten_tracks.py). Deliberately NOT the same
+// confirmation weight as "Eliminar": there is nothing left in Rekordbox to lose, so one checkbox is enough.
+export interface ForgetDialogState {
+  acknowledged: boolean
+}
+
+export const DEFAULT_FORGET_DIALOG_STATE: ForgetDialogState = { acknowledged: false }
+
+export function canConfirmForget(state: ForgetDialogState): boolean {
+  return state.acknowledged
+}
+
 /** One line per non-empty consequence the preview reports - "esto borra..." bullets shown before the checkbox. */
 export function deleteConsequences(preview: DeletePreview): string[] {
   const out: string[] = []

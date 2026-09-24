@@ -188,6 +188,15 @@ async function main() {
     assert.deepEqual(calls[0], { command: 'vocal-mark-beat', payload: { key: '1', ms: 4020 } })
   })
 
+  await test('forget-track: validates the key before Python, and relays STILL_IN_REKORDBOX as 409', async () => {
+    const { handler, calls } = makeHandler({ 'forget-track': { ok: false, error: 'STILL_IN_REKORDBOX', message: 'x' } })
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/forget-track', q(), { key: '../evil' }))!.status, 400)
+    assert.equal(calls.length, 0)
+    const still = await handler.handle('POST', '/api/rekordbox-review/forget-track', q(), { key: '1' })
+    assert.equal(still!.status, 409)
+    assert.deepEqual(calls[0], { command: 'forget-track', payload: { key: '1' } })
+  })
+
   await test('unsafe keys and unknown routes are rejected; other paths fall through', async () => {
     const { handler, calls } = makeHandler()
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '../../etc' }))!.status, 400)

@@ -15,8 +15,11 @@ WRITERS = ROOT / "scripts" / "rekordbox_writers"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(WRITERS))
 
+from unittest.mock import patch
+
 import audio_probe  # noqa: E402
 import bar_positions as bp  # noqa: E402
+import forgotten_tracks as ft  # noqa: E402
 import review_api as api  # noqa: E402
 import review_decisions as rd  # noqa: E402
 import rekordbox_sync as sync  # noqa: E402
@@ -95,6 +98,59 @@ class FlagTests(unittest.TestCase):
         x = np.zeros(sr * 10, dtype=np.float32)
         x[1000:] = 0.5 * np.sin(np.arange(len(x) - 1000) * 0.3)  # music starts at 1.0 s
         self.assertAlmostEqual(audio_probe.first_audible_ms_from_samples(x, sr), 1000, delta=20)
+
+
+class ForgottenTracksTests(unittest.TestCase):
+    """"Olvidar" a ghost track (deleted by hand in Rekordbox, still shown in "Para revisar") - see
+    forgotten_tracks.py. Never touches summary.json/rekordbox_write_plan.json/new_library_analysis; archives the
+    PHA-local snapshot and all_plans() filters the key out from there on."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "_forgotten.json"
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_forget_then_load_roundtrip_archives_plan_decision_and_vocal_answers(self):
+        p = plan([3012], content_id="42")
+        dec = {"status": "approved"}
+        vdoc = {"content_id": "42", "answers": [{"quadrature": 1, "respuesta": "si"}]}
+        entry = ft.forget_track("42", p, dec, vdoc, self.path)
+        self.assertEqual(entry["key"], "42")
+        self.assertIn("forgotten_at", entry)
+        loaded = ft.load_forgotten(self.path)
+        self.assertEqual(set(loaded.keys()), {"42"})
+        self.assertEqual(loaded["42"]["plan"]["track"], "T")
+        self.assertEqual(loaded["42"]["decision"], dec)
+        self.assertEqual(loaded["42"]["vocal_answers"], vdoc)
+
+    def test_forgotten_keys_accumulates_across_calls_without_losing_earlier_entries(self):
+        ft.forget_track("1", plan([3012], content_id="1"), None, None, self.path)
+        ft.forget_track("2", plan([3012], content_id="2"), None, None, self.path)
+        self.assertEqual(ft.forgotten_keys(self.path), {"1", "2"})
+
+    def test_forget_track_rejects_an_unsafe_key(self):
+        with self.assertRaises(ValueError):
+            ft.forget_track("../evil", plan([3012]), None, None, self.path)
+
+    def test_load_forgotten_and_forgotten_keys_are_empty_before_anything_is_forgotten(self):
+        self.assertEqual(ft.load_forgotten(self.path), {})
+        self.assertEqual(ft.forgotten_keys(self.path), set())
+
+    def test_all_plans_filters_out_a_forgotten_key(self):
+        # forgotten_keys()'s default path is bound at function-definition time (like rd.DECISIONS_DIR /
+        # vq.ANSWERS_DIR elsewhere in this codebase), so patch the FUNCTION itself, not the path attribute.
+        p1, p2 = plan([3012], content_id="1"), plan([3012], content_id="2")
+        ft.forget_track("1", p1, None, None, self.path)
+        with patch.object(api, "_base_plans", return_value=[p1, p2]), \
+             patch.object(api.ft, "forgotten_keys", return_value=ft.forgotten_keys(self.path)), \
+             patch.object(api.vq, "load_policy", return_value={"old_library_auto_rule": "v1"}), \
+             patch.object(api, "_vocal_contexts", return_value=({}, {})):
+            api._reset_plans_cache()
+            try:
+                out = api.all_plans()
+            finally:
+                api._reset_plans_cache()
+        self.assertEqual([p.get("content_id") for p in out], ["2"])
 
 
 class DecisionStoreTests(unittest.TestCase):

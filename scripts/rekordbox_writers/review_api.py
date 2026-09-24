@@ -20,6 +20,7 @@ import review_decisions as rd  # noqa: E402
 import playlists_readonly as pl  # noqa: E402
 import vocal_questions as vq  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
+import forgotten_tracks as ft  # noqa: E402
 from bar_positions import Locator, phase_bar_pulse, phase_sentence  # noqa: E402
 from review_flags import compute_flags  # noqa: E402
 
@@ -70,7 +71,8 @@ def all_plans() -> list[dict]:
     global _PLANS_CACHE
     if _PLANS_CACHE is not None:
         return _PLANS_CACHE
-    plans = _base_plans()
+    forgotten = ft.forgotten_keys()
+    plans = [p for p in _base_plans() if rd.decision_key(p) not in forgotten]
     old, new = _vocal_contexts()
     policy = vq.load_policy()
     out = []
@@ -641,6 +643,32 @@ def cmd_delete(req: dict) -> dict:
     return result
 
 
+def cmd_forget_track(req: dict) -> dict:
+    """"Olvidar": removes a track from PHA's own review list that is NOT in Rekordbox any more (deleted by hand,
+    outside the app) - never touches Rekordbox (nothing there to touch) nor the track's original analysis source;
+    archives its plan/decision/vocal-answers into forgotten_tracks.py's list first (see its module docstring), then
+    filters it out of all_plans(). Refuses a track that IS still in Rekordbox - "Eliminar track" (cmd_delete) is the
+    only path for that, with its own stricter double confirmation."""
+    key = str(req.get("key") or "")
+    if not key:
+        raise ApiError("BAD_KEY", "Identificador de track inválido.")
+    db, tables, pid = _open_db()
+    try:
+        plan = _resolve(db, tables, key)
+        tr, _err = sync._find_track(db.session, tables, plan)
+        if tr is not None:
+            raise ApiError("STILL_IN_REKORDBOX", "Este track todavía está en Rekordbox: usá «Eliminar track» en vez de «Olvidar».")
+    finally:
+        _close(db)
+    old, new = _vocal_contexts()
+    ctx = old.get(plan.get("content_id")) if plan.get("source") == "old" else new.get(plan.get("track_id")) if plan.get("source") == "new" else None
+    vocal_doc = vq.load_answers(vq.context_key(ctx)) if ctx is not None else None
+    decision = rd.load_decision(key)
+    entry_doc = ft.forget_track(key, plan, decision, vocal_doc)
+    _reset_plans_cache()
+    return {"ok": True, "key": key, "forgottenAt": entry_doc["forgotten_at"]}
+
+
 def cmd_waveform_3band(req: dict) -> dict:
     """Real Rekordbox 3-band waveform (PWV6 preview + PWV7 detail), read straight from this track's own ANLZ .2EX
     file via pyrekordbox - read-only, no audio decode of any kind. This is the SAME extraction
@@ -694,7 +722,8 @@ COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "voc
             "vocal-siblings": cmd_vocal_siblings, "vocal-batch-answer": cmd_vocal_batch_answer, "vocal-batch-undo": cmd_vocal_batch_undo,
             "vocal-policy": cmd_vocal_policy, "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
             "decision": cmd_decision, "vocal-mark-beat": cmd_vocal_mark_beat, "write": cmd_write,
-            "delete-preview": cmd_delete_preview, "delete": cmd_delete, "waveform-3band": cmd_waveform_3band}
+            "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
+            "waveform-3band": cmd_waveform_3band}
 
 
 def main(argv=None) -> int:

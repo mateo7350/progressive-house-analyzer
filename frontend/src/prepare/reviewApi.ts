@@ -130,4 +130,8 @@ export const reviewApi = {
   deletePreview: (key: string) => call<DeletePreview>('GET', `delete-preview?key=${encodeURIComponent(key)}`),
   /** Real deletion - NEVER call without the user having confirmed twice in the UI's own dialog first. */
   deleteTrack: (key: string) => call<DeleteResult>('POST', 'delete', { key, confirm: true }),
+  /** "Olvidar": removes a track from PHA's own review list that is NOT in Rekordbox any more (deleted by hand,
+   * outside the app) - never touches Rekordbox nor the track's original analysis source (see forgotten_tracks.py).
+   * Refused (STILL_IN_REKORDBOX) if the track IS still there - use deleteTrack for that instead. */
+  forgetTrack: (key: string) => call<{ key: string; forgottenAt: string }>('POST', 'forget-track', { key }),
 }

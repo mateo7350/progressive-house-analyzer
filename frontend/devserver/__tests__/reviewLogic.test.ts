@@ -1,0 +1,543 @@
+// Tests for src/prepare/reviewLogic.ts (pure logic of the "Para revisar" UI:
+// chips/filters, draft editing, the write-button rule, timeline geometry).
+// Same manual runner convention as the other devserver tests:
+//
+//   npx tsc devserver/__tests__/reviewLogic.test.ts --outDir <tmpdir> --module commonjs \
+//     --target es2020 --esModuleInterop --skipLibCheck --ignoreConfig --types node
+//   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
+import assert from 'node:assert/strict'
+import {
+  NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, canApproveEntry, canConfirmDelete, canConfirmForget, cdjDetailMsAtX, changeSummary, changeText, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
+  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
+  draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
+  setPhase, shiftAll, shiftText, toggleDeleteCue, toThreeBandWaveform, writeState,
+  type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
+} from '../../src/prepare/reviewLogic'
+
+let passed = 0
+function test(name: string, fn: () => void) {
+  fn()
+  passed++
+  console.log(`ok - ${name}`)
+}
+
+const flag = (code: string, severity: 'blocker' | 'review' = 'review'): ReviewFlag => ({ code, severity, reason_es: `motivo ${code}`, data: {} })
+
+function entry(over: Partial<ReviewEntry> = {}): ReviewEntry {
+  const flags = over.flags ?? []
+  return {
+    key: '1', contentId: '1', trackId: null, source: 'old', name: 'Track A', path: 'C:/Music/A.wav', proposedCues: 5, flags,
+    summary: { blockers: flags.filter((f) => f.severity === 'blocker').map((f) => f.code), reviews: flags.filter((f) => f.severity === 'review').map((f) => f.code), auto_eligible: flags.length === 0, doubt_score: 0 },
+    decision: { status: 'pending', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} },
+    stale: false, eligible: false, eligibilityReason: '', inRekordbox: true, hasGrid: true, dbMatchesDecision: null, stateHash: 'h1', ...over,
+  }
+}
+
+function preview(e: ReviewEntry, over: Partial<ReviewPreview> = {}): ReviewPreview {
+  return { ...e, after: [], proposal: [], afterStatus: 'OK', afterReasons: [], afterWarnings: [], currentInRekordbox: [], phases: {}, firstAudible: null, analyzerBeat1: null, bar1Ms: null, grid: [], firstAudibleMs: null, manualCues: 0, rekordboxOpen: false, ...over }
+}
+
+const approved = { status: 'approved' as const, phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} }
+
+test('chips are plain-language, blockers and doubts keep their severity, ordered by relevance', () => {
+  const e = entry({ flags: [flag('LARGE_OFFSET'), flag('NOT_IN_REKORDBOX', 'blocker'), flag('PHASE_DISAGREEMENT')] })
+  const chips = chipsFor(e)
+  assert.deepEqual(chips.map((c) => c.label), ['No está en Rekordbox', 'Compás corrido', 'Desfase grande'])
+  assert.equal(chips[0].severity, 'blocker')
+  assert.match(chips[1].title, /motivo/)
+})
+
+test('filters: con dudas / sin dudas / by reason / viejas / aprobados / search', () => {
+  const clean = entry({ key: 'c', name: 'Clean One' })
+  const doubt = entry({ key: 'd', name: 'Doubtful', flags: [flag('SHIFT_AMBIGUOUS')] })
+  const stale = entry({ key: 's', name: 'Stale', stale: true, decision: { ...approved } })
+  const ok = entry({ key: 'a', name: 'Approved Clean', decision: { ...approved } })
+  const all = [clean, doubt, stale, ok]
+  assert.deepEqual(filterEntries(all, 'TODOS').map((e) => e.key), ['d', 's'])
+  assert.deepEqual(filterEntries(all, 'SIN_DUDAS').map((e) => e.key), ['c', 'a'])
+  assert.deepEqual(filterEntries(all, 'SHIFT_AMBIGUOUS').map((e) => e.key), ['d'])
+  assert.deepEqual(filterEntries(all, 'VIEJAS').map((e) => e.key), ['s'])
+  assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['a'])
+  assert.deepEqual(filterEntries(all, 'SIN_DUDAS', 'clean').map((e) => e.key), ['c', 'a'])
+  assert.deepEqual(filterEntries(all, 'SIN_DUDAS', 'one').map((e) => e.key), ['c'])
+})
+
+test('countByReason counts each flag once per track', () => {
+  const list = [entry({ flags: [flag('FEW_CUES'), flag('LARGE_OFFSET')] }), entry({ flags: [flag('FEW_CUES')] })]
+  assert.deepEqual(countByReason(list), [{ code: 'LARGE_OFFSET', count: 1 }, { code: 'FEW_CUES', count: 2 }])
+})
+
+test('findEntryByPath ignores slash direction and case', () => {
+  const list = [entry({ path: 'C:/DJ Library/BandCamp/Villa.wav' })]
+  assert.ok(findEntryByPath(list, 'c:\\dj library\\bandcamp\\VILLA.wav'))
+  assert.equal(findEntryByPath(list, 'C:/other.wav'), undefined)
+  assert.equal(findEntryByPath(list, undefined), undefined)
+})
+
+// "Vocales" -> "Ver este track en «Para revisar»" looks a track up by contentId, not path (a vocal question only
+// carries the contentId, never the audio path).
+test('findEntryByContentId finds the review entry a vocal question belongs to', () => {
+  const list = [entry({ key: 'a', contentId: '113804395' }), entry({ key: 'b', contentId: '164847509' })]
+  assert.equal(findEntryByContentId(list, '164847509'), list[1])
+  assert.equal(findEntryByContentId(list, '999'), undefined)
+  assert.equal(findEntryByContentId(list, null), undefined)
+  assert.equal(findEntryByContentId(list, undefined), undefined)
+})
+
+test('findEntryByContentId is undefined for an entry with no Rekordbox contentId (mock/dev tracks)', () => {
+  const list = [entry({ key: 'a', contentId: null })]
+  assert.equal(findEntryByContentId(list, null), undefined)
+})
+
+test('draft editing: phase, global shift, per-cue move/delete/reset', () => {
+  let d = defaultDraft()
+  assert.equal(hasCorrections(d), false)
+  d = setPhase(d, 2)
+  assert.equal(d.phase_offset_beats, 2)
+  assert.equal(setPhase(d, 4), d)
+  d = shiftAll(d, 'bars', -1)
+  d = shiftAll(d, 'beats', 2)
+  assert.deepEqual(d.global_shift, { bars: -1, beats: 2 })
+  d = moveCue(d, 3, 1)
+  d = moveCue(d, 3, 1)
+  assert.equal(cueOverrideLabel(d, 3), '+2 compases')
+  d = moveCue(d, 3, -2)
+  assert.equal(d.cue_overrides['3'], undefined)
+  d = toggleDeleteCue(d, 1)
+  assert.equal(cueOverrideLabel(d, 1), 'Quitado')
+  assert.equal(moveCue(d, 1, 1), d)
+  d = resetCue(d, 1)
+  assert.equal(d.cue_overrides['1'], undefined)
+  assert.equal(shiftAll(defaultDraft(), 'bars', 500).global_shift.bars, 64)
+})
+
+test('payload: approved as-is vs corrected; dirty only when corrections differ from the saved decision', () => {
+  const saved = defaultDraft()
+  assert.equal(draftToPayload(saved).status, 'approved')
+  const edited = setPhase(saved, 3)
+  assert.equal(draftToPayload(edited).status, 'corrected')
+  assert.equal(isDirty(saved, saved), false)
+  assert.equal(isDirty(edited, saved), true)
+  const e = entry({ decision: { status: 'corrected', phase_offset_beats: 3, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} } })
+  assert.equal(isDirty(edited, draftFromEntry(e)), false)
+  const copy = draftFromEntry(e)
+  copy.cue_overrides['0'] = { action: 'delete' }
+  assert.equal(e.decision.cue_overrides['0'], undefined) // deep copy
+})
+
+test('writeState: every condition disables the button with a visible Spanish reason, in priority order', () => {
+  const base = entry({ decision: { ...approved }, eligible: true, flags: [] })
+  const ok = { entry: base, rekordboxOpen: false, dirty: false, preview: preview(base), writing: false }
+  assert.deepEqual(writeState(ok), { enabled: true, reason: null })
+  assert.match(writeState({ ...ok, entry: undefined }).reason!, /datos de ejemplo/)
+  assert.match(writeState({ ...ok, writing: true }).reason!, /Escribiendo/)
+  assert.equal(writeState({ ...ok, rekordboxOpen: true }).reason, 'Cerrá Rekordbox para escribir.')
+  const blocked = entry({ decision: { ...approved }, flags: [flag('NO_GRID', 'blocker')] })
+  assert.equal(writeState({ ...ok, entry: blocked, preview: preview(blocked) }).reason, 'motivo NO_GRID')
+  assert.match(writeState({ ...ok, dirty: true }).reason!, /cambios sin guardar/)
+  const pending = entry({ eligible: false })
+  assert.match(writeState({ ...ok, entry: pending, preview: preview(pending) }).reason!, /Aprobá el track/)
+  const pendingDoubt = entry({ flags: [flag('FEW_CUES')] })
+  assert.match(writeState({ ...ok, entry: pendingDoubt, preview: preview(pendingDoubt) }).reason!, /tiene dudas/)
+  const stale = entry({ decision: { ...approved }, stale: true })
+  assert.match(writeState({ ...ok, entry: stale, preview: preview(stale) }).reason!, /vieja/)
+  assert.match(writeState({ ...ok, preview: null }).reason!, /vista previa/)
+  assert.match(writeState({ ...ok, preview: preview({ ...base, stateHash: 'OTHER' }) }).reason!, /vista previa quedó vieja/)
+  assert.match(writeState({ ...ok, preview: preview(base, { afterStatus: 'BLOCKED', afterReasons: ['dos cues en el mismo compás'] }) }).reason!, /mismo compás/)
+  const notEligible = entry({ decision: { ...approved }, eligible: false, eligibilityReason: 'Falta algo.' })
+  assert.equal(writeState({ ...ok, entry: notEligible, preview: preview(notEligible) }).reason, 'Falta algo.')
+})
+
+test('overlayMemoryCueStatus is derived from persisted state', () => {
+  assert.equal(overlayMemoryCueStatus(undefined), null)
+  assert.equal(overlayMemoryCueStatus(entry({ inRekordbox: false })), null)
+  assert.equal(overlayMemoryCueStatus(entry()), 'proposed')
+  assert.equal(overlayMemoryCueStatus(entry({ decision: { ...approved } })), 'approved')
+  assert.equal(overlayMemoryCueStatus(entry({ decision: { ...approved }, dbMatchesDecision: true })), 'written')
+  assert.equal(overlayMemoryCueStatus(entry({ decision: { ...approved }, dbMatchesDecision: true, stale: true })), 'proposed')
+})
+
+test('batch buttons: only approved+eligible tracks that differ from Rekordbox; clean pending ones are approvable', () => {
+  const a = entry({ key: 'a', eligible: true, dbMatchesDecision: false })
+  const b = entry({ key: 'b', eligible: true, dbMatchesDecision: true })
+  const c = entry({ key: 'c', eligible: false })
+  const d = entry({ key: 'd', flags: [flag('FEW_CUES')] })
+  const e = entry({ key: 'e', inRekordbox: false })
+  assert.deepEqual(batchWritable([a, b, c]).map((x) => x.key), ['a'])
+  assert.deepEqual(cleanPending([a, c, d, e]).map((x) => x.key), ['a', 'c'])
+})
+
+// ---- CDJ-style waveform: markers for the PQTZ grid/cues, click-to-seek math, beat jump (redesign, real waveform) ---
+test('barBeatInBar: phase k means the real bar starts on Rekordbox pulse k+1, wrapping 0..3', () => {
+  assert.equal(barBeatInBar(0), 1)
+  assert.equal(barBeatInBar(2), 3)
+  assert.equal(barBeatInBar(4), 1) // wraps
+  assert.equal(barBeatInBar(-1), 4) // negative phases wrap too
+})
+
+test('gridMarkers: the accent pulse (bar start under the chosen phase) is solid/bright, every other pulse is dashed/dim', () => {
+  const grid: Array<[number, number]> = [[1000, 1], [1500, 2], [2000, 3], [2500, 4], [3000, 1]]
+  const marks = gridMarkers(grid, 0, 2, 5) // phase 0 -> beat_in_bar 1 is the accent
+  assert.equal(marks.length, 5)
+  const accents = marks.filter((m) => m.style === 'solid')
+  assert.deepEqual(accents.map((m) => m.timeSeconds), [1, 3])
+  assert.ok(accents.every((m) => (m.glow ?? 0) > (marks.find((x) => x.style === 'dashed')?.glow ?? 99)))
+})
+
+test('gridMarkers: the accent follows the chosen phase, not always beat_in_bar===1', () => {
+  const grid: Array<[number, number]> = [[1000, 1], [1500, 2], [2000, 3], [2500, 4]]
+  const marks = gridMarkers(grid, 2, 2, 5) // phase 2 -> beat_in_bar 3 is the accent
+  assert.deepEqual(marks.filter((m) => m.style === 'solid').map((m) => m.timeSeconds), [2])
+})
+
+test('gridMarkers only includes pulses within the given window, and never exceeds maxMarkers', () => {
+  const grid: Array<[number, number]> = Array.from({ length: 200 }, (_, i) => [i * 500, (i % 4) + 1] as [number, number]) // spans 0..99.5s
+  const windowed = gridMarkers(grid, 0, 500, 5) // centerSeconds well past the grid's own times (max ~99.5s)
+  assert.equal(windowed.length, 0)
+  const capped = gridMarkers(grid, 0, 25, 100, 10)
+  assert.equal(capped.length, 10)
+})
+
+test('cueMarkers: one marker per cue, using its own canonical color; the selected cue gets extra glow', () => {
+  const cues = [{ ms: 1000, index: 0, color_label: 'BLUE' }, { ms: 2000, index: 1, color_label: 'ORANGE' }]
+  const colorFor = (label: string | null) => (label === 'BLUE' ? '#0000ff' : '#ff8c00')
+  const marks = cueMarkers(cues, colorFor, 1)
+  assert.deepEqual(marks.map((m) => [m.timeSeconds, m.color]), [[1, '#0000ff'], [2, '#ff8c00']])
+  assert.ok((marks[1].glow ?? 0) > (marks[0].glow ?? 0)) // index 1 is selected
+})
+
+test('cueMarkers skips a cue with no resolved ms instead of drawing a marker at a fake time', () => {
+  const marks = cueMarkers([{ ms: null, index: 0, color_label: 'BLUE' }], () => '#000')
+  assert.deepEqual(marks, [])
+})
+
+test('audibleMarker: a dashed marker at the first audible sound, or none when there is no audible-sound data', () => {
+  assert.deepEqual(audibleMarker(2000, '#ffb020'), [{ timeSeconds: 2, label: '', color: '#ffb020', style: 'dashed', glow: 5 }])
+  assert.deepEqual(audibleMarker(null, '#ffb020'), [])
+})
+
+test('cdjDetailMsAtX is the inverse of CDJWaveform.tsx\'s own x<->time mapping (t = currentTime + (x - playheadX)/pxPerSec)', () => {
+  // width=1000, playheadRatio=0.27 -> playheadX=270; clicking exactly there is "now"
+  assert.equal(cdjDetailMsAtX(270, 1000, 10, 55, 0.27), 10000)
+  // clicking 55px to the right of the playhead is exactly 1 second later
+  assert.equal(cdjDetailMsAtX(325, 1000, 10, 55, 0.27), 11000)
+  assert.equal(cdjDetailMsAtX(215, 1000, 10, 55, 0.27), 9000)
+})
+
+test('overviewMsAtFrac turns CDJOverview.tsx\'s own 0..1 click fraction into a real ms, clamped to the track duration', () => {
+  assert.equal(overviewMsAtFrac(0, 180000), 0)
+  assert.equal(overviewMsAtFrac(1, 180000), 180000)
+  assert.equal(overviewMsAtFrac(0.5, 180000), 90000)
+  assert.equal(overviewMsAtFrac(-0.2, 180000), 0) // clamped
+  assert.equal(overviewMsAtFrac(1.5, 180000), 180000) // clamped
+})
+
+test('jumpByPulses ("+16/-32 pulsos"): moves N grid entries from whichever pulse is closest to the current ms', () => {
+  const grid: Array<[number, number]> = Array.from({ length: 40 }, (_, i) => [i * 500, (i % 4) + 1] as [number, number]) // 500ms/pulse
+  assert.equal(jumpByPulses(grid, 5100, 1), 5500) // closest pulse to 5100 is index 10 (5000ms); +1 -> index 11 (5500ms)
+  assert.equal(jumpByPulses(grid, 5100, -1), 4500)
+  assert.equal(jumpByPulses(grid, 5000, 16), 13000) // +16 pulses = +8000ms at 500ms/pulse
+  assert.equal(jumpByPulses(grid, 5000, -32), 0) // clamped at the grid's own start
+})
+
+test('jumpByPulses clamps past the grid\'s own end instead of returning an out-of-range time', () => {
+  const grid: Array<[number, number]> = [[0, 1], [500, 2], [1000, 3]]
+  assert.equal(jumpByPulses(grid, 1000, 32), 1000) // clamped to the last pulse
+})
+
+test('jumpByPulses is null only for an empty grid - never crashes on a track with no PQTZ grid yet', () => {
+  assert.equal(jumpByPulses([], 1000, 16), null)
+})
+
+test('bars and pulses are spoken in Spanish; bar 0 is "before bar 1"', () => {
+  assert.equal(barPulseLabel(24, 3), 'Compás 24 · pulso 3')
+  assert.equal(barPulseLabel(0, 3), 'Antes del compás 1 · pulso 3')
+  assert.equal(barPulseLabel(null, 1), '—')
+  assert.equal(barPulseShort(25, 1), '25 · 1')
+  assert.equal(barPulseShort(0, 4), '0 · 4')
+})
+
+test('phase semantics: phase k = the real bar starts on Rekordbox pulse k+1', () => {
+  assert.equal(phaseSentence(0), 'El compás real empieza en el pulso 1 de la grilla de Rekordbox.')
+  assert.equal(phaseSentence(2), 'El compás real empieza en el pulso 3 de la grilla de Rekordbox.')
+  assert.equal(phaseSentence(3), 'El compás real empieza en el pulso 4 de la grilla de Rekordbox.')
+  for (let k = 0; k < 4; k++) {
+    const d = setPhase(defaultDraft(), k)
+    const payload = draftToPayload(d)
+    assert.equal(payload.phase_offset_beats, k) // what the control saves is exactly k
+    assert.equal(payload.status, k === 0 ? 'approved' : 'corrected')
+    assert.equal(draftFromEntry({ decision: { ...payload } }).phase_offset_beats, k) // and what is loaded back
+  }
+  assert.equal(setPhase(defaultDraft(), 4).phase_offset_beats, 0) // invalid values are ignored
+})
+
+test('shifts are expressed in pulses and bars', () => {
+  assert.equal(shiftText(0), 'sin corrimiento')
+  assert.equal(shiftText(null), 'sin corrimiento')
+  assert.equal(shiftText(2), '+2 pulsos')
+  assert.equal(shiftText(-1), '−1 pulso')
+  assert.equal(shiftText(-4), '−1 compás')
+  assert.equal(shiftText(8), '+2 compases')
+  assert.equal(shiftText(6), '+1 compás y 2 pulsos')
+  assert.equal(globalShiftText({ bars: 0, beats: 0 }), 'ninguno')
+  assert.equal(globalShiftText({ bars: -1, beats: 2 }), '−1 compás · +2 pulsos')
+})
+
+test('cueComparison: today in Rekordbox, analyzer position, decision result and every phase, as bar/pulse', () => {
+  const e = entry()
+  const prop = (index: number, ms: number, bar: number): PreviewCue => ({
+    index, cue: 'PHA 101', state_bits: '101', color_label: 'BLUE', color: 6, analyzer_ms: ms, ms, simple_ms: ms, beat_in_bar: 3, shift_beats: 0, offset_ms: 0,
+    bar, pulse: 3, analyzer_bar: bar, analyzer_pulse: 3,
+  })
+  const after = (index: number, ms: number, bar: number, pulse: number, shift: number): PreviewCue => ({ ...prop(index, ms, bar), beat_in_bar: pulse, bar, pulse, shift_beats: shift })
+  const phaseCue = (index: number, bar: number, pulse: number) => ({ index, ms: 0, bar, pulse, shift_beats: 0 })
+  const p = preview(e, {
+    proposal: [prop(0, 43684, 24), prop(1, 72775, 40)],
+    after: [after(0, 43684, 24, 3, 0)], // cue 1 was removed by the user
+    currentInRekordbox: [{ ms: 72790, color: 6, comment: 'PHA 101', bar: 40, pulse: 3 }, { ms: 43690, color: 6, comment: 'PHA 101', bar: 24, pulse: 3 }],
+    phases: Object.fromEntries([0, 1, 2, 3].map((k) => [String(k), { pulse: k + 1, sentence: phaseSentence(k), status: 'OK', reasons: [], cues: [phaseCue(0, 24, k + 1), phaseCue(1, 40, k + 1)] }])),
+  })
+  const rows = cueComparison(p)
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0].current, 'Compás 24 · pulso 3') // matched by nearest ms, not by order
+  assert.equal(rows[1].current, 'Compás 40 · pulso 3')
+  assert.equal(rows[0].analyzer, 'Compás 24 · pulso 3')
+  assert.equal(rows[0].after, 'Compás 24 · pulso 3')
+  assert.equal(rows[1].after, null) // removed
+  assert.deepEqual(rows[0].byPhase, ['24 · 1', '24 · 2', '24 · 3', '24 · 4'])
+  assert.equal(cueComparison(preview(e, { proposal: [prop(0, 1000, 1)] }))[0].current, 'No está en Rekordbox')
+})
+
+// Redesign: the "Compás · pulso de cada cue según la fase" table was removed from the UI (redundant with the
+// phase selector + timeline preview), but the phase-selection logic it read from - setPhase composed with
+// cueComparison's byPhase column - is untouched. Pinning it here proves hiding the table didn't break phase
+// selection itself, only where its result is displayed (now just the timeline).
+test('removing the phase table from the UI does not touch setPhase / cueComparison.byPhase - still correct for every phase', () => {
+  const e = entry()
+  const prop = (index: number, ms: number, bar: number): PreviewCue => ({
+    index, cue: 'PHA 101', state_bits: '101', color_label: 'BLUE', color: 6, analyzer_ms: ms, ms, simple_ms: ms, beat_in_bar: 3, shift_beats: 0, offset_ms: 0,
+    bar, pulse: 3, analyzer_bar: bar, analyzer_pulse: 3,
+  })
+  const phaseCue = (index: number, bar: number, pulse: number) => ({ index, ms: 0, bar, pulse, shift_beats: 0 })
+  const p = preview(e, {
+    proposal: [prop(0, 43684, 24)],
+    after: [prop(0, 43684, 24)],
+    phases: Object.fromEntries([0, 1, 2, 3].map((k) => [String(k), { pulse: k + 1, sentence: phaseSentence(k), status: 'OK', reasons: [], cues: [phaseCue(0, 24, k + 1)] }])),
+  })
+  let draft = defaultDraft()
+  for (const k of [0, 1, 2, 3]) {
+    draft = setPhase(draft, k)
+    assert.equal(draft.phase_offset_beats, k)
+    assert.equal(cueComparison(p)[0].byPhase[k], `24 · ${k + 1}`)
+  }
+})
+
+test('canApproveEntry: needs Rekordbox+grid, no blocker flag, not writing, and not blocked by the "nothing moves" guard', () => {
+  const clean = entry({ inRekordbox: true, hasGrid: true, flags: [] })
+  assert.equal(canApproveEntry({ entry: clean, writing: false, blockedByNoChange: false }), true)
+  assert.equal(canApproveEntry({ entry: clean, writing: true, blockedByNoChange: false }), false)
+  assert.equal(canApproveEntry({ entry: clean, writing: false, blockedByNoChange: true }), false)
+  assert.equal(canApproveEntry({ entry: { ...clean, inRekordbox: false }, writing: false, blockedByNoChange: false }), false)
+  assert.equal(canApproveEntry({ entry: { ...clean, hasGrid: false }, writing: false, blockedByNoChange: false }), false)
+  assert.equal(canApproveEntry({ entry: entry({ flags: [flag('NOT_IN_REKORDBOX', 'blocker')] }), writing: false, blockedByNoChange: false }), false)
+})
+
+test('canApproveEntry ignores non-blocker (review) flags - a doubt alone never disables approving', () => {
+  const e = entry({ inRekordbox: true, hasGrid: true, flags: [flag('SHIFT_AMBIGUOUS')] })
+  assert.equal(canApproveEntry({ entry: e, writing: false, blockedByNoChange: false }), true)
+})
+
+// ---- "listen without leaving the app" (redesign point 0) --------------------------------------------------------
+test('firstCueMs uses the same ms ?? simple_ms ?? analyzer_ms fallback the Timeline focus point already uses', () => {
+  const cue = { index: 0, cue: 'PHA 101', state_bits: '101', color_label: null, color: null, analyzer_ms: 5000, ms: 4321, simple_ms: null, beat_in_bar: null, shift_beats: null, offset_ms: null, bar: null, pulse: null }
+  assert.equal(firstCueMs({ after: [cue] }), 4321)
+  assert.equal(firstCueMs({ after: [{ ...cue, ms: null, simple_ms: 4500 }] }), 4500)
+  assert.equal(firstCueMs({ after: [{ ...cue, ms: null, simple_ms: null }] }), 5000)
+})
+
+test('firstCueMs is null when there are no proposed cues yet - the player has nothing to center on', () => {
+  assert.equal(firstCueMs({ after: [] }), null)
+})
+
+test('cueClipUrl/cueClipStartSeconds/cueClipDuration: a safe key + centerMs query, never a filesystem path', () => {
+  const url = cueClipUrl('1', 43684)
+  assert.equal(url, '/api/rekordbox-review/cue-audio?key=1&centerMs=43684&pad=4')
+  assert.ok(Math.abs(cueClipStartSeconds(43684) - 39.684) < 1e-9)
+  assert.ok(Math.abs(cueClipDuration(43684) - 8) < 1e-9) // 4s before + 4s after
+})
+
+test('cueClipStartSeconds never goes negative for a cue near the very start of the track', () => {
+  assert.equal(cueClipStartSeconds(1000, 4), 0)
+  assert.ok(Math.abs(cueClipDuration(1000, 4) - 5) < 1e-9) // clamped start -> duration is centerSeconds + pad, not 2*pad
+})
+
+test('cueClipUrl/cueClipDuration agree on a custom pad', () => {
+  assert.match(cueClipUrl('1', 5000, 2), /pad=2$/)
+  assert.equal(cueClipStartSeconds(5000, 2), 3) // 5s - 2s pad
+  assert.equal(cueClipDuration(5000, 2), 4) // 2s before + 2s after
+})
+
+test('phrase rule is visible in plain Spanish', () => {
+  const aligned = { phrase: { status: 'ALIGNED' as const, reason: '', anchorBar: 1, shiftBeats: 2, confidence: 'high' } }
+  assert.equal(phraseLabel(aligned), 'Alineado a la frase, compás 1 · cues corridos +2 pulsos')
+  assert.equal(phraseLabel({ phrase: { ...aligned.phrase, shiftBeats: 0 } }), 'Alineado a la frase, compás 1')
+  assert.equal(phraseLabel({ phrase: { ...aligned.phrase, shiftBeats: -1 } }), 'Alineado a la frase, compás 1 · cues corridos −1 pulso')
+  assert.match(phraseLabel({ phrase: { status: 'UNCERTAIN', reason: 'Ningún corrimiento único.', anchorBar: 1, shiftBeats: null, confidence: null } })!, /^Frase incierta/)
+  assert.match(phraseLabel({ phrase: { status: 'NO_ANCHOR', reason: 'No pude leer el audio.', anchorBar: null, shiftBeats: null, confidence: null } })!, /no aplicada/)
+  assert.equal(phraseLabel({ phrase: { status: 'NO_DATA', reason: '', anchorBar: null, shiftBeats: null, confidence: null } }), null)
+  assert.equal(phraseLabel({}), null)
+  assert.equal(reasonLabel('PHRASE_UNCERTAIN'), 'Frase incierta')
+  assert.equal(reasonLabel('PHRASE_NO_ANCHOR'), 'Sin ancla de frase')
+})
+
+// ---- "this option changes nothing" guard (dreams: content 340282166) ------------------------------------------
+const DREAMS_STATES = ['101', '111', '101', '100', '110', '101', '100', '101', '100', '101']
+const STATE_COLOR: Record<string, number> = { '101': 6, '111': 1, '100': 3, '110': 7 }
+// what Rekordbox holds today for dreams (phase 2 + cue 5 moved one bar)
+const DREAMS_IN_REKORDBOX = [43684, 72775, 87321, 101866, 118230, 130957, 145503, 174594, 261866, 290957]
+// phase 2 WITHOUT the saved "cue 5 +1 bar" correction: the 5th cue would sit one bar earlier
+const DREAMS_PHASE2_ONLY = DREAMS_IN_REKORDBOX.map((ms, i) => (i === 4 ? 116412 : ms))
+
+function dreamsCue(i: number, ms: number): PreviewCue {
+  const bits = DREAMS_STATES[i]
+  return { index: i, cue: `PHA ${bits}`, state_bits: bits, color_label: null, color: STATE_COLOR[bits], analyzer_ms: DREAMS_IN_REKORDBOX[i], ms, simple_ms: ms, beat_in_bar: 3, shift_beats: 0, offset_ms: 0, bar: 24, pulse: 3 }
+}
+
+function dreamsPreview(afterMs: number[], over: Partial<ReviewPreview> = {}): ReviewPreview {
+  return preview(entry({ name: 'dreams', decision: { ...approved } }), {
+    after: afterMs.map((ms, i) => dreamsCue(i, ms)),
+    currentInRekordbox: DREAMS_IN_REKORDBOX.map((ms, i) => ({ ms, color: STATE_COLOR[DREAMS_STATES[i]], comment: `PHA ${DREAMS_STATES[i]}`, bar: 24, pulse: 3 })),
+    ...over,
+  })
+}
+
+test('no-change guard: phase 2 with the saved corrections on dreams leaves every cue where Rekordbox already has it', () => {
+  const s = changeSummary(dreamsPreview(DREAMS_IN_REKORDBOX))!
+  assert.deepEqual(s, { moved: 0, unchanged: 10, removed: 0, total: 10, noChange: true })
+  assert.equal(NO_CHANGE_MESSAGE, 'Esta opción no mueve ningún cue: ya están ahí.')
+  assert.equal(changeText(s), '0 cues movidos, 10 sin cambios')
+})
+
+test('no-change guard: a real change is not flagged and is counted as "N cues movidos, M sin cambios"', () => {
+  const s = changeSummary(dreamsPreview(DREAMS_PHASE2_ONLY))!
+  assert.equal(s.noChange, false)
+  assert.deepEqual([s.moved, s.unchanged, s.removed], [1, 9, 0])
+  assert.equal(changeText(s), '1 cue movido, 9 sin cambios')
+  const all = changeSummary(dreamsPreview(DREAMS_IN_REKORDBOX.map((ms) => ms + 909)))!
+  assert.equal(changeText(all), '10 cues movidos, 0 sin cambios')
+})
+
+test('no-change guard: a different colour or state is a change; fewer cues means some would disappear', () => {
+  const recolored = dreamsPreview(DREAMS_IN_REKORDBOX)
+  recolored.after[0] = { ...recolored.after[0], color: 0 } // Rekordbox has BLUE, the option would write PINK
+  assert.equal(changeSummary(recolored)!.moved, 1)
+  const fewer = changeSummary(dreamsPreview(DREAMS_IN_REKORDBOX.slice(0, 8)))! // user removed 2 cues
+  assert.equal(fewer.noChange, false)
+  assert.deepEqual([fewer.moved, fewer.unchanged, fewer.removed], [0, 8, 2])
+  assert.equal(changeText(fewer), '0 cues movidos, 8 sin cambios, 2 quitados')
+  assert.equal(changeText({ moved: 1, unchanged: 0, removed: 1, total: 1, noChange: false }), '1 cue movido, 0 sin cambios, 1 quitado')
+})
+
+test('no-change guard: nothing in Rekordbox yet means everything is new; unusable previews give no verdict', () => {
+  const fresh = changeSummary(dreamsPreview(DREAMS_IN_REKORDBOX, { currentInRekordbox: [] }))!
+  assert.equal(fresh.noChange, false)
+  assert.equal(fresh.moved, 10)
+  assert.equal(changeSummary(null), null)
+  assert.equal(changeSummary(dreamsPreview(DREAMS_IN_REKORDBOX, { afterStatus: 'BLOCKED' })), null)
+  assert.equal(changeSummary(dreamsPreview(DREAMS_IN_REKORDBOX, { inRekordbox: false })), null)
+})
+
+test('no-change guard: Write is disabled with the notice until something changes or the user confirms', () => {
+  const e = entry({ decision: { ...approved }, eligible: true, key: '340282166' })
+  const p = dreamsPreview(DREAMS_IN_REKORDBOX, { ...e, stateHash: e.stateHash })
+  const base = { entry: e, rekordboxOpen: false, dirty: false, preview: p, writing: false }
+  assert.deepEqual(writeState({ ...base, noChange: false }), { enabled: true, reason: null })
+  const blocked = writeState({ ...base, noChange: true })
+  assert.equal(blocked.enabled, false)
+  assert.match(blocked.reason!, /^Esta opción no mueve ningún cue: ya están ahí\./)
+  assert.match(blocked.reason!, /confirmá que querés guardar igual/)
+  assert.deepEqual(writeState({ ...base, noChange: true, noChangeConfirmed: true }), { enabled: true, reason: null })
+  // the earlier conditions still win: Rekordbox open is reported first
+  assert.equal(writeState({ ...base, noChange: true, rekordboxOpen: true }).reason, 'Cerrá Rekordbox para escribir.')
+})
+
+// ---- WaveformPeaks (mono envelope, feeds blueDetail/overviewPreview - kept working, currently unused) -----------
+test('a WaveformPeaks value carries peaksPerSecond, durationMs and the [min, max] pairs the cache returns', () => {
+  const w: WaveformPeaks = { peaksPerSecond: 20, durationMs: 180000, peaks: [[-0.5, 0.5], [-1, 1]] }
+  assert.equal(w.peaksPerSecond, 20)
+  assert.equal(w.durationMs, 180000)
+  assert.equal(w.peaks.length, 2)
+})
+
+// ---- real 3-band waveform response normalization (ANLZ, via /waveform-3band) -------------------------------------
+test('toThreeBandWaveform: available:true passes real data through, defaulting any missing optional field', () => {
+  const tb = toThreeBandWaveform({ available: true, resolutionHz: 150, durationSeconds: 200, detail: { low: [1], mid: [2], high: [3] }, preview: { low: [4], mid: [5], high: [6] } })
+  assert.deepEqual(tb, { available: true, resolutionHz: 150, durationSeconds: 200, detail: { low: [1], mid: [2], high: [3] }, preview: { low: [4], mid: [5], high: [6] } })
+})
+
+test('toThreeBandWaveform: available:false gives a complete, empty-but-valid shape - Python sends no other fields for this case', () => {
+  const tb = toThreeBandWaveform({ available: false })
+  assert.equal(tb.available, false)
+  assert.deepEqual(tb.detail, { low: [], mid: [], high: [] })
+  assert.deepEqual(tb.preview, { low: [], mid: [], high: [] })
+})
+
+// ---- "Eliminar track" - never runs without two independent confirmations ----------------------------------------
+function deletePreview(over: Partial<DeletePreview> = {}): DeletePreview {
+  return {
+    key: '1', contentId: '1', title: 'Some Track', path: 'C:/Music/Some Track.mp3', playlists: [], cueCount: 3,
+    cascadeCounts: { DjmdCue: 3 }, hasDecision: false, hasVocalAnswers: false, inTrackRegistry: false, rekordboxOpen: false,
+    ...over,
+  }
+}
+
+test('canConfirmDelete requires BOTH the checkbox and an exact, non-empty title match - neither alone is enough', () => {
+  const p = deletePreview({ title: 'Azzecca - Dreams' })
+  assert.equal(canConfirmDelete(p, DEFAULT_DELETE_DIALOG_STATE), false) // nothing confirmed yet
+  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: '' }), false) // checkbox only
+  assert.equal(canConfirmDelete(p, { acknowledged: false, typedConfirmation: 'Azzecca - Dreams' }), false) // typed only
+  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: 'Azzecca - Dreams' }), true) // both
+})
+
+test('canConfirmDelete requires an EXACT title match (case-sensitive, no partial match) but tolerates surrounding whitespace', () => {
+  const p = deletePreview({ title: 'Azzecca - Dreams' })
+  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: 'azzecca - dreams' }), false)
+  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: 'Azzecca' }), false)
+  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: '  Azzecca - Dreams  ' }), true)
+})
+
+test('canConfirmDelete refuses a blank title as "confirmed" even if the preview title is itself blank', () => {
+  const p = deletePreview({ title: '' })
+  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: '' }), false)
+})
+
+test('canConfirmDelete is false without a loaded preview, or while Rekordbox is open - no way around either', () => {
+  const p = deletePreview({ title: 'X', rekordboxOpen: true })
+  assert.equal(canConfirmDelete(null, { acknowledged: true, typedConfirmation: 'X' }), false)
+  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: 'X' }), false)
+})
+
+test('canConfirmForget needs just the one checkbox - no title retype, unlike canConfirmDelete (nothing left in Rekordbox to lose)', () => {
+  assert.equal(canConfirmForget(DEFAULT_FORGET_DIALOG_STATE), false)
+  assert.equal(canConfirmForget({ acknowledged: false }), false)
+  assert.equal(canConfirmForget({ acknowledged: true }), true)
+})
+
+test('deleteConsequences lists cue count, playlists, and which saved app data would be lost', () => {
+  const lines = deleteConsequences(deletePreview({
+    cueCount: 5, playlists: ['Peak Time', 'Openers'], hasDecision: true, hasVocalAnswers: true, inTrackRegistry: true,
+  }))
+  assert.ok(lines.some((l) => l.includes('5 cues')))
+  assert.ok(lines.some((l) => l.includes('Peak Time') && l.includes('Openers')))
+  assert.ok(lines.some((l) => l.includes('Para revisar')))
+  assert.ok(lines.some((l) => l.includes('Vocales')))
+  assert.ok(lines.some((l) => l.includes('registro')))
+})
+
+test('deleteConsequences omits lines for whatever the track does NOT have (no fabricated bullets)', () => {
+  const lines = deleteConsequences(deletePreview({ cueCount: 0, playlists: [], hasDecision: false, hasVocalAnswers: false, inTrackRegistry: false }))
+  assert.equal(lines.length, 1) // only the "sin cues" line
+  assert.match(lines[0], /Sin cues/)
+})
+
+console.log(`\n${passed} tests passed`)

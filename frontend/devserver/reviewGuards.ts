@@ -43,6 +43,7 @@ const ERROR_STATUS: Record<string, number> = {
   BAD_POLICY: 400,
   BAD_MS: 400,
   NO_CUES: 400,
+  STILL_IN_REKORDBOX: 409,
   NO_AUDIO: 404,
   NOTHING_TO_WRITE: 400,
   NO_DB: 500,
@@ -314,6 +315,10 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         const res = await safe('preview', { key: body.key, decision: body.decision })
         if (res.status === 200) registry.record(String(res.body.key), res.body.stateHash as string | undefined)
         return res
+      }
+      if (route === 'forget-track') {
+        if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
+        return safe('forget-track', { key: body.key })
       }
       if (route === 'vocal-mark-beat') {
         if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
