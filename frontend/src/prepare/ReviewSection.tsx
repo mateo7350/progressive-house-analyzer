@@ -3,7 +3,7 @@
 // to Rekordbox. All decisions and writes go through /api/rekordbox-review/*;
 // this file only renders state and forwards the user's intent. Approvals are
 // persisted server-side (data/review_decisions), never only in React state.
-import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { AlertTriangle, Check, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
 import { colors, REKORDBOX_COLOR_HEX, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
 import { reviewApi, type ThreeBandWaveformResponse, type WriteResponse } from './reviewApi'
@@ -272,12 +272,30 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
   const audibleMks = useMemo(() => audibleMarker(preview.firstAudibleMs, colors.warn), [preview.firstAudibleMs])
   const triggerMks = useMemo(() => triggerMarker(triggerCenterMs, colors.accent), [triggerCenterMs])
 
-  const handleDetailClick = onSeek ? (e: MouseEvent<HTMLDivElement>) => {
+  // Drag-to-scrub (point 1): a continuous gesture, not just a click - every pointermove while the primary
+  // button/touch is held re-seeks to wherever the pointer now is, re-centering the (still playing) waveform under
+  // it each time, the same way a single click already worked. Pointer capture keeps the drag going even if the
+  // pointer strays outside the rail's bounds mid-gesture.
+  const detailSeek = (e: PointerEvent<HTMLDivElement>) => {
+    if (!onSeek) return
     const rect = e.currentTarget.getBoundingClientRect()
     onSeek(cdjDetailMsAtX(e.clientX - rect.left, rect.width, currentTimeSeconds, CDJ_PX_PER_SECOND, CDJ_PLAYHEAD_RATIO))
+  }
+  const handleDetailPointerDown = onSeek ? (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    detailSeek(e)
   } : undefined
-  const handleOverviewPointer = onSeek && durationMs > 0 ? (frac: number, phase: 'down' | 'move' | 'up') => {
-    if (phase !== 'up') return // seek once, on release - not on every pixel of a drag
+  const handleDetailPointerMove = onSeek ? (e: PointerEvent<HTMLDivElement>) => {
+    if (e.buttons !== 1) return // only while actually dragging (mirrors CDJOverview's own onPointerMove gate)
+    detailSeek(e)
+  } : undefined
+  const handleDetailPointerUp = onSeek ? (e: PointerEvent<HTMLDivElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+  } : undefined
+  // CDJOverview already reports 'down'/'move'/'up' with its own pointer-capture drag handling (gated on the
+  // primary button, same as above) - acting on every phase here (not just 'up') is what turns its existing click
+  // support into the same continuous drag-to-scrub.
+  const handleOverviewPointer = onSeek && durationMs > 0 ? (frac: number) => {
     onSeek(overviewMsAtFrac(frac, durationMs))
   } : undefined
 
@@ -293,7 +311,12 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
           Rekordbox todavía no generó el análisis de forma de onda a color para este track: se ve la grilla y los cues, sin el relleno de la onda.
         </div>
       )}
-      <div onClick={handleDetailClick} style={{ height: 110, cursor: handleDetailClick ? 'pointer' : 'default', border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
+      <div
+        onPointerDown={handleDetailPointerDown}
+        onPointerMove={handleDetailPointerMove}
+        onPointerUp={handleDetailPointerUp}
+        style={{ height: 110, cursor: onSeek ? 'grab' : 'default', touchAction: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}
+      >
         <CDJWaveform
           source={source}
           real={real}
@@ -357,6 +380,11 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
     const centerMs = preview ? firstCueMs(preview) : null
     const full = mode === 'full'
     const id = `review:${entryKey}`
+    // CUE (point 2): paused -> snap to the nearest grid pulse, in place; playing -> do nothing. Deliberately not
+    // the full Rekordbox CUE behavior (hold-to-preview-then-return-on-release) - just this one simplified rule,
+    // as asked. Tracks its own `playing` (rather than trusting the parent's, which drives the smoothing rAF loop
+    // and could lag a frame) so the no-op-while-playing check is always current at the moment of the click.
+    const [playing, setPlaying] = useState(false)
     useEffect(() => {
       if (!exclusivity) return
       exclusivity.register(id, () => playerRef.current?.pause())
@@ -364,11 +392,20 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
     }, [exclusivity, id])
     useImperativeHandle(handleRef, () => ({
       seekTo: (seconds: number) => playerRef.current?.seekTo(seconds),
+      seekToSilent: (seconds: number) => playerRef.current?.seekToSilent(seconds),
       pause: () => playerRef.current?.pause(),
       getCurrentTime: () => playerRef.current?.getCurrentTime() ?? 0,
     }), [])
     if (centerMs === null) {
       return <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>Todavía no hay un cue propuesto para escuchar.</div>
+    }
+    const handleCue = () => {
+      if (playing || !preview) return
+      const clipStart = full ? 0 : cueClipStartSeconds(centerMs, REVIEW_CLIP_PAD_SECONDS)
+      const nowMs = (clipStart + (playerRef.current?.getCurrentTime() ?? 0)) * 1000
+      const target = jumpByPulses(preview.grid, nowMs, 0) // delta 0 = the nearest pulse, not a jump
+      if (target === null) return
+      playerRef.current?.seekToSilent(full ? target / 1000 : target / 1000 - clipStart)
     }
     return (
       <div style={{ marginBottom: 12 }}>
@@ -377,10 +414,18 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
           ref={playerRef}
           src={cueClipUrl(entryKey, centerMs, REVIEW_CLIP_PAD_SECONDS, full)}
           duration={cueClipDuration(centerMs, REVIEW_CLIP_PAD_SECONDS, full)}
-          onPlayingChange={(playing) => { if (playing) exclusivity?.notifyPlaying(id); onPlayingChange?.(playing) }}
+          onPlayingChange={(p) => { if (p) exclusivity?.notifyPlaying(id); setPlaying(p); onPlayingChange?.(p) }}
           onTimeUpdate={onTimeUpdate}
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
+          <button
+            disabled={playing}
+            title={playing ? 'CUE no hace nada mientras reproduce' : 'Ajusta la posición al pulso más cercano de la grilla, sin reproducir'}
+            style={playing ? buttonDisabled : smallBtn}
+            onClick={handleCue}
+          >
+            CUE
+          </button>
           <span style={{ fontSize: 10.5, color: colors.textFaint }}>
             {full ? 'Reproduciendo el track completo.' : 'Fragmento alrededor del primer cue propuesto, con contexto antes y después. Se actualiza solo si cambiás la fase o el corrimiento.'}
           </span>

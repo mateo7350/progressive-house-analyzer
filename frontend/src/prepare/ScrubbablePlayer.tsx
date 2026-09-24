@@ -9,6 +9,9 @@ import { formatTime, isValidDuration, seekBarToTime, seekBarValue, SEEK_BAR_MAX 
 export interface ScrubbablePlayerHandle {
   /** Jumps to ``seconds`` into the clip and starts playing - e.g. "Ir a donde detectó voz". */
   seekTo: (seconds: number) => void
+  /** Moves the position WITHOUT starting playback (unlike seekTo) - e.g. "Para revisar"'s CUE button, which must
+   * do nothing to play state while paused (and be a no-op entirely while playing). */
+  seekToSilent: (seconds: number) => void
   /** Pauses playback without moving the seek position - used to keep only one "Vocales" clip playing at a time. */
   pause: () => void
   /** The <audio> element's own currentTime, read directly (not through React state/onTimeUpdate, which only fires
@@ -50,6 +53,13 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       a.currentTime = target
       setCurrent(target) // instant feedback; the next `timeupdate` will confirm it
       void a.play()
+    },
+    seekToSilent: (seconds: number) => {
+      const a = ref.current
+      if (!a) return
+      const target = Math.max(0, seconds)
+      a.currentTime = target
+      setCurrent(target)
     },
     pause: () => {
       ref.current?.pause()
