@@ -560,14 +560,16 @@ function ReviewDetail({ entry, state }: { entry: ReviewEntry; state: ReviewState
                   ))}
                 </div>
                 <div style={{ fontSize: 11.5, color: colors.textDim }}>
-                  {phaseSentence(phase)} Cada cue se ajusta al pulso {phase + 1} más cercano. La línea de tiempo de arriba muestra la vista previa al toque.
+                  {phaseSentence(phase)} Cada cue SE MUEVE al pulso {phase + 1} más cercano de la grilla de Rekordbox - esto es lo que resuelve "cuál pulso es el compás real" cuando el análisis y Rekordbox no coinciden. La línea de tiempo de arriba muestra la vista previa al toque.
                   {phase !== saved.phase_offset_beats && <span style={{ color: colors.warn }}> (Guardada: pulso {saved.phase_offset_beats + 1}. Tocá Aprobar para guardar el cambio.)</span>}
                 </div>
               </div>
 
               <div style={{ marginBottom: 12 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 2 }}>Ajuste fino adicional: correr todos los cues <span style={{ fontWeight: 400, color: colors.textDim }}>({globalShiftText(draft.global_shift)})</span></div>
-                <div style={{ ...grey, marginBottom: 4 }}>Usá esto solo si, además del pulso elegido arriba, hace falta correr todo un poco más (por ejemplo, medio compás) - no es otra forma de elegir la fase.</div>
+                <div style={{ ...grey, marginBottom: 4 }}>
+                  Esto es DISTINTO del pulso de arriba: no elige cuál pulso es el compás real, sino que corre TODO el resultado ya resuelto por esa elección un poco más - por ejemplo, si el análisis cuenta los compases bien alineado en pulso pero desfasado un compás entero o medio compás de más. Usalo solo si, después de elegir el pulso correcto arriba, hace falta correr todo un poco más - no es otra forma de elegir la fase, es una corrección aparte que se suma encima.
+                </div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                   <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'bars', -1))}>− 1 compás</button>
                   <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'bars', 1))}>+ 1 compás</button>
