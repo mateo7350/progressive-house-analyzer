@@ -1,0 +1,755 @@
+// Pure logic for the "Para revisar" section of Prepare: types of the review
+// endpoints, chips/filters, draft-decision editing, the write-button rule and
+// the mini-timeline geometry. No React, no fetch, no DOM - so it can be
+// tested with plain node (devserver/__tests__/reviewLogic.test.ts).
+//
+// Principle mirrored from the backend: Rekordbox decides where the beats are,
+// the user decides where the bar starts when there is doubt, and the app
+// never overwrites a user correction (stale decisions are shown, not erased).
+
+export type Severity = 'blocker' | 'review'
+export type DecisionStatus = 'pending' | 'approved' | 'corrected'
+
+export interface ReviewFlag {
+  code: string
+  severity: Severity
+  reason_es: string
+  data: Record<string, unknown>
+}
+
+export type CueOverride = { action: 'move'; bars: number } | { action: 'delete' }
+
+export interface DecisionData {
+  status: DecisionStatus
+  phase_offset_beats: number
+  global_shift: { bars: number; beats: number }
+  cue_overrides: Record<string, CueOverride>
+  decided_at?: string | null
+}
+
+/** Phrase rule: cues aligned to phrase starts (bar = anchor bar + multiples of 8), anchored at the first audible sound. */
+export interface PhraseInfo {
+  status: 'ALIGNED' | 'UNCERTAIN' | 'NO_ANCHOR' | 'NO_DATA'
+  reason: string
+  anchorBar: number | null
+  shiftBeats: number | null
+  confidence: string | null
+}
+
+export interface ReviewEntry {
+  key: string
+  contentId: string | null
+  trackId: string | null
+  source: 'old' | 'new' | 'dev'
+  name: string
+  path: string
+  proposedCues: number
+  flags: ReviewFlag[]
+  summary: { blockers: string[]; reviews: string[]; auto_eligible: boolean; doubt_score: number }
+  decision: DecisionData
+  stale: boolean
+  eligible: boolean
+  eligibilityReason: string
+  inRekordbox: boolean
+  hasGrid: boolean
+  dbMatchesDecision: boolean | null
+  stateHash: string | null
+  phrase?: PhraseInfo | null
+  /** True when the cues were recomputed from a "Vocales" answer - the track must be re-approved, never auto-written. */
+  vocalChanged?: boolean
+  /** Playlist group ids this track belongs to (see playlistLogic.ts); ["none"] = "Sin playlist". */
+  groups?: string[]
+}
+
+/** One playlist/folder group, as returned by review-list / vocal-list (scripts/rekordbox_writers/playlists_readonly.py). */
+export interface PlaylistGroup {
+  id: string
+  name: string
+  kind: 'rekordbox' | 'm3u8' | 'none'
+  label: string
+  active: boolean
+  total: number
+  questions?: number
+  pending?: number
+}
+
+export interface PreviewCue {
+  index: number | null
+  cue: string
+  state_bits: string
+  color_label: string | null
+  color: number | null
+  analyzer_ms: number
+  ms: number | null
+  simple_ms: number | null
+  beat_in_bar: number | null
+  shift_beats: number | null
+  offset_ms: number | null
+  /** Bar N (counted from the first beat_in_bar==1 of the Rekordbox grid) and pulse M (= beat_in_bar) the cue sits on. */
+  bar: number | null
+  pulse: number | null
+  /** Where the ANALYZER itself put the cue (proposal rows only). */
+  analyzer_bar?: number | null
+  analyzer_pulse?: number | null
+}
+
+export interface BarPos {
+  ms: number
+  bar: number
+  pulse: number
+  offset_ms: number
+}
+
+export interface PhaseCue {
+  index: number | null
+  ms: number | null
+  bar: number | null
+  pulse: number | null
+  shift_beats: number | null
+}
+
+/** What every cue would read if the real bar started on the given pulse (same corrections, only the phase changes). */
+export interface PhaseOption {
+  pulse: number
+  sentence: string
+  status: string
+  reasons: string[]
+  cues: PhaseCue[]
+}
+
+export interface CurrentCue {
+  ms: number
+  color: number
+  comment: string
+  bar: number | null
+  pulse: number | null
+}
+
+export interface ReviewPreview extends ReviewEntry {
+  after: PreviewCue[]
+  proposal: PreviewCue[]
+  afterStatus: string
+  afterReasons: string[]
+  afterWarnings: string[]
+  currentInRekordbox: CurrentCue[]
+  phases: Record<string, PhaseOption>
+  firstAudible: BarPos | null
+  analyzerBeat1: BarPos | null
+  bar1Ms: number | null
+  grid: Array<[number, number]>
+  firstAudibleMs: number | null
+  manualCues: number
+  rekordboxOpen: boolean
+}
+
+// ---------------------------------------------------------------- labels / chips
+export const REASON_LABEL: Record<string, string> = {
+  PHASE_DISAGREEMENT: 'Compás corrido',
+  SHIFT_AMBIGUOUS: 'Compás ambiguo',
+  EMPTY_INTRO: 'Intro vacío',
+  LARGE_OFFSET: 'Desfase grande',
+  FEW_CUES: 'Pocos cues',
+  NO_CUES: 'Sin cues',
+  OVER_LIMIT: 'Más de 10 cues',
+  NO_GRID: 'Sin grilla',
+  NOT_IN_REKORDBOX: 'No está en Rekordbox',
+  SNAP_FAILED: 'No alinea',
+  PHRASE_UNCERTAIN: 'Frase incierta',
+  PHRASE_NO_ANCHOR: 'Sin ancla de frase',
+  STATE_BITS_INVALID: 'Estado inválido',
+  VOCAL_ANSWER_CHANGED: 'Cambió por tu respuesta de voz',
+  VOCAL_QUESTIONS_PENDING: 'Preguntas de voz sin responder',
+}
+
+export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'NO_CUES', 'SNAP_FAILED', 'STATE_BITS_INVALID', 'VOCAL_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'PHRASE_UNCERTAIN', 'SHIFT_AMBIGUOUS', 'PHASE_DISAGREEMENT', 'PHRASE_NO_ANCHOR', 'EMPTY_INTRO', 'LARGE_OFFSET', 'FEW_CUES']
+
+export function reasonLabel(code: string): string {
+  return REASON_LABEL[code] ?? code
+}
+
+export interface Chip {
+  code: string
+  label: string
+  severity: Severity
+  title: string
+}
+
+export function chipsFor(entry: ReviewEntry): Chip[] {
+  return [...entry.flags]
+    .sort((a, b) => REASON_ORDER.indexOf(a.code) - REASON_ORDER.indexOf(b.code))
+    .map((f) => ({ code: f.code, label: reasonLabel(f.code), severity: f.severity, title: f.reason_es }))
+}
+
+/** "Alineado a la frase, compás N" (high confidence, applied automatically) or why the rule could not decide; null when not relevant. */
+export function phraseLabel(entry: Pick<ReviewEntry, 'phrase'>): string | null {
+  const p = entry.phrase
+  if (!p) return null
+  if (p.status === 'ALIGNED') {
+    const moved = p.shiftBeats ? ` · cues corridos ${p.shiftBeats > 0 ? '+' : '−'}${Math.abs(p.shiftBeats)} ${Math.abs(p.shiftBeats) === 1 ? 'pulso' : 'pulsos'}` : ''
+    return `Alineado a la frase, compás ${p.anchorBar}${moved}`
+  }
+  if (p.status === 'UNCERTAIN') return `Frase incierta: ${p.reason}`
+  if (p.status === 'NO_ANCHOR') return `Regla de frase no aplicada: ${p.reason}`
+  return null
+}
+
+export function decisionLabel(entry: ReviewEntry): string {
+  if (entry.stale) return 'Decisión vieja'
+  return { pending: 'Sin aprobar', approved: 'Aprobado', corrected: 'Corregido' }[entry.decision.status]
+}
+
+// ---------------------------------------------------------------- list / filters
+export function normalizePath(p: string | null | undefined): string {
+  return (p ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+}
+
+export function findEntryByPath(entries: ReviewEntry[], audioPath: string | undefined | null): ReviewEntry | undefined {
+  const want = normalizePath(audioPath)
+  return want ? entries.find((e) => normalizePath(e.path) === want) : undefined
+}
+
+/** Looks up a "Para revisar" entry by contentId - used by "Vocales" ("Ver este track en «Para revisar»") to jump
+ * straight to the track a vocal answer just recomputed cues for, without the user having to search for it. */
+export function findEntryByContentId(entries: ReviewEntry[], contentId: string | undefined | null): ReviewEntry | undefined {
+  return contentId ? entries.find((e) => e.contentId === contentId) : undefined
+}
+
+/** DOM id of ReviewSection's root - "Vocales" scrolls to it after selecting a track, since both sections share the same Prepare page. */
+export const REVIEW_SECTION_ANCHOR_ID = 'prepare-review-section'
+
+export function needsReview(e: ReviewEntry): boolean {
+  return e.flags.length > 0 || e.stale
+}
+
+export type ReviewFilter = 'TODOS' | 'SIN_DUDAS' | 'VIEJAS' | 'APROBADOS' | string
+
+export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, query = ''): ReviewEntry[] {
+  const q = query.trim().toLowerCase()
+  return entries.filter((e) => {
+    if (q && !e.name.toLowerCase().includes(q)) return false
+    if (filter === 'TODOS') return needsReview(e)
+    if (filter === 'SIN_DUDAS') return !needsReview(e)
+    if (filter === 'VIEJAS') return e.stale
+    if (filter === 'APROBADOS') return e.decision.status !== 'pending' && !e.stale
+    return e.flags.some((f) => f.code === filter)
+  })
+}
+
+export function countByReason(entries: ReviewEntry[]): Array<{ code: string; count: number }> {
+  const counts = new Map<string, number>()
+  for (const e of entries) for (const f of e.flags) counts.set(f.code, (counts.get(f.code) ?? 0) + 1)
+  return [...counts.entries()].map(([code, count]) => ({ code, count })).sort((a, b) => REASON_ORDER.indexOf(a.code) - REASON_ORDER.indexOf(b.code))
+}
+
+/** Tracks the batch button would write: approved, current, no blocker, and different from what Rekordbox has. */
+export function batchWritable(entries: ReviewEntry[]): ReviewEntry[] {
+  return entries.filter((e) => e.eligible && e.dbMatchesDecision !== true)
+}
+
+export function cleanPending(entries: ReviewEntry[]): ReviewEntry[] {
+  return entries.filter((e) => e.inRekordbox && e.summary.auto_eligible && e.decision.status === 'pending')
+}
+
+// ---------------------------------------------------------------- draft editing
+export function defaultDraft(): DecisionData {
+  return { status: 'pending', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} }
+}
+
+export function draftFromEntry(e: Pick<ReviewEntry, 'decision'>): DecisionData {
+  const d = e.decision
+  return {
+    status: d.status,
+    phase_offset_beats: d.phase_offset_beats ?? 0,
+    global_shift: { bars: d.global_shift?.bars ?? 0, beats: d.global_shift?.beats ?? 0 },
+    cue_overrides: JSON.parse(JSON.stringify(d.cue_overrides ?? {})),
+  }
+}
+
+export function hasCorrections(d: DecisionData): boolean {
+  return d.phase_offset_beats !== 0 || d.global_shift.bars !== 0 || d.global_shift.beats !== 0 || Object.keys(d.cue_overrides).length > 0
+}
+
+/** What "Aprobar" saves and what Preview evaluates: approved as-is, or corrected when the user changed something. */
+export function draftToPayload(d: DecisionData): Omit<DecisionData, 'decided_at'> {
+  return {
+    status: hasCorrections(d) ? 'corrected' : 'approved',
+    phase_offset_beats: d.phase_offset_beats,
+    global_shift: { ...d.global_shift },
+    cue_overrides: JSON.parse(JSON.stringify(d.cue_overrides)),
+  }
+}
+
+function core(d: DecisionData) {
+  return JSON.stringify({ p: d.phase_offset_beats, g: d.global_shift, o: d.cue_overrides })
+}
+
+/** Same corrections (status ignored): is there anything unsaved? */
+export function sameCorrections(a: DecisionData, b: DecisionData): boolean {
+  return core(a) === core(b)
+}
+
+/** Unsaved changes vs the stored decision. A pending track is never "dirty" until the user changes something. */
+export function isDirty(draft: DecisionData, saved: DecisionData): boolean {
+  return !sameCorrections(draft, saved)
+}
+
+export function setPhase(d: DecisionData, phase: number): DecisionData {
+  if (!Number.isInteger(phase) || phase < 0 || phase > 3) return d
+  return { ...d, phase_offset_beats: phase }
+}
+
+const clamp64 = (n: number) => Math.max(-64, Math.min(64, n))
+
+export function shiftAll(d: DecisionData, unit: 'bars' | 'beats', delta: number): DecisionData {
+  return { ...d, global_shift: { ...d.global_shift, [unit]: clamp64(d.global_shift[unit] + delta) } }
+}
+
+export function moveCue(d: DecisionData, index: number, deltaBars: number): DecisionData {
+  const cur = d.cue_overrides[String(index)]
+  if (cur && cur.action === 'delete') return d
+  const bars = clamp64((cur && cur.action === 'move' ? cur.bars : 0) + deltaBars)
+  const next = { ...d.cue_overrides }
+  if (bars === 0) delete next[String(index)]
+  else next[String(index)] = { action: 'move', bars }
+  return { ...d, cue_overrides: next }
+}
+
+export function toggleDeleteCue(d: DecisionData, index: number): DecisionData {
+  const next = { ...d.cue_overrides }
+  if (next[String(index)]?.action === 'delete') delete next[String(index)]
+  else next[String(index)] = { action: 'delete' }
+  return { ...d, cue_overrides: next }
+}
+
+export function resetCue(d: DecisionData, index: number): DecisionData {
+  const next = { ...d.cue_overrides }
+  delete next[String(index)]
+  return { ...d, cue_overrides: next }
+}
+
+export function cueOverrideLabel(d: DecisionData, index: number | null): string {
+  if (index === null) return ''
+  const o = d.cue_overrides[String(index)]
+  if (!o) return ''
+  return o.action === 'delete' ? 'Quitado' : `${o.bars > 0 ? '+' : ''}${o.bars} ${Math.abs(o.bars) === 1 ? 'compás' : 'compases'}`
+}
+
+// ---------------------------------------------------------------- write button rule
+export interface WriteInput {
+  entry: ReviewEntry | undefined
+  rekordboxOpen: boolean
+  dirty: boolean
+  preview: ReviewPreview | null
+  writing: boolean
+  /** The chosen option leaves every cue exactly where Rekordbox already has it (see changeSummary). */
+  noChange?: boolean
+  /** The user explicitly confirmed saving/writing even though nothing moves. */
+  noChangeConfirmed?: boolean
+}
+
+/** One rule for every "Write to Rekordbox" button: disabled with a visible reason until all conditions hold. */
+export function writeState(i: WriteInput): { enabled: boolean; reason: string | null } {
+  const no = (reason: string) => ({ enabled: false, reason })
+  const e = i.entry
+  if (!e) return no('Este track no está conectado a Rekordbox (solo datos de ejemplo).')
+  if (i.writing) return no('Escribiendo…')
+  if (i.rekordboxOpen) return no('Cerrá Rekordbox para escribir.')
+  const blocker = e.flags.find((f) => f.severity === 'blocker')
+  if (blocker) return no(blocker.reason_es)
+  if (i.dirty) return no('Tenés cambios sin guardar: tocá Aprobar para guardarlos y mirá la vista previa de nuevo.')
+  if (e.decision.status === 'pending') return no(e.flags.length ? 'Este track tiene dudas: revisalo y aprobalo antes de escribir.' : 'Aprobá el track antes de escribir.')
+  if (e.stale) return no('Tu decisión quedó vieja porque cambió el análisis o la grilla de Rekordbox: revisala y aprobala de nuevo.')
+  if (!i.preview) return no('Abrí la vista previa antes de escribir.')
+  if (i.preview.stateHash !== e.stateHash) return no('La vista previa quedó vieja: volvé a abrirla antes de escribir.')
+  if (i.preview.afterStatus !== 'OK') return no('No se puede escribir: ' + (i.preview.afterReasons.join('; ') || i.preview.afterStatus))
+  if (i.noChange && !i.noChangeConfirmed) return no(`${NO_CHANGE_MESSAGE} Cambiá algo o confirmá que querés guardar igual.`)
+  if (!e.eligible) return no(e.eligibilityReason || 'Este track todavía no se puede escribir.')
+  return { enabled: true, reason: null }
+}
+
+export interface ApproveInput {
+  entry: ReviewEntry
+  writing: boolean
+  blockedByNoChange: boolean
+}
+
+/** Whether "Aprobar" / "Sí, está bien" can be pressed right now - the SAME rule for both buttons of the redesigned
+ * detail panel (the default "¿Está bien así?" prompt and the "Aprobar" button inside the adjust section), so
+ * collapsing/expanding the adjust section never changes what counts as approvable. */
+export function canApproveEntry(i: ApproveInput): boolean {
+  return i.entry.inRekordbox && i.entry.hasGrid && !i.entry.flags.some((f) => f.severity === 'blocker') && !i.writing && !i.blockedByNoChange
+}
+
+// ---------------------------------------------------------------- "this changes nothing" guard
+export const NO_CHANGE_MESSAGE = 'Esta opción no mueve ningún cue: ya están ahí.'
+
+export interface ChangeSummary {
+  /** Cues of the chosen option that are NOT already in Rekordbox exactly like this (other position, colour or state). */
+  moved: number
+  /** Cues already in Rekordbox exactly like this (same time, colour and state). */
+  unchanged: number
+  /** Rekordbox PHA cues that would disappear (the option has fewer cues than Rekordbox has today). */
+  removed: number
+  total: number
+  /** Every cue is already where the option puts it and none would disappear. */
+  noChange: boolean
+}
+
+/** Compares the result of the current decision (preview.after) with what Rekordbox holds today (preview.currentInRekordbox). */
+export function changeSummary(p: ReviewPreview | null | undefined): ChangeSummary | null {
+  if (!p || !p.inRekordbox || p.afterStatus !== 'OK') return null
+  const pool = p.currentInRekordbox.map((c) => ({ ...c, used: false }))
+  let unchanged = 0
+  for (const a of p.after) {
+    const hit = pool.find((c) => !c.used && c.ms === a.ms && c.comment === a.cue && c.color === a.color)
+    if (hit) {
+      hit.used = true
+      unchanged++
+    }
+  }
+  const moved = p.after.length - unchanged
+  const removed = Math.max(0, p.currentInRekordbox.length - p.after.length)
+  return { moved, unchanged, removed, total: p.after.length, noChange: moved === 0 && p.currentInRekordbox.length === p.after.length }
+}
+
+/** "3 cues movidos, 7 sin cambios" (+ ", 1 quitado" when Rekordbox has more cues than the option). */
+export function changeText(s: ChangeSummary): string {
+  const parts = [`${s.moved} ${s.moved === 1 ? 'cue movido' : 'cues movidos'}`, `${s.unchanged} sin cambios`]
+  if (s.removed > 0) parts.push(`${s.removed} ${s.removed === 1 ? 'quitado' : 'quitados'}`)
+  return parts.join(', ')
+}
+
+export type CueStatus = 'proposed' | 'approved' | 'written' | null
+
+/** Memory-cue stage derived from persisted state (not React state) for the selected Prepare track. */
+export function overlayMemoryCueStatus(e: ReviewEntry | undefined): CueStatus {
+  if (!e || !e.inRekordbox) return null
+  const usable = e.decision.status !== 'pending' && !e.stale
+  if (usable && e.dbMatchesDecision === true) return 'written'
+  if (usable) return 'approved'
+  return 'proposed'
+}
+
+// ---------------------------------------------------------------- CDJ-style waveform (dj-ui/CDJWaveform + CDJOverview)
+// "Para revisar"'s waveform is the SAME Rekordbox-style renderer Mix Trainer already uses
+// (frontend/src/dj-ui/CDJWaveform.tsx: zoomed detail rail, + CDJOverview.tsx: full-track rail below it) - never
+// rewritten here. This section only produces the plain data those two components already know how to take: a
+// RealTrackWaveform-shaped object (see reviewWaveformAdapter.ts) and Marker[] points (dj-ui/markers.ts) for the
+// beat/bar grid and the cues - no pixel/SVG geometry of our own anymore.
+export function barBeatInBar(phase: number): number {
+  return 1 + (((phase % 4) + 4) % 4)
+}
+
+/** A pixel-y `Marker` with no badge/label - just a colored, dashed-or-solid vertical guide line, exactly the
+ * vocabulary dj-ui's own drawMarker() already uses to set one marker apart from another (glow amount, dashed vs
+ * solid, color) - see markers.ts. Kept local so callers don't need to import dj-ui's Marker type themselves. */
+export interface WaveformMarker {
+  timeSeconds: number
+  label: string
+  color: string
+  style?: 'dashed' | 'solid'
+  glow?: number
+}
+
+const ACCENT_COLOR = 'rgba(255,255,255,0.95)'
+const PULSE_COLOR = 'rgba(255,255,255,0.3)'
+
+/**
+ * Every PQTZ grid pulse within ``centerSeconds`` ± ``windowSeconds`` as a WaveformMarker - the accent pulse
+ * (beat_in_bar === the chosen phase's bar-start beat) drawn solid/bright/more glow, every other pulse dashed/dim,
+ * so "inicio de compás" reads clearly apart from a normal pulse without inventing a new visual language (CDJWaveform
+ * already differentiates ITS OWN markers this same way - see its drawMarker). Capped at ``maxMarkers`` (default
+ * generous enough for any on-screen zoom level); markers outside the actual visible canvas are cheap no-ops for
+ * CDJWaveform/CDJOverview to skip, so a slightly wide window is safe, not just a tight one.
+ */
+export function gridMarkers(grid: Array<[number, number]>, phase: number, centerSeconds: number, windowSeconds = 30, maxMarkers = 400): WaveformMarker[] {
+  const barBib = barBeatInBar(phase)
+  const lo = centerSeconds - windowSeconds
+  const hi = centerSeconds + windowSeconds
+  const out: WaveformMarker[] = []
+  for (const [ms, bib] of grid) {
+    const t = ms / 1000
+    if (t < lo || t > hi) continue
+    const accent = bib === barBib
+    out.push({ timeSeconds: t, label: '', color: accent ? ACCENT_COLOR : PULSE_COLOR, style: accent ? 'solid' : 'dashed', glow: accent ? 9 : 2 })
+    if (out.length >= maxMarkers) break
+  }
+  return out
+}
+
+/** One marker per cue with its OWN canonical Rekordbox color (``colorForCue`` - the same lookup the cue-comparison
+ * table/timeline already used, e.g. ReviewSection's swatch()), for both the zoomed and the full-track rail - real
+ * Rekordbox shows cue markers on both. ``selectedIndex`` gets extra glow so the still-available per-cue table's
+ * selection is visible on the waveform too. Cues without a resolved ms (can't happen for `after`, defensive) are skipped. */
+export function cueMarkers(cues: Array<{ ms: number | null; index: number | null; color_label: string | null }>, colorForCue: (label: string | null) => string, selectedIndex: number | null = null): WaveformMarker[] {
+  return cues
+    .filter((c) => c.ms !== null)
+    .map((c) => ({ timeSeconds: (c.ms as number) / 1000, label: '', color: colorForCue(c.color_label), style: 'solid' as const, glow: c.index === selectedIndex ? 12 : 6 }))
+}
+
+/** The first audible sound as its own dashed marker (kept the same warn color across the old and new visuals). */
+export function audibleMarker(firstAudibleMs: number | null, color: string): WaveformMarker[] {
+  return firstAudibleMs === null ? [] : [{ timeSeconds: firstAudibleMs / 1000, label: '', color, style: 'dashed', glow: 5 }]
+}
+
+/** Inverse of CDJWaveform.tsx's own internal x<->time mapping (`t = currentTimeSeconds + (x - playheadX) / pxPerSec`,
+ * see its render effect) - since that component takes no click handler of its own, "Para revisar" wraps it in a
+ * plain div and does this math itself to turn a click into a seek, without touching CDJWaveform.tsx. */
+export function cdjDetailMsAtX(x: number, widthPx: number, currentTimeSeconds: number, pxPerSecond: number, playheadRatio: number): number {
+  const playheadX = widthPx * playheadRatio
+  return (currentTimeSeconds + (x - playheadX) / pxPerSecond) * 1000
+}
+
+/** CDJOverview.tsx already reports a click as a 0..1 fraction of the full-track canvas (`onOverviewPointer`) -
+ * this just turns that fraction into a real ms position, clamped to the track's own duration. */
+export function overviewMsAtFrac(frac: number, durationMs: number): number {
+  return Math.max(0, Math.min(durationMs, frac * durationMs))
+}
+
+/**
+ * ms of the PQTZ grid pulse ``deltaPulses`` away from whichever grid entry is closest to ``currentMs`` - the
+ * "beat jump" buttons (±16/±32 pulsos). Clamped to the grid's own bounds (jumping past either end lands on the
+ * first/last pulse instead of doing nothing). ``null`` only when the grid itself is empty.
+ */
+export function jumpByPulses(grid: Array<[number, number]>, currentMs: number, deltaPulses: number): number | null {
+  if (grid.length === 0) return null
+  let idx = 0
+  let bestDiff = Infinity
+  for (let i = 0; i < grid.length; i++) {
+    const diff = Math.abs(grid[i][0] - currentMs)
+    if (diff < bestDiff) {
+      bestDiff = diff
+      idx = i
+    }
+  }
+  const target = Math.max(0, Math.min(grid.length - 1, idx + deltaPulses))
+  return grid[target][0]
+}
+
+// ---------------------------------------------------------------- real waveform peaks (cached server-side, mono)
+// Mono [min, max] envelope from a plain ffmpeg decode of the audio file, cached server-side (see
+// frontend/devserver/waveformCache.ts). Feeds RealTrackWaveform's blueDetail/overviewPreview (mode='blue') in
+// reviewWaveformAdapter.ts - kept valid but currently UNUSED, since "Para revisar" draws mode='threeBand' with
+// REAL Rekordbox data instead (see ThreeBandWaveform below). Nothing here is a substitute for real per-band data;
+// an earlier attempt to approximate low/mid/high with 3 extra ffmpeg band-pass decodes of this same audio was
+// reverted - it was never real Rekordbox data and looked visibly wrong next to Mix Trainer's real PWV6/PWV7.
+export interface WaveformPeaks {
+  peaksPerSecond: number
+  durationMs: number
+  /** [min, max] pairs, each in -1..1, covering the WHOLE track at ``peaksPerSecond`` buckets/second. */
+  peaks: Array<[number, number]>
+}
+
+// ---------------------------------------------------------------- real 3-band waveform (ANLZ, cached server-side)
+// The REAL Rekordbox 3-band waveform - PWV6 (preview, 1200 fixed buckets) + PWV7 (detail, ~150 Hz), read straight
+// from the track's own ANLZ .2EX file via pyrekordbox (frontend/devserver's /waveform-3band route ->
+// scripts/rekordbox_writers/review_api.py's `waveform-3band` command, which reuses
+// scripts/rekordbox_readers/export_rekordbox_waveform_for_trainer_v1.py's own PWV6/PWV7 extraction - the exact
+// same data and code path Mix Trainer's games already use, not a re-derived approximation). Low/mid/high are
+// already 0..255 raw (real Rekordbox scale) - reviewWaveformAdapter.ts copies them as-is into
+// RealTrackWaveform.threeBandDetail/threeBandPreview, no scaling or fabrication.
+export interface ThreeBandWaveform {
+  /** False when Rekordbox has not generated a color/3-band analysis for this track yet (its .2EX file doesn't
+   * exist) - the track still has a normal PQTZ grid and works everywhere else in "Para revisar". This is the ONLY
+   * fallback: no band is ever invented to fill the gap, so the frontend must show this plainly instead of
+   * drawing something. Empirically, every "Para revisar" track sampled so far (entry.inRekordbox, real library)
+   * had this available - but it is not guaranteed for every future track, so the check stays real. */
+  available: boolean
+  resolutionHz: number
+  durationSeconds: number
+  detail: { low: number[]; mid: number[]; high: number[] }
+  preview: { low: number[]; mid: number[]; high: number[] }
+}
+
+const EMPTY_BAND = { low: [] as number[], mid: [] as number[], high: [] as number[] }
+
+/** Normalizes the /waveform-3band wire response (which omits every field but `available` when false - Python
+ * never sends fields it has no real data for) into the always-complete shape reviewWaveformAdapter.ts expects. */
+export function toThreeBandWaveform(res: { available: boolean; resolutionHz?: number; durationSeconds?: number; detail?: ThreeBandWaveform['detail']; preview?: ThreeBandWaveform['preview'] }): ThreeBandWaveform {
+  if (!res.available) return { available: false, resolutionHz: 0, durationSeconds: 0, detail: EMPTY_BAND, preview: EMPTY_BAND }
+  return {
+    available: true,
+    resolutionHz: res.resolutionHz ?? 0,
+    durationSeconds: res.durationSeconds ?? 0,
+    detail: res.detail ?? EMPTY_BAND,
+    preview: res.preview ?? EMPTY_BAND,
+  }
+}
+
+export function formatMs(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined) return '—'
+  const s = ms / 1000
+  const m = Math.floor(s / 60)
+  return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`
+}
+
+/** A movement in pulses spoken like a DJ: "+2 pulsos", "−1 compás", "+1 compás y 2 pulsos". */
+export function shiftText(beats: number | null | undefined): string {
+  if (beats === null || beats === undefined || beats === 0) return 'sin corrimiento'
+  const a = Math.abs(beats)
+  const bars = Math.floor(a / 4)
+  const pulses = a % 4
+  const parts = [bars ? `${bars} ${bars === 1 ? 'compás' : 'compases'}` : '', pulses ? `${pulses} ${pulses === 1 ? 'pulso' : 'pulsos'}` : ''].filter(Boolean)
+  return `${beats < 0 ? '−' : '+'}${parts.join(' y ')}`
+}
+
+export const shiftLabel = shiftText
+
+/** The user's corrections to ALL cues, in bars and pulses. */
+export function globalShiftText(shift: { bars: number; beats: number }): string {
+  if (!shift.bars && !shift.beats) return 'ninguno'
+  return [shift.bars ? shiftText(shift.bars * 4) : '', shift.beats ? shiftText(shift.beats) : ''].filter(Boolean).join(' · ')
+}
+
+// ---------------------------------------------------------------- bars and pulses
+export function barPulseLabel(bar: number | null | undefined, pulse: number | null | undefined): string {
+  if (bar === null || bar === undefined || pulse === null || pulse === undefined) return '—'
+  return bar >= 1 ? `Compás ${bar} · pulso ${pulse}` : `Antes del compás 1 · pulso ${pulse}`
+}
+
+export function barPulseShort(bar: number | null | undefined, pulse: number | null | undefined): string {
+  if (bar === null || bar === undefined || pulse === null || pulse === undefined) return '—'
+  return bar >= 1 ? `${bar} · ${pulse}` : `0 · ${pulse}`
+}
+
+/** "phase k" in one sentence: the real bar starts on the Rekordbox pulses whose beat_in_bar == k + 1. */
+export function phaseSentence(phase: number): string {
+  return `El compás real empieza en el pulso ${barBeatInBar(phase)} de la grilla de Rekordbox.`
+}
+
+export interface CueComparisonRow {
+  index: number
+  state: string
+  colorLabel: string | null
+  current: string
+  currentMs: number | null
+  analyzer: string
+  after: string | null
+  afterMs: number | null
+  shift: number | null
+  byPhase: string[]
+}
+
+/** One row per proposed cue: today in Rekordbox, where the analysis put it, the result of the chosen decision, and each phase 0..3. */
+export function cueComparison(p: ReviewPreview): CueComparisonRow[] {
+  const used = new Set<number>()
+  const afterByIndex = new Map(p.after.map((c) => [c.index, c]))
+  return p.proposal
+    .filter((c) => c.index !== null)
+    .map((c) => {
+      const ref = c.analyzer_ms
+      let best: CurrentCue | null = null
+      p.currentInRekordbox.forEach((cur, i) => {
+        if (used.has(i) || cur.comment !== c.cue) return
+        if (best === null || Math.abs(cur.ms - ref) < Math.abs(best.ms - ref)) best = cur
+      })
+      if (best) used.add(p.currentInRekordbox.indexOf(best))
+      const cur = best as CurrentCue | null
+      const after = afterByIndex.get(c.index)
+      return {
+        index: c.index as number,
+        state: c.cue.replace('PHA ', ''),
+        colorLabel: c.color_label,
+        current: cur ? barPulseLabel(cur.bar, cur.pulse) : 'No está en Rekordbox',
+        currentMs: cur ? cur.ms : null,
+        analyzer: barPulseLabel(c.analyzer_bar ?? null, c.analyzer_pulse ?? null),
+        after: after ? barPulseLabel(after.bar, after.pulse) : null,
+        afterMs: after ? after.ms : null,
+        shift: after ? after.shift_beats : null,
+        byPhase: [0, 1, 2, 3].map((k) => {
+          const pc = p.phases[String(k)]?.cues.find((x) => x.index === c.index)
+          return pc ? barPulseShort(pc.bar, pc.pulse) : '—'
+        }),
+      }
+    })
+}
+
+// ---------------------------------------------------------------- "listen without leaving the app" (redesign point 0)
+/** ms of the FIRST proposed cue (same "ms ?? simple_ms ?? analyzer_ms" fallback the Timeline uses for its own
+ * focus point) - what the detail panel's audio player centers on; null when there is nothing proposed yet. */
+export function firstCueMs(preview: Pick<ReviewPreview, 'after'>): number | null {
+  const first = preview.after[0]
+  if (!first) return null
+  const ms = first.ms ?? first.simple_ms ?? first.analyzer_ms
+  return ms === null || ms === undefined ? null : ms
+}
+
+/** Seconds of context played before/after the cue by default - mirrors vocalLogic.CLIP_CONTEXT_PAD_SECONDS's role. */
+export const REVIEW_CLIP_PAD_SECONDS = 4
+
+/** URL of the audio fragment around ``centerMs`` - the server re-resolves the real file path itself (from the
+ * `preview` command, by ``key``) and never trusts a path from this request; see rekordboxReviewPlugin.ts. */
+export function cueClipUrl(key: string, centerMs: number, pad = REVIEW_CLIP_PAD_SECONDS): string {
+  const params = new URLSearchParams({ key, centerMs: String(Math.round(centerMs)), pad: String(pad) })
+  return `/api/rekordbox-review/cue-audio?${params.toString()}`
+}
+
+/** Seconds into the track where the clip starts - never negative even when the cue is near the very start. */
+export function cueClipStartSeconds(centerMs: number, pad = REVIEW_CLIP_PAD_SECONDS): number {
+  return Math.max(0, centerMs / 1000 - pad)
+}
+
+/** Exact clip duration cueClipUrl serves, computed the same way the server does - so ScrubbablePlayer never has to
+ * trust a streamed clip's own (often missing/Infinity) container duration. Reproducing a new proposed cue's
+ * position after a phase/shift edit is just a new ``centerMs`` -> a new URL -> ScrubbablePlayer resets itself. */
+export function cueClipDuration(centerMs: number, pad = REVIEW_CLIP_PAD_SECONDS): number {
+  const start = cueClipStartSeconds(centerMs, pad)
+  return Math.max(0, centerMs / 1000 + pad - start)
+}
+
+// ---------------------------------------------------------------- "Eliminar track" (never runs without two confirmations)
+// Matches scripts/rekordbox_writers/delete_track_v1.py's preview_delete()/delete_track() response shapes exactly
+// (field names already camelCase from review_api.py) - see DeleteTrackDialog.tsx for the UI, used from both
+// "Para revisar" and "Vocales".
+export interface DeletePreview {
+  key: string
+  contentId: string
+  title: string
+  path: string
+  playlists: string[]
+  cueCount: number
+  cascadeCounts: Record<string, number>
+  hasDecision: boolean
+  hasVocalAnswers: boolean
+  inTrackRegistry: boolean
+  rekordboxOpen: boolean
+}
+
+export interface DeleteResult {
+  key: string
+  db: { ok: boolean; contentId: string; title: string; path: string; backup: string; integrity: string; othersUnchanged: boolean }
+  audio: { movedFrom: string; movedTo: string | null; error: string | null }
+  sidecars: { reviewDecisions: string[]; vocalAnswers: string[]; trackRegistry: string | null; waveformCache: string | null }
+}
+
+export interface DeleteDialogState {
+  /** First confirmation: an explicit "entiendo lo que esto hace" checkbox - not pre-checked, never inferred. */
+  acknowledged: boolean
+  /** Second confirmation: the user must type the track's own title back, exactly. */
+  typedConfirmation: string
+}
+
+export const DEFAULT_DELETE_DIALOG_STATE: DeleteDialogState = { acknowledged: false, typedConfirmation: '' }
+
+/**
+ * Whether the final "Eliminar definitivamente" button may be pressed - requires a loaded preview, Rekordbox
+ * closed, AND both confirmations (the checkbox and an exact, non-empty title match) - any one missing keeps the
+ * button disabled. Whitespace-only typed input never counts as a match even if the title itself is blank.
+ */
+export function canConfirmDelete(preview: DeletePreview | null, state: DeleteDialogState): boolean {
+  if (!preview || preview.rekordboxOpen) return false
+  if (!state.acknowledged) return false
+  const typed = state.typedConfirmation.trim()
+  return typed.length > 0 && typed === preview.title.trim()
+}
+
+/** One line per non-empty consequence the preview reports - "esto borra..." bullets shown before the checkbox. */
+export function deleteConsequences(preview: DeletePreview): string[] {
+  const out: string[] = []
+  out.push(preview.cueCount > 0 ? `${preview.cueCount} ${preview.cueCount === 1 ? 'cue' : 'cues'} en Rekordbox` : 'Sin cues en Rekordbox')
+  if (preview.playlists.length > 0) out.push(`Está en ${preview.playlists.length} ${preview.playlists.length === 1 ? 'playlist' : 'playlists'}: ${preview.playlists.join(', ')}`)
+  if (preview.hasDecision) out.push('Se pierde la decisión guardada en «Para revisar»')
+  if (preview.hasVocalAnswers) out.push('Se pierden las respuestas guardadas en «Vocales»')
+  if (preview.inTrackRegistry) out.push('Se quita del registro interno de tracks')
+  return out
+}

@@ -1,0 +1,195 @@
+"""Pure review-flag engine for PHA Memory Cue plans (no I/O, no DB, no side effects).
+
+Rekordbox decides where the beats are; the user decides where the bar starts
+when there is doubt; this module only *raises doubts* with plain-Spanish
+reasons. Severity:
+
+* ``blocker`` - the track cannot be written (nothing to decide).
+* ``review``  - the user must approve/correct before it can be written.
+
+A track with no flags is auto-eligible (it still needs the user's approval to
+be written). Inputs are plain data so the engine is trivially testable with a
+synthetic PQTZ grid.
+"""
+from __future__ import annotations
+
+import bisect
+import statistics
+import sys
+import warnings
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.rekordbox_memorycue_colors import PRODUCT_STATE_COLOR_BY_BITS
+from src.rekordbox_pqtz import snap_cues_to_downbeat, snap_cues_to_pqtz
+from bar_positions import Locator, bar_pulse_label
+
+LARGE_OFFSET_MS = 50.0
+FEW_CUES_MAX = 2
+CUE_LIMIT = 10
+TIE_MS = 20.0  # two downbeats equally near (difference below this) = ambiguous
+EMPTY_INTRO_MIN_BEATS = 1.0
+
+BLOCKER, REVIEW = "blocker", "review"
+BLOCKER_CODES = ("NOT_IN_REKORDBOX", "NO_GRID", "NO_CUES", "SNAP_FAILED", "STATE_BITS_INVALID")
+REVIEW_CODES = ("PHASE_DISAGREEMENT", "SHIFT_AMBIGUOUS", "EMPTY_INTRO", "LARGE_OFFSET", "FEW_CUES", "OVER_LIMIT", "PHRASE_UNCERTAIN", "PHRASE_NO_ANCHOR", "VOCAL_ANSWER_CHANGED", "VOCAL_QUESTIONS_PENDING")
+
+# ---- phrase rule ---------------------------------------------------------------------------------
+PHRASE_BARS = 8  # a phrase = 8 bars = 32 pulses (the analyzer's quadrature)
+MAX_PHRASE_SHIFT_BEATS = 3  # the rule never moves a cue further than this from the beat it snapped to
+ANCHOR_TOLERANCE_MS = 60.0  # the first audible sound must sit this close to a Rekordbox bar start
+
+
+def evaluate_phrase_rule(cue_ms_list: list[float], grid: list[dict] | None, first_audible_ms: float | None) -> dict:
+    """Phrase rule: align every cue to a bar start (beat_in_bar == 1) whose bar number is congruent, mod 8,
+    to the bar where the FIRST AUDIBLE SOUND falls (the anchor), using ONE constant shift in pulses.
+
+    The analyzer's beat 1 can sit in an empty intro, so all its cues land the same number of pulses away from a
+    Rekordbox bar start (dreams: 24.3, 40.3 ... -> 25.1, 41.1 ...). The nearest-downbeat snap then falls into the
+    +-2 tie. The rule only decides phase/ties: it never moves a cue more than MAX_PHRASE_SHIFT_BEATS from the beat
+    it snapped to, never touches colours or the number of cues.
+
+    status: ALIGNED (one clear shift, applied automatically, high confidence) | UNCERTAIN (anchor ok but no single
+    consistent shift: not moved) | NO_ANCHOR (no readable audio, or the first sound is not on a bar start: rule not
+    applied) | NO_DATA (nothing to align).
+    """
+    res = {"status": "NO_DATA", "reason": "", "anchor_bar": None, "shift_beats": None, "confidence": None, "cues": []}
+    if not cue_ms_list or not grid:
+        res["reason"] = "No hay cues o no hay grilla."
+        return res
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            simple = snap_cues_to_pqtz(cue_ms_list, grid)
+    except ValueError as exc:
+        res["reason"] = f"Los cues no se alinean con la grilla ({exc})."
+        return res
+    if first_audible_ms is None:
+        res.update(status="NO_ANCHOR", reason="No pude leer el audio para encontrar el primer sonido.")
+        return res
+    loc = Locator(grid)
+    k = loc.nearest_index(first_audible_ms)
+    offset = first_audible_ms - loc.times[k]
+    if loc.bib[k] != 1 or abs(offset) > ANCHOR_TOLERANCE_MS:
+        res.update(status="NO_ANCHOR", reason=f"El primer sonido no cae en un inicio de compás de Rekordbox (cae en {bar_pulse_label(loc.bar[k], loc.bib[k]).lower()}).")
+        return res
+    anchor = loc.bar[k]
+    res["anchor_bar"] = anchor
+    positions = [loc.nearest_index(x["pqtz_ms"]) for x in simple]
+    good = []
+    for shift in range(-MAX_PHRASE_SHIFT_BEATS, MAX_PHRASE_SHIFT_BEATS + 1):
+        targets = [p + shift for p in positions]
+        if all(0 <= q < len(loc.times) and loc.bib[q] == 1 and (loc.bar[q] - anchor) % PHRASE_BARS == 0 for q in targets) and len(set(targets)) == len(targets):
+            good.append(shift)
+    if len(good) != 1:
+        res.update(status="UNCERTAIN", reason=("Ningún corrimiento único deja todos los cues al inicio de una frase "
+                                                f"(compás {anchor} + múltiplos de {PHRASE_BARS}).") if not good else "Hay más de un corrimiento posible.")
+        return res
+    shift = good[0]
+    res.update(status="ALIGNED", shift_beats=shift, confidence="high",
+               reason=f"Alineado a la frase (ancla: compás {anchor}, primer sonido): los cues se corren {shift:+d} pulsos.")
+    for i, (x, p) in enumerate(zip(simple, positions)):
+        q = p + shift
+        res["cues"].append({"index": i, "input_ms": x["input_ms"], "simple_ms": x["pqtz_ms"], "pqtz_ms": loc.times[q], "beat_in_bar": 1,
+                            "bar": loc.bar[q], "shift_beats": shift, "offset_ms": x["offset_ms"]})
+    return res
+
+
+def _flag(code: str, severity: str, reason: str, **data) -> dict:
+    return {"code": code, "severity": severity, "reason_es": reason, "data": data}
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return one if abs(n) == 1 else many
+
+
+def _tie(cue_ms_list: list[float], grid: list[dict]) -> bool:
+    """True if any cue is (almost) equally close to two consecutive downbeats."""
+    times = sorted(int(b["time_ms"]) for b in grid if int(b["beat_in_bar"]) == 1)
+    for ms in cue_ms_list:
+        j = bisect.bisect_left(times, ms)
+        if 0 < j < len(times) and abs((ms - times[j - 1]) - (times[j] - ms)) < TIE_MS:
+            return True
+    return False
+
+
+def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = True,
+                  first_audible_ms: float | None = None) -> list[dict]:
+    """Flags for one track. ``plan`` = {cues:[{start_seconds, state_bits, ...}]}."""
+    cues = plan.get("cues") or []
+    n = len(cues)
+    flags: list[dict] = []
+    if not in_rekordbox:
+        flags.append(_flag("NOT_IN_REKORDBOX", BLOCKER, "Importá el track en Rekordbox y esperá a que analice."))
+    elif not grid:
+        flags.append(_flag("NO_GRID", BLOCKER, "Rekordbox todavía no tiene la grilla de beats de este track: esperá a que termine de analizar."))
+    if n == 0:
+        flags.append(_flag("NO_CUES", BLOCKER, "El análisis no propone ningún cue para este track."))
+    if any(c.get("state_bits") not in PRODUCT_STATE_COLOR_BY_BITS for c in cues):
+        flags.append(_flag("STATE_BITS_INVALID", BLOCKER, "Hay cues con un estado inválido: hay que re-analizar el track."))
+    if n > CUE_LIMIT:
+        flags.append(_flag("OVER_LIMIT", REVIEW, f"Se proponen {n} cues y Rekordbox admite {CUE_LIMIT}: elegí cuáles quitar.", cues=n))
+    elif 0 < n <= FEW_CUES_MAX:
+        flags.append(_flag("FEW_CUES", REVIEW, f"Solo se {_plural(n, 'propone 1 cue', f'proponen {n} cues')}: revisá que no falte ninguno.", cues=n))
+    if plan.get("vocal_changed"):  # the cues were recomputed from the user's vocal answers (never written on their own)
+        flags.append(_flag("VOCAL_ANSWER_CHANGED", REVIEW, "Cambió por tu respuesta de voz: mirá la vista previa (antes y después) y aprobalo de nuevo.",
+                           base_cues=len(plan.get("vocal_base_cues") or []), cues=n))
+    if plan.get("vocal_pending"):  # has doubtful vocal quadratures with no current answer - separate from vocal_changed above
+        flags.append(_flag("VOCAL_QUESTIONS_PENDING", REVIEW, "Tiene preguntas de voz sin responder en «Vocales»: contestalas antes de aprobar sin dudas."))
+    if not (in_rekordbox and grid and n) or any(f["code"] == "STATE_BITS_INVALID" for f in flags):
+        return flags
+    cue_ms = [float(c["start_seconds"]) * 1000.0 for c in cues]
+    try:
+        res = snap_cues_to_downbeat(cue_ms, grid)
+    except ValueError as exc:
+        flags.append(_flag("SNAP_FAILED", BLOCKER, f"Los cues no se pueden alinear con la grilla de Rekordbox ({exc}).", error=str(exc)))
+        return flags
+    offset = statistics.median(c["offset_ms"] for c in res["cues"])
+    shifts = res["shifts"]
+    if abs(offset) > LARGE_OFFSET_MS:
+        flags.append(_flag("LARGE_OFFSET", REVIEW,
+                           f"Los cues quedan a {abs(offset):.0f} ms del beat de Rekordbox (más de {LARGE_OFFSET_MS:.0f} ms).",
+                           median_offset_ms=round(offset, 1)))
+    if any(c["beat_in_bar_simple"] != 1 for c in res["cues"]):
+        common = sorted(set(shifts))
+        flags.append(_flag("PHASE_DISAGREEMENT", REVIEW,
+                           "El análisis y Rekordbox no coinciden en cuál es el pulso 1 del compás: "
+                           + (f"los cues caen {abs(common[0])} {_plural(common[0], 'pulso', 'pulsos')} "
+                              f"{'después' if common[0] < 0 else 'antes'} del inicio de compás."
+                              if len(common) == 1 else "cada cue cae en un pulso distinto del compás."),
+                           shifts=shifts, constant_shift=res["constant_shift"]))
+    if any(abs(s) == 2 for s in shifts) or not res["phase_consistent"] or _tie(cue_ms, grid):
+        flags.append(_flag("SHIFT_AMBIGUOUS", REVIEW,
+                           "No está claro a qué compás pertenece el cue (queda a 2 pulsos de dos inicios de compás, o los cues no coinciden entre sí).",
+                           shifts=shifts))
+    if first_audible_ms is not None and len(grid) >= 2:
+        g = sorted(int(b["time_ms"]) for b in grid)
+        interval = g[1] - g[0]
+        empty = (first_audible_ms - g[0]) / interval if interval > 0 else 0.0
+        if empty >= EMPTY_INTRO_MIN_BEATS:
+            k = round(empty)
+            flags.append(_flag("EMPTY_INTRO", REVIEW,
+                               f"El audio empieza unos {k} {_plural(k, 'pulso', 'pulsos')} después del primer beat de la grilla: el compás 1 puede estar corrido.",
+                               empty_beats=round(empty, 2)))
+    phrase = evaluate_phrase_rule(cue_ms, grid, first_audible_ms)
+    phase_doubts = {"PHASE_DISAGREEMENT", "SHIFT_AMBIGUOUS"}
+    if phrase["status"] == "ALIGNED":  # the phrase anchor resolves phase and ties with high confidence
+        flags = [f for f in flags if f["code"] not in phase_doubts]
+    elif phrase["status"] == "UNCERTAIN":
+        flags.append(_flag("PHRASE_UNCERTAIN", REVIEW, "No pude alinear los cues a la frase: " + phrase["reason"] + " Revisá dónde empieza el compás.", anchor_bar=phrase["anchor_bar"]))
+    elif phrase["status"] == "NO_ANCHOR" and any(f["code"] in phase_doubts for f in flags):
+        flags.append(_flag("PHRASE_NO_ANCHOR", REVIEW, "No pude usar la regla de frase: " + phrase["reason"]))
+    return flags
+
+
+def summarize(flags: list[dict]) -> dict:
+    """Blockers / review reasons, auto-eligibility and a 'how doubtful' score for sorting."""
+    blockers = [f["code"] for f in flags if f["severity"] == BLOCKER]
+    reviews = [f["code"] for f in flags if f["severity"] == REVIEW]
+    return {"blockers": blockers, "reviews": reviews, "auto_eligible": not flags,
+            "doubt_score": 100 * len(blockers) + 10 * len(reviews)}

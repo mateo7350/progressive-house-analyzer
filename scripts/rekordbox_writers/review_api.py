@@ -1,0 +1,684 @@
+"""JSON CLI used by the Prepare dev server (frontend/devserver/rekordboxReviewPlugin.ts).
+
+    python review_api.py <status|review-list|preview|decision|write> < request.json > response.json
+
+Everything is read-only against master.db EXCEPT ``write`` (which delegates to
+``rekordbox_sync.run_write``: backup, one all-or-nothing transaction, readback,
+integrity check, rest-of-DB untouched proof). Responses are always one JSON
+object: {"ok": true, ...} or {"ok": false, "error": CODE, "message": <Spanish>}.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rekordbox_sync as sync  # noqa: E402
+import review_decisions as rd  # noqa: E402
+import playlists_readonly as pl  # noqa: E402
+import vocal_questions as vq  # noqa: E402
+import delete_track_v1 as dt  # noqa: E402
+from bar_positions import Locator, phase_bar_pulse, phase_sentence  # noqa: E402
+from review_flags import compute_flags  # noqa: E402
+
+# Real 3-band waveform (PWV6/PWV7 from ANLZ .2EX) - reuses the SAME extraction Mix Trainer's own data export
+# already uses (never reimplemented here), see cmd_waveform_3band below.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rekordbox_readers"))
+import export_rekordbox_waveform_for_trainer_v1 as waveform_export  # noqa: E402
+
+ROOT = sync.ROOT
+DB = sync.DB
+SOURCES = ("old", "new", "dev")
+
+
+class ApiError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code, self.message = code, message
+
+
+_PLANS_CACHE: list[dict] | None = None
+
+
+def _base_plans() -> list[dict]:
+    plans = sync.plans_from_old_library_all() + sync.plans_from_dev_projection()
+    plans += sync.plans_from_new_library() if sync.NEW_LIBRARY.is_dir() else []
+    return plans
+
+
+def _vocal_contexts() -> tuple[dict, dict]:
+    return {c["content_id"]: c for c in vq.old_contexts()}, {c["track_id"]: c for c in vq.new_contexts()}
+
+
+def _has_pending_vocal_questions(ctx: dict, policy: dict | None) -> bool:
+    """True if ``ctx`` has any doubtful quadrature with no current (non-stale) answer - same "pending" definition
+    vocal_questions.build_questions() uses for the UI, computed via the cheaper effective_state() (no score_profile())."""
+    st = vq.effective_state(ctx, policy=policy)
+    answered_qs = {int(a["quadrature"]) for a in st["doc"]["answers"]}
+    stale = set(st["stale"])
+    return any(f["doubtful"] and (f["quadrature"] not in answered_qs or f["quadrature"] in stale) for f in st["facts"])
+
+
+def all_plans() -> list[dict]:
+    """Every plan, with the user's vocal answers (and the accepted vocal policy) already applied to its cues.
+
+    Tracks with no answers (and old-library tracks while the policy is still v1) keep their original cues untouched, so
+    their decision fingerprints do not move. Preview, list and write all read plans from here.
+    """
+    global _PLANS_CACHE
+    if _PLANS_CACHE is not None:
+        return _PLANS_CACHE
+    plans = _base_plans()
+    old, new = _vocal_contexts()
+    policy = vq.load_policy()
+    out = []
+    for p in plans:
+        ctx = old.get(p.get("content_id")) if p.get("source") == "old" else new.get(p.get("track_id")) if p.get("source") == "new" else None
+        has_answers = ctx is not None and (vq.ANSWERS_DIR / f"{vq.context_key(ctx)}.json").is_file()
+        if ctx is not None and (has_answers or ctx["source"] == "new" or policy.get("old_library_auto_rule") == "v2"):
+            p = vq.apply_to_plan(p, ctx, policy=policy)
+        if ctx is not None and _has_pending_vocal_questions(ctx, policy):
+            p = {**p, "vocal_pending": True}
+        out.append(p)
+    _PLANS_CACHE = out
+    return out
+
+
+def _reset_plans_cache() -> None:
+    global _PLANS_CACHE
+    _PLANS_CACHE = None
+
+
+def _open_db():
+    Db, tables, pid = sync._db_modules()
+    if not DB.is_file():
+        raise ApiError("NO_DB", "No encuentro la base de datos de Rekordbox.")
+    db = Db(path=DB, db_dir=DB.parent)
+    db.session.autoflush = False
+    return db, tables, pid
+
+
+def _cue_rows(d: dict) -> list[dict]:
+    return [{"index": c.get("source_index"), "cue": c["comment"], "state_bits": c["state_bits"], "color_label": c["color_label"],
+             "color": c["color"], "analyzer_ms": round(c["analyzer_ms"], 1), "ms": c["pqtz_ms"], "simple_ms": c["simple_ms"],
+             "beat_in_bar": c["beat_in_bar"], "shift_beats": c["shift_beats"], "offset_ms": None if c["offset_ms"] is None else round(c["offset_ms"], 1)}
+            for c in d["cues"]]
+
+
+def _with_bar_pulse(rows: list[dict], loc: Locator, ms_key: str = "ms") -> list[dict]:
+    out = []
+    for r in rows:
+        pos = loc.locate(r.get(ms_key))
+        out.append({**r, "bar": pos["bar"] if pos else None, "pulse": pos["pulse"] if pos else None})
+    return out
+
+
+def _pos(loc: Locator, ms) -> dict | None:
+    p = loc.locate(ms)
+    return None if p is None else {"ms": ms, "bar": p["bar"], "pulse": p["pulse"], "offset_ms": p["offset_ms"]}
+
+
+def _phase_table(plan: dict, grid, manual: int, base: dict, loc: Locator) -> dict:
+    """What every cue would read under each phase 0..3 (same corrections, only the phase changes)."""
+    out = {}
+    for k in range(4):
+        dk = sync.decide_track(plan, grid, manual, decision={"phase_offset_beats": k, "global_shift": base.get("global_shift") or {"bars": 0, "beats": 0},
+                                                               "cue_overrides": base.get("cue_overrides") or {}}, force_manual=True)  # pure "what would phase k give"
+        out[str(k)] = {"pulse": phase_bar_pulse(k), "sentence": phase_sentence(k), "status": dk["status"], "reasons": dk["reasons"],
+                       "cues": [{"index": c["source_index"], "ms": c["pqtz_ms"], "bar": (loc.locate(c["pqtz_ms"]) or {}).get("bar"),
+                                 "pulse": c["beat_in_bar"], "shift_beats": c["shift_beats"]} for c in sorted(dk["cues"], key=lambda c: c["source_index"])]}
+    return out
+
+
+def _decision_view(dec: dict | None) -> dict:
+    if not dec:
+        return {"status": "pending", "phase_offset_beats": 0, "global_shift": {"bars": 0, "beats": 0}, "cue_overrides": {}, "decided_at": None}
+    return {k: dec.get(k) for k in ("status", "phase_offset_beats", "global_shift", "cue_overrides", "decided_at")}
+
+
+def _phrase_view(ph: dict | None) -> dict | None:
+    if not ph:
+        return None
+    return {"status": ph["status"], "reason": ph["reason"], "anchorBar": ph["anchor_bar"], "shiftBeats": ph["shift_beats"], "confidence": ph["confidence"]}
+
+
+def entry(plan: dict, d: dict) -> dict:
+    db_matches = None
+    if d.get("in_rekordbox") and d["cues"]:
+        want = sorted((c["pqtz_ms"], c["color"], c["comment"]) for c in d["cues"] if c["pqtz_ms"] is not None)
+        have = sorted((c["ms"], c["color"], c["comment"]) for c in d["db_cues"])
+        db_matches = want == have
+    return {"key": d["key"], "contentId": d.get("content_id") or plan.get("content_id"), "trackId": plan.get("track_id"),
+            "source": plan.get("source"), "name": plan.get("track"), "path": plan.get("path"), "proposedCues": len(plan["cues"]),
+            "flags": d["flags"], "summary": d["summary"], "decision": _decision_view(d["decision"]), "stale": d["stale"],
+            "eligible": d["eligible"], "eligibilityReason": d["eligibility_reason"], "inRekordbox": d["in_rekordbox"],
+            "hasGrid": d["has_grid"], "dbMatchesDecision": db_matches, "stateHash": d["state_hash"], "phrase": _phrase_view(d.get("phrase")),
+            "vocalChanged": bool(plan.get("vocal_changed"))}
+
+
+def _close(db) -> None:
+    """Close the session AND dispose the engine: a leaked pooled connection keeps the WAL from being consolidated."""
+    sync._release_db(db)
+
+
+def _need_closed_for_write(pid):
+    if pid():  # rekordbox.exe OR its background Agent (rekordboxAgent.exe)
+        raise ApiError("REKORDBOX_OPEN", "Cerrá Rekordbox para escribir (también su Agent, si sigue abierto en segundo plano).")
+
+
+def _group_tracks(entries: list[dict]) -> list[dict]:
+    return [{"key": e["key"], "content_id": e["contentId"], "path": e["path"], "in_rekordbox": e["inRekordbox"]} for e in entries]
+
+
+def _read_groups(db, tables, pid, tracks: list[dict]):
+    """Playlist groups (read-only). Rekordbox playlists need Rekordbox closed; otherwise only .m3u8 / 'Sin playlist' groups."""
+    available = not pid()
+    rb = pl.read_rekordbox_playlists(db.session, tables) if available else []
+    return (*pl.assign_groups(tracks, rb, pl.read_m3u8_playlists(), pl.active_download_playlist()), available)
+
+
+def cmd_review_list(req: dict) -> dict:
+    sha_before = sync.sha256(DB)
+    db, tables, pid = _open_db()
+    out = []
+    try:
+        for plan in all_plans():
+            d = sync.inspect_track(db.session, tables, plan)
+            if d.get("in_rekordbox") and plan.get("track_id") and not plan.get("content_id"):
+                rd.migrate_to_content_id(plan, d["content_id"])
+            out.append(entry(plan, d))
+        groups, membership, available = _read_groups(db, tables, pid, _group_tracks(out))
+    finally:
+        _close(db)
+    for e in out:
+        e["groups"] = membership.get(e["key"], ["none"])
+    out.sort(key=lambda e: (-e["summary"]["doubt_score"], e["name"] or ""))
+    return {"ok": True, "rekordboxOpen": bool(pid()), "generatedAt": datetime.now().isoformat(), "tracks": out, "groups": groups, "playlistsAvailable": available,
+            "masterDbUnchanged": sync.sha256(DB) == sha_before}
+
+
+def _resolve(db, tables, key: str, draft: dict | None = None):
+    for plan in all_plans():
+        if (plan.get("content_id") and str(plan["content_id"]) == key) or                 (plan.get("track_id") and key in (f"pha_{plan['track_id']}", str(plan["track_id"]))):
+            return plan
+    for plan in all_plans():  # new/dev tracks that already live in Rekordbox are addressed by ContentID
+        if not plan.get("content_id"):
+            tr, err = sync._find_track(db.session, tables, plan)
+            if tr is not None and str(tr.ID) == key:
+                return plan
+    raise ApiError("UNKNOWN_TRACK", "No conozco ese track.")
+
+
+def cmd_status(req: dict) -> dict:
+    key = str(req.get("trackId") or req.get("key") or "")
+    db, tables, pid = _open_db()
+    try:
+        res = {"ok": True, "rekordboxOpen": bool(pid()), "inRekordbox": None, "hasPqtz": None, "contentId": None}
+        res["message"] = "Rekordbox está abierto: cerralo para escribir." if res["rekordboxOpen"] else "Rekordbox está cerrado."
+        if key:
+            plan = _resolve(db, tables, key)
+            tr, err = sync._find_track(db.session, tables, plan)
+            res["inRekordbox"] = tr is not None
+            if tr is None:
+                res["message"] = "Importá el track en Rekordbox y esperá a que analice."
+            else:
+                grid, gerr = sync.load_grid(tr)
+                res.update({"contentId": str(tr.ID), "hasPqtz": bool(grid)})
+                if not grid:
+                    res["message"] = "Rekordbox todavía no analizó este track: esperá a que termine."
+        return res
+    finally:
+        _close(db)
+
+
+def cmd_preview(req: dict) -> dict:
+    if req.get("keys") is not None:  # batch: only the state hashes + eligibility (no cue tables)
+        db, tables, pid = _open_db()
+        try:
+            rows = []
+            for key in [str(k) for k in req["keys"]][:300]:
+                plan = _resolve(db, tables, key)
+                e = entry(plan, sync.inspect_track(db.session, tables, plan))
+                rows.append({k: e[k] for k in ("key", "name", "stateHash", "eligible", "eligibilityReason", "dbMatchesDecision")})
+            return {"ok": True, "tracks": rows, "rekordboxOpen": bool(pid())}
+        finally:
+            _close(db)
+    key = str(req.get("key") or "")
+    db, tables, pid = _open_db()
+    try:
+        plan = _resolve(db, tables, key)
+        override = None
+        if req.get("decision") is not None:
+            try:
+                override = rd.validate_decision(req["decision"], len(plan["cues"]))
+            except ValueError as exc:
+                raise ApiError("BAD_DECISION", str(exc))
+        d = sync.inspect_track(db.session, tables, plan, decision_override=override)
+        auto = sync.decide_track(plan, d["grid"], d.get("manual_cues", 0), audible_ms=d.get("first_audible_ms")) if d.get("grid") else None
+        grid = d.get("grid") or []
+        loc = Locator(grid)
+        base = override if override is not None else (d["decision"] if rd.usable(d["decision"], d["fingerprint"]) else None) or {}
+        proposal = _with_bar_pulse(_cue_rows(auto), loc) if auto else []
+        for row in proposal:  # where the ANALYZER itself put the cue, in bars and pulses
+            ap = loc.locate(row["analyzer_ms"])
+            row["analyzer_bar"], row["analyzer_pulse"] = (ap["bar"], ap["pulse"]) if ap else (None, None)
+        e = entry(plan, d)
+        e.update({"after": _with_bar_pulse(_cue_rows(d), loc), "afterStatus": d["status"], "afterReasons": d["reasons"], "afterWarnings": d["warnings"],
+                  "proposal": proposal, "currentInRekordbox": _with_bar_pulse(sorted(d["db_cues"], key=lambda c: c["ms"]), loc),
+                  "phases": _phase_table(plan, grid, d.get("manual_cues", 0), base, loc) if grid else {},
+                  "firstAudible": _pos(loc, d.get("first_audible_ms")), "analyzerBeat1": _pos(loc, plan.get("first_beat_ms")),
+                  "bar1Ms": next((t for t, b in zip(loc.times, loc.bib) if b == 1), None),
+                  "manualCues": d.get("manual_cues", 0),
+                  "grid": [[int(b["time_ms"]), int(b["beat_in_bar"])] for b in sorted(grid, key=lambda b: b["time_ms"])],
+                  "firstAudibleMs": d.get("first_audible_ms"), "rekordboxOpen": bool(pid())})
+        return {"ok": True, **e}
+    finally:
+        _close(db)
+
+
+def cmd_decision(req: dict) -> dict:
+    action = req.get("action")
+    db, tables, pid = _open_db()
+    try:
+        if action == "approve_clean":
+            n = 0
+            for plan in all_plans():
+                d = sync.inspect_track(db.session, tables, plan)
+                dec = d["decision"]
+                if d["in_rekordbox"] and d["summary"]["auto_eligible"] and (dec is None or dec.get("status") == "pending"):
+                    rd.save_decision(d["key"], plan, d["fingerprint"], {"status": "approved"})
+                    n += 1
+            return {"ok": True, "approved": n}
+        key = str(req.get("key") or "")
+        plan = _resolve(db, tables, key)
+        d = sync.inspect_track(db.session, tables, plan, probe=False)
+        fp = d["fingerprint"]
+        if fp is None:
+            raise ApiError("NOT_IN_REKORDBOX", "Importá el track en Rekordbox y esperá a que analice antes de decidir.")
+        if action == "restore":
+            doc = rd.restore_proposal(d["key"], plan, fp)
+        elif action == "save":
+            try:
+                doc = rd.save_decision(d["key"], plan, fp, req.get("decision") or {})
+            except ValueError as exc:
+                raise ApiError("BAD_DECISION", str(exc))
+        else:
+            raise ApiError("BAD_ACTION", "Acción desconocida.")
+        return {"ok": True, "decision": _decision_view(doc), "key": d["key"]}
+    finally:
+        _close(db)
+
+
+def cmd_write(req: dict) -> dict:
+    keys = [str(k) for k in req.get("keys") or []]
+    hashes = {str(k): v for k, v in (req.get("previewHashes") or {}).items()}
+    if not keys:
+        raise ApiError("NOTHING_TO_WRITE", "No hay tracks para escribir.")
+    db, tables, pid = _open_db()
+    try:
+        _need_closed_for_write(pid)
+        plans = [_resolve(db, tables, k) for k in keys]
+        before = sync.snapshot_cue_hashes(db.session, tables)
+    finally:
+        _close(db)
+    out_dir = ROOT / "output" / "rekordbox_sync_ui_v1" / datetime.now().strftime("%Y%m%d_%H%M%S")
+    try:
+        result = sync.run_write(plans, out_dir, DB, expected_hashes=hashes)
+    except sync.BatchBlocked as exc:
+        raise ApiError("BLOCKED", "No se escribió nada: " + "; ".join(b["reasons"][0] for b in exc.blocked[:3]))
+    except sync.PersistenceUnconfirmed as exc:
+        pr = exc.payload["persisted"]
+        raise ApiError("PERSISTENCE_UNCONFIRMED",
+                       "No se pudo confirmar que quedó guardado en Rekordbox. "
+                       f"(archivo {'cambió' if pr['file_changed'] else 'NO cambió'}, WAL {pr['wal_bytes']} bytes, "
+                       f"lectura en proceso nuevo {'OK' if pr['new_process_readback_ok'] else 'FALLÓ'}). "
+                       f"Tenés una copia de seguridad en: {exc.payload['backup']}")
+    except RuntimeError as exc:
+        msg = str(exc)
+        if msg.startswith("BLOCKED_REKORDBOX_OPEN"):
+            raise ApiError("REKORDBOX_OPEN", "Cerrá Rekordbox para escribir.")
+        raise ApiError("WRITE_FAILED", f"La escritura falló y se deshizo todo: {msg[:300]}")
+    db, tables, pid = _open_db()
+    try:
+        after = sync.snapshot_cue_hashes(db.session, tables)
+    finally:
+        _close(db)
+    ids = {str(r["content_id"]) for r in result["results"]}
+    others_ok = all(before[t].get(c) == after[t].get(c) for t in ("cue", "contentcue")
+                    for c in set(before[t]) | set(after[t]) if c not in ids) and before["contents"] == after["contents"]
+    result["othersUnchanged"] = others_ok
+    return {"ok": result["passed"] and others_ok, "backup": result["backup"], "integrity": result["integrity"],
+            "persisted": {k: result["persisted"][k] for k in ("ok", "file_changed", "wal_bytes", "new_process_readback_ok", "tracks_checked")},
+            "tracksWritten": result["tracks_rewritten"], "tracksUnchanged": result["tracks_unchanged"],
+            "cuesVerified": result["cues_verified"], "readback": result["results"], "othersUnchanged": others_ok,
+            "dbSha256Before": result["db_sha256_before"], "dbSha256After": result["db_sha256_after"],
+            "message": "Escrito y verificado en Rekordbox." if result["passed"] and others_ok else "Verificación fallida."}
+
+
+def cmd_health(req: dict) -> dict:
+    """Read-only health check for the Settings screen (never deletes or repairs anything)."""
+    import health_check
+    return {"ok": True, "health": health_check.run_checks()}
+
+
+# ------------------------------------------------------------------------------------------ vocal questions
+def _find_ctx(content_id: str):
+    for ctx in vq.old_contexts() + vq.new_contexts():
+        if vq.context_key(ctx) == content_id:
+            return ctx
+    raise ApiError("UNKNOWN_TRACK", "No conozco ese track.")  # only tracks registered in the library are ever served
+
+
+def _base_plan_for(ctx: dict):
+    for p in _base_plans():
+        if (ctx["source"] == "old" and p.get("content_id") == ctx["content_id"]) or (ctx["source"] == "new" and p.get("track_id") == ctx["track_id"]):
+            return p
+    return None
+
+
+def cmd_vocal_list(req: dict) -> dict:
+    sha_before = sync.sha256(DB)
+    playlist = str(req.get("playlist") or "")
+    db, tables, pid = _open_db()
+    try:
+        contexts = vq.old_contexts() + vq.new_contexts()
+        policy = vq.load_policy()
+        tracks, questions = [], []
+        by_key = {}
+        for ctx in contexts:
+            plan = _base_plan_for(ctx)
+            grid, in_rb, cid = None, False, ctx["content_id"]
+            if plan is not None:
+                tr, err = sync._find_track(db.session, tables, plan)
+                if tr is not None:
+                    in_rb, cid = True, str(tr.ID)
+                    grid, _ = sync.load_grid(tr)
+            key = vq.context_key(ctx)
+            tracks.append({"key": key, "content_id": cid if in_rb else None, "path": ctx["path"], "in_rekordbox": in_rb})
+            for q in vq.build_questions(ctx, grid=grid, policy=policy):
+                by_key.setdefault(key, []).append(q)
+        groups, membership, available = _read_groups(db, tables, pid, tracks)
+    finally:
+        _close(db)
+    order = pl.group_sort_index(groups)
+    for key, qs in by_key.items():
+        for q in qs:
+            q["groups"] = membership.get(key, ["none"])
+            questions.append(q)
+    for g in groups:
+        inside = [q for q in questions if g["id"] in q["groups"]]
+        g["questions"] = len(inside)
+        g["pending"] = sum(1 for q in inside if q["answer"] is None or q["answerStale"])
+    questions.sort(key=lambda q: (min(order[x] for x in q["groups"]), (q["track"] or "").lower(), q["quadrature"]))
+    shown = [q for q in questions if playlist in q["groups"]] if playlist else questions
+    if playlist:
+        shown.sort(key=lambda q: ((q["track"] or "").lower(), q["quadrature"]))
+    answered = sum(1 for q in shown if q["answer"] is not None and not q["answerStale"])
+    return {"ok": True, "questions": shown, "groups": groups, "playlistsAvailable": available, "progress": {"answered": answered, "total": len(shown)},
+            "policy": policy, "doubtBand": list(vq.DOUBT_BAND), "masterDbUnchanged": sync.sha256(DB) == sha_before}
+
+
+def _ctx_from_content_id(req: dict):
+    cid = str(req.get("contentId") or "")
+    if not vq.SAFE_KEY.match(cid):
+        raise ApiError("BAD_KEY", "Identificador de track inválido.")
+    return _find_ctx(cid)
+
+
+def _answer_common(req: dict):
+    q = req.get("quadrature")
+    if not isinstance(q, int) or isinstance(q, bool):
+        raise ApiError("BAD_QUADRATURE", "Cuadratura inválida.")
+    return _ctx_from_content_id(req), q
+
+
+def _vocal_result(ctx: dict, extra: dict) -> dict:
+    _reset_plans_cache()
+    base = _base_plan_for(ctx)
+    changed = base is not None and vq.apply_to_plan(base, ctx) is not base
+    return {"ok": True, **extra, "cuesChanged": changed,
+            "message": "Guardado. Este track vuelve a «Para revisar»: cambió por tu respuesta de voz." if changed else "Guardado."}
+
+
+def cmd_vocal_answer(req: dict) -> dict:
+    ctx, q = _answer_common(req)
+    try:
+        entry_ = vq.save_answer(ctx, q, str(req.get("respuesta") or ""))
+    except ValueError as exc:
+        raise ApiError("BAD_ANSWER", str(exc))
+    vq.export_labels(vq.old_contexts() + vq.new_contexts())
+    return _vocal_result(ctx, {"answer": entry_})
+
+
+def cmd_vocal_undo(req: dict) -> dict:
+    ctx, q = _answer_common(req)
+    removed = vq.undo_answer(ctx, q)
+    vq.export_labels(vq.old_contexts() + vq.new_contexts())
+    return _vocal_result(ctx, {"undone": removed})
+
+
+def _grid_for(ctx: dict):
+    """Rekordbox PQTZ grid of ``ctx``'s track, read-only, or None if it is not (yet) matched in Rekordbox."""
+    plan = _base_plan_for(ctx)
+    if plan is None:
+        return None
+    db, tables, pid = _open_db()
+    try:
+        tr, err = sync._find_track(db.session, tables, plan)
+        return sync.load_grid(tr)[0] if tr is not None else None
+    finally:
+        _close(db)
+
+
+def _bar_pulse_or_time(grid, seconds: float) -> str:
+    if not grid:
+        return vq.mm_ss(seconds)
+    pos = vq.Locator(grid).locate(seconds * 1000)
+    return vq.bar_pulse_label(pos["bar"], pos["pulse"]) if pos else vq.mm_ss(seconds)
+
+
+def cmd_vocal_siblings(req: dict) -> dict:
+    """Other still-doubtful, still-pending quadratures of the SAME track as ``quadrature`` - candidates for
+    "aplicar esta respuesta a las otras N dudas de este track", most-similar-first (never applied by this call)."""
+    ctx, q = _answer_common(req)
+    facts = vq.quadrature_facts(ctx)
+    grid = _grid_for(ctx)
+    siblings = vq.sibling_candidates(ctx, facts, q)
+    return {"ok": True, "siblings": [{"quadrature": s["quadrature"], "startLabel": _bar_pulse_or_time(grid, s["start_seconds"]),
+                                      "endLabel": _bar_pulse_or_time(grid, s["end_seconds"]), "coverage": s["coverage"],
+                                      "correlation": s["correlation"], "similar": s["similar"]} for s in siblings]}
+
+
+def _quadrature_list(req: dict) -> list[int]:
+    quadratures = req.get("quadratures")
+    if not isinstance(quadratures, list) or not quadratures or not all(isinstance(x, int) and not isinstance(x, bool) for x in quadratures):
+        raise ApiError("BAD_QUADRATURE", "Lista de cuadraturas inválida.")
+    return quadratures
+
+
+def cmd_vocal_batch_answer(req: dict) -> dict:
+    """Applies ONE response to an explicit list of quadratures of ONE track - only ever called after the user has
+    seen that exact list and confirmed it (frontend); this function itself never discovers or adds quadratures."""
+    ctx = _ctx_from_content_id(req)
+    quadratures = _quadrature_list(req)
+    respuesta = str(req.get("respuesta") or "")
+    valid = {f["quadrature"] for f in vq.quadrature_facts(ctx)}
+    bad = [qn for qn in quadratures if qn not in valid]
+    if bad:  # validate the WHOLE list before writing anything - never a partial batch
+        raise ApiError("BAD_QUADRATURE", f"La cuadratura {bad[0]} no existe en este track.")
+    applied = []
+    for qn in quadratures:
+        try:
+            applied.append(vq.save_answer(ctx, qn, respuesta))
+        except ValueError as exc:
+            raise ApiError("BAD_ANSWER", str(exc))
+    vq.export_labels(vq.old_contexts() + vq.new_contexts())
+    return _vocal_result(ctx, {"applied": applied, "quadratures": [a["quadrature"] for a in applied]})
+
+
+def cmd_vocal_batch_undo(req: dict) -> dict:
+    """Undoes an explicit list of quadratures of ONE track (mirrors cmd_vocal_batch_answer, for 'deshacer el lote')."""
+    ctx = _ctx_from_content_id(req)
+    quadratures = _quadrature_list(req)
+    undone = [qn for qn in quadratures if vq.undo_answer(ctx, qn)]
+    vq.export_labels(vq.old_contexts() + vq.new_contexts())
+    return _vocal_result(ctx, {"undone": undone})
+
+
+def cmd_vocal_audio_info(req: dict) -> dict:
+    """Where to cut the audio of ONE quadrature (+ context) from. Only tracks registered in the library, only audio files."""
+    ctx, q = _answer_common(req)
+    fact = next((f for f in vq.quadrature_facts(ctx) if f["quadrature"] == q), None)
+    if fact is None:
+        raise ApiError("BAD_QUADRATURE", "Esa cuadratura no existe.")
+    path = Path(ctx["path"])
+    if path.suffix.lower() not in vq.AUDIO_EXTENSIONS or not path.is_file():
+        raise ApiError("NO_AUDIO", "No encuentro el archivo de audio de este track.")
+    pad = max(0.0, min(10.0, float(req.get("pad", 3.0))))
+    start = max(0.0, fact["start_seconds"] - pad)
+    return {"ok": True, "path": str(path), "startSeconds": round(start, 3), "durationSeconds": round(fact["end_seconds"] + pad - start, 3),
+            "quadStartOffset": round(fact["start_seconds"] - start, 3), "quadDuration": round(fact["end_seconds"] - fact["start_seconds"], 3)}
+
+
+def cmd_vocal_policy(req: dict) -> dict:
+    if req.get("rule"):
+        try:
+            policy = vq.save_policy(str(req["rule"]))
+        except ValueError as exc:
+            raise ApiError("BAD_POLICY", str(exc))
+        _reset_plans_cache()
+        return {"ok": True, "policy": policy}
+    return {"ok": True, "policy": vq.load_policy()}
+
+
+def _resolve_content_id(db, tables, key: str) -> tuple[dict, str]:
+    """(plan, contentId) for ``key`` - raises NOT_IN_REKORDBOX if the track isn't imported (nothing to delete there)."""
+    plan = _resolve(db, tables, key)
+    tr, err = sync._find_track(db.session, tables, plan)
+    if tr is None:
+        raise ApiError("NOT_IN_REKORDBOX", "Este track no está en Rekordbox: no hay nada que borrar ahí.")
+    return plan, str(tr.ID)
+
+
+def cmd_delete_preview(req: dict) -> dict:
+    """Read-only: everything deleting this track would remove (name, playlists, cues, saved decisions/answers).
+    Never mutates master.db, the app's data, or the audio file - see delete_track_v1.preview_delete."""
+    key = str(req.get("key") or "")
+    if not key:
+        raise ApiError("BAD_KEY", "Identificador de track inválido.")
+    db, tables, pid = _open_db()
+    try:
+        _plan, content_id = _resolve_content_id(db, tables, key)
+    finally:
+        _close(db)
+    result = dt.preview_delete(content_id)
+    if not result.get("ok"):
+        raise ApiError(str(result.get("error", "UNKNOWN_TRACK")), str(result.get("message", "No encuentro ese track.")))
+    result["key"] = key
+    return result
+
+
+def cmd_delete(req: dict) -> dict:
+    """The REAL deletion: master.db (verified, all-or-nothing) -> move the audio file to "Eliminados" -> clean up
+    PHA's own data. Requires Rekordbox closed AND an explicit ``confirm: true`` in the request body - the frontend
+    gates this behind its own two-step confirmation dialog; this command is never invoked automatically."""
+    key = str(req.get("key") or "")
+    if not key:
+        raise ApiError("BAD_KEY", "Identificador de track inválido.")
+    if req.get("confirm") is not True:
+        raise ApiError("CONFIRM_REQUIRED", "Falta la confirmación explícita: no se borró nada.")
+    db, tables, pid = _open_db()
+    try:
+        if pid():
+            raise ApiError("REKORDBOX_OPEN", "Cerrá Rekordbox para borrar (también su Agent, si sigue abierto en segundo plano).")
+        plan, content_id = _resolve_content_id(db, tables, key)
+    finally:
+        _close(db)
+    try:
+        result = dt.delete_track(content_id, confirm=True, track_id=plan.get("track_id"))
+    except dt.DeleteBlocked as exc:
+        raise ApiError(exc.code, str(exc))
+    _reset_plans_cache()
+    result["key"] = key
+    return result
+
+
+def cmd_waveform_3band(req: dict) -> dict:
+    """Real Rekordbox 3-band waveform (PWV6 preview + PWV7 detail), read straight from this track's own ANLZ .2EX
+    file via pyrekordbox - read-only, no audio decode of any kind. This is the SAME extraction
+    scripts/rekordbox_readers/export_rekordbox_waveform_for_trainer_v1.py already uses for Mix Trainer's two demo
+    tracks (imported and reused here, not reimplemented): PWV6/PWV7 are 3 raw bytes per column, order
+    [low, mid, high], read directly from pyrekordbox's own already-parsed Construct entries - see that module's
+    ``read_3band_entries`` docstring for the byte-order provenance/cross-checks.
+
+    A "Para revisar" track is already `entry.inRekordbox` (it has a DjmdContent row and a PQTZ grid from its
+    .EXT file), but PWV6/PWV7 live in a SEPARATE .2EX file that Rekordbox only writes when it has run its
+    color-waveform analysis specifically - an older track, or one analyzed under different Rekordbox settings,
+    can have a normal .EXT (so it works everywhere else in this app) but no .2EX yet. That case is reported as
+    ``available: false`` here, never as an error and never by inventing a substitute band - the frontend must
+    show plainly that there is nothing real to draw yet, exactly per this feature's guardrail against fabricated
+    waveform data (an earlier attempt at approximating bands from ffmpeg band-pass filters over the plain audio
+    was reverted for this same reason: it was never real Rekordbox data).
+    """
+    key = str(req.get("key") or "")
+    if not key:
+        raise ApiError("BAD_KEY", "Identificador de track inválido.")
+    db, tables, pid = _open_db()
+    try:
+        _plan, content_id = _resolve_content_id(db, tables, key)
+        track = db.session.query(tables.DjmdContent).filter_by(ID=content_id).one()
+        analysis_data_path = str(track.AnalysisDataPath or "")
+        duration_seconds = float(track.Length or 0)
+    finally:
+        _close(db)
+    if not analysis_data_path:
+        return {"ok": True, "available": False}
+    ex2_path = waveform_export.anlz_2ex_path(analysis_data_path)
+    if not ex2_path.is_file():
+        return {"ok": True, "available": False}
+    from pyrekordbox.anlz import AnlzFile
+    ex2_file = AnlzFile.parse_file(str(ex2_path))
+    pwv7 = ex2_file.get_tag("PWV7")  # 3-band detail, ~150 Hz
+    pwv6 = ex2_file.get_tag("PWV6")  # 3-band preview, 1200 fixed buckets
+    if pwv7 is None or pwv6 is None:
+        return {"ok": True, "available": False}
+    detail_low, detail_mid, detail_high = waveform_export.read_3band_entries(bytes(pwv7.content["entries"]))
+    preview_low, preview_mid, preview_high = waveform_export.read_3band_entries(bytes(pwv6.content["entries"]))
+    resolution_hz = (len(detail_low) / duration_seconds) if duration_seconds else 0.0
+    return {
+        "ok": True, "available": True, "resolutionHz": resolution_hz, "durationSeconds": duration_seconds,
+        "detail": {"low": detail_low, "mid": detail_mid, "high": detail_high},
+        "preview": {"low": preview_low, "mid": preview_mid, "high": preview_high},
+    }
+
+
+COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "vocal-undo": cmd_vocal_undo, "vocal-audio-info": cmd_vocal_audio_info,
+            "vocal-siblings": cmd_vocal_siblings, "vocal-batch-answer": cmd_vocal_batch_answer, "vocal-batch-undo": cmd_vocal_batch_undo,
+            "vocal-policy": cmd_vocal_policy, "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
+            "decision": cmd_decision, "write": cmd_write, "delete-preview": cmd_delete_preview, "delete": cmd_delete,
+            "waveform-3band": cmd_waveform_3band}
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        cmd = COMMANDS[argv[0]]
+    except (IndexError, KeyError):
+        print(json.dumps({"ok": False, "error": "BAD_COMMAND", "message": "Comando desconocido."}))
+        return 2
+    try:
+        raw = sys.stdin.buffer.read().decode("utf-8").strip() if not sys.stdin.isatty() else ""
+        result = cmd(json.loads(raw) if raw else {})
+    except ApiError as exc:
+        result = {"ok": False, "error": exc.code, "message": exc.message}
+    except Exception as exc:  # never leak a traceback to the UI
+        result = {"ok": False, "error": "INTERNAL", "message": f"Error interno: {str(exc)[:300]}"}
+    print(json.dumps(result, ensure_ascii=False, default=str))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
