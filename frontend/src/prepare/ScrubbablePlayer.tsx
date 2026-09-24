@@ -38,12 +38,45 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   const [browserDuration, setBrowserDuration] = useState(0)
   const duration = isValidDuration(knownDuration ?? NaN) ? (knownDuration as number) : browserDuration
 
+  const playPromiseRef = useRef<Promise<void> | null>(null)
+  const wantsPlayRef = useRef(false)
+
   // A new fragment (different question) always starts paused, at the beginning.
   useEffect(() => {
     setPlaying(false)
     setCurrent(0)
     setBrowserDuration(0)
+    playPromiseRef.current = null
+    wantsPlayRef.current = false
   }, [src])
+
+  // "Escuchar completo" (the full track) takes several seconds to transcode server-side before ANY data arrives -
+  // calling play() during that window (readyState 0, nothing buffered yet) reliably made Chrome give up on the
+  // source entirely ("Failed to load because no supported source was found"), permanently, even though the HTML
+  // spec says play() on an unready element should just queue and start once data shows up. Confirmed directly: the
+  // exact same tap, issued only after readyState had already reached "canplay" (metadata + enough data buffered),
+  // always worked; issued any earlier, it always eventually failed - repeated taps only added noise on top; a
+  // single early tap was already enough to break it. The short clip player (loads in well under a second) never
+  // hits this, since it's always past "canplay" before a real user could tap. Deferring the actual play() call to
+  // the browser's own `canplay` event when it isn't ready yet is what avoided the failure in testing.
+  const safePlay = (a: HTMLAudioElement) => {
+    wantsPlayRef.current = false
+    const p = a.play()
+    playPromiseRef.current = p
+    p.catch(() => {}).finally(() => {
+      if (playPromiseRef.current === p) playPromiseRef.current = null
+    })
+  }
+  const safePause = (a: HTMLAudioElement) => {
+    wantsPlayRef.current = false
+    if (playPromiseRef.current) void playPromiseRef.current.finally(() => a.pause())
+    else a.pause()
+  }
+  /** play(), but deferred to `canplay` (see the <audio onCanPlay> below) if the element isn't there yet. */
+  const requestPlay = (a: HTMLAudioElement) => {
+    if (a.readyState >= 3) safePlay(a)
+    else wantsPlayRef.current = true
+  }
 
   useImperativeHandle(handleRef, () => ({
     seekTo: (seconds: number) => {
@@ -52,7 +85,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       const target = Math.max(0, seconds)
       a.currentTime = target
       setCurrent(target) // instant feedback; the next `timeupdate` will confirm it
-      void a.play()
+      requestPlay(a)
     },
     seekToSilent: (seconds: number) => {
       const a = ref.current
@@ -62,7 +95,8 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       setCurrent(target)
     },
     pause: () => {
-      ref.current?.pause()
+      const a = ref.current
+      if (a) safePause(a)
     },
     getCurrentTime: () => ref.current?.currentTime ?? 0,
   }), [])
@@ -70,8 +104,13 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   const toggle = () => {
     const a = ref.current
     if (!a) return
-    if (a.paused) void a.play()
-    else a.pause()
+    if (playPromiseRef.current) return // a play() is already settling - ignore extra taps rather than racing a pause() against it
+    if (wantsPlayRef.current) {
+      wantsPlayRef.current = false // still waiting on canplay - a second tap cancels the pending intent
+      return
+    }
+    if (a.paused) requestPlay(a)
+    else safePause(a)
   }
 
   return (
@@ -115,6 +154,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
           onPlayingChange?.(false)
         }}
         onLoadedMetadata={(e) => setBrowserDuration(e.currentTarget.duration)}
+        onCanPlay={(e) => { if (wantsPlayRef.current) safePlay(e.currentTarget) }}
         onTimeUpdate={(e) => {
           const t = e.currentTarget.currentTime
           setCurrent(t)
