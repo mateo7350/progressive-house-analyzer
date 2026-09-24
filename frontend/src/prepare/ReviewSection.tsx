@@ -488,18 +488,10 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
   const [tab, setTab] = useState<'cues' | 'vocals'>('cues')
   const vocalPendingCount = useMemo(() => (entry.contentId ? pendingCountByContentId(vocal.questions).get(entry.contentId) ?? 0 : 0), [vocal.questions, entry.contentId])
   const cueHasDoubts = hasCueDoubts(entry)
-  // Opening a track always landed on "Corregir cues" even for a track whose ONLY doubt is vocal (nothing to
-  // correct there at all) - confusing first impression, since the tab with actual content wasn't the one shown.
-  // `autoTab` picks whichever tab currently has something to do (vocals wins only when cues doesn't); it stops
-  // once the user clicks a tab themselves, so answering questions down to 0 pending mid-session doesn't yank them
-  // back to cues while they're still looking at Vocales. vocalPendingCount starts at 0 before VocalState's own
-  // fetch resolves (~a few seconds), so this re-evaluates once it loads instead of only at mount.
-  const [autoTab, setAutoTab] = useState(true)
-  const effectiveTab = autoTab ? (!cueHasDoubts && vocalPendingCount > 0 ? 'vocals' : 'cues') : tab
-  const selectTab = (t: 'cues' | 'vocals') => {
-    setAutoTab(false)
-    setTab(t)
-  }
+  // The track is genuinely done - nothing left in either tab - only once it's actually been approved/written, not
+  // merely "no flags right now": a track with 0 vocal doubts and 0 cue flags but still decision.status==='pending'
+  // still has one real action left (approve it), so "Corregir cues" stays the right place to be, not a dead end.
+  const taskComplete = !cueHasDoubts && vocalPendingCount === 0 && !entry.stale && entry.decision.status !== 'pending'
   const [draft, setDraft] = useState<DecisionData>(() => draftFromEntry(entry))
   const [selected, setSelected] = useState<number | null>(null)
   // Redesign: collapsed by default (motivo + línea de tiempo + "¿Está bien así?"); "No, ajustar" expands the
@@ -546,8 +538,7 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
   }, [cuePlaying])
 
   useEffect(() => {
-    setTab('cues')
-    setAutoTab(true)
+    setTab('cues') // instant default while the vocal fetch (below) is still deciding
     setDraft(draftFromEntry(entry))
     setAdjusting(false)
     setCueTableOpen(false)
@@ -557,6 +548,17 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
     setAudioMode('clip')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.key, entry.decision.decided_at, entry.stale])
+
+  // Picks whichever tab actually has something to do, but ONLY ONCE per track (when VocalState's fetch has
+  // settled) - not a live recomputation. Answering the track's last vocal question used to yank the view straight
+  // to "Corregir cues" the instant vocalPendingCount hit 0, mid-answer, before the user asked for it; this only
+  // runs again when entry.key changes (a different track) or vocal.loading flips false->true->false (a fresh
+  // fetch), never merely because the count changed underneath an already-open tab.
+  useEffect(() => {
+    if (vocal.loading) return
+    setTab(!cueHasDoubts && vocalPendingCount > 0 ? 'vocals' : 'cues')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry.key, vocal.loading])
 
   useEffect(() => {
     if (!entry.inRekordbox) return
@@ -627,22 +629,31 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
         <button
-          title={cueHasDoubts ? undefined : 'Sin dudas de cues para este track'}
-          style={tabBtnStyle(effectiveTab === 'cues', cueHasDoubts)}
-          onClick={() => selectTab('cues')}
+          disabled={taskComplete}
+          title={taskComplete ? 'Este track no tiene correcciones pendientes' : cueHasDoubts ? undefined : 'Sin dudas de cues para este track'}
+          style={taskComplete ? smallBtnDisabled : tabBtnStyle(tab === 'cues', cueHasDoubts)}
+          onClick={() => setTab('cues')}
         >
           Corregir cues
         </button>
         <button
-          title={vocalPendingCount > 0 ? undefined : 'Sin dudas de voz para este track'}
-          style={tabBtnStyle(effectiveTab === 'vocals', vocalPendingCount > 0)}
-          onClick={() => selectTab('vocals')}
+          disabled={taskComplete}
+          title={taskComplete ? 'Este track no tiene correcciones pendientes' : vocalPendingCount > 0 ? undefined : 'Sin dudas de voz para este track'}
+          style={taskComplete ? smallBtnDisabled : tabBtnStyle(tab === 'vocals', vocalPendingCount > 0)}
+          onClick={() => setTab('vocals')}
         >
           Vocales{vocalPendingCount > 0 ? ` (${vocalPendingCount})` : ''}
         </button>
       </div>
 
-      {effectiveTab === 'vocals' ? (
+      {taskComplete && (
+        <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderRadius: 8, background: colors.goodWash, color: colors.good, fontSize: 12.5, marginBottom: 12, fontWeight: 600 }}>
+          <Check size={14} style={{ flex: 'none', marginTop: 1 }} />
+          Este track no tiene correcciones pendientes: ya está aprobado, sin dudas de cues ni de voz.
+        </div>
+      )}
+
+      {taskComplete ? null : tab === 'vocals' ? (
         <VocalTab vocal={vocal} review={state} entry={entry} />
       ) : (
         <>
