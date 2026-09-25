@@ -44,10 +44,35 @@ class ApiError(Exception):
 _PLANS_CACHE: list[dict] | None = None
 
 
+def _dedupe_by_path(plans: list[dict]) -> list[dict]:
+    """When the same audio path shows up in more than one plan source - e.g. an old-library track that came back
+    with 0 cues (NO_CUES), re-analyzed via the modern per-track pipeline (analyze_new_library_track_v1.py --force)
+    - the newest analysis wins: 'new' beats 'dev' beats 'old'. Concatenating the three sources never deduped by
+    path before; without this, a re-analyzed track would show up TWICE in "Para revisar" (the stale old plan with
+    0 cues, and the fresh new one). Plans with no path (nothing to compare) are always kept as-is, never
+    collapsed into each other. Preserves the original relative order of _base_plans()'s concatenation."""
+    priority = {"new": 0, "dev": 1, "old": 2}
+    best_by_path: dict[str, dict] = {}
+    order: list[dict] = []
+    for p in plans:
+        key = pl.normalize_path(p.get("path"))
+        if not key:
+            order.append(p)
+            continue
+        current = best_by_path.get(key)
+        if current is None:
+            best_by_path[key] = p
+            order.append(p)
+        elif priority.get(p.get("source"), 9) < priority.get(current.get("source"), 9):
+            order[order.index(current)] = p
+            best_by_path[key] = p
+    return order
+
+
 def _base_plans() -> list[dict]:
     plans = sync.plans_from_old_library_all() + sync.plans_from_dev_projection()
     plans += sync.plans_from_new_library() if sync.NEW_LIBRARY.is_dir() else []
-    return plans
+    return _dedupe_by_path(plans)
 
 
 def _vocal_contexts() -> tuple[dict, dict]:
@@ -137,7 +162,8 @@ def _open_db():
 def _cue_rows(d: dict) -> list[dict]:
     return [{"index": c.get("source_index"), "cue": c["comment"], "state_bits": c["state_bits"], "color_label": c["color_label"],
              "color": c["color"], "analyzer_ms": round(c["analyzer_ms"], 1), "ms": c["pqtz_ms"], "simple_ms": c["simple_ms"],
-             "beat_in_bar": c["beat_in_bar"], "shift_beats": c["shift_beats"], "offset_ms": None if c["offset_ms"] is None else round(c["offset_ms"], 1)}
+             "beat_in_bar": c["beat_in_bar"], "shift_beats": c["shift_beats"], "offset_ms": None if c["offset_ms"] is None else round(c["offset_ms"], 1),
+             "quadrature": c.get("quadrature")}
             for c in d["cues"]]
 
 

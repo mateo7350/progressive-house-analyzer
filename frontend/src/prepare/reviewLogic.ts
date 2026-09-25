@@ -88,6 +88,10 @@ export interface PreviewCue {
   /** Bar N (counted from the first beat_in_bar==1 of the Rekordbox grid) and pulse M (= beat_in_bar) the cue sits on. */
   bar: number | null
   pulse: number | null
+  /** The projected state run's own start_quadrature (src/memory_cue_projection.py) - same numbering "Vocales"
+   * already shows as "Cuadratura N". Not every source populates it (old plans built before this field existed),
+   * so it's nullable even though it's a stable value once present, not a runtime measurement. */
+  quadrature?: number | null
   /** Where the ANALYZER itself put the cue (proposal rows only). */
   analyzer_bar?: number | null
   analyzer_pulse?: number | null

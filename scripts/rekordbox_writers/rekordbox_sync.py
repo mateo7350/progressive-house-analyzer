@@ -69,7 +69,8 @@ def canonical_label(bits) -> str | None:
 
 def _cue(c: dict, source_label) -> dict:
     return {"start_seconds": c["start_seconds"], "state_bits": c.get("state_bits"),
-            "color_label": canonical_label(c.get("state_bits")), "source_color_label": source_label}
+            "color_label": canonical_label(c.get("state_bits")), "source_color_label": source_label,
+            "quadrature": c.get("quadrature")}
 
 
 def _first_beat_ms(record: dict):
@@ -214,7 +215,7 @@ def decide_track(plan: dict, grid: list[dict] | None, n_manual_cues: int = 0, de
             "pqtz_ms": (s.get("pqtz_ms") if moved else s.get("simple_ms")), "simple_ms": s.get("simple_ms"),
             "shift_beats": s.get("shift_beats"), "offset_ms": s.get("offset_ms"),
             "beat_in_bar": (1 if moved else s.get("beat_in_bar_simple")), "moved_to_downbeat": moved,
-            "source_index": i})
+            "source_index": i, "quadrature": cue.get("quadrature")})
     if out["reasons"]:
         out["status"] = "BLOCKED"
     elif out["phase_inconsistent"]:
@@ -238,7 +239,7 @@ def _decide_with_phrase(plan: dict, phrase: dict, out: dict) -> dict:
             "source_color_label": cue.get("source_color_label"), "source_color_mismatch": source_color_mismatch(cue),
             "analyzer_ms": float(cue["start_seconds"]) * 1000.0, "pqtz_ms": c["pqtz_ms"], "simple_ms": c["simple_ms"],
             "shift_beats": c["shift_beats"], "offset_ms": c["offset_ms"], "beat_in_bar": 1, "moved_to_downbeat": True,
-            "source_index": c["index"], "phrase_aligned": True})
+            "source_index": c["index"], "phrase_aligned": True, "quadrature": cue.get("quadrature")})
     if out["reasons"]:
         out["status"] = "BLOCKED"
     return out
@@ -310,7 +311,7 @@ def _decide_with_decision(plan: dict, grid: list[dict] | None, decision: dict, n
             "source_color_label": cue.get("source_color_label"), "source_color_mismatch": source_color_mismatch(cue),
             "analyzer_ms": float(cue["start_seconds"]) * 1000.0, "pqtz_ms": pqtz_ms, "simple_ms": simple_ms,
             "shift_beats": shift_beats, "offset_ms": offset_ms, "beat_in_bar": beat_in_bar,
-            "moved_to_downbeat": not is_pinned, "pinned": is_pinned, "source_index": i})
+            "moved_to_downbeat": not is_pinned, "pinned": is_pinned, "source_index": i, "quadrature": cue.get("quadrature")})
     out["decision_applied"] = True
     if out["reasons"]:
         out["status"] = "BLOCKED"

@@ -744,10 +744,17 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
               </div>
               {trimSuggestions.map((s) => {
                 const c = preview.after.find((x) => x.index === s.index)
+                const quadratureLabel = c?.quadrature ? `Cuadratura ${c.quadrature} · ` : ''
                 return (
                   <div key={s.index} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 11.5 }}>
                     <span style={{ width: 9, height: 9, borderRadius: '50%', flex: 'none', background: swatch(c?.color_label ?? null) }} />
-                    <span style={{ color: colors.textDim }}>{s.reasonEs}</span>
+                    <span>
+                      <b style={{ color: colors.text }}>
+                        {quadratureLabel}
+                        {barPulseLabel(c?.bar, c?.pulse)}
+                      </b>
+                      <span style={{ color: colors.textDim }}> — {s.reasonEs}</span>
+                    </span>
                     <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => setDraft(toggleDeleteCue(draft, s.index))}>
                       Quitar este cue
                     </button>
