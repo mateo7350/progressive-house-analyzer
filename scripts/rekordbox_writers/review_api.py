@@ -171,7 +171,11 @@ def _with_bar_pulse(rows: list[dict], loc: Locator, ms_key: str = "ms") -> list[
     out = []
     for r in rows:
         pos = loc.locate(r.get(ms_key))
-        out.append({**r, "bar": pos["bar"] if pos else None, "pulse": pos["pulse"] if pos else None})
+        # beat_index is Locator's own absolute, 0-indexed position on the WHOLE grid (never resets per bar, unlike
+        # "pulse" == beat_in_bar which cycles 1..4) - exposed as 1-indexed "absolutePulse" so a cue can be
+        # identified by a pulse count from the very first pulse of the track, not just its cyclic position.
+        out.append({**r, "bar": pos["bar"] if pos else None, "pulse": pos["pulse"] if pos else None,
+                     "absolutePulse": pos["beat_index"] + 1 if pos else None})
     return out
 
 

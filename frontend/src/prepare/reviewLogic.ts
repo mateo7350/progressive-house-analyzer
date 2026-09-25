@@ -85,9 +85,13 @@ export interface PreviewCue {
   beat_in_bar: number | null
   shift_beats: number | null
   offset_ms: number | null
-  /** Bar N (counted from the first beat_in_bar==1 of the Rekordbox grid) and pulse M (= beat_in_bar) the cue sits on. */
+  /** Bar N (counted from the first beat_in_bar==1 of the Rekordbox grid) and pulse M (= beat_in_bar, cycles 1..4)
+   * the cue sits on. */
   bar: number | null
   pulse: number | null
+  /** The cue's pulse counted from the very first pulse of the track (1-indexed), never resetting per bar - unlike
+   * `pulse` above. Only meaningful together with `bar`; not used by the existing bar/pulse comparison table. */
+  absolutePulse?: number | null
   /** The projected state run's own start_quadrature (src/memory_cue_projection.py) - same numbering "Vocales"
    * already shows as "Cuadratura N". Not every source populates it (old plans built before this field existed),
    * so it's nullable even though it's a stable value once present, not a runtime measurement. */

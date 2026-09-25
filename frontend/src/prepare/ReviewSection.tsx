@@ -744,15 +744,22 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
               </div>
               {trimSuggestions.map((s) => {
                 const c = preview.after.find((x) => x.index === s.index)
-                const quadratureLabel = c?.quadrature ? `Cuadratura ${c.quadrature} · ` : ''
+                // "Compás N" is already counted from bar 1 of the track; pairing it with the cyclic 1..4 pulse
+                // (barPulseLabel's usual meaning elsewhere) would print "pulso 1" for nearly every cue here, since
+                // Memory Cues are always snapped to a downbeat - not useful for telling suggestions apart. Uses
+                // absolutePulse instead: the pulse counted from the very first pulse of the track, never resetting.
+                const cueLabel = [
+                  c?.quadrature != null ? `Cuadratura ${c.quadrature}` : null,
+                  c?.bar != null ? `Compás ${c.bar}` : null,
+                  c?.absolutePulse != null ? `pulso ${c.absolutePulse}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
                 return (
                   <div key={s.index} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 11.5 }}>
                     <span style={{ width: 9, height: 9, borderRadius: '50%', flex: 'none', background: swatch(c?.color_label ?? null) }} />
                     <span>
-                      <b style={{ color: colors.text }}>
-                        {quadratureLabel}
-                        {barPulseLabel(c?.bar, c?.pulse)}
-                      </b>
+                      <b style={{ color: colors.text }}>{cueLabel || '—'}</b>
                       <span style={{ color: colors.textDim }}> — {s.reasonEs}</span>
                     </span>
                     <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => setDraft(toggleDeleteCue(draft, s.index))}>
