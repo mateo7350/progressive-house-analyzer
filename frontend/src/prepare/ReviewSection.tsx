@@ -3,9 +3,11 @@
 // to Rekordbox. All decisions and writes go through /api/rekordbox-review/*;
 // this file only renders state and forwards the user's intent. Approvals are
 // persisted server-side (data/review_decisions), never only in React state.
-import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { AlertTriangle, Check, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
-import { colors, REKORDBOX_COLOR_HEX, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
+import { colors, REKORDBOX_COLOR_HEX, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
+import { useAvailableListHeight } from '../app/useAvailableListHeight'
+import { SkeletonRows } from '../app/LoadingSkeleton'
 import { reviewApi, type ThreeBandWaveformResponse, type WriteResponse } from './reviewApi'
 import { ALL_GROUP, filterByGroup, groupLabel, loadPersistedPlaylistFilter, resolveInitialGroup, savePersistedPlaylistFilter } from './playlistLogic'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
@@ -17,11 +19,12 @@ import BatchDeleteDialog from './BatchDeleteDialog'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
 import VocalTab, { type VocalState } from './VocalSection'
 import { pendingCountByContentId } from './vocalLogic'
+import { runPhaAnalysis } from './phaAnalysis'
 import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
-  setPhase, shiftAll, shiftText, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
+  setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
 } from './reviewLogic'
 
@@ -189,7 +192,7 @@ function swatch(label: string | null) {
   return REKORDBOX_COLOR_HEX[key] ?? colors.inputBorder
 }
 
-const smallBtn = { ...buttonSecondary, padding: '3px 8px', fontSize: 11 } as const
+const smallBtn = buttonSmall
 // buttonDisabled (theme.ts) carries buttonBase's own padding/fontSize (bigger than smallBtn's), so a button that
 // switches between smallBtn and buttonDisabled visibly changes width and pushes its neighbors - e.g. the CUE button
 // above going smallBtn -> buttonDisabled the moment playback starts. Same disabled look, smallBtn's own sizing kept.
@@ -492,6 +495,26 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
   // merely "no flags right now": a track with 0 vocal doubts and 0 cue flags but still decision.status==='pending'
   // still has one real action left (approve it), so "Corregir cues" stays the right place to be, not a dead end.
   const taskComplete = !cueHasDoubts && vocalPendingCount === 0 && !entry.stale && entry.decision.status !== 'pending'
+  // "Reanalizar" (NO_CUES): the real per-track pipeline, --force so it doesn't just replay the same cached (empty)
+  // result. Re-fetches the whole review list on success so the new plan (source:'new', with real cues, per the
+  // backend dedupe in review_api.py's _base_plans) replaces the stale old one instead of appearing alongside it.
+  const [reanalyzing, setReanalyzing] = useState(false)
+  const [reanalyzeStage, setReanalyzeStage] = useState<string | null>(null)
+  const [reanalyzeError, setReanalyzeError] = useState<string | null>(null)
+  const handleReanalyze = async () => {
+    setReanalyzing(true)
+    setReanalyzeStage('starting')
+    setReanalyzeError(null)
+    try {
+      await runPhaAnalysis({ audioPath: entry.path, force: true, label: entry.name }, setReanalyzeStage)
+      await state.refresh()
+    } catch (err) {
+      setReanalyzeError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setReanalyzing(false)
+      setReanalyzeStage(null)
+    }
+  }
   const [draft, setDraft] = useState<DecisionData>(() => draftFromEntry(entry))
   const [selected, setSelected] = useState<number | null>(null)
   // Redesign: collapsed by default (motivo + línea de tiempo + "¿Está bien así?"); "No, ajustar" expands the
@@ -596,6 +619,9 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
   }
 
   const rows = preview ? cueComparison(preview) : []
+  // OVER_LIMIT trim suggestion (never auto-applied) - recomputed from preview.after every render, so it shrinks
+  // on its own as the user accepts a suggestion or removes a cue by hand, with no extra sync logic.
+  const trimSuggestions = preview ? suggestedCueTrim(preview.after) : []
   const phase = draft.phase_offset_beats
   const approveLabel = hasCorrections(draft) ? 'Guardar corrección y aprobar' : 'Aprobar'
   const summary = changeSummary(preview)
@@ -653,7 +679,9 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
         </div>
       )}
 
-      {taskComplete ? null : tab === 'vocals' ? (
+      {taskComplete ? null : (
+      <div key={tab} className="pha-enter">
+      {tab === 'vocals' ? (
         <VocalTab vocal={vocal} review={state} entry={entry} />
       ) : (
         <>
@@ -668,6 +696,16 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
         {entry.flags.length === 0 && <li>Sin dudas: el análisis y Rekordbox coinciden.</li>}
         {chipsFor(entry).map((c) => <li key={c.code}><b style={{ color: chipColors[c.severity].fg }}>{chipLabel(c, vocalPendingCount)}:</b> {c.title}</li>)}
       </ul>
+
+      {entry.flags.some((f) => f.code === 'NO_CUES') && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+          <button disabled={reanalyzing} style={reanalyzing ? buttonDisabled : { ...buttonPrimary, padding: '4px 12px', fontSize: 11.5 }} onClick={() => void handleReanalyze()}>
+            {reanalyzing ? `Reanalizando… (${reanalyzeStage ?? 'starting'})` : 'Reanalizar este track'}
+          </button>
+          <span style={{ fontSize: 10.5, color: colors.textFaint }}>El análisis no encontró ninguna transición en todo el track - correr el análisis moderno de nuevo puede dar un resultado distinto.</span>
+          {reanalyzeError && <div style={{ fontSize: 10.5, color: colors.danger, width: '100%' }}>{reanalyzeError}</div>}
+        </div>
+      )}
 
       {!entry.inRekordbox || !entry.hasGrid ? (
         <div style={{ fontSize: 12, color: colors.textDim }}>{entry.flags.find((f) => f.severity === 'blocker')?.reason_es}</div>
@@ -698,6 +736,32 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
 
           {preview && preview.afterStatus !== 'OK' && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 8 }}>Con estos cambios no se puede escribir: {preview.afterReasons.join('; ')}</div>}
           {preview && preview.manualCues > 0 && <div style={{ ...grey, marginBottom: 8 }}>Este track tiene {preview.manualCues} memory cues manuales: se conservan, igual que los hot cues.</div>}
+
+          {preview && trimSuggestions.length > 0 && (
+            <div style={{ marginBottom: 10, padding: '10px 12px', background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8 }}>
+              <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6, color: colors.warn }}>
+                Se proponen {preview.after.length} cues y Rekordbox admite 10 — sugerencia para bajar a 10:
+              </div>
+              {trimSuggestions.map((s) => {
+                const c = preview.after.find((x) => x.index === s.index)
+                return (
+                  <div key={s.index} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 11.5 }}>
+                    <span style={{ width: 9, height: 9, borderRadius: '50%', flex: 'none', background: swatch(c?.color_label ?? null) }} />
+                    <span style={{ color: colors.textDim }}>{s.reasonEs}</span>
+                    <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => setDraft(toggleDeleteCue(draft, s.index))}>
+                      Quitar este cue
+                    </button>
+                  </div>
+                )
+              })}
+              <button
+                style={{ ...smallBtn, marginTop: 6 }}
+                onClick={() => setDraft(trimSuggestions.reduce((d, s) => toggleDeleteCue(d, s.index), draft))}
+              >
+                Aceptar todas las sugerencias ({trimSuggestions.length})
+              </button>
+            </div>
+          )}
 
           {!adjusting && (
             <div style={{ marginBottom: 4 }}>
@@ -804,34 +868,10 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
       <WriteBox entry={entry} state={state} dirty={dirty} />
         </>
       )}
+      </div>
+      )}
     </div>
   )
-}
-
-/** Height (px) the list can use before it would run off the bottom of the window - real available screen space,
- * not a number guessed from one screenshot. Recomputed on window resize and whenever the page's own layout above
- * the list changes size (the filter-chip row wraps to a different number of lines depending on window width,
- * shifting the list's own top) via a ResizeObserver on the whole "Para revisar" section. A fixed maxHeight (not
- * stretched to match the detail pane) so the list keeps its own scrollbar and doesn't resize just because a
- * different track's detail happens to be taller or shorter. */
-function useAvailableListHeight(sectionRef: RefObject<HTMLElement | null>, listRef: RefObject<HTMLElement | null>) {
-  const [height, setHeight] = useState(520)
-  useEffect(() => {
-    const recompute = () => {
-      const top = listRef.current?.getBoundingClientRect().top
-      if (top === undefined) return
-      setHeight(Math.max(240, Math.round(window.innerHeight - top - 16))) // 16px of breathing room at the bottom
-    }
-    recompute()
-    window.addEventListener('resize', recompute)
-    const ro = sectionRef.current ? new ResizeObserver(recompute) : null
-    if (sectionRef.current && ro) ro.observe(sectionRef.current)
-    return () => {
-      window.removeEventListener('resize', recompute)
-      ro?.disconnect()
-    }
-  }, [sectionRef, listRef])
-  return height
 }
 
 // ------------------------------------------------------------------ the section
@@ -933,7 +973,12 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
           because a different track's detail happens to be taller or shorter). */}
       <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
         <div ref={listRef} style={{ width: 380, flex: 'none', maxHeight: listMaxHeight, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
-          {visible.length === 0 && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>{state.loading ? 'Cargando…' : 'No hay tracks en este filtro.'}</div>}
+          {visible.length === 0 && state.loading && (
+            <div style={{ padding: 12 }}>
+              <SkeletonRows rows={7} height={44} gap={6} />
+            </div>
+          )}
+          {visible.length === 0 && !state.loading && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>No hay tracks en este filtro.</div>}
           {visible.map((e) => {
             const marked = selectMode && selectedKeys.has(e.key)
             const openHere = !selectMode && e.key === state.selectedKey

@@ -200,6 +200,17 @@ export function phraseLabel(entry: Pick<ReviewEntry, 'phrase'>): string | null {
   return null
 }
 
+/** Splits a ReviewEntry.name (e.g. "Guy Didden — Orange Clouds") into {artist, title} on the em-dash separator
+ * already used throughout this file's own row labels - falls back to an empty artist with the whole name in
+ * `title` when there's no separator (an irregular file name, not worth guessing further). Shared by Pipeline
+ * (PrepareView.tsx, for the Section Ground Truth editor's header) and Library (LibraryView.tsx, for its Track
+ * column) - the only two places that need to show a real ReviewEntry as "artist / title" instead of one string. */
+export function splitArtistTitle(name: string): { artist: string; title: string } {
+  const idx = name.indexOf(' — ')
+  if (idx === -1) return { artist: '', title: name }
+  return { artist: name.slice(0, idx), title: name.slice(idx + 3) }
+}
+
 export function decisionLabel(entry: ReviewEntry): string {
   if (entry.stale) return 'Decisión vieja'
   return { pending: 'Sin aprobar', approved: 'Aprobado', corrected: 'Corregido' }[entry.decision.status]
@@ -724,6 +735,74 @@ export function firstCueMs(preview: Pick<ReviewPreview, 'after'>): number | null
   if (!first) return null
   const ms = first.ms ?? first.simple_ms ?? first.analyzer_ms
   return ms === null || ms === undefined ? null : ms
+}
+
+// ---------------------------------------------------------------- OVER_LIMIT trim suggestion
+/** 1 = the cue enters a section WITH voice (pink/purple/orange/red) - cut only as a last resort.
+ * 2 = no voice but has harmony (yellow/blue) - cut second.
+ * 3 = no voice and no harmony (green/aquamarine) - cut first.
+ * Matches src/rekordbox_memorycue_colors.py's real bits->color table exactly: state_bits is "HVR"
+ * (Harmonic, Vocal, Rhythm), and the color is decided by the state the cue ENTERS, not the one it leaves. */
+export type CueTrimTier = 1 | 2 | 3
+
+export const CUE_TRIM_REASON: Record<CueTrimTier, string> = {
+  3: 'Se sugiere sacar este cue: da entrada a una sección sin voz ni armonía.',
+  2: 'Se sugiere sacar este cue: da entrada a una sección con armonía pero sin voz.',
+  1: 'Se sugiere sacar este cue como último recurso: da entrada a una sección con voz.',
+}
+
+export interface CueTrimSuggestion {
+  index: number
+  tier: CueTrimTier
+  reasonEs: string
+}
+
+function cueTier(stateBits: string): CueTrimTier {
+  const vocal = stateBits[1] === '1'
+  const harmonic = stateBits[0] === '1'
+  if (vocal) return 1
+  if (harmonic) return 2
+  return 3
+}
+
+function cueEffectiveMs(c: PreviewCue): number | null {
+  const ms = c.ms ?? c.simple_ms ?? c.analyzer_ms
+  return ms === null || ms === undefined ? null : ms
+}
+
+/** Which of the currently-active cues (preview.after - already excludes whatever the user removed by hand) to
+ * suggest removing to get down to `limit` (10, Rekordbox's real hot-cue max). Cut order: tier 3 first, then 2,
+ * then 1 only if still needed; within a tier, the SHORTEST section is suggested first (the longest is kept
+ * longest). A cue with no known next cue (the last one in time order) has no way to know its own section length
+ * without a track-duration field this data doesn't carry - treated as `Infinity` (never cut first within its
+ * tier) rather than guessed. Pure and read-only: the caller decides whether to actually apply each suggestion via
+ * toggleDeleteCue - this never mutates a draft or writes anything. */
+export function suggestedCueTrim(cues: PreviewCue[], limit = 10): CueTrimSuggestion[] {
+  if (cues.length <= limit) return []
+  const byTime = [...cues]
+    .map((c) => ({ cue: c, ms: cueEffectiveMs(c) }))
+    .filter((x): x is { cue: PreviewCue; ms: number } => x.ms !== null)
+    .sort((a, b) => a.ms - b.ms)
+
+  const withLength = byTime.map((x, i) => ({
+    index: x.cue.index,
+    tier: cueTier(x.cue.state_bits),
+    lengthMs: i + 1 < byTime.length ? byTime[i + 1].ms - x.ms : Infinity,
+  }))
+
+  const excess = cues.length - limit
+  const candidates: Array<{ index: number | null; tier: CueTrimTier }> = []
+  for (const tier of [3, 2, 1] as const) {
+    withLength
+      .filter((c) => c.tier === tier)
+      .sort((a, b) => a.lengthMs - b.lengthMs)
+      .forEach((c) => candidates.push({ index: c.index, tier: c.tier }))
+  }
+
+  return candidates
+    .filter((c): c is { index: number; tier: CueTrimTier } => c.index !== null)
+    .slice(0, excess)
+    .map((c) => ({ index: c.index, tier: c.tier, reasonEs: CUE_TRIM_REASON[c.tier] }))
 }
 
 /** Seconds of context played before/after the cue by default - mirrors vocalLogic.CLIP_CONTEXT_PAD_SECONDS's role. */

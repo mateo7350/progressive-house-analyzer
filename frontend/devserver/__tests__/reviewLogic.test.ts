@@ -11,7 +11,7 @@ import {
   failureLines, splitBatchTargets, succeededKeys, toggleKeySelection,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
-  setPhase, shiftAll, shiftText, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
+  setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
 
@@ -653,6 +653,98 @@ test('deleteConsequences omits lines for whatever the track does NOT have (no fa
   const lines = deleteConsequences(deletePreview({ cueCount: 0, playlists: [], hasDecision: false, hasVocalAnswers: false, inTrackRegistry: false }))
   assert.equal(lines.length, 1) // only the "sin cues" line
   assert.match(lines[0], /Sin cues/)
+})
+
+// ---------------------------------------------------------------- suggestedCueTrim (OVER_LIMIT recorte)
+function mkCue(index: number, stateBits: string, ms: number | null): PreviewCue {
+  return {
+    index, cue: 'PHA', state_bits: stateBits, color_label: null, color: null, analyzer_ms: ms ?? 0, ms, simple_ms: ms,
+    beat_in_bar: null, shift_beats: null, offset_ms: null, bar: null, pulse: null,
+  }
+}
+
+test('suggestedCueTrim: nothing suggested at or under the limit', () => {
+  const cues = Array.from({ length: 10 }, (_, i) => mkCue(i, '000', i * 1000))
+  assert.deepEqual(suggestedCueTrim(cues, 10), [])
+  assert.deepEqual(suggestedCueTrim(cues.slice(0, 3), 10), [])
+})
+
+test('suggestedCueTrim: cuts tier-3 (no voice, no harmony) cues first, shortest section first', () => {
+  const cues = [
+    mkCue(0, '010', 0), // tier1 (voice), section 1000ms
+    mkCue(1, '000', 1000), // tier3, section 500ms - shortest tier3, cut first
+    mkCue(2, '110', 1500), // tier1
+    mkCue(3, '001', 2000), // tier3, section 2000ms - second tier3
+    mkCue(4, '011', 4000), // tier1
+    mkCue(5, '111', 4500),
+    mkCue(6, '010', 5000),
+    mkCue(7, '110', 5500),
+    mkCue(8, '011', 6000),
+    mkCue(9, '111', 6500),
+    mkCue(10, '010', 7000), // 11 cues total, last in time
+  ]
+  const one = suggestedCueTrim(cues, 10)
+  assert.deepEqual(one.map((s) => s.index), [1])
+  assert.equal(one[0].tier, 3)
+  assert.match(one[0].reasonEs, /sin voz ni armonía/)
+
+  const twelve = [...cues, mkCue(11, '100', 7500)] // add a tier-2 cue -> 12 total, excess 2
+  const two = suggestedCueTrim(twelve, 10)
+  assert.deepEqual(two.map((s) => s.index), [1, 3]) // both tier-3, shortest first - tier2 not touched yet
+})
+
+test('suggestedCueTrim: falls through to tier 2, then tier 1 only once tier 3 is exhausted', () => {
+  const cues = [
+    mkCue(0, '000', 0), // tier3, only one - 1000ms
+    mkCue(1, '100', 1000), // tier2, 800ms - shorter tier2, cut before the other tier2
+    mkCue(2, '101', 1800), // tier2, 1500ms
+    mkCue(3, '010', 3300), // tier1
+    mkCue(4, '110', 4300), // tier1, 700ms - shortest tier1
+    mkCue(5, '011', 5000), // tier1, 1000ms
+    mkCue(6, '111', 6000),
+    mkCue(7, '010', 6500),
+    mkCue(8, '110', 7000),
+    mkCue(9, '011', 7500),
+    mkCue(10, '111', 8000),
+    mkCue(11, '010', 8500), // 12 cues, excess 2 - should NOT need tier 1
+  ]
+  const result = suggestedCueTrim(cues, 10)
+  assert.deepEqual(result.map((s) => s.index), [0, 1]) // the tier-3 cue, then the shorter tier-2 cue
+  assert.equal(result[1].tier, 2)
+
+  // Force tier 1 as a last resort: everything is voice (tier 1) except nothing to cut from 2/3.
+  const allVoice = Array.from({ length: 11 }, (_, i) => mkCue(i, i % 2 === 0 ? '010' : '110', i * 1000))
+  const forced = suggestedCueTrim(allVoice, 10)
+  assert.equal(forced.length, 1)
+  assert.equal(forced[0].tier, 1)
+  assert.match(forced[0].reasonEs, /último recurso/)
+})
+
+test('suggestedCueTrim: the last cue in time order (no known section length) is never cut first within its tier', () => {
+  const cues = [
+    mkCue(0, '010', 0),
+    mkCue(1, '000', 1000), // tier3, 4000ms section - long, known
+    mkCue(2, '110', 5000),
+    mkCue(3, '011', 6000),
+    mkCue(4, '111', 6500),
+    mkCue(5, '010', 7000),
+    mkCue(6, '110', 7500),
+    mkCue(7, '011', 8000),
+    mkCue(8, '111', 8500),
+    mkCue(9, '010', 9000),
+    mkCue(10, '001', 9500), // tier3, LAST cue - unknown/Infinity length, should be kept over index 1
+  ]
+  const result = suggestedCueTrim(cues, 10)
+  assert.deepEqual(result.map((s) => s.index), [1])
+})
+
+test('suggestedCueTrim: falls back to analyzer_ms when ms/simple_ms are both null (same fallback firstCueMs uses)', () => {
+  const withNullMs: PreviewCue = { ...mkCue(0, '000', null), analyzer_ms: 0 } // ms/simple_ms null, only analyzer_ms resolvable
+  const cues = [withNullMs, ...Array.from({ length: 10 }, (_, i) => mkCue(i + 1, '010', (i + 1) * 1000))]
+  const result = suggestedCueTrim(cues, 10)
+  // Still classified/ordered normally via the analyzer_ms fallback - it's the shortest tier-3 section (the only
+  // one), so it's exactly what gets suggested, not silently skipped.
+  assert.deepEqual(result.map((s) => s.index), [0])
 })
 
 console.log(`\n${passed} tests passed`)
