@@ -871,24 +871,20 @@ export interface DeleteResult {
 }
 
 export interface DeleteDialogState {
-  /** First confirmation: an explicit "entiendo lo que esto hace" checkbox - not pre-checked, never inferred. */
+  /** The single confirmation: an explicit "entiendo lo que esto hace" checkbox - not pre-checked, never inferred. */
   acknowledged: boolean
-  /** Second confirmation: the user must type the track's own title back, exactly. */
-  typedConfirmation: string
 }
 
-export const DEFAULT_DELETE_DIALOG_STATE: DeleteDialogState = { acknowledged: false, typedConfirmation: '' }
+export const DEFAULT_DELETE_DIALOG_STATE: DeleteDialogState = { acknowledged: false }
 
 /**
  * Whether the final "Eliminar definitivamente" button may be pressed - requires a loaded preview, Rekordbox
- * closed, AND both confirmations (the checkbox and an exact, non-empty title match) - any one missing keeps the
- * button disabled. Whitespace-only typed input never counts as a match even if the title itself is blank.
+ * closed, and the acknowledgement checkbox. No typed title retype (removed per explicit user request - the
+ * checkbox plus the confirm button is enough friction; the preview above it already shows exactly what would be
+ * deleted before this can be pressed).
  */
 export function canConfirmDelete(preview: DeletePreview | null, state: DeleteDialogState): boolean {
-  if (!preview || preview.rekordboxOpen) return false
-  if (!state.acknowledged) return false
-  const typed = state.typedConfirmation.trim()
-  return typed.length > 0 && typed === preview.title.trim()
+  return !!preview && !preview.rekordboxOpen && state.acknowledged
 }
 
 // ---------------------------------------------------------------- "Olvidar" (a ghost track: deleted by hand in

@@ -550,30 +550,16 @@ function deletePreview(over: Partial<DeletePreview> = {}): DeletePreview {
   }
 }
 
-test('canConfirmDelete requires BOTH the checkbox and an exact, non-empty title match - neither alone is enough', () => {
+test('canConfirmDelete needs just the checkbox (no title retype) plus a loaded preview with Rekordbox closed', () => {
   const p = deletePreview({ title: 'Azzecca - Dreams' })
   assert.equal(canConfirmDelete(p, DEFAULT_DELETE_DIALOG_STATE), false) // nothing confirmed yet
-  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: '' }), false) // checkbox only
-  assert.equal(canConfirmDelete(p, { acknowledged: false, typedConfirmation: 'Azzecca - Dreams' }), false) // typed only
-  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: 'Azzecca - Dreams' }), true) // both
-})
-
-test('canConfirmDelete requires an EXACT title match (case-sensitive, no partial match) but tolerates surrounding whitespace', () => {
-  const p = deletePreview({ title: 'Azzecca - Dreams' })
-  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: 'azzecca - dreams' }), false)
-  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: 'Azzecca' }), false)
-  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: '  Azzecca - Dreams  ' }), true)
-})
-
-test('canConfirmDelete refuses a blank title as "confirmed" even if the preview title is itself blank', () => {
-  const p = deletePreview({ title: '' })
-  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: '' }), false)
+  assert.equal(canConfirmDelete(p, { acknowledged: true }), true)
 })
 
 test('canConfirmDelete is false without a loaded preview, or while Rekordbox is open - no way around either', () => {
   const p = deletePreview({ title: 'X', rekordboxOpen: true })
-  assert.equal(canConfirmDelete(null, { acknowledged: true, typedConfirmation: 'X' }), false)
-  assert.equal(canConfirmDelete(p, { acknowledged: true, typedConfirmation: 'X' }), false)
+  assert.equal(canConfirmDelete(null, { acknowledged: true }), false)
+  assert.equal(canConfirmDelete(p, { acknowledged: true }), false)
 })
 
 test('canConfirmForget needs just the one checkbox - no title retype, unlike canConfirmDelete (nothing left in Rekordbox to lose)', () => {

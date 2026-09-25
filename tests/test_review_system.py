@@ -262,14 +262,40 @@ class BatchDeleteForgetTests(unittest.TestCase):
                 raise dt.DeleteBlocked("bloqueado", "BLOCKED")
             return {"ok": True, "db": {}, "audio": {}, "sidecars": {}}
 
+        # _load_forget_state/_forget_after_delete (real delete now also archives the plan, see
+        # _forget_after_delete's own docstring) touch forgotten_tracks.py's REAL default path when not patched -
+        # every test here must stub them, the same way _resolve_content_id/dt.delete_track are stubbed, so running
+        # this suite never writes fake keys into the real data/review_decisions/_forgotten.json.
         with patch.object(api, "_resolve_content_id", side_effect=fake_resolve), \
-             patch.object(api.dt, "delete_track", side_effect=fake_delete_track):
+             patch.object(api.dt, "delete_track", side_effect=fake_delete_track), \
+             patch.object(api, "_load_forget_state", return_value=(None, None)), \
+             patch.object(api, "_forget_after_delete"):
             result = api.cmd_delete_batch({"keys": ["1", "2", "3"], "confirm": True})
         rows = {r["key"]: r for r in result["tracks"]}
         self.assertTrue(rows["1"]["ok"])
         self.assertFalse(rows["2"]["ok"])
         self.assertEqual(rows["2"]["error"], "BLOCKED")
         self.assertTrue(rows["3"]["ok"])  # never stopped by #2's failure
+
+    def test_delete_batch_archives_each_success_but_not_the_blocked_one(self):
+        """A real delete must also forget the plan (else it lingers as a NOT_IN_REKORDBOX ghost needing a second
+        manual "Olvidar" - the bug this whole mechanism fixes), but only for tracks that actually got deleted."""
+        def fake_resolve(db, tables, key):
+            return {"track_id": key}, f"cid-{key}"
+
+        def fake_delete_track(content_id, confirm, track_id):
+            if content_id == "cid-2":
+                raise dt.DeleteBlocked("bloqueado", "BLOCKED")
+            return {"ok": True, "db": {}, "audio": {}, "sidecars": {}}
+
+        with patch.object(api, "_resolve_content_id", side_effect=fake_resolve), \
+             patch.object(api.dt, "delete_track", side_effect=fake_delete_track), \
+             patch.object(api, "_load_forget_state", return_value=("dec", "vdoc")) as mock_load, \
+             patch.object(api, "_forget_after_delete") as mock_forget:
+            api.cmd_delete_batch({"keys": ["1", "2", "3"], "confirm": True})
+        forgotten_keys = [c.args[0] for c in mock_forget.call_args_list]
+        self.assertEqual(sorted(forgotten_keys), ["1", "3"])  # #2 was blocked - never archived
+        self.assertEqual(mock_load.call_count, 3)  # state is loaded for every key, before delete_track runs
 
     def test_delete_batch_survives_an_unexpected_per_track_exception(self):
         def fake_resolve(db, tables, key):
@@ -281,7 +307,9 @@ class BatchDeleteForgetTests(unittest.TestCase):
             return {"ok": True, "db": {}, "audio": {}, "sidecars": {}}
 
         with patch.object(api, "_resolve_content_id", side_effect=fake_resolve), \
-             patch.object(api.dt, "delete_track", side_effect=fake_delete_track):
+             patch.object(api.dt, "delete_track", side_effect=fake_delete_track), \
+             patch.object(api, "_load_forget_state", return_value=(None, None)), \
+             patch.object(api, "_forget_after_delete"):
             result = api.cmd_delete_batch({"keys": ["1", "2", "3"], "confirm": True})
         rows = {r["key"]: r for r in result["tracks"]}
         self.assertTrue(rows["1"]["ok"])

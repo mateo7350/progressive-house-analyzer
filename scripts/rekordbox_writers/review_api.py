@@ -712,10 +712,35 @@ def cmd_delete_preview(req: dict) -> dict:
     return result
 
 
+def _load_forget_state(key: str, plan: dict) -> tuple[dict | None, dict | None]:
+    """(decision, vocal_doc) for `plan`, to archive via ft.forget_track() AFTER a real delete - must be READ before
+    dt.delete_track() runs, since that call's own cleanup_sidecars() wipes review_decisions/vocal_answers for this
+    track as part of the delete, so nothing would be left to read afterward."""
+    old, new = _vocal_contexts()
+    ctx = old.get(plan.get("content_id")) if plan.get("source") == "old" else new.get(plan.get("track_id")) if plan.get("source") == "new" else None
+    vocal_doc = vq.load_answers(vq.context_key(ctx)) if ctx is not None else None
+    return rd.load_decision(key), vocal_doc
+
+
+def _forget_after_delete(key: str, plan: dict, decision: dict | None, vocal_doc: dict | None) -> None:
+    """Archives the plan the same way "Olvidar" does (forgotten_tracks.py), right after a real delete succeeds -
+    without this, the track's ORIGINAL source (old-library/new-library/dev file) still points at it, so it
+    reappears on the very next all_plans() call flagged NOT_IN_REKORDBOX, needing a second manual "Olvidar" step
+    for something that's already gone. Best-effort: a failure here never un-deletes the track (already committed
+    to Rekordbox and disk) - it would just leave one ghost entry needing a manual "Olvidar" like before this
+    existed."""
+    try:
+        ft.forget_track(key, plan, decision, vocal_doc)
+    except Exception:  # noqa: BLE001 - archiving is a convenience on top of an already-successful delete, never fatal
+        pass
+
+
 def cmd_delete(req: dict) -> dict:
     """The REAL deletion: master.db (verified, all-or-nothing) -> move the audio file to "Eliminados" -> clean up
-    PHA's own data. Requires Rekordbox closed AND an explicit ``confirm: true`` in the request body - the frontend
-    gates this behind its own two-step confirmation dialog; this command is never invoked automatically."""
+    PHA's own data -> archive the plan itself (_forget_after_delete) so it doesn't linger as a NOT_IN_REKORDBOX
+    ghost needing a second "Olvidar". Requires Rekordbox closed AND an explicit ``confirm: true`` in the request
+    body - the frontend gates this behind its own two-step confirmation dialog; this command is never invoked
+    automatically."""
     key = str(req.get("key") or "")
     if not key:
         raise ApiError("BAD_KEY", "Identificador de track inválido.")
@@ -728,10 +753,12 @@ def cmd_delete(req: dict) -> dict:
         plan, content_id = _resolve_content_id(db, tables, key)
     finally:
         _close(db)
+    decision, vocal_doc = _load_forget_state(key, plan)
     try:
         result = dt.delete_track(content_id, confirm=True, track_id=plan.get("track_id"))
     except dt.DeleteBlocked as exc:
         raise ApiError(exc.code, str(exc))
+    _forget_after_delete(key, plan, decision, vocal_doc)
     _reset_plans_cache()
     result["key"] = key
     return result
@@ -824,9 +851,11 @@ def cmd_delete_batch(req: dict) -> dict:
             exc = content_id_or_err
             rows.append({"ok": False, "key": key, "error": exc.code, "message": exc.message})
             continue
+        decision, vocal_doc = _load_forget_state(key, plan)
         try:
             result = dt.delete_track(content_id_or_err, confirm=True, track_id=plan.get("track_id"))
             rows.append({**result, "key": key})
+            _forget_after_delete(key, plan, decision, vocal_doc)
         except dt.DeleteBlocked as exc:
             rows.append({"ok": False, "key": key, "error": exc.code, "message": str(exc)})
         except Exception as exc:  # noqa: BLE001 - an unexpected per-track abort must never erase the others' real results

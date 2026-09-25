@@ -5,14 +5,15 @@
 // (an explicit checkbox + typing the track's own title back) - see reviewLogic.canConfirmDelete.
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Trash2 } from 'lucide-react'
-import { colors, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
+import { colors, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
 import { reviewApi } from './reviewApi'
+import { SkeletonLine } from '../app/LoadingSkeleton'
 import {
   DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, canConfirmDelete, canConfirmForget, deleteConsequences,
   type DeleteDialogState, type DeletePreview, type ForgetDialogState,
 } from './reviewLogic'
 
-const smallBtn = { ...buttonSecondary, padding: '3px 8px', fontSize: 11 } as const
+const smallBtn = buttonSmall
 
 export default function DeleteTrackDialog({ entryKey, onDeleted }: { entryKey: string; onDeleted: (key: string) => void }) {
   const [open, setOpen] = useState(false)
@@ -91,7 +92,11 @@ export default function DeleteTrackDialog({ entryKey, onDeleted }: { entryKey: s
               <div style={{ fontWeight: 700, fontSize: 14 }}>Eliminar track</div>
             </div>
 
-            {loading && <div style={{ fontSize: 12, color: colors.textFaint }}>Cargando vista previa…</div>}
+            {loading && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: colors.textFaint }}>
+                <SkeletonLine width={140} height={12} /> Cargando vista previa…
+              </div>
+            )}
             {error && <div style={{ fontSize: 12, color: colors.danger, marginBottom: 10 }}>{error}</div>}
 
             {ghost && (
@@ -143,25 +148,15 @@ export default function DeleteTrackDialog({ entryKey, onDeleted }: { entryKey: s
                   El track se borra de Rekordbox y el archivo de audio se mueve a una carpeta «Eliminados» junto a él - nunca se borra del disco directamente.
                 </div>
 
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 10, cursor: 'pointer', fontSize: 12 }}>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 14, cursor: 'pointer', fontSize: 12 }}>
                   <input
                     type="checkbox"
                     checked={dialog.acknowledged}
-                    onChange={(e) => setDialog((d) => ({ ...d, acknowledged: e.target.checked }))}
+                    onChange={(e) => setDialog({ acknowledged: e.target.checked })}
                     style={{ marginTop: 2 }}
                   />
                   <span>Entiendo que esto borra el track de Rekordbox y mueve su archivo de audio.</span>
                 </label>
-
-                <div style={{ fontSize: 12, marginBottom: 4 }}>
-                  Para confirmar, escribí el nombre exacto del track: <b>{preview.title}</b>
-                </div>
-                <input
-                  value={dialog.typedConfirmation}
-                  onChange={(e) => setDialog((d) => ({ ...d, typedConfirmation: e.target.value }))}
-                  placeholder={preview.title}
-                  style={{ width: '100%', boxSizing: 'border-box', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '6px 8px', fontSize: 12, marginBottom: 14 }}
-                />
 
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
