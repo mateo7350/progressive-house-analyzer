@@ -333,6 +333,39 @@ class BatchDeleteForgetTests(unittest.TestCase):
         self.assertTrue(rows["2"]["ok"])
 
 
+class ForgetSiblingsByPathTests(unittest.TestCase):
+    """_forget_siblings_by_path (review_api.py): the bug where deleting/forgetting the ONE plan a duplicate-path
+    track happens to be shown as (_dedupe_by_path only keeps one) left its "losing" sibling - e.g. an old-library
+    entry and a separately re-analyzed new-library entry for the exact same audio file - lingering as its own
+    NOT_IN_REKORDBOX ghost, which looked exactly like "the track I just deleted came back"."""
+
+    def test_forgets_every_other_raw_plan_sharing_the_same_path_never_the_one_already_forgotten(self):
+        old_sibling = plan([1000], content_id="169843401")
+        old_sibling["path"] = "C:/DJ_Ingestion/glass.mp3"
+        unrelated = plan([1000], content_id="999999")
+        unrelated["path"] = "C:/DJ_Ingestion/unrelated.mp3"
+        with patch.object(api.sync, "plans_from_old_library_all", return_value=[old_sibling, unrelated]), \
+             patch.object(api.sync, "plans_from_dev_projection", return_value=[]), \
+             patch.object(api.sync, "NEW_LIBRARY") as mock_new_lib, \
+             patch.object(api.ft, "forget_track") as mock_forget:
+            mock_new_lib.is_dir.return_value = False
+            api._forget_siblings_by_path("C:\\DJ_Ingestion\\glass.mp3", already_forgotten_key="pha_9056f388f5e6a467")
+        mock_forget.assert_called_once()
+        called_key, called_plan = mock_forget.call_args.args[0], mock_forget.call_args.args[1]
+        self.assertEqual(called_key, "169843401")  # the sibling, not the unrelated track
+        self.assertEqual(called_plan["path"], "C:/DJ_Ingestion/glass.mp3")
+
+    def test_no_path_or_no_sibling_forgets_nothing(self):
+        with patch.object(api.sync, "plans_from_old_library_all", return_value=[]), \
+             patch.object(api.sync, "plans_from_dev_projection", return_value=[]), \
+             patch.object(api.sync, "NEW_LIBRARY") as mock_new_lib, \
+             patch.object(api.ft, "forget_track") as mock_forget:
+            mock_new_lib.is_dir.return_value = False
+            api._forget_siblings_by_path(None, already_forgotten_key="1")
+            api._forget_siblings_by_path("C:\\nothing\\matches.mp3", already_forgotten_key="1")
+        mock_forget.assert_not_called()
+
+
 class DecisionStoreTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

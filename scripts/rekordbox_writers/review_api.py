@@ -722,17 +722,44 @@ def _load_forget_state(key: str, plan: dict) -> tuple[dict | None, dict | None]:
     return rd.load_decision(key), vocal_doc
 
 
+def _forget_siblings_by_path(path: str | None, already_forgotten_key: str) -> None:
+    """Archives every OTHER raw plan (old-library/dev/new-library, BEFORE _dedupe_by_path picks a single winner)
+    that points at the SAME audio path as one already just forgotten - e.g. a track re-analyzed via the modern
+    per-track pipeline gets a second, separate "new"-source plan for the exact same file (_dedupe_by_path's own
+    docstring). Forgetting only the ONE key the user clicked/deleted left its "losing" duplicate lingering as its
+    own NOT_IN_REKORDBOX ghost, which looks exactly like "the track I deleted/forgot came back" even though it
+    never really did. Best-effort: never raises - called after the primary forget already succeeded, so a
+    sibling not being found here is not itself a failure worth surfacing."""
+    try:
+        target_path = pl.normalize_path(path)
+        if not target_path:
+            return
+        raw = sync.plans_from_old_library_all() + sync.plans_from_dev_projection()
+        raw += sync.plans_from_new_library() if sync.NEW_LIBRARY.is_dir() else []
+        for other in raw:
+            if pl.normalize_path(other.get("path")) != target_path:
+                continue
+            other_key = rd.decision_key(other)
+            if other_key == already_forgotten_key:
+                continue
+            ft.forget_track(other_key, other, None, None)
+    except Exception:  # noqa: BLE001 - best-effort cleanup on top of an already-successful forget, never fatal
+        pass
+
+
 def _forget_after_delete(key: str, plan: dict, decision: dict | None, vocal_doc: dict | None) -> None:
     """Archives the plan the same way "Olvidar" does (forgotten_tracks.py), right after a real delete succeeds -
     without this, the track's ORIGINAL source (old-library/new-library/dev file) still points at it, so it
     reappears on the very next all_plans() call flagged NOT_IN_REKORDBOX, needing a second manual "Olvidar" step
-    for something that's already gone. Best-effort: a failure here never un-deletes the track (already committed
-    to Rekordbox and disk) - it would just leave one ghost entry needing a manual "Olvidar" like before this
-    existed."""
+    for something that's already gone. Also forgets any sibling plan sharing the same audio path
+    (_forget_siblings_by_path) - see that function's own docstring for why. Best-effort throughout: a failure
+    here never un-deletes the track (already committed to Rekordbox and disk) - worst case it leaves one or more
+    ghost entries needing a manual "Olvidar" like before this existed."""
     try:
         ft.forget_track(key, plan, decision, vocal_doc)
     except Exception:  # noqa: BLE001 - archiving is a convenience on top of an already-successful delete, never fatal
         pass
+    _forget_siblings_by_path(plan.get("path"), key)
 
 
 def cmd_delete(req: dict) -> dict:
@@ -786,6 +813,7 @@ def cmd_forget_track(req: dict) -> dict:
     vocal_doc = vq.load_answers(vq.context_key(ctx)) if ctx is not None else None
     decision = rd.load_decision(key)
     entry_doc = ft.forget_track(key, plan, decision, vocal_doc)
+    _forget_siblings_by_path(plan.get("path"), key)
     _reset_plans_cache()
     return {"ok": True, "key": key, "forgottenAt": entry_doc["forgotten_at"]}
 
