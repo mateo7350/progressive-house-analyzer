@@ -40,7 +40,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from src.track_registry import DEFAULT_REGISTRY_PATH, TrackRegistry  # noqa: E402
+from src.track_registry import DEFAULT_REGISTRY_PATH, RegistryDuplicateTrackError, TrackRegistry  # noqa: E402
 
 
 def _load_sync_module():
@@ -67,17 +67,24 @@ def register_one(
     registry = TrackRegistry.load(registry_path)
     analysis_track_id = content_id
 
-    existing = registry.find_by_analysis_track_id(analysis_track_id)
+    # Already known either by this ContentID or - the one identity rule - by the same audio file (normalized path),
+    # e.g. a New Library track analyzed under its own sha id. Never register the same file twice.
+    existing = registry.find_by_analysis_track_id(analysis_track_id) or registry.find_by_audio_path(folder_path)
+    entry = None
     if existing is None:
-        entry = registry.register_track(
-            source_platform="rekordbox_existing",
-            ingest_method="rekordbox_scan",
-            current_audio_path=folder_path,
-            source_url=None,
-            original_audio_path=folder_path,
-            path_status="OK" if path_exists else "MISSING",
-            metadata={"title": title, "artist": artist, "duration_seconds": None, "bpm": None, "key": None},
-        )
+        try:
+            entry = registry.register_track(
+                source_platform="rekordbox_existing",
+                ingest_method="rekordbox_scan",
+                current_audio_path=folder_path,
+                source_url=None,
+                original_audio_path=folder_path,
+                path_status="OK" if path_exists else "MISSING",
+                metadata={"title": title, "artist": artist, "duration_seconds": None, "bpm": None, "key": None},
+            )
+        except RegistryDuplicateTrackError as dup:  # registered by another writer since our load()
+            existing = dup.existing
+    if entry is not None:
         registry.update_analysis_state(entry.registry_track_id, status="READY", track_id=analysis_track_id, artifact_dir=None)
         registry.set_notes(
             entry.registry_track_id,
@@ -90,6 +97,9 @@ def register_one(
         action = "CREATED"
     else:
         registry_track_id = existing.registry_track_id
+        # The existing entry's own analysis id (the ContentID, a New Library sha id or a legacy Trainer slug): the
+        # caller must export the Trainer artifacts under THIS id, the one the Trainer looks them up by.
+        analysis_track_id = existing.analysis.track_id or analysis_track_id
         action = "ALREADY_REGISTERED"
 
     sync_mod = _load_sync_module()

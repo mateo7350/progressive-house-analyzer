@@ -13,7 +13,9 @@ from .api import TrackRegistry, load_registry
 from .errors import (
     RegistryConflictError,
     RegistryCorruptionError,
+    RegistryDuplicateTrackError,
     RegistryError,
+    RegistryLockTimeoutError,
     RegistryValidationError,
 )
 from .schema import (
@@ -35,6 +37,7 @@ from .schema import (
     SourcePlatform,
     Timestamps,
     TrackRegistryEntry,
+    normalize_audio_path,
 )
 
 __all__ = [
@@ -44,6 +47,9 @@ __all__ = [
     "RegistryValidationError",
     "RegistryCorruptionError",
     "RegistryConflictError",
+    "RegistryDuplicateTrackError",
+    "RegistryLockTimeoutError",
+    "normalize_audio_path",
     "DEFAULT_REGISTRY_PATH",
     "SCHEMA_VERSION",
     "TrackRegistryEntry",

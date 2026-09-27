@@ -10,17 +10,97 @@ Load pattern: parse the primary file; on a JSON parse failure, fall back to
 the .bak; if both fail (or both are absent/invalid), raise
 RegistryCorruptionError rather than silently starting empty or repairing
 anything.
+
+Concurrency: every mutation runs inside registry_lock() - an exclusive
+``<registry>.lock`` file created with O_EXCL - and re-reads the registry from
+disk inside the lock before applying its change (see api.TrackRegistry), so
+two writers (the library backfill job, a delete, the devserver via
+scripts/product/track_registry_cli.py) can never overwrite each other's
+changes with a stale copy.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
+import time
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
-from .errors import RegistryCorruptionError, RegistryValidationError
+from .errors import RegistryCorruptionError, RegistryLockTimeoutError, RegistryValidationError
 from .schema import SCHEMA_VERSION, TrackRegistryEntry
+
+# A writer holds the lock only for read-modify-write (milliseconds), never across slow work, so a lock file older
+# than this belongs to a process that died mid-write and may be broken.
+STALE_LOCK_SECONDS = 30.0
+LOCK_TIMEOUT_SECONDS = 20.0
+_LOCK_POLL_SECONDS = 0.05
+_REPLACE_RETRIES = 20  # Windows refuses os.replace while another process has the file open for reading
+
+
+def lock_path_for(path: Path) -> Path:
+    return path.with_name(path.name + ".lock")
+
+
+@contextlib.contextmanager
+def registry_lock(path: Path, *, timeout: float | None = None, stale_after: float | None = None) -> Iterator[None]:
+    """Exclusive, cross-process write lock for the registry at ``path``.
+
+    Acquired by atomically creating ``<registry>.lock`` (O_CREAT | O_EXCL); released by deleting it. A lock older
+    than ``stale_after`` seconds is treated as left behind by a crashed writer: it is first renamed to a unique
+    name (only one waiter can win that rename) and then deleted. Raises RegistryLockTimeoutError after
+    ``timeout`` seconds of waiting on a fresh lock - nothing is written in that case.
+    """
+    timeout = LOCK_TIMEOUT_SECONDS if timeout is None else timeout  # module values read at call time
+    stale_after = STALE_LOCK_SECONDS if stale_after is None else stale_after
+    lock = lock_path_for(Path(path))
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                age = time.time() - lock.stat().st_mtime
+            except FileNotFoundError:
+                continue  # released between our attempt and the stat: just retry
+            if age > stale_after:
+                stale = lock.with_name(f"{lock.name}.stale.{os.getpid()}.{time.time_ns()}")
+                try:
+                    os.rename(lock, stale)
+                    stale.unlink(missing_ok=True)
+                except OSError:
+                    pass  # another waiter broke it first
+                continue
+            if time.monotonic() >= deadline:
+                raise RegistryLockTimeoutError(
+                    f"could not acquire {lock} within {timeout:.0f}s (held by another writer for {age:.1f}s); "
+                    "nothing was written"
+                )
+            time.sleep(_LOCK_POLL_SECONDS)
+            continue
+        try:
+            os.write(fd, json.dumps({"pid": os.getpid(), "acquired_at": datetime.now(timezone.utc).isoformat()}).encode())
+        finally:
+            os.close(fd)
+        break
+    try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def _replace_with_retry(src: Path, dst: Path) -> None:
+    for attempt in range(_REPLACE_RETRIES):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == _REPLACE_RETRIES - 1:
+                raise
+            time.sleep(0.05)
 
 
 def backup_path_for(path: Path) -> Path:
@@ -123,7 +203,7 @@ def write_raw(path: Path, schema_version: int, entries: dict[str, TrackRegistryE
             bak = backup_path_for(path)
             _copy_file(path, bak)
 
-        os.replace(tmp_path, path)  # atomic on both POSIX and Windows
+        _replace_with_retry(tmp_path, path)  # atomic on both POSIX and Windows
     except BaseException:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
@@ -140,7 +220,7 @@ def _copy_file(src: Path, dst: Path) -> None:
             wf.write(content)
             wf.flush()
             os.fsync(wf.fileno())
-        os.replace(tmp_path, dst)
+        _replace_with_retry(tmp_path, dst)
     except BaseException:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)

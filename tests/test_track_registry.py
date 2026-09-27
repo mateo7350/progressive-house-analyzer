@@ -4,11 +4,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from src.track_registry import storage
 from src.track_registry import (
     AnalysisStatus,
     GroundTruthStatus,
     RegistryConflictError,
     RegistryCorruptionError,
+    RegistryDuplicateTrackError,
+    RegistryLockTimeoutError,
     RegistryValidationError,
     RekordboxImportedStatus,
     SCHEMA_VERSION,
@@ -106,10 +109,9 @@ class RegisterTrackIdentityTests(TrackRegistryTestCase):
             source_platform="manual", ingest_method="manual_add", current_audio_path="C:/one/path/track.wav"
         )
         entry_b = registry.register_track(
-            source_platform="manual", ingest_method="manual_add", current_audio_path="C:/one/path/track.wav"
+            source_platform="manual", ingest_method="manual_add", current_audio_path="C:/one/path/other.wav"
         )
-        # Same path registered twice (no dedup in R1, per instruction) still
-        # gets two independently generated ids - the id never derives from path.
+        # Ids are freshly generated uuid4s - the id never derives from the path.
         self.assertNotEqual(entry_a.registry_track_id, entry_b.registry_track_id)
 
         # Simulate a rename/move: the entry's own id must not change when its
@@ -119,6 +121,19 @@ class RegisterTrackIdentityTests(TrackRegistryTestCase):
         registry.save()
         reloaded = TrackRegistry.load(self.registry_path)
         self.assertIn(original_id, [t.registry_track_id for t in reloaded.list_tracks()])
+
+    def test_same_audio_file_cannot_be_registered_twice_whatever_the_slashes_or_case(self):
+        registry = self._fresh_registry()
+        first = registry.register_track(
+            source_platform="manual", ingest_method="manual_add", current_audio_path="C:/Music/Tanda/Track A.wav"
+        )
+        for spelling in ("C:/Music/Tanda/Track A.wav", "C:\\Music\\Tanda\\Track A.wav", "c:\\MUSIC/tanda\\track a.WAV"):
+            with self.assertRaises(RegistryDuplicateTrackError) as cm:
+                registry.register_track(source_platform="rekordbox_existing", ingest_method="rekordbox_scan",
+                                        current_audio_path=spelling)
+            self.assertEqual(cm.exception.existing.registry_track_id, first.registry_track_id)
+        self.assertEqual(len(TrackRegistry.load(self.registry_path).list_tracks()), 1)
+        self.assertEqual(registry.find_by_audio_path("C:\\MUSIC\\Tanda\\track a.wav").registry_track_id, first.registry_track_id)
 
     def test_id_independent_from_source_url(self):
         registry = self._fresh_registry()
@@ -378,6 +393,71 @@ class ValidationTests(TrackRegistryTestCase):
         self.registry_path.write_text(json.dumps(doc), encoding="utf-8")
         registry = TrackRegistry.load(self.registry_path)
         self.assertEqual(len(registry.list_tracks()), 1)
+
+
+class ConcurrentWriterTests(TrackRegistryTestCase):
+    """The registry write lock + re-read-before-write: no writer can erase another writer's change."""
+
+    def test_a_stale_in_memory_registry_never_erases_a_newer_change(self):
+        first = self._fresh_registry()
+        entry = self._register_sample(first)
+        stale = TrackRegistry.load(self.registry_path)   # loaded BEFORE the other writer's change
+        other = TrackRegistry.load(self.registry_path)
+        newer = other.register_track(source_platform="manual", ingest_method="manual_add", current_audio_path="C:/new.wav")
+        stale.set_notes(entry.registry_track_id, "written by the stale object")
+        on_disk = TrackRegistry.load(self.registry_path)
+        self.assertIsNotNone(on_disk.get_track(newer.registry_track_id))  # not erased by the stale writer
+        self.assertEqual(on_disk.get_track(entry.registry_track_id).notes, "written by the stale object")
+
+    def test_parallel_processes_never_lose_an_entry(self):
+        import subprocess
+        import sys
+        root = str(Path(__file__).resolve().parents[1])
+        code = (
+            "import sys; sys.path.insert(0, sys.argv[1]);"
+            "from pathlib import Path; from src.track_registry import TrackRegistry;"
+            "r = TrackRegistry.load(Path(sys.argv[2]));"
+            "[r.register_track(source_platform='manual', ingest_method='manual_add',"
+            " current_audio_path=f'C:/p{sys.argv[3]}/t{i}.wav') for i in range(15)]"
+        )
+        procs = [subprocess.Popen([sys.executable, "-c", code, root, str(self.registry_path), str(n)]) for n in range(3)]
+        self.assertEqual([p.wait(timeout=120) for p in procs], [0, 0, 0])
+        self.assertEqual(len(TrackRegistry.load(self.registry_path).list_tracks()), 45)
+        self.assertFalse(storage.lock_path_for(self.registry_path).exists())
+
+    def test_a_fresh_lock_held_by_someone_else_times_out_and_writes_nothing(self):
+        registry = self._fresh_registry()
+        self._register_sample(registry)
+        before = self.registry_path.read_bytes()
+        lock = storage.lock_path_for(self.registry_path)
+        lock.write_text("held")
+        self.addCleanup(lock.unlink, missing_ok=True)
+        with mock.patch.object(storage, "LOCK_TIMEOUT_SECONDS", 0.3):
+            with self.assertRaises(RegistryLockTimeoutError):
+                registry.register_track(source_platform="manual", ingest_method="manual_add", current_audio_path="C:/x.wav")
+        self.assertEqual(self.registry_path.read_bytes(), before)
+        self.assertEqual(len(registry.list_tracks()), 1)  # no phantom in memory either
+
+    def test_a_stale_lock_left_by_a_crashed_writer_is_broken(self):
+        import os
+        import time
+        registry = self._fresh_registry()
+        lock = storage.lock_path_for(self.registry_path)
+        lock.write_text("left behind by a crashed process")
+        old = time.time() - storage.STALE_LOCK_SECONDS - 5
+        os.utime(lock, (old, old))
+        self._register_sample(registry)
+        self.assertEqual(len(TrackRegistry.load(self.registry_path).list_tracks()), 1)
+        self.assertFalse(lock.exists())
+        self.assertEqual([p.name for p in self.registry_path.parent.iterdir() if ".stale." in p.name], [])
+
+    def test_the_lock_is_released_after_a_failed_write(self):
+        registry = self._fresh_registry()
+        with mock.patch("os.fsync", side_effect=OSError("simulated disk failure")):
+            with self.assertRaises(OSError):
+                self._register_sample(registry)
+        self.assertFalse(storage.lock_path_for(self.registry_path).exists())
+        self._register_sample(registry)  # and the next write is not blocked
 
 
 if __name__ == "__main__":

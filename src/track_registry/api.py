@@ -12,15 +12,14 @@ this registry's own entries; it never imports pyrekordbox or opens master.db.
 """
 from __future__ import annotations
 
-import copy
 import json
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable, Optional, Union
+from typing import Callable, Iterable, Optional, TypeVar, Union
 
 from . import storage
-from .errors import RegistryConflictError, RegistryValidationError
+from .errors import RegistryConflictError, RegistryDuplicateTrackError, RegistryValidationError
 from .schema import (
     DEFAULT_REGISTRY_PATH,
     SCHEMA_VERSION,
@@ -40,7 +39,10 @@ from .schema import (
     SourcePlatform,
     Timestamps,
     TrackRegistryEntry,
+    normalize_audio_path,
 )
+
+T = TypeVar("T")
 
 
 def _now_iso() -> str:
@@ -75,11 +77,12 @@ class TrackRegistry:
     """In-memory Track Registry bound to a JSON file on disk.
 
     Every mutating method persists atomically before returning (per the R1
-    instruction that registerTrack, etc. "persiste atomicamente"). This
-    makes each call a self-contained, durable unit rather than requiring a
-    separate explicit save() - callers who want to batch multiple changes
-    into one disk write should mutate a loaded registry's entries directly
-    and call save() once, but that is not exposed as a bulk API here.
+    instruction that registerTrack, etc. "persiste atomicamente"). Each one
+    takes the registry write lock, re-reads the file from disk, applies its
+    change to that fresh copy and writes it (see _mutate), so a long-lived
+    TrackRegistry object never overwrites another process's newer changes
+    with its stale in-memory view. Reads (get_track, list_tracks, find_*)
+    use the view from load() or from this object's last write.
     """
 
     def __init__(self, path: Path, schema_version: int, entries: dict[str, TrackRegistryEntry]):
@@ -106,7 +109,11 @@ class TrackRegistry:
         return cls(path=path, schema_version=raw["schemaVersion"], entries=entries)
 
     def save(self) -> None:
-        storage.write_raw(self.path, self.schema_version, self._entries)
+        """Writes this object's in-memory entries as-is (under the write lock). A full overwrite: only for callers
+        that edited ``_entries`` directly on purpose (tests, bulk tools). Every normal mutation goes through
+        _mutate(), which re-reads the file inside the lock instead of trusting this in-memory copy."""
+        with storage.registry_lock(self.path):
+            storage.write_raw(self.path, self.schema_version, self._entries)
 
     # ------------------------------------------------------------------
     # Reads
@@ -159,6 +166,10 @@ class TrackRegistry:
                 return entry
         return None
 
+    def find_by_audio_path(self, audio_path: str) -> Optional[TrackRegistryEntry]:
+        """The entry for this audio file under the one identity rule (normalize_audio_path), or None."""
+        return _find_by_audio_path(self._entries, audio_path)
+
     def get_game4_eligible_tracks(self) -> list[TrackRegistryEntry]:
         """Derived, never persisted (docs/TRACK_REGISTRY_V1_DESIGN.md section 8.3/9).
 
@@ -202,6 +213,8 @@ class TrackRegistry:
         path_status: Union[PathStatus, str] = PathStatus.UNVERIFIED,
         metadata: Optional[dict] = None,
     ) -> TrackRegistryEntry:
+        """Creates a new entry. Raises RegistryDuplicateTrackError (carrying the existing entry) if the same audio
+        file - compared with normalize_audio_path, the one identity rule - is already registered."""
         if not current_audio_path or not isinstance(current_audio_path, str):
             raise RegistryValidationError("current_audio_path is required and must be a non-empty string")
 
@@ -209,55 +222,44 @@ class TrackRegistry:
         ingest_method = _coerce_enum(IngestMethod, ingest_method, "ingest_method")
         path_status = _coerce_enum(PathStatus, path_status, "path_status")
 
-        registry_track_id = self._generate_unused_id()
-        now = _now_iso()
+        def apply(entries: dict[str, TrackRegistryEntry]) -> TrackRegistryEntry:
+            existing = _find_by_audio_path(entries, current_audio_path)
+            if existing is not None:
+                raise RegistryDuplicateTrackError(
+                    f"{current_audio_path!r} is already registered as {existing.registry_track_id} "
+                    f"({existing.path.current_audio_path!r}); refusing to create a duplicate entry",
+                    existing,
+                )
+            registry_track_id = _generate_unused_id(entries)
+            now = _now_iso()
+            entry = TrackRegistryEntry(
+                registry_track_id=registry_track_id,
+                source=SourceInfo(
+                    source_platform=source_platform,
+                    ingest_method=ingest_method,
+                    source_url=source_url,
+                    original_audio_path=original_audio_path or current_audio_path,
+                ),
+                content=ContentInfo(audio_signature=None),
+                path=PathInfo(
+                    current_audio_path=current_audio_path,
+                    status=path_status,
+                    last_verified_at=None,
+                    file_signature=None,
+                ),
+                metadata=MetadataInfo.from_dict(metadata or {}),
+                analysis=AnalysisInfo(status=AnalysisStatus.NOT_ANALYZED),
+                ground_truth=GroundTruthInfo(status=GroundTruthStatus.NONE),
+                rekordbox=RekordboxInfo(imported_status=RekordboxImportedStatus.UNKNOWN),
+                timestamps=Timestamps(registered_at=now, updated_at=now),
+            )
+            entries[registry_track_id] = entry
+            return entry
 
-        entry = TrackRegistryEntry(
-            registry_track_id=registry_track_id,
-            source=SourceInfo(
-                source_platform=source_platform,
-                ingest_method=ingest_method,
-                source_url=source_url,
-                original_audio_path=original_audio_path or current_audio_path,
-            ),
-            content=ContentInfo(audio_signature=None),
-            path=PathInfo(
-                current_audio_path=current_audio_path,
-                status=path_status,
-                last_verified_at=None,
-                file_signature=None,
-            ),
-            metadata=MetadataInfo.from_dict(metadata or {}),
-            analysis=AnalysisInfo(status=AnalysisStatus.NOT_ANALYZED),
-            ground_truth=GroundTruthInfo(status=GroundTruthStatus.NONE),
-            rekordbox=RekordboxInfo(imported_status=RekordboxImportedStatus.UNKNOWN),
-            timestamps=Timestamps(registered_at=now, updated_at=now),
-        )
-
-        self._entries[registry_track_id] = entry
-        try:
-            self.save()
-        except Exception:
-            # Roll back the in-memory mutation so a caller that catches this
-            # and retries never sees a phantom, never-persisted entry.
-            del self._entries[registry_track_id]
-            raise
-        return entry
-
-    def _generate_unused_id(self) -> str:
-        for _ in range(10):
-            candidate = str(uuid.uuid4())
-            if candidate not in self._entries:
-                return candidate
-        # Practically unreachable at uuid4's collision rate; fail loudly
-        # rather than ever silently reuse an existing id.
-        raise RegistryConflictError("could not generate an unused registryTrackId after 10 attempts")
+        return self._mutate(apply)
 
     def _require_entry(self, registry_track_id: str) -> TrackRegistryEntry:
-        entry = self._entries.get(registry_track_id)
-        if entry is None:
-            raise RegistryConflictError(f"no track registered with registryTrackId={registry_track_id!r}")
-        return entry
+        return _require_entry(self._entries, registry_track_id)
 
     def update_analysis_state(
         self,
@@ -269,27 +271,23 @@ class TrackRegistry:
         track_id: Optional[str] = None,
         artifact_dir: Optional[str] = None,
     ) -> TrackRegistryEntry:
-        entry = self._require_entry(registry_track_id)
         status = _coerce_enum(AnalysisStatus, status, "status")
-        snapshot = copy.deepcopy(entry)
 
-        entry.analysis.status = status
-        if analyzed_at is not None:
-            entry.analysis.analyzed_at = analyzed_at
-        if pipeline_version is not None:
-            entry.analysis.pipeline_version = pipeline_version
-        if track_id is not None:
-            entry.analysis.track_id = track_id
-        if artifact_dir is not None:
-            entry.analysis.artifact_dir = artifact_dir
+        def apply(entries: dict[str, TrackRegistryEntry]) -> TrackRegistryEntry:
+            entry = _require_entry(entries, registry_track_id)
+            entry.analysis.status = status
+            if analyzed_at is not None:
+                entry.analysis.analyzed_at = analyzed_at
+            if pipeline_version is not None:
+                entry.analysis.pipeline_version = pipeline_version
+            if track_id is not None:
+                entry.analysis.track_id = track_id
+            if artifact_dir is not None:
+                entry.analysis.artifact_dir = artifact_dir
+            entry.timestamps.updated_at = _now_iso()
+            return entry
 
-        entry.timestamps.updated_at = _now_iso()
-        try:
-            self.save()
-        except Exception:
-            self._entries[registry_track_id] = snapshot
-            raise
-        return entry
+        return self._mutate(apply)
 
     def refresh_ground_truth_status(
         self,
@@ -309,38 +307,34 @@ class TrackRegistry:
           analysis.artifact_dir to derive the default path), and this method
           reads (never writes) that file to determine presence/boundary count.
         """
-        entry = self._require_entry(registry_track_id)
-        snapshot = copy.deepcopy(entry)
+        def apply(entries: dict[str, TrackRegistryEntry]) -> TrackRegistryEntry:
+            entry = _require_entry(entries, registry_track_id)
+            found, count = exists, boundary_count
+            resolved_path = ground_truth_path or entry.ground_truth.path
+            if resolved_path is None and entry.analysis.artifact_dir:
+                resolved_path = str(Path(entry.analysis.artifact_dir) / "section_ground_truth.json")
 
-        resolved_path = ground_truth_path or entry.ground_truth.path
-        if resolved_path is None and entry.analysis.artifact_dir:
-            resolved_path = str(Path(entry.analysis.artifact_dir) / "section_ground_truth.json")
+            if found is None:
+                if resolved_path is None:
+                    raise RegistryValidationError(
+                        "refresh_ground_truth_status requires either exists=/boundary_count=, "
+                        "an explicit ground_truth_path=, or an entry with analysis.artifact_dir set"
+                    )
+                file_path = Path(resolved_path)
+                found = file_path.exists()
+                if found and count is None:
+                    with open(file_path, "r", encoding="utf-8") as f:
+                        gt_data = json.load(f)  # read-only; never written by this method
+                    count = len(gt_data.get("boundaries", []))
 
-        if exists is None:
-            if resolved_path is None:
-                raise RegistryValidationError(
-                    "refresh_ground_truth_status requires either exists=/boundary_count=, "
-                    "an explicit ground_truth_path=, or an entry with analysis.artifact_dir set"
-                )
-            file_path = Path(resolved_path)
-            exists = file_path.exists()
-            if exists and boundary_count is None:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    gt_data = json.load(f)  # read-only; never written by this method
-                boundary_count = len(gt_data.get("boundaries", []))
+            entry.ground_truth.status = GroundTruthStatus.PRESENT if found else GroundTruthStatus.NONE
+            entry.ground_truth.path = resolved_path
+            entry.ground_truth.boundary_count = count if found else None
+            entry.ground_truth.last_verified_at = _now_iso()
+            entry.timestamps.updated_at = _now_iso()
+            return entry
 
-        entry.ground_truth.status = GroundTruthStatus.PRESENT if exists else GroundTruthStatus.NONE
-        entry.ground_truth.path = resolved_path
-        entry.ground_truth.boundary_count = boundary_count if exists else None
-        entry.ground_truth.last_verified_at = _now_iso()
-
-        entry.timestamps.updated_at = _now_iso()
-        try:
-            self.save()
-        except Exception:
-            self._entries[registry_track_id] = snapshot
-            raise
-        return entry
+        return self._mutate(apply)
 
     def update_rekordbox_identity(
         self,
@@ -362,30 +356,26 @@ class TrackRegistry:
         sync result null out a previously-cached content_id/anlz_available/
         waveform_usable when appropriate, which plain "None means skip"
         couldn't express (see the _UNSET sentinel above)."""
-        entry = self._require_entry(registry_track_id)
-        snapshot = copy.deepcopy(entry)
-
         if imported_status is not _UNSET:
-            entry.rekordbox.imported_status = _coerce_enum(
-                RekordboxImportedStatus, imported_status, "imported_status"
-            )
-        if content_id is not _UNSET:
-            entry.rekordbox.content_id = content_id
-        if folder_path_at_verification is not _UNSET:
-            entry.rekordbox.folder_path_at_verification = folder_path_at_verification
-        if anlz_available is not _UNSET:
-            entry.rekordbox.anlz_available = anlz_available
-        if waveform_usable is not _UNSET:
-            entry.rekordbox.waveform_usable = waveform_usable
+            imported_status = _coerce_enum(RekordboxImportedStatus, imported_status, "imported_status")
 
-        entry.rekordbox.last_verified_at = _now_iso()
-        entry.timestamps.updated_at = _now_iso()
-        try:
-            self.save()
-        except Exception:
-            self._entries[registry_track_id] = snapshot
-            raise
-        return entry
+        def apply(entries: dict[str, TrackRegistryEntry]) -> TrackRegistryEntry:
+            entry = _require_entry(entries, registry_track_id)
+            if imported_status is not _UNSET:
+                entry.rekordbox.imported_status = imported_status
+            if content_id is not _UNSET:
+                entry.rekordbox.content_id = content_id
+            if folder_path_at_verification is not _UNSET:
+                entry.rekordbox.folder_path_at_verification = folder_path_at_verification
+            if anlz_available is not _UNSET:
+                entry.rekordbox.anlz_available = anlz_available
+            if waveform_usable is not _UNSET:
+                entry.rekordbox.waveform_usable = waveform_usable
+            entry.rekordbox.last_verified_at = _now_iso()
+            entry.timestamps.updated_at = _now_iso()
+            return entry
+
+        return self._mutate(apply)
 
     def set_notes(self, registry_track_id: str, notes: Optional[str]) -> TrackRegistryEntry:
         """R6: freeform provenance note (schema section 6's `notes` field
@@ -396,16 +386,61 @@ class TrackRegistry:
         the other fields alone (e.g. a legacy pre-Registry track whose
         analysis.trackId is a Trainer export slug, not a New Official
         Library sha256 hash)."""
-        entry = self._require_entry(registry_track_id)
-        snapshot = copy.deepcopy(entry)
-        entry.notes = notes
-        entry.timestamps.updated_at = _now_iso()
-        try:
-            self.save()
-        except Exception:
-            self._entries[registry_track_id] = snapshot
-            raise
-        return entry
+        def apply(entries: dict[str, TrackRegistryEntry]) -> TrackRegistryEntry:
+            entry = _require_entry(entries, registry_track_id)
+            entry.notes = notes
+            entry.timestamps.updated_at = _now_iso()
+            return entry
+
+        return self._mutate(apply)
+
+    def mutate(self, apply: Callable[[dict[str, TrackRegistryEntry]], T]) -> T:
+        """Public form of the locked read-modify-write every method above uses, for callers (the devserver CLI, the
+        duplicate-merge script) that need one custom change applied atomically. ``apply`` receives the entries
+        freshly re-read from disk under the lock and mutates them in place."""
+        return self._mutate(apply)
+
+    def _mutate(self, apply: Callable[[dict[str, TrackRegistryEntry]], T]) -> T:
+        """Lock -> re-read the registry from disk -> apply -> write -> unlock. The in-memory view is replaced only
+        after a successful write, so a failed write never leaves a phantom change in memory."""
+        with storage.registry_lock(self.path):
+            schema_version, entries = _read_entries(self.path)
+            result = apply(entries)
+            storage.write_raw(self.path, schema_version, entries)
+        self.schema_version, self._entries = schema_version, entries
+        return result
+
+
+def _read_entries(path: Path) -> tuple[int, dict[str, TrackRegistryEntry]]:
+    if not path.exists():
+        return SCHEMA_VERSION, {}
+    raw = storage.validate_raw(storage.read_raw(path))
+    return raw["schemaVersion"], storage.parse_entries(raw)
+
+
+def _find_by_audio_path(entries: dict[str, TrackRegistryEntry], audio_path: str) -> Optional[TrackRegistryEntry]:
+    wanted = normalize_audio_path(audio_path)
+    for entry in entries.values():
+        if normalize_audio_path(entry.path.current_audio_path) == wanted:
+            return entry
+    return None
+
+
+def _require_entry(entries: dict[str, TrackRegistryEntry], registry_track_id: str) -> TrackRegistryEntry:
+    entry = entries.get(registry_track_id)
+    if entry is None:
+        raise RegistryConflictError(f"no track registered with registryTrackId={registry_track_id!r}")
+    return entry
+
+
+def _generate_unused_id(entries: dict[str, TrackRegistryEntry]) -> str:
+    for _ in range(10):
+        candidate = str(uuid.uuid4())
+        if candidate not in entries:
+            return candidate
+    # Practically unreachable at uuid4's collision rate; fail loudly
+    # rather than ever silently reuse an existing id.
+    raise RegistryConflictError("could not generate an unused registryTrackId after 10 attempts")
 
 
 def load_registry(path: Union[str, Path] = DEFAULT_REGISTRY_PATH) -> TrackRegistry:

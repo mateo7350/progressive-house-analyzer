@@ -314,11 +314,12 @@ def cleanup_sidecars(content_id: str, track_id: str | None, audio_path: str | No
         if f.is_file():
             f.unlink()
             removed["vocalAnswers"].append(key)
-    registry_id, entries = _find_registry_entry(content_id, registry_path)
-    if registry_id is not None:
-        del entries[registry_id]
-        reg_storage.write_raw(registry_path, SCHEMA_VERSION, entries)
-        removed["trackRegistry"] = registry_id
+    with reg_storage.registry_lock(registry_path):  # re-read inside the registry write lock, never a stale copy
+        registry_id, entries = _find_registry_entry(content_id, registry_path)
+        if registry_id is not None:
+            del entries[registry_id]
+            reg_storage.write_raw(registry_path, SCHEMA_VERSION, entries)
+            removed["trackRegistry"] = registry_id
     if audio_path and mtime_ms is not None:
         hit = _waveform_cache_hit(audio_path, mtime_ms)
         if hit is not None:

@@ -247,6 +247,18 @@ def backfill(
             False,
         )
 
+    same_audio = registry.find_by_audio_path(facts.current_audio_path)  # the one identity rule (normalized path)
+    if same_audio is not None:
+        return (
+            {
+                "action": "ALREADY_REGISTERED_SAME_AUDIO",
+                "registryTrackId": same_audio.registry_track_id,
+                "analysisTrackId": analysis_track_id,
+                "existingAnalysisTrackId": same_audio.analysis.track_id,
+            },
+            False,
+        )
+
     if not apply:
         report = _facts_as_dict(facts)
         report["action"] = "WOULD_CREATE (dry-run, nothing written)"

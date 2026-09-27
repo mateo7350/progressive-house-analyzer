@@ -128,7 +128,10 @@ async function processOneTrack(state: JobState, index: number): Promise<'ok' | '
     return 'ok'
   }
 
-  let parsed: { rekordboxSync?: { status?: string; imported_status?: string; anlz_available?: boolean; waveform_usable?: boolean } } | null = null
+  let parsed: {
+    analysisTrackId?: string
+    rekordboxSync?: { status?: string; imported_status?: string; anlz_available?: boolean; waveform_usable?: boolean }
+  } | null = null
   try {
     parsed = JSON.parse(registerResult.stdout)
   } catch {
@@ -151,8 +154,12 @@ async function processOneTrack(state: JobState, index: number): Promise<'ok' | '
     { python: PYTHON_REKORDBOX, script: EXPORT_PSSI_SCRIPT },
     { python: PYTHON_REKORDBOX, script: EXPORT_WAVEFORM_SCRIPT },
   ]
+  // The registry entry's own analysis id: the ContentID for a track registered by this job, but a New Library sha
+  // id or legacy Trainer slug when the same audio file was already registered (register_rekordbox_track_v1 never
+  // duplicates a file) - the Trainer looks its artifacts up by that id, so export under it.
+  const exportTrackId = parsed?.analysisTrackId || entry.contentId
   for (const step of exportSteps) {
-    const result = await runStep(step.python, step.script, ['--track-id', entry.contentId])
+    const result = await runStep(step.python, step.script, ['--track-id', exportTrackId])
     if (!result.ok) {
       if (result.dbLocked) return 'db_locked'
       entry.status = 'failed'

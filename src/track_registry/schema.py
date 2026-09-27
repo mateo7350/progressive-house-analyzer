@@ -27,6 +27,13 @@ ENTRY_SCHEMA_VERSION = 1
 DEFAULT_REGISTRY_PATH = Path(__file__).resolve().parents[2] / "data" / "track_registry.json"
 
 
+def normalize_audio_path(path: str) -> str:
+    """The ONE rule for "is this the same track": the audio path with backslashes turned into forward slashes
+    and lower-cased (Windows paths are case-insensitive). Every code path that creates an entry - Python
+    directly, and the devserver through scripts/product/track_registry_cli.py - dedupes with it."""
+    return str(path).replace("\\", "/").lower()
+
+
 class _StrEnum(str, enum.Enum):
     def __str__(self) -> str:  # pragma: no cover - cosmetic
         return self.value
