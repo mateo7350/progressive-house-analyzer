@@ -1,4 +1,7 @@
-librosa
-numpy
-matplotlib
+# Direct dependencies of the main .venv (Python 3.13), pinned to the exact
+# installed versions. Full transitive snapshot: requirements-lock-venv.txt
+librosa==1.0.0
+numpy==2.5.2
+matplotlib==3.11.1
 pyloudnorm==0.2.0
+scipy==1.18.0

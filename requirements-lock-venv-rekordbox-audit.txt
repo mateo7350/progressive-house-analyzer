@@ -1,0 +1,15 @@
+# Exact snapshot of .venv-rekordbox-audit (Python 3.11.8), generated 2026-09-27 with pip freeze.
+# Purpose: Rekordbox read/write (pyrekordbox) used by frontend/devserver plugins.
+# Recreate: py -<ver> -m venv .venv-rekordbox-audit && .venv-rekordbox-audit\Scripts\python.exe -m pip install -r requirements-lock-venv-rekordbox-audit.txt
+bidict==0.24.1
+construct==2.10.70
+greenlet==3.5.5
+numpy==2.4.6
+packaging==26.3
+psutil==7.2.2
+pyrekordbox==0.4.4
+python-dateutil==2.9.0.post0
+six==1.17.0
+SQLAlchemy==2.0.52
+sqlcipher3-wheels==0.5.7
+typing_extensions==4.16.0

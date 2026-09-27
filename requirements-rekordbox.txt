@@ -1,0 +1,4 @@
+# Direct dependency of .venv-rekordbox-audit (Python 3.11), pinned to the
+# exact installed version. Full transitive snapshot:
+# requirements-lock-venv-rekordbox-audit.txt
+pyrekordbox==0.4.4
