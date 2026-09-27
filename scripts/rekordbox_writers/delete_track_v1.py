@@ -105,9 +105,10 @@ def _find_registry_entry(content_id: str, registry_path: Path = DEFAULT_REGISTRY
 
 # ---------------------------------------------------------------- preview (read-only)
 def preview_delete(content_id: str, db_path: Path = DB, decisions_dir: Path = rd.DECISIONS_DIR,
-                    answers_dir: Path = vq.ANSWERS_DIR, registry_path: Path = DEFAULT_REGISTRY_PATH) -> dict:
+                    answers_dir: Path | None = None, registry_path: Path = DEFAULT_REGISTRY_PATH) -> dict:
     """Everything deleting this track would remove - never mutates master.db, the app's data, or the audio file.
     The *_dir/*_path params exist only so tests can point this at temp directories instead of the real app data."""
+    answers_dir = vq.answers_dir(answers_dir)
     content_id = str(content_id)
     Rekordbox6Database, tables, get_rekordbox_pid = sync._db_modules()
     db = _open_rekordbox_db(Rekordbox6Database, db_path)
@@ -280,10 +281,11 @@ def _waveform_cache_hit(audio_path: str, mtime_ms: int) -> Path | None:
 
 
 def cleanup_sidecars(content_id: str, track_id: str | None, audio_path: str | None, *, decisions_dir: Path = rd.DECISIONS_DIR,
-                      answers_dir: Path = vq.ANSWERS_DIR, registry_path: Path = DEFAULT_REGISTRY_PATH, re_export_labels: bool = True) -> dict:
+                      answers_dir: Path | None = None, registry_path: Path = DEFAULT_REGISTRY_PATH, re_export_labels: bool = True) -> dict:
     """Removes data/review_decisions, data/vocal_answers and the track_registry entry for this track, and
     (best-effort) its waveform-cache file. Re-exports vocal labels afterward so the CSV stays in sync (tests pass
     re_export_labels=False to skip that - it globs the REAL library roots regardless of answers_dir)."""
+    answers_dir = vq.answers_dir(answers_dir)
     removed = {"reviewDecisions": [], "vocalAnswers": [], "trackRegistry": None, "waveformCache": None}
     mtime_ms = None
     if audio_path and Path(audio_path).is_file():
@@ -324,7 +326,7 @@ def _append_log(entry: dict, log_path: Path = DELETE_LOG) -> None:
 
 # ---------------------------------------------------------------- the whole feature, in order
 def delete_track(content_id: str, confirm: bool = False, track_id: str | None = None, db_path: Path = DB, *,
-                  decisions_dir: Path = rd.DECISIONS_DIR, answers_dir: Path = vq.ANSWERS_DIR,
+                  decisions_dir: Path = rd.DECISIONS_DIR, answers_dir: Path | None = None,
                   registry_path: Path = DEFAULT_REGISTRY_PATH, log_path: Path = DELETE_LOG, re_export_labels: bool = True) -> dict:
     """(1) master.db delete, verified. Only if that succeeds: (2) move the audio file; (3) clean up PHA's own
     sidecar stores. Never runs anything without confirm=True. The extra dir/path params exist only for tests."""

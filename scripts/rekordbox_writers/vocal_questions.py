@@ -45,6 +45,14 @@ DEFAULT_POLICY = {"old_library_auto_rule": "v1"}  # "v2" only after the user acc
 COLOR_ES = {"GREEN": "verde", "AQUAMARINE": "aguamarina", "YELLOW": "amarillo", "BLUE": "azul", "PINK": "rosa", "PURPLE": "violeta", "ORANGE": "naranja", "RED": "rojo"}
 AUDIO_EXTENSIONS = (".wav", ".mp3", ".flac", ".m4a", ".aiff", ".aif", ".ogg")
 
+
+def answers_dir(directory: Path | str | None = None) -> Path:
+    """The vocal-answers folder to read/write. ``None`` means the module-level ``ANSWERS_DIR``, looked up at CALL time
+    rather than bound as a default argument at import time: pointing ``ANSWERS_DIR`` at a temp folder (as the tests do)
+    therefore redirects EVERY read and write here, including export_labels() and the review_api handlers that call it."""
+    return Path(directory) if directory is not None else ANSWERS_DIR
+
+
 _NATIVE_CACHE: dict[str, tuple[float, list[dict]]] = {}
 
 
@@ -266,9 +274,10 @@ def similarity(native: list[dict], fact_a: dict, fact_b: dict) -> float:
     return round(pearson(va, vb), 4)
 
 
-def sibling_candidates(ctx: dict, facts: list[dict], quadrature: int, *, directory: Path = ANSWERS_DIR) -> list[dict]:
+def sibling_candidates(ctx: dict, facts: list[dict], quadrature: int, *, directory: Path | None = None) -> list[dict]:
     """Other quadratures of THIS track worth batch-applying the same answer to: still doubtful and still pending
     (no answer, or a stale one), excluding ``quadrature`` itself. Sorted most-similar-first."""
+    directory = answers_dir(directory)
     native = native_of(ctx)
     fp = fingerprint(ctx)
     doc = load_answers(context_key(ctx), directory)
@@ -296,7 +305,8 @@ def _answers_file(content_key: str, directory: Path) -> Path:
     return Path(directory) / f"{content_key}.json"
 
 
-def load_answers(content_key: str, directory: Path = ANSWERS_DIR) -> dict:
+def load_answers(content_key: str, directory: Path | None = None) -> dict:
+    directory = answers_dir(directory)
     p = _answers_file(content_key, directory)
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {"content_id": content_key, "track": None, "answers": [], "history": []}
 
@@ -312,7 +322,8 @@ def valid_answers(doc: dict, current_fp: str) -> tuple[dict[int, str], list[int]
     return applied, stale
 
 
-def save_answer(ctx: dict, quadrature: int, respuesta: str, directory: Path = ANSWERS_DIR, now: datetime | None = None) -> dict:
+def save_answer(ctx: dict, quadrature: int, respuesta: str, directory: Path | None = None, now: datetime | None = None) -> dict:
+    directory = answers_dir(directory)
     if respuesta not in RESPONSES:
         raise ValueError("Respuesta inválida (sí, no o no sé).")
     facts = {f["quadrature"]: f for f in quadrature_facts(ctx)}
@@ -333,8 +344,9 @@ def save_answer(ctx: dict, quadrature: int, respuesta: str, directory: Path = AN
     return entry
 
 
-def undo_answer(ctx: dict, quadrature: int, directory: Path = ANSWERS_DIR, now: datetime | None = None) -> bool:
+def undo_answer(ctx: dict, quadrature: int, directory: Path | None = None, now: datetime | None = None) -> bool:
     """Removes the answer (kept in ``history``); returns whether there was one."""
+    directory = answers_dir(directory)
     key = context_key(ctx)
     doc = load_answers(key, directory)
     gone = [a for a in doc["answers"] if int(a["quadrature"]) == quadrature]
@@ -347,12 +359,14 @@ def undo_answer(ctx: dict, quadrature: int, directory: Path = ANSWERS_DIR, now: 
     return True
 
 
-def load_policy(directory: Path = ANSWERS_DIR) -> dict:
+def load_policy(directory: Path | None = None) -> dict:
+    directory = answers_dir(directory)
     p = Path(directory) / "_policy.json"
     return {**DEFAULT_POLICY, **(json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {})}
 
 
-def save_policy(rule: str, directory: Path = ANSWERS_DIR) -> dict:
+def save_policy(rule: str, directory: Path | None = None) -> dict:
+    directory = answers_dir(directory)
     if rule not in ("v1", "v2"):
         raise ValueError("Regla inválida.")
     Path(directory).mkdir(parents=True, exist_ok=True)
@@ -361,8 +375,9 @@ def save_policy(rule: str, directory: Path = ANSWERS_DIR) -> dict:
     return policy
 
 
-def export_labels(contexts: list[dict], directory: Path = ANSWERS_DIR) -> Path:
+def export_labels(contexts: list[dict], directory: Path | None = None) -> Path:
     """data/vocal_answers/labels_export.csv - every answer as a human label for future validation."""
+    directory = answers_dir(directory)
     rows = []
     for ctx in contexts:
         doc = load_answers(context_key(ctx), directory)
@@ -384,8 +399,9 @@ def export_labels(contexts: list[dict], directory: Path = ANSWERS_DIR) -> Path:
 
 
 # ------------------------------------------------------------------------------------------ effective cues for a plan
-def effective_state(ctx: dict, directory: Path = ANSWERS_DIR, policy: dict | None = None) -> dict:
+def effective_state(ctx: dict, directory: Path | None = None, policy: dict | None = None) -> dict:
     """Facts, automatic bits, applied answers, final bits and cues of one track."""
+    directory = answers_dir(directory)
     facts = quadrature_facts(ctx)
     fp = fingerprint(ctx)
     doc = load_answers(context_key(ctx), directory)
@@ -395,9 +411,10 @@ def effective_state(ctx: dict, directory: Path = ANSWERS_DIR, policy: dict | Non
     return {"facts": facts, "fingerprint": fp, "doc": doc, "applied": applied, "stale": stale, "auto": auto, "bits": bits, "cues": cues_from_bits(ctx, bits)}
 
 
-def apply_to_plan(plan: dict, ctx: dict, directory: Path = ANSWERS_DIR, policy: dict | None = None) -> dict:
+def apply_to_plan(plan: dict, ctx: dict, directory: Path | None = None, policy: dict | None = None) -> dict:
     """Same plan, but with the cues recomputed from the user's answers / policy. Untouched when nothing changes them, so
     tracks without answers keep exactly the cues (and decision fingerprints) they had."""
+    directory = answers_dir(directory)
     st = effective_state(ctx, directory, policy)
     original = [(round(float(c["start_seconds"]), 3), c["state_bits"]) for c in plan["cues"]]
     new = [(round(float(c["start_seconds"]), 3), c["state_bits"]) for c in st["cues"]]
@@ -407,8 +424,9 @@ def apply_to_plan(plan: dict, ctx: dict, directory: Path = ANSWERS_DIR, policy: 
     return {**plan, "cues": cues, "vocal_changed": True, "vocal_base_cues": plan["cues"]}
 
 
-def build_questions(ctx: dict, *, grid: list[dict] | None = None, directory: Path = ANSWERS_DIR, policy: dict | None = None, pad: float = 3.0) -> list[dict]:
+def build_questions(ctx: dict, *, grid: list[dict] | None = None, directory: Path | None = None, policy: dict | None = None, pad: float = 3.0) -> list[dict]:
     """All doubtful quadratures of a track as ready-to-show questions (answered ones included, flagged)."""
+    directory = answers_dir(directory)
     st = effective_state(ctx, directory, policy)
     loc = Locator(grid) if grid else None
     native = native_of(ctx)

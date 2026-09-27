@@ -191,8 +191,8 @@ class ForgottenTracksTests(unittest.TestCase):
         self.assertEqual(ft.forgotten_keys(self.path), set())
 
     def test_all_plans_filters_out_a_forgotten_key(self):
-        # forgotten_keys()'s default path is bound at function-definition time (like rd.DECISIONS_DIR /
-        # vq.ANSWERS_DIR elsewhere in this codebase), so patch the FUNCTION itself, not the path attribute.
+        # forgotten_keys()'s default path is bound at function-definition time (like rd.DECISIONS_DIR elsewhere in
+        # this codebase), so patch the FUNCTION itself, not the path attribute.
         p1, p2 = plan([3012], content_id="1"), plan([3012], content_id="2")
         ft.forget_track("1", p1, None, None, self.path)
         with patch.object(api, "_base_plans", return_value=[p1, p2]), \

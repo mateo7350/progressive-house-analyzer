@@ -15,6 +15,15 @@ import review_api as api  # noqa: E402
 import vocal_questions as vq  # noqa: E402
 
 
+def isolate_answers_dir(test: unittest.TestCase, directory: Path) -> None:
+    """Points vq.ANSWERS_DIR at ``directory`` for this test. vocal_questions resolves the folder at call time, so every
+    read and write - including the export_labels() the review_api handlers run after each answer - lands there and
+    never in the real data/vocal_answers/."""
+    original = vq.ANSWERS_DIR
+    vq.ANSWERS_DIR = Path(directory)
+    test.addCleanup(lambda: setattr(vq, "ANSWERS_DIR", original))
+
+
 def make_wav(path: Path) -> None:
     import wave
     with wave.open(str(path), "wb") as w:
@@ -28,6 +37,7 @@ class VocalAudioEndpointTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        isolate_answers_dir(self, Path(self.tmp.name) / "vocal_answers")
         self.wav = Path(self.tmp.name) / "track.wav"
         make_wav(self.wav)
         native = [{"time_start": round(i * 0.05, 3), "time_end": round(i * 0.05 + 0.05, 3), "vocal_score": 0.0} for i in range(400)]
@@ -106,6 +116,9 @@ class VocalAudioEndpointTests(unittest.TestCase):
 
 class VocalAnswerEndpointRejectsUnregisteredTests(unittest.TestCase):
     def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        isolate_answers_dir(self, Path(self.tmp.name))
         self._orig = (vq.old_contexts, vq.new_contexts)
         vq.old_contexts = lambda *a, **k: []
         vq.new_contexts = lambda *a, **k: []
@@ -135,7 +148,7 @@ class VocalBatchEndpointTests(unittest.TestCase):
         self.ctx = {"content_id": "BATCH1", "track_id": None, "track": "Batch Track", "path": "x.wav", "source": "old", "audio_sha256": "x",
                     "quadratures": [{"quadrature": i + 1, "start_seconds": i * 15.7, "end_seconds": (i + 1) * 15.7, "harmonic": 1, "rhythm_loaded": 1, "vocal": 0} for i in range(5)],
                     "native": native}
-        self._orig = (vq.old_contexts, vq.new_contexts, vq.ANSWERS_DIR)
+        self._orig = (vq.old_contexts, vq.new_contexts)
         vq.old_contexts = lambda *a, **k: [self.ctx]
         vq.new_contexts = lambda *a, **k: []
 
@@ -143,12 +156,7 @@ class VocalBatchEndpointTests(unittest.TestCase):
             vq.old_contexts, vq.new_contexts = self._orig[0], self._orig[1]
 
         self.addCleanup(restore)
-        self._orig_save = vq.save_answer
-        self._orig_undo = vq.undo_answer
-        vq.save_answer = lambda ctx, q, resp, directory=vq.ANSWERS_DIR, now=None: self._orig_save(ctx, q, resp, self.dir, now)
-        vq.undo_answer = lambda ctx, q, directory=vq.ANSWERS_DIR, now=None: self._orig_undo(ctx, q, self.dir, now)
-        self.addCleanup(lambda: setattr(vq, "save_answer", self._orig_save))
-        self.addCleanup(lambda: setattr(vq, "undo_answer", self._orig_undo))
+        isolate_answers_dir(self, self.dir)
 
     def test_batch_answer_applies_exactly_the_given_list_no_more_no_less(self):
         result = api.cmd_vocal_batch_answer({"contentId": "BATCH1", "quadratures": [1, 3], "respuesta": "si"})
@@ -183,6 +191,18 @@ class VocalBatchEndpointTests(unittest.TestCase):
             with self.assertRaises(api.ApiError) as cm:
                 fn(payload)
             self.assertEqual(cm.exception.code, "UNKNOWN_TRACK")
+
+    def test_answers_and_labels_export_stay_in_the_temp_dir_never_the_real_data_folder(self):
+        # Regression: the handlers re-export labels_export.csv after every answer; that export used to fall back to
+        # the real data/vocal_answers/ (default bound at import time) and overwrite the user's CSV with this fake track.
+        real_csv = ROOT / "data" / "vocal_answers" / "labels_export.csv"
+        before = real_csv.read_bytes() if real_csv.is_file() else None
+        api.cmd_vocal_batch_answer({"contentId": "BATCH1", "quadratures": [1, 3], "respuesta": "si"})
+        api.cmd_vocal_batch_undo({"contentId": "BATCH1", "quadratures": [1]})
+        exported = self.dir / "labels_export.csv"
+        self.assertTrue(exported.is_file())
+        self.assertIn("Batch Track", exported.read_text(encoding="utf-8"))
+        self.assertEqual(before, real_csv.read_bytes() if real_csv.is_file() else None)
 
     def test_siblings_endpoint_never_writes_an_answer_itself(self):
         result = api.cmd_vocal_siblings({"contentId": "BATCH1", "quadrature": 1})
