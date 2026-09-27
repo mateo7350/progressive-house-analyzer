@@ -1,9 +1,7 @@
 // DiscoveryProvider boundary (see docs/PRODUCT_ARCHITECTURE_V1.md §10,
 // refined by docs/BANDCAMP_INTEGRATION_RESEARCH_V1.md §9). DiscoverView is
 // written against this interface only - it never imports anything
-// Bandcamp-specific. bandcampDiscoveryProvider.ts is the first real
-// implementation; MockDiscoveryProvider below stays as an offline/no-network
-// fallback with the same shape.
+// Bandcamp-specific. bandcampDiscoveryProvider.ts is the implementation.
 //
 // V1 scope (confirmed): search() resolves pricing eagerly for the visible
 // result set (no separate getPricing()/getRelease() round-trip per card -
@@ -164,89 +162,4 @@ export interface DiscoveryProvider {
   /** Never performs a checkout/claim/purchase - only resolves the real URL
    * for the UI to open in a new tab so the user can complete it by hand. */
   acquire(result: DiscoveryResult): { checkoutUrl: string }
-}
-
-const MOCK_RESULTS: DiscoveryResult[] = [
-  {
-    id: 'd1',
-    title: 'Deep Horizon',
-    artist: 'Simon Vuarambon',
-    release: 'Horizons EP',
-    source: 'bandcamp (mock)',
-    sourceUrl: 'https://simonvuarambon.bandcamp.com/',
-    genreText: 'electronic',
-    tags: ['deep house', 'progressive house'],
-    pricing: { status: 'FREE_NYP', minimumPrice: 0 },
-    discoveredBy: ['artist:Simon Vuarambon'],
-    relevanceStatus: 'HIGH_MATCH',
-    relevanceReasons: ['artist-seed:Simon Vuarambon', 'tag:progressive house'],
-  },
-  {
-    id: 'd2',
-    title: 'Night Current',
-    artist: 'Nico Echaniz',
-    source: 'bandcamp (mock)',
-    sourceUrl: 'https://bandcamp.com/',
-    genreText: 'electronic',
-    tags: ['house'],
-    pricing: { status: 'MINIMUM_PRICE', minimumPrice: 5, currency: 'USD' },
-    discoveredBy: ['electronic:new'],
-    relevanceStatus: 'NO_MATCH',
-    relevanceReasons: ['weak-only:house', 'insufficient-without-seed-or-strong-tag'],
-  },
-]
-
-/** Offline/no-network fallback with the same interface shape as the real
- * Bandcamp provider - useful for UI work without hitting the network. */
-export class MockDiscoveryProvider implements DiscoveryProvider {
-  async search(query: string, filters: DiscoverySearchFilters): Promise<SearchOutcome> {
-    await new Promise((r) => setTimeout(r, 200))
-    const q = query.trim().toLowerCase()
-    const allowedStatuses: RelevanceStatus[] = filters.includeReview ? ['HIGH_MATCH', 'MATCH', 'REVIEW'] : ['HIGH_MATCH', 'MATCH']
-    const relevant = MOCK_RESULTS.filter((r) => allowedStatuses.includes(r.relevanceStatus))
-    const results = q ? relevant.filter((r) => `${r.title} ${r.artist} ${r.release ?? ''} ${r.tags.join(' ')}`.toLowerCase().includes(q)) : relevant
-    return {
-      results,
-      diagnostics: {
-        rateLimited: false,
-        networkError: false,
-        schemaError: false,
-        searchedCandidates: MOCK_RESULTS.length,
-        relevantFound: relevant.length,
-        freeNypFound: relevant.filter((r) => r.pricing.status === 'FREE_NYP').length,
-      },
-    }
-  }
-
-  async styleSearch(seedUrl: string, _filters: DiscoverySearchFilters): Promise<StyleSearchOutcome> {
-    await new Promise((r) => setTimeout(r, 200))
-    const seed = MOCK_RESULTS.find((r) => r.sourceUrl === seedUrl)
-    const results = MOCK_RESULTS.filter((r) => r.sourceUrl !== seedUrl).map((r) => ({ ...r, styleScore: 1, styleMatchedTags: [{ tag: r.tags[0] ?? '', contribution: 1 }] }))
-    return {
-      results,
-      seedProfile: { seedName: seed?.artist ?? seedUrl, seedType: 'ARTIST', topTags: (seed?.tags ?? []).map((tag) => ({ tag, weight: 1 })) },
-      diagnostics: {
-        rateLimited: false,
-        networkError: false,
-        schemaError: false,
-        searchedCandidates: MOCK_RESULTS.length,
-        relevantFound: results.length,
-        freeNypFound: results.filter((r) => r.pricing.status === 'FREE_NYP').length,
-        seedReleaseCount: seed ? 1 : 0,
-        seedTagCount: seed?.tags.length ?? 0,
-        poolEnriched: MOCK_RESULTS.length,
-        rankedAboveThreshold: results.length,
-      },
-    }
-  }
-
-  async inspectUrl(url: string): Promise<InspectOutcome> {
-    const match = MOCK_RESULTS.find((r) => r.sourceUrl === url)
-    if (!match) return { ok: false, error: 'invalid_url' }
-    return { ok: true, result: match }
-  }
-
-  acquire(result: DiscoveryResult): { checkoutUrl: string } {
-    return { checkoutUrl: result.sourceUrl }
-  }
 }
