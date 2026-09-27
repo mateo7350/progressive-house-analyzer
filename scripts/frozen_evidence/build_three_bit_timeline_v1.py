@@ -1,4 +1,10 @@
-"""Raw diagnostic integration of the three frozen MVP bits on five existing tracks."""
+"""Raw diagnostic integration of the three frozen MVP bits on five existing tracks.
+
+HISTORICAL (2026-09-27): not run by the app; it builds the frozen evidence in
+output/three_bit_timeline_v1/ and imports from scripts/research_archive/.
+Kept unchanged so that evidence stays reproducible. Its COLORS table is NOT
+the product color mapping - see the note next to it.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -29,6 +35,12 @@ TRACKS = {
     "dixieland": {"name": "Will DeKeizer — Dixieland", "lattice": ROOT / "output" / "layer_vocal_exp1" / "lattices" / "Will DeKeizer - Dixieland.json", "lattice_key": "beat_times", "vocal": "Will DeKeizer - Dixieland.mp3"},
 }
 
+# NOT the product mapping: this older table disagrees with the audited
+# src.rekordbox_memorycue_colors.PRODUCT_STATE_COLOR_BY_BITS on 6 of 8 states.
+# Kept only to reproduce the frozen evidence (and the colour labels it passed
+# on to output/memory_cue_projection_v1/, which the app ignores: it recomputes
+# every cue colour from state_bits with the official table). Never copy or
+# import this table.
 COLORS = {"000": "GREEN", "001": "AQUAMARINE", "100": "BLUE", "101": "PINK", "010": "RED", "011": "PURPLE", "110": "YELLOW", "111": "ORANGE"}
 CSS_COLORS = {"GREEN": "#31b65b", "AQUAMARINE": "#25cdb4", "BLUE": "#3777dd", "PINK": "#e86eae", "RED": "#e64b4b", "PURPLE": "#9b59c8", "YELLOW": "#e2bc2d", "ORANGE": "#e88635"}
 

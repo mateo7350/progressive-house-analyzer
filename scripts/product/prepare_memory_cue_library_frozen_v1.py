@@ -1,5 +1,12 @@
 """Resumable orchestration of the already-frozen H/V/R Memory Cue pipeline.
 
+HISTORICAL (2026-09-27): not run by the app. It produced the frozen
+output/memory_cue_library_preparation_v1/full_frozen_hvr_v1/ that the app
+reads (rekordbox_sync.OLD_LIBRARY, vocal_questions.LIBRARY), and it imports
+from scripts/research_archive/. Kept unchanged only so that output stays
+reproducible. Its COLORS table is NOT the product color mapping - see the
+note next to it.
+
 This is deliberately an orchestration artifact: it does not alter frozen
 thresholds, projection policy, colors, beat timing, or Rekordbox data.
 Run ``vocal`` with the SVAD environment and ``harmonic``/``integrate`` with
@@ -20,6 +27,11 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "output" / "memory_cue_library_preparation_v1" / "full_frozen_hvr_v1"
 RANKED = ROOT / "output" / "memory_cue_library_preparation_v1" / "rhythm" / "frozen_rhythm_v1" / "ranked_tracks.csv"
 R_CACHE = ROOT / "output" / "memory_cue_library_preparation_v1" / "rhythm" / "cache"
+# NOT the product mapping: this older table disagrees with the audited
+# src.rekordbox_memorycue_colors.PRODUCT_STATE_COLOR_BY_BITS on 6 of 8 states.
+# Kept only to reproduce the frozen output's "color" labels, which the app
+# ignores: it recomputes every cue colour from state_bits with the official
+# table before showing or writing it. Never copy or import this table.
 COLORS = {"000": "GREEN", "001": "AQUAMARINE", "100": "BLUE", "101": "PINK", "010": "RED", "011": "PURPLE", "110": "YELLOW", "111": "ORANGE"}
 H_DELTA_DB, R_THRESHOLD = -18.0, 3.31250
 
