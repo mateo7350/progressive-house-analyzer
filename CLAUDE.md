@@ -14,9 +14,12 @@ The latter is the current handoff; this file is the short operating contract.
   environments/outputs automatically.
 - `frontend/` (React app + `frontend/devserver/` backend plugins) is the most
   actively developed part of the product, not frozen: product changes there
-  are expected when the user asks for them. `main.py` and `src/` remain
-  stable/frozen unless the user explicitly asks for a change. Research work
-  belongs in `scripts/` and `output/`.
+  are expected when the user asks for them. `src/` remains stable/frozen
+  unless the user explicitly asks for a change. The original command-line
+  analyzer (`main.py`, `src/features.py`, `src/visualization.py`,
+  `src/frontend_export.py`) was removed on 2026-09-27; nothing in the app
+  used it (it is still in Git history). Research work belongs in `scripts/`
+  and `output/`.
 - Never write Rekordbox `master.db` or alter Rekordbox data without explicit,
   separate approval. Prefer the read-only helpers and projection/dry-run
   artifacts.

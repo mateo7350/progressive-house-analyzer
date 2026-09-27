@@ -1,9 +1,10 @@
 # Progressive House Analyzer - current context
 
 Read this before work. The worktree is deliberately broad and dirty: preserve
-unrelated changes; do not commit automatically. `main.py`, `src/` and
-`frontend/` are production/frozen unless explicitly requested. Research lives
-in `scripts/` and `output/`.
+unrelated changes; do not commit automatically. `src/` is production/frozen
+unless explicitly requested; `frontend/` is the actively developed app (see
+`CLAUDE.md`). The original `main.py` analyzer was removed on 2026-09-27.
+Research lives in `scripts/` and `output/`.
 
 ## Product boundary
 

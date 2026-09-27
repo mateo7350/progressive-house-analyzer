@@ -13,12 +13,13 @@ low-end discovery task.
 
 1. Read `CODEX_CONTEXT.md`, then this document.
 2. Inspect the exact files/outputs named for the task before changing code.
-3. Preserve the dirty worktree. The repository has a single initial Git commit
-   and a large set of uncommitted research, outputs, virtual environments, and
-   user changes. Do not auto-commit, clean, reset, delete, or reformat broadly.
-4. Treat `main.py`, `src/`, and `frontend/` as frozen production unless the
-   user explicitly authorizes a product change. Put new research in `scripts/`
-   with materialized evidence in a new, named `output/` directory.
+3. Preserve the worktree. Git history is active (see `CLAUDE.md`); research
+   outputs and virtual environments stay outside Git. Do not auto-commit,
+   clean, reset, delete, or reformat broadly.
+4. Treat `src/` as frozen production unless the user explicitly authorizes a
+   product change; `frontend/` is the actively developed app (see
+   `CLAUDE.md`). Put new research in `scripts/` with materialized evidence in
+   a new, named `output/` directory.
 5. Do not write Rekordbox databases, install/download models, or acquire data
    without explicit user approval. Existing environments are evidence of past
    work, not permission or proof that they run.
@@ -83,10 +84,13 @@ must remain `COMBINATION NOT YET DISCRETIZED`.
 
 ### Legacy entry point and UI
 
-`main.py`, `src/features.py`, `src/frontend_export.py`, and `frontend/` are
-legacy/frozen implementation and presentation material. Several names such as
-`bass_presence` and Energy V3 predate the current contract; they are not
-authority for new product semantics. The root requirements are minimal
+The original command-line analyzer (`main.py`, `src/features.py`,
+`src/visualization.py`, `src/frontend_export.py`) and its metrics viewer were
+removed on 2026-09-27: the app no longer used them (they remain in Git
+history). Names from that era such as `bass_presence` and Energy V3 predate
+the current contract; they are not authority for new product semantics.
+Scripts under `scripts/research_archive/` that imported `src.features` or
+`src.frontend_export` can no longer run as-is. The root requirements are minimal
 (`librosa`, `numpy`, `matplotlib`, `pyloudnorm`); specialist runtimes are kept
 in separate `.venv-*` folders.
 
