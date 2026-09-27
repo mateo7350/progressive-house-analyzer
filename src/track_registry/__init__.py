@@ -16,6 +16,7 @@ from .errors import (
     RegistryDuplicateTrackError,
     RegistryError,
     RegistryLockTimeoutError,
+    RegistrySourceConflictError,
     RegistryValidationError,
 )
 from .schema import (
@@ -49,6 +50,7 @@ __all__ = [
     "RegistryConflictError",
     "RegistryDuplicateTrackError",
     "RegistryLockTimeoutError",
+    "RegistrySourceConflictError",
     "normalize_audio_path",
     "DEFAULT_REGISTRY_PATH",
     "SCHEMA_VERSION",

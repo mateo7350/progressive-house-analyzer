@@ -1,0 +1,158 @@
+"""scripts/product/track_registry_cli.py - the devserver's only way to write data/track_registry.json.
+
+Covers the import/analysis/ground-truth rules that used to live in frontend/devserver/trackRegistryStore.ts
+(resolveImportRegistration, applyAnalysisPatch, computeGroundTruthRefresh), now implemented once in
+src/track_registry. Every case runs the real script as a subprocess against a temp registry, never data/.
+"""
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / "scripts" / "product" / "track_registry_cli.py"
+URL = "https://villa.bandcamp.com/track/one"
+
+
+class TrackRegistryCliTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.registry = self.dir / "track_registry.json"
+        self.new_library = self.dir / "new_library_analysis"
+        self.audio = self.dir / "Villa - One.wav"
+        self.audio.write_bytes(b"audio")
+
+    def cli(self, command, payload):
+        proc = subprocess.run(
+            [sys.executable, str(CLI), command, "--registry-path", str(self.registry), "--new-library-dir", str(self.new_library)],
+            input=json.dumps(payload).encode("utf-8"), capture_output=True, timeout=120)
+        return proc.returncode, json.loads(proc.stdout.decode("utf-8"))
+
+    def tracks(self):
+        return json.loads(self.registry.read_text(encoding="utf-8"))["tracks"] if self.registry.exists() else {}
+
+    def import_(self, path=None, url=URL, title="One"):
+        return self.cli("register-import", {"sourcePlatform": "bandcamp", "ingestMethod": "bandcamp_import", "sourceUrl": url,
+                                            "currentAudioPath": str(path or self.audio), "title": title, "artist": "Villa"})
+
+    # --- register-import
+    def test_import_creates_one_entry_with_uuid4_and_the_source_url(self):
+        code, out = self.import_(title="Mañana ñ")
+        self.assertEqual(code, 0)
+        self.assertTrue(out["created"])
+        entry = out["entry"]
+        self.assertEqual(uuid.UUID(entry["registry_track_id"]).version, 4)
+        self.assertEqual(entry["source"]["source_url"], URL)
+        self.assertEqual(entry["path"]["status"], "OK")
+        self.assertEqual(entry["rekordbox"]["imported_status"], "NOT_IMPORTED")
+        self.assertEqual(entry["analysis"]["status"], "NOT_ANALYZED")
+        self.assertEqual(entry["metadata"]["title"], "Mañana ñ")  # non-ASCII survives the pipe
+        self.assertEqual(len(self.tracks()), 1)
+
+    def test_repeat_import_same_url_same_file_reuses_it_even_with_other_slashes_or_case(self):
+        _, first = self.import_()
+        other_spelling = str(self.audio).replace("\\", "/").upper()
+        code, second = self.import_(path=other_spelling)
+        self.assertEqual(code, 0)
+        self.assertFalse(second["created"])
+        self.assertEqual(second["entry"]["registry_track_id"], first["entry"]["registry_track_id"])
+        self.assertEqual(len(self.tracks()), 1)
+
+    def test_same_url_other_file_that_still_exists_is_a_conflict(self):
+        self.import_()
+        other = self.dir / "elsewhere.wav"
+        other.write_bytes(b"x")
+        before = self.registry.read_bytes()
+        code, out = self.import_(path=other)
+        self.assertEqual(code, 2)
+        self.assertEqual(out["error"], "conflict")
+        self.assertEqual(self.registry.read_bytes(), before)  # nothing written
+
+    def test_same_url_whose_old_file_is_gone_is_repointed_keeping_its_id(self):
+        _, first = self.import_()
+        self.audio.unlink()
+        moved = self.dir / "moved.wav"
+        moved.write_bytes(b"audio")
+        code, out = self.import_(path=moved)
+        self.assertEqual(code, 0)
+        self.assertFalse(out["created"])
+        self.assertEqual(out["entry"]["registry_track_id"], first["entry"]["registry_track_id"])
+        self.assertEqual(out["entry"]["path"]["current_audio_path"], str(moved))
+
+    def test_an_audio_file_already_registered_from_another_source_is_reused(self):
+        sys.path.insert(0, str(ROOT))
+        from src.track_registry import TrackRegistry
+        existing = TrackRegistry.load(self.registry).register_track(
+            source_platform="rekordbox_existing", ingest_method="rekordbox_scan",
+            current_audio_path=str(self.audio).replace("\\", "/"))
+        code, out = self.import_()
+        self.assertEqual(code, 0)
+        self.assertFalse(out["created"])
+        self.assertEqual(out["entry"]["registry_track_id"], existing.registry_track_id)
+        self.assertEqual(len(self.tracks()), 1)
+
+    # --- attach-analysis
+    def test_analysis_progress_attaches_to_the_imported_entry_never_a_new_one(self):
+        _, imported = self.import_()
+        rid = imported["entry"]["registry_track_id"]
+        code, running = self.cli("attach-analysis", {"audioPath": str(self.audio), "status": "RUNNING"})
+        self.assertEqual((code, running["entry"]["analysis"]["status"]), (0, "RUNNING"))
+        code, ready = self.cli("attach-analysis", {"audioPath": str(self.audio).replace("\\", "/"), "status": "READY",
+                                                   "trackId": "754bff2c192b1136",
+                                                   "artifactDir": "data/new_library_analysis/754bff2c192b1136",
+                                                   "analyzedAt": "2026-09-18T03:00:00+00:00"})
+        self.assertEqual(ready["entry"]["registry_track_id"], rid)
+        self.assertEqual(ready["entry"]["analysis"]["track_id"], "754bff2c192b1136")
+        self.assertEqual(ready["entry"]["analysis"]["artifact_dir"], "data/new_library_analysis/754bff2c192b1136")
+        self.assertEqual(len(self.tracks()), 1)
+
+    def test_failed_then_retry_keeps_the_same_entry_and_missing_keys_leave_fields_alone(self):
+        _, imported = self.import_()
+        self.cli("attach-analysis", {"audioPath": str(self.audio), "status": "RUNNING", "trackId": "abc"})
+        _, failed = self.cli("attach-analysis", {"audioPath": str(self.audio), "status": "FAILED"})
+        self.assertEqual(failed["entry"]["analysis"]["track_id"], "abc")  # key absent -> untouched
+        _, cleared = self.cli("attach-analysis", {"audioPath": str(self.audio), "status": "RUNNING", "trackId": None})
+        self.assertIsNone(cleared["entry"]["analysis"]["track_id"])  # explicit null -> cleared
+        self.assertEqual(cleared["entry"]["registry_track_id"], imported["entry"]["registry_track_id"])
+        self.assertEqual(len(self.tracks()), 1)
+
+    def test_attach_for_an_unregistered_file_returns_null_and_writes_nothing(self):
+        self.import_()
+        before = self.registry.read_bytes()
+        code, out = self.cli("attach-analysis", {"audioPath": "C:/not/registered.wav", "status": "RUNNING"})
+        self.assertEqual((code, out["entry"]), (0, None))
+        self.assertEqual(self.registry.read_bytes(), before)
+
+    # --- ground-truth-sync
+    def test_ground_truth_sync_counts_boundaries_read_only(self):
+        _, imported = self.import_()
+        rid = imported["entry"]["registry_track_id"]
+        self.cli("attach-analysis", {"audioPath": str(self.audio), "status": "READY", "trackId": "754bff2c192b1136"})
+        gt_dir = self.new_library / "754bff2c192b1136"
+        gt_dir.mkdir(parents=True)
+        gt_file = gt_dir / "section_ground_truth.json"
+        gt_file.write_text(json.dumps({"boundaries": [{"t": 1}, {"t": 2}, {"t": 3}]}), encoding="utf-8")
+        gt_before = gt_file.read_bytes()
+        code, out = self.cli("ground-truth-sync", {"registryTrackId": rid})
+        self.assertEqual(code, 0)
+        self.assertEqual(out["groundTruth"]["status"], "PRESENT")
+        self.assertEqual(out["groundTruth"]["boundary_count"], 3)
+        self.assertEqual(out["groundTruth"]["path"], "data/new_library_analysis/754bff2c192b1136/section_ground_truth.json")
+        self.assertEqual(gt_file.read_bytes(), gt_before)
+        gt_file.unlink()
+        _, absent = self.cli("ground-truth-sync", {"registryTrackId": rid})
+        self.assertEqual((absent["groundTruth"]["status"], absent["groundTruth"]["boundary_count"]), ("NONE", None))
+
+    def test_ground_truth_sync_reports_not_found_and_not_analyzed(self):
+        _, imported = self.import_()
+        self.assertEqual(self.cli("ground-truth-sync", {"registryTrackId": "nope"})[0], 3)
+        self.assertEqual(self.cli("ground-truth-sync", {"registryTrackId": imported["entry"]["registry_track_id"]})[0], 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -13,13 +13,19 @@ this registry's own entries; it never imports pyrekordbox or opens master.db.
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable, Optional, TypeVar, Union
 
 from . import storage
-from .errors import RegistryConflictError, RegistryDuplicateTrackError, RegistryValidationError
+from .errors import (
+    RegistryConflictError,
+    RegistryDuplicateTrackError,
+    RegistrySourceConflictError,
+    RegistryValidationError,
+)
 from .schema import (
     DEFAULT_REGISTRY_PATH,
     SCHEMA_VERSION,
@@ -394,19 +400,126 @@ class TrackRegistry:
 
         return self._mutate(apply)
 
+    def register_import(
+        self,
+        *,
+        source_platform: Union[SourcePlatform, str],
+        ingest_method: Union[IngestMethod, str],
+        source_url: Optional[str],
+        current_audio_path: str,
+        title: Optional[str] = None,
+        artist: Optional[str] = None,
+        path_exists: Callable[[str], bool] = os.path.exists,
+    ) -> tuple[TrackRegistryEntry, bool]:
+        """Registers an imported audio file (e.g. a Bandcamp download) that is already on disk; returns
+        (entry, created). One locked read-modify-write, formerly the devserver's own resolveImportRegistration:
+
+        - Same source_url already registered: same file (normalized path) -> that entry, unchanged. Its old file is
+          gone from disk -> that entry is repointed to the new file (same id). Its old file still exists -> a
+          RegistrySourceConflictError, never a silent duplicate or overwrite.
+        - Otherwise, the same audio file already registered from any source (the one identity rule) -> that entry,
+          unchanged.
+        - Otherwise a new entry: path status OK (the file was just written), Rekordbox NOT_IMPORTED, not analyzed.
+        """
+        if not current_audio_path or not isinstance(current_audio_path, str):
+            raise RegistryValidationError("current_audio_path is required and must be a non-empty string")
+        source_platform = _coerce_enum(SourcePlatform, source_platform, "source_platform")
+        ingest_method = _coerce_enum(IngestMethod, ingest_method, "ingest_method")
+        changed = []
+
+        def apply(entries: dict[str, TrackRegistryEntry]) -> tuple[TrackRegistryEntry, bool]:
+            now = _now_iso()
+            by_url = next((e for e in entries.values() if source_url and e.source.source_url == source_url), None)
+            if by_url is not None:
+                if normalize_audio_path(by_url.path.current_audio_path) == normalize_audio_path(current_audio_path):
+                    return by_url, False
+                if path_exists(by_url.path.current_audio_path):
+                    raise RegistrySourceConflictError(
+                        f"sourceUrl {source_url} is already registered as {by_url.registry_track_id} with a different, "
+                        f"still-existing audio path ({by_url.path.current_audio_path}) than this import "
+                        f"({current_audio_path}). Refusing to silently create a duplicate entry or overwrite an "
+                        "existing valid path."
+                    )
+                other = _find_by_audio_path(entries, current_audio_path)
+                if other is not None and other.registry_track_id != by_url.registry_track_id:
+                    raise RegistryDuplicateTrackError(
+                        f"{current_audio_path!r} is already registered as {other.registry_track_id}; refusing to "
+                        f"repoint {by_url.registry_track_id} onto it", other)
+                by_url.path.current_audio_path = current_audio_path
+                by_url.path.status = PathStatus.OK
+                by_url.path.last_verified_at = now
+                by_url.timestamps.updated_at = now
+                changed.append(True)
+                return by_url, False
+            same_audio = _find_by_audio_path(entries, current_audio_path)
+            if same_audio is not None:
+                return same_audio, False
+            registry_track_id = _generate_unused_id(entries)
+            entry = TrackRegistryEntry(
+                registry_track_id=registry_track_id,
+                source=SourceInfo(source_platform=source_platform, ingest_method=ingest_method, source_url=source_url,
+                                  original_audio_path=current_audio_path),
+                content=ContentInfo(audio_signature=None),
+                path=PathInfo(current_audio_path=current_audio_path, status=PathStatus.OK, last_verified_at=now,
+                              file_signature=None),
+                metadata=MetadataInfo(title=title, artist=artist),
+                analysis=AnalysisInfo(status=AnalysisStatus.NOT_ANALYZED),
+                ground_truth=GroundTruthInfo(status=GroundTruthStatus.NONE),
+                rekordbox=RekordboxInfo(imported_status=RekordboxImportedStatus.NOT_IMPORTED),
+                timestamps=Timestamps(registered_at=now, updated_at=now),
+            )
+            entries[registry_track_id] = entry
+            changed.append(True)
+            return entry, True
+
+        return self._mutate(apply, write=lambda _result: bool(changed))
+
+    def attach_analysis_run(
+        self,
+        audio_path: str,
+        *,
+        status: Union[AnalysisStatus, str],
+        track_id: Union[str, None, object] = _UNSET,
+        artifact_dir: Union[str, None, object] = _UNSET,
+        analyzed_at: Union[str, None, object] = _UNSET,
+    ) -> Optional[TrackRegistryEntry]:
+        """Records analysis progress on the entry for this audio file (the one identity rule). Returns None - and
+        writes nothing - when the file has no entry (a track can be analyzed without ever being registered). An
+        omitted keyword leaves that field alone; an explicit None clears it."""
+        status = _coerce_enum(AnalysisStatus, status, "status")
+
+        def apply(entries: dict[str, TrackRegistryEntry]) -> Optional[TrackRegistryEntry]:
+            entry = _find_by_audio_path(entries, audio_path)
+            if entry is None:
+                return None
+            entry.analysis.status = status
+            if track_id is not _UNSET:
+                entry.analysis.track_id = track_id
+            if artifact_dir is not _UNSET:
+                entry.analysis.artifact_dir = artifact_dir
+            if analyzed_at is not _UNSET:
+                entry.analysis.analyzed_at = analyzed_at
+            entry.timestamps.updated_at = _now_iso()
+            return entry
+
+        return self._mutate(apply, write=lambda result: result is not None)
+
     def mutate(self, apply: Callable[[dict[str, TrackRegistryEntry]], T]) -> T:
         """Public form of the locked read-modify-write every method above uses, for callers (the devserver CLI, the
         duplicate-merge script) that need one custom change applied atomically. ``apply`` receives the entries
         freshly re-read from disk under the lock and mutates them in place."""
         return self._mutate(apply)
 
-    def _mutate(self, apply: Callable[[dict[str, TrackRegistryEntry]], T]) -> T:
+    def _mutate(self, apply: Callable[[dict[str, TrackRegistryEntry]], T], *,
+                write: Optional[Callable[[T], bool]] = None) -> T:
         """Lock -> re-read the registry from disk -> apply -> write -> unlock. The in-memory view is replaced only
-        after a successful write, so a failed write never leaves a phantom change in memory."""
+        after a successful write, so a failed write never leaves a phantom change in memory. ``write`` (optional)
+        decides from apply's result whether anything changed; when it says no, the file is left untouched."""
         with storage.registry_lock(self.path):
             schema_version, entries = _read_entries(self.path)
             result = apply(entries)
-            storage.write_raw(self.path, schema_version, entries)
+            if write is None or write(result):
+                storage.write_raw(self.path, schema_version, entries)
         self.schema_version, self._entries = schema_version, entries
         return result
 

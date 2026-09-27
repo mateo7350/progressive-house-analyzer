@@ -27,6 +27,10 @@ class RegistryDuplicateTrackError(RegistryConflictError):
         self.existing = existing
 
 
+class RegistrySourceConflictError(RegistryConflictError):
+    """Raised when an import's source URL is already registered for a different audio file that still exists."""
+
+
 class RegistryLockTimeoutError(RegistryError):
     """Raised when the registry write lock could not be acquired in time (another writer
     is still holding a fresh lock). Nothing was written."""

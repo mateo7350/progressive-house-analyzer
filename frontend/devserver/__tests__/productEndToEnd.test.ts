@@ -2,43 +2,41 @@
 // IMPORT -> REGISTRY -> ANALYZE -> PREPARE resolution -> GROUND TRUTH
 // refresh -> TRAINER ELIGIBILITY, chaining the REAL functions
 // bandcampProxyPlugin.ts/analysisProxyPlugin.ts/trackRegistryProxyPlugin.ts
-// actually call, against one temp registry file. Never touches the real
-// data/track_registry.json. Rekordbox facts are set directly via
+// actually call (writes go through registryWriter.ts -> the Python
+// track_registry_cli.py), against one temp registry file. Never touches the
+// real data/track_registry.json. Rekordbox facts are set directly via
 // update-style calls here (the Node side has no Rekordbox reader of its
 // own - R5's real sync is Python-only, validated separately) rather than
 // simulated, since this file's job is the Registry/Prepare/Trainer wiring,
 // not re-proving R5.
 //
 // Run (same no-framework method as every other devserver test file):
-//   npx tsc devserver/trackRegistryStore.ts devserver/__tests__/productEndToEnd.test.ts \
-//     --outDir <tmpdir> --module commonjs --target es2020 --esModuleInterop --skipLibCheck
-//   node <tmpdir>/__tests__/productEndToEnd.test.js
+//   npx tsc devserver/__tests__/productEndToEnd.test.ts --outDir <tmpdir> --module commonjs --target es2020 \
+//     --esModuleInterop --skipLibCheck --ignoreConfig --types node
+//   PHA_REPO_ROOT=<repo> node <tmpdir>/devserver/__tests__/productEndToEnd.test.js  (defaults to ../ from cwd)
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import {
-  registerImportedTrack,
-  attachAnalysisRun,
-  readRegistry,
-  getTrack,
-  resolvePrepareInfo,
-  computeGroundTruthRefresh,
-  getTrainerEligibleTracks,
-  type ImportFacts,
-} from '../trackRegistryStore'
+import { readRegistry, getTrack, resolvePrepareInfo, getTrainerEligibleTracks } from '../trackRegistryStore'
+import { registerImportedTrack, attachAnalysisRun, syncGroundTruth, type ImportFacts, type RegistryWriterOptions } from '../registryWriter'
 
 let passed = 0
-function test(name: string, fn: () => void) {
-  fn()
+async function test(name: string, fn: () => Promise<void>) {
+  await fn()
   passed += 1
   console.log(`ok - ${name}`)
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'product-e2e-'))
 const registryPath = join(dir, 'track_registry.json')
+const writer: RegistryWriterOptions = {
+  repoRoot: process.env.PHA_REPO_ROOT ?? resolve(process.cwd(), '..'),
+  registryPath,
+  newLibraryDir: join(dir, 'new_library_analysis'),
+}
 
-test('full circuit: import -> registry -> analyze -> prepare -> ground truth -> eligibility', () => {
+const circuit = test('full circuit: import -> registry -> analyze -> prepare -> ground truth -> eligibility', async () => {
   // 1. IMPORT -> REGISTRY (same function bandcampProxyPlugin.ts calls after writeSidecar())
   const facts: ImportFacts = {
     sourcePlatform: 'bandcamp',
@@ -48,13 +46,13 @@ test('full circuit: import -> registry -> analyze -> prepare -> ground truth -> 
     title: 'Fixture Track',
     artist: 'Fixture Artist',
   }
-  const { entry: imported, created } = registerImportedTrack(registryPath, facts)
+  const { entry: imported, created } = await registerImportedTrack(facts, writer)
   assert.equal(created, true)
   assert.match(imported.registry_track_id, /^[0-9a-f-]{36}$/i)
   const rid = imported.registry_track_id
 
   // Retry: same sourceUrl, same path -> idempotent, no duplicate.
-  const { entry: retried, created: createdAgain } = registerImportedTrack(registryPath, facts)
+  const { entry: retried, created: createdAgain } = await registerImportedTrack(facts, writer)
   assert.equal(createdAgain, false)
   assert.equal(retried.registry_track_id, rid)
   assert.equal(Object.keys(readRegistry(registryPath).tracks).length, 1)
@@ -63,18 +61,18 @@ test('full circuit: import -> registry -> analyze -> prepare -> ground truth -> 
   // functions analysisProxyPlugin.ts's /run and /status routes call)
   assert.equal(imported.analysis.status, 'NOT_ANALYZED')
 
-  const running = attachAnalysisRun(registryPath, facts.currentAudioPath, { status: 'RUNNING' })
+  const running = await attachAnalysisRun(facts.currentAudioPath, { status: 'RUNNING' }, writer)
   assert.ok(running)
   assert.equal(running!.registry_track_id, rid)
   assert.equal(running!.analysis.status, 'RUNNING')
 
   const analysisTrackId = 'fixture_hash_node_abc123'
-  const ready = attachAnalysisRun(registryPath, facts.currentAudioPath, {
+  const ready = await attachAnalysisRun(facts.currentAudioPath, {
     status: 'READY',
     trackId: analysisTrackId,
     artifactDir: `data/new_library_analysis/${analysisTrackId}`,
     analyzedAt: '2026-09-18T03:10:00.000Z',
-  })
+  }, writer)
   assert.ok(ready)
   assert.equal(ready!.registry_track_id, rid, 'registryTrackId must never change across analysis transitions')
   assert.equal(ready!.analysis.track_id, analysisTrackId)
@@ -108,26 +106,15 @@ test('full circuit: import -> registry -> analyze -> prepare -> ground truth -> 
   }
   writeFileSync(gtPath, JSON.stringify(gtContent), 'utf-8')
 
-  const gtUpdate = computeGroundTruthRefresh(true, gtContent.boundaries.length, `data/new_library_analysis/${analysisTrackId}/section_ground_truth.json`, '2026-09-18T03:13:00.000Z')
-  assert.equal(gtUpdate.status, 'PRESENT')
-  assert.equal(gtUpdate.boundary_count, 2)
-  // computeGroundTruthRefresh never returns/stores the boundaries array
-  // itself - confirm the shape has no such field.
-  assert.equal('boundaries' in gtUpdate, false)
-
-  // Apply it the same way the ground-truth-sync route does, via a direct
-  // entry mutation + writeRegistry - reusing the same read/mutate/write
-  // orchestration shape trackRegistryProxyPlugin.ts's route uses.
-  const docForGtWrite = readRegistry(registryPath)
-  const entryForGtWrite = getTrack(docForGtWrite, rid)!
-  entryForGtWrite.ground_truth = gtUpdate
-  docForGtWrite.tracks[rid] = entryForGtWrite
-  // writeRegistry isn't re-imported here to avoid a second write path;
-  // reuse attachAnalysisRun's sibling by calling registerImportedTrack's
-  // module-level writeRegistry indirectly is unnecessary - just assert the
-  // computed update is correct and would be persisted verbatim by the same
-  // atomic writeRegistry() every other write in this file already
-  // exercises (proven by the READY/RUNNING assertions above succeeding).
+  // The same call the ground-truth-sync route makes: the Python writer re-reads (never writes) the GT file and
+  // stores its presence + boundary count - persisted, then read back from the registry file.
+  const gtSync = await syncGroundTruth(rid, writer)
+  assert.equal(gtSync.status, 'ok')
+  const storedGt = getTrack(readRegistry(registryPath), rid)!.ground_truth
+  assert.equal(storedGt.status, 'PRESENT')
+  assert.equal(storedGt.boundary_count, 2)
+  assert.equal(storedGt.path, `data/new_library_analysis/${analysisTrackId}/section_ground_truth.json`)
+  assert.equal('boundaries' in storedGt, false)  // only the count is stored, never the boundaries themselves
 
   // 5. TRAINER ELIGIBILITY: derived, never persisted - not eligible yet
   // (no Rekordbox facts set).
@@ -163,5 +150,10 @@ test('full circuit: import -> registry -> analyze -> prepare -> ground truth -> 
   assert.equal(Object.keys(readRegistry(registryPath).tracks).length, 1)
 })
 
-console.log(`\n${passed} passed, 0 failed`)
-rmSync(dir, { recursive: true, force: true })
+circuit
+  .then(() => console.log(`\n${passed} passed, 0 failed`))
+  .catch((err) => {
+    console.error(err)
+    process.exitCode = 1
+  })
+  .finally(() => rmSync(dir, { recursive: true, force: true }))

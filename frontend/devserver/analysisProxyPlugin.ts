@@ -15,13 +15,12 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { attachAnalysisRun } from './trackRegistryStore'
+import { attachAnalysisRun } from './registryWriter'
 
 const ROOT = join(__dirname, '..', '..')
 const PYTHON_MAIN = join(ROOT, '.venv', 'Scripts', 'python.exe')
 const ANALYZE_SCRIPT = join(ROOT, 'scripts', 'product', 'analyze_new_library_track_v1.py')
 const NEW_LIBRARY_ANALYSIS_DIR = join(ROOT, 'data', 'new_library_analysis')
-const TRACK_REGISTRY_PATH = join(ROOT, 'data', 'track_registry.json')
 // Anchor V2 alone allows up to 1800s; the vocal specialist subprocess is
 // bounded the same way; HPSS/DSP stages are fast. 20 minutes is a generous
 // ceiling, not an expected duration - a real run on one track took ~3 min.
@@ -94,8 +93,9 @@ export function analysisProxyPlugin(): Plugin {
           // match, and attachAnalysisRun returns null; that's expected, not
           // an error, and never creates a new entry here).
           try {
-            attachAnalysisRun(TRACK_REGISTRY_PATH, audioPath, { status: 'RUNNING' })
-          } catch {
+            await attachAnalysisRun(audioPath, { status: 'RUNNING' })
+          } catch (err) {
+            console.warn('[registry] could not record RUNNING for', audioPath, String(err))
             // Non-fatal: a Registry write hiccup must never block Analyze
             // itself, which has already been kicked off below.
           }
@@ -139,13 +139,14 @@ export function analysisProxyPlugin(): Plugin {
             // FAILED here rather than inventing a new enum value outside an
             // approved schema change.
             try {
-              attachAnalysisRun(TRACK_REGISTRY_PATH, state.audioPath, {
+              await attachAnalysisRun(state.audioPath, {
                 status: summary.final_status === 'READY' ? 'READY' : 'FAILED',
                 trackId: summary.track_id ?? null,
                 artifactDir: summary.output_dir ? `data/new_library_analysis/${summary.track_id}` : null,
                 analyzedAt: summary.finished_at ?? null,
               })
-            } catch {
+            } catch (err) {
+              console.warn('[registry] could not record the final analysis state for', state.audioPath, String(err))
               // Non-fatal - the real analysis artifacts already exist and
               // are the source of truth regardless of this index update.
             }

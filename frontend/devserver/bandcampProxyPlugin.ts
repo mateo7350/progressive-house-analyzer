@@ -30,7 +30,7 @@ import type { SubsonicCredentials } from './subsonicClient'
 import { readLocalConfig, writeLocalConfig, DEFAULT_CONFIG_DIR } from './localConfig'
 import { listPlaylists, getActivePlaylist, createPlaylist, setActivePlaylist, recordDownload, playlistsDir, PlaylistError } from './downloadPlaylists'
 import { cleanTag, tagDownloadedFile, finalizeDownload } from './downloadFinalize'
-import { registerImportedTrack, ImportRegistrationConflictError } from './trackRegistryStore'
+import { registerImportedTrack, ImportRegistrationConflictError } from './registryWriter'
 
 const ROOT = join(__dirname, '..', '..')
 export const TRACK_REGISTRY_PATH = join(ROOT, 'data', 'track_registry.json')
@@ -669,9 +669,9 @@ export function bandcampProxyPlugin(subsonicCreds: SubsonicCredentials = { usern
             // rule). A Registry write failure here is reported per-file in
             // the response but never undoes the already-successful audio
             // import - the file and its sidecar stay exactly as written.
-            function registerOne(destPath: string): { registryTrackId: string; created: boolean } | { error: string } {
+            async function registerOne(destPath: string): Promise<{ registryTrackId: string; created: boolean } | { error: string }> {
               try {
-                const { entry, created } = registerImportedTrack(TRACK_REGISTRY_PATH, {
+                const { entry, created } = await registerImportedTrack({
                   sourcePlatform: 'bandcamp',
                   ingestMethod: 'bandcamp_import',
                   sourceUrl: meta.sourceUrl,
@@ -713,7 +713,7 @@ export function bandcampProxyPlugin(subsonicCreds: SubsonicCredentials = { usern
                 // names are not a source), so only the release artist is
                 // written for those.
                 const metadata = tagDownloadedFile(destPath, { artist: tagArtist, title: multi ? '' : tagTitle })
-                results.push({ audioPath: destPath, sidecarPath, metadata, registry: registerOne(destPath), playlist: recordDownload(DEFAULT_CONFIG_DIR, destPath, `${meta.artist} - ${meta.title}`) })
+                results.push({ audioPath: destPath, sidecarPath, metadata, registry: await registerOne(destPath), playlist: recordDownload(DEFAULT_CONFIG_DIR, destPath, `${meta.artist} - ${meta.title}`) })
               }
             } else {
               const filename = safeFilename(meta.artist, meta.title, ext)
@@ -721,7 +721,7 @@ export function bandcampProxyPlugin(subsonicCreds: SubsonicCredentials = { usern
               copyFileSync(stagedPath, destPath)
               const sidecarPath = writeSidecar(destPath, meta)
               const metadata = tagDownloadedFile(destPath, { artist: tagArtist, title: tagTitle })
-              results.push({ audioPath: destPath, sidecarPath, metadata, registry: registerOne(destPath), playlist: recordDownload(DEFAULT_CONFIG_DIR, destPath, `${meta.artist} - ${meta.title}`) })
+              results.push({ audioPath: destPath, sidecarPath, metadata, registry: await registerOne(destPath), playlist: recordDownload(DEFAULT_CONFIG_DIR, destPath, `${meta.artist} - ${meta.title}`) })
             }
 
             sendJson(200, { files: results, acquisition: 'MANUAL_BANDCAMP_DOWNLOAD', workflowStatus: 'READY_FOR_PREPARE' })

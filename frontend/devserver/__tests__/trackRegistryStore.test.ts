@@ -17,7 +17,6 @@ import {
   getTrack,
   findByAudioPath,
   resolvePrepareInfo,
-  computeGroundTruthRefresh,
   type RegistryDocument,
   type RegistryEntry,
 } from '../trackRegistryStore'
@@ -121,13 +120,8 @@ test('resolvePrepareInfo surfaces existing ground truth status/path/count', () =
   }
 })
 
-// 6. Registry boundaryCount refreshes after a successful save.
-test('computeGroundTruthRefresh reflects a newly saved boundary count', () => {
-  const refreshed = computeGroundTruthRefresh(true, 6, 'data/new_library_analysis/754bff2c192b1136/section_ground_truth.json', '2026-09-18T01:00:00.000Z')
-  assert.equal(refreshed.status, 'PRESENT')
-  assert.equal(refreshed.boundary_count, 6)
-  assert.equal(refreshed.last_verified_at, '2026-09-18T01:00:00.000Z')
-})
+// 6 and 9 (ground-truth refresh: new boundary count, stale NONE corrected when the file exists) moved with the
+// logic to Python: tests/test_track_registry_cli.py test_ground_truth_sync_counts_boundaries_read_only.
 
 // 7. missing Registry track -> clear not-found signal (getTrack returns
 // null; the plugin turns this into an HTTP 404 - see
@@ -147,17 +141,6 @@ test('resolvePrepareInfo reports not-ready when analysis.track_id is null', () =
   if (!info.ready) assert.equal(info.reason, 'not_analyzed')
 })
 
-// 9. Registry says GT NONE but the real file exists -> the refresh (source-
-// of-truth re-derivation) must flip it back to PRESENT, never trust the
-// stale cached NONE.
-test('computeGroundTruthRefresh corrects a stale NONE when the file actually exists', () => {
-  const stale = makeEntry({ ground_truth: { status: 'NONE', path: null, boundary_count: null, last_verified_at: null } })
-  assert.equal(stale.ground_truth.status, 'NONE')
-  const refreshed = computeGroundTruthRefresh(true, 3, 'data/new_library_analysis/754bff2c192b1136/section_ground_truth.json', '2026-09-18T02:00:00.000Z')
-  assert.equal(refreshed.status, 'PRESENT')
-  assert.equal(refreshed.boundary_count, 3)
-})
-
 // 10. No accidental registryTrackId written into analysis artifacts: the
 // artifactDir/analysisTrackId this module resolves must always trace back
 // to analysis.track_id, and section_ground_truth.json's own trackId field
@@ -173,6 +156,17 @@ test('findByAudioPath resolves the same entry a path-based lookup expects, keyed
   assert.equal(found!.registry_track_id, villa.registry_track_id)
   assert.equal(found!.analysis.track_id, '754bff2c192b1136')
   assert.notEqual(found!.analysis.track_id, found!.registry_track_id)
+})
+
+// The one identity rule (normalizeAudioPath, mirrored from src/track_registry/schema.py): the same file is found
+// whatever its slashes or letter case - the lookup the "Edit Sections" path resolution relies on.
+test('findByAudioPath ignores slash direction and letter case', () => {
+  const villa = makeEntry()
+  const doc = makeDoc([villa])
+  for (const spelling of ['C:/DJ Library/BandCamp/Ivo Franza - Villa La Angostura.wav', 'c:\\dj library/bandcamp\\IVO FRANZA - VILLA LA ANGOSTURA.WAV']) {
+    assert.equal(findByAudioPath(doc, spelling)?.registry_track_id, villa.registry_track_id, spelling)
+  }
+  assert.equal(findByAudioPath(doc, 'C:/DJ Library/BandCamp/Other.wav'), null)
 })
 
 console.log(`\n${passed} passed, 0 failed`)

@@ -16,23 +16,21 @@
 // read, and the only write to data/track_registry.json from Rekordbox
 // facts, happens inside that Python process.
 import type { Plugin } from 'vite'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import {
   readRegistry,
-  writeRegistry,
   listTrackSummaries,
   getTrack,
   resolvePrepareInfo,
-  computeGroundTruthRefresh,
   getTrainerEligibleTracks,
   findByAudioPath,
 } from './trackRegistryStore'
+import { syncGroundTruth } from './registryWriter'
 
 const ROOT = join(__dirname, '..', '..')
 const REGISTRY_PATH = join(ROOT, 'data', 'track_registry.json')
-const NEW_LIBRARY_ANALYSIS_DIR = join(ROOT, 'data', 'new_library_analysis')
 const REKORDBOX_AUDIT_PYTHON = join(ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
 const REKORDBOX_SYNC_SCRIPT = join(ROOT, 'scripts', 'rekordbox_readers', 'sync_track_registry_rekordbox_facts_v1.py')
 const REKORDBOX_SYNC_TIMEOUT_MS = 2 * 60 * 1000
@@ -155,35 +153,20 @@ export function trackRegistryProxyPlugin(): Plugin {
           }
 
           if (action === 'ground-truth-sync' && req.method === 'POST') {
+            // The write itself (re-read the GT file, store presence + boundary count) runs in
+            // scripts/product/track_registry_cli.py via registryWriter.ts - this route never writes the registry
+            // and only ever READS section_ground_truth.json (through that script).
             try {
-              const doc = readRegistry(REGISTRY_PATH)
-              const entry = getTrack(doc, registryTrackId)
-              if (!entry) {
+              const result = await syncGroundTruth(registryTrackId)
+              if (result.status === 'not_found') {
                 sendJson(404, { error: 'not_found', registryTrackId })
                 return
               }
-              if (!entry.analysis.track_id) {
+              if (result.status === 'not_analyzed') {
                 sendJson(400, { error: 'not_analyzed', registryTrackId })
                 return
               }
-
-              const groundTruthPathAbs = join(NEW_LIBRARY_ANALYSIS_DIR, entry.analysis.track_id, 'section_ground_truth.json')
-              const groundTruthPathRel = `data/new_library_analysis/${entry.analysis.track_id}/section_ground_truth.json`
-              const exists = existsSync(groundTruthPathAbs)
-              let boundaryCount: number | null = null
-              if (exists) {
-                // Read-only: count boundaries, never write this file.
-                const gt = JSON.parse(readFileSync(groundTruthPathAbs, 'utf-8')) as { boundaries?: unknown[] }
-                boundaryCount = Array.isArray(gt.boundaries) ? gt.boundaries.length : 0
-              }
-
-              const nowIso = new Date().toISOString()
-              entry.ground_truth = computeGroundTruthRefresh(exists, boundaryCount, groundTruthPathRel, nowIso)
-              entry.timestamps.updated_at = nowIso
-              doc.tracks[registryTrackId] = entry
-
-              writeRegistry(REGISTRY_PATH, doc)
-              sendJson(200, { groundTruth: entry.ground_truth })
+              sendJson(200, { groundTruth: result.groundTruth })
             } catch (err) {
               // Per instruction: a Registry sync failure after a successful
               // GT save must be reported clearly, never presented as if the
