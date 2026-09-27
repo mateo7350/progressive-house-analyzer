@@ -102,8 +102,11 @@ class AnswerApplicationTests(unittest.TestCase):
         self.assertEqual(bits[1], 0)  # the answer overrides it
 
     def test_invalid_response_rejected(self):
-        with self.assertRaises(ValueError):
-            vq.save_answer(self.ctx, 1, "tal_vez")
+        # Explicit temp folder: stays isolated even if validation ever moves after the write.
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                vq.save_answer(self.ctx, 1, "tal_vez", Path(tmp))
+            self.assertEqual(list(Path(tmp).iterdir()), [])  # rejected before anything was written
 
 
 class SaveLoadUndoTests(unittest.TestCase):

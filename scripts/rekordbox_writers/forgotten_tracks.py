@@ -24,18 +24,28 @@ FORGOTTEN_PATH = ROOT / "data" / "review_decisions" / "_forgotten.json"
 SAFE_KEY = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 
 
-def load_forgotten(path: Path = FORGOTTEN_PATH) -> dict:
+def forgotten_path(path: Path | str | None = None) -> Path:
+    """The forgotten-tracks archive file. ``None`` means the module-level ``FORGOTTEN_PATH``, looked up at CALL time
+    (not bound as a default argument at import time), so pointing ``FORGOTTEN_PATH`` at a temp file redirects every
+    read and write in this module."""
+    return Path(path) if path is not None else FORGOTTEN_PATH
+
+
+def load_forgotten(path: Path | None = None) -> dict:
+    path = forgotten_path(path)
     return json.loads(Path(path).read_text(encoding="utf-8")) if Path(path).is_file() else {}
 
 
-def forgotten_keys(path: Path = FORGOTTEN_PATH) -> set[str]:
+def forgotten_keys(path: Path | None = None) -> set[str]:
+    path = forgotten_path(path)
     return set(load_forgotten(path).keys())
 
 
 def forget_track(key: str, plan: dict, decision: dict | None, vocal_answers: dict | None,
-                 path: Path = FORGOTTEN_PATH, now: datetime | None = None) -> dict:
+                 path: Path | None = None, now: datetime | None = None) -> dict:
     """Archives ``plan``/``decision``/``vocal_answers`` under ``key`` and returns the saved entry. An explicit user
     action only (review_api.cmd_forget_track) - never called automatically."""
+    path = forgotten_path(path)
     if not SAFE_KEY.match(key):
         raise ValueError(f"unsafe forgotten-track key: {key!r}")
     doc = load_forgotten(path)

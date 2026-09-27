@@ -34,6 +34,13 @@ SAFE_KEY = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 MAX_HISTORY = 20
 
 
+def decisions_dir(directory: Path | str | None = None) -> Path:
+    """The review-decisions folder to read/write. ``None`` means the module-level ``DECISIONS_DIR``, looked up at
+    CALL time (not bound as a default argument at import time), so pointing ``DECISIONS_DIR`` at a temp folder
+    redirects every read and write in this module."""
+    return Path(directory) if directory is not None else DECISIONS_DIR
+
+
 def normalize_path(path: str | Path) -> str:
     """Slash- and case-insensitive path form used to match audio paths to DjmdContent.FolderPath."""
     return str(path).replace("\\", "/").rstrip("/").lower()
@@ -67,7 +74,8 @@ def _path(key: str, directory: Path) -> Path:
     return Path(directory) / f"{key}.json"
 
 
-def load_decision(key: str, directory: Path = DECISIONS_DIR) -> dict | None:
+def load_decision(key: str, directory: Path | None = None) -> dict | None:
+    directory = decisions_dir(directory)
     p = _path(key, directory)
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
 
@@ -108,9 +116,10 @@ def validate_decision(d: dict, n_cues: int) -> dict:
             "cue_overrides": overrides}
 
 
-def save_decision(key: str, plan: dict, fp: str | None, payload: dict, directory: Path = DECISIONS_DIR,
+def save_decision(key: str, plan: dict, fp: str | None, payload: dict, directory: Path | None = None,
                   now: datetime | None = None) -> dict:
     """Explicit user action. Keeps the previous decision in ``history`` (never silently lost)."""
+    directory = decisions_dir(directory)
     clean = validate_decision(payload, len(plan.get("cues") or []))
     old = load_decision(key, directory)
     doc = empty_decision(key, plan, fp)
@@ -127,8 +136,9 @@ def save_decision(key: str, plan: dict, fp: str | None, payload: dict, directory
     return doc
 
 
-def restore_proposal(key: str, plan: dict, fp: str | None, directory: Path = DECISIONS_DIR) -> dict:
+def restore_proposal(key: str, plan: dict, fp: str | None, directory: Path | None = None) -> dict:
     """'Restaurar propuesta': back to pending with no corrections (the corrected one stays in history)."""
+    directory = decisions_dir(directory)
     return save_decision(key, plan, fp, {"status": "pending"}, directory)
 
 
@@ -153,8 +163,9 @@ def usable(decision: dict | None, current_fp: str | None) -> bool:
     return bool(decision) and decision.get("status") in ("approved", "corrected") and not is_stale(decision, current_fp)
 
 
-def migrate_to_content_id(plan: dict, content_id: str, directory: Path = DECISIONS_DIR) -> bool:
+def migrate_to_content_id(plan: dict, content_id: str, directory: Path | None = None) -> bool:
     """Copy pha_<track_id> -> <content_id> once the track appears in Rekordbox (old file kept)."""
+    directory = decisions_dir(directory)
     if not plan.get("track_id") or not content_id:
         return False
     src, dst = _path(f"pha_{plan['track_id']}", directory), _path(str(content_id), directory)

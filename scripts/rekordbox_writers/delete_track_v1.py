@@ -91,8 +91,16 @@ def _cascade_models(tables) -> list[tuple[str, type]]:
     return sorted(out)
 
 
-def _find_registry_entry(content_id: str, registry_path: Path = DEFAULT_REGISTRY_PATH):
+def _or_current(value: Path | str | None, current: Path) -> Path:
+    """``value`` if given, else ``current`` - callers pass the module-level constant (DB, OUT_DIR, DELETE_LOG,
+    DEFAULT_REGISTRY_PATH) read at CALL time instead of binding it as a default argument at import time, so tests
+    that point those constants at temp paths redirect every read and write in this module."""
+    return Path(value) if value is not None else current
+
+
+def _find_registry_entry(content_id: str, registry_path: Path | None = None):
     """(registry_track_id, all entries) for the entry whose rekordbox.content_id matches, or (None, entries)."""
+    registry_path = _or_current(registry_path, DEFAULT_REGISTRY_PATH)
     if not registry_path.exists():
         return None, {}
     raw = reg_storage.validate_raw(reg_storage.read_raw(registry_path))
@@ -104,11 +112,14 @@ def _find_registry_entry(content_id: str, registry_path: Path = DEFAULT_REGISTRY
 
 
 # ---------------------------------------------------------------- preview (read-only)
-def preview_delete(content_id: str, db_path: Path = DB, decisions_dir: Path = rd.DECISIONS_DIR,
-                    answers_dir: Path | None = None, registry_path: Path = DEFAULT_REGISTRY_PATH) -> dict:
+def preview_delete(content_id: str, db_path: Path | None = None, decisions_dir: Path | None = None,
+                    answers_dir: Path | None = None, registry_path: Path | None = None) -> dict:
     """Everything deleting this track would remove - never mutates master.db, the app's data, or the audio file.
     The *_dir/*_path params exist only so tests can point this at temp directories instead of the real app data."""
+    db_path = _or_current(db_path, DB)
+    decisions_dir = rd.decisions_dir(decisions_dir)
     answers_dir = vq.answers_dir(answers_dir)
+    registry_path = _or_current(registry_path, DEFAULT_REGISTRY_PATH)
     content_id = str(content_id)
     Rekordbox6Database, tables, get_rekordbox_pid = sync._db_modules()
     db = _open_rekordbox_db(Rekordbox6Database, db_path)
@@ -169,9 +180,11 @@ def _confirm_deleted_persisted(db_path: Path, content_id: str, sha_before: str) 
             "still_there": child.get("still_there"), "wal_bytes": wal_bytes, "db_sha256_after": sha_after}
 
 
-def run_delete_db(content_id: str, db_path: Path = DB, out_dir: Path = OUT_DIR) -> dict:
+def run_delete_db(content_id: str, db_path: Path | None = None, out_dir: Path | None = None) -> dict:
     """The master.db half only. Rollback + nothing written on any failure before commit. Raises DeleteBlocked /
     RuntimeError; never touches the audio file or PHA's own data - see delete_track() for the full sequence."""
+    db_path = _or_current(db_path, DB)
+    out_dir = _or_current(out_dir, OUT_DIR)
     Rekordbox6Database, tables, get_rekordbox_pid = sync._db_modules()
     if get_rekordbox_pid():
         raise DeleteBlocked("Cerrá Rekordbox para borrar (también su Agent, si sigue abierto en segundo plano).", "REKORDBOX_OPEN")
@@ -280,12 +293,14 @@ def _waveform_cache_hit(audio_path: str, mtime_ms: int) -> Path | None:
     return hit if hit.is_file() else None
 
 
-def cleanup_sidecars(content_id: str, track_id: str | None, audio_path: str | None, *, decisions_dir: Path = rd.DECISIONS_DIR,
-                      answers_dir: Path | None = None, registry_path: Path = DEFAULT_REGISTRY_PATH, re_export_labels: bool = True) -> dict:
+def cleanup_sidecars(content_id: str, track_id: str | None, audio_path: str | None, *, decisions_dir: Path | None = None,
+                      answers_dir: Path | None = None, registry_path: Path | None = None, re_export_labels: bool = True) -> dict:
     """Removes data/review_decisions, data/vocal_answers and the track_registry entry for this track, and
     (best-effort) its waveform-cache file. Re-exports vocal labels afterward so the CSV stays in sync (tests pass
     re_export_labels=False to skip that - it globs the REAL library roots regardless of answers_dir)."""
+    decisions_dir = rd.decisions_dir(decisions_dir)
     answers_dir = vq.answers_dir(answers_dir)
+    registry_path = _or_current(registry_path, DEFAULT_REGISTRY_PATH)
     removed = {"reviewDecisions": [], "vocalAnswers": [], "trackRegistry": None, "waveformCache": None}
     mtime_ms = None
     if audio_path and Path(audio_path).is_file():
@@ -317,7 +332,8 @@ def cleanup_sidecars(content_id: str, track_id: str | None, audio_path: str | No
     return removed
 
 
-def _append_log(entry: dict, log_path: Path = DELETE_LOG) -> None:
+def _append_log(entry: dict, log_path: Path | None = None) -> None:
+    log_path = _or_current(log_path, DELETE_LOG)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log = json.loads(log_path.read_text(encoding="utf-8")) if log_path.is_file() else []
     log.append(entry)
@@ -325,14 +341,15 @@ def _append_log(entry: dict, log_path: Path = DELETE_LOG) -> None:
 
 
 # ---------------------------------------------------------------- the whole feature, in order
-def delete_track(content_id: str, confirm: bool = False, track_id: str | None = None, db_path: Path = DB, *,
-                  decisions_dir: Path = rd.DECISIONS_DIR, answers_dir: Path | None = None,
-                  registry_path: Path = DEFAULT_REGISTRY_PATH, log_path: Path = DELETE_LOG, re_export_labels: bool = True) -> dict:
+def delete_track(content_id: str, confirm: bool = False, track_id: str | None = None, db_path: Path | None = None, *,
+                  decisions_dir: Path | None = None, answers_dir: Path | None = None, registry_path: Path | None = None,
+                  log_path: Path | None = None, out_dir: Path | None = None, re_export_labels: bool = True) -> dict:
     """(1) master.db delete, verified. Only if that succeeds: (2) move the audio file; (3) clean up PHA's own
-    sidecar stores. Never runs anything without confirm=True. The extra dir/path params exist only for tests."""
+    sidecar stores. Never runs anything without confirm=True. The extra dir/path params exist only for tests;
+    each None means the matching module-level default, resolved at call time by the function that uses it."""
     if not confirm:
         raise DeleteBlocked("Falta confirmación explícita: no se borró nada.", "CONFIRM_REQUIRED")
-    db_result = run_delete_db(str(content_id), db_path=db_path)
+    db_result = run_delete_db(str(content_id), db_path=db_path, out_dir=out_dir)
     move_result = move_to_eliminados(db_result["path"])
     sidecars = cleanup_sidecars(str(content_id), track_id, db_result["path"], decisions_dir=decisions_dir,
                                  answers_dir=answers_dir, registry_path=registry_path, re_export_labels=re_export_labels)

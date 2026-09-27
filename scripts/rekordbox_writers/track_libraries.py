@@ -27,11 +27,19 @@ SAFE_KEY = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 MAX_NAME_LEN = 60
 
 
+def store_path(path: Path | str | None = None) -> Path:
+    """The track-libraries store file. ``None`` means the module-level ``STORE_PATH``, looked up at CALL time (not
+    bound as a default argument at import time), so pointing ``STORE_PATH`` at a temp file redirects every read and
+    write in this module."""
+    return Path(path) if path is not None else STORE_PATH
+
+
 def _empty() -> dict:
     return {"schema": "pha_track_libraries_v1", "libraries": [], "assignments": {}}
 
 
-def load(path: Path = STORE_PATH) -> dict:
+def load(path: Path | None = None) -> dict:
+    path = store_path(path)
     if not path.is_file():
         return _empty()
     doc = json.loads(path.read_text(encoding="utf-8"))
@@ -40,7 +48,8 @@ def load(path: Path = STORE_PATH) -> dict:
     return doc
 
 
-def _save(doc: dict, path: Path = STORE_PATH) -> None:
+def _save(doc: dict, path: Path | None = None) -> None:
+    path = store_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -54,13 +63,15 @@ def _clean_name(name: str) -> str:
     return name
 
 
-def list_libraries(path: Path = STORE_PATH) -> dict:
+def list_libraries(path: Path | None = None) -> dict:
     """Raw doc ({libraries, assignments}) - counts are computed by the caller against the
     actual known tracks (this module has no notion of which tracks exist)."""
+    path = store_path(path)
     return load(path)
 
 
-def create_library(name: str, path: Path = STORE_PATH) -> dict:
+def create_library(name: str, path: Path | None = None) -> dict:
+    path = store_path(path)
     clean = _clean_name(name)
     doc = load(path)
     if any(lib["name"].lower() == clean.lower() for lib in doc["libraries"]):
@@ -71,7 +82,8 @@ def create_library(name: str, path: Path = STORE_PATH) -> dict:
     return lib
 
 
-def rename_library(library_id: str, name: str, path: Path = STORE_PATH) -> dict:
+def rename_library(library_id: str, name: str, path: Path | None = None) -> dict:
+    path = store_path(path)
     clean = _clean_name(name)
     doc = load(path)
     lib = next((x for x in doc["libraries"] if x["id"] == library_id), None)
@@ -84,9 +96,10 @@ def rename_library(library_id: str, name: str, path: Path = STORE_PATH) -> dict:
     return lib
 
 
-def delete_library(library_id: str, path: Path = STORE_PATH) -> None:
+def delete_library(library_id: str, path: Path | None = None) -> None:
     """Deletes the library; every track assigned to it goes back to unassigned (never deleted,
     never reassigned to a guess - the user reorganizes from a clean unassigned state)."""
+    path = store_path(path)
     doc = load(path)
     before = len(doc["libraries"])
     doc["libraries"] = [x for x in doc["libraries"] if x["id"] != library_id]
@@ -96,10 +109,11 @@ def delete_library(library_id: str, path: Path = STORE_PATH) -> None:
     _save(doc, path)
 
 
-def assign(keys: list[str], library_id: str | None, path: Path = STORE_PATH) -> int:
+def assign(keys: list[str], library_id: str | None, path: Path | None = None) -> int:
     """Moves every track in ``keys`` into ``library_id`` (None = unassign), all at once - a
     single track and a bulk move are the exact same call with a list of 1 or many. Returns how
     many keys were actually valid/changed."""
+    path = store_path(path)
     bad = [k for k in keys if not SAFE_KEY.match(k)]
     if bad:
         raise ValueError(f"Identificador de track inválido: {bad[0]!r}")

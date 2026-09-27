@@ -107,6 +107,15 @@ class DeleteTrackTestCase(unittest.TestCase):
         self.decisions_dir = self.tmp / "review_decisions"
         self.answers_dir = self.tmp / "vocal_answers"
         self.registry_path = self.tmp / "track_registry.json"
+        self.log_path = self.tmp / "deleted_log.json"
+        # Every default location delete_track_v1 can fall back to points into this test's temp folder. The module
+        # resolves them at call time, so even a call that forgets to pass a path can never reach the real
+        # master.db, output/delete_track_v1/, data/ or the waveform cache.
+        for module, name, value in ((dt, "DB", self.db_path), (dt, "OUT_DIR", self.out_dir), (dt, "DELETE_LOG", self.log_path),
+                                    (dt, "DEFAULT_REGISTRY_PATH", self.registry_path), (dt, "WAVEFORM_CACHE_DIR", self.tmp / "waveform-cache"),
+                                    (dt.rd, "DECISIONS_DIR", self.decisions_dir), (dt.vq, "ANSWERS_DIR", self.answers_dir)):
+            self.addCleanup(setattr, module, name, getattr(module, name))
+            setattr(module, name, value)
 
         self._rekordbox_open = False
         self._orig_db_modules = sync._db_modules
@@ -190,7 +199,10 @@ class DeleteTrackTestCase(unittest.TestCase):
     def test_delete_requires_confirm(self):
         self._seed()
         with self.assertRaises(dt.DeleteBlocked) as ctx:
-            dt.delete_track("1", confirm=False, db_path=self.db_path)
+            # Every path explicit and temp: this must stay isolated even if the confirm check ever moves later.
+            dt.delete_track("1", confirm=False, db_path=self.db_path, decisions_dir=self.decisions_dir,
+                            answers_dir=self.answers_dir, registry_path=self.registry_path,
+                            log_path=self.log_path, out_dir=self.out_dir, re_export_labels=False)
         self.assertEqual(ctx.exception.code, "CONFIRM_REQUIRED")
         self.assertEqual(self._counts("1"), (2, 1, 2))  # nothing touched
 
@@ -327,15 +339,40 @@ class DeleteTrackTestCase(unittest.TestCase):
         (self.decisions_dir / "1.json").write_text("{}")
         result = dt.delete_track("1", confirm=True, db_path=self.db_path, decisions_dir=self.decisions_dir,
                                   answers_dir=self.answers_dir, registry_path=self.registry_path,
-                                  log_path=self.tmp / "deleted_log.json", re_export_labels=False)
+                                  log_path=self.log_path, out_dir=self.out_dir, re_export_labels=False)
         self.assertTrue(result["ok"])
         self.assertTrue(result["db"]["ok"])
         self.assertEqual(self._counts("1"), (0, 0, 1))
         self.assertFalse(target_audio.exists())
         self.assertTrue(Path(result["audio"]["movedTo"]).is_file())
         self.assertEqual(result["sidecars"]["reviewDecisions"], ["1"])
-        log = json.loads((self.tmp / "deleted_log.json").read_text())
+        log = json.loads(self.log_path.read_text())
         self.assertEqual(log[0]["contentId"], "1")
+
+    def test_delete_with_no_paths_given_stays_entirely_inside_the_temp_folder(self):
+        # Regression: run_delete_db's report used to default to the REAL output/delete_track_v1/ (bound at import
+        # time), so every test run left a fake delete_1_*.json among the user's real delete reports.
+        def real_snapshot():
+            data = ROOT / "data"
+            files = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in data.rglob("*") if p.is_file()} if data.is_dir() else {}
+            reports = ROOT / "output" / "delete_track_v1"
+            listing = sorted((p.name, p.stat().st_mtime_ns) for p in reports.iterdir()) if reports.is_dir() else []
+            return files, listing
+
+        target_audio, _ = self._seed()
+        orig_contexts = (dt.vq.old_contexts, dt.vq.new_contexts)
+        dt.vq.old_contexts = dt.vq.new_contexts = lambda *a, **k: []  # keep the (default) label re-export fast
+        self.addCleanup(lambda: (setattr(dt.vq, "old_contexts", orig_contexts[0]), setattr(dt.vq, "new_contexts", orig_contexts[1])))
+        self.assertEqual(dt.DB, self.db_path)
+        self.assertNotEqual(dt.DB, sync.DB, "the default DB must be the temp test DB, never the real master.db")
+        before = real_snapshot()
+        result = dt.delete_track("1", confirm=True)  # no db/out/log/registry/decisions/answers paths at all
+        self.assertTrue(result["ok"])
+        self.assertFalse(target_audio.exists())
+        self.assertEqual(len(list(self.out_dir.glob("delete_1_*.json"))), 1)  # the report landed in the temp folder
+        self.assertEqual(json.loads(self.log_path.read_text())[0]["contentId"], "1")
+        self.assertTrue((self.answers_dir / "labels_export.csv").is_file())
+        self.assertEqual(before, real_snapshot())  # real data/ and output/delete_track_v1/ byte-for-byte unchanged
 
     def test_delete_track_does_not_move_the_file_if_the_db_delete_is_blocked(self):
         target_audio, _ = self._seed()
