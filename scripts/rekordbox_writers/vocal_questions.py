@@ -68,6 +68,8 @@ def _load_native(path: Path, key: str | None = None) -> list[dict]:
     return native
 
 
+# old_contexts/new_contexts still bind their default paths at import time. Reviewed 2026-09-27 and accepted as low
+# risk: they only read. See docs/PATH_DEFAULTS_AUDIT_V1.md.
 def old_contexts(library: Path = LIBRARY) -> list[dict]:
     summary = json.loads((library / "summary.json").read_text(encoding="utf-8"))
     out = []

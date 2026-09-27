@@ -81,6 +81,8 @@ def _first_beat_ms(record: dict):
         return None
 
 
+# The plans_from_* readers below still bind their default paths at import time. Reviewed 2026-09-27 and accepted as
+# low risk: they only read (no writes anywhere in them or their helpers). See docs/PATH_DEFAULTS_AUDIT_V1.md.
 def plans_from_old_library(summary_path: Path = OLD_LIBRARY) -> list[dict]:
     """READY tracks of the frozen H/V/R library. Its ``color`` label is wrong and only kept as info."""
     rows = json.loads(Path(summary_path).read_text(encoding="utf-8"))["tracks"]
@@ -362,6 +364,13 @@ def rekordbox_pid() -> int:
     return hit[0] if hit else 0
 
 
+def db_path_or_default(db_path: Path | str | None = None) -> Path:
+    """The master.db to use. ``None`` means the module-level ``DB`` (the real Rekordbox master.db), looked up at CALL
+    time rather than bound as a default argument at import time: pointing ``DB`` at a temp file (as the tests do)
+    therefore redirects every open, hash and backup in run_dry_run()/run_write(), never the real database."""
+    return Path(db_path) if db_path is not None else DB
+
+
 def _db_modules():
     from pyrekordbox import Rekordbox6Database
     from pyrekordbox.db6 import tables
@@ -576,8 +585,9 @@ def snapshot_cue_hashes(session, tables) -> dict:
 
 
 # ------------------------------------------------------------------ runs
-def run_dry_run(plans: list[dict], out_dir: Path, db_path: Path = DB) -> dict:
+def run_dry_run(plans: list[dict], out_dir: Path, db_path: Path | None = None) -> dict:
     """Read-only over all plans; writes cues CSV + per-track summary CSV/JSON."""
+    db_path = db_path_or_default(db_path)
     Rekordbox6Database, tables, get_rekordbox_pid = _db_modules()
     if get_rekordbox_pid():
         raise RuntimeError("BLOCKED_REKORDBOX_OPEN")
@@ -747,8 +757,9 @@ def _release_db(db) -> None:
         engine.dispose()
 
 
-def run_write(plans: list[dict], out_dir: Path, db_path: Path = DB, expected_hashes: dict | None = None) -> dict:
+def run_write(plans: list[dict], out_dir: Path, db_path: Path | None = None, expected_hashes: dict | None = None) -> dict:
     """All-or-nothing: any blocked track or failed pre-commit verification -> rollback, nothing written."""
+    db_path = db_path_or_default(db_path)
     Rekordbox6Database, tables, get_rekordbox_pid = _db_modules()
     if get_rekordbox_pid():
         raise RuntimeError("BLOCKED_REKORDBOX_OPEN")
