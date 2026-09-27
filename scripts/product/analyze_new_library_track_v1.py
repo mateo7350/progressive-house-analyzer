@@ -69,6 +69,7 @@ from run_bass_quality_diagnostic_v1 import (  # noqa: E402
     run_anchor_v2,
 )
 from build_v1_integrated_vm_poc import GAP, MIN_DUR, THRESHOLD as VOCAL_THRESHOLD, post_vocal  # noqa: E402
+from post_vocal_v2 import MIN_REAL_COVERAGE, USE_VOCAL_RULE_V2, post_vocal_v2, vocal_rule_version  # noqa: E402  (versioned V rule + config switch)
 from src.memory_cue_projection import project_state_runs  # noqa: E402
 from src.rekordbox_memorycue_colors import MEMORY_CUE_COLOR_BY_LABEL, PRODUCT_STATE_COLOR_BY_BITS  # noqa: E402
 
@@ -259,16 +260,16 @@ def stage_vocal(out_dir: Path, audio_path: Path, force: bool) -> dict:
         raise StageFailed("vocal", payload.get("error", "unknown keums/SVAD worker error"))
 
     native = payload["native"]
-    regions, region_meta = post_vocal(native)
-    result = {"model": "keums/SingingVoiceDetection", "threshold": VOCAL_THRESHOLD, "postprocess": {"max_gap_to_merge_seconds": GAP, "min_region_duration_seconds": MIN_DUR, **region_meta}, "regions": [{"start_seconds": a, "end_seconds": b} for a, b in regions]}
+    regions, region_meta = post_vocal(native)  # frozen regions: kept as evidence / display; the V bit rule is chosen in stage_timeline
+    result = {"model": "keums/SingingVoiceDetection", "threshold": VOCAL_THRESHOLD, "vocal_rule": vocal_rule_version(), "postprocess": {"max_gap_to_merge_seconds": GAP, "min_region_duration_seconds": MIN_DUR, **region_meta}, "regions": [{"start_seconds": a, "end_seconds": b} for a, b in regions]}
     write_json(out_dir / "vocal_evidence.json", result)
     return result
 
 
 def stage_timeline(out_dir: Path, beat_clock: dict, quadratures: list[dict], harmonic: dict, rhythm: dict, vocal: dict, force: bool) -> dict:
     cache = read_json(out_dir / "three_bit_timeline.json")
-    if cache and not force:
-        return cache
+    if cache and not force and cache.get("frozen_rules", {}).get("vocal_rule") == vocal_rule_version():
+        return cache  # a timeline built with another Vocal rule version is stale and is recomputed
     set_status(out_dir, "timeline", "running")
     beat_times = np.asarray(beat_clock["beat_times"], dtype=float)
     regions = [(r["start_seconds"], r["end_seconds"]) for r in vocal["regions"]]
@@ -276,16 +277,24 @@ def stage_timeline(out_dir: Path, beat_clock: dict, quadratures: list[dict], har
     r_by_q = {q["quadrature"]: q for q in rhythm["quadratures"]}
     h_peak = max((float(q["E_q_db"]) for q in harmonic["quadratures"]), default=0.0)
 
+    if USE_VOCAL_RULE_V2:  # real-coverage rule (post_vocal_v2): needs the native frame scores saved by stage_vocal
+        native_payload = read_json(out_dir / "vocal_native.json") or {}
+        if not native_payload.get("native"):
+            raise StageFailed("timeline", "vocal_native.json is missing: post_vocal_v2 needs the native vocal scores")
+        v_bits, v_meta = post_vocal_v2(native_payload["native"], quadratures)
     rows = []
-    for q in quadratures:
+    for q_index, q in enumerate(quadratures):
         qn = q["quadrature"]
         beat_slice = beat_times[(qn - 1) * QUADRATURE_BEATS : qn * QUADRATURE_BEATS]
-        v = int(any(begin <= beat < end for beat in beat_slice for begin, end in regions))
+        if USE_VOCAL_RULE_V2:
+            v, vocal_cov = v_bits[q_index], v_meta[q_index]["real_coverage"]
+        else:  # legacy frozen rule: any beat inside a fused region
+            v, vocal_cov = int(any(begin <= beat < end for beat in beat_slice for begin, end in regions)), None
         h = int(float(h_by_q[qn]["E_q_db"]) - h_peak >= HARMONIC_RELATIVE_THRESHOLD_DB)
         r = int(float(r_by_q[qn]["rhythm_activity"]) >= RHYTHM_ACTIVITY_THRESHOLD)
         state = f"{h}{v}{r}"
         color_value = PRODUCT_STATE_COLOR_BY_BITS[state]
-        rows.append({"quadrature": qn, "start_seconds": q["start_seconds"], "end_seconds": q["end_seconds"], "harmonic": h, "vocal": v, "rhythm_loaded": r, "state_bits": state, "color": COLOR_LABEL_BY_VALUE[color_value], "djmd_cue_color": color_value, "harmonic_E_q_db": h_by_q[qn]["E_q_db"], "harmonic_peak_db": h_peak, "rhythm_activity": r_by_q[qn]["rhythm_activity"]})
+        rows.append({"quadrature": qn, "start_seconds": q["start_seconds"], "end_seconds": q["end_seconds"], "harmonic": h, "vocal": v, "vocal_real_coverage": vocal_cov, "rhythm_loaded": r, "state_bits": state, "color": COLOR_LABEL_BY_VALUE[color_value], "djmd_cue_color": color_value, "harmonic_E_q_db": h_by_q[qn]["E_q_db"], "harmonic_peak_db": h_peak, "rhythm_activity": r_by_q[qn]["rhythm_activity"]})
 
     runs, i = [], 0
     while i < len(rows):
@@ -295,7 +304,7 @@ def stage_timeline(out_dir: Path, beat_clock: dict, quadratures: list[dict], har
         runs.append({"run": len(runs) + 1, "start_quadrature": rows[i]["quadrature"], "end_quadrature": rows[j - 1]["quadrature"], "start_seconds": rows[i]["start_seconds"], "end_seconds": rows[j - 1]["end_seconds"], "state_bits": rows[i]["state_bits"], "color": rows[i]["color"], "djmd_cue_color": rows[i]["djmd_cue_color"], "quadrature_count": j - i})
         i = j
 
-    result = {"frozen_rules": {"harmonic_relative_threshold_db": HARMONIC_RELATIVE_THRESHOLD_DB, "vocal_threshold": VOCAL_THRESHOLD, "rhythm_loaded_threshold_events_per_beat": RHYTHM_ACTIVITY_THRESHOLD, "color_mapping_source": "src.rekordbox_memorycue_colors.PRODUCT_STATE_COLOR_BY_BITS"}, "quadratures": rows, "state_runs": runs}
+    result = {"frozen_rules": {"harmonic_relative_threshold_db": HARMONIC_RELATIVE_THRESHOLD_DB, "vocal_threshold": VOCAL_THRESHOLD, "vocal_rule": vocal_rule_version(), "vocal_min_real_coverage": MIN_REAL_COVERAGE if USE_VOCAL_RULE_V2 else None, "rhythm_loaded_threshold_events_per_beat": RHYTHM_ACTIVITY_THRESHOLD, "color_mapping_source": "src.rekordbox_memorycue_colors.PRODUCT_STATE_COLOR_BY_BITS"}, "quadratures": rows, "state_runs": runs}
     write_json(out_dir / "three_bit_timeline.json", result)
     return result
 

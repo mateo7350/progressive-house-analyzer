@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  body { margin: 0; background: oklch(0.16 0.012 250); }
+  * { box-sizing: border-box; }
+  ::selection { background: oklch(0.75 0.15 70 / 0.3); }
+</style>
+</helmet>
+
+<div style="font-family: 'Manrope', sans-serif; background: oklch(0.16 0.012 250); color: oklch(0.95 0.006 60); min-height: 100vh; padding: 56px 0 120px;">
+
+  <div style="max-width: 1240px; margin: 0 auto; padding: 0 40px;">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: oklch(0.75 0.15 70); text-transform: uppercase; margin-bottom: 12px;">Visual System &amp; App Shell — v1</div>
+    <h1 style="font-size: 34px; font-weight: 800; margin: 0 0 10px; letter-spacing: -0.01em;">Progressive House Workflow — Design Language</h1>
+    <p style="font-size: 15px; line-height: 1.6; color: oklch(0.68 0.01 250); max-width: 640px; margin: 0;">Shared color, type, spacing and component system for the app, followed by Discover as the first screen built on it.</p>
+  </div>
+
+  <!-- ============ COLOR SYSTEM ============ -->
+  <div style="max-width: 1240px; margin: 64px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">01 — Color System</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 28px;">Dark, restrained, one accent</h2>
+
+    <div style="font-size: 12px; font-weight: 600; color: oklch(0.68 0.01 250); margin-bottom: 12px;">Surfaces</div>
+    <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 32px;">
+      <sc-for list="{{ surfaces }}" as="s" hint-placeholder-count="5">
+        <div style="width: 150px; border-radius: 10px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250);">
+          <div style="height: 64px; background: {{ s.bg }};"></div>
+          <div style="padding: 10px 12px; background: oklch(0.14 0.012 250);">
+            <div style="font-size: 12px; font-weight: 600;">{{ s.name }}</div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: oklch(0.52 0.012 250); margin-top: 2px;">{{ s.value }}</div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="font-size: 12px; font-weight: 600; color: oklch(0.68 0.01 250); margin-bottom: 12px;">Text</div>
+    <div style="display: flex; gap: 32px; margin-bottom: 32px; flex-wrap: wrap;">
+      <div><div style="color: oklch(0.95 0.006 60); font-size: 16px; font-weight: 600;">Primary text</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: oklch(0.52 0.012 250); margin-top: 4px;">oklch(0.95 0.006 60)</div></div>
+      <div><div style="color: oklch(0.68 0.01 250); font-size: 16px; font-weight: 600;">Secondary text</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: oklch(0.52 0.012 250); margin-top: 4px;">oklch(0.68 0.01 250)</div></div>
+      <div><div style="color: oklch(0.52 0.012 250); font-size: 16px; font-weight: 600;">Tertiary / disabled</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: oklch(0.52 0.012 250); margin-top: 4px;">oklch(0.52 0.012 250)</div></div>
+    </div>
+
+    <div style="font-size: 12px; font-weight: 600; color: oklch(0.68 0.01 250); margin-bottom: 12px;">Accent &amp; Semantic (shared lightness/chroma, hue varies)</div>
+    <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 32px;">
+      <sc-for list="{{ accents }}" as="a" hint-placeholder-count="4">
+        <div style="width: 150px; border-radius: 10px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250);">
+          <div style="height: 64px; background: {{ a.bg }};"></div>
+          <div style="padding: 10px 12px; background: oklch(0.14 0.012 250);">
+            <div style="font-size: 12px; font-weight: 600;">{{ a.name }}</div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: oklch(0.52 0.012 250); margin-top: 2px;">hue {{ a.hue }}</div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="font-size: 12px; font-weight: 600; color: oklch(0.68 0.01 250); margin-bottom: 12px;">Waveform / CDJ visuals</div>
+    <div style="border: 1px dashed oklch(0.36 0.016 250); border-radius: 10px; padding: 16px 20px; max-width: 560px;">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; color: oklch(0.68 0.01 250); letter-spacing: 0.02em;">FROZEN EXISTING COMPONENT — IMPLEMENTATION COMES FROM CURRENT APP</div>
+      <div style="font-size: 12px; color: oklch(0.52 0.012 250); margin-top: 6px;">Waveform rendering, CDJ visualization and timeline styling are owned by the existing implementation. This system does not define a new waveform visual language.</div>
+    </div>
+  </div>
+
+  <!-- ============ COLOR EXPLORATION ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">01b — Color Exploration</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">Three directions in the orange family</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 24px;">Same neutral surfaces throughout — only the accent hue changes.</p>
+    <div style="display: flex; flex-direction: column; gap: 14px;">
+      <sc-for list="{{ paletteOptions }}" as="opt" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 10px; background: oklch(0.19 0.013 250); border: 1px solid {{ opt.selected ? opt.accent : 'oklch(0.30 0.014 250)' }};">
+          <div style="width: 130px; flex-shrink: 0;">
+            <div style="font-size: 13px; font-weight: 700;">{{ opt.letter }}. {{ opt.label }}</div>
+            <sc-if value="{{ opt.selected }}" hint-placeholder-val="{{ false }}">
+              <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: {{ opt.accent }}; margin-top: 3px;">Selected</div>
+            </sc-if>
+          </div>
+          <div style="display: flex; gap: 8px; flex: 1; flex-wrap: wrap;">
+            <sc-for list="{{ opt.chips }}" as="chip" hint-placeholder-count="10">
+              <div style="text-align: center;">
+                <div style="width: 44px; height: 44px; border-radius: 6px; background: {{ chip.color }}; border: 1px solid oklch(0.30 0.014 250);"></div>
+                <div style="font-size: 9px; color: oklch(0.52 0.012 250); margin-top: 4px;">{{ chip.name }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <!-- ============ TYPOGRAPHY ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">02 — Typography</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 28px;">Manrope for UI, JetBrains Mono for numbers</h2>
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+      <div style="display: flex; align-items: baseline; gap: 24px; border-bottom: 1px solid oklch(0.23 0.014 250); padding-bottom: 16px;">
+        <div style="width: 160px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: oklch(0.52 0.012 250); flex-shrink: 0;">Page title / 28-34</div>
+        <div style="font-size: 30px; font-weight: 800; letter-spacing: -0.01em;">Discover</div>
+      </div>
+      <div style="display: flex; align-items: baseline; gap: 24px; border-bottom: 1px solid oklch(0.23 0.014 250); padding-bottom: 16px;">
+        <div style="width: 160px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: oklch(0.52 0.012 250); flex-shrink: 0;">Section title / 18</div>
+        <div style="font-size: 18px; font-weight: 700;">Recommended for you</div>
+      </div>
+      <div style="display: flex; align-items: baseline; gap: 24px; border-bottom: 1px solid oklch(0.23 0.014 250); padding-bottom: 16px;">
+        <div style="width: 160px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: oklch(0.52 0.012 250); flex-shrink: 0;">Body / 14</div>
+        <div style="font-size: 14px; font-weight: 500;">Nocturnal Drift — Solar Fields</div>
+      </div>
+      <div style="display: flex; align-items: baseline; gap: 24px; border-bottom: 1px solid oklch(0.23 0.014 250); padding-bottom: 16px;">
+        <div style="width: 160px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: oklch(0.52 0.012 250); flex-shrink: 0;">Meta / 13</div>
+        <div style="font-size: 13px; font-weight: 500; color: oklch(0.68 0.01 250);">Anjunadeep · Progressive House</div>
+      </div>
+      <div style="display: flex; align-items: baseline; gap: 24px; border-bottom: 1px solid oklch(0.23 0.014 250); padding-bottom: 16px;">
+        <div style="width: 160px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: oklch(0.52 0.012 250); flex-shrink: 0;">Micro label / 11</div>
+        <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250);">Free Download</div>
+      </div>
+      <div style="display: flex; align-items: baseline; gap: 24px;">
+        <div style="width: 160px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: oklch(0.52 0.012 250); flex-shrink: 0;">Numeric / mono</div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums;">06:42 &nbsp;·&nbsp; 122 BPM &nbsp;·&nbsp; Am</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SPACING & SHAPE ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">03 — Spacing &amp; Shape</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 28px;">4px scale, soft radii, near-flat elevation</h2>
+    <div style="display: flex; gap: 40px; flex-wrap: wrap;">
+      <div>
+        <div style="font-size: 12px; font-weight: 600; color: oklch(0.68 0.01 250); margin-bottom: 12px;">Spacing scale (px)</div>
+        <div style="display: flex; align-items: flex-end; gap: 10px;">
+          <sc-for list="{{ spacingScale }}" as="sp" hint-placeholder-count="8">
+            <div style="text-align: center;">
+              <div style="width: 20px; background: oklch(0.75 0.15 70); border-radius: 2px; height: {{ sp }}px;"></div>
+              <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: oklch(0.52 0.012 250); margin-top: 6px;">{{ sp }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div>
+        <div style="font-size: 12px; font-weight: 600; color: oklch(0.68 0.01 250); margin-bottom: 12px;">Radius</div>
+        <div style="display: flex; gap: 16px;">
+          <div style="text-align: center;"><div style="width: 56px; height: 56px; background: oklch(0.23 0.014 250); border-radius: 6px;"></div><div style="font-size: 10px; font-family: 'JetBrains Mono', monospace; color: oklch(0.52 0.012 250); margin-top: 6px;">6 control</div></div>
+          <div style="text-align: center;"><div style="width: 56px; height: 56px; background: oklch(0.23 0.014 250); border-radius: 10px;"></div><div style="font-size: 10px; font-family: 'JetBrains Mono', monospace; color: oklch(0.52 0.012 250); margin-top: 6px;">10 card</div></div>
+          <div style="text-align: center;"><div style="width: 56px; height: 56px; background: oklch(0.23 0.014 250); border-radius: 14px;"></div><div style="font-size: 10px; font-family: 'JetBrains Mono', monospace; color: oklch(0.52 0.012 250); margin-top: 6px;">14 panel</div></div>
+          <div style="text-align: center;"><div style="width: 56px; height: 56px; background: oklch(0.23 0.014 250); border-radius: 999px;"></div><div style="font-size: 10px; font-family: 'JetBrains Mono', monospace; color: oklch(0.52 0.012 250); margin-top: 6px;">pill</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ COMPONENT LANGUAGE ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">04 — Component Language</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 28px;">Buttons, inputs, cards, status, states</h2>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px;">
+
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 20px;">
+        <div style="font-size: 12px; font-weight: 700; color: oklch(0.68 0.01 250); margin-bottom: 14px;">Buttons</div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button style="height: 36px; padding: 0 16px; border-radius: 6px; border: none; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer;">Open in Bandcamp</button>
+          <button style="height: 36px; padding: 0 16px; border-radius: 6px; border: 1px solid oklch(0.36 0.016 250); background: transparent; color: oklch(0.95 0.006 60); font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer;">Secondary</button>
+          <button style="height: 36px; padding: 0 12px; border-radius: 6px; border: none; background: transparent; color: oklch(0.68 0.01 250); font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer;">Ghost</button>
+        </div>
+      </div>
+
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 20px;">
+        <div style="font-size: 12px; font-weight: 700; color: oklch(0.68 0.01 250); margin-bottom: 14px;">Search input</div>
+        <div style="height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 6px; background: oklch(0.14 0.012 250); border: 1px solid oklch(0.30 0.014 250);">
+          <span style="color: oklch(0.52 0.012 250); font-size: 13px;">⌕</span>
+          <span style="color: oklch(0.52 0.012 250); font-size: 13px;">Search artists, labels, tracks…</span>
+        </div>
+      </div>
+
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 20px;">
+        <div style="font-size: 12px; font-weight: 700; color: oklch(0.68 0.01 250); margin-bottom: 14px;">Segmented control</div>
+        <div style="display: inline-flex; background: oklch(0.14 0.012 250); border-radius: 8px; padding: 3px; gap: 2px;">
+          <div style="padding: 7px 14px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 12px; font-weight: 700;">Recommended</div>
+          <div style="padding: 7px 14px; border-radius: 6px; color: oklch(0.68 0.01 250); font-size: 12px; font-weight: 700;">Search</div>
+        </div>
+      </div>
+
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 20px;">
+        <div style="font-size: 12px; font-weight: 700; color: oklch(0.68 0.01 250); margin-bottom: 14px;">Status pills</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <div style="padding: 4px 10px; border-radius: 999px; background: oklch(0.60 0.10 150 / 0.18); color: oklch(0.68 0.10 150); font-size: 11px; font-weight: 700;">Ready</div>
+          <div style="padding: 4px 10px; border-radius: 999px; background: oklch(0.66 0.11 80 / 0.18); color: oklch(0.70 0.11 80); font-size: 11px; font-weight: 700;">Analyzing</div>
+          <div style="padding: 4px 10px; border-radius: 999px; background: oklch(0.50 0.006 250 / 0.16); color: oklch(0.68 0.01 250); font-size: 11px; font-weight: 700;">Needs review</div>
+        </div>
+      </div>
+
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 20px;">
+        <div style="font-size: 12px; font-weight: 700; color: oklch(0.68 0.01 250); margin-bottom: 14px;">Tags</div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <div style="padding: 3px 9px; border-radius: 5px; background: oklch(0.25 0.015 250); color: oklch(0.68 0.01 250); font-size: 11px; font-weight: 600;">Deep</div>
+          <div style="padding: 3px 9px; border-radius: 5px; background: oklch(0.25 0.015 250); color: oklch(0.68 0.01 250); font-size: 11px; font-weight: 600;">Melodic</div>
+          <div style="padding: 3px 9px; border-radius: 5px; background: oklch(0.25 0.015 250); color: oklch(0.68 0.01 250); font-size: 11px; font-weight: 600;">Peak Time</div>
+        </div>
+      </div>
+
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 20px;">
+        <div style="font-size: 12px; font-weight: 700; color: oklch(0.68 0.01 250); margin-bottom: 14px;">Table row</div>
+        <div style="display: flex; align-items: center; gap: 12px; height: 44px; border-bottom: 1px solid oklch(0.23 0.014 250);">
+          <div style="width: 32px; height: 32px; border-radius: 6px; background: oklch(0.25 0.015 250);"></div>
+          <div style="flex: 1;">
+            <div style="font-size: 13px; font-weight: 600;">Coastline — Ambient Mix</div>
+            <div style="font-size: 12px; color: oklch(0.52 0.012 250);">Yotto</div>
+          </div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: oklch(0.52 0.012 250);">06:12</div>
+        </div>
+      </div>
+
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 20px;">
+        <div style="font-size: 12px; font-weight: 700; color: oklch(0.68 0.01 250); margin-bottom: 14px;">Tooltip</div>
+        <div style="display: inline-block; padding: 6px 10px; border-radius: 6px; background: oklch(0.27 0.016 250); color: oklch(0.95 0.006 60); font-size: 11px; font-weight: 600; box-shadow: 0 4px 16px oklch(0 0 0 / 0.4);">Play preview</div>
+      </div>
+
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 20px;">
+        <div style="font-size: 12px; font-weight: 700; color: oklch(0.68 0.01 250); margin-bottom: 14px;">Empty / loading / error</div>
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="font-size: 12px; color: oklch(0.52 0.012 250);">No results yet — try a different search.</div>
+          <div style="display: flex; gap: 6px;"><div style="width: 6px; height: 6px; border-radius: 50%; background: oklch(0.75 0.15 70);"></div><div style="width: 6px; height: 6px; border-radius: 50%; background: oklch(0.36 0.016 250);"></div><div style="width: 6px; height: 6px; border-radius: 50%; background: oklch(0.36 0.016 250);"></div></div>
+          <div style="font-size: 12px; color: oklch(0.60 0.12 25);">Couldn't load more results — try again.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ DISCOVER PROOF OF CONCEPT ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">05 — Discover, built on the system</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">App shell + Discover screen</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 28px;">Sidebar, header and Discover composed together. Click a nav item, the tabs, or a preview button.</p>
+
+    <div style="display: flex; border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); height: 760px; background: oklch(0.14 0.012 250);">
+
+      <!-- SIDEBAR -->
+      <div style="width: {{ sidebarWidth }}px; flex-shrink: 0; background: oklch(0.165 0.013 250); border-right: 1px solid oklch(0.30 0.014 250); display: flex; flex-direction: column; padding: 16px 12px; transition: width 0.15s;">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 0 8px 20px;">
+          <div style="width: 24px; height: 24px; border-radius: 6px; background: oklch(0.75 0.15 70); flex-shrink: 0;"></div>
+          <sc-if value="{{ !sidebarCollapsed }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size: 13px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap;">Progressor</div>
+          </sc-if>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 2px; flex: 1;">
+          <sc-for list="{{ navItems }}" as="item" hint-placeholder-count="4">
+            <div onClick="{{ () => setNav(item.id) }}" style-hover="background: oklch(0.75 0.15 70 / 0.08);" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 8px; cursor: pointer; background: {{ item.id === navActive ? 'oklch(0.75 0.15 70 / 0.16)' : 'transparent' }}; color: {{ item.id === navActive ? 'oklch(0.95 0.006 60)' : 'oklch(0.68 0.01 250)' }};">
+              <div style="width: 16px; height: 16px; border-radius: 4px; background: {{ item.id === navActive ? 'oklch(0.75 0.15 70)' : 'oklch(0.36 0.016 250)' }}; flex-shrink: 0;"></div>
+              <sc-if value="{{ !sidebarCollapsed }}" hint-placeholder-val="{{ true }}">
+                <div style="font-size: 13px; font-weight: 700; white-space: nowrap;">{{ item.label }}</div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+
+        <div onClick="{{ toggleSidebar }}" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 8px; cursor: pointer; color: oklch(0.52 0.012 250); border-top: 1px solid oklch(0.25 0.015 250); margin-top: 8px; padding-top: 12px;">
+          <div style="width: 16px; height: 16px; border-radius: 4px; background: oklch(0.32 0.015 250); flex-shrink: 0;"></div>
+          <sc-if value="{{ !sidebarCollapsed }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size: 12px; font-weight: 600; white-space: nowrap;">Collapse</div>
+          </sc-if>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 8px; cursor: pointer; color: oklch(0.52 0.012 250);">
+          <div style="width: 16px; height: 16px; border-radius: 50%; background: oklch(0.32 0.015 250); flex-shrink: 0;"></div>
+          <sc-if value="{{ !sidebarCollapsed }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size: 12px; font-weight: 600; white-space: nowrap;">Settings</div>
+          </sc-if>
+        </div>
+      </div>
+
+      <!-- MAIN -->
+      <div style="flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden;">
+        <div style="padding: 24px 32px 0;">
+          <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 20px;">
+            <h1 style="font-size: 26px; font-weight: 800; margin: 0; letter-spacing: -0.01em;">Discover</h1>
+          </div>
+          <div style="display: inline-flex; background: oklch(0.19 0.013 250); border-radius: 8px; padding: 3px; gap: 2px; margin-bottom: 20px;">
+            <div onClick="{{ () => setDiscoverTab('recommended') }}" style="padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700; background: {{ discoverTab === 'recommended' ? 'oklch(0.75 0.15 70)' : 'transparent' }}; color: {{ discoverTab === 'recommended' ? 'oklch(0.18 0.02 70)' : 'oklch(0.68 0.01 250)' }};">Recommended for you</div>
+            <div onClick="{{ () => setDiscoverTab('search') }}" style="padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700; background: {{ discoverTab === 'search' ? 'oklch(0.75 0.15 70)' : 'transparent' }}; color: {{ discoverTab === 'search' ? 'oklch(0.18 0.02 70)' : 'oklch(0.68 0.01 250)' }};">Search</div>
+          </div>
+
+          <sc-if value="{{ discoverTab === 'search' }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+              <div style="flex: 1; max-width: 420px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250);">
+                <span style="color: oklch(0.52 0.012 250); font-size: 13px;">⌕</span>
+                <span style="color: oklch(0.95 0.006 60); font-size: 13px;">deep progressive</span>
+              </div>
+              <div style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); font-size: 12px; font-weight: 700; color: oklch(0.68 0.01 250); cursor: pointer;">Free &amp; NYP only</div>
+            </div>
+          </sc-if>
+        </div>
+
+        <div style="flex: 1; overflow-y: auto; padding: 0 32px 32px;">
+
+          <sc-if value="{{ discoverTab === 'search' }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 10px 14px; border-radius: 8px; background: oklch(0.66 0.11 80 / 0.12); border: 1px solid oklch(0.66 0.11 80 / 0.3); font-size: 12px; color: oklch(0.70 0.11 80); margin-bottom: 16px;">Showing partial results — more may load in a moment.</div>
+          </sc-if>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px;">
+            <sc-for list="{{ discoverTracks }}" as="t" hint-placeholder-count="6">
+              <div style-hover="border-color: oklch(0.36 0.016 250);" style="background: oklch(0.19 0.013 250); border: 1px solid {{ playingId === t.id ? 'oklch(0.75 0.15 70)' : 'oklch(0.30 0.014 250)' }}; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+                <div style="display: flex; gap: 10px; align-items: flex-start;">
+                  <div onClick="{{ () => togglePlay(t.id) }}" style="width: 40px; height: 40px; border-radius: 6px; background: oklch(0.25 0.015 250); flex-shrink: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{ playingId === t.id ? 'oklch(0.75 0.15 70)' : 'oklch(0.68 0.01 250)' }}; font-size: 14px;">{{ playingId === t.id ? '❙❙' : '▶' }}</div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ t.title }}</div>
+                    <div style="font-size: 12px; color: oklch(0.52 0.012 250); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ t.artist }}</div>
+                  </div>
+                </div>
+                <sc-if value="{{ playingId === t.id }}" hint-placeholder-val="{{ false }}">
+                  <div style="display: flex; align-items: center; height: 20px; gap: 1px;">
+                    <sc-for list="{{ t.wave }}" as="h" hint-placeholder-count="24">
+                      <div style="width: 2px; border-radius: 1px; height: {{ h }}px; background: oklch(0.75 0.15 70 / 0.75);"></div>
+                    </sc-for>
+                  </div>
+                </sc-if>
+                <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                  <sc-for list="{{ t.tags }}" as="tag" hint-placeholder-count="2">
+                    <div style="padding: 2px 7px; border-radius: 4px; background: oklch(0.25 0.015 250); color: oklch(0.68 0.01 250); font-size: 10px; font-weight: 600;">{{ tag }}</div>
+                  </sc-for>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 2px;">
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: {{ t.price === 'Free' ? 'oklch(0.68 0.10 150)' : 'oklch(0.68 0.01 250)' }};">{{ t.price }}</div>
+                  <div style-hover="text-decoration: underline;" style="font-size: 11px; font-weight: 700; color: oklch(0.75 0.15 70); cursor: pointer;">Open in Bandcamp</div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+
+          <sc-if value="{{ discoverTab === 'search' }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 24px;">
+              <div style="width: 30px; height: 30px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); display: flex; align-items: center; justify-content: center; font-size: 12px; color: oklch(0.52 0.012 250);">‹</div>
+              <div style="width: 30px; height: 30px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;">1</div>
+              <div style="width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: oklch(0.68 0.01 250);">2</div>
+              <div style="width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: oklch(0.68 0.01 250);">3</div>
+              <div style="width: 30px; height: 30px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); display: flex; align-items: center; justify-content: center; font-size: 12px; color: oklch(0.68 0.01 250);">›</div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top: 20px; font-size: 13px; font-weight: 600; color: oklch(0.52 0.012 250);">Remaining states</div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 12px;">
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 16px;">
+        <div style="font-size: 11px; font-weight: 700; color: oklch(0.52 0.012 250); margin-bottom: 12px;">Loading</div>
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="height: 12px; width: 70%; border-radius: 4px; background: oklch(0.23 0.014 250);"></div>
+          <div style="height: 10px; width: 45%; border-radius: 4px; background: oklch(0.23 0.014 250);"></div>
+          <div style="height: 40px; border-radius: 6px; background: oklch(0.23 0.014 250); margin-top: 4px;"></div>
+        </div>
+      </div>
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px;">
+        <div style="font-size: 11px; font-weight: 700; color: oklch(0.52 0.012 250);">No results</div>
+        <div style="font-size: 12px; color: oklch(0.68 0.01 250);">Nothing matches that search. Try a broader term.</div>
+      </div>
+      <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 16px;">
+        <div style="font-size: 11px; font-weight: 700; color: oklch(0.52 0.012 250); margin-bottom: 10px;">Preview unavailable</div>
+        <div style="display: flex; gap: 10px; align-items: flex-start;">
+          <div style="width: 40px; height: 40px; border-radius: 6px; background: oklch(0.23 0.014 250); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: oklch(0.52 0.012 250); font-size: 13px;">✕</div>
+          <div>
+            <div style="font-size: 13px; font-weight: 700;">Solstice Loop</div>
+            <div style="font-size: 12px; color: oklch(0.52 0.012 250); margin-top: 2px;">Preview not available — open in Bandcamp to listen.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ LIBRARY ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">06 — Library</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">Collection status at a glance</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 24px;">Denser than Discover. One clear action per row: continue to Prepare.</p>
+
+    <div style="border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); background: oklch(0.14 0.012 250);">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid oklch(0.30 0.014 250);">
+        <h1 style="font-size: 22px; font-weight: 800; margin: 0; letter-spacing: -0.01em;">Library</h1>
+        <div style="display: flex; gap: 8px;">
+          <div style="height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); font-size: 12px; font-weight: 600; color: oklch(0.68 0.01 250);">All statuses ▾</div>
+          <div style="height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); font-size: 12px; font-weight: 600; color: oklch(0.68 0.01 250);">Sort: Date added ▾</div>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 12px; padding: 8px 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: oklch(0.52 0.012 250); border-bottom: 1px solid oklch(0.24 0.014 250);">
+        <div style="width: 32px;"></div>
+        <div style="flex: 1;">Track</div>
+        <div style="width: 90px;">Source</div>
+        <div style="width: 70px;">Key</div>
+        <div style="width: 60px;">BPM</div>
+        <div style="width: 70px;">Length</div>
+        <div style="width: 120px;">Status</div>
+        <div style="width: 90px;"></div>
+      </div>
+
+      <sc-for list="{{ libraryTracks }}" as="lt" hint-placeholder-count="7">
+        <div style-hover="background: oklch(0.19 0.013 250);" style="display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid oklch(0.20 0.013 250);">
+          <div style="width: 32px; height: 24px; border-radius: 4px; background: oklch(0.23 0.014 250); flex-shrink: 0;"></div>
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ lt.title }}</div>
+            <div style="font-size: 12px; color: oklch(0.52 0.012 250); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ lt.artist }}</div>
+          </div>
+          <div style="width: 90px; font-size: 12px; color: oklch(0.68 0.01 250);">{{ lt.source }}</div>
+          <div style="width: 70px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: oklch(0.68 0.01 250);">{{ lt.key }}</div>
+          <div style="width: 60px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: oklch(0.68 0.01 250);">{{ lt.bpm }}</div>
+          <div style="width: 70px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: oklch(0.68 0.01 250);">{{ lt.length }}</div>
+          <div style="width: 120px;">
+            <div style="display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: {{ lt.statusBg }}; color: {{ lt.statusColor }};">{{ lt.status }}</div>
+          </div>
+          <div style="width: 90px; text-align: right;">
+            <div style-hover="background: oklch(0.80 0.15 70);" style="display: inline-block; padding: 6px 12px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 11px; font-weight: 700; cursor: pointer;">Prepare</div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="font-size: 11px; color: oklch(0.52 0.012 250); margin-top: 10px;">Genre/style and raw analysis fields are available per-track on expand — hidden from the default row.</div>
+  </div>
+
+  <!-- ============ PREPARE ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">07 — Prepare</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">Focused workspace, not a drawer</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 24px;">Boundary editing needs room for the full timeline — a right-side drawer would crop it. List collapses to a slim rail; the workspace takes the rest.</p>
+
+    <div style="display: flex; border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); height: 560px; background: oklch(0.14 0.012 250);">
+      <div style="width: 220px; flex-shrink: 0; border-right: 1px solid oklch(0.30 0.014 250); display: flex; flex-direction: column;">
+        <div style="padding: 14px 16px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: oklch(0.52 0.012 250); border-bottom: 1px solid oklch(0.24 0.014 250);">Needs preparation (4)</div>
+        <sc-for list="{{ prepareQueue }}" as="pq" hint-placeholder-count="4">
+          <div style-hover="background: oklch(0.19 0.013 250);" style="padding: 10px 16px; border-bottom: 1px solid oklch(0.20 0.013 250); cursor: pointer; background: {{ pq.active ? 'oklch(0.19 0.013 250)' : 'transparent' }}; border-left: 2px solid {{ pq.active ? 'oklch(0.75 0.15 70)' : 'transparent' }};">
+            <div style="font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ pq.title }}</div>
+            <div style="font-size: 11px; color: oklch(0.52 0.012 250); margin-top: 2px;">{{ pq.artist }}</div>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="flex: 1; display: flex; flex-direction: column; min-width: 0;">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid oklch(0.24 0.014 250);">
+          <div>
+            <div style="font-size: 18px; font-weight: 700;">Halcyon Days</div>
+            <div style="font-size: 12px; color: oklch(0.52 0.012 250); margin-top: 2px;">Cristoph &nbsp;·&nbsp; <span style="font-family: 'JetBrains Mono', monospace;">122 BPM · Am</span></div>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <div style="height: 32px; display: flex; align-items: center; padding: 0 12px; border-radius: 6px; border: 1px solid oklch(0.36 0.016 250); font-size: 12px; font-weight: 600; color: oklch(0.95 0.006 60);">Reset boundaries</div>
+            <div style="height: 32px; display: flex; align-items: center; padding: 0 14px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 12px; font-weight: 700; cursor: pointer;">Confirm prepared</div>
+          </div>
+        </div>
+
+        <div style="flex: 1; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px;">
+          <div style="height: 220px; border: 1px dashed oklch(0.36 0.016 250); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; color: oklch(0.68 0.01 250); letter-spacing: 0.02em;">FROZEN EXISTING COMPONENT — IMPLEMENTATION COMES FROM CURRENT APP</div>
+            <div style="font-size: 12px; color: oklch(0.52 0.012 250); max-width: 420px; text-align: center;">Waveform/timeline editor and boundary interaction (drag/add/remove) — existing implementation, unchanged.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MIX TRAINER — LOBBY ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">08 — Mix Trainer: Lobby</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">Choose a game, sidebar still present</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 24px;">The lobby is a normal browsing screen. The sidebar recedes only once a session starts.</p>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;">
+      <sc-for list="{{ trainerGames }}" as="g" hint-placeholder-count="4">
+        <div style-hover="border-color: oklch(0.36 0.016 250);" style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px; cursor: pointer;">
+          <div style="display: flex; align-items: center; gap: 2px; height: 28px;">
+            <sc-for list="{{ g.wave }}" as="h" hint-placeholder-count="18">
+              <div style="width: 3px; border-radius: 1px; height: {{ h }}px; background: oklch(0.75 0.15 70 / 0.6);"></div>
+            </sc-for>
+          </div>
+          <div style="font-size: 15px; font-weight: 700;">{{ g.name }}</div>
+          <div style="font-size: 12px; color: oklch(0.68 0.01 250); line-height: 1.5;">{{ g.desc }}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <!-- ============ MIX TRAINER — ACTIVE SESSION ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">09 — Mix Trainer: Active Session</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">Full-bleed, no sidebar, one exit</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 24px;">Waveform is the centerpiece. Nothing else competes for attention.</p>
+
+    <div style="border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); background: oklch(0.14 0.012 250); height: 520px; display: flex; flex-direction: column;">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid oklch(0.24 0.014 250);">
+        <div>
+          <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: oklch(0.52 0.012 250);">PIVOT MATCH</div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; margin-top: 2px;">00:42</div>
+        </div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; color: oklch(0.75 0.15 70);">Score 870</div>
+        <div style-hover="border-color: oklch(0.60 0.12 25);" style="height: 34px; display: flex; align-items: center; padding: 0 14px; border-radius: 6px; border: 1px solid oklch(0.36 0.016 250); font-size: 12px; font-weight: 700; color: oklch(0.95 0.006 60); cursor: pointer;">Exit Session</div>
+      </div>
+
+      <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 0 28px;">
+        <div style="font-size: 13px; font-weight: 600; color: oklch(0.68 0.01 250);">Find the pivot point where Track B can drop in without breaking the groove.</div>
+        <div style="width: 100%; max-width: 760px; height: 220px; border: 1px dashed oklch(0.36 0.016 250); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; color: oklch(0.68 0.01 250); letter-spacing: 0.02em;">FROZEN EXISTING COMPONENT — IMPLEMENTATION COMES FROM CURRENT APP</div>
+          <div style="font-size: 12px; color: oklch(0.52 0.012 250); max-width: 420px; text-align: center;">CDJ / gameplay waveform area — existing implementation, unchanged.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ GAME 1 — QUADRATURE COUNT ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">10 — Mix Trainer: Game 1 — Quadrature Count</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">Gameplay screen</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 24px;">Frozen CDJ shows the marked points itself. Everything below it — question, input, feedback — is new.</p>
+
+    <div style="border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); background: oklch(0.14 0.012 250); display: flex; flex-direction: column;">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid oklch(0.24 0.014 250);">
+        <div>
+          <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: oklch(0.52 0.012 250);">QUADRATURE COUNT</div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; margin-top: 2px;">00:18</div>
+        </div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; color: oklch(0.75 0.15 70);">Score 420</div>
+        <div style-hover="border-color: oklch(0.60 0.12 25);" style="height: 34px; display: flex; align-items: center; padding: 0 14px; border-radius: 6px; border: 1px solid oklch(0.36 0.016 250); font-size: 12px; font-weight: 700; color: oklch(0.95 0.006 60); cursor: pointer;">Exit Session</div>
+      </div>
+
+      <div style="padding: 24px 28px; display: flex; flex-direction: column; gap: 16px;">
+        <div style="position: relative; height: 180px; border: 1px dashed oklch(0.36 0.016 250); border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+          <div style="position: absolute; top: 10px; left: 10px; padding: 3px 8px; border-radius: 5px; background: oklch(0.23 0.014 250); font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: oklch(0.68 0.01 250); letter-spacing: 0.04em;">FROZEN CDJ</div>
+          <div style="font-size: 12px; color: oklch(0.52 0.012 250); max-width: 380px; text-align: center;">Upper + overview waveform, marked points, playhead, BPM/key — existing implementation.</div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+          <div style="font-size: 14px; font-weight: 600;">How many quadratures are between the marked points?</div>
+          <div style="display: flex; align-items: center; gap: 10px; margin-left: auto;">
+            <div style="width: 64px; height: 36px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.36 0.016 250); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700;">6</div>
+            <div style="height: 36px; padding: 0 16px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 13px; font-weight: 700; display: flex; align-items: center; cursor: pointer;">Submit</div>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 8px; background: oklch(0.60 0.10 150 / 0.14); border: 1px solid oklch(0.60 0.10 150 / 0.3);">
+          <div style="font-size: 13px; font-weight: 700; color: oklch(0.68 0.10 150);">Correct — 6 quadratures</div>
+          <div style-hover="background: oklch(0.80 0.15 70);" style="height: 32px; padding: 0 14px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 12px; font-weight: 700; display: flex; align-items: center; cursor: pointer;">Next round →</div>
+        </div>
+        <div style="font-size: 11px; color: oklch(0.52 0.012 250);">Incorrect state uses the same layout with error-tint banner ({{ errorTint }}) and the correct answer shown alongside the user's guess.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ GAME 2 — PIVOT MATCH ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">11 — Mix Trainer: Game 2 — Pivot Match</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">Two-track gameplay screen</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 24px;">Track identity is explicit and consistent — Track A (outgoing) always reads cooler/neutral, Track B (incoming) always carries the accent.</p>
+
+    <div style="border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); background: oklch(0.14 0.012 250); display: flex; flex-direction: column;">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid oklch(0.24 0.014 250);">
+        <div><div style="font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: oklch(0.52 0.012 250);">PIVOT MATCH</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; margin-top: 2px;">00:31</div></div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; color: oklch(0.75 0.15 70);">Score 610</div>
+        <div style-hover="border-color: oklch(0.60 0.12 25);" style="height: 34px; display: flex; align-items: center; padding: 0 14px; border-radius: 6px; border: 1px solid oklch(0.36 0.016 250); font-size: 12px; font-weight: 700; color: oklch(0.95 0.006 60); cursor: pointer;">Exit Session</div>
+      </div>
+
+      <div style="padding: 24px 28px; display: flex; flex-direction: column; gap: 14px;">
+        <sc-for list="{{ pivotTracks }}" as="pt" hint-placeholder-count="2">
+          <div>
+            <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: {{ pt.color }}; margin-bottom: 6px;">{{ pt.label }}</div>
+            <div style="position: relative; height: 90px; border: 1px dashed oklch(0.36 0.016 250); border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+              <div style="position: absolute; top: 8px; left: 8px; padding: 2px 7px; border-radius: 5px; background: oklch(0.23 0.014 250); font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; color: oklch(0.68 0.01 250);">FROZEN CDJ</div>
+              <div style="font-size: 11px; color: oklch(0.52 0.012 250);">Waveform + candidate markers — existing implementation.</div>
+            </div>
+          </div>
+        </sc-for>
+
+        <div style="font-size: 13px; font-weight: 600; margin-top: 4px;">Select the matching pivot</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <sc-for list="{{ pivotOptions }}" as="po" hint-placeholder-count="5">
+            <div style="height: 34px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; cursor: pointer; background: {{ po.state === 'selected' ? 'oklch(0.75 0.15 70)' : 'oklch(0.19 0.013 250)' }}; color: {{ po.state === 'selected' ? 'oklch(0.18 0.02 70)' : 'oklch(0.68 0.01 250)' }}; border: 1px solid {{ po.state === 'selected' ? 'oklch(0.75 0.15 70)' : 'oklch(0.36 0.016 250)' }};">{{ po.label }}</div>
+          </sc-for>
+        </div>
+
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 8px; background: oklch(0.60 0.10 150 / 0.14); border: 1px solid oklch(0.60 0.10 150 / 0.3);">
+          <div style="font-size: 13px; font-weight: 700; color: oklch(0.68 0.10 150);">Correct pivot selected</div>
+          <div style="height: 32px; padding: 0 14px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 12px; font-weight: 700; display: flex; align-items: center; cursor: pointer;">Next round →</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ GAME 3 — FREE PIVOT / ENERGY CONTINUITY ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">12 — Mix Trainer: Game 3 — Free Pivot / Energy Continuity</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">Free placement, snapped to 0.5Q</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 24px;">Selection happens inside the frozen waveform (untouched); the continuity read-out and confirm step are new.</p>
+
+    <div style="border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); background: oklch(0.14 0.012 250); display: flex; flex-direction: column;">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid oklch(0.24 0.014 250);">
+        <div><div style="font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: oklch(0.52 0.012 250);">FREE PIVOT · ENERGY CONTINUITY</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; margin-top: 2px;">00:52</div></div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; color: oklch(0.75 0.15 70);">Score 790</div>
+        <div style-hover="border-color: oklch(0.60 0.12 25);" style="height: 34px; display: flex; align-items: center; padding: 0 14px; border-radius: 6px; border: 1px solid oklch(0.36 0.016 250); font-size: 12px; font-weight: 700; color: oklch(0.95 0.006 60); cursor: pointer;">Exit Session</div>
+      </div>
+
+      <div style="padding: 24px 28px; display: flex; flex-direction: column; gap: 16px;">
+        <div style="font-size: 13px; color: oklch(0.68 0.01 250);">Choose a launch point on the waveform. Placement snaps to the nearest half-quadrature (16 beats / 4 bars).</div>
+        <div style="position: relative; height: 170px; border: 1px dashed oklch(0.36 0.016 250); border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+          <div style="position: absolute; top: 10px; left: 10px; padding: 3px 8px; border-radius: 5px; background: oklch(0.23 0.014 250); font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: oklch(0.68 0.01 250);">FROZEN CDJ</div>
+          <div style="font-size: 12px; color: oklch(0.52 0.012 250); max-width: 380px; text-align: center;">Waveform + tap-to-place pivot interaction — existing implementation.</div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700;">Selected pivot: 12.5Q</div>
+          <div style="display: flex; gap: 8px; margin-left: auto;">
+            <sc-for list="{{ continuityStates }}" as="cs" hint-placeholder-count="3">
+              <div style="padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: {{ cs.bg }}; color: {{ cs.color }};">{{ cs.label }}</div>
+            </sc-for>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end;">
+          <div style-hover="background: oklch(0.80 0.15 70);" style="height: 36px; padding: 0 18px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 13px; font-weight: 700; display: flex; align-items: center; cursor: pointer;">Confirm pivot</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ GAME 4 — FULL MIX PLANNING ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">13 — Mix Trainer: Game 4 — Full Mix Planning</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">Multi-step planning flow</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 24px;">Grouped into 8 steps so the mechanics stay intact but no single screen shows every control at once.</p>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 32px;">
+      <sc-for list="{{ game4Steps }}" as="st" hint-placeholder-count="8">
+        <div style="background: oklch(0.19 0.013 250); border: 1px solid oklch(0.30 0.014 250); border-radius: 10px; padding: 14px;">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+            <div style="width: 20px; height: 20px; border-radius: 50%; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">{{ st.n }}</div>
+            <div style="font-size: 13px; font-weight: 700;">{{ st.name }}</div>
+          </div>
+          <div style="font-size: 12px; color: oklch(0.68 0.01 250); line-height: 1.5; margin-bottom: 8px;">{{ st.desc }}</div>
+          <div style="display: inline-flex; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; background: {{ st.tagBg }}; color: {{ st.tagColor }};">{{ st.tag }}</div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: oklch(0.68 0.01 250); margin-bottom: 12px;">Key screen — Step 2: Pivot Planning</div>
+    <div style="border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); background: oklch(0.14 0.012 250); margin-bottom: 32px;">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 14px 28px; border-bottom: 1px solid oklch(0.24 0.014 250);">
+        <sc-for list="{{ game4Steps }}" as="st" hint-placeholder-count="8">
+          <div style="width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; background: {{ st.n === 2 ? 'oklch(0.75 0.15 70)' : 'oklch(0.23 0.014 250)' }}; color: {{ st.n === 2 ? 'oklch(0.18 0.02 70)' : 'oklch(0.52 0.012 250)' }};">{{ st.n }}</div>
+        </sc-for>
+        <div style="font-size: 12px; font-weight: 700; color: oklch(0.68 0.01 250); margin-left: 8px;">Pivot Planning</div>
+      </div>
+      <div style="padding: 24px 28px; display: flex; flex-direction: column; gap: 14px;">
+        <sc-for list="{{ pivotTracks }}" as="pt" hint-placeholder-count="2">
+          <div>
+            <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: {{ pt.color }}; margin-bottom: 6px;">{{ pt.label }} — {{ pt.pivotLabel }}</div>
+            <div style="position: relative; height: 80px; border: 1px dashed oklch(0.36 0.016 250); border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+              <div style="position: absolute; top: 8px; left: 8px; padding: 2px 7px; border-radius: 5px; background: oklch(0.23 0.014 250); font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; color: oklch(0.68 0.01 250);">FROZEN CDJ</div>
+              <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: oklch(0.95 0.006 60);">{{ pt.pivotValue }}</div>
+            </div>
+          </div>
+        </sc-for>
+        <div style="display: flex; justify-content: space-between;">
+          <div style="height: 34px; padding: 0 16px; border-radius: 6px; border: 1px solid oklch(0.36 0.016 250); font-size: 12px; font-weight: 600; color: oklch(0.95 0.006 60); display: flex; align-items: center; cursor: pointer;">← Back</div>
+          <div style-hover="background: oklch(0.80 0.15 70);" style="height: 34px; padding: 0 18px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 12px; font-weight: 700; display: flex; align-items: center; cursor: pointer;">Continue →</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: oklch(0.68 0.01 250); margin-bottom: 12px;">Key screen — Step 6: Full Mix Review</div>
+    <div style="border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); background: oklch(0.14 0.012 250); margin-bottom: 32px;">
+      <div style="padding: 18px 28px; border-bottom: 1px solid oklch(0.24 0.014 250); font-size: 15px; font-weight: 700;">Review your plan</div>
+      <div style="padding: 0 28px;">
+        <sc-for list="{{ mixReviewItems }}" as="mi" hint-placeholder-count="6">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid oklch(0.20 0.013 250);">
+            <div style="font-size: 13px; color: oklch(0.68 0.01 250);">{{ mi.label }}</div>
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700;">{{ mi.value }}</div>
+              <div style="font-size: 11px; font-weight: 700; color: oklch(0.75 0.15 70); cursor: pointer;">Edit</div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="padding: 16px 28px; display: flex; align-items: center; justify-content: space-between;">
+        <div style="padding: 6px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; background: oklch(0.60 0.10 150 / 0.18); color: oklch(0.68 0.10 150);">Plan valid — structure consistent</div>
+        <div style-hover="background: oklch(0.80 0.15 70);" style="height: 34px; padding: 0 18px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 12px; font-weight: 700; display: flex; align-items: center; cursor: pointer;">Continue →</div>
+      </div>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: oklch(0.68 0.01 250); margin-bottom: 12px;">Memory Test — abstract mode</div>
+    <div style="border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); background: oklch(0.13 0.010 250); margin-bottom: 32px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid oklch(0.24 0.014 250);">
+        <div style="font-size: 15px; font-weight: 700;">Now reproduce the plan from memory</div>
+        <div style="padding: 4px 10px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; background: oklch(0.30 0.014 250); color: oklch(0.68 0.01 250);">MEMORY TEST — NO WAVEFORM</div>
+      </div>
+      <div style="padding: 28px; display: flex; flex-direction: column; gap: 18px; align-items: center;">
+        <div style="display: flex; gap: 6px;">
+          <sc-for list="{{ memoryPrompts }}" as="mp" hint-placeholder-count="4">
+            <div style="width: 8px; height: 8px; border-radius: 50%; background: {{ mp.active ? 'oklch(0.75 0.15 70)' : 'oklch(0.36 0.016 250)' }};"></div>
+          </sc-for>
+        </div>
+        <div style="font-size: 14px; font-weight: 600; text-align: center;">What was your Pivot A, in quadratures?</div>
+        <div style="width: 96px; height: 40px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.36 0.016 250); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 700;">12.5</div>
+        <div style-hover="background: oklch(0.80 0.15 70);" style="height: 34px; padding: 0 18px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 12px; font-weight: 700; display: flex; align-items: center; cursor: pointer;">Next →</div>
+      </div>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: oklch(0.68 0.01 250); margin-bottom: 12px;">Final result</div>
+    <div style="border-radius: 14px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); background: oklch(0.14 0.012 250);">
+      <div style="padding: 28px; text-align: center; border-bottom: 1px solid oklch(0.24 0.014 250);">
+        <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: oklch(0.52 0.012 250);">FINAL SCORE</div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 44px; font-weight: 700; color: oklch(0.75 0.15 70);">1420</div>
+      </div>
+      <div style="padding: 0 28px;">
+        <sc-for list="{{ resultBreakdown }}" as="rb" hint-placeholder-count="6">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid oklch(0.20 0.013 250);">
+            <div style="font-size: 13px; color: oklch(0.68 0.01 250);">{{ rb.label }}</div>
+            <div style="padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: {{ rb.bg }}; color: {{ rb.color }};">{{ rb.result }}</div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="padding: 20px 28px; display: flex; gap: 10px; justify-content: flex-end;">
+        <div style="height: 36px; padding: 0 16px; border-radius: 6px; border: 1px solid oklch(0.36 0.016 250); font-size: 13px; font-weight: 600; color: oklch(0.95 0.006 60); display: flex; align-items: center; cursor: pointer;">Exit</div>
+        <div style-hover="background: oklch(0.80 0.15 70);" style="height: 36px; padding: 0 18px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 13px; font-weight: 700; display: flex; align-items: center; cursor: pointer;">Play again</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SHARED TRAINER GAMEPLAY RULES ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">14 — Shared Trainer gameplay component rules</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 16px;">Consistent across all four games</h2>
+    <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: oklch(0.68 0.01 250); line-height: 1.7;">
+      <div>— Session header is fixed: eyebrow game name + timer (left), score (center), Exit Session (right). Never rearranged per game.</div>
+      <div>— Every frozen CDJ/waveform area is marked with a small "FROZEN CDJ" corner tag — a build-time signal, not shown to end users.</div>
+      <div>— Track identity colors are fixed: outgoing track always neutral/secondary text, incoming track always carries the accent — same mapping in every two-track game and in Game 4.</div>
+      <div>— Feedback banners: success = green wash, error = red wash, both same shape/position directly under the interactive control that produced them.</div>
+      <div>— Multi-step flows (Game 4) always show a numbered stepper, allow Back, and disclose only the current step's controls — never the whole mechanic at once.</div>
+      <div>— Memory Test mode is visually distinct (darker card, no waveform, centered single-question layout) so it reads as its own moment, not a continuation of normal play.</div>
+      <div>— Exit Session always ends the round immediately — no confirmation modal, consistent with existing behavior.</div>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div style="max-width: 1240px; margin: 56px auto 0; padding: 0 40px; border-top: 1px solid oklch(0.30 0.014 250); padding-top: 40px;">
+    <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: oklch(0.52 0.012 250); margin-bottom: 6px;">10 — Settings</div>
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 8px;">Simple, secondary, flat</h2>
+    <p style="font-size: 13px; color: oklch(0.52 0.012 250); margin: 0 0 24px;">One column, no nested sections. Reached from the sidebar gear, not the main nav.</p>
+
+    <div style="max-width: 520px; border-radius: 12px; overflow: hidden; border: 1px solid oklch(0.30 0.014 250); background: oklch(0.19 0.013 250);">
+      <sc-for list="{{ settingsItems }}" as="si" hint-placeholder-count="5">
+        <div style-hover="background: oklch(0.23 0.014 250);" style="display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid oklch(0.24 0.014 250); cursor: pointer;">
+          <div>
+            <div style="font-size: 13px; font-weight: 700;">{{ si.label }}</div>
+            <div style="font-size: 12px; color: oklch(0.52 0.012 250); margin-top: 2px;">{{ si.value }}</div>
+          </div>
+          <div style="color: oklch(0.52 0.012 250); font-size: 14px;">›</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = {
+    navActive: 'discover',
+    sidebarCollapsed: false,
+    discoverTab: 'recommended',
+    playingId: null,
+  };
+
+  setNav = (id) => this.setState({ navActive: id });
+  toggleSidebar = () => this.setState(s => ({ sidebarCollapsed: !s.sidebarCollapsed }));
+  setDiscoverTab = (tab) => this.setState({ discoverTab: tab, playingId: null });
+  togglePlay = (id) => this.setState(s => ({ playingId: s.playingId === id ? null : id }));
+
+  randWave(n) {
+    const arr = [];
+    for (let i = 0; i < n; i++) arr.push(4 + Math.round(Math.random() * 14));
+    return arr;
+  }
+
+  renderVals() {
+    const navItems = [
+      { id: 'library', label: 'Library' },
+      { id: 'discover', label: 'Discover' },
+      { id: 'prepare', label: 'Prepare' },
+      { id: 'trainer', label: 'Mix Trainer' },
+    ];
+
+    const recommendedTracks = [
+      { id: 1, title: 'Nocturnal Drift', artist: 'Solar Fields', price: 'Free', tags: ['Deep', 'Melodic'], wave: this.randWave(24) },
+      { id: 2, title: 'Coastline (Ambient Mix)', artist: 'Yotto', price: '$7', tags: ['Peak Time'], wave: this.randWave(24) },
+      { id: 3, title: 'Aurora Falls', artist: 'Ejeca', price: 'NYP', tags: ['Deep', 'Warm'], wave: this.randWave(24) },
+      { id: 4, title: 'Low Tide', artist: 'Ben Böhmer', price: '$5', tags: ['Melodic'], wave: this.randWave(24) },
+      { id: 5, title: 'Wandering Light', artist: 'Rodriguez Jr.', price: 'Free', tags: ['Deep'], wave: this.randWave(24) },
+      { id: 6, title: 'Glasshouse', artist: 'Nora En Pure', price: '$6', tags: ['Peak Time', 'Warm'], wave: this.randWave(24) },
+    ];
+
+    const searchResults = [
+      { id: 11, title: 'Undertow', artist: 'Dosem', price: '$4', tags: ['Deep'], wave: this.randWave(24) },
+      { id: 12, title: 'Halcyon Days', artist: 'Cristoph', price: 'NYP', tags: ['Melodic', 'Warm'], wave: this.randWave(24) },
+      { id: 13, title: 'Reverie', artist: 'Nils Hoffmann', price: 'Free', tags: ['Deep', 'Melodic'], wave: this.randWave(24) },
+      { id: 14, title: 'Windward', artist: 'Yulia Niko', price: '$5', tags: ['Peak Time'], wave: this.randWave(24) },
+      { id: 15, title: 'Slow Bloom', artist: 'Marsh', price: '$6', tags: ['Deep'], wave: this.randWave(24) },
+      { id: 16, title: 'Overcast', artist: 'Colyn', price: 'NYP', tags: ['Warm'], wave: this.randWave(24) },
+    ];
+
+    const surfaces = [
+      { name: 'App bg', bg: 'oklch(0.16 0.012 250)', value: '0.16 / 250' },
+      { name: 'Surface', bg: 'oklch(0.19 0.013 250)', value: '0.19 / 250' },
+      { name: 'Raised', bg: 'oklch(0.23 0.014 250)', value: '0.23 / 250' },
+      { name: 'Overlay', bg: 'oklch(0.27 0.016 250)', value: '0.27 / 250' },
+      { name: 'Border', bg: 'oklch(0.36 0.016 250)', value: '0.36 / 250' },
+    ];
+
+    const accents = [
+      { name: 'Accent (indigo)', bg: 'oklch(0.75 0.15 70)', hue: 280 },
+      { name: 'Success', bg: 'oklch(0.60 0.10 150)', hue: 150 },
+      { name: 'Warning', bg: 'oklch(0.66 0.11 80)', hue: 80 },
+      { name: 'Error', bg: 'oklch(0.60 0.12 25)', hue: 25 },
+    ];
+
+    const neutralChips = [
+      { name: 'bg', color: 'oklch(0.16 0.012 250)' },
+      { name: 'surface', color: 'oklch(0.19 0.013 250)' },
+      { name: 'raised', color: 'oklch(0.23 0.014 250)' },
+      { name: 'border', color: 'oklch(0.36 0.016 250)' },
+      { name: 'text', color: 'oklch(0.95 0.006 60)' },
+      { name: 'text-2', color: 'oklch(0.68 0.01 250)' },
+    ];
+    const semanticChips = [
+      { name: 'success', color: 'oklch(0.60 0.10 150)' },
+      { name: 'warning', color: 'oklch(0.66 0.11 80)' },
+      { name: 'error', color: 'oklch(0.60 0.12 25)' },
+    ];
+    const makePalette = (letter, label, hue, selected) => ({
+      letter, label, selected,
+      accent: `oklch(0.75 0.15 ${hue})`,
+      chips: [
+        ...neutralChips,
+        { name: 'accent', color: `oklch(0.75 0.15 ${hue})` },
+        { name: 'accent-hover', color: `oklch(0.80 0.15 ${hue})` },
+        ...semanticChips,
+      ],
+    });
+    const paletteOptions = [
+      makePalette('A', 'Amber', 50, false),
+      makePalette('B', 'Orange', 70, true),
+      makePalette('C', 'Golden Orange', 90, false),
+    ];
+
+    return {
+      navItems, recommendedTracks, searchResults, surfaces, accents,
+      spacingScale: [4, 8, 12, 16, 24, 32, 48, 64],
+      discoverTracks: this.state.discoverTab === 'search' ? searchResults : recommendedTracks,
+      paletteOptions,
+      libraryTracks: [
+        { title: 'Nocturnal Drift', artist: 'Solar Fields', source: 'Rekordbox', key: 'Fm', bpm: 122, length: '6:20', status: 'Ready', statusBg: 'oklch(0.60 0.10 150 / 0.18)', statusColor: 'oklch(0.68 0.10 150)' },
+        { title: 'Coastline (Ambient Mix)', artist: 'Yotto', source: 'Import', key: 'Cm', bpm: 124, length: '7:02', status: 'Analyzing', statusBg: 'oklch(0.66 0.11 80 / 0.18)', statusColor: 'oklch(0.70 0.11 80)' },
+        { title: 'Aurora Falls', artist: 'Ejeca', source: 'Rekordbox', key: 'Gm', bpm: 120, length: '5:48', status: 'Needs review', statusBg: 'oklch(0.36 0.016 250 / 0.5)', statusColor: 'oklch(0.68 0.01 250)' },
+        { title: 'Low Tide', artist: 'Ben Böhmer', source: 'Rekordbox', key: 'Dm', bpm: 123, length: '6:55', status: 'Ready', statusBg: 'oklch(0.60 0.10 150 / 0.18)', statusColor: 'oklch(0.68 0.10 150)' },
+        { title: 'Wandering Light', artist: 'Rodriguez Jr.', source: 'Import', key: 'Am', bpm: 121, length: '6:10', status: 'Not prepared', statusBg: 'oklch(0.36 0.016 250 / 0.5)', statusColor: 'oklch(0.68 0.01 250)' },
+        { title: 'Glasshouse', artist: 'Nora En Pure', source: 'Rekordbox', key: 'Bbm', bpm: 122, length: '6:40', status: 'Ready', statusBg: 'oklch(0.60 0.10 150 / 0.18)', statusColor: 'oklch(0.68 0.10 150)' },
+        { title: 'Undertow', artist: 'Dosem', source: 'Import', key: 'Em', bpm: 124, length: '5:30', status: 'Analyzing', statusBg: 'oklch(0.66 0.11 80 / 0.18)', statusColor: 'oklch(0.70 0.11 80)' },
+      ],
+      prepareQueue: [
+        { title: 'Halcyon Days', artist: 'Cristoph', active: true },
+        { title: 'Coastline (Ambient Mix)', artist: 'Yotto', active: false },
+        { title: 'Wandering Light', artist: 'Rodriguez Jr.', active: false },
+        { title: 'Undertow', artist: 'Dosem', active: false },
+      ],
+      errorTint: 'oklch(0.60 0.12 25 / 0.14)',
+      pivotTracks: [
+        { label: 'Track A — Outgoing', color: 'oklch(0.68 0.01 250)', pivotLabel: 'Pivot A', pivotValue: '14.0Q' },
+        { label: 'Track B — Incoming', color: 'oklch(0.75 0.15 70)', pivotLabel: 'Pivot B', pivotValue: '2.5Q' },
+      ],
+      pivotOptions: [
+        { label: '8.0Q', state: 'default' },
+        { label: '12.5Q', state: 'selected' },
+        { label: '16.0Q', state: 'default' },
+        { label: '20.5Q', state: 'default' },
+        { label: '24.0Q', state: 'default' },
+      ],
+      continuityStates: [
+        { label: 'Ideal', bg: 'oklch(0.60 0.10 150 / 0.18)', color: 'oklch(0.68 0.10 150)' },
+        { label: 'Accepted', bg: 'oklch(0.66 0.11 80 / 0.18)', color: 'oklch(0.70 0.11 80)' },
+        { label: 'Error', bg: 'oklch(0.60 0.12 25 / 0.16)', color: 'oklch(0.72 0.12 25)' },
+      ],
+      game4Steps: [
+        { n: 1, name: 'Round Intro', desc: 'Track A / B identity and round context.', tag: 'NEW', tagBg: 'oklch(0.75 0.15 70 / 0.16)', tagColor: 'oklch(0.80 0.15 70)' },
+        { n: 2, name: 'Pivot Planning', desc: 'Select Pivot A and Pivot B on the frozen CDJ per track.', tag: 'MIXED', tagBg: 'oklch(0.66 0.11 80 / 0.18)', tagColor: 'oklch(0.70 0.11 80)' },
+        { n: 3, name: 'Play Point & Launch', desc: 'Play point on Track A; Play→Pivot distance in quadratures.', tag: 'MIXED', tagBg: 'oklch(0.66 0.11 80 / 0.18)', tagColor: 'oklch(0.70 0.11 80)' },
+        { n: 4, name: 'Section & Structure', desc: 'PRE/POST sections, structure consistency check.', tag: 'NEW', tagBg: 'oklch(0.75 0.15 70 / 0.16)', tagColor: 'oklch(0.80 0.15 70)' },
+        { n: 5, name: 'Loop Planning', desc: 'Optional loop points if the plan uses a loop.', tag: 'NEW', tagBg: 'oklch(0.75 0.15 70 / 0.16)', tagColor: 'oklch(0.80 0.15 70)' },
+        { n: 6, name: 'Full Mix Review', desc: 'Consolidated summary of every decision, edit any step.', tag: 'NEW', tagBg: 'oklch(0.75 0.15 70 / 0.16)', tagColor: 'oklch(0.80 0.15 70)' },
+        { n: 7, name: 'Memory Test', desc: 'Optional — reproduce the plan from memory, no waveform.', tag: 'NEW', tagBg: 'oklch(0.75 0.15 70 / 0.16)', tagColor: 'oklch(0.80 0.15 70)' },
+        { n: 8, name: 'Result', desc: 'Score, per-step breakdown, play again or exit.', tag: 'NEW', tagBg: 'oklch(0.75 0.15 70 / 0.16)', tagColor: 'oklch(0.80 0.15 70)' },
+      ],
+      mixReviewItems: [
+        { label: 'Pivot A', value: '14.0Q' },
+        { label: 'Pivot B', value: '2.5Q' },
+        { label: 'Play point (Track A)', value: '6.0Q' },
+        { label: 'Play → Pivot distance', value: '8.0Q' },
+        { label: 'PRE / POST sections', value: 'Valid' },
+        { label: 'Loop', value: 'None' },
+      ],
+      memoryPrompts: [{ active: true }, { active: false }, { active: false }, { active: false }],
+      resultBreakdown: [
+        { label: 'Pivot A', result: 'Correct', bg: 'oklch(0.60 0.10 150 / 0.18)', color: 'oklch(0.68 0.10 150)' },
+        { label: 'Pivot B', result: 'Correct', bg: 'oklch(0.60 0.10 150 / 0.18)', color: 'oklch(0.68 0.10 150)' },
+        { label: 'Play point', result: 'Close', bg: 'oklch(0.66 0.11 80 / 0.18)', color: 'oklch(0.70 0.11 80)' },
+        { label: 'Sections', result: 'Correct', bg: 'oklch(0.60 0.10 150 / 0.18)', color: 'oklch(0.68 0.10 150)' },
+        { label: 'Loop', result: 'Correct', bg: 'oklch(0.60 0.10 150 / 0.18)', color: 'oklch(0.68 0.10 150)' },
+        { label: 'Memory Test', result: 'Incorrect', bg: 'oklch(0.60 0.12 25 / 0.16)', color: 'oklch(0.72 0.12 25)' },
+      ],
+      trainerGames: [
+        { name: 'Quadrature Count', desc: 'Identify how many quadratures fall between two marked points.', wave: this.randWave(18) },
+        { name: 'Pivot Match', desc: 'Match the correct pivot timing between two tracks.', wave: this.randWave(18) },
+        { name: 'Free Pivot / Energy Continuity', desc: 'Choose a launch point while keeping musical continuity.', wave: this.randWave(18) },
+        { name: 'Full Mix Planning', desc: 'Plan a full transition between Track A and B — pivots, sections, loops and timing.', wave: this.randWave(18) },
+      ],
+      settingsItems: [
+        { label: 'Account', value: 'Signed in' },
+        { label: 'Rekordbox library path', value: '/Users/you/Music/rekordbox' },
+        { label: 'Analysis preferences', value: 'Default' },
+        { label: 'Appearance', value: 'Dark' },
+        { label: 'About', value: 'v1.0' },
+      ],
+      navActive: this.state.navActive,
+      sidebarCollapsed: this.state.sidebarCollapsed,
+      sidebarWidth: this.state.sidebarCollapsed ? 72 : 216,
+      discoverTab: this.state.discoverTab,
+      playingId: this.state.playingId,
+      setNav: this.setNav,
+      toggleSidebar: this.toggleSidebar,
+      setDiscoverTab: this.setDiscoverTab,
+      togglePlay: this.togglePlay,
+    };
+  }
+}
+
+</script>
+</body>
+</html>

@@ -110,7 +110,7 @@ export function formatPlayError(errorBeats: number): string {
 /** HARD FACT (Game 4 spec §11 stage C): does the typed "PLAY -> PIVOT = X
  * quadratures" answer match the real half-quadrature-index distance. */
 export function checkStatedQuadratures(stated: number, ideal: number): { correct: boolean; deltaQuadratures: number } {
-  const delta = round1(stated - ideal)
+  const delta = roundQ(stated - ideal)
   return { correct: Math.abs(delta) < 1e-9, deltaQuadratures: delta }
 }
 
@@ -162,10 +162,17 @@ export function validateLoopsInput(text: string): SectionInputValidation {
   return { valid: true, parsed: n }
 }
 
+/** Booth redesign (design-export-v1 "Game 4 CDJ Booth"): a loop is a beat
+ * loop, so its length may be any positive multiple of 4 beats (1/8 Q; 32
+ * beats = 1 Q), not only 0.5 / whole Q. Base section durations keep their
+ * own 0.5-or-whole rule (isValidSectionDuration). */
+export function isValidLoopLength(quadratures: number): boolean {
+  return quadratures > 0 && Number.isInteger(quadratures * 8)
+}
+
 /** Loop Length: the duration of the FRAGMENT that repeats (not necessarily
- * the whole section). Same duration-validity rule as base quadratures
- * (0.5 or a whole number >= 1), plus it can never exceed the section's own
- * base quadratures - looping more material than the section actually
+ * the whole section). Any positive multiple of 4 beats (isValidLoopLength),
+ * plus it can never exceed the section's own base quadratures - looping more material than the section actually
  * contains doesn't make sense. Only required/validated when the section
  * actually has loops > 0 - a caller must gate this itself (loops === 0
  * means the loop length field is optional/ignored, per the request). */
@@ -174,7 +181,7 @@ export function validateLoopLengthInput(text: string, baseQuadratures: number): 
   if (trimmed === '') return { valid: false, parsed: null, error: 'empty' }
   const n = Number(trimmed)
   if (Number.isNaN(n)) return { valid: false, parsed: null, error: 'not_a_number' }
-  if (!isValidSectionDuration(n)) return { valid: false, parsed: null, error: 'invalid_duration' }
+  if (!isValidLoopLength(n)) return { valid: false, parsed: null, error: 'invalid_duration' }
   if (n > baseQuadratures) return { valid: false, parsed: null, error: 'exceeds_base' }
   return { valid: true, parsed: n }
 }
@@ -197,9 +204,9 @@ export function validateLoopLengthInput(text: string, baseQuadratures: number): 
  * quadratures alone would undercount a looped section's real duration in
  * the mix. */
 export function effectiveQuadratures(section: Section): number {
-  if (section.loops <= 0) return round1(section.quadratures)
+  if (section.loops <= 0) return roundQ(section.quadratures)
   const loopLength = section.loopLengthQuadratures > 0 ? section.loopLengthQuadratures : section.quadratures
-  return round1(section.quadratures + loopLength * section.loops)
+  return roundQ(section.quadratures + loopLength * section.loops)
 }
 
 // ---- Section-sum coherence (HARD FACT, Game 4 spec §11 stage F/H) ----
@@ -207,7 +214,7 @@ export function effectiveQuadratures(section: Section): number {
 // section occupies more real time in the mix than its base value states.
 
 export function sumQuadratures(sections: Section[]): number {
-  return round1(sections.reduce((acc, s) => acc + effectiveQuadratures(s), 0))
+  return roundQ(sections.reduce((acc, s) => acc + effectiveQuadratures(s), 0))
 }
 
 export interface SectionSumCheck {
@@ -232,8 +239,19 @@ export interface SectionSumCheck {
  * `.correct`. */
 export function checkSectionSum(sections: Section[], phase: Phase, track: TrackSide, expectedQuadratures: number): SectionSumCheck {
   const entered = sumQuadratures(sections.filter((s) => s.phase === phase && s.track === track))
-  const delta = round1(entered - expectedQuadratures)
+  const delta = roundQ(entered - expectedQuadratures)
   return { phase, track, expectedQuadratures, enteredQuadratures: entered, deltaQuadratures: delta, correct: Math.abs(delta) < 1e-9 }
+}
+
+/** A section is the "Main" track for its own phase - PRE-PIVOT is Track A
+ * playing out to the crowd (Play → Pivot), POST-PIVOT is Track B playing in
+ * (Pivot → Close) - looping the track that's already the one driving the
+ * room doesn't make mixing sense. This never blocks the loop (the knob still
+ * works, same as any other section) - it only flags it so the UI can warn,
+ * per the explicit "let them do it, just mark it wrong" instruction. */
+export function isMainLoopViolation(section: Pick<Section, 'track' | 'phase' | 'loops'>): boolean {
+  if (section.loops <= 0) return false
+  return (section.track === 'A' && section.phase === 'pre-pivot') || (section.track === 'B' && section.phase === 'post-pivot')
 }
 
 export interface StructuralConsistencyCheck {
@@ -258,7 +276,7 @@ export interface StructuralConsistencyCheck {
 export function checkStructuralConsistency(sections: Section[], phase: Phase): StructuralConsistencyCheck {
   const aEffective = sumQuadratures(sections.filter((s) => s.phase === phase && s.track === 'A'))
   const bEffective = sumQuadratures(sections.filter((s) => s.phase === phase && s.track === 'B'))
-  const delta = round1(aEffective - bEffective)
+  const delta = roundQ(aEffective - bEffective)
   return { phase, aEffectiveQuadratures: aEffective, bEffectiveQuadratures: bEffective, deltaQuadratures: delta, consistent: Math.abs(delta) < 1e-9 }
 }
 
@@ -293,7 +311,7 @@ export function windowGroundTruth(groundTruth: SectionGroundTruth | null, grid: 
     .map((s) => {
       const start = Math.max(s.startHalfQuadratureIndex, startHalfQIndex)
       const end = Math.min(s.endHalfQuadratureIndex, endHalfQIndex)
-      return { ...s, startHalfQuadratureIndex: start, endHalfQuadratureIndex: end, durationQuadratures: round1((end - start) / 2), startLabel: halfQuadratureIndexToLabel(start), endLabel: halfQuadratureIndexToLabel(end) }
+      return { ...s, startHalfQuadratureIndex: start, endHalfQuadratureIndex: end, durationQuadratures: roundQ((end - start) / 2), startLabel: halfQuadratureIndexToLabel(start), endLabel: halfQuadratureIndexToLabel(end) }
     })
   return { status: 'AVAILABLE', sections: clipped }
 }
@@ -340,11 +358,11 @@ export function compareSections(entered: Section[], gtWindow: GroundTruthWindowR
  * base=2Q, loopLength=1Q, loops=2 -> [Original 2Q, Loop 1 1Q, Loop 2 1Q].
  * loops=0 -> [Original <base>Q] only. */
 export function deriveSectionOccurrences(section: Section): SectionOccurrence[] {
-  const occurrences: SectionOccurrence[] = [{ sectionId: section.id, occurrenceType: 'original', quadratures: round1(section.quadratures) }]
+  const occurrences: SectionOccurrence[] = [{ sectionId: section.id, occurrenceType: 'original', quadratures: roundQ(section.quadratures) }]
   if (section.loops > 0) {
     const loopLength = section.loopLengthQuadratures > 0 ? section.loopLengthQuadratures : section.quadratures
     for (let i = 1; i <= section.loops; i++) {
-      occurrences.push({ sectionId: section.id, occurrenceType: 'loop', loopIndex: i, quadratures: round1(loopLength) })
+      occurrences.push({ sectionId: section.id, occurrenceType: 'loop', loopIndex: i, quadratures: roundQ(loopLength) })
     }
   }
   return occurrences
@@ -378,7 +396,7 @@ export function resolveOccurrenceQuadratures(key: string, sections: Section[]): 
 }
 
 export function sumOccurrenceKeys(keys: string[], sections: Section[]): number {
-  return round1(keys.reduce((acc, k) => acc + (resolveOccurrenceQuadratures(k, sections) ?? 0), 0))
+  return roundQ(keys.reduce((acc, k) => acc + (resolveOccurrenceQuadratures(k, sections) ?? 0), 0))
 }
 
 /** Human label with no internal ids - "Section 1 — Original" / "Section 1
@@ -412,7 +430,7 @@ export interface MatchValidation {
 export function validateMatchLink(link: MatchLink, sections: Section[]): MatchValidation {
   const aQ = sumOccurrenceKeys(link.aOccurrenceKeys, sections)
   const bQ = sumOccurrenceKeys(link.bOccurrenceKeys, sections)
-  const delta = round1(aQ - bQ)
+  const delta = roundQ(aQ - bQ)
   return { linkId: link.id, phase: link.phase, aQuadratures: aQ, bQuadratures: bQ, deltaQuadratures: delta, consistent: Math.abs(delta) < 1e-9 }
 }
 
@@ -647,7 +665,7 @@ export function decomposeMixSteps(steps: MixStepInput[]): MixStepDecomposition {
     const key = keyOf(track, phase, order)
     const existing = sectionMap.get(key)
     if (!existing) {
-      const section: Section = { id: newSectionId(), track, phase, order, quadratures: round1(quadratures), loops: 0, loopLengthQuadratures: 0 }
+      const section: Section = { id: newSectionId(), track, phase, order, quadratures: roundQ(quadratures), loops: 0, loopLengthQuadratures: 0 }
       sectionMap.set(key, section)
       return section
     }
@@ -666,7 +684,7 @@ export function decomposeMixSteps(steps: MixStepInput[]): MixStepDecomposition {
         if (target.loops > 0 && (Math.abs(target.loopLengthQuadratures - step.loop.loopLengthQuadratures) > 1e-9 || target.loops !== step.loop.loops)) {
           conflicts.push({ track: target.track, order: target.order, reason: 'loop' })
         } else {
-          target.loopLengthQuadratures = round1(step.loop.loopLengthQuadratures)
+          target.loopLengthQuadratures = roundQ(step.loop.loopLengthQuadratures)
           target.loops = step.loop.loops
         }
       }
@@ -1000,6 +1018,8 @@ export function compareMixSteps(original: FullMixPlan, reconstruction: FullMixPl
   return results
 }
 
-function round1(n: number): number {
-  return Math.round(n * 10) / 10
+// Rounds to 1/1000 Q: fine enough for beat-sized loop lengths (1 beat =
+// 1/32 Q = 0.03125 Q), unchanged for every 0.5Q-grid value.
+function roundQ(n: number): number {
+  return Math.round(n * 1000) / 1000
 }

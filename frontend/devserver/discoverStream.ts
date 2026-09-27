@@ -17,6 +17,7 @@ export interface PublicStream {
 
 interface TrackInfoLike {
   title?: string
+  track_num?: number | null
   file?: Record<string, string> | null
 }
 
@@ -30,6 +31,18 @@ export function pickPublicStream(tralbum: unknown): PublicStream | null {
     if (typeof url === 'string' && isAllowedStreamHost(url)) return { url, title: t.title ?? null }
   }
   return null
+}
+
+/** The public stream of ONE specific track of a release (album pages list
+ * several). Matches by Bandcamp's own `track_num`, falling back to the
+ * 1-based position when a page has no track numbers. Null when that track is
+ * purchase-only / doesn't exist - never another track's stream. */
+export function pickPublicStreamForTrack(tralbum: unknown, trackNum: number): PublicStream | null {
+  const trackinfo = (tralbum as { trackinfo?: TrackInfoLike[] } | null)?.trackinfo
+  if (!Array.isArray(trackinfo) || !Number.isInteger(trackNum) || trackNum < 1) return null
+  const t = trackinfo.find((x, i) => (typeof x?.track_num === 'number' ? x.track_num : i + 1) === trackNum)
+  const url = t?.file?.['mp3-128']
+  return typeof url === 'string' && isAllowedStreamHost(url) ? { url, title: t?.title ?? null } : null
 }
 
 function hostOf(url: string): { protocol: string; hostname: string } | null {
@@ -56,6 +69,7 @@ export function isAllowedStreamHost(url: string): boolean {
 
 /** Stable, non-expiring path the browser plays. Carries only the release
  * URL - never a signed stream URL or token. */
-export function buildStreamPath(releaseUrl: string): string {
-  return `/api/discover/stream-audio?url=${encodeURIComponent(releaseUrl)}`
+export function buildStreamPath(releaseUrl: string, trackNum?: number): string {
+  const base = `/api/discover/stream-audio?url=${encodeURIComponent(releaseUrl)}`
+  return trackNum ? `${base}&track=${trackNum}` : base
 }

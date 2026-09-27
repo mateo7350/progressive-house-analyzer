@@ -1,0 +1,433 @@
+"""Vocal doubt questions: where the system is unsure about the V bit of a quadrature, the USER decides.
+
+Background: post_vocal_v2 (real-coverage rule R1, >= 0.40) met its protocol but with weak evidence (4 Jamendo tracks,
+not EDM). Instead of swapping rules silently, every quadrature where the current rule (v1) and v2 disagree, or whose real
+coverage falls in the DOUBT BAND, becomes a question. Answers ``si`` / ``no`` pin the V bit of that quadrature and win
+over every automatic rule; ``no_se`` (or no answer) keeps the automatic result.
+
+DOUBT BAND (defined on the DEV half of the Jamendo corpus only; HOLDOUT untouched): real coverage of the labeled DEV
+windows (15.7 s, positive >= 25 % labeled vocal / negative < 5 %): the negatives reach up to 0.351 and the positives
+start at 0.124 - that overlap is where the human labels mix. Rounded outward: [0.12, 0.36]. Below 0.10 there were no
+positives (0 of 11) and above 0.40 no negatives (0 of 61). See output/vocal_doubt_band_v1.md.
+
+Automatic result (what "no answer" means): NEW tracks -> v2; OLD library -> v1 (the stored bits, nothing changes) until
+the user accepts v2 (data/vocal_answers/_policy.json).
+
+Data is read from stored raw outputs only; the vocal model is never run and master.db is never touched here.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+for extra in (ROOT, ROOT / "scripts" / "product", Path(__file__).resolve().parent):
+    if str(extra) not in sys.path:
+        sys.path.insert(0, str(extra))
+
+import post_vocal_v2 as v2  # noqa: E402
+import vocal_rule_v2_dryrun_v1 as dry  # noqa: E402  (state_runs / project_state_runs / canonical colours, unchanged logic)
+from bar_positions import Locator, bar_pulse_label  # noqa: E402
+
+DOUBT_BAND = (0.12, 0.36)
+ANSWERS_DIR = ROOT / "data" / "vocal_answers"
+LIBRARY = ROOT / "output" / "memory_cue_library_preparation_v1" / "full_frozen_hvr_v1"
+NEW_LIBRARY = ROOT / "data" / "new_library_analysis"
+RESPONSES = ("si", "no", "no_se")
+SAFE_KEY = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
+PROFILE_STEP = 0.25
+DEFAULT_POLICY = {"old_library_auto_rule": "v1"}  # "v2" only after the user accepts it
+COLOR_ES = {"GREEN": "verde", "AQUAMARINE": "aguamarina", "YELLOW": "amarillo", "BLUE": "azul", "PINK": "rosa", "PURPLE": "violeta", "ORANGE": "naranja", "RED": "rojo"}
+AUDIO_EXTENSIONS = (".wav", ".mp3", ".flac", ".m4a", ".aiff", ".aif", ".ogg")
+
+_NATIVE_CACHE: dict[str, tuple[float, list[dict]]] = {}
+
+
+# ------------------------------------------------------------------------------------------ contexts (IO)
+def _load_native(path: Path, key: str | None = None) -> list[dict]:
+    mtime = path.stat().st_mtime
+    hit = _NATIVE_CACHE.get(str(path))
+    if hit and hit[0] == mtime:
+        return hit[1]
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    native = payload["native"] if isinstance(payload, dict) else payload
+    _NATIVE_CACHE[str(path)] = (mtime, native)
+    return native
+
+
+def old_contexts(library: Path = LIBRARY) -> list[dict]:
+    summary = json.loads((library / "summary.json").read_text(encoding="utf-8"))
+    out = []
+    for tr in summary["tracks"]:
+        raw = library / "vocal" / f"{tr['audio_sha256']}.json"
+        if raw.is_file():
+            out.append({"content_id": str(tr["content_id"]), "track_id": None, "track": tr["track"], "path": tr["path"], "source": "old",
+                        "audio_sha256": tr["audio_sha256"], "quadratures": tr["quadratures"], "native_path": raw})
+    return out
+
+
+def new_contexts(root: Path = NEW_LIBRARY) -> list[dict]:
+    out = []
+    if not root.is_dir():
+        return out
+    for folder in sorted(root.iterdir()):
+        timeline, native, summary = folder / "three_bit_timeline.json", folder / "vocal_native.json", folder / "summary.json"
+        if not (timeline.is_file() and native.is_file() and summary.is_file()):
+            continue
+        s = json.loads(summary.read_text(encoding="utf-8"))
+        out.append({"content_id": None, "track_id": s.get("track_id") or folder.name, "track": Path(s["audio_path"]).stem, "path": s["audio_path"], "source": "new",
+                    "audio_sha256": None, "quadratures": json.loads(timeline.read_text(encoding="utf-8"))["quadratures"], "native_path": native})
+    return out
+
+
+def context_key(ctx: dict) -> str:
+    return ctx["content_id"] or f"pha_{ctx['track_id']}"
+
+
+def native_of(ctx: dict) -> list[dict]:
+    return ctx["native"] if "native" in ctx else _load_native(Path(ctx["native_path"]))
+
+
+def fingerprint(ctx: dict) -> str:
+    """Identity of the raw vocal scores + the quadrature grid the questions refer to. If either changes, answers go stale."""
+    h = hashlib.sha256()
+    h.update(str(ctx.get("audio_sha256")).encode())
+    for f in native_of(ctx):
+        h.update(f"{float(f['time_start']):.3f}:{float(f['vocal_score']):.4f};".encode())
+    for q in ctx["quadratures"]:
+        h.update(f"{q['quadrature']}:{float(q['start_seconds']):.3f}-{float(q['end_seconds']):.3f};".encode())
+    return h.hexdigest()
+
+
+# ------------------------------------------------------------------------------------------ pure logic
+def mm_ss(seconds: float) -> str:
+    s = int(seconds)
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def quadrature_facts(ctx: dict) -> list[dict]:
+    """Per quadrature: real coverage, scores, the stored/current bit (v1), the v2 bit, and whether it is doubtful."""
+    native = native_of(ctx)
+    starts = v2.frame_starts(native)
+    lo, hi = DOUBT_BAND
+    facts = []
+    for q in ctx["quadratures"]:
+        s, e = float(q["start_seconds"]), float(q["end_seconds"])
+        cov = v2.real_coverage(native, s, e, starts=starts)
+        scores = [float(f["vocal_score"]) for f in native if float(f["time_end"]) > s and float(f["time_start"]) < e]
+        v1 = int(q["vocal"])
+        v2_bit = int(cov >= v2.MIN_REAL_COVERAGE)
+        in_band = lo <= cov <= hi
+        reasons = (["Las dos reglas no coinciden."] if v1 != v2_bit else []) + (["La voz detectada es dudosa."] if in_band else [])
+        facts.append({"quadrature": int(q["quadrature"]), "start_seconds": s, "end_seconds": e, "coverage": round(cov, 4), "v1": v1, "v2": v2_bit,
+                      "mean_score": round(sum(scores) / len(scores), 4) if scores else 0.0, "max_score": round(max(scores), 4) if scores else 0.0,
+                      "in_band": in_band, "doubtful": v1 != v2_bit or in_band, "reasons": reasons})
+    return facts
+
+
+def auto_bits(ctx: dict, facts: list[dict], policy: dict | None = None) -> list[int]:
+    """The automatic result: new tracks -> v2; old library -> v1 until the user accepts v2."""
+    use_v2 = ctx["source"] == "new" or (policy or DEFAULT_POLICY).get("old_library_auto_rule") == "v2"
+    return [f["v2"] if use_v2 else f["v1"] for f in facts]
+
+
+def apply_answers(auto: list[int], facts: list[dict], answers: dict[int, str]) -> list[int]:
+    """si -> 1, no -> 0 (win over any rule); no_se / no answer -> the automatic bit."""
+    bits = list(auto)
+    for i, f in enumerate(facts):
+        r = answers.get(f["quadrature"])
+        if r == "si":
+            bits[i] = 1
+        elif r == "no":
+            bits[i] = 0
+    return bits
+
+
+def cues_from_bits(ctx: dict, bits: list[int]) -> list[dict]:
+    """Timeline -> state runs -> project_state_runs (unchanged) -> cues with canonical colours."""
+    rows = []
+    for q, b in zip(ctx["quadratures"], bits):
+        rows.append({**q, "vocal": b, "state_bits": f"{q['harmonic']}{b}{q['rhythm_loaded']}"})
+    return dry.project(rows)
+
+
+def diff_cues(before: list[dict], after: list[dict]) -> list[dict]:
+    b = {c["quadrature"]: c for c in before}
+    a = {c["quadrature"]: c for c in after}
+    changes = []
+    for q in sorted(set(a) | set(b)):
+        if q in b and q not in a:
+            changes.append({"kind": "removed", "quadrature": q, "time_seconds": b[q]["start_seconds"], "before": dry.label(b[q]["state_bits"]), "after": None})
+        elif q in a and q not in b:
+            changes.append({"kind": "added", "quadrature": q, "time_seconds": a[q]["start_seconds"], "before": None, "after": dry.label(a[q]["state_bits"])})
+        elif a[q]["state_bits"] != b[q]["state_bits"]:
+            changes.append({"kind": "recolored", "quadrature": q, "time_seconds": a[q]["start_seconds"], "before": dry.label(b[q]["state_bits"]), "after": dry.label(a[q]["state_bits"])})
+    return changes
+
+
+def impact_text(answer: str, changes: list[dict], same_as_current: bool) -> str:
+    word = "Sí" if answer == "si" else "No"
+    if same_as_current:
+        return f"Si respondés {word}, no cambia nada: es lo que ya se usa."
+    if not changes:
+        return f"Si respondés {word}, no cambia ningún cue."
+    parts = []
+    for c in changes[:3]:
+        when = mm_ss(c["time_seconds"])
+        if c["kind"] == "recolored":
+            parts.append(f"el cue de {when} pasa a {COLOR_ES[c['after']]}")
+        elif c["kind"] == "added":
+            parts.append(f"se agrega un cue {COLOR_ES[c['after']]} en {when}")
+        else:
+            parts.append(f"se quita el cue {COLOR_ES[c['before']]} de {when}")
+    extra = f" y {len(changes) - 3} cambios más" if len(changes) > 3 else ""
+    return f"Si respondés {word}, " + "; ".join(parts) + extra + "."
+
+
+def answer_impact(ctx: dict, facts: list[dict], current_bits: list[int], quadrature: int) -> dict:
+    """What each answer would do to the cues, relative to the bits in use right now."""
+    idx = next(i for i, f in enumerate(facts) if f["quadrature"] == quadrature)
+    before = cues_from_bits(ctx, current_bits)
+    out = {}
+    for ans, bit in (("si", 1), ("no", 0)):
+        bits = list(current_bits)
+        bits[idx] = bit
+        after = cues_from_bits(ctx, bits)
+        changes = diff_cues(before, after)
+        out[ans] = {"cuesBefore": len(before), "cuesAfter": len(after), "sameAsCurrent": current_bits[idx] == bit, "changes": [
+            {"kind": c["kind"], "quadrature": c["quadrature"], "timeMs": round(c["time_seconds"] * 1000), "timeLabel": mm_ss(c["time_seconds"]), "before": c["before"], "after": c["after"]} for c in changes],
+            "text": impact_text(ans, changes, current_bits[idx] == bit)}
+    return out
+
+
+def score_profile(native: list[dict], t0: float, t1: float, step: float = PROFILE_STEP) -> list[float]:
+    """Mean native score per ``step`` seconds (for the mini chart)."""
+    out, t = [], t0
+    frames = [(float(f["time_start"]), float(f["time_end"]), float(f["vocal_score"])) for f in native if float(f["time_end"]) > t0 and float(f["time_start"]) < t1]
+    while t < t1:
+        sel = [s for a, b, s in frames if b > t and a < t + step]
+        out.append(round(sum(sel) / len(sel), 3) if sel else 0.0)
+        t += step
+    return out
+
+
+# ------------------------------------------------------------------------------------------ same-track similarity
+# For "apply this answer to the other doubtful quadratures of this track", a similar-shaped one is suggested first.
+# Measure: Pearson correlation of each quadrature's own native vocal-score curve, resampled to SIMILARITY_BINS equal
+# bins of ITS OWN span (so two quadratures of slightly different length are still compared position-for-position,
+# start to end). This reuses the same raw scores as the mini chart (score_profile); no new model, no MFCC/chroma
+# available in the stored raw outputs, so the score curve itself is the "simple, already available" signal.
+#
+# Threshold picked by measuring every same-track pair of doubtful quadratures across the 118-track old library
+# (1057 pairs, 65 tracks with >=2 doubtful quadratures each): min -0.65, median 0.25, p75 0.62, p90 0.85, max 0.99.
+# 0.75 sits between p75 and p90 - past "somewhat alike by chance", still catching pairs whose score-curve shape
+# visibly repeats (a chorus/hook rhythmic pattern recurring). It is a display-ordering cue only (never a gate on
+# what the user can batch): of the 361 doubtful quadratures found in that same library, 349 have >=1 other doubtful
+# quadrature in the same track (so the batch button can appear) and 164 have >=1 candidate at/above this threshold.
+SIMILARITY_BINS = 16
+SIMILARITY_THRESHOLD = 0.75
+
+
+def score_profile_bins(native: list[dict], start: float, end: float, bins: int = SIMILARITY_BINS) -> list[float]:
+    """Mean native score in each of ``bins`` equal slices of [start, end) - a fixed-length shape vector."""
+    if end <= start or not native:
+        return [0.0] * bins
+    width = (end - start) / bins
+    sums, counts = [0.0] * bins, [0] * bins
+    for f in native:
+        center = (float(f["time_start"]) + float(f["time_end"])) / 2
+        if start <= center < end:
+            idx = min(bins - 1, int((center - start) / width))
+            sums[idx] += float(f["vocal_score"])
+            counts[idx] += 1
+    return [sums[i] / counts[i] if counts[i] else 0.0 for i in range(bins)]
+
+
+def pearson(a: list[float], b: list[float]) -> float:
+    """Pearson correlation of two equal-length vectors; 0.0 for degenerate (empty/constant) input."""
+    n = len(a)
+    if n == 0 or n != len(b):
+        return 0.0
+    ma, mb = sum(a) / n, sum(b) / n
+    da, db = [x - ma for x in a], [x - mb for x in b]
+    num = sum(x * y for x, y in zip(da, db))
+    den = (sum(x * x for x in da) * sum(y * y for y in db)) ** 0.5
+    return num / den if den > 0 else 0.0
+
+
+def similarity(native: list[dict], fact_a: dict, fact_b: dict) -> float:
+    va = score_profile_bins(native, fact_a["start_seconds"], fact_a["end_seconds"])
+    vb = score_profile_bins(native, fact_b["start_seconds"], fact_b["end_seconds"])
+    return round(pearson(va, vb), 4)
+
+
+def sibling_candidates(ctx: dict, facts: list[dict], quadrature: int, *, directory: Path = ANSWERS_DIR) -> list[dict]:
+    """Other quadratures of THIS track worth batch-applying the same answer to: still doubtful and still pending
+    (no answer, or a stale one), excluding ``quadrature`` itself. Sorted most-similar-first."""
+    native = native_of(ctx)
+    fp = fingerprint(ctx)
+    doc = load_answers(context_key(ctx), directory)
+    applied, stale = valid_answers(doc, fp)
+    origin = next((f for f in facts if f["quadrature"] == quadrature), None)
+    if origin is None:
+        return []
+    out = []
+    for f in facts:
+        if f["quadrature"] == quadrature or not f["doubtful"]:
+            continue
+        if f["quadrature"] in applied and f["quadrature"] not in stale:
+            continue  # already has a current answer: not a "pending doubt" any more
+        r = similarity(native, origin, f)
+        out.append({"quadrature": f["quadrature"], "start_seconds": f["start_seconds"], "end_seconds": f["end_seconds"],
+                    "coverage": f["coverage"], "correlation": r, "similar": r >= SIMILARITY_THRESHOLD})
+    out.sort(key=lambda x: (-x["similar"], -x["correlation"], x["quadrature"]))
+    return out
+
+
+# ------------------------------------------------------------------------------------------ answers (IO)
+def _answers_file(content_key: str, directory: Path) -> Path:
+    if not SAFE_KEY.match(content_key):
+        raise ValueError(f"unsafe key: {content_key!r}")
+    return Path(directory) / f"{content_key}.json"
+
+
+def load_answers(content_key: str, directory: Path = ANSWERS_DIR) -> dict:
+    p = _answers_file(content_key, directory)
+    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {"content_id": content_key, "track": None, "answers": [], "history": []}
+
+
+def valid_answers(doc: dict, current_fp: str) -> tuple[dict[int, str], list[int]]:
+    """({quadrature: respuesta} that are applied, [quadratures whose answer is STALE - kept but not applied])."""
+    applied, stale = {}, []
+    for a in doc.get("answers", []):
+        if a.get("fingerprint") == current_fp:
+            applied[int(a["quadrature"])] = a["respuesta"]
+        else:
+            stale.append(int(a["quadrature"]))
+    return applied, stale
+
+
+def save_answer(ctx: dict, quadrature: int, respuesta: str, directory: Path = ANSWERS_DIR, now: datetime | None = None) -> dict:
+    if respuesta not in RESPONSES:
+        raise ValueError("Respuesta inválida (sí, no o no sé).")
+    facts = {f["quadrature"]: f for f in quadrature_facts(ctx)}
+    if quadrature not in facts:
+        raise ValueError("Esa cuadratura no existe.")
+    key = context_key(ctx)
+    doc = load_answers(key, directory)
+    f = facts[quadrature]
+    entry = {"quadrature": quadrature, "cuadrante": {"start_seconds": round(f["start_seconds"], 3), "end_seconds": round(f["end_seconds"], 3)},
+             "respuesta": respuesta, "answered_at": (now or datetime.now(timezone.utc)).isoformat(), "fingerprint": fingerprint(ctx)}
+    doc["content_id"], doc["track"] = key, ctx["track"]
+    old = [a for a in doc["answers"] if int(a["quadrature"]) == quadrature]
+    doc.setdefault("history", []).extend({**a, "replaced_at": entry["answered_at"]} for a in old)
+    doc["answers"] = [a for a in doc["answers"] if int(a["quadrature"]) != quadrature] + [entry]
+    doc["answers"].sort(key=lambda a: int(a["quadrature"]))
+    Path(directory).mkdir(parents=True, exist_ok=True)
+    _answers_file(key, directory).write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
+    return entry
+
+
+def undo_answer(ctx: dict, quadrature: int, directory: Path = ANSWERS_DIR, now: datetime | None = None) -> bool:
+    """Removes the answer (kept in ``history``); returns whether there was one."""
+    key = context_key(ctx)
+    doc = load_answers(key, directory)
+    gone = [a for a in doc["answers"] if int(a["quadrature"]) == quadrature]
+    if not gone:
+        return False
+    stamp = (now or datetime.now(timezone.utc)).isoformat()
+    doc.setdefault("history", []).extend({**a, "undone_at": stamp} for a in gone)
+    doc["answers"] = [a for a in doc["answers"] if int(a["quadrature"]) != quadrature]
+    _answers_file(key, directory).write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
+    return True
+
+
+def load_policy(directory: Path = ANSWERS_DIR) -> dict:
+    p = Path(directory) / "_policy.json"
+    return {**DEFAULT_POLICY, **(json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {})}
+
+
+def save_policy(rule: str, directory: Path = ANSWERS_DIR) -> dict:
+    if rule not in ("v1", "v2"):
+        raise ValueError("Regla inválida.")
+    Path(directory).mkdir(parents=True, exist_ok=True)
+    policy = {"old_library_auto_rule": rule, "accepted_at": datetime.now(timezone.utc).isoformat()}
+    (Path(directory) / "_policy.json").write_text(json.dumps(policy, indent=2), encoding="utf-8")
+    return policy
+
+
+def export_labels(contexts: list[dict], directory: Path = ANSWERS_DIR) -> Path:
+    """data/vocal_answers/labels_export.csv - every answer as a human label for future validation."""
+    rows = []
+    for ctx in contexts:
+        doc = load_answers(context_key(ctx), directory)
+        if not doc["answers"]:
+            continue
+        facts = {f["quadrature"]: f for f in quadrature_facts(ctx)}
+        for a in doc["answers"]:
+            f = facts.get(int(a["quadrature"]))
+            if f:
+                rows.append({"track": ctx["track"], "cuadrante": f"{a['quadrature']} ({mm_ss(f['start_seconds'])}-{mm_ss(f['end_seconds'])})", "respuesta": a["respuesta"],
+                             "cobertura": f["coverage"], "score": f["mean_score"], "content_id": context_key(ctx), "answered_at": a["answered_at"]})
+    out = Path(directory) / "labels_export.csv"
+    Path(directory).mkdir(parents=True, exist_ok=True)
+    with out.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=["track", "cuadrante", "respuesta", "cobertura", "score", "content_id", "answered_at"])
+        w.writeheader()
+        w.writerows(rows)
+    return out
+
+
+# ------------------------------------------------------------------------------------------ effective cues for a plan
+def effective_state(ctx: dict, directory: Path = ANSWERS_DIR, policy: dict | None = None) -> dict:
+    """Facts, automatic bits, applied answers, final bits and cues of one track."""
+    facts = quadrature_facts(ctx)
+    fp = fingerprint(ctx)
+    doc = load_answers(context_key(ctx), directory)
+    applied, stale = valid_answers(doc, fp)
+    auto = auto_bits(ctx, facts, policy if policy is not None else load_policy(directory))
+    bits = apply_answers(auto, facts, applied)
+    return {"facts": facts, "fingerprint": fp, "doc": doc, "applied": applied, "stale": stale, "auto": auto, "bits": bits, "cues": cues_from_bits(ctx, bits)}
+
+
+def apply_to_plan(plan: dict, ctx: dict, directory: Path = ANSWERS_DIR, policy: dict | None = None) -> dict:
+    """Same plan, but with the cues recomputed from the user's answers / policy. Untouched when nothing changes them, so
+    tracks without answers keep exactly the cues (and decision fingerprints) they had."""
+    st = effective_state(ctx, directory, policy)
+    original = [(round(float(c["start_seconds"]), 3), c["state_bits"]) for c in plan["cues"]]
+    new = [(round(float(c["start_seconds"]), 3), c["state_bits"]) for c in st["cues"]]
+    if original == new:
+        return plan
+    cues = [{"start_seconds": c["start_seconds"], "state_bits": c["state_bits"], "color_label": dry.label(c["state_bits"]), "source_color_label": None} for c in st["cues"]]
+    return {**plan, "cues": cues, "vocal_changed": True, "vocal_base_cues": plan["cues"]}
+
+
+def build_questions(ctx: dict, *, grid: list[dict] | None = None, directory: Path = ANSWERS_DIR, policy: dict | None = None, pad: float = 3.0) -> list[dict]:
+    """All doubtful quadratures of a track as ready-to-show questions (answered ones included, flagged)."""
+    st = effective_state(ctx, directory, policy)
+    loc = Locator(grid) if grid else None
+    native = native_of(ctx)
+    answers_by_q = {int(a["quadrature"]): a for a in st["doc"]["answers"]}
+    out = []
+    for f in st["facts"]:
+        answered = answers_by_q.get(f["quadrature"])
+        if not (f["doubtful"] or answered):
+            continue
+        s, e = f["start_seconds"], f["end_seconds"]
+        sp, ep = (loc.locate(s * 1000), loc.locate(e * 1000)) if loc else (None, None)
+        t0 = max(0.0, s - pad)
+        out.append({
+            "id": f"{context_key(ctx)}:{f['quadrature']}", "contentId": context_key(ctx), "track": ctx["track"], "source": ctx["source"], "quadrature": f["quadrature"],
+            "startMs": round(s * 1000), "endMs": round(e * 1000), "startLabel": bar_pulse_label(sp["bar"], sp["pulse"]) if sp else mm_ss(s), "endLabel": bar_pulse_label(ep["bar"], ep["pulse"]) if ep else mm_ss(e),
+            "coverage": f["coverage"], "meanScore": f["mean_score"], "maxScore": f["max_score"], "v1": f["v1"], "v2": f["v2"], "inBand": f["in_band"], "reasons": f["reasons"],
+            "autoBit": st["auto"][f["quadrature"] - 1] if f["quadrature"] - 1 < len(st["auto"]) else None,
+            "answer": answered["respuesta"] if answered else None, "answerStale": f["quadrature"] in st["stale"], "answeredAt": answered["answered_at"] if answered else None,
+            "impact": answer_impact(ctx, st["facts"], apply_answers(st["auto"], st["facts"], {q: r for q, r in st["applied"].items() if q != f["quadrature"]}), f["quadrature"]),
+            "profile": {"t0": round(t0, 3), "step": PROFILE_STEP, "scores": score_profile(native, t0, e + pad), "threshold": v2.THRESHOLD, "quadStart": round(s, 3), "quadEnd": round(e, 3)},
+        })
+    return out

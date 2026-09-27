@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import {
   NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
-  failureLines, splitBatchTargets, succeededKeys, toggleKeySelection,
+  failureLines, libraryCounts, splitBatchTargets, succeededKeys, toggleKeySelection, unassignedCount,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
@@ -731,6 +731,31 @@ test('suggestedCueTrim: falls back to analyzer_ms when ms/simple_ms are both nul
   // Still classified/ordered normally via the analyzer_ms fallback - it's the shortest tier-3 section (the only
   // one), so it's exactly what gets suggested, not silently skipped.
   assert.deepEqual(result.map((s) => s.index), [0])
+})
+
+// ---- user-defined libraries (Library view) - purely organizational, unrelated to `source` ---------------------
+test('libraryCounts: counts only entries with a current assignment, grouped by library id', () => {
+  const es = [entry({ key: 'a' }), entry({ key: 'b' }), entry({ key: 'c' })]
+  const counts = libraryCounts(es, { a: 'lib1', b: 'lib1', c: 'lib2' })
+  assert.deepEqual([...counts.entries()].sort(), [['lib1', 2], ['lib2', 1]])
+})
+
+test('libraryCounts is empty when nothing is assigned', () => {
+  const es = [entry({ key: 'a' }), entry({ key: 'b' })]
+  assert.equal(libraryCounts(es, {}).size, 0)
+})
+
+test('libraryCounts ignores an assignment for a track not in the given entries', () => {
+  const es = [entry({ key: 'a' })]
+  const counts = libraryCounts(es, { a: 'lib1', ghost: 'lib1' })
+  assert.equal(counts.get('lib1'), 1) // "ghost" ​isn't one of `es`, never counted
+})
+
+test('unassignedCount: only entries with no assignment key at all', () => {
+  const es = [entry({ key: 'a' }), entry({ key: 'b' }), entry({ key: 'c' })]
+  assert.equal(unassignedCount(es, { a: 'lib1' }), 2)
+  assert.equal(unassignedCount(es, {}), 3)
+  assert.equal(unassignedCount(es, { a: 'lib1', b: 'lib1', c: 'lib2' }), 0)
 })
 
 console.log(`\n${passed} tests passed`)

@@ -48,6 +48,18 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "frontend" / "public" / "rekordbox-data"
 SHARE_ROOT = Path(os.environ["APPDATA"]) / "Pioneer" / "rekordbox" / "share"
 
+# The TRUE, format-mandated sample rate of the "detail" waveform tags (PWV3/PWV5/PWV7) - not a measurement, a
+# constant baked into the ANLZ format itself: pyrekordbox's own Construct definitions for PWV3 and PWV7 both
+# require a fixed header field `Const(0x00960000, Int32ub)` (0x0096 = 150) for the file to even parse - i.e. every
+# real PWV3/PWV7 tag Rekordbox ever writes is defined to be exactly 150 samples/second, independent of the track's
+# length. Previously this was back-derived as `len(entries) / duration_seconds` using DjmdContent.Length, which
+# Rekordbox stores rounded to a whole second - a track that's actually 453.9s long but has Length=453 got a
+# resolution_hz ~0.2% too high, which is invisible for a cue near the start but compounds to a THIRD OF A SECOND
+# of drift between the drawn waveform and the real beat grid by seven-plus minutes in (the exact "arranca bien
+# pero se desfasa hacia el final" symptom - the memory cues themselves were always correct, only this waveform's
+# own time axis was silently stretched). See structs.py's PWV3/PWV7 Struct definitions for the Const field.
+PWV_DETAIL_HZ = 150.0
+
 TRACKS_TO_EXPORT = {
     "running_in_circles": "C:/DJ_Ingestion/running_in_circles__dion_paola_aus_remix_.mp3",
     "escape_velocity": "C:/DJ_Ingestion/escape_velocity__ezequiel_arias_remix___free_download_.mp3",
@@ -116,7 +128,7 @@ def export_track(track_id: str, folder_path: str, db) -> dict:
 
     duration_seconds = float(row.Length)
     bpm = float(row.BPM) / 100.0
-    resolution_hz = len(colors) / duration_seconds if duration_seconds else None
+    resolution_hz = PWV_DETAIL_HZ
 
     payload = {
         "track_id": track_id,
@@ -163,7 +175,7 @@ def export_track(track_id: str, folder_path: str, db) -> dict:
         },
         "waveform_3band_detail": {
             "tag": "PWV7",
-            "resolution_hz": len(detail_low) / duration_seconds if duration_seconds else None,
+            "resolution_hz": PWV_DETAIL_HZ,
             "n": len(detail_low),
             "low": detail_low,
             "mid": detail_mid,

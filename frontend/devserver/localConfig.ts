@@ -7,16 +7,22 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-const CONFIG_DIR = join(process.cwd(), '.local')
-const CONFIG_PATH = join(CONFIG_DIR, 'pha-config.json')
+export const DEFAULT_CONFIG_DIR = join(process.cwd(), '.local')
+const CONFIG_FILE = 'pha-config.json'
 
 export interface LocalConfig {
   newOfficialLibraryPath: string
+  /** Id (file base name) of the active Download Playlist, '' = none. See
+   * downloadPlaylists.ts - the playlist files themselves live next to this
+   * config, in <configDir>/playlists. */
+  activeDownloadPlaylist: string
 }
 
-const DEFAULTS: LocalConfig = { newOfficialLibraryPath: '' }
+const DEFAULTS: LocalConfig = { newOfficialLibraryPath: '', activeDownloadPlaylist: '' }
 
-export function readLocalConfig(): LocalConfig {
+// `configDir` defaults to frontend/.local; tests pass a temp dir.
+export function readLocalConfig(configDir: string = DEFAULT_CONFIG_DIR): LocalConfig {
+  const CONFIG_PATH = join(configDir, CONFIG_FILE)
   try {
     if (!existsSync(CONFIG_PATH)) return { ...DEFAULTS }
     const raw = readFileSync(CONFIG_PATH, 'utf-8')
@@ -26,9 +32,9 @@ export function readLocalConfig(): LocalConfig {
   }
 }
 
-export function writeLocalConfig(patch: Partial<LocalConfig>): LocalConfig {
-  const next = { ...readLocalConfig(), ...patch }
-  if (!existsSync(CONFIG_DIR)) mkdirSync(CONFIG_DIR, { recursive: true })
-  writeFileSync(CONFIG_PATH, JSON.stringify(next, null, 2), 'utf-8')
+export function writeLocalConfig(patch: Partial<LocalConfig>, configDir: string = DEFAULT_CONFIG_DIR): LocalConfig {
+  const next = { ...readLocalConfig(configDir), ...patch }
+  if (!existsSync(configDir)) mkdirSync(configDir, { recursive: true })
+  writeFileSync(join(configDir, CONFIG_FILE), JSON.stringify(next, null, 2), 'utf-8')
   return next
 }

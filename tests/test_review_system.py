@@ -565,6 +565,97 @@ class WritePolicyTests(unittest.TestCase):
         self.assertEqual(h0, sync.state_hash("fp", {"status": "approved", "phase_offset_beats": 0}, d0))
 
 
+class VocalChangedFlagDropTests(unittest.TestCase):
+    """rekordbox_sync.drop_vocal_changed_if_approved: once a vocal answer's cue change already has a current,
+    non-stale approval covering it, VOCAL_ANSWER_CHANGED stops nagging - the track has nothing left to review for
+    it. Every other flag, and the flag itself when there's no usable approval, is untouched."""
+
+    def flags_with_vocal_changed(self):
+        return [{"code": "FEW_CUES", "severity": "review", "reason_es": "x", "data": {}},
+                {"code": "VOCAL_ANSWER_CHANGED", "severity": "review", "reason_es": "x", "data": {}}]
+
+    def test_dropped_when_a_current_plain_approval_covers_the_current_fingerprint(self):
+        flags = sync.drop_vocal_changed_if_approved(self.flags_with_vocal_changed(), {"status": "approved", "fingerprint": "fp"}, "fp")
+        self.assertEqual(codes(flags), ["FEW_CUES"])
+
+    def test_kept_when_the_decision_is_stale(self):
+        flags = sync.drop_vocal_changed_if_approved(self.flags_with_vocal_changed(), {"status": "approved", "fingerprint": "OLD"}, "fp")
+        self.assertEqual(codes(flags), ["FEW_CUES", "VOCAL_ANSWER_CHANGED"])
+
+    def test_kept_when_there_is_no_decision_at_all(self):
+        flags = sync.drop_vocal_changed_if_approved(self.flags_with_vocal_changed(), None, "fp")
+        self.assertEqual(codes(flags), ["FEW_CUES", "VOCAL_ANSWER_CHANGED"])
+
+    def test_kept_when_the_decision_is_still_pending(self):
+        flags = sync.drop_vocal_changed_if_approved(self.flags_with_vocal_changed(), {"status": "pending", "fingerprint": "fp"}, "fp")
+        self.assertEqual(codes(flags), ["FEW_CUES", "VOCAL_ANSWER_CHANGED"])
+
+    def test_never_touches_other_flags(self):
+        flags = sync.drop_vocal_changed_if_approved(self.flags_with_vocal_changed(), {"status": "approved", "fingerprint": "fp"}, "fp")
+        self.assertIn("FEW_CUES", codes(flags))
+
+
+class VocalAnswerCarryForwardTests(unittest.TestCase):
+    """review_api._carry_forward_vocal_approval: when a vocal answer changes a track's cues, an existing PLAIN
+    approval (no manual phase/shift/cue overrides) that was still current right before the change is refreshed
+    onto the new cues automatically - so the user never has to revisit "Corregir cues" just to re-confirm the same
+    decision they already made by answering the vocal question. Anything else (no approval yet, a stale approval,
+    or one with manual edits) is left exactly as before this feature: for the user to review by hand."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        orig_load, orig_save = rd.load_decision, rd.save_decision
+        rd.load_decision = lambda key, directory=None: orig_load(key, self.tmp)
+        rd.save_decision = lambda key, p, fp, payload, directory=None, now=None: orig_save(key, p, fp, payload, self.tmp, now)
+        self.addCleanup(setattr, rd, "load_decision", orig_load)
+        self.addCleanup(setattr, rd, "save_decision", orig_save)
+        orig_grid_for = api._grid_for
+        api._grid_for = lambda ctx: GRID
+        self.addCleanup(setattr, api, "_grid_for", orig_grid_for)
+
+    def old_new(self, old_times, new_times):
+        return plan(old_times, content_id="1"), plan(new_times, content_id="1")
+
+    def test_plain_approval_is_carried_forward_onto_the_new_cues(self):
+        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515, 6515])
+        old_fp = rd.fingerprint(old_plan, GRID)
+        rd.save_decision("1", old_plan, old_fp, {"status": "approved"}, self.tmp)
+        self.assertTrue(api._carry_forward_vocal_approval({}, old_plan, new_plan))
+        new_fp = rd.fingerprint(new_plan, GRID)
+        saved = rd.load_decision("1", self.tmp)
+        self.assertEqual(saved["fingerprint"], new_fp)
+        self.assertEqual(saved["status"], "approved")
+        self.assertFalse(rd.is_stale(saved, new_fp))
+
+    def test_a_manually_corrected_decision_is_never_carried_forward(self):
+        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515, 6515])
+        old_fp = rd.fingerprint(old_plan, GRID)
+        rd.save_decision("1", old_plan, old_fp, {"status": "corrected", "phase_offset_beats": 1}, self.tmp)
+        self.assertFalse(api._carry_forward_vocal_approval({}, old_plan, new_plan))
+        self.assertEqual(rd.load_decision("1", self.tmp)["fingerprint"], old_fp)  # untouched - stays stale
+
+    def test_a_decision_already_stale_before_this_change_is_never_carried_forward(self):
+        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515, 6515])
+        rd.save_decision("1", old_plan, "SOME_OTHER_FINGERPRINT", {"status": "approved"}, self.tmp)
+        self.assertFalse(api._carry_forward_vocal_approval({}, old_plan, new_plan))
+
+    def test_a_track_with_no_decision_yet_is_never_carried_forward(self):
+        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515, 6515])
+        self.assertFalse(api._carry_forward_vocal_approval({}, old_plan, new_plan))
+
+    def test_a_still_pending_decision_is_never_carried_forward(self):
+        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515, 6515])
+        rd.save_decision("1", old_plan, rd.fingerprint(old_plan, GRID), {"status": "pending"}, self.tmp)
+        self.assertFalse(api._carry_forward_vocal_approval({}, old_plan, new_plan))
+
+    def test_no_op_when_the_cues_did_not_actually_change(self):
+        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515])
+        old_fp = rd.fingerprint(old_plan, GRID)
+        rd.save_decision("1", old_plan, old_fp, {"status": "approved"}, self.tmp)
+        self.assertFalse(api._carry_forward_vocal_approval({}, old_plan, new_plan))  # already exactly current
+
+
 class FakeResult:
     def __init__(self, value):
         self.value = value

@@ -7,51 +7,30 @@
 // questions. useVocalState/VocalState are shared with ReviewSection.tsx: PrepareView creates ONE instance, used
 // both for this tab and for the "Preguntas de voz sin responder (N)" chip count on each row of the track list.
 //
-// Answering also offers to apply the same response to the track's other pending doubts (never automatic: the
-// exact list is shown, each row individually verifiable - its own mini player + mini chart, collapsed by default -
-// and individually excludable; nothing is saved until the user confirms).
-//
 // Answering/undoing never re-fetches the whole question list (that spawns Python and can take seconds, and a
 // second click during that wait could land on stale data): the result is applied to local state immediately, and
 // only a playlist change re-fetches everything. See vocalLogic.applyLocalAnswer/adjustGroupPending.
 //
-// Every audio player in this section (the question's own clip and each expanded batch-sibling's clip) shares one
-// AudioExclusivityContext so starting one always pauses any other - never two clips playing at once.
+// Every audio player in this section shares one AudioExclusivityContext so starting one always pauses any other -
+// never two clips playing at once.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, HelpCircle, RotateCcw, Volume2 } from 'lucide-react'
-import { colors, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
+import { HelpCircle, LoaderCircle, RotateCcw, Volume2 } from 'lucide-react'
+import { colors, buttonPrimary, buttonDisabled, buttonSecondary, buttonSmall } from '../app/theme'
 import { reviewApi } from './reviewApi'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
 import type { PlaylistGroup, ReviewEntry } from './reviewLogic'
 import type { ReviewState } from './ReviewSection'
 import { AudioExclusivityContext } from './audioExclusivity'
-import DeleteTrackDialog from './DeleteTrackDialog'
+import { SkeletonRows } from '../app/LoadingSkeleton'
 import {
   ANSWER_LABEL, CLIP_CONTEXT_PAD_SECONDS, EXTENDED_CLIP_CONTEXT_PAD_SECONDS, HELP_TEXT, absoluteMsInClip, adjacentPendingIndex, adjustGroupPending,
-  answerStatusLabel, applyLocalAnswer, batchButtonLabel, batchConfirmLabel, chartModel, clipDurationForPad, clipUrl, coveragePercentLabel,
-  defaultBatchSelection, findQuestion, firstVocalHitOffsetSeconds, isPending, nextPendingIndex,
-  progressOf, progressText, removeTrackQuestions, selectedQuadratures, sortSiblings, toggleBatchSelection,
-  type VocalQuestion, type VocalResponse, type VocalSibling,
+  answerStatusLabel, applyLocalAnswer, chartModel, clipDurationForPad, clipUrl, coveragePercentLabel,
+  firstVocalHitOffsetSeconds, isPending, nextPendingIndex,
+  progressOf, progressText, removeTrackQuestions,
+  type VocalQuestion, type VocalResponse,
 } from './vocalLogic'
 
-const smallBtn = { ...buttonSecondary, padding: '3px 8px', fontSize: 11 } as const
-// A short pause after answering so the highlighted button/"Estado" line is actually seen before the view moves on
-// (the user can still navigate manually at any time - this only paces the automatic step).
-const ANSWER_PAUSE_MS = 900
-
-interface BatchOffer {
-  contentId: string
-  track: string
-  respuesta: VocalResponse
-  siblings: VocalSibling[]
-}
-
-interface LastBatch {
-  contentId: string
-  track: string
-  quadratures: number[]
-  groups: string[]
-}
+const smallBtn = buttonSmall
 
 export function useVocalState() {
   const [questions, setQuestions] = useState<VocalQuestion[]>([])
@@ -61,6 +40,14 @@ export function useVocalState() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // GLOBAL across every track (this hook has exactly one instance, created once by PrepareView - see this file's
+  // header comment) - "Guardar respuesta" in VocalTab only ever stages here, keyed by question.id, never sends
+  // anything. Lives here specifically so it survives navigating to a different track's own Vocales tab (a fresh
+  // VocalTab instance), which is the whole point: answer several tracks' worth of doubts, then Aplicar once for
+  // everything. See applyStaged() below for the actual bulk send, and ReviewSection.tsx's toolbar for the button.
+  const [staged, setStaged] = useState<Map<string, VocalResponse>>(new Map())
+  const [applying, setApplying] = useState(false)
+  const [applyProgress, setApplyProgress] = useState<{ done: number; total: number } | null>(null)
 
   const refresh = useCallback(async (playlist?: string) => {
     setLoading(true)
@@ -149,9 +136,54 @@ export function useVocalState() {
     }
     setQuestions((qs) => removeTrackQuestions(qs, contentId))
     if (pendingRemoved > 0) setGroups((gs) => adjustGroupPending(gs, [...groupIds], -pendingRemoved))
+    setStaged((prev) => {
+      const next = new Map(prev)
+      for (const q of questions) if (q.contentId === contentId) next.delete(q.id)
+      return next
+    })
   }, [questions])
 
-  return { questions, groups, playlistsAvailable, loading, error, notice, saving, refresh, answer, undo, batchAnswer, batchUndo, removeTrack }
+  const stageAnswer = useCallback((question: VocalQuestion, respuesta: VocalResponse) => {
+    setStaged((prev) => {
+      const next = new Map(prev)
+      if (next.get(question.id) === respuesta) next.delete(question.id)
+      else next.set(question.id, respuesta)
+      return next
+    })
+  }, [])
+
+  const unstage = useCallback((questionId: string) => {
+    setStaged((prev) => {
+      if (!prev.has(questionId)) return prev
+      const next = new Map(prev)
+      next.delete(questionId)
+      return next
+    })
+  }, [])
+
+  // Sends every staged answer, across every track, one request at a time - sequential (not parallel) so progress
+  // is meaningful and so two answers on the same track's file never race each other. Reuses answer() above
+  // unchanged (same optimistic local patch per item), so each track's own pendingHere effect (VocalTab) still
+  // fires review.refresh() exactly once per track, same as a single immediate answer always did.
+  const applyStaged = useCallback(async () => {
+    if (staged.size === 0 || applying) return
+    setApplying(true)
+    const entries = Array.from(staged.entries())
+    setApplyProgress({ done: 0, total: entries.length })
+    for (const [questionId, respuesta] of entries) {
+      const question = questions.find((q) => q.id === questionId)
+      if (question) await answer(question, respuesta)
+      setApplyProgress((p) => (p ? { ...p, done: p.done + 1 } : p))
+    }
+    setStaged(new Map())
+    setApplyProgress(null)
+    setApplying(false)
+  }, [staged, applying, questions, answer])
+
+  return {
+    questions, groups, playlistsAvailable, loading, error, notice, saving, refresh, answer, undo, batchAnswer, batchUndo, removeTrack,
+    staged, stageAnswer, unstage, applying, applyProgress, applyStaged,
+  }
 }
 
 /** Shared with ReviewSection.tsx: PrepareView creates ONE instance (same pattern as ReviewState) and passes it down
@@ -262,103 +294,62 @@ function ImpactHint({ question, respuesta }: { question: VocalQuestion; respuest
   return <div style={{ fontSize: 10.5, color: impact.sameAsCurrent ? colors.textFaint : colors.textDim, lineHeight: 1.4 }}>{impact.text}</div>
 }
 
-/** Minimal, non-repeating "guardando" feedback - the answer itself is confirmed by the highlighted button and the
- * existing "Estado: …" line right below, not by a separate box repeating the impact text already previewed. */
-function SaveStatus({ saving }: { saving: boolean }) {
-  if (!saving) return null
+/** One unified, always-visible-while-busy banner (real spinner, not just text) covering the whole "Aplicar" bulk
+ * operation: every staged answer being sent, one at a time, and - once at least one track's doubts all got
+ * resolved - the background review.refresh() that follows. Answering itself (picking Sí/No/No sé) never shows
+ * this - it's purely local/instant; this only ever appears once the user explicitly taps Aplicar. */
+function ApplyBanner({ applyProgress, reviewRefreshing }: { applyProgress: { done: number; total: number } | null; reviewRefreshing: boolean }) {
+  if (!applyProgress && !reviewRefreshing) return null
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.inputBg, color: colors.textDim, fontSize: 12, marginBottom: 10 }}>
-      Guardando…
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 8, background: colors.accentWash, color: colors.text, fontSize: 12.5, fontWeight: 600, marginBottom: 10 }}>
+      <LoaderCircle size={15} className="pha-spin" style={{ flex: 'none', color: colors.accent }} />
+      {applyProgress ? `Aplicando respuestas… (${applyProgress.done} / ${applyProgress.total})` : 'Actualizando revisión…'}
     </div>
   )
 }
 
-/** One batch candidate: text summary + checkbox always visible; its own mini player ("ir a donde detectó voz") and
- * mini score chart only render once expanded, so a long list stays scannable. */
-function SiblingRow({ sibling, question, checked, onToggleChecked }: { sibling: VocalSibling; question: VocalQuestion | undefined; checked: boolean; onToggleChecked: () => void }) {
-  const [expanded, setExpanded] = useState(false)
-  return (
-    <div style={{ borderBottom: `1px solid ${colors.rowDivider}` }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', fontSize: 11.5 }}>
-        <input type="checkbox" checked={checked} onChange={onToggleChecked} style={{ flex: 'none' }} />
-        <span style={{ flex: 1, cursor: 'pointer' }} onClick={onToggleChecked}>
-          Cuadratura {sibling.quadrature} · {sibling.startLabel} → {sibling.endLabel} · cobertura real {coveragePercentLabel(sibling.coverage)}
-        </span>
-        {sibling.similar && <span style={{ fontSize: 9.5, fontWeight: 700, padding: '2px 6px', borderRadius: 999, background: colors.accentWash, color: colors.accent, whiteSpace: 'nowrap' }}>muy parecida</span>}
-        <button
-          disabled={!question}
-          title={question ? 'Escuchar esta cuadratura y ver su gráfico antes de decidir' : 'Todavía no tengo el audio de esta cuadratura cargado'}
-          style={{ ...smallBtn, flex: 'none', opacity: question ? 1 : 0.5 }}
-          onClick={() => setExpanded((v) => !v)}
-        >
-          {expanded ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />} Verificar
-        </button>
-      </div>
-      {expanded && question && (
-        <div style={{ padding: '0 10px 10px 34px' }}>
-          <div style={{ marginBottom: 6 }}><AudioClip question={question} id={`sibling:${question.id}`} /></div>
-          <MiniChart profile={question.profile} />
-        </div>
-      )}
-    </div>
-  )
-}
-
-function BatchDialog({ offer, questions, onCancel, onConfirm, saving }: {
-  offer: BatchOffer
-  questions: VocalQuestion[]
-  onCancel: () => void
-  onConfirm: (quadratures: number[]) => void
-  saving: boolean
-}) {
-  const sorted = useMemo(() => sortSiblings(offer.siblings), [offer.siblings])
-  const [selected, setSelected] = useState(() => defaultBatchSelection(sorted))
-  useEffect(() => setSelected(defaultBatchSelection(sorted)), [sorted])
-  const chosen = selectedQuadratures(sorted, selected)
-  return (
-    <div style={{ border: `1px solid ${colors.accent}`, borderRadius: 10, padding: 12, marginTop: 10, background: colors.raised }}>
-      <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 2 }}>{batchButtonLabel(offer.siblings)}</div>
-      <div style={{ fontSize: 10.5, color: colors.textFaint, marginBottom: 8 }}>
-        Respuesta a aplicar: <b>{ANSWER_LABEL[offer.respuesta]}</b>. Tocá «Verificar» para escuchar y ver el gráfico de cada una antes de decidir; desmarcá las que no quieras incluir.
-      </div>
-      <div style={{ maxHeight: 300, overflowY: 'auto', marginBottom: 10, border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
-        {sorted.map((s) => (
-          <SiblingRow
-            key={s.quadrature}
-            sibling={s}
-            question={findQuestion(questions, offer.contentId, s.quadrature)}
-            checked={selected.has(s.quadrature)}
-            onToggleChecked={() => setSelected((prev) => toggleBatchSelection(prev, s.quadrature))}
-          />
-        ))}
-      </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button disabled={saving || chosen.length === 0} style={chosen.length && !saving ? buttonPrimary : buttonDisabled} onClick={() => onConfirm(chosen)}>{batchConfirmLabel(chosen.length)}</button>
-        <button disabled={saving} style={smallBtn} onClick={onCancel}>Cancelar</button>
-      </div>
-    </div>
-  )
-}
-
-function QuestionCard({ question, onAnswer, onUndo, saving, onOpenInReview, onDeleted, onMarkBeat, marking, markNotice }: {
+function QuestionCard({ question, draftAnswer, onSelectDraft, onSave, stagedAnswer, onUnstage, onUndo, undoing, locked, onOpenInReview, onMarkBeat, marking, markNotice }: {
   question: VocalQuestion
-  onAnswer: (r: VocalResponse) => void
+  /** Freshly picked this visit, not yet even staged - resets whenever the active question changes (see VocalTab).
+   * null when nothing new has been picked beyond whatever's already staged/saved. */
+  draftAnswer: VocalResponse | null
+  onSelectDraft: (r: VocalResponse) => void
+  /** "Guardar respuesta" - stages `draftAnswer` (see VocalTab/useVocalState's own comments: this is instant, no
+   * network at all) and advances to the next pending question. Nothing is actually sent until the GLOBAL
+   * "Aplicar" button (in ReviewSection's toolbar) is pressed, which can cover many tracks at once. */
+  onSave: () => void
+  /** Already staged from an earlier pick (this visit or a previous one) - survives navigating to a different
+   * track and back, unlike `draftAnswer`. */
+  stagedAnswer: VocalResponse | null
+  onUnstage: () => void
   onUndo: () => void
-  saving: boolean
+  /** True only while a real network action touches THIS question specifically (the Deshacer call) - staging/
+   * unstaging is instant/local and never sets this. */
+  undoing: boolean
+  /** True while the GLOBAL "Aplicar" bulk operation is running - locks picking/staging/undoing everywhere so
+   * nothing can race the in-flight batch of saves. */
+  locked: boolean
   /** Omitted entirely inside VocalTab (the per-track tab) - "jump to Para revisar" makes no sense from a tab
    * that's already inside that same track's Para-revisar detail. */
   onOpenInReview?: () => void
-  onDeleted: (contentId: string) => void
   onMarkBeat?: (ms: number) => void
   marking?: boolean
   markNotice?: string | null
 }) {
+  const hasNewDraft = draftAnswer !== null && draftAnswer !== (stagedAnswer ?? question.answer)
+  const isStaged = stagedAnswer !== null
+  // What each button should currently look "picked" for - priority: a fresh unsaved pick > an already-staged
+  // pick > whatever's really saved.
+  const effective = draftAnswer ?? stagedAnswer ?? question.answer
+  const pending = hasNewDraft || isStaged
+  const pickStyle = (base: typeof buttonPrimary, picked: boolean, solidColor: string) => ({
+    ...base,
+    background: picked ? solidColor : base.background,
+    boxShadow: picked && pending ? `0 0 0 2px ${colors.accent}` : 'none',
+  })
   return (
     <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 16, background: colors.card }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-        <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{question.track}</div>
-        <DeleteTrackDialog entryKey={question.contentId} onDeleted={onDeleted} />
-      </div>
+      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{question.track}</div>
       <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>
         Cuadratura {question.quadrature} · {question.startLabel} → {question.endLabel} · cobertura real {coveragePercentLabel(question.coverage)}
         {question.answerStale && <span style={{ color: colors.warn }}> · decisión vieja: cambió el análisis</span>}
@@ -374,25 +365,42 @@ function QuestionCard({ question, onAnswer, onUndo, saving, onOpenInReview, onDe
         <div style={{ fontSize: 11, color: colors.textDim, lineHeight: 1.5 }}>{HELP_TEXT}</div>
       </div>
 
-      <SaveStatus saving={saving} />
-
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>¿Esta cuadratura contiene voz?</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
         <div>
-          <button disabled={saving} style={{ ...buttonPrimary, background: question.answer === 'si' ? colors.goodSolid : buttonPrimary.background }} onClick={() => onAnswer('si')}>Sí</button>
+          <button disabled={locked} style={pickStyle(buttonPrimary, effective === 'si', colors.goodSolid)} onClick={() => onSelectDraft('si')}>Sí</button>
           <div style={{ maxWidth: 220, marginTop: 4 }}><ImpactHint question={question} respuesta="si" /></div>
         </div>
         <div>
-          <button disabled={saving} style={{ ...buttonPrimary, background: question.answer === 'no' ? colors.dangerSolid : buttonPrimary.background }} onClick={() => onAnswer('no')}>No</button>
+          <button disabled={locked} style={pickStyle(buttonPrimary, effective === 'no', colors.dangerSolid)} onClick={() => onSelectDraft('no')}>No</button>
           <div style={{ maxWidth: 220, marginTop: 4 }}><ImpactHint question={question} respuesta="no" /></div>
         </div>
-        <button disabled={saving} style={{ ...buttonSecondary, alignSelf: 'flex-start' }} onClick={() => onAnswer('no_se')}>No sé</button>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 11, color: colors.textFaint }}>Estado: {answerStatusLabel(question)}</span>
-        <button disabled={saving || question.answer === null} style={question.answer === null ? buttonDisabled : smallBtn} onClick={onUndo}>
-          <RotateCcw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />Deshacer
+        <button disabled={locked} style={{ ...pickStyle(buttonSecondary, effective === 'no_se', colors.accent), alignSelf: 'flex-start' }} onClick={() => onSelectDraft('no_se')}>
+          No sé
         </button>
+      </div>
+
+      {hasNewDraft && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <button disabled={locked} style={locked ? buttonDisabled : buttonPrimary} onClick={onSave}>Guardar respuesta</button>
+          <span style={{ fontSize: 11, color: colors.textFaint }}>Elegiste «{ANSWER_LABEL[draftAnswer]}» - tocá Guardar para marcarla (se aplica junto con las demás).</span>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 11, color: colors.textFaint }}>
+          Estado: {isStaged && !hasNewDraft ? `Marcada «${ANSWER_LABEL[stagedAnswer]}» - sin aplicar` : answerStatusLabel(question)}
+        </span>
+        {isStaged && !hasNewDraft ? (
+          <button disabled={locked} style={smallBtn} onClick={onUnstage}>
+            <RotateCcw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />Quitar marca
+          </button>
+        ) : (
+          <button disabled={locked || undoing || question.answer === null} style={question.answer === null ? buttonDisabled : smallBtn} onClick={onUndo}>
+            {undoing ? <LoaderCircle size={11} className="pha-spin" style={{ marginRight: 4, verticalAlign: -1 }} /> : <RotateCcw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />}
+            Deshacer
+          </button>
+        )}
         {onOpenInReview && (
           <button title="Seleccioná este track en «Para revisar» para aprobarlo y escribirlo" style={smallBtn} onClick={onOpenInReview}>
             Ver este track en «Para revisar»
@@ -404,80 +412,71 @@ function QuestionCard({ question, onAnswer, onUndo, saving, onOpenInReview, onDe
 }
 
 /** The "Vocales" tab of a single track's ReviewDetail (replaces the old standalone, cross-track "Vocales" section -
- * that one's own global Anterior/Siguiente queue and playlist filter don't apply once this is scoped to one track;
- * the batch-apply-to-siblings flow does still apply unchanged, since a sibling was always "another doubtful
- * quadrature of the SAME track" by construction). `vocal` is the ONE shared VocalState instance (PrepareView), same
- * pattern as `review`/ReviewState - so answering here is immediately reflected in the row list's chip count too. */
+ * that one's own global Anterior/Siguiente queue and playlist filter don't apply once this is scoped to one track).
+ * `vocal` is the ONE shared VocalState instance (PrepareView), same pattern as `review`/ReviewState.
+ *
+ * ANSWERING IS LOCAL UNTIL A GLOBAL "APLICAR" (per the explicit redesign): picking Sí/No/No sé only sets a local
+ * `draftAnswer` for the CURRENT question (resets when you move to a different one) - "Guardar respuesta" then
+ * STAGES it in `vocal.staged` (instant, no network at all) and advances to the next pending question. Staging
+ * lives in the shared useVocalState() hook, NOT in this component, specifically so it survives navigating to a
+ * DIFFERENT track's own Vocales tab (a fresh VocalTab instance) - answer several tracks' worth of doubts, then
+ * hit the ONE global "Aplicar" button in ReviewSection.tsx's toolbar to send everything, across every track, in
+ * one batch. Nothing here ever triggers that send by itself. */
 export default function VocalTab({ vocal, review, entry }: { vocal: VocalState; review: ReviewState; entry: ReviewEntry }) {
   const trackQuestions = useMemo(() => vocal.questions.filter((q) => q.contentId === entry.contentId), [vocal.questions, entry.contentId])
   const [index, setIndex] = useState(0)
-  const [batchOffer, setBatchOffer] = useState<BatchOffer | null>(null)
-  const [lastBatch, setLastBatch] = useState<LastBatch | null>(null)
-  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [draftAnswer, setDraftAnswer] = useState<VocalResponse | null>(null)
+  const [undoingId, setUndoingId] = useState<string | null>(null)
 
-  const clearAdvanceTimer = () => {
-    if (advanceTimer.current !== null) {
-      clearTimeout(advanceTimer.current)
-      advanceTimer.current = null
-    }
-  }
-  useEffect(() => clearAdvanceTimer, [])
+  // A staged-but-not-yet-sent answer counts as "resolved" for navigation/progress purposes, same as a real saved
+  // one - purely local math, never touches vocal.questions itself.
+  const displayQuestions = useMemo(() => trackQuestions.map((q) => (vocal.staged.has(q.id) ? { ...q, answer: vocal.staged.get(q.id)! } : q)), [trackQuestions, vocal.staged])
 
-  const progress = progressOf(trackQuestions)
+  const progress = progressOf(displayQuestions)
   const safeIndex = trackQuestions.length ? Math.min(index, trackQuestions.length - 1) : 0
   const current = trackQuestions[safeIndex]
-  // Manual Anterior/Siguiente skip already-answered quadraturas - individually or via a batch apply - same as the
-  // automatic advance after answering. -1 means there is nothing pending in that direction.
-  const prevPendingIdx = adjacentPendingIndex(trackQuestions, safeIndex, -1)
-  const nextPendingIdx = adjacentPendingIndex(trackQuestions, safeIndex, 1)
+  // Plain sequential paging - NOT "jump to the next still-pending one". That skip-ahead behavior meant that once
+  // every doubt on a track was staged (marked but not yet applied), there was nothing "pending" left to jump to
+  // and both buttons went dead - exactly the "no me deja hacer Siguiente" bug. Anterior/Siguiente now always work
+  // as long as there's another question in either direction, staged/answered or not, so you can freely revisit
+  // what you already marked (e.g. after leaving the track and coming back).
+  const prevIdx = safeIndex > 0 ? safeIndex - 1 : -1
+  const nextIdx = safeIndex < trackQuestions.length - 1 ? safeIndex + 1 : -1
 
-  const goTo = (i: number) => {
-    clearAdvanceTimer()
-    setIndex(i)
-    setBatchOffer(null)
+  const goTo = (i: number) => setIndex(i)
+
+  useEffect(() => setDraftAnswer(null), [current?.id])
+
+  // Real (already-saved) answers only ever change via the global Aplicar (elsewhere) or Deshacer below - once
+  // every doubt on THIS track is truly resolved (not just staged), the cue/flag-dependent "Corregir cues" tab
+  // needs to hear about it. Fires exactly once per track, same as always.
+  const pendingHere = useMemo(() => trackQuestions.filter(isPending).length, [trackQuestions])
+  const prevPendingHere = useRef(pendingHere)
+  useEffect(() => {
+    if (prevPendingHere.current > 0 && pendingHere === 0) void review.refresh()
+    prevPendingHere.current = pendingHere
+  }, [pendingHere, review])
+
+  const selectDraft = (respuesta: VocalResponse) => setDraftAnswer((prev) => (prev === respuesta ? null : respuesta))
+
+  const saveDraft = () => {
+    if (!current || draftAnswer === null) return
+    const target = current
+    const respuesta = draftAnswer
+    vocal.stageAnswer(target, respuesta)
+    setDraftAnswer(null)
+
+    // Auto-advance to the next unresolved question immediately - staging is instant, nothing to wait on.
+    const virtual = trackQuestions.map((q) => (q.id === target.id ? { ...q, answer: respuesta } : vocal.staged.has(q.id) ? { ...q, answer: vocal.staged.get(q.id)! } : q))
+    const nextIdx = nextPendingIndex(virtual, safeIndex)
+    if (nextIdx !== -1) setIndex(nextIdx)
   }
 
-  // Captured at answer time: where to land once the (possible) batch offer / pause for THIS answer is resolved.
-  const advanceTarget = safeIndex
-
-  const advanceToNextPending = () => {
-    const next = nextPendingIndex(trackQuestions, advanceTarget)
-    setIndex(next === -1 ? advanceTarget : next)
-  }
-
-  const handleAnswer = async (respuesta: VocalResponse) => {
-    if (!current) return
-    const { contentId, quadrature, track } = current
-    const message = await vocal.answer(current, respuesta)
-    if (message === null) return // failed - vocal.notice already shows why; stay put
-    const sib = await reviewApi.vocalSiblings(contentId, quadrature)
-    if (sib.ok && sib.data.siblings.length > 0) {
-      setBatchOffer({ contentId, track, respuesta, siblings: sib.data.siblings })
-      return // stay on this question - the batch offer is only visible here, never skipped past unseen
-    }
-    clearAdvanceTimer()
-    advanceTimer.current = setTimeout(advanceToNextPending, ANSWER_PAUSE_MS)
-  }
   const handleUndo = async () => {
     if (!current) return
-    clearAdvanceTimer()
-    setBatchOffer(null)
+    setUndoingId(current.id)
     await vocal.undo(current)
-  }
-  const dismissBatchOffer = () => {
-    setBatchOffer(null)
-    advanceToNextPending()
-  }
-  const confirmBatch = async (quadratures: number[]) => {
-    if (!batchOffer) return
-    const message = await vocal.batchAnswer(batchOffer.contentId, quadratures, batchOffer.respuesta, current?.groups ?? [])
-    if (message) setLastBatch({ contentId: batchOffer.contentId, track: batchOffer.track, quadratures, groups: current?.groups ?? [] })
-    dismissBatchOffer()
-  }
-  const undoLastBatch = async () => {
-    if (!lastBatch) return
-    await vocal.batchUndo(lastBatch.contentId, lastBatch.quadratures, lastBatch.groups)
-    setLastBatch(null)
+    setUndoingId(null)
   }
 
   const [marking, setMarking] = useState(false)
@@ -498,40 +497,58 @@ export default function VocalTab({ vocal, review, entry }: { vocal: VocalState; 
       </div>
       {vocal.error && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{vocal.error}</div>}
       {vocal.notice && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{vocal.notice}</div>}
-      {lastBatch && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: colors.good, marginBottom: 8 }}>
-          Se aplicó a {lastBatch.quadratures.length} {lastBatch.quadratures.length === 1 ? 'cuadratura más' : 'cuadraturas más'} de {lastBatch.track}.
-          <button style={smallBtn} onClick={() => void undoLastBatch()}>Deshacer lote</button>
-        </div>
-      )}
+      <ApplyBanner applyProgress={vocal.applyProgress} reviewRefreshing={review.loading && !vocal.applying} />
 
-      {vocal.loading && <div style={{ fontSize: 12, color: colors.textFaint }}>Cargando…</div>}
+      {vocal.loading && <SkeletonRows rows={3} height={36} gap={6} />}
       {!vocal.loading && !current && <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Este track no tiene dudas de voz.</div>}
       {current && (
         <>
           {trackQuestions.length > 1 && (
-            <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-              <button style={smallBtn} disabled={prevPendingIdx === -1} onClick={() => goTo(prevPendingIdx)}>◀ Anterior</button>
-              <button style={smallBtn} disabled={nextPendingIdx === -1} onClick={() => goTo(nextPendingIdx)}>Siguiente ▶</button>
-              <span style={{ fontSize: 11, color: colors.textFaint, alignSelf: 'center' }}>{safeIndex + 1} de {trackQuestions.length}</span>
+            <div style={{ display: 'flex', gap: 6, marginBottom: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button style={smallBtn} disabled={prevIdx === -1} onClick={() => goTo(prevIdx)}>◀ Anterior</button>
+              <button style={smallBtn} disabled={nextIdx === -1} onClick={() => goTo(nextIdx)}>Siguiente ▶</button>
+              <span style={{ fontSize: 11, color: colors.textFaint }}>{safeIndex + 1} de {trackQuestions.length}</span>
+              {/* One dot per question in this track - filled when marked (staged, not yet applied) or already
+                  saved, hollow otherwise, ring on whichever one is currently open. So paging with Anterior/
+                  Siguiente after leaving and coming back still shows at a glance which doubts you already
+                  went through. */}
+              <div style={{ display: 'flex', gap: 4, marginLeft: 4 }}>
+                {trackQuestions.map((q, i) => {
+                  const done = vocal.staged.has(q.id) || q.answer !== null
+                  return (
+                    <button
+                      key={q.id}
+                      title={`Cuadratura ${q.quadrature}${done ? ' - marcada' : ''}`}
+                      onClick={() => goTo(i)}
+                      style={{
+                        width: 9,
+                        height: 9,
+                        padding: 0,
+                        borderRadius: '50%',
+                        border: `1px solid ${i === safeIndex ? colors.text : done ? colors.accent : colors.cardBorder}`,
+                        background: done ? colors.accent : 'transparent',
+                        cursor: 'pointer',
+                      }}
+                    />
+                  )
+                })}
+              </div>
             </div>
           )}
           <QuestionCard
             question={current}
-            onAnswer={(r) => void handleAnswer(r)}
+            draftAnswer={draftAnswer}
+            onSelectDraft={selectDraft}
+            onSave={saveDraft}
+            stagedAnswer={vocal.staged.get(current.id) ?? null}
+            onUnstage={() => vocal.unstage(current.id)}
             onUndo={() => void handleUndo()}
-            saving={vocal.saving}
+            undoing={undoingId === current.id}
+            locked={vocal.applying}
             onMarkBeat={handleMarkBeat}
             marking={marking}
             markNotice={markNotice}
-            onDeleted={(contentId) => {
-              vocal.removeTrack(contentId)
-              review.removeEntry(contentId)
-            }}
           />
-          {batchOffer && batchOffer.contentId === current.contentId && (
-            <BatchDialog offer={batchOffer} questions={vocal.questions} saving={vocal.saving} onCancel={dismissBatchOffer} onConfirm={(qs) => void confirmBatch(qs)} />
-          )}
         </>
       )}
       <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 10 }}>

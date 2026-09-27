@@ -23,33 +23,19 @@
 // ask the backend for the eligible pool in the first place; this file
 // never assumes registryTrackId == analysisTrackId == a Rekordbox id.
 //
-// Deliberately still not an extension of gameData.ts's TRAINER_TRACKS
-// (shared by Games 1-3, frozen, untouched by R6) - per the instruction not
-// to touch Games 1-3, this file only ever reads their existing public JSON
-// exports, never their source list.
+// loadEligibleTracks()/FullMixTrackDef now come from shared/gameData.ts
+// (promoted from here, since Games 1-3 use the exact same live pool too -
+// no separate per-game fetch/eligibility logic anymore).
 import { loadHalfQuadratureGrid, type HalfQuadratureGrid } from '../../../data/halfQuadratureGridData'
 import { loadBeatGrid } from '../../shared/beatGridData'
 import { loadRealTrackWaveform, type RealTrackWaveform } from '../../../data/realWaveformData'
+import { loadEligibleTracks, type EligibleTrack } from '../../shared/gameData'
 import type { BeatGrid } from '../../shared/pivotMatchTypes'
 import type { SectionGroundTruth } from '../../../prepare/sectionGroundTruth'
 import { loadMemoryCueProjection, type MemoryCueProjection } from './memoryCueColors'
 
-export interface FullMixTrackDef {
-  id: string
-  name: string
-  artist: string
-  bpm: number
-}
-
-interface TrainerEligibleTrackResponse {
-  registryTrackId: string
-  analysisTrackId: string
-  artist: string | null
-  title: string | null
-  bpm: number | null
-  durationSeconds: number | null
-  rekordboxContentId: string | null
-}
+export type FullMixTrackDef = EligibleTrack
+export { loadEligibleTracks }
 
 export interface FullMixTrackData {
   id: string
@@ -77,39 +63,6 @@ async function fetchGroundTruth(trackId: string): Promise<SectionGroundTruth | n
   } catch {
     return null
   }
-}
-
-let eligibleCache: Promise<FullMixTrackDef[]> | null = null
-
-async function fetchTrainerEligibleTracks(): Promise<FullMixTrackDef[]> {
-  try {
-    const res = await fetch('/api/tracks/trainer-eligible')
-    if (!res.ok) return []
-    const body = await res.json()
-    const tracks: TrainerEligibleTrackResponse[] = Array.isArray(body.tracks) ? body.tracks : []
-    // id = analysisTrackId, never registryTrackId - see this file's own
-    // header note. bpm falls back to 0 only for display purposes if the
-    // Registry entry genuinely has no real bpm recorded yet.
-    return tracks.map((t) => ({
-      id: t.analysisTrackId,
-      name: t.title || t.analysisTrackId,
-      artist: t.artist || 'Unknown artist',
-      bpm: t.bpm ?? 0,
-    }))
-  } catch {
-    return []
-  }
-}
-
-/** The real, live Game 4 pool: whatever the Registry currently reports as
- * eligible (docs/TRACK_REGISTRY_V1_DESIGN.md section 8.3 - IMPORTED +
- * anlzAvailable + waveformUsable + analysis READY, computed server-side,
- * never persisted, never hardcoded here). Empty is a valid, expected
- * result (e.g. nothing synced yet) - callers must render "No eligible
- * tracks available," never fall back to a hardcoded/demo track. */
-export async function loadEligibleTracks(): Promise<FullMixTrackDef[]> {
-  if (!eligibleCache) eligibleCache = fetchTrainerEligibleTracks()
-  return eligibleCache
 }
 
 /** Loads everything one track needs for Game 4. Returns null if the track

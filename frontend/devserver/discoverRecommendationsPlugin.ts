@@ -34,7 +34,17 @@ import {
   buildTasteTagWeights,
   scoreCandidate,
 } from './discoverTasteMemory'
-import { pickPublicStream, buildStreamPath, isAllowedBandcampReleaseUrl, isAllowedStreamHost } from './discoverStream'
+import {
+  MAX_TASTE_TRACKS,
+  MAX_RELEASES_PER_ACCOUNT,
+  BROAD_DISCOVERY_PAGES,
+  ENRICH_BUDGET,
+  ENRICH_CONCURRENCY,
+  MAX_RECOMMENDATIONS,
+  interleaveRoundRobin,
+  RecentlyShown,
+} from './discoverRecommendationLimits'
+import { pickPublicStream, pickPublicStreamForTrack, buildStreamPath, isAllowedBandcampReleaseUrl, isAllowedStreamHost } from './discoverStream'
 import { Readable } from 'node:stream'
 import { computeRelevance, DEFAULT_TRUSTED_SEEDS } from '../src/discover/relevanceEngine'
 import { resolvePricing } from '../src/discover/bandcampDiscoveryProvider'
@@ -42,13 +52,10 @@ import { resolvePricing } from '../src/discover/bandcampDiscoveryProvider'
 const ROOT = join(__dirname, '..', '..')
 const TASTE_CACHE_PATH = join(ROOT, 'data', 'discover_taste_memory_cache.json')
 
-// ---- Bounded limits (documented, not ad-hoc) ----
-const MAX_TASTE_TRACKS = 50 // most recent real Bandcamp imports considered
-const MAX_RELEASES_PER_ACCOUNT = 15
-const BROAD_DISCOVERY_PAGES = 3
-const ENRICH_BUDGET = 120
-const ENRICH_CONCURRENCY = 10
-const MAX_RECOMMENDATIONS = 60 // returned to the client; UI paginates 16/page client-side
+// Request budget / result size: see discoverRecommendationLimits.ts.
+// Recommendations already shown in earlier refreshes (this dev-server run), so
+// Refresh brings new tracks instead of the same top ones.
+const recentlyShown = new RecentlyShown()
 
 // ---- Starter profile (internal cold-start reference only - never shown
 // literally in the UI). Real tags fetched live and validated this session
@@ -199,11 +206,12 @@ export interface RecommendationResult {
   streamPath?: string
 }
 
-/** buildRecommendationsForCurrentTaste() - the single entry point, called
- * only when recommendations are explicitly loaded/refreshed (never on
- * every React render). Steps mirror docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md
- * §12 exactly. */
-export async function buildRecommendationsForCurrentTaste(): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number> }> {
+/** One recommendation build (called only through buildRecommendationsForCurrentTaste,
+ * only when recommendations are explicitly loaded/refreshed - never on every
+ * React render). Steps mirror docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md §12;
+ * scoring/relevance are unchanged, only the pool size and ordering are bounded
+ * (see discoverRecommendationLimits.ts). */
+async function buildOnce(excludeShown: boolean): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number> }> {
   upstreamFailures = 0
   // 1-3: load Registry taste entries, enrich/cache
   const doc = readRegistry(TRACK_REGISTRY_PATH)
@@ -236,30 +244,33 @@ export async function buildRecommendationsForCurrentTaste(): Promise<{ recommend
   // 5: bounded candidate pool
   const accountsToFetch = new Set<string>([...realTasteTracks.map((t) => t.account), ...(starterWeight > 0 ? STARTER_ACCOUNTS : [])])
   const dedup = new Map<string, { url: string; account: string; discoveredByPaths: Set<string> }>()
+  // One list per source (each followed account, each broad discover page), so
+  // the small enrichment budget can be spread across all of them.
+  const sourceLists: string[][] = []
+  const addSource = (items: Array<{ url: string; account: string }>, path: string) => {
+    const urls: string[] = []
+    for (const item of items) {
+      if (tasteUrls.has(item.url)) continue
+      if (!dedup.has(item.url)) dedup.set(item.url, { url: item.url, account: item.account, discoveredByPaths: new Set([path]) })
+      else dedup.get(item.url)!.discoveredByPaths.add(path)
+      urls.push(item.url)
+    }
+    sourceLists.push(urls)
+  }
 
   for (const account of accountsToFetch) {
     const urls = (await fetchDiscography(account)).slice(0, MAX_RELEASES_PER_ACCOUNT)
-    for (const u of urls) {
-      if (tasteUrls.has(u)) continue
-      const path = `account:${account}`
-      if (!dedup.has(u)) dedup.set(u, { url: u, account, discoveredByPaths: new Set([path]) })
-      else dedup.get(u)!.discoveredByPaths.add(path)
-    }
+    addSource(urls.map((url) => ({ url, account })), `account:${account}`)
   }
   for (let page = 0; page < BROAD_DISCOVERY_PAGES; page++) {
     for (const sort of ['new', 'top'] as const) {
-      const items = await fetchBroadPage('electronic', sort, page)
-      for (const item of items) {
-        if (tasteUrls.has(item.url)) continue
-        const path = `broad:${sort}:p${page}`
-        if (!dedup.has(item.url)) dedup.set(item.url, { url: item.url, account: item.account, discoveredByPaths: new Set([path]) })
-        else dedup.get(item.url)!.discoveredByPaths.add(path)
-      }
+      addSource(await fetchBroadPage('electronic', sort, page), `broad:${sort}:p${page}`)
     }
   }
 
-  const rawPool = Array.from(dedup.values())
-  const toEnrich = rawPool.slice(0, ENRICH_BUDGET)
+  const rawPool = interleaveRoundRobin(sourceLists, (u) => u).map((u) => dedup.get(u)!)
+  const freshPool = excludeShown ? rawPool.filter((c) => !recentlyShown.has(c.url)) : rawPool
+  const toEnrich = freshPool.slice(0, ENRICH_BUDGET)
 
   // 6: enrich candidate tags/pricing
   const enriched = (
@@ -320,39 +331,59 @@ export async function buildRecommendationsForCurrentTaste(): Promise<{ recommend
   }
 }
 
+/** buildRecommendationsForCurrentTaste() - one page (MAX_RECOMMENDATIONS) of
+ * fresh recommendations. Tracks shown by earlier refreshes are skipped; if that
+ * leaves fewer than a full page and Bandcamp answered cleanly, the "already
+ * shown" memory is cleared and the page is built again (mostly served from
+ * the upstream cache), so Refresh always has something to show. */
+export async function buildRecommendationsForCurrentTaste(): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number> }> {
+  let result = await buildOnce(true)
+  if (result.recommendations.length < MAX_RECOMMENDATIONS && recentlyShown.size > 0 && result.diagnostics.upstreamFailures === 0) {
+    recentlyShown.clear()
+    result = await buildOnce(false)
+  }
+  recentlyShown.add(result.recommendations.map((r) => r.sourceUrl))
+  return result
+}
+
 /** Resolves the current signed public stream URL for a release page at
  * request time. `forceFresh` bypasses the shared 10-minute cache so an
  * expired/rejected signed URL is re-derived from a fresh page fetch. Never
  * persisted anywhere. */
-async function resolveStreamUrl(releaseUrl: string, forceFresh: boolean): Promise<string | null> {
+async function resolveStreamUrl(releaseUrl: string, forceFresh: boolean, trackNum?: number): Promise<string | null> {
+  // `trackNum` (album pages): that track's own stream; without it, the
+  // release's first public stream (single tracks, recommendation cards).
+  const pick = (tralbum: unknown) => (trackNum ? pickPublicStreamForTrack(tralbum, trackNum) : pickPublicStream(tralbum))
   if (forceFresh) {
     const res = await fetchWithOneRetry(releaseUrl, { headers: { 'User-Agent': USER_AGENT } })
     if (res.status !== 200) return null
     const html = await res.text()
     const tralbum = extractDataAttr(html, 'tralbum')
     setCached(releaseUrl, { status: 200, body: JSON.stringify({ tralbum, tags: extractTags(html) }) })
-    return pickPublicStream(tralbum)?.url ?? null
+    return pick(tralbum)?.url ?? null
   }
   const fetched = await fetchTralbumTagsArtist(releaseUrl)
-  return fetched ? (pickPublicStream(fetched.tralbum)?.url ?? null) : null
+  return fetched ? (pick(fetched.tralbum)?.url ?? null) : null
 }
 
-async function handleStreamAudio(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, releaseUrl: string | null) {
+async function handleStreamAudio(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, releaseUrl: string | null, trackParam: string | null = null) {
   const fail = (status: number, error: string) => {
     res.statusCode = status
     res.setHeader('Content-Type', 'application/json')
     res.end(JSON.stringify({ error }))
   }
   if (!releaseUrl || !isAllowedBandcampReleaseUrl(releaseUrl)) return fail(400, 'invalid_release_url')
+  const trackNum = trackParam == null ? undefined : Number(trackParam)
+  if (trackNum !== undefined && (!Number.isInteger(trackNum) || trackNum < 1)) return fail(400, 'invalid_track')
   try {
-    let streamUrl = await resolveStreamUrl(releaseUrl, false)
+    let streamUrl = await resolveStreamUrl(releaseUrl, false, trackNum)
     if (!streamUrl) return fail(404, 'no_public_stream') // purchase-only / unresolvable: no fake audio
     const range = req.headers.range
     const open = (u: string) => fetch(u, { headers: { 'User-Agent': USER_AGENT, ...(range ? { Range: range } : {}) } })
     let upstream = await open(streamUrl)
     if (upstream.status === 403 || upstream.status === 410 || upstream.status === 404) {
       // Signed URL expired/rejected: re-resolve once from a fresh page fetch.
-      streamUrl = await resolveStreamUrl(releaseUrl, true)
+      streamUrl = await resolveStreamUrl(releaseUrl, true, trackNum)
       if (!streamUrl || !isAllowedStreamHost(streamUrl)) return fail(404, 'no_public_stream')
       upstream = await open(streamUrl)
     }
@@ -380,7 +411,7 @@ export function discoverRecommendationsPlugin(): Plugin {
         if (!req.url) return next()
         const reqUrl = new URL(req.url, 'http://localhost')
         if (reqUrl.pathname === '/api/discover/stream-audio' && req.method === 'GET') {
-          return handleStreamAudio(req, res, reqUrl.searchParams.get('url'))
+          return handleStreamAudio(req, res, reqUrl.searchParams.get('url'), reqUrl.searchParams.get('track'))
         }
         if (reqUrl.pathname !== '/api/discover/recommendations' || req.method !== 'GET') return next()
         try {

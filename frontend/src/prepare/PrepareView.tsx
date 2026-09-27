@@ -11,39 +11,20 @@
 // the detailed checklist below stays for per-artifact granularity, now
 // color-coded by tier (computed/blue, approved/amber, written/green) so
 // those three states never read as visually equal.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, RefreshCw } from 'lucide-react'
-import { MOCK_TRACKS } from '../app/mockTracks'
 import { colors, inputStyle, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
-import type { Track, TrackAnalysisStatus } from '../app/types/track'
+import { useAvailableListHeight } from '../app/useAvailableListHeight'
 import { scanNewOfficialLibrary, type LibraryScanResult } from './newLibraryScan'
 import SectionGroundTruthEditor from './SectionGroundTruthEditor'
-import ReviewSection, { TrackReviewActions, useReviewState } from './ReviewSection'
-import { useVocalState } from './VocalSection'
-import { findEntryByPath, overlayMemoryCueStatus } from './reviewLogic'
+import ReviewSection, { TrackReviewActions, type ReviewState } from './ReviewSection'
+import type { VocalState } from './VocalSection'
 import { AudioExclusivityContext, useAudioExclusivity } from './audioExclusivity'
 import { runPhaAnalysis, type RealAnalysisSummary } from './phaAnalysis'
 import UnanalyzedTracksSection from './UnanalyzedTracksSection'
-
-// Old Library stays on MOCK_TRACKS (Shell V1 placeholder data, unchanged).
-// The mock 'new_official' rows (deep_horizon/night_current/slow_tide) were
-// always placeholders standing in for real Bandcamp imports - now that real
-// imports exist on disk, PREPARE reads New Official Library from the real
-// scan instead, per "No depender de MOCK_TRACKS para estos tracks nuevos".
-// mockTracks.ts itself is untouched - LibraryView still sees the full set.
-const OLD_LIBRARY_MOCKS = MOCK_TRACKS.filter((t) => t.identity.library === 'old')
-
-// Memory-cue stage of the selected track comes from the persisted review state when the track exists in
-// Rekordbox; otherwise the (mock/local) status is left untouched.
-function withReviewStatus(t: Track, status: 'proposed' | 'approved' | 'written' | null): Track {
-  if (!status || t.analysisStatus.memoryCues.status === 'none') return t
-  return { ...t, analysisStatus: { ...t.analysisStatus, memoryCues: { ...t.analysisStatus.memoryCues, status } } }
-}
-
-function nowIso() {
-  return new Date().toISOString()
-}
+import BatchAnalyzeDialog from './BatchAnalyzeDialog'
+import { splitArtistTitle, toggleKeySelection, type ReviewEntry } from './reviewLogic'
 
 type Tier = 'pending' | 'computed' | 'approved' | 'written' | 'error'
 
@@ -53,40 +34,32 @@ interface PipelineRow {
   detail?: string
 }
 
-function buildPipelineRows(t: Track): PipelineRow[] {
-  const a = t.analysisStatus
-  const cueTier: Tier =
-    a.memoryCues.status === 'written'
-      ? 'written'
-      : a.memoryCues.status === 'approved'
-        ? 'approved'
-        : a.memoryCues.status === 'proposed' || a.memoryCues.status === 'manual_review'
-          ? 'computed'
-          : a.memoryCues.status === 'error'
-            ? 'error'
-            : 'pending'
-  const hvrTier: Tier = a.hvr.status === 'computed' ? 'computed' : a.hvr.status === 'error' ? 'error' : 'pending'
+// Pipeline used to mirror a mock Track's per-artifact analysisStatus; now it derives the same 5 stages/8-row
+// checklist straight from a real ReviewEntry (the same ~249 tracks "Para revisar" already shows), so this is the
+// ONLY place that maps ReviewEntry's fields to that shape. No separate "computed" per-artifact tracking exists
+// server-side (beatGrid/quadratures/hvr aren't reported individually) - hasGrid/proposedCues are the closest real
+// signals for "was it analyzed at all" / "did that analysis produce anything".
+function buildPipelineRows(e: ReviewEntry): PipelineRow[] {
+  const hasCues = e.proposedCues > 0
+  const cueTier: Tier = e.dbMatchesDecision === true ? 'written' : e.decision.status !== 'pending' ? 'approved' : hasCues ? 'computed' : 'pending'
+  const analysisTier: Tier = e.hasGrid ? 'computed' : 'pending'
   return [
-    { label: 'Audio Ready', tier: t.identity.audioPath || t.workflowStatus !== 'discovered' ? 'computed' : 'pending' },
-    { label: 'Beat Grid', tier: a.beatGrid.status === 'computed' ? 'computed' : a.beatGrid.status === 'error' ? 'error' : 'pending' },
-    { label: 'Quadratures', tier: a.quadratures.status === 'computed' ? 'computed' : a.quadratures.status === 'error' ? 'error' : 'pending' },
-    { label: 'H/V/R', tier: hvrTier },
-    { label: 'Memory Cues', tier: cueTier, detail: a.memoryCues.status !== 'none' ? a.memoryCues.status.replace('_', ' ').toUpperCase() : undefined },
-    { label: 'Preview', tier: cueTier === 'computed' || cueTier === 'approved' || cueTier === 'written' ? 'computed' : 'pending', detail: a.memoryCues.status === 'none' ? 'nothing to preview yet' : 'available' },
-    { label: 'Approved', tier: cueTier === 'approved' || cueTier === 'written' ? 'approved' : 'pending' },
-    { label: 'Synced to Rekordbox', tier: cueTier === 'written' ? 'written' : 'pending' },
+    { label: 'Audio Ready', tier: e.inRekordbox ? 'computed' : 'pending' },
+    { label: 'Analysis (grid)', tier: analysisTier },
+    { label: 'Memory Cues', tier: cueTier, detail: hasCues ? `${e.proposedCues} cues` : undefined },
+    { label: 'Approved', tier: e.decision.status !== 'pending' ? 'approved' : 'pending' },
+    { label: 'Synced to Rekordbox', tier: e.dbMatchesDecision === true ? 'written' : 'pending' },
   ]
 }
 
 const TIER_COLOR: Record<Tier, string> = { pending: colors.inputBorder, computed: colors.computed, approved: colors.approved, written: colors.written, error: colors.danger }
 
-function stageIndex(t: Track): number {
-  const a = t.analysisStatus
-  const audioReady = !!t.identity.audioPath || t.workflowStatus !== 'discovered'
-  const analyzed = a.beatGrid.status === 'computed' && a.quadratures.status === 'computed' && a.hvr.status === 'computed'
-  const cues = a.memoryCues.status !== 'none' && a.memoryCues.status !== 'error'
-  const approved = a.memoryCues.status === 'approved' || a.memoryCues.status === 'written'
-  const written = a.memoryCues.status === 'written'
+function stageIndex(e: ReviewEntry): number {
+  const written = e.dbMatchesDecision === true
+  const approved = e.decision.status !== 'pending'
+  const cues = e.proposedCues > 0
+  const analyzed = e.hasGrid
+  const audioReady = e.inRekordbox
   if (written) return 4
   if (approved) return 3
   if (cues) return 2
@@ -97,8 +70,8 @@ function stageIndex(t: Track): number {
 
 const STAGES = ['Audio', 'Analysis', 'Memory Cues', 'Approval', 'Rekordbox']
 
-function StageTracker({ track }: { track: Track }) {
-  const current = stageIndex(track)
+function StageTracker({ entry }: { entry: ReviewEntry }) {
+  const current = stageIndex(entry)
   return (
     <div style={{ display: 'flex', alignItems: 'center', marginBottom: 26 }}>
       {STAGES.map((label, i) => {
@@ -138,38 +111,54 @@ const PREP_TABS: Array<{ id: 'finder' | 'review' | 'pipeline'; label: string }> 
   { id: 'pipeline', label: 'Pipeline' },
 ]
 
-export default function PrepareView() {
+export default function PrepareView({ review, vocal }: { review: ReviewState; vocal: VocalState }) {
   // Puramente de presentación - agrupa los 4 bloques ya existentes (scan header + Tracks sin analizar, Para
   // revisar, y el rail Tracks(N)+StageTracker) bajo pestañas; ninguno cambió de lógica, solo de dónde se
-  // renderiza. Todo el estado de más abajo sigue viviendo acá arriba, compartido entre pestañas igual que antes.
+  // renderiza. `review`/`vocal` ahora vienen de AppShell.tsx (nunca se desmonta), no de un hook local acá - así
+  // salir de Prepare y volver no vuelve a pagar el fetch costoso (ambos spawnean Python, ver ReviewSection.tsx).
   const [prepTab, setPrepTab] = useState<'finder' | 'review' | 'pipeline'>('review')
-  const [tracks, setTracks] = useState<Track[]>(OLD_LIBRARY_MOCKS)
-  const [selectedId, setSelectedId] = useState<string>(OLD_LIBRARY_MOCKS[0]?.identity.id ?? '')
+  // Pipeline used to keep its own `tracks: Track[]` (mock Old Library + the New Official scan result) - now it
+  // lists review.entries directly (the same real ~249 tracks "Para revisar" already has), selection by `key`.
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [scanError, setScanError] = useState<string | null>(null)
   const [scanInfo, setScanInfo] = useState<Pick<LibraryScanResult, 'configured' | 'libraryPath' | 'filesFound' | 'invalid'> | null>(null)
 
-  // Real ANALYZE (New Official Library only - see analyze()/analyzeReal()
-  // below). Old Library keeps the original instant mock behavior
-  // (analyzeMock()), untouched.
+  // Real ANALYZE, for any track in Pipeline (old/dev/new all share the same real pipeline now - see phaAnalysis.ts).
   const [analyzing, setAnalyzing] = useState(false)
   const [analyzeStage, setAnalyzeStage] = useState<string | null>(null)
   const [analyzeError, setAnalyzeError] = useState<string | null>(null)
   const [analyzeSummaries, setAnalyzeSummaries] = useState<Record<string, RealAnalysisSummary>>({})
 
-  // Section Ground Truth editor (docs/SECTION_GROUND_TRUTH_V1.md) - a
-  // separate, standalone tool, not Game 4. Only relevant for New Official
-  // Library tracks that already have a real half-quadrature grid (i.e.
-  // have been through Analyze) - see SectionGroundTruthEditor.tsx's own
-  // load error if the grid doesn't exist yet.
-  const [sectionEditorOpen, setSectionEditorOpen] = useState(false)
+  // Bulk analyze (Pipeline): same "Seleccionar" click-to-highlight pattern as Review's multi-select (no
+  // checkboxes - a row's click toggles it into the marked set instead of opening it). To target every track
+  // still missing analysis, filter to "Sin analizar" first (pipelineFilter) - "Todos" then selects only what's
+  // visible under that filter, so there's one path for "select some" and "select everything missing" instead of
+  // a separate shortcut button. Either way opens the same BatchAnalyzeDialog, which is where the user picks "only
+  // the ones missing analysis" vs "force all of them".
+  const [pipelineSelectMode, setPipelineSelectMode] = useState(false)
+  const [pipelineSelectedKeys, setPipelineSelectedKeys] = useState<Set<string>>(new Set())
+  const [pipelineFilter, setPipelineFilter] = useState<'all' | 'unanalyzed'>('all')
+  const [batchAnalyzeKeys, setBatchAnalyzeKeys] = useState<string[] | null>(null)
+  const railRef = useRef<HTMLDivElement>(null)
+  const railListRef = useRef<HTMLDivElement>(null)
+  const railListHeight = useAvailableListHeight(railRef, railListRef)
+  // Finder's own content (rescan header + "Tracks sin analizar") is naturally short - wrapping it in the same
+  // fixed-height, own-scrollbar box as Library/Review/Pipeline's lists (instead of letting it end wherever its
+  // content happens to end) is what makes the four look like the same height at a glance instead of Finder
+  // reading as a half-empty page next to the other three.
+  const finderRef = useRef<HTMLDivElement>(null)
+  const finderBoxRef = useRef<HTMLDivElement>(null)
+  const finderBoxHeight = useAvailableListHeight(finderRef, finderBoxRef)
 
-  // Real, persisted review/approval/write state (backend-owned, not React state).
-  const review = useReviewState()
-  // "Vocales" no longer has its own standalone section - it's now a tab of each track's ReviewDetail (below),
-  // sharing this ONE instance so answering there is reflected immediately in the row list's chip count too.
-  const vocal = useVocalState()
+  // Section Ground Truth editor (docs/SECTION_GROUND_TRUTH_V1.md) - a separate, standalone tool, not Game 4.
+  const [sectionEditorOpen, setSectionEditorOpen] = useState(false)
+  // Resolved on demand per selected entry via GET /api/tracks/by-path (ReviewEntry has no registryTrackId of its
+  // own - that field only ever existed on mock Track data). undefined = not checked yet for this entry, null =
+  // confirmed not registered (the "Edit Sections" button only shows for a real, non-null id).
+  const [registryTrackId, setRegistryTrackId] = useState<string | null | undefined>(undefined)
+
   // One audio-exclusivity registry for the whole page: "Para revisar"'s cue player and "Vocales"'s question/batch
   // players all share it, so playing a clip in one section always pauses whatever was playing in the other.
   const audioExclusivity = useAudioExclusivity()
@@ -180,17 +169,6 @@ export default function PrepareView() {
     try {
       const scan = await scanNewOfficialLibrary()
       setScanInfo({ configured: scan.configured, libraryPath: scan.libraryPath, filesFound: scan.filesFound, invalid: scan.invalid })
-      setTracks((prev) => {
-        // Replace any previously-scanned new_official tracks with this
-        // scan's results (a file can disappear between scans), keep
-        // everything else (Old Library mocks) untouched.
-        const withoutOldScan = prev.filter((t) => t.identity.library !== 'new_official')
-        return [...withoutOldScan, ...scan.tracks]
-      })
-      setSelectedId((prev) => {
-        if (prev && (scan.tracks.some((t) => t.identity.id === prev) || OLD_LIBRARY_MOCKS.some((t) => t.identity.id === prev))) return prev
-        return scan.tracks[0]?.identity.id ?? OLD_LIBRARY_MOCKS[0]?.identity.id ?? ''
-      })
     } catch (err) {
       setScanError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -203,88 +181,47 @@ export default function PrepareView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const track = tracks.find((t) => t.identity.id === selectedId)
+  const entry = review.entries.find((e) => e.key === selectedKey)
 
-  function updateTrack(id: string, patch: (t: Track) => Track) {
-    setTracks((prev) => prev.map((t) => (t.identity.id === id ? patch(t) : t)))
-  }
+  useEffect(() => {
+    setRegistryTrackId(undefined)
+    if (!entry) return
+    let cancelled = false
+    fetch(`/api/tracks/by-path?path=${encodeURIComponent(entry.path)}`)
+      .then((r) => r.json())
+      .then((body: { registryTrackId: string | null }) => { if (!cancelled) setRegistryTrackId(body.registryTrackId) })
+      .catch(() => { if (!cancelled) setRegistryTrackId(null) })
+    return () => { cancelled = true }
+  }, [entry?.path])
 
-  function analyzeMock() {
-    updateTrack(selectedId, (t) => {
-      const analysisStatus: TrackAnalysisStatus = {
-        ...t.analysisStatus,
-        beatGrid: { status: 'computed', computedAt: nowIso() },
-        quadratures: { status: 'computed', computedAt: nowIso() },
-        hvr: { status: 'computed', computedAt: nowIso() },
-        waveform: { status: 'computed', computedAt: nowIso() },
-        pssi: { status: 'computed', computedAt: nowIso() },
-        halfQuadratureEnergy: { status: 'computed', computedAt: nowIso() },
-        memoryCues: { status: 'proposed', proposedAt: nowIso() },
-      }
-      return { ...t, analysisStatus, workflowStatus: 'cues_ready' }
-    })
-  }
-
-  async function analyzeReal(t: Track) {
+  async function handleAnalyze() {
+    if (!entry) return
     setAnalyzing(true)
     setAnalyzeStage('starting')
     setAnalyzeError(null)
-    const trackId = t.identity.id
+    const key = entry.key
     try {
-      if (!t.identity.audioPath) throw new Error('missing_audioPath') // New Official Library tracks always have one; a mock/old track reaching here would be a real bug elsewhere
-      const summary = await runPhaAnalysis({ audioPath: t.identity.audioPath, sourceUrl: t.identity.sourceUrl }, setAnalyzeStage)
-      setAnalyzeSummaries((prev) => ({ ...prev, [trackId]: summary }))
-      applyRealAnalysisResult(trackId, summary)
+      const summary = await runPhaAnalysis({ audioPath: entry.path, label: entry.name }, setAnalyzeStage)
+      setAnalyzeSummaries((prev) => ({ ...prev, [key]: summary }))
+      await review.refresh() // real result now lives in entry.proposedCues/hasGrid/etc, not local component state
     } catch (err) {
       setAnalyzeError(err instanceof Error ? err.message : String(err))
-      updateTrack(trackId, (prev) => ({
-        ...prev,
-        analysisStatus: { ...prev.analysisStatus, hvr: { status: 'error' }, memoryCues: { status: 'error' } },
-        workflowStatus: 'error',
-      }))
     } finally {
       setAnalyzing(false)
       setAnalyzeStage(null)
     }
   }
 
-  function applyRealAnalysisResult(trackId: string, summary: RealAnalysisSummary) {
-    updateTrack(trackId, (t) => {
-      const ok = (s?: { status: string }) => s?.status === 'OK'
-      const artifact = (s?: { status: string }) => (ok(s) ? ({ status: 'computed', computedAt: nowIso() } as const) : ({ status: 'error' } as const))
-      const hvrOk = ok(summary.harmonic) && ok(summary.rhythm) && ok(summary.vocal) && ok(summary.timeline)
-      const memoryCueStatus: TrackAnalysisStatus['memoryCues']['status'] =
-        summary.final_status === 'READY' ? 'proposed' : summary.final_status === 'MANUAL_REVIEW' ? 'manual_review' : 'error'
-      const analysisStatus: TrackAnalysisStatus = {
-        ...t.analysisStatus,
-        beatGrid: artifact(summary.beat_anchor),
-        quadratures: artifact(summary.quadratures),
-        hvr: hvrOk ? { status: 'computed', computedAt: nowIso() } : { status: 'error' },
-        memoryCues: { status: memoryCueStatus, proposedAt: memoryCueStatus !== 'error' ? nowIso() : undefined },
-      }
-      return { ...t, analysisStatus, workflowStatus: summary.final_status === 'FAILED' ? 'error' : 'cues_ready' }
-    })
-  }
+  const rows = entry ? buildPipelineRows(entry) : []
+  const canPreview = (entry?.proposedCues ?? 0) > 0
+  const lastSummary = entry ? analyzeSummaries[entry.key] : undefined
+  const newCount = review.entries.filter((e) => e.source === 'new').length
+  const missingAnalysisCount = review.entries.filter((e) => !e.hasGrid).length
+  const pipelineEntries = pipelineFilter === 'unanalyzed' ? review.entries.filter((e) => !e.hasGrid) : review.entries
 
-  function analyze() {
-    if (!track) return
-    if (track.identity.library === 'new_official') {
-      analyzeReal(track)
-    } else {
-      analyzeMock()
-    }
-  }
-
-  const reviewEntry = track ? findEntryByPath(review.entries, track.identity.audioPath) : undefined
-  const displayTrack = track ? withReviewStatus(track, overlayMemoryCueStatus(reviewEntry)) : undefined
-  const rows = displayTrack ? buildPipelineRows(displayTrack) : []
-  const canAnalyze = (track?.analysisStatus.memoryCues.status === 'none' || track?.analysisStatus.memoryCues.status === 'error') && !analyzing
-  const canPreview = track?.analysisStatus.memoryCues.status !== 'none' && track?.analysisStatus.memoryCues.status !== 'error'
-  const lastSummary = track ? analyzeSummaries[track.identity.id] : undefined
-  const newCount = tracks.filter((t) => t.identity.library === 'new_official').length
-
-  if (sectionEditorOpen && track) {
-    return <SectionGroundTruthEditor track={track} onClose={() => setSectionEditorOpen(false)} />
+  if (sectionEditorOpen && entry && registryTrackId) {
+    const { artist, title } = splitArtistTitle(entry.name)
+    return <SectionGroundTruthEditor registryTrackId={registryTrackId} title={title} artist={artist} onClose={() => setSectionEditorOpen(false)} />
   }
 
   return (
@@ -303,8 +240,10 @@ export default function PrepareView() {
         ))}
       </div>
 
+      {/* key={prepTab} replays the pha-enter fade-in (motion.css) on every tab switch. */}
+      <div key={prepTab} className="pha-enter">
       {prepTab === 'finder' && (
-        <>
+        <div ref={finderRef}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
             <button
               onClick={runScan}
@@ -323,17 +262,19 @@ export default function PrepareView() {
             {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>New Official Library path not configured — see Settings.</span>}
           </div>
           {scanError && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{scanError}</div>}
-          <UnanalyzedTracksSection onAnalyzed={() => void review.refresh()} />
-          {scanInfo && scanInfo.invalid.length > 0 && (
-            <div style={{ fontSize: 10.5, color: colors.textFaint, marginBottom: 14, lineHeight: 1.6 }}>
-              {scanInfo.invalid.map((e) => (
-                <div key={e.path}>
-                  ⚠ {e.reason.replace(/_/g, ' ')}: {e.path}
-                </div>
-              ))}
-            </div>
-          )}
-        </>
+          <div ref={finderBoxRef} style={{ maxHeight: finderBoxHeight, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.bg, padding: 16 }}>
+            <UnanalyzedTracksSection onAnalyzed={() => void review.refresh()} />
+            {scanInfo && scanInfo.invalid.length > 0 && (
+              <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.6 }}>
+                {scanInfo.invalid.map((e) => (
+                  <div key={e.path}>
+                    ⚠ {e.reason.replace(/_/g, ' ')}: {e.path}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {prepTab === 'review' && (
@@ -343,20 +284,75 @@ export default function PrepareView() {
       )}
 
       {prepTab === 'pipeline' && (
-      <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
-        {/* Track queue rail (design 07): same tracks / same selection state
-            as the old <select>, just a list. */}
-        <div style={{ width: 240, flex: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, overflow: 'hidden', background: colors.bg }}>
-          <div style={{ padding: '14px 16px', fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', color: colors.textFaint, borderBottom: `1px solid ${colors.divider}` }}>
-            Tracks ({tracks.length})
+      <div ref={railRef} style={{ display: 'flex', gap: 20, alignItems: 'stretch' }}>
+        {/* Track queue rail (design 07): same list-with-selection UI as before, now the real ~249 review.entries. */}
+        <div style={{ width: 260, flex: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, overflow: 'hidden', background: colors.bg }}>
+          <div style={{ padding: '14px 16px', borderBottom: `1px solid ${colors.divider}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', color: colors.textFaint }}>
+                Tracks ({pipelineEntries.length}{pipelineFilter === 'unanalyzed' ? ` de ${review.entries.length}` : ''})
+              </span>
+              <button
+                onClick={() => {
+                  setPipelineSelectMode((v) => !v)
+                  setPipelineSelectedKeys(new Set())
+                }}
+                style={{ ...(pipelineSelectMode ? buttonPrimary : buttonDisabled), marginLeft: 'auto', padding: '3px 9px', fontSize: 10.5, height: 'auto', border: pipelineSelectMode ? 'none' : `1px solid ${colors.inputBorder}`, color: pipelineSelectMode ? undefined : colors.textDim, cursor: 'pointer' }}
+              >
+                {pipelineSelectMode ? 'Cancelar' : 'Seleccionar'}
+              </button>
+            </div>
+            {/* Filtering to "Sin analizar" then Seleccionar > Todos > Analizar seleccionados replaces the old
+                standalone "Analizar restantes" shortcut - one path for both "select a few" and "select everything
+                missing", instead of a separate button that only covered the second case. */}
+            <div style={{ marginBottom: pipelineSelectMode ? 8 : 0 }}>
+              <button
+                onClick={() => setPipelineFilter((f) => (f === 'unanalyzed' ? 'all' : 'unanalyzed'))}
+                style={{
+                  ...buttonDisabled,
+                  padding: '3px 9px',
+                  fontSize: 10.5,
+                  height: 'auto',
+                  cursor: 'pointer',
+                  ...(pipelineFilter === 'unanalyzed' ? { background: colors.accentWash, border: `1px solid ${colors.accent}`, color: colors.text } : { color: colors.textDim }),
+                }}
+              >
+                Sin analizar ({missingAnalysisCount})
+              </button>
+            </div>
+            {pipelineSelectMode && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <button onClick={() => setPipelineSelectedKeys(new Set(pipelineEntries.map((e) => e.key)))} style={{ ...buttonDisabled, padding: '3px 9px', fontSize: 10.5, height: 'auto', color: colors.textDim, cursor: 'pointer' }}>
+                  Todos
+                </button>
+                <button onClick={() => setPipelineSelectedKeys(new Set())} style={{ ...buttonDisabled, padding: '3px 9px', fontSize: 10.5, height: 'auto', color: colors.textDim, cursor: 'pointer' }}>
+                  Ninguno
+                </button>
+                <button
+                  disabled={pipelineSelectedKeys.size === 0}
+                  onClick={() => setBatchAnalyzeKeys([...pipelineSelectedKeys])}
+                  style={
+                    pipelineSelectedKeys.size === 0
+                      ? { ...buttonDisabled, padding: '3px 9px', fontSize: 10.5, height: 'auto' }
+                      // border: 1px solid transparent (buttonPrimary itself has none) - same 1px border box as the
+                      // disabled state above, so the button doesn't grow/shrink by 2px when selection count flips
+                      // it between the two styles.
+                      : { ...buttonPrimary, padding: '3px 9px', fontSize: 10.5, height: 'auto', border: '1px solid transparent' }
+                  }
+                >
+                  Analizar seleccionados ({pipelineSelectedKeys.size})
+                </button>
+              </div>
+            )}
           </div>
-          <div style={{ maxHeight: 640, overflowY: 'auto' }}>
-            {tracks.map((t) => {
-              const active = t.identity.id === selectedId
+          <div ref={railListRef} style={{ maxHeight: railListHeight, overflowY: 'auto' }}>
+            {pipelineEntries.map((e) => {
+              const marked = pipelineSelectMode && pipelineSelectedKeys.has(e.key)
+              const active = !pipelineSelectMode && e.key === selectedKey
               return (
                 <button
-                  key={t.identity.id}
-                  onClick={() => setSelectedId(t.identity.id)}
+                  key={e.key}
+                  onClick={() => (pipelineSelectMode ? setPipelineSelectedKeys((s) => toggleKeySelection(s, e.key)) : setSelectedKey(e.key))}
                   style={{
                     display: 'block',
                     width: '100%',
@@ -364,145 +360,124 @@ export default function PrepareView() {
                     padding: '10px 16px',
                     border: 'none',
                     borderBottom: `1px solid ${colors.rowDivider}`,
-                    borderLeft: `2px solid ${active ? colors.accent : 'transparent'}`,
-                    background: active ? colors.card : 'transparent',
+                    borderLeft: `2px solid ${marked || active ? colors.accent : 'transparent'}`,
+                    background: marked ? colors.accentWash : active ? colors.card : 'transparent',
                     color: colors.text,
                     fontFamily: 'inherit',
                     cursor: 'pointer',
                   }}
                 >
-                  <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.identity.title}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
                   <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {t.identity.artist} · {t.identity.library === 'new_official' ? 'New Official' : 'Old Library'}
+                    {e.source === 'new' ? 'New Official' : e.source === 'dev' ? 'Dev' : 'Old Library'} · {e.proposedCues} cues
                   </div>
                 </button>
               )
             })}
           </div>
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-      {!track ? (
-        <div style={{ color: colors.textFaint, fontSize: 13 }}>No tracks yet — import something from Discover or check Old Library data.</div>
+        {/* alignItems:'stretch' on the rail row above (+ display:flex/flexDirection:column here) lets this side
+            match the rail's height instead of stopping short at its own natural content height - the
+            rows/actions row below grows (flex:1) to fill the extra space, so the checklist card ends up "a
+            penitas" taller instead of leaving a visible gap under it. */}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      {!entry ? (
+        <div style={{ color: colors.textFaint, fontSize: 13 }}>Elegí un track de la lista.</div>
       ) : (
         <>
           <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '20px 24px', marginBottom: 18 }}>
-            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>{track.identity.title}</div>
-            <div style={{ fontSize: 11.5, color: colors.textDim, marginBottom: 14 }}>{track.identity.artist}</div>
+            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>{entry.name}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 10, rowGap: 3, fontSize: 11, color: colors.textFaint, marginBottom: 18, maxWidth: 640 }}>
-              {track.identity.release && (
+              <span>source</span>
+              <span style={{ color: colors.textDim }}>{entry.source}</span>
+              <span>path</span>
+              <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{entry.path}</span>
+              {entry.contentId && (
                 <>
-                  <span>release</span>
-                  <span style={{ color: colors.textDim }}>{track.identity.release}</span>
+                  <span>contentId</span>
+                  <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{entry.contentId}</span>
                 </>
               )}
-              {track.identity.registryTrackId && (
+              {registryTrackId && (
                 <>
                   <span>registryTrackId</span>
-                  <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{track.identity.registryTrackId}</span>
+                  <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{registryTrackId}</span>
                 </>
               )}
-              <span>source</span>
-              <span style={{ color: colors.textDim }}>{track.identity.source}</span>
-              {track.identity.sourceUrl && (
-                <>
-                  <span>sourceUrl</span>
-                  <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{track.identity.sourceUrl}</span>
-                </>
-              )}
-              {track.identity.audioPath && (
-                <>
-                  <span>audioPath</span>
-                  <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{track.identity.audioPath}</span>
-                </>
-              )}
-              {track.identity.acquisition && (
-                <>
-                  <span>acquisition</span>
-                  <span style={{ color: colors.textDim }}>{track.identity.acquisition}</span>
-                </>
-              )}
-              <span>rating</span>
-              <span style={{ color: colors.textDim }}>{track.djMetadata.rating ?? '—'}</span>
-              <span>color</span>
-              <span style={{ color: colors.textDim }}>{track.djMetadata.color ?? '—'}</span>
-              {track.djMetadata.comment && (
-                <>
-                  <span>comment</span>
-                  <span style={{ color: colors.textDim }}>{track.djMetadata.comment}</span>
-                </>
-              )}
-              <span>workflowStatus</span>
-              <span style={{ color: colors.textDim }}>{track.workflowStatus}</span>
+              <span>inRekordbox</span>
+              <span style={{ color: colors.textDim }}>{entry.inRekordbox ? 'sí' : 'no'}</span>
+              <span>hasGrid</span>
+              <span style={{ color: colors.textDim }}>{entry.hasGrid ? 'sí' : 'no'}</span>
+              <span>decision.status</span>
+              <span style={{ color: colors.textDim }}>{entry.decision.status}{entry.stale ? ' (vieja)' : ''}</span>
             </div>
-            <StageTracker track={displayTrack ?? track} />
+            <StageTracker entry={entry} />
+          </div>
+
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', flex: 1 }}>
+            <div style={{ flex: '1 1 360px', background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '6px 18px' }}>
+              {rows.map((r) => (
+                <div key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: `1px solid ${colors.cardBorder}` }}>
+                  <span style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: TIER_COLOR[r.tier] }} />
+                  <span style={{ fontSize: 12.5 }}>{r.label}</span>
+                  {r.detail && <span style={{ fontSize: 10, color: colors.textFaint, marginLeft: 'auto', letterSpacing: 0.3 }}>{r.detail}</span>}
+                </div>
+              ))}
+            </div>
+
+            <div style={{ flex: '1 1 240px', display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'flex-start', maxWidth: 260 }}>
+              <button onClick={() => void handleAnalyze()} disabled={analyzing} style={analyzing ? buttonDisabled : buttonPrimary}>
+                {analyzing ? `Analyzing… (${analyzeStage ?? 'starting'})` : 'Analyze'}
+              </button>
+              {analyzeError && <div style={{ fontSize: 10.5, color: colors.danger }}>{analyzeError}</div>}
+              <button onClick={() => setPreviewOpen(true)} disabled={!canPreview} style={canPreview ? buttonPrimary : buttonDisabled}>
+                Preview Cues
+              </button>
+              <TrackReviewActions entry={entry} state={review} />
+              <div style={{ fontSize: 10.5, color: colors.textFaint, marginTop: 4, lineHeight: 1.5 }}>Escribir solo se habilita con una aprobación vigente, una vista previa reciente, Rekordbox cerrado y sin bloqueos.</div>
+
+              {registryTrackId && (
+                <button
+                  onClick={() => setSectionEditorOpen(true)}
+                  style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, marginTop: 10 }}
+                >
+                  Edit Sections (Ground Truth)
+                </button>
+              )}
+
+              {lastSummary && (
+                <div style={{ marginTop: 10, padding: '10px 12px', background: colors.inputBg, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, fontSize: 10.5, color: colors.textDim, lineHeight: 1.6 }}>
+                  <div style={{ fontWeight: 700, marginBottom: 4, color: lastSummary.final_status === 'READY' ? colors.good : lastSummary.final_status === 'MANUAL_REVIEW' ? colors.warn : colors.danger }}>
+                    {lastSummary.final_status}
+                  </div>
+                  {lastSummary.beat_anchor && (
+                    <div>
+                      beat/anchor: {lastSummary.beat_anchor.anchor_method} · {lastSummary.beat_anchor.bpm?.toFixed(2)} BPM · {lastSummary.beat_anchor.beat_count} beats
+                    </div>
+                  )}
+                  {lastSummary.quadratures && <div>quadratures: {lastSummary.quadratures.count}</div>}
+                  {lastSummary.vocal && <div>vocal regions: {lastSummary.vocal.region_count}</div>}
+                  {lastSummary.timeline && <div>state runs: {lastSummary.timeline.state_runs} ({lastSummary.timeline.unique_states?.join(', ')})</div>}
+                  {lastSummary.memory_cues && <div>memory cues: {lastSummary.memory_cues.cue_count}</div>}
+                  {lastSummary.error && <div style={{ color: colors.danger, marginTop: 4 }}>{lastSummary.failed_stage}: {lastSummary.error}</div>}
+                </div>
+              )}
+            </div>
           </div>
         </>
       )}
-
-      {track && (
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-          <div style={{ flex: '1 1 360px', background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '6px 18px' }}>
-            {rows.map((r) => (
-              <div key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: `1px solid ${colors.cardBorder}` }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: TIER_COLOR[r.tier] }} />
-                <span style={{ fontSize: 12.5 }}>{r.label}</span>
-                {r.detail && <span style={{ fontSize: 10, color: colors.textFaint, marginLeft: 'auto', letterSpacing: 0.3 }}>{r.detail}</span>}
-              </div>
-            ))}
-          </div>
-
-          <div style={{ flex: '1 1 240px', display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'flex-start', maxWidth: 260 }}>
-            <button onClick={analyze} disabled={!canAnalyze} style={canAnalyze ? buttonPrimary : buttonDisabled}>
-              {analyzing ? `Analyzing… (${analyzeStage ?? 'starting'})` : 'Analyze'}
-            </button>
-            {analyzeError && <div style={{ fontSize: 10.5, color: colors.danger }}>{analyzeError}</div>}
-            <button onClick={() => setPreviewOpen(true)} disabled={!canPreview} style={canPreview ? buttonPrimary : buttonDisabled}>
-              Preview Cues
-            </button>
-            <TrackReviewActions entry={reviewEntry} state={review} />
-            <div style={{ fontSize: 10.5, color: colors.textFaint, marginTop: 4, lineHeight: 1.5 }}>Escribir solo se habilita con una aprobación vigente, una vista previa reciente, Rekordbox cerrado y sin bloqueos.</div>
-
-            {track.identity.library === 'new_official' && (
-              <button
-                onClick={() => setSectionEditorOpen(true)}
-                style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, marginTop: 10 }}
-              >
-                Edit Sections (Ground Truth)
-              </button>
-            )}
-
-            {lastSummary && (
-              <div style={{ marginTop: 10, padding: '10px 12px', background: colors.inputBg, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, fontSize: 10.5, color: colors.textDim, lineHeight: 1.6 }}>
-                <div style={{ fontWeight: 700, marginBottom: 4, color: lastSummary.final_status === 'READY' ? colors.good : lastSummary.final_status === 'MANUAL_REVIEW' ? colors.warn : colors.danger }}>
-                  {lastSummary.final_status}
-                </div>
-                {lastSummary.beat_anchor && (
-                  <div>
-                    beat/anchor: {lastSummary.beat_anchor.anchor_method} · {lastSummary.beat_anchor.bpm?.toFixed(2)} BPM · {lastSummary.beat_anchor.beat_count} beats
-                  </div>
-                )}
-                {lastSummary.quadratures && <div>quadratures: {lastSummary.quadratures.count}</div>}
-                {lastSummary.vocal && <div>vocal regions: {lastSummary.vocal.region_count}</div>}
-                {lastSummary.timeline && <div>state runs: {lastSummary.timeline.state_runs} ({lastSummary.timeline.unique_states?.join(', ')})</div>}
-                {lastSummary.memory_cues && <div>memory cues: {lastSummary.memory_cues.cue_count}</div>}
-                {lastSummary.error && <div style={{ color: colors.danger, marginTop: 4 }}>{lastSummary.failed_stage}: {lastSummary.error}</div>}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
         </div>
       </div>
       )}
+      </div>
 
-      {previewOpen && track && (
+      {previewOpen && entry && (
         <div
           onClick={() => setPreviewOpen(false)}
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
         >
           <div onClick={(e) => e.stopPropagation()} style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 24, maxWidth: 440 }}>
-            <div style={{ fontWeight: 700, marginBottom: 10 }}>Preview Cues — {track.identity.title}</div>
+            <div style={{ fontWeight: 700, marginBottom: 10 }}>Preview Cues — {entry.name}</div>
             <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 16 }}>
               Placeholder. The real Preview will reuse the same CDJ screen renderer Mix Trainer already uses (CDJScreen/CDJOverview), showing the proposed Memory Cue points on the actual waveform - not built in Shell V1.
             </div>
@@ -511,6 +486,19 @@ export default function PrepareView() {
             </button>
           </div>
         </div>
+      )}
+
+      {batchAnalyzeKeys && (
+        <BatchAnalyzeDialog
+          keys={batchAnalyzeKeys}
+          entries={review.entries}
+          onClose={() => setBatchAnalyzeKeys(null)}
+          onDone={() => {
+            void review.refresh()
+            setPipelineSelectMode(false)
+            setPipelineSelectedKeys(new Set())
+          }}
+        />
       )}
     </div>
   )

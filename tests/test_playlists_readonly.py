@@ -1,0 +1,172 @@
+"""Playlist grouping for "Para revisar" / "Vocales" (read-only). Synthetic Rekordbox rows + a real read-only probe."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WRITERS = ROOT / "scripts" / "rekordbox_writers"
+sys.path.insert(0, str(WRITERS))
+
+import playlists_readonly as pl  # noqa: E402
+
+
+class _Row:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+class _Query:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def all(self):
+        return list(self.rows)
+
+
+class _Session:
+    def __init__(self, playlists, links):
+        self.playlists, self.links = playlists, links
+
+    def query(self, model):
+        return _Query(self.playlists if model is _Tables.DjmdPlaylist else self.links)
+
+
+class _Tables:
+    class DjmdPlaylist:
+        pass
+
+    class DjmdSongPlaylist:
+        pass
+
+
+class FolderPathTests(unittest.TestCase):
+    def test_folder_hierarchy_becomes_a_path(self):
+        rows = [
+            _Row(ID="1", Name="Marcados", ParentID="root", Seq=1, Attribute=1),
+            _Row(ID="10", Name="Close", ParentID="1", Seq=1, Attribute=0),
+            _Row(ID="20", Name="Empty smart list", ParentID="root", Seq=2, Attribute=4),  # smart list: never a group
+        ]
+        links = [_Row(PlaylistID="10", ContentID="1")]
+        out = pl.read_rekordbox_playlists(_Session(rows, links), _Tables)
+        self.assertEqual(len(out), 1)  # the folder itself and the empty smart list are excluded
+        self.assertEqual(out[0], {"id": "10", "name": "Close", "path": "Marcados > Close", "content_ids": ["1"]})
+
+    def test_smart_list_with_no_stored_links_is_not_a_group(self):
+        rows = [_Row(ID="1", Name="Todo", ParentID="root", Seq=1, Attribute=1), _Row(ID="2", Name="Peak", ParentID="1", Seq=1, Attribute=4)]
+        out = pl.read_rekordbox_playlists(_Session(rows, []), _Tables)
+        self.assertEqual(out, [])
+
+    def test_a_playlist_without_tracks_is_not_a_group(self):
+        rows = [_Row(ID="1", Name="Empty", ParentID="root", Seq=1, Attribute=0)]
+        self.assertEqual(pl.read_rekordbox_playlists(_Session(rows, []), _Tables), [])
+
+
+class AssignGroupsTests(unittest.TestCase):
+    def rb(self, pl_id, path, content_ids):
+        return {"id": pl_id, "name": path.split(" > ")[-1], "path": path, "content_ids": content_ids}
+
+    def test_track_in_two_rekordbox_playlists(self):
+        rb = [self.rb("1", "Peak", ["100"]), self.rb("2", "Warm", ["100"])]
+        tracks = [{"key": "100", "content_id": "100", "path": "a.wav", "in_rekordbox": True}]
+        groups, membership = pl.assign_groups(tracks, rb, {})
+        self.assertEqual(sorted(g["label"] for g in groups), ["Peak", "Warm"])
+        self.assertEqual(len(membership["100"]), 2)
+
+    def test_unimported_track_grouped_by_m3u8_name(self):
+        m3u8 = {"Progressive": ["c:/dj library/bandcamp/villa.wav"]}
+        tracks = [{"key": "pha_x", "content_id": None, "path": "C:\\DJ Library\\BandCamp\\Villa.wav", "in_rekordbox": False}]
+        groups, membership = pl.assign_groups(tracks, [], m3u8)
+        self.assertEqual(groups[0]["kind"], "m3u8")
+        self.assertIn(pl.UNIMPORTED_LABEL, groups[0]["label"])
+        self.assertEqual(membership["pha_x"], [groups[0]["id"]])
+
+    def test_track_in_no_playlist_falls_into_sin_playlist(self):
+        tracks = [{"key": "1", "content_id": "1", "path": "a.wav", "in_rekordbox": True}]
+        groups, membership = pl.assign_groups(tracks, [], {})
+        self.assertEqual(groups[0]["id"], pl.NO_PLAYLIST["id"])
+        self.assertEqual(groups[0]["name"], "Sin playlist")
+
+    def test_active_download_playlist_comes_first(self):
+        rb = [self.rb("1", "Peak", ["1"])]
+        m3u8 = {"Progressive": ["b.wav"]}
+        tracks = [{"key": "1", "content_id": "1", "path": "a.wav", "in_rekordbox": True}, {"key": "2", "content_id": None, "path": "b.wav", "in_rekordbox": False}]
+        groups, _ = pl.assign_groups(tracks, rb, m3u8, active="Progressive")
+        self.assertEqual(groups[0]["kind"], "m3u8")
+        self.assertTrue(groups[0]["active"])
+        self.assertFalse(groups[1]["active"])
+
+    def test_active_rekordbox_playlist_matched_by_last_path_segment(self):
+        rb = [self.rb("1", "Marcados > Groove", ["1"])]
+        tracks = [{"key": "1", "content_id": "1", "path": "a.wav", "in_rekordbox": True}]
+        groups, _ = pl.assign_groups(tracks, rb, {}, active="Groove")
+        self.assertTrue(groups[0]["active"])
+
+    def test_sin_playlist_group_is_last(self):
+        rb = [self.rb("1", "Peak", ["1"])]
+        tracks = [{"key": "1", "content_id": "1", "path": "a.wav", "in_rekordbox": True}, {"key": "2", "content_id": "2", "path": "b.wav", "in_rekordbox": True}]
+        groups, _ = pl.assign_groups(tracks, rb, {})
+        self.assertEqual(groups[-1]["id"], pl.NO_PLAYLIST["id"])
+
+    def test_group_totals_count_member_tracks(self):
+        rb = [self.rb("1", "Peak", ["1", "2"])]
+        tracks = [{"key": "1", "content_id": "1", "path": "a.wav", "in_rekordbox": True}, {"key": "2", "content_id": "2", "path": "b.wav", "in_rekordbox": True}]
+        groups, _ = pl.assign_groups(tracks, rb, {})
+        self.assertEqual(groups[0]["total"], 2)
+
+
+class M3u8ReadingTests(unittest.TestCase):
+    def test_reads_paths_normalized_and_skips_comments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "Progressive.m3u8").write_text("#EXTM3U\nC:\\Music\\A.wav\n\n#comment\nC:/Music/B.mp3\n", encoding="utf-8")
+            out = pl.read_m3u8_playlists(d)
+            self.assertEqual(out["Progressive"], ["c:/music/a.wav", "c:/music/b.mp3"])
+
+    def test_missing_directory_returns_empty(self):
+        self.assertEqual(pl.read_m3u8_playlists(Path("/does/not/exist")), {})
+
+    def test_active_download_playlist_from_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "pha-config.json"
+            cfg.write_text('{"activeDownloadPlaylist": "Progressive"}', encoding="utf-8")
+            self.assertEqual(pl.active_download_playlist(cfg), "Progressive")
+            self.assertEqual(pl.active_download_playlist(Path(tmp) / "missing.json"), "")
+
+
+class RealRekordboxReadOnlyTests(unittest.TestCase):
+    """Reads the real master.db (Rekordbox closed, read-only session) and checks nothing is ever written."""
+
+    def test_read_only_probe_never_flushes_or_commits(self):
+        text = (WRITERS / "playlists_readonly.py").read_text(encoding="utf-8")
+        for forbidden in ("session.add(", "session.commit(", "session.delete(", ".flush()"):
+            self.assertNotIn(forbidden, text)
+
+    def test_real_playlists_are_read_only_folders_and_attribute_filtering(self):
+        try:
+            from pyrekordbox import Rekordbox6Database
+            from pyrekordbox.db6 import tables
+            from pyrekordbox.db6.database import get_rekordbox_pid
+        except ImportError:
+            self.skipTest("pyrekordbox not available under this interpreter")
+        import hashlib
+        import os
+        db_path = Path(os.environ["APPDATA"]) / "Pioneer" / "rekordbox" / "master.db"
+        if not db_path.is_file() or get_rekordbox_pid():
+            self.skipTest("master.db not available or Rekordbox is open")
+        sha = lambda: hashlib.sha256(db_path.read_bytes()).hexdigest()
+        before = sha()
+        db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
+        try:
+            db.session.autoflush = False
+            groups = pl.read_rekordbox_playlists(db.session, tables)
+        finally:
+            db.session.close()
+            db.engine.dispose()
+        self.assertEqual(before, sha())  # never modified by a read
+        self.assertTrue(all(g["content_ids"] for g in groups))  # only playlists that actually have tracks
+        self.assertTrue(all(isinstance(g["path"], str) and g["path"] for g in groups))
+
+
+if __name__ == "__main__":
+    unittest.main()

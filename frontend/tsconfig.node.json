@@ -14,6 +14,18 @@
     "src/discover/relevanceEngine.ts",
     "src/discover/bandcampDiscoveryProvider.ts",
     "src/discover/discoveryProvider.ts",
-    "src/discover/styleSearch.ts"
+    "src/discover/styleSearch.ts",
+    "src/prepare/reviewLogic.ts",
+    "src/prepare/reviewWaveformAdapter.ts",
+    "src/prepare/vocalLogic.ts",
+    "src/prepare/playlistLogic.ts",
+    "src/prepare/audioPlayerLogic.ts",
+    "src/dj-ui/waveformSource.ts",
+    "src/data/realWaveformData.ts",
+    "src/mix-trainer/shared/colorSystem.ts",
+    "src/mix-trainer/shared/timerPreference.ts",
+    "src/mix-trainer/shared/livesPreference.ts",
+    "src/mix-trainer/games/game5/colorMeaningEngine.ts",
+    "src/mix-trainer/games/game6/colorCompatibilityEngine.ts"
   ]
 }

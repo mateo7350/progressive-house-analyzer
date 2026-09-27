@@ -1,0 +1,104 @@
+/* Motion/interaction layer for the NEW app shell (app.html -> AppShell.tsx + library/
+   discover/prepare/settings), which is styled almost entirely with inline CSSProperties
+   objects from theme.ts. Inline styles can't express pseudo-classes or @keyframes, so
+   this file exists ONLY for the handful of things that genuinely require real CSS - a
+   deliberate, minimal exception to the inline-style convention, not a parallel styling
+   system. Mirrors the motion patterns already proven in src/styles.css (the older
+   single-track analyzer view), scoped to the new shell instead. Imported once from
+   app-main.tsx, same as that view imports styles.css. */
+
+/* Nearly every interactive element in the new shell (buttons, Pipeline/Review rows,
+   tabs) is a real <button>, most with the actual `disabled` attribute set alongside a
+   "disabled-looking" style - so this single global rule gives hover/press feedback to
+   the whole app without touching each component. */
+button {
+  transition: filter 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+button:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+button:not(:disabled):active {
+  filter: brightness(0.92);
+  transform: scale(0.98);
+}
+
+/* Library's table rows are <tr>, not buttons. */
+tbody tr {
+  transition: background 150ms ease;
+}
+tbody tr:hover {
+  background: oklch(0.19 0.013 250);
+}
+
+/* No keyboard focus ring existed anywhere in the new shell before this. */
+:focus-visible {
+  outline: 2px solid oklch(0.60 0.135 280);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Content-enter fade, used when a section/tab swaps its content (AppShell's <main>,
+   Prepare's Finder/Review/Pipeline tabs, Review's cues/vocals sub-tab, Discover's
+   Recommended/Search toggle) - paired with a `key` on the swapped element so React
+   remounts it and the animation replays on every switch. */
+@keyframes pha-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.pha-enter {
+  animation: pha-enter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Loading skeleton shimmer (LoadingSkeleton.tsx), replacing plain "Cargando..." text -
+   same shimmer-bar idea as styles.css's .loading-line/@keyframes loading. */
+@keyframes pha-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+.pha-skeleton {
+  background: linear-gradient(90deg, oklch(0.19 0.013 250) 25%, oklch(0.23 0.014 250) 50%, oklch(0.19 0.013 250) 75%);
+  background-size: 200% 100%;
+  animation: pha-shimmer 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+/* Status dot pulse (AnalysisRunsBar.tsx) - a plain opacity pulse, not the gradient shimmer above (which needs a
+   linear-gradient background to actually move against). */
+@keyframes pha-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.pha-pulse {
+  animation: pha-pulse 1.2s ease-in-out infinite;
+}
+
+/* Spinner icon (e.g. lucide's LoaderCircle) for an explicit "processing your
+   click" action - Vocales' "Guardar respuesta" and similar. */
+@keyframes pha-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.pha-spin {
+  animation: pha-spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

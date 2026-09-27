@@ -20,46 +20,16 @@
 // completes name-your-price/email/claim entirely by hand.
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Square, ExternalLink, Download, RefreshCw, Check, Upload, Search as SearchIcon } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
+import { colors, inputStyle, buttonPrimary, buttonSecondary, buttonDisabled, pageContentStyle, segmentedTrack, segmentedItem, pillStyle, tagStyle, FONT_MONO } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import { BandcampDiscoveryProvider } from './bandcampDiscoveryProvider'
 import { BandcampSubsonicCollectionProvider, type CollectionStatus, type OwnedMatch } from './bandcampCollectionProvider'
-import type { DiscoveryResult, InspectError, PricingStatus, SearchDiagnostics } from './discoveryProvider'
+import type { DiscoveryResult, InspectError, ReleaseError, PricingStatus, SearchDiagnostics } from './discoveryProvider'
 import type { RekordboxColor } from '../app/types/track'
 import { paginate, PAGE_SIZE } from './pagination'
 import InlineAudioPlayer from './InlineAudioPlayer'
-
-// Discover Recommendation Memory V1 (docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md)
-// - the shape /api/discover/recommendations returns. Deliberately thinner
-// than DiscoveryResult: no relevanceStatus/relevanceReasons/score are ever
-// sent by the server for this route (sanitized at the source, same
-// discipline as the research eval tool's blind mode) - ranking math never
-// reaches the browser, so it can't leak into the UI even by accident.
-interface RecommendationApiResult {
-  id: string
-  title: string
-  artist: string
-  sourceUrl: string
-  tags: string[]
-  pricing: DiscoveryResult['pricing']
-  discoveredBy: string[]
-  streamPath?: string
-}
-function toDiscoveryResult(r: RecommendationApiResult): DiscoveryResult {
-  return {
-    id: r.id,
-    title: r.title,
-    artist: r.artist,
-    source: 'bandcamp',
-    sourceUrl: r.sourceUrl,
-    tags: r.tags,
-    pricing: r.pricing,
-    discoveredBy: r.discoveredBy,
-    streamPath: r.streamPath,
-    relevanceStatus: 'MATCH', // already passed relevanceEngine server-side; badge is not shown in normal UI
-    relevanceReasons: [],
-  }
-}
+import { getCachedRecommendations, loadRecommendations as loadRecommendationsCache } from './recommendationsCache'
+import { SkeletonCards } from '../app/LoadingSkeleton'
 
 const provider = new BandcampDiscoveryProvider()
 const collectionProvider = new BandcampSubsonicCollectionProvider()
@@ -127,11 +97,24 @@ const PRICING_COLOR: Record<PricingStatus, string> = {
   UNKNOWN: colors.textFaint,
 }
 
+const PRICING_WASH: Record<PricingStatus, string> = {
+  FREE_NYP: colors.goodWash,
+  MINIMUM_PRICE: colors.warnWash,
+  FIXED_PRICE: colors.neutralWash,
+  UNKNOWN: colors.neutralWash,
+}
+
 const INSPECT_ERROR_MESSAGE: Record<InspectError, string> = {
   invalid_url: 'Not a valid Bandcamp track/album URL (expected something like https://artist.bandcamp.com/track/... or /album/...).',
   rate_limited: 'BANDCAMP RATE LIMITED THIS REQUEST. Try again in a moment.',
   network_error: 'Network error reaching Bandcamp for this URL. Try again.',
   schema_error: 'Unexpected response from Bandcamp for this URL (schema changed or malformed).',
+}
+
+const RELEASE_ERROR_MESSAGE: Record<ReleaseError, string> = {
+  ...INSPECT_ERROR_MESSAGE,
+  invalid_url: 'Not a Bandcamp album, EP or track link (expected something like https://artist.bandcamp.com/album/...).',
+  not_a_release: "That page has no track list - paste an album, EP or track link (not an artist or label page).",
 }
 
 function formatPrice(r: DiscoveryResult): string | null {
@@ -169,8 +152,16 @@ export default function DiscoverView() {
   // (docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md); 'search' replaces it only
   // when the user explicitly searches. The user never has to understand
   // this distinction technically - it's one Discover surface either way.
-  const [resultMode, setResultMode] = useState<'search' | 'recommended'>('recommended')
+  const [resultMode, setResultMode] = useState<'search' | 'recommended' | 'release'>('recommended')
+  // "Load from link": an album/EP page shown track by track. One request.
+  const [releaseUrlInput, setReleaseUrlInput] = useState('')
+  const [releaseLoading, setReleaseLoading] = useState(false)
+  const [releaseError, setReleaseError] = useState<string | null>(null)
+  const [releaseInfo, setReleaseInfo] = useState<{ title: string; artist: string } | null>(null)
   const [recommendationsLoading, setRecommendationsLoading] = useState(false)
+  // Design: Recommended / Search segmented control. Pure view state - it only
+  // decides which controls are visible; the data flow is unchanged.
+  const [showSearch, setShowSearch] = useState(false)
   const [recommendationsPartial, setRecommendationsPartial] = useState(false)
 
   // Classification lives here, outside of `results` - it survives a new
@@ -223,6 +214,7 @@ export default function DiscoverView() {
     setError(null)
     setDiagnostics(null)
     setResultMode('search')
+    setShowSearch(true)
     setPage(1) // any new search resets to page 1
     try {
       const { results: r, diagnostics: d } = await provider.search(query, { tag: genre, includeReview: false })
@@ -237,21 +229,21 @@ export default function DiscoverView() {
   }
 
   // Recommended for you (docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md §12) -
-  // loads automatically on mount, and can be explicitly refreshed. Never
-  // re-fetched on every render - only on mount and on explicit refresh,
-  // per that doc's "do not crawl on every React render" rule.
-  async function loadRecommendations() {
+  // loads automatically on mount, and can be explicitly refreshed. The actual fetch/cache lives in
+  // recommendationsCache.ts (module-level, outside this component) so AppShell.tsx can prefetch it the moment the
+  // app opens, before the user ever visits Discover - by the time this component mounts, the batch is usually
+  // already cached (or in flight, and this just joins that same promise instead of starting a second request).
+  async function loadRecommendations(force = false) {
     setRecommendationsLoading(true)
     setError(null)
     setDiagnostics(null)
     setResultMode('recommended')
+    setShowSearch(false)
     setPage(1)
     try {
-      const res = await fetch('/api/discover/recommendations')
-      const body = await res.json()
-      if (!res.ok) throw new Error(body.error || `recommendations failed (${res.status})`)
-      setAllResults((body.recommendations as RecommendationApiResult[]).map(toDiscoveryResult))
-      setRecommendationsPartial((body.diagnostics?.upstreamFailures ?? 0) > 0)
+      const { results, partial } = await loadRecommendationsCache(force)
+      setAllResults(results)
+      setRecommendationsPartial(partial)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       setAllResults([])
@@ -260,8 +252,54 @@ export default function DiscoverView() {
     }
   }
 
+  // Loads every track of a pasted Bandcamp album / EP / single link and shows
+  // them as the current list (replacing whatever was shown). A failed load
+  // keeps the current list and only reports the error.
+  async function loadRelease() {
+    const url = releaseUrlInput.trim()
+    if (!url || releaseLoading) return
+    setReleaseLoading(true)
+    setReleaseError(null)
+    try {
+      const outcome = await provider.inspectRelease(url)
+      if (!outcome.ok) {
+        setReleaseError(RELEASE_ERROR_MESSAGE[outcome.error])
+        return
+      }
+      setResultMode('release')
+      setShowSearch(false)
+      setPage(1)
+      setError(null)
+      setDiagnostics(null)
+      setRecommendationsPartial(false)
+      setReleaseInfo({ title: outcome.release.title, artist: outcome.release.artist })
+      setAllResults(outcome.tracks)
+    } catch (err) {
+      setReleaseError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setReleaseLoading(false)
+    }
+  }
+
+  // Shows the batch already cached (no new request - possibly prefetched by AppShell.tsx before this component
+  // even mounted), or awaits whatever fetch is already in flight, or starts the first one.
+  function showRecommendations() {
+    const cached = getCachedRecommendations()
+    if (!cached) {
+      loadRecommendations()
+      return
+    }
+    setResultMode('recommended')
+    setShowSearch(false)
+    setPage(1)
+    setError(null)
+    setDiagnostics(null)
+    setAllResults(cached.results)
+    setRecommendationsPartial(cached.partial)
+  }
+
   useEffect(() => {
-    loadRecommendations()
+    showRecommendations()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -402,7 +440,7 @@ export default function DiscoverView() {
     const isPlaying = playingId === r.id
     const priceLabel = formatPrice(r)
     return (
-      <div key={r.id} style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 6, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div key={r.id} style={{ background: colors.card, border: `1px solid ${streamPlayingId === r.id ? colors.accent : colors.cardBorder}`, borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {isPlaying && r.previewEmbedUrl ? (
           <iframe title={`preview-${r.id}`} style={{ border: 0, width: '100%', height: 120, borderRadius: 4 }} src={r.previewEmbedUrl} seamless />
         ) : (
@@ -414,7 +452,7 @@ export default function DiscoverView() {
               style={{
                 width: 64,
                 height: 64,
-                borderRadius: 4,
+                borderRadius: 6,
                 background: colors.inputBg,
                 border: `1px solid ${colors.inputBorder}`,
                 flex: 'none',
@@ -464,14 +502,18 @@ export default function DiscoverView() {
         )}
 
         {r.tags.length > 0 && (
-          <div style={{ fontSize: 10.5, color: colors.textDim }}>tags: {r.tags.join(', ')}</div>
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+            {r.tags.map((tag) => (
+              <span key={tag} style={tagStyle}>
+                {tag}
+              </span>
+            ))}
+          </div>
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 10.5, fontWeight: 700, color: PRICING_COLOR[r.pricing.status], border: `1px solid ${PRICING_COLOR[r.pricing.status]}`, borderRadius: 3, padding: '2px 6px' }}>
-            {PRICING_LABEL[r.pricing.status]}
-          </span>
-          {priceLabel && <span style={{ fontSize: 11, color: colors.textFaint }}>{priceLabel}</span>}
+          <span style={pillStyle(PRICING_WASH[r.pricing.status], PRICING_COLOR[r.pricing.status])}>{PRICING_LABEL[r.pricing.status]}</span>
+          {priceLabel && <span style={{ fontSize: 11, color: colors.textFaint, fontFamily: FONT_MONO }}>{priceLabel}</span>}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: `1px solid ${colors.cardBorder}`, paddingTop: 10 }}>
@@ -480,7 +522,7 @@ export default function DiscoverView() {
               <button
                 key={n}
                 onClick={() => setClassifyField(r.id, { rating: n })}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontSize: 13, color: (c.rating ?? 0) >= n ? '#ff8c1a' : colors.inputBorder }}
+                style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontSize: 13, color: (c.rating ?? 0) >= n ? colors.warn : colors.inputBorder }}
               >
                 ★
               </button>
@@ -511,7 +553,7 @@ export default function DiscoverView() {
           placeholder="Comment (optional)"
           value={c.comment}
           onChange={(e) => setClassifyField(r.id, { comment: e.target.value })}
-          style={{ ...inputStyle, fontSize: 11.5, padding: '6px 9px' }}
+          style={{ ...inputStyle, fontSize: 12, height: 32 }}
         />
 
         {ownedInfo[r.id] && (
@@ -529,7 +571,7 @@ export default function DiscoverView() {
             if (dlState === 'done') {
               return (
                 <div>
-                  <div style={{ ...buttonPrimary, background: colors.good, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
+                  <div style={{ ...buttonPrimary, background: colors.goodSolid, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
                     <Check size={13} /> Downloaded ({downloadedPaths[r.id]?.length ?? 0} file{(downloadedPaths[r.id]?.length ?? 0) === 1 ? '' : 's'})
                   </div>
                   <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>workflowStatus: ready_for_prepare</div>
@@ -561,7 +603,7 @@ export default function DiscoverView() {
             if (impState === 'done') {
               return (
                 <div>
-                  <div style={{ ...buttonPrimary, background: colors.good, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
+                  <div style={{ ...buttonPrimary, background: colors.goodSolid, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
                     <Check size={13} /> Imported ({importedPaths[r.id]?.length ?? 0} file{(importedPaths[r.id]?.length ?? 0) === 1 ? '' : 's'})
                   </div>
                   <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>acquisition: MANUAL_BANDCAMP_DOWNLOAD · workflowStatus: READY_FOR_PREPARE</div>
@@ -627,21 +669,54 @@ export default function DiscoverView() {
         subtitle="Bandcamp discovery → prelisten → classify → open in Bandcamp to acquire manually · nothing is checked out or downloaded automatically"
       />
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <select value={genre} onChange={(e) => setGenre(e.target.value)} style={{ ...inputStyle, maxWidth: 260, width: 'auto' }}>
-          {GENRE_OPTIONS.map((g) => (
-            <option key={g.value} value={g.value}>
-              {g.label}
-            </option>
-          ))}
-        </select>
+      <div style={{ ...segmentedTrack, marginBottom: 16 }}>
+        <button
+          onClick={() => {
+            if (resultMode !== 'recommended') showRecommendations()
+            else setShowSearch(false)
+          }}
+          style={segmentedItem(!showSearch && resultMode !== 'release')}
+        >
+          Recommended for you
+        </button>
+        <button onClick={() => setShowSearch(true)} style={segmentedItem(showSearch)}>
+          Search
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', gap: 10, marginBottom: releaseError ? 6 : 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <input
-          placeholder="Keyword filter (e.g. progressive, deep, organic)"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && runSearch()}
-          style={{ ...inputStyle, maxWidth: 280 }}
+          placeholder="Paste a Bandcamp album / EP link to load all its tracks"
+          value={releaseUrlInput}
+          onChange={(e) => setReleaseUrlInput(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && loadRelease()}
+          style={{ ...inputStyle, maxWidth: 460 }}
         />
+        <button onClick={loadRelease} disabled={releaseLoading || !releaseUrlInput.trim()} style={releaseLoading || !releaseUrlInput.trim() ? buttonDisabled : buttonSecondary}>
+          {releaseLoading ? 'Loading…' : 'Load tracks'}
+        </button>
+      </div>
+      {releaseError && <div style={{ fontSize: 12, color: colors.danger, marginBottom: 10 }}>{releaseError}</div>}
+
+      <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        {showSearch && (
+          <>
+            <select value={genre} onChange={(e) => setGenre(e.target.value)} style={{ ...inputStyle, maxWidth: 200, width: 'auto' }}>
+              {GENRE_OPTIONS.map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label}
+                </option>
+              ))}
+            </select>
+            <input
+              placeholder="Keyword filter (e.g. progressive, deep, organic)"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && runSearch()}
+              style={{ ...inputStyle, maxWidth: 340 }}
+            />
+          </>
+        )}
         <button
           onClick={() => {
             setNameYourPriceOnly((v) => !v)
@@ -649,35 +724,38 @@ export default function DiscoverView() {
           }}
           title="Instant filter on the results already shown below - does not re-search Bandcamp."
           style={{
-            background: nameYourPriceOnly ? 'rgba(59,127,217,0.14)' : 'transparent',
-            border: `1px solid ${nameYourPriceOnly ? colors.accent : colors.inputBorder}`,
+            ...buttonSecondary,
+            height: 36,
+            background: nameYourPriceOnly ? colors.accentWash : colors.card,
+            border: `1px solid ${nameYourPriceOnly ? colors.accent : colors.cardBorder}`,
             color: nameYourPriceOnly ? colors.text : colors.textDim,
-            fontSize: 11.5,
-            fontWeight: 600,
-            padding: '9px 13px',
-            borderRadius: 4,
-            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 700,
           }}
         >
           Only free / NYP $0
         </button>
-        <button onClick={runSearch} disabled={loading} style={loading ? buttonDisabled : buttonPrimary}>
-          Search
-        </button>
-        <button
-          onClick={loadRecommendations}
-          disabled={recommendationsLoading}
-          title="Rebuilds your Recommended-for-you feed from your downloaded tracks (and a small starter profile while you have few)."
-          style={{ ...(recommendationsLoading ? buttonDisabled : buttonPrimary), background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim }}
-        >
-          {resultMode === 'recommended' ? 'Refresh recommendations' : 'Recommended for you'}
-        </button>
+        {showSearch && (
+          <button onClick={runSearch} disabled={loading} style={loading ? buttonDisabled : buttonPrimary}>
+            Search
+          </button>
+        )}
+        {!showSearch && (
+          <button
+            onClick={() => void loadRecommendations(true)}
+            disabled={recommendationsLoading}
+            title="Rebuilds your Recommended-for-you feed from your downloaded tracks (and a small starter profile while you have few)."
+            style={recommendationsLoading ? buttonDisabled : buttonSecondary}
+          >
+            Refresh recommendations
+          </button>
+        )}
         {allResults && (
           <button
             onClick={refreshCollection}
             disabled={refreshingCollection}
             title="Checks which of the results currently shown below you already own in your Bandcamp collection (via Subsonic) - does not discover anything new."
-            style={{ ...(refreshingCollection ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', gap: 6, background: refreshingCollection ? undefined : colors.good }}
+            style={{ ...(refreshingCollection ? buttonDisabled : buttonSecondary), display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <RefreshCw size={13} />
             {refreshingCollection ? 'Refreshing…' : 'Refresh Collection (what do I already own?)'}
@@ -720,34 +798,34 @@ export default function DiscoverView() {
         </div>
       )}
 
-      {loading && <div style={{ color: colors.textDim, fontSize: 13 }}>Searching Bandcamp...</div>}
+      {loading && <SkeletonCards count={6} />}
       {recommendationsPartial && resultMode === 'recommended' && !recommendationsLoading && (
-        <div style={{ fontSize: 11.5, color: colors.warn, marginBottom: 8 }}>
+        <div style={{ fontSize: 12, color: colors.warn, background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8, padding: '10px 14px', marginBottom: 12 }}>
           Bandcamp did not answer some requests (likely rate limiting), so this list may be partial - try Refresh recommendations in a minute.
         </div>
       )}
-      {recommendationsLoading && <div style={{ color: colors.textDim, fontSize: 13 }}>Finding recommendations from your taste...</div>}
+      {recommendationsLoading && <SkeletonCards count={6} />}
       {error && <div style={{ color: colors.danger, fontSize: 13 }}>{error}</div>}
 
       {diagnostics && !loading && !recommendationsLoading && (
         <div style={{ marginBottom: 16 }}>
           {diagnostics.rateLimited && (
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.warn, border: `1px solid ${colors.warn}`, borderRadius: 4, padding: '8px 12px', marginBottom: 6 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.warn, background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
               BANDCAMP RATE LIMITED THIS REQUEST. Try again in a moment.
             </div>
           )}
           {!diagnostics.rateLimited && diagnostics.networkError && (
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.danger, border: `1px solid ${colors.danger}`, borderRadius: 4, padding: '8px 12px', marginBottom: 6 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.danger, background: colors.dangerWash, border: `1px solid ${colors.danger}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
               NETWORK ERROR reaching Bandcamp for some candidates. Results below may be incomplete - try again.
             </div>
           )}
           {!diagnostics.rateLimited && !diagnostics.networkError && diagnostics.schemaError && (
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.danger, border: `1px solid ${colors.danger}`, borderRadius: 4, padding: '8px 12px', marginBottom: 6 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.danger, background: colors.dangerWash, border: `1px solid ${colors.danger}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
               UNEXPECTED RESPONSE from Bandcamp for some candidates (schema changed or malformed). Results below may be incomplete.
             </div>
           )}
           {!diagnostics.rateLimited && !diagnostics.networkError && !diagnostics.schemaError && allResults?.length === 0 && (
-            <div style={{ fontSize: 12.5, color: colors.textFaint, border: `1px solid ${colors.cardBorder}`, borderRadius: 4, padding: '8px 12px', marginBottom: 6 }}>
+            <div style={{ fontSize: 12.5, color: colors.textDim, background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
               No matching results this search - not an error, just nothing relevant (and priced as requested) right now.
             </div>
           )}
@@ -759,15 +837,15 @@ export default function DiscoverView() {
       )}
 
       {visibleResults && !loading && !recommendationsLoading && (
-        <div>
+        <div key={resultMode} className="pha-enter">
           <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
-            {resultMode === 'recommended' ? 'Recommended for you' : 'Search results'}
+            {resultMode === 'recommended' ? 'Recommended for you' : resultMode === 'release' ? `${releaseInfo?.title ?? 'Release'} · ${releaseInfo?.artist ?? ''} — ${allResults?.length ?? 0} tracks` : 'Search results'}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
             {visibleResults.map(renderCard)}
             {visibleResults.length === 0 && <div style={{ color: colors.textFaint, fontSize: 13 }}>No results.</div>}
           </div>
-          {priceFiltered && priceFiltered.length > 0 && (
+          {priceFiltered && priceFiltered.length > 0 && (resultMode === 'search' || totalPages > 1) && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, justifyContent: 'center' }}>
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}

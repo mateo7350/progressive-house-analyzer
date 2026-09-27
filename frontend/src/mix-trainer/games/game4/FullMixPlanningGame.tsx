@@ -21,6 +21,7 @@ import CDJScreen from '../../../dj-ui/CDJScreen'
 import type { DeckState } from '../../../dj-ui/mockData'
 import type { Marker } from '../../../dj-ui/markers'
 import { loadEligibleTracks, loadFullMixTrackData, type FullMixTrackData, type FullMixTrackDef } from './fullMixPlanningData'
+import { pickTwoDistinct } from '../../shared/gameData'
 import {
   snapPivot,
   snapClose,
@@ -31,10 +32,10 @@ import {
   snapToNearestBeat,
   checkStatedQuadratures,
   validateSectionQuadratureInput,
-  validateLoopsInput,
   validateLoopLengthInput,
   effectiveQuadratures,
   checkSectionSum,
+  isMainLoopViolation,
   checkStructuralConsistency,
   windowGroundTruth,
   compareSections,
@@ -58,6 +59,8 @@ import type { HalfQuadraturePosition } from '../../../data/halfQuadratureGridDat
 import type { Section, MatchLink, Phase, TrackSide, FullMixPlan } from './fullMixPlanningTypes'
 import { emptyMixPlan } from './fullMixPlanningTypes'
 import { MEMORY_CUE_COLOR_HEX } from './memoryCueColors'
+import BoothMixer, { type BoothSection, type BoothConnection } from './BoothMixer'
+import { colors, FONT_UI, FONT_MONO } from '../../../app/theme'
 
 // 'matching' is no longer a separate screen - it is merged into 'sections'
 // (per this turn's request: matching controls live inline, without leaving
@@ -90,21 +93,36 @@ interface Game4GuidanceSettings {
   showQuadratureGuides: boolean
 }
 
-// Defaults chosen to match this file's PRE-this-revision behavior as
-// closely as possible, per the explicit instruction to keep current
-// behavior where possible but make it explicit: Pivot/Close markers and
-// Memory Cues were already always shown post-confirmation (while not
-// reconstructing) - so those default true. Quadrature target/window text
-// was already always shown - default true. The Play marker never
-// persisted past its own screen before this revision at all (no such
-// capability existed) - so its default is false, the literal "no change"
-// mapping for a capability that is new this turn.
+// All default to true (explicit instruction: every guidance toggle should
+// start checked) - overridden below by whatever the user last actually set,
+// persisted in localStorage.
 const DEFAULT_GUIDANCE: Game4GuidanceSettings = {
   showPivotMarkers: true,
-  showPlayMarker: false,
+  showPlayMarker: true,
   showCloseMarker: true,
   showMemoryCues: true,
   showQuadratureGuides: true,
+}
+
+const GUIDANCE_STORAGE_KEY = 'mixtrainer.fullMixPlanning.guidance'
+
+function loadGuidance(): Game4GuidanceSettings {
+  try {
+    const raw = localStorage.getItem(GUIDANCE_STORAGE_KEY)
+    if (!raw) return DEFAULT_GUIDANCE
+    const parsed = JSON.parse(raw)
+    return { ...DEFAULT_GUIDANCE, ...parsed }
+  } catch {
+    return DEFAULT_GUIDANCE
+  }
+}
+
+function saveGuidance(guidance: Game4GuidanceSettings): void {
+  try {
+    localStorage.setItem(GUIDANCE_STORAGE_KEY, JSON.stringify(guidance))
+  } catch {
+    // ignore - best effort only
+  }
 }
 
 /** One free-text section reference inside a Mix Step's Track A/B side -
@@ -221,14 +239,26 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   const [menuError, setMenuError] = useState<string | null>(null)
   // Guidance/visual-aids setup (this revision) - chosen once, between track
   // selection and the exercise itself. Visibility-only (see
-  // Game4GuidanceSettings above) - never touched by Memory Test.
-  const [guidance, setGuidance] = useState<Game4GuidanceSettings>(DEFAULT_GUIDANCE)
+  // Game4GuidanceSettings above) - never touched by Memory Test. Persisted
+  // to localStorage so the last configuration used is what shows up next
+  // time, rather than resetting to the defaults every session.
+  const [guidance, setGuidance] = useState<Game4GuidanceSettings>(loadGuidance)
+
+  useEffect(() => {
+    saveGuidance(guidance)
+  }, [guidance])
 
   useEffect(() => {
     loadEligibleTracks().then((tracks) => {
       setEligibleTracks(tracks)
-      if (tracks.length > 0) setTrackAId(tracks[0].id)
-      if (tracks.length > 1) setTrackBId(tracks[1].id)
+      // Randomized so A/B don't always land on the same two tracks in the
+      // same order by default - players can still change either via its
+      // dropdown below.
+      if (tracks.length > 0) {
+        const [defaultA, defaultB] = pickTwoDistinct(tracks)
+        setTrackAId(defaultA.id)
+        if (tracks.length > 1) setTrackBId(defaultB.id)
+      }
     })
   }, [])
 
@@ -260,24 +290,23 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   const [playResult, setPlayResult] = useState<PivotMatchResult | null>(null)
   const [statedQ, setStatedQ] = useState('')
   const [statedResult, setStatedResult] = useState<{ correct: boolean; deltaQuadratures: number } | null>(null)
+  // Where "Continue"/submitting on the Play screen goes back to - 'close'
+  // on the normal forward pass (pivot→play→close), 'sections' when the
+  // Play marker is being re-edited from the Sections screen (since looping
+  // Track A's Main section during Pre-Pivot is flagged invalid, the user
+  // may need to move Play instead - see the "Edit Play marker" button).
+  const [playReturnScreen, setPlayReturnScreen] = useState<'close' | 'sections'>('close')
 
   const [sectionsPhase, setSectionsPhase] = useState<Phase>('pre-pivot')
-  // Free-text quadratures input per section, keyed by Section.id - kept
-  // separate from plan.sections[].quadratures (which only ever holds a
-  // last-known-VALID number) so an in-progress invalid keystroke (e.g.
-  // "1.5") never pollutes the sum/scoring, while still being shown back to
-  // the user with its own inline error - same "don't coerce, track text
-  // separately" discipline as the PLAY -> PIVOT input's own fix.
-  const [sectionInputText, setSectionInputText] = useState<Record<string, string>>({})
-  // Same free-text-with-its-own-validation pattern as sectionInputText,
-  // for the Loops and Loop Length fields.
-  const [loopsInputText, setLoopsInputText] = useState<Record<string, string>>({})
-  const [loopLengthInputText, setLoopLengthInputText] = useState<Record<string, string>>({})
-  // Matching no longer has its own screen/phase toggle - it shares
-  // `sectionsPhase` (below), since sections and matching are now the same
-  // screen and always show the same phase's data together.
-  const [selectedA, setSelectedA] = useState<Set<string>>(new Set())
-  const [selectedB, setSelectedB] = useState<Set<string>>(new Set())
+  // Booth mixer (design-export-v1 "Game 4 CDJ Booth"): section durations
+  // and loops are stepper/knob driven, so they are valid by construction and
+  // there is no free-text state to validate. `loopSeeds` is UI-only (which
+  // loop knob started a section's current loop - drives the knob glow).
+  // `selA`/`selB` are the two-tap match selection: tap a Track A section,
+  // then a Track B section, to link them.
+  const [loopSeeds, setLoopSeeds] = useState<Record<string, 4 | 8>>({})
+  const [selA, setSelA] = useState<string | null>(null)
+  const [selB, setSelB] = useState<string | null>(null)
 
   // Memory Test's own Mix Map authoring state (§20, this revision) - a
   // plain ordered list of MixStepDraft, independent of `plan`/
@@ -437,6 +466,21 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
     setScreen('sections')
   }
 
+  // Matches made in the booth always link WHOLE sections (every occurrence:
+  // the original play-through plus each loop repeat). When a section's
+  // duration/loop changes, its occurrences change too, so every match that
+  // references it is rebuilt from the updated sections.
+  function rebuildMatches(p: FullMixPlan): FullMixPlan {
+    const keysFor = (keys: string[]) => {
+      const ids = [...new Set(keys.map((k) => parseOccurrenceKey(k).sectionId))]
+      return ids.flatMap((id) => {
+        const sec = p.sections.find((x) => x.id === id)
+        return sec ? deriveSectionOccurrences(sec).map(occurrenceKey) : []
+      })
+    }
+    return { ...p, matches: p.matches.map((m) => ({ ...m, aOccurrenceKeys: keysFor(m.aOccurrenceKeys), bOccurrenceKeys: keysFor(m.bOccurrenceKeys) })) }
+  }
+
   function addSection(track: TrackSide, phase: Phase) {
     const id = newId()
     updatePlan((p) => {
@@ -444,89 +488,102 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
       const section: Section = { id, track, phase, order, quadratures: 1, loops: 0, loopLengthQuadratures: 0 }
       return { ...p, sections: [...p.sections, section] }
     })
-    setSectionInputText((prev) => ({ ...prev, [id]: '1' }))
-    setLoopsInputText((prev) => ({ ...prev, [id]: '0' }))
-    // Loop Length starts empty, not '0' - it isn't a valid duration on its
-    // own (min is 0.5) and is optional/ignored while loops === 0 anyway.
-    setLoopLengthInputText((prev) => ({ ...prev, [id]: '' }))
   }
   function removeSection(id: string) {
-    updatePlan((p) => ({
-      ...p,
-      sections: p.sections.filter((s) => s.id !== id),
-      matches: p.matches.filter((m) => !m.aOccurrenceKeys.some((k) => parseOccurrenceKey(k).sectionId === id) && !m.bOccurrenceKeys.some((k) => parseOccurrenceKey(k).sectionId === id)),
-    }))
-    setSectionInputText((prev) => {
+    updatePlan((p) => {
+      const gone = p.sections.find((s) => s.id === id)
+      const kept = p.sections.filter((s) => s.id !== id)
+      // Renumber the remaining sections of that column so tags stay S1, S2...
+      let n = 0
+      const sections = kept
+        .slice()
+        .sort((a, b) => a.order - b.order)
+        .map((s) => (gone && s.track === gone.track && s.phase === gone.phase ? { ...s, order: ++n } : s))
+      return {
+        ...p,
+        sections,
+        matches: p.matches.filter((m) => !m.aOccurrenceKeys.some((k) => parseOccurrenceKey(k).sectionId === id) && !m.bOccurrenceKeys.some((k) => parseOccurrenceKey(k).sectionId === id)),
+      }
+    })
+    setLoopSeeds((prev) => {
       const next = { ...prev }
       delete next[id]
       return next
     })
-    setLoopsInputText((prev) => {
+    setSelA((v) => (v === id ? null : v))
+    setSelB((v) => (v === id ? null : v))
+  }
+  // Booth Q stepper: whole quadratures, with 0.5 as the one fractional step
+  // below 1 (the engine's own valid-duration rule, isValidSectionDuration).
+  // A loop can never be longer than its own section, so shrinking a section
+  // below its loop clears that loop.
+  function stepQuadratures(id: string, dir: 1 | -1) {
+    const sec = activePlan.sections.find((s) => s.id === id)
+    if (!sec) return
+    const q = dir > 0 ? (sec.quadratures < 1 ? 1 : sec.quadratures + 1) : sec.quadratures <= 1 ? 0.5 : sec.quadratures - 1
+    const clearsLoop = sec.loops > 0 && sec.loopLengthQuadratures > q
+    updatePlan((p) =>
+      rebuildMatches({
+        ...p,
+        sections: p.sections.map((s) => (s.id !== id ? s : clearsLoop ? { ...s, quadratures: q, loops: 0, loopLengthQuadratures: 0 } : { ...s, quadratures: q })),
+      }),
+    )
+    if (clearsLoop) {
+      setLoopSeeds((prev) => {
+        const next = { ...prev }
+        delete next[id]
+        return next
+      })
+    }
+  }
+  // Booth loop knobs (beat loop, like the CDJ): tap 4 (1/2X) or 8 (2X) to
+  // start a loop of that many beats; tap the same knob again to double it
+  // (4, 8, 16, 32, 64 beats - 32 beats = 1Q); once it would outgrow the
+  // section (or 64 beats) the next tap clears the loop. Stored as
+  // loops = 1 and loopLengthQuadratures = beats / 32.
+  function tapLoop(id: string, seed: 4 | 8) {
+    const sec = activePlan.sections.find((s) => s.id === id)
+    if (!sec) return
+    const maxBeats = Math.min(64, sec.quadratures * 32)
+    const currentBeats = sec.loops > 0 ? Math.round(sec.loopLengthQuadratures * 32) : null
+    let nextBeats: number | null
+    if (currentBeats == null || loopSeeds[id] !== seed) nextBeats = seed
+    else nextBeats = currentBeats * 2 > maxBeats ? null : currentBeats * 2
+    updatePlan((p) =>
+      rebuildMatches({
+        ...p,
+        sections: p.sections.map((s) => (s.id !== id ? s : nextBeats == null ? { ...s, loops: 0, loopLengthQuadratures: 0 } : { ...s, loops: 1, loopLengthQuadratures: nextBeats / 32 })),
+      }),
+    )
+    setLoopSeeds((prev) => {
       const next = { ...prev }
-      delete next[id]
-      return next
-    })
-    setLoopLengthInputText((prev) => {
-      const next = { ...prev }
-      delete next[id]
+      if (nextBeats == null) delete next[id]
+      else next[id] = seed
       return next
     })
   }
-  // Only commits a new quadratures value to plan.sections (the number
-  // actually used for sums/scoring) when the typed text validates -
-  // otherwise plan.sections keeps its last-known-valid value while the
-  // raw (invalid) text still shows back to the user with its own error,
-  // per "no considerar ese valor en la suma válida."
-  function handleSectionInputChange(id: string, text: string) {
-    setSectionInputText((prev) => ({ ...prev, [id]: text }))
-    const result = validateSectionQuadratureInput(text)
-    if (result.valid && result.parsed != null) {
-      updatePlan((p) => ({ ...p, sections: p.sections.map((s) => (s.id === id ? { ...s, quadratures: result.parsed! } : s)) }))
-    }
-  }
-  function handleLoopsInputChange(id: string, text: string) {
-    setLoopsInputText((prev) => ({ ...prev, [id]: text }))
-    const result = validateLoopsInput(text)
-    if (result.valid && result.parsed != null) {
-      updatePlan((p) => ({ ...p, sections: p.sections.map((s) => (s.id === id ? { ...s, loops: result.parsed! } : s)) }))
-    }
-  }
-  // Loop Length's valid range depends on this section's own base
-  // quadratures (<= base) - validated against the section's CURRENT
-  // committed base, not the raw text, so a simultaneous edit of both
-  // fields always checks against a real number.
-  function handleLoopLengthInputChange(id: string, text: string) {
-    setLoopLengthInputText((prev) => ({ ...prev, [id]: text }))
-    const section = activePlan.sections.find((s) => s.id === id)
-    if (!section) return
-    const result = validateLoopLengthInput(text, section.quadratures)
-    if (result.valid && result.parsed != null) {
-      updatePlan((p) => ({ ...p, sections: p.sections.map((s) => (s.id === id ? { ...s, loopLengthQuadratures: result.parsed! } : s)) }))
-    }
-  }
-
-  // side/key here are occurrence keys (occurrenceKey(), fullMixPlanningEngine.ts
-  // - "<sectionId>:original" or "<sectionId>:loop:N") - matching now
-  // selects/links individual temporal occurrences of a Section, not whole
-  // Sections, so a specific loop repeat can be matched separately from the
-  // section's own original play-through.
-  function toggleSelect(side: TrackSide, key: string) {
-    const setter = side === 'A' ? setSelectedA : setSelectedB
-    setter((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-  }
-  function createMatch() {
-    if (selectedA.size === 0 || selectedB.size === 0) return
-    // Matching shares sectionsPhase now - sections and matching are the
-    // same screen, always looking at the same phase together.
-    const link: MatchLink = { id: newId(), phase: sectionsPhase, aOccurrenceKeys: [...selectedA], bOccurrenceKeys: [...selectedB] }
+  function linkSections(aId: string, bId: string) {
+    const a = activePlan.sections.find((s) => s.id === aId)
+    const b = activePlan.sections.find((s) => s.id === bId)
+    if (!a || !b) return
+    const already = activePlan.matches.some((m) => m.phase === sectionsPhase && m.aOccurrenceKeys.some((k) => parseOccurrenceKey(k).sectionId === aId) && m.bOccurrenceKeys.some((k) => parseOccurrenceKey(k).sectionId === bId))
+    if (already) return
+    const link: MatchLink = { id: newId(), phase: sectionsPhase, aOccurrenceKeys: deriveSectionOccurrences(a).map(occurrenceKey), bOccurrenceKeys: deriveSectionOccurrences(b).map(occurrenceKey) }
     updatePlan((p) => ({ ...p, matches: [...p.matches, link] }))
-    setSelectedA(new Set())
-    setSelectedB(new Set())
+  }
+  // Two-tap match: pick a section on one track, then one on the other.
+  function selectBoothSection(side: TrackSide, id: string) {
+    if (side === 'A') {
+      if (selB) {
+        linkSections(id, selB)
+        setSelA(null)
+        setSelB(null)
+      } else setSelA((v) => (v === id ? null : id))
+    } else if (selA) {
+      linkSections(selA, id)
+      setSelA(null)
+      setSelB(null)
+    } else setSelB((v) => (v === id ? null : id))
   }
   function removeMatch(id: string) {
     updatePlan((p) => ({ ...p, matches: p.matches.filter((m) => m.id !== id) }))
@@ -534,22 +591,22 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
 
   if (screen === 'menu') {
     if (eligibleTracks === null) {
-      return <div style={{ padding: 24, color: '#9fb0c4' }}>Checking which tracks are eligible (Rekordbox ANLZ waveform required)…</div>
+      return <div style={{ padding: 24, color: 'oklch(0.68 0.01 250)' }}>Checking which tracks are eligible (Rekordbox ANLZ waveform required)…</div>
     }
     if (eligibleTracks.length < 2) {
       return (
-        <div style={{ padding: 24, color: '#eef3fa', fontFamily: 'system-ui', maxWidth: 640 }}>
+        <div style={{ padding: 24, color: 'oklch(0.95 0.006 60)', fontFamily: 'system-ui', maxWidth: 640 }}>
           <h2>Full Mix Planning</h2>
-          <p style={{ fontSize: 13, color: '#ff5c5c' }}>
+          <p style={{ fontSize: 13, color: 'oklch(0.72 0.12 25)' }}>
             Not enough eligible tracks ({eligibleTracks.length}/2 minimum). A track is eligible for Game 4 only once it has been imported to Rekordbox and has real ANLZ waveform data - no synthetic waveform is used as a substitute.
           </p>
         </div>
       )
     }
     return (
-      <div style={{ padding: 24, color: '#eef3fa', fontFamily: 'system-ui', maxWidth: 640 }}>
+      <div style={{ padding: 24, color: 'oklch(0.95 0.006 60)', fontFamily: 'system-ui', maxWidth: 640 }}>
         <h2>Full Mix Planning</h2>
-        <p style={{ fontSize: 12, color: '#9fb0c4' }}>
+        <p style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
           Track A (outgoing) / Track B (incoming). Different tracks required. Only tracks already imported to Rekordbox (real ANLZ waveform) are eligible.
         </p>
         <div style={{ display: 'flex', gap: 16, marginBottom: 16 }}>
@@ -574,8 +631,8 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
             </select>
           </label>
         </div>
-        {menuError && <div style={{ color: '#ff5c5c', marginBottom: 12 }}>{menuError}</div>}
-        <button onClick={goToGuidanceSetup} style={{ padding: '10px 18px', background: '#3b7fd9', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer' }}>
+        {menuError && <div style={{ color: 'oklch(0.72 0.12 25)', marginBottom: 12 }}>{menuError}</div>}
+        <button onClick={goToGuidanceSetup} style={{ padding: '10px 18px', background: 'oklch(0.60 0.135 280)', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
           Start
         </button>
       </div>
@@ -592,9 +649,9 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
       setGuidance((prev) => ({ ...prev, [key]: !prev[key] }))
     }
     return (
-      <div style={{ padding: 24, color: '#eef3fa', fontFamily: 'system-ui', maxWidth: 640 }}>
+      <div style={{ padding: 24, color: 'oklch(0.95 0.006 60)', fontFamily: 'system-ui', maxWidth: 640 }}>
         <h2>GAME 4 SETTINGS</h2>
-        <p style={{ fontSize: 12, color: '#9fb0c4' }}>
+        <p style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
           Visual aids - these only control what stays visible while you work. The same answer is scored identically whether these are on or off.
         </p>
         <div style={{ fontSize: 13, fontWeight: 700, margin: '16px 0 8px' }}>Visual aids</div>
@@ -617,7 +674,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           <button onClick={() => setScreen('menu')} style={{ padding: '9px 16px' }}>
             ← Back
           </button>
-          <button onClick={startGame} style={{ padding: '10px 18px', background: '#3b7fd9', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer' }}>
+          <button onClick={startGame} style={{ padding: '10px 18px', background: 'oklch(0.60 0.135 280)', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}>
             Start Game
           </button>
         </div>
@@ -626,7 +683,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   }
 
   if (screen === 'loading' || !dataA || !dataB) {
-    return <div style={{ padding: 24, color: '#9fb0c4' }}>Loading tracks…</div>
+    return <div style={{ padding: 24, color: 'oklch(0.68 0.01 250)' }}>Loading tracks…</div>
   }
 
   const deckA = buildDeck(dataA)
@@ -746,261 +803,145 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
     const pointerA = screen === 'pivot' ? handlePivotAPointer : screen === 'play' ? handlePlayPointer : undefined
     const pointerB = screen === 'pivot' ? handlePivotBPointer : screen === 'close' ? handleClosePointer : undefined
 
-    // Renders one track's section column (list of cards with Quadratures +
-    // Loops + derived Effective, Add Section, sum readout) - used under
-    // both CDJs while screen === 'sections', so the CDJ row and each
-    // track's own sections stay visually paired instead of splitting into
-    // separate screens. Matching selection lives entirely in the separate
-    // Matching sub-area below (renderOccurrenceChecklist) - editing a
-    // section's own duration/loop fields and selecting it for matching are
-    // different actions now that matching happens at OCCURRENCE
-    // granularity (a section with loops has more than one matchable slice
-    // - see fullMixPlanningEngine.ts's deriveSectionOccurrences), so a
-    // single whole-section checkbox on this edit card no longer makes sense.
-    function renderSectionsColumn(track: TrackSide, data: FullMixTrackData) {
-      const list = activePlan.sections.filter((s) => s.track === track && s.phase === sectionsPhase)
+    // Booth layout (design-export-v1 "Game 4 CDJ Booth"): CDJ A | mixer | CDJ B.
+    // The CDJs are the frozen dj-ui components, untouched; the mixer column
+    // only edits the same plan.sections / plan.matches the engine already
+    // validates and scores.
+    if (screen === 'sections' && !reconstructing) {
+      const phaseSections = (track: TrackSide) => activePlan.sections.filter((s) => s.track === track && s.phase === sectionsPhase).sort((a, b) => a.order - b.order)
+      const toBooth = (track: TrackSide): BoothSection[] =>
+        phaseSections(track).map((s) => {
+          const loopBeats = s.loops > 0 ? Math.round(s.loopLengthQuadratures * 32) : null
+          return {
+            id: s.id,
+            tag: `S${s.order}`,
+            q: s.quadratures,
+            loopBeats,
+            loopSeed: loopBeats != null ? (loopSeeds[s.id] ?? null) : null,
+            selected: (track === 'A' ? selA : selB) === s.id,
+            invalidLoop: isMainLoopViolation(s),
+          }
+        })
+      const hasMainLoopViolation = activePlan.sections.some((s) => s.phase === sectionsPhase && isMainLoopViolation(s))
       const target = sectionsPhase === 'pre-pivot' ? preQuadratures : postQuadratures
-      const sum = checkSectionSum(activePlan.sections, sectionsPhase, track, target)
-      return (
-        <div style={{ marginTop: 10 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#9fb0c4', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
-            TRACK {track} sections — {data.def.name}
+      const summary = (track: TrackSide) => {
+        const sum = checkSectionSum(activePlan.sections, sectionsPhase, track, target)
+        return guidance.showQuadratureGuides ? `${sum.enteredQuadratures} / ${sum.expectedQuadratures}Q` : `${sum.enteredQuadratures}Q`
+      }
+      const missingPhases = (['pre-pivot', 'post-pivot'] as Phase[]).filter(
+        (phase) => !(['A', 'B'] as TrackSide[]).every((track) => activePlan.sections.some((s) => s.phase === phase && s.track === track)),
+      )
+      const structural = checkStructuralConsistency(activePlan.sections, sectionsPhase)
+      const longer = Math.max(structural.aEffectiveQuadratures, structural.bEffectiveQuadratures)
+      const orderOf = (key: string) => activePlan.sections.find((s) => s.id === parseOccurrenceKey(key).sectionId)?.order
+      const connections: BoothConnection[] = activePlan.matches
+        .filter((m) => m.phase === sectionsPhase)
+        .map((link) => ({
+          id: link.id,
+          label: `A·S${orderOf(link.aOccurrenceKeys[0]) ?? '?'} → B·S${orderOf(link.bOccurrenceKeys[0]) ?? '?'}`,
+          consistent: validateMatchLink(link, activePlan.sections).consistent,
+        }))
+      const deckPanel = (side: TrackSide, data: FullMixTrackData, deck: DeckState, markers: Marker[]) => (
+        <div style={{ background: 'oklch(0.115 0.010 250)', border: '1px solid oklch(0.28 0.014 250)', borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+          <div style={{ background: 'oklch(0.08 0.008 250)', borderRadius: 8, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: side === 'B' ? colors.accent : colors.textDim }}>{side === 'A' ? 'DECK A · OUTGOING' : 'DECK B · INCOMING'}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.real.meta.title}</div>
+              <div style={{ fontSize: 11, color: colors.textFaint }}>{data.real.meta.artist}</div>
+            </div>
+            <div style={{ textAlign: 'right', fontFamily: FONT_MONO, flex: 'none' }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: colors.accent }}>{data.real.meta.bpm.toFixed(1)}</div>
+              <div style={{ fontSize: 10, color: colors.textFaint }}>{data.real.meta.key}</div>
+            </div>
           </div>
-          {list.map((s) => {
-            const qText = sectionInputText[s.id] ?? String(s.quadratures)
-            const qValidation = validateSectionQuadratureInput(qText)
-            const loopsText = loopsInputText[s.id] ?? String(s.loops)
-            const loopsValidation = validateLoopsInput(loopsText)
-            const hasLoops = loopsValidation.valid && (loopsValidation.parsed ?? 0) > 0
-            const loopLengthText = loopLengthInputText[s.id] ?? (s.loopLengthQuadratures > 0 ? String(s.loopLengthQuadratures) : '')
-            const loopLengthValidation = hasLoops && qValidation.valid
-              ? validateLoopLengthInput(loopLengthText, qValidation.parsed ?? s.quadratures)
-              : null
-            const bothValid = qValidation.valid && loopsValidation.valid && (!hasLoops || (loopLengthValidation?.valid ?? false))
-            return (
-              <div key={s.id} style={{ background: '#1c1e22', border: `1px solid ${bothValid ? '#2a2d33' : '#ff5c5c'}`, borderRadius: 4, padding: 10, marginBottom: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                  <div style={{ fontSize: 12.5 }}>SECTION {s.order}</div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <label style={{ fontSize: 12 }}>
-                    Quadratures:
-                    <input type="text" inputMode="decimal" value={qText} onChange={(e) => handleSectionInputChange(s.id, e.target.value)} style={{ width: 50, marginLeft: 6 }} />
-                  </label>
-                  <label style={{ fontSize: 12 }}>
-                    Loop count:
-                    <input type="text" inputMode="numeric" value={loopsText} onChange={(e) => handleLoopsInputChange(s.id, e.target.value)} style={{ width: 40, marginLeft: 6 }} />
-                  </label>
-                  {hasLoops && (
-                    <label style={{ fontSize: 12 }}>
-                      Loop length:
-                      <input type="text" inputMode="decimal" value={loopLengthText} onChange={(e) => handleLoopLengthInputChange(s.id, e.target.value)} style={{ width: 50, marginLeft: 6 }} />
-                    </label>
-                  )}
-                  <button onClick={() => removeSection(s.id)}>Remove Section</button>
-                </div>
-                <div style={{ fontSize: 11, color: '#9fb0c4', marginTop: 4 }}>Effective: {bothValid ? effectiveQuadratures(s) : '—'}Q</div>
-                {!qValidation.valid && (
-                  <div style={{ fontSize: 10.5, color: '#ff5c5c', marginTop: 2 }}>
-                    Quadratures {qValidation.error === 'empty' ? 'required' : qValidation.error === 'not_a_number' ? 'not a number' : 'must be 0.5 or a whole number ≥ 1 (e.g. 1.5/2.5 not allowed)'}
-                  </div>
-                )}
-                {!loopsValidation.valid && (
-                  <div style={{ fontSize: 10.5, color: '#ff5c5c', marginTop: 2 }}>
-                    Loop count {loopsValidation.error === 'empty' ? 'required' : loopsValidation.error === 'not_a_number' ? 'not a number' : 'must be a whole number ≥ 0'}
-                  </div>
-                )}
-                {hasLoops && loopLengthValidation && !loopLengthValidation.valid && (
-                  <div style={{ fontSize: 10.5, color: '#ff5c5c', marginTop: 2 }}>
-                    Loop length {loopLengthValidation.error === 'empty' ? 'required when loop count > 0' : loopLengthValidation.error === 'not_a_number' ? 'not a number' : loopLengthValidation.error === 'exceeds_base' ? 'must be ≤ base quadratures' : 'must be 0.5 or a whole number ≥ 1'}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-          <button onClick={() => addSection(track, sectionsPhase)}>Add Section</button>
-          {/* The physical window is reference only - it never drives a
-              correct/incorrect verdict here. A track's effective total is
-              legitimately allowed to exceed the physical window; that is
-              what loops are for. Cross-track structural consistency
-              (effective A vs effective B) is shown once, below both
-              columns - see the shared block right after this CDJ row.
-              §4 (this revision): the physical window NUMBER is a
-              "quadrature guide" (it's the exact expected sum) - gated by
-              showQuadratureGuides. The user's own entered total is never
-              gated (it's just their own input echoed back, not track
-              structure). */}
-          <div style={{ marginTop: 10, fontSize: 12, color: '#9fb0c4' }}>
-            {guidance.showQuadratureGuides && <>physical window (reference): {sum.expectedQuadratures}Q · </>}
-            effective total: {sum.enteredQuadratures}Q
-          </div>
+          <CDJScreen deck={deck} mode="threeBand" isMaster={side === 'A'} minimal markers={markers} />
         </div>
       )
-    }
-
-    // Used by planning's own Matching sub-area (below) - lists each
-    // section's OCCURRENCES (Original, plus one row per loop repeat -
-    // deriveSectionOccurrences, fullMixPlanningEngine.ts) as individually
-    // selectable checkboxes, so a match can connect one specific loop
-    // repeat to a section on the other track, not just "this whole
-    // Section" as one undifferentiated block. Purely a selection list - no
-    // consistency/correctness styling here, that only ever appears in the
-    // links list below it. Memory Test no longer uses this at all (§20,
-    // this revision) - its own Mix Map screen (screen === 'mix-map',
-    // below) authors matches through Mix Step cards instead.
-    function renderOccurrenceChecklist(track: TrackSide, phase: Phase) {
-      const list = activePlan.sections.filter((s) => s.track === track && s.phase === phase).sort((a, b) => a.order - b.order)
-      const selected = track === 'A' ? selectedA : selectedB
       return (
-        <div>
-          <div style={{ fontSize: 11, color: '#9fb0c4', marginBottom: 4 }}>TRACK {track}</div>
-          {list.map((s) => (
-            <div key={s.id} style={{ marginBottom: 6 }}>
-              <div style={{ fontSize: 12, fontWeight: 700 }}>SECTION {s.order}</div>
-              {deriveSectionOccurrences(s).map((occ) => {
-                const key = occurrenceKey(occ)
-                const label = occ.occurrenceType === 'loop' ? `Loop ${occ.loopIndex}` : 'Original'
-                return (
-                  <label key={key} style={{ display: 'block', fontSize: 12.5, marginLeft: 10 }}>
-                    <input type="checkbox" checked={selected.has(key)} onChange={() => toggleSelect(track, key)} /> {label} — {occ.quadratures}Q
-                  </label>
-                )
-              })}
+        <div style={{ minHeight: '100vh', boxSizing: 'border-box', padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 18, background: colors.bg, color: colors.text, fontFamily: FONT_UI }}>
+          <div style={{ paddingRight: 140, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', color: colors.textFaint, textTransform: 'uppercase' }}>Mix Trainer · Full Mix Planning</div>
+              <div style={{ fontSize: 20, fontWeight: 800, marginTop: 2 }}>Make the mix</div>
+              <div style={{ fontSize: 12, color: colors.textFaint, marginTop: 4 }}>
+                Describe each track&apos;s structure in the shared PRE / POST window. Tap a Track A section, then a Track B section, to match them.
+              </div>
             </div>
-          ))}
+            <button
+              onClick={() => {
+                setPlayReturnScreen('sections')
+                setScreen('play')
+              }}
+              title="Re-place where Play starts on Track A"
+              style={{ flex: 'none', height: 30, padding: '0 12px', borderRadius: 6, border: `1px solid ${colors.inputBorder}`, background: 'transparent', color: colors.textDim, fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+            >
+              Edit Play marker (Track A)
+            </button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 400px minmax(0,1fr)', gap: 36, alignItems: 'start' }}>
+            {deckPanel('A', dataA, deckA, markersA)}
+            <BoothMixer
+              phaseLabel={sectionsPhase === 'pre-pivot' ? 'Pre-Pivot' : 'Post-Pivot'}
+              onCyclePhase={() => setSectionsPhase((ph) => (ph === 'pre-pivot' ? 'post-pivot' : 'pre-pivot'))}
+              trackAName={dataA.def.name}
+              trackBName={dataB.def.name}
+              trackASummary={summary('A')}
+              trackBSummary={summary('B')}
+              sectionsA={toBooth('A')}
+              sectionsB={toBooth('B')}
+              onSelect={selectBoothSection}
+              onRemove={(_side, id) => removeSection(id)}
+              onQStep={(_side, id, dir) => stepQuadratures(id, dir)}
+              onLoopTap={(_side, id, seed) => tapLoop(id, seed)}
+              onAdd={(side) => addSection(side, sectionsPhase)}
+              connections={connections}
+              onRemoveConnection={removeMatch}
+              structureLabel={`A ${structural.aEffectiveQuadratures}Q · B ${structural.bEffectiveQuadratures}Q — ${structural.consistent ? 'CONSISTENT' : `MISMATCH ${Math.abs(structural.deltaQuadratures)}Q`}`}
+              structureConsistent={structural.consistent}
+              structurePct={longer > 0 ? Math.round((Math.min(structural.aEffectiveQuadratures, structural.bEffectiveQuadratures) / longer) * 100) : 0}
+              messages={[
+                ...missingPhases.map((phase) => `Complete ${phase === 'pre-pivot' ? 'PRE-PIVOT' : 'POST-PIVOT'} before continuing.`),
+                ...(hasMainLoopViolation ? ['No se debe loopear la parte Main de un track.'] : []),
+              ]}
+              onBack={() => setScreen('close')}
+              onContinue={() => setScreen('plan-complete')}
+              onMemoryTest={() => (memory ? setScreen('mix-map') : startMemoryTest())}
+              memoryTestLabel={memory ? 'Resume Memory Test' : 'Memory Test'}
+              continueDisabled={missingPhases.length > 0}
+            />
+            {deckPanel('B', dataB, deckB, markersB)}
+          </div>
         </div>
       )
     }
 
     return (
-      <div style={{ padding: 24, color: '#eef3fa', fontFamily: 'system-ui' }}>
+      <div style={{ padding: 24, color: 'oklch(0.95 0.006 60)', fontFamily: 'system-ui' }}>
         <h3>{title}</h3>
-        <p style={{ fontSize: 12, color: '#9fb0c4' }}>{instruction}</p>
-
-        {screen === 'sections' && !reconstructing && (
-          <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-            <button onClick={() => setSectionsPhase('pre-pivot')} style={{ fontWeight: sectionsPhase === 'pre-pivot' ? 700 : 400 }}>
-              PRE-PIVOT{guidance.showQuadratureGuides ? ` (target ${preQuadratures}Q)` : ''}
-            </button>
-            <button onClick={() => setSectionsPhase('post-pivot')} style={{ fontWeight: sectionsPhase === 'post-pivot' ? 700 : 400 }}>
-              POST-PIVOT{guidance.showQuadratureGuides ? ` (target ${postQuadratures}Q)` : ''}
-            </button>
-          </div>
-        )}
+        <p style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>{instruction}</p>
 
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 480px' }}>
             <CDJScreen deck={deckA} mode="threeBand" isMaster minimal markers={markersA} onOverviewPointer={pointerA ? (f, phase) => (phase === 'down' || phase === 'move') && pointerA(f) : undefined} />
-            {screen === 'sections' && !reconstructing && renderSectionsColumn('A', dataA)}
           </div>
           <div style={{ flex: '1 1 480px' }}>
             <CDJScreen deck={deckB} mode="threeBand" isMaster={false} minimal markers={markersB} onOverviewPointer={pointerB ? (f, phase) => (phase === 'down' || phase === 'move') && pointerB(f) : undefined} />
-            {screen === 'sections' && !reconstructing && renderSectionsColumn('B', dataB)}
           </div>
         </div>
-
-        {screen === 'sections' && !reconstructing && (
-          <>
-            {(() => {
-              const anyInvalid = activePlan.sections.some((s) => {
-                const qValidation = validateSectionQuadratureInput(sectionInputText[s.id] ?? String(s.quadratures))
-                const loopsValidation = validateLoopsInput(loopsInputText[s.id] ?? String(s.loops))
-                if (!qValidation.valid || !loopsValidation.valid) return true
-                if ((loopsValidation.parsed ?? 0) > 0) {
-                  const loopLengthText = loopLengthInputText[s.id] ?? (s.loopLengthQuadratures > 0 ? String(s.loopLengthQuadratures) : '')
-                  if (!validateLoopLengthInput(loopLengthText, qValidation.parsed ?? s.quadratures).valid) return true
-                }
-                return false
-              })
-              // §1 (this revision): can't reach PLAN COMPLETE while a whole
-              // phase/track is unanswered - minimum bar is "at least one
-              // valid Section per (phase, track)," never Ground Truth,
-              // never loops, never a perfect/complete matching (those stay
-              // exactly as optional/diagnostic as before). This is a
-              // presence check, never a correctness check - an incomplete
-              // phase is reported as "not yet answered," never "wrong."
-              const missingPhases = (['pre-pivot', 'post-pivot'] as Phase[]).filter(
-                (phase) => !(['A', 'B'] as TrackSide[]).every((track) => activePlan.sections.some((s) => s.phase === phase && s.track === track)),
-              )
-              const links = activePlan.matches.filter((m) => m.phase === sectionsPhase)
-              const structural = checkStructuralConsistency(activePlan.sections, sectionsPhase)
-              return (
-                <>
-                  {/* Corrected this revision: STRUCTURE consistency compares
-                      Track A's and Track B's EFFECTIVE (loops-included)
-                      totals against EACH OTHER, not either one against the
-                      physical window - a track can legitimately loop a
-                      section specifically to stretch out to match the
-                      other track's structure. */}
-                  <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #2a2d33', fontSize: 12.5 }}>
-                    <div>
-                      Track A effective: {structural.aEffectiveQuadratures}Q · Track B effective: {structural.bEffectiveQuadratures}Q —{' '}
-                      <strong style={{ color: structural.consistent ? '#4ee08a' : '#ff5c5c' }}>
-                        {structural.consistent ? 'CONSISTENT' : `MISMATCH ${Math.abs(structural.deltaQuadratures)}Q`}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid #2a2d33' }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#9fb0c4', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
-                      Matching ({sectionsPhase}) — select one or more occurrences on each side (a section's Original and each Loop repeat are selectable separately), then Create Match
-                    </div>
-                    <div style={{ display: 'flex', gap: 30, marginBottom: 10 }}>
-                      {renderOccurrenceChecklist('A', sectionsPhase)}
-                      {renderOccurrenceChecklist('B', sectionsPhase)}
-                    </div>
-                    <button onClick={createMatch} disabled={selectedA.size === 0 || selectedB.size === 0}>
-                      Create Match
-                    </button>
-                    <div style={{ marginTop: 10 }}>
-                      {links.map((link) => {
-                        const v = validateMatchLink(link, activePlan.sections)
-                        return (
-                          <div key={link.id} style={{ fontSize: 12.5, marginBottom: 6, color: v.consistent ? '#4ee08a' : '#ff5c5c' }}>
-                            A {describeOccurrenceKeys(link.aOccurrenceKeys, activePlan.sections)} ({v.aQuadratures}Q) ↔ B {describeOccurrenceKeys(link.bOccurrenceKeys, activePlan.sections)} ({v.bQuadratures}Q) —{' '}
-                            {v.consistent ? 'consistent' : `mismatch ${v.deltaQuadratures}Q`}
-                            <button onClick={() => removeMatch(link.id)} style={{ marginLeft: 10 }}>
-                              Remove
-                            </button>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  <div style={{ marginTop: 18 }}>
-                    {anyInvalid && <div style={{ fontSize: 11.5, color: '#ff5c5c', marginBottom: 8 }}>Fix the invalid quadratures/loops value(s) above before continuing.</div>}
-                    {missingPhases.map((phase) => (
-                      <div key={phase} style={{ fontSize: 11.5, color: '#ff5c5c', marginBottom: 8 }}>
-                        Complete {phase === 'pre-pivot' ? 'PRE-PIVOT' : 'POST-PIVOT'} before continuing.
-                      </div>
-                    ))}
-                    <button onClick={() => setScreen('close')} style={{ padding: '9px 16px', marginRight: 10 }}>
-                      ← Back
-                    </button>
-                    <button onClick={() => setScreen('plan-complete')} disabled={anyInvalid || missingPhases.length > 0} style={{ padding: '9px 16px' }}>
-                      Continue
-                    </button>
-                  </div>
-                </>
-              )
-            })()}
-          </>
-        )}
 
         {/* §2 (this revision): Back navigation. Only ever changes `screen` -
             never resets pivots/play/close/sections/loops/matches/memory
             draft. All that data already lives in `plan`/`activePlan`/
             `mixSteps`, untouched by a screen change alone. */}
         {screen === 'pivot' && (
-          <button onClick={confirmPivot} disabled={!pendingPivotA || !pendingPivotB} style={{ marginTop: 14, padding: '9px 16px' }}>
+          <button onClick={confirmPivot} disabled={!pendingPivotA || !pendingPivotB} style={{ marginTop: 14, padding: '9px 16px', background: 'oklch(0.60 0.135 280)', color: 'oklch(0.98 0.01 280)', border: 'none', fontWeight: 700 }}>
             Confirm Pivot
           </button>
         )}
         {screen === 'play' && (
           <>
             <div style={{ marginTop: 12, display: 'flex', gap: 10, alignItems: 'center' }}>
-              <button onClick={() => setScreen('pivot')}>← Back</button>
+              <button onClick={() => setScreen(playReturnScreen === 'sections' ? 'sections' : 'pivot')}>← Back</button>
               <label>
                 PLAY → PIVOT =
                 <input type="number" step={0.5} value={statedQ} onChange={(e) => setStatedQ(e.target.value)} style={{ width: 70, marginLeft: 6 }} /> quadratures
@@ -1019,8 +960,8 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
                     Stated quadratures: <strong>{statedResult.correct ? 'correct' : 'incorrect'}</strong> (delta {statedResult.deltaQuadratures}Q, ideal {ideal?.quadraturesToPivot}Q)
                   </div>
                 )}
-                <button onClick={() => setScreen('close')} style={{ marginTop: 10, display: 'block' }}>
-                  Continue to Close
+                <button onClick={() => setScreen(playReturnScreen)} style={{ marginTop: 10, display: 'block' }}>
+                  {playReturnScreen === 'sections' ? 'Back to Sections' : 'Continue to Close'}
                 </button>
               </div>
             )}
@@ -1029,7 +970,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         {screen === 'close' && (
           <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
             <button onClick={() => setScreen('play')}>← Back</button>
-            <button onClick={confirmClose} disabled={!pendingClose} style={{ padding: '9px 16px' }}>
+            <button onClick={confirmClose} disabled={!pendingClose} style={{ padding: '9px 16px', background: 'oklch(0.60 0.135 280)', color: 'oklch(0.98 0.01 280)', border: 'none', fontWeight: 700 }}>
               Confirm Close A{guidance.showQuadratureGuides && pendingClose ? ` (${halfQuadratureIndexToLabel(pendingClose.beatIndex / 16)})` : ''}
             </button>
           </div>
@@ -1044,9 +985,9 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   // MemorySession is created unless "Start Memory Test" is chosen.
   if (screen === 'plan-complete') {
     return (
-      <div style={{ padding: 24, color: '#eef3fa', fontFamily: 'system-ui', maxWidth: 640 }}>
+      <div style={{ padding: 24, color: 'oklch(0.95 0.006 60)', fontFamily: 'system-ui', maxWidth: 640 }}>
         <h2>Plan Complete</h2>
-        <p style={{ fontSize: 12, color: '#9fb0c4' }}>
+        <p style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
           Optional: reconstruct your plan from memory (blind - no markers or values shown) before seeing the Reveal, or skip straight to it.
         </p>
         <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
@@ -1061,7 +1002,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           <button onClick={() => (memory ? setScreen('mix-map') : startMemoryTest())} style={{ padding: '10px 18px' }}>
             {memory ? 'Resume Memory Test' : 'Start Memory Test'}
           </button>
-          <button onClick={goToFinalValidation} style={{ padding: '10px 18px' }}>
+          <button onClick={goToFinalValidation} style={{ padding: '10px 18px', background: 'oklch(0.60 0.135 280)', color: 'oklch(0.98 0.01 280)', border: 'none', fontWeight: 700 }}>
             Go to Final Validation
           </button>
         </div>
@@ -1196,7 +1137,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
     function renderSectionRefRow(step: MixStepDraft, side: TrackSide, ref: MixStepSectionRefDraft, removable: boolean) {
       return (
         <div key={ref.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-          <span style={{ fontSize: 12, color: '#9fb0c4' }}>Section</span>
+          <span style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>Section</span>
           <input
             type="text"
             inputMode="numeric"
@@ -1213,7 +1154,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
             onChange={(e) => updateSectionRef(step.id, side, ref.id, 'quadraturesText', e.target.value)}
             style={{ width: 42 }}
           />
-          <span style={{ fontSize: 11, color: '#9fb0c4' }}>Q</span>
+          <span style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)' }}>Q</span>
           {removable && (
             <button onClick={() => removeSectionRef(step.id, side, ref.id)} style={{ fontSize: 11 }}>
               ×
@@ -1227,7 +1168,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
       const refs = side === 'A' ? step.aRefs : step.bRefs
       return (
         <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#9fb0c4', marginBottom: 6 }}>TRACK {side}</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'oklch(0.68 0.01 250)', marginBottom: 6 }}>TRACK {side}</div>
           {refs.map((ref) => renderSectionRefRow(step, side, ref, refs.length > 1))}
           <button onClick={() => addSectionRef(step.id, side)} style={{ fontSize: 11.5 }}>
             + add {side} section
@@ -1244,7 +1185,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
       if (!step.loop) {
         return (
           <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 12, color: '#9fb0c4' }}>No extension</span>
+            <span style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>No extension</span>
             <button onClick={() => addLoop(step.id)} style={{ fontSize: 11.5 }}>
               + Add Loop
             </button>
@@ -1254,8 +1195,8 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
       const { side, sectionOrderText, lengthText, countText } = step.loop
       const refsOnSide = side === 'A' ? step.aRefs : step.bRefs
       return (
-        <div style={{ marginTop: 10, background: '#1c1e22', border: '1px solid #2a2d33', borderRadius: 4, padding: 10 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#9fb0c4', marginBottom: 6 }}>LOOP</div>
+        <div style={{ marginTop: 10, background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 6, padding: 10 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'oklch(0.68 0.01 250)', marginBottom: 6 }}>LOOP</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <label style={{ fontSize: 12 }}>
               Track
@@ -1296,7 +1237,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
     // anywhere on this card.
     function renderMixStepCard(step: MixStepDraft, index: number) {
       return (
-        <div style={{ background: '#1c1e22', border: '1px solid #2a2d33', borderRadius: 6, padding: 14, marginBottom: 10 }}>
+        <div style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 6, padding: 14, marginBottom: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <div style={{ fontSize: 13, fontWeight: 700 }}>MIX STEP {index + 1}</div>
             <button onClick={() => removeMixStep(step.id)} style={{ fontSize: 11.5 }}>
@@ -1305,7 +1246,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
             {renderStepSide(step, 'A')}
-            <div style={{ fontSize: 18, color: '#9fb0c4', marginTop: 22 }}>↔</div>
+            <div style={{ fontSize: 18, color: 'oklch(0.68 0.01 250)', marginTop: 22 }}>↔</div>
             {renderStepSide(step, 'B')}
           </div>
           {renderStepLoop(step)}
@@ -1321,7 +1262,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           {steps.map((step, i) => (
             <div key={step.id}>
               {renderMixStepCard(step, i)}
-              {i < steps.length - 1 && <div style={{ textAlign: 'center', color: '#9fb0c4', margin: '2px 0 10px' }}>↓</div>}
+              {i < steps.length - 1 && <div style={{ textAlign: 'center', color: 'oklch(0.68 0.01 250)', margin: '2px 0 10px' }}>↓</div>}
             </div>
           ))}
           <button onClick={() => addMixStep(phase)} style={{ padding: '8px 14px' }}>
@@ -1332,16 +1273,16 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
     }
 
     return (
-      <div style={{ padding: 24, color: '#eef3fa', fontFamily: 'system-ui', maxWidth: 760 }}>
+      <div style={{ padding: 24, color: 'oklch(0.95 0.006 60)', fontFamily: 'system-ui', maxWidth: 760 }}>
         <h2>REBUILD YOUR MIX FROM MEMORY</h2>
-        <p style={{ fontSize: 12, color: '#9fb0c4' }}>
+        <p style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
           No waveforms, no markers, no hints - rebuild the mix as the chain of matching decisions you actually made, in the order you remember making them. Nothing is checked until you finish.
         </p>
 
         {renderPhaseChain('pre-pivot', 'PRE-PIVOT')}
         {renderPhaseChain('post-pivot', 'POST-PIVOT')}
 
-        {mixMapError && <div style={{ color: '#ff5c5c', marginTop: 16, fontSize: 12.5 }}>{mixMapError}</div>}
+        {mixMapError && <div style={{ color: 'oklch(0.72 0.12 25)', marginTop: 16, fontSize: 12.5 }}>{mixMapError}</div>}
 
         {/* §2 (this revision): Back never resets the draft - `mixSteps` is
             untouched by a screen change alone, so returning here via
@@ -1351,7 +1292,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           <button onClick={() => setScreen('plan-complete')} style={{ padding: '10px 18px' }}>
             ← Back
           </button>
-          <button onClick={finishMemoryTest} style={{ padding: '10px 18px' }}>
+          <button onClick={finishMemoryTest} style={{ padding: '10px 18px', background: 'oklch(0.60 0.135 280)', color: 'oklch(0.98 0.01 280)', border: 'none', fontWeight: 700 }}>
             Finish Memory Test
           </button>
         </div>
@@ -1433,7 +1374,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         {s.loops > 0 ? (
           <>
             <div>Section {s.order}</div>
-            <div style={{ color: '#9fb0c4', marginLeft: 10 }}>
+            <div style={{ color: 'oklch(0.68 0.01 250)', marginLeft: 10 }}>
               Base: {s.quadratures}Q · Loop: {displayLoopLength}Q × {s.loops} · Effective: {effectiveQuadratures(s)}Q
             </div>
           </>
@@ -1451,7 +1392,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   }
 
   return (
-    <div style={{ padding: 24, color: '#eef3fa', fontFamily: 'system-ui', maxWidth: 900, fontSize: 14 }}>
+    <div style={{ padding: 24, color: 'oklch(0.95 0.006 60)', fontFamily: 'system-ui', maxWidth: 900, fontSize: 14 }}>
       <h2>Reveal</h2>
       <h2 style={{ marginTop: 0 }}>PLAN VALIDATION</h2>
 
@@ -1462,7 +1403,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           <br />
           {playResultForPlan ? (
             <>
-              <strong style={{ color: classifyPlayTolerance(playResultForPlan.errorBeats) === 'ACCEPTABLE' ? '#4ee08a' : '#ff5c5c' }}>{classifyPlayTolerance(playResultForPlan.errorBeats)}</strong>
+              <strong style={{ color: classifyPlayTolerance(playResultForPlan.errorBeats) === 'ACCEPTABLE' ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>{classifyPlayTolerance(playResultForPlan.errorBeats)}</strong>
               <br />
               {formatPlayError(playResultForPlan.errorBeats)}
             </>
@@ -1475,7 +1416,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           <br />
           {statedResultForPlan ? (
             <>
-              <strong style={{ color: statedResultForPlan.correct ? '#4ee08a' : '#ff5c5c' }}>{statedResultForPlan.correct ? 'CORRECT' : 'INCORRECT'}</strong>
+              <strong style={{ color: statedResultForPlan.correct ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>{statedResultForPlan.correct ? 'CORRECT' : 'INCORRECT'}</strong>
               <br />
               {plan.statedPlayToPivotQuadratures ?? '—'}Q
             </>
@@ -1505,17 +1446,17 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         ).map(({ title, window, windowLabel, structural, phase }) => (
           <div key={title} style={{ marginBottom: 14 }}>
             <div style={{ fontWeight: 700, marginBottom: 4 }}>{title}</div>
-            <div style={{ fontSize: 12, color: '#9fb0c4', marginBottom: 6 }}>
+            <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 6 }}>
               TIMING WINDOW
               <br />
               {windowLabel}: {window}Q
             </div>
             <div style={{ marginBottom: 2 }}>Track A effective: {structural.aEffectiveQuadratures}Q</div>
             <div style={{ marginBottom: 2 }}>Track B effective: {structural.bEffectiveQuadratures}Q</div>
-            <strong style={{ color: structural.consistent ? '#4ee08a' : '#ff5c5c' }}>
+            <strong style={{ color: structural.consistent ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>
               {structural.consistent ? 'CONSISTENT' : `MISMATCH ${Math.abs(structural.deltaQuadratures)}Q`}
             </strong>
-            <div style={{ marginTop: 6, fontSize: 12.5, color: '#9fb0c4' }}>{plan.sections.filter((sec) => sec.phase === phase).map(renderSectionLine)}</div>
+            <div style={{ marginTop: 6, fontSize: 12.5, color: 'oklch(0.68 0.01 250)' }}>{plan.sections.filter((sec) => sec.phase === phase).map(renderSectionLine)}</div>
           </div>
         ))}
       </div>
@@ -1531,9 +1472,9 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
             <div key={w.label} style={{ fontSize: 13, marginBottom: 6 }}>
               {phaseLabel}, Track {w.track}:{' '}
               {comparison.status === 'NO_GROUND_TRUTH' ? (
-                <span style={{ color: '#9fb0c4' }}>No section ground truth available for this track.</span>
+                <span style={{ color: 'oklch(0.68 0.01 250)' }}>No section ground truth available for this track.</span>
               ) : (
-                <span style={{ color: '#9fb0c4' }}>
+                <span style={{ color: 'oklch(0.68 0.01 250)' }}>
                   {comparison.entered.length} section(s) entered, {comparison.groundTruth?.length ?? 0} in the reference structure.
                 </span>
               )}
@@ -1561,12 +1502,12 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
                 <div>
                   {v.aQuadratures}Q ↔ {v.bQuadratures}Q
                 </div>
-                <strong style={{ color: v.consistent ? '#4ee08a' : '#ff5c5c' }}>{v.consistent ? 'CONSISTENT' : 'MISMATCH'}</strong>
+                <strong style={{ color: v.consistent ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>{v.consistent ? 'CONSISTENT' : 'MISMATCH'}</strong>
               </div>
             )
           })}
           {(unmatchedA.length > 0 || unmatchedB.length > 0) && (
-            <div style={{ marginTop: 6, color: '#9fb0c4' }}>
+            <div style={{ marginTop: 6, color: 'oklch(0.68 0.01 250)' }}>
               {unmatchedA.length} Track A occurrence(s) unmatched · {unmatchedB.length} Track B occurrence(s) unmatched
             </div>
           )}
@@ -1586,7 +1527,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
                 <div>
                   {formatOccurrenceRefs(snap.aRefs) || '—'} ↔ {formatOccurrenceRefs(snap.bRefs) || '—'}
                 </div>
-                <div style={{ color: '#9fb0c4' }}>{loopText}</div>
+                <div style={{ color: 'oklch(0.68 0.01 250)' }}>{loopText}</div>
               </>
             )
           }
@@ -1603,10 +1544,10 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
                 <div key={index} style={{ marginBottom: 14 }}>
                   <div style={{ fontWeight: 700, marginBottom: 4 }}>MIX STEP {index + 1}</div>
                   <div style={{ fontSize: 12.5, marginBottom: 4 }}>
-                    <div style={{ color: '#9fb0c4' }}>Original:</div>
+                    <div style={{ color: 'oklch(0.68 0.01 250)' }}>Original:</div>
                     {c.original && describeMixStepSnapshot(c.original)}
                   </div>
-                  <strong style={{ color: '#ff5c5c' }}>MIX STEP FORGOTTEN</strong>
+                  <strong style={{ color: 'oklch(0.72 0.12 25)' }}>MIX STEP FORGOTTEN</strong>
                 </div>
               )
             }
@@ -1615,10 +1556,10 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
                 <div key={index} style={{ marginBottom: 14 }}>
                   <div style={{ fontWeight: 700, marginBottom: 4 }}>MIX STEP {index + 1}</div>
                   <div style={{ fontSize: 12.5, marginBottom: 4 }}>
-                    <div style={{ color: '#9fb0c4' }}>Memory:</div>
+                    <div style={{ color: 'oklch(0.68 0.01 250)' }}>Memory:</div>
                     {c.memory && describeMixStepSnapshot(c.memory)}
                   </div>
-                  <strong style={{ color: '#ff5c5c' }}>EXTRA MIX STEP</strong>
+                  <strong style={{ color: 'oklch(0.72 0.12 25)' }}>EXTRA MIX STEP</strong>
                 </div>
               )
             }
@@ -1626,7 +1567,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
               return (
                 <div key={index} style={{ marginBottom: 14 }}>
                   <div style={{ fontWeight: 700, marginBottom: 4 }}>MIX STEP {index + 1}</div>
-                  <strong style={{ color: '#4ee08a' }}>REMEMBERED</strong>
+                  <strong style={{ color: 'oklch(0.68 0.10 150)' }}>REMEMBERED</strong>
                 </div>
               )
             }
@@ -1634,17 +1575,17 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
               <div key={index} style={{ marginBottom: 14 }}>
                 <div style={{ fontWeight: 700, marginBottom: 4 }}>MIX STEP {index + 1}</div>
                 <div style={{ fontSize: 12.5, marginBottom: 4 }}>
-                  <div style={{ color: '#9fb0c4' }}>Original:</div>
+                  <div style={{ color: 'oklch(0.68 0.01 250)' }}>Original:</div>
                   {c.original && describeMixStepSnapshot(c.original)}
                 </div>
                 <div style={{ fontSize: 12.5, marginBottom: 4 }}>
-                  <div style={{ color: '#9fb0c4' }}>Memory:</div>
+                  <div style={{ color: 'oklch(0.68 0.01 250)' }}>Memory:</div>
                   {c.memory && describeMixStepSnapshot(c.memory)}
                 </div>
-                <div style={{ fontSize: 12.5, color: '#9fb0c4' }}>Differences:</div>
+                <div style={{ fontSize: 12.5, color: 'oklch(0.68 0.01 250)' }}>Differences:</div>
                 <ul style={{ margin: '2px 0 0 18px', padding: 0 }}>
                   {c.issues.map((issue) => (
-                    <li key={issue} style={{ color: '#ff5c5c', fontWeight: 700, fontSize: 12.5 }}>
+                    <li key={issue} style={{ color: 'oklch(0.72 0.12 25)', fontWeight: 700, fontSize: 12.5 }}>
                       {issue.replace(/_/g, ' ')}
                     </li>
                   ))}
@@ -1657,12 +1598,12 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
             return (
               <div style={{ marginBottom: 20 }}>
                 <h3>{label}</h3>
-                {comparisons.length === 0 ? <div style={{ color: '#9fb0c4', fontSize: 12.5 }}>No mix steps in the original plan.</div> : comparisons.map((c, i) => renderMixStepEntry(c, i))}
+                {comparisons.length === 0 ? <div style={{ color: 'oklch(0.68 0.01 250)', fontSize: 12.5 }}>No mix steps in the original plan.</div> : comparisons.map((c, i) => renderMixStepEntry(c, i))}
                 {unmatched.length > 0 && (
                   <div style={{ marginTop: 10 }}>
                     <div style={{ fontWeight: 700, fontSize: 12.5 }}>UNMATCHED SECTIONS</div>
                     {unmatched.map((s) => (
-                      <div key={s.id} style={{ fontSize: 12.5, color: '#9fb0c4' }}>
+                      <div key={s.id} style={{ fontSize: 12.5, color: 'oklch(0.68 0.01 250)' }}>
                         Track {s.track} Section {s.order}
                       </div>
                     ))}
@@ -1674,7 +1615,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           return (
             <>
               <h2 style={{ marginTop: 30 }}>MEMORY ACCURACY</h2>
-              <p style={{ fontSize: 12, color: '#9fb0c4' }}>
+              <p style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
                 Decision by decision - how you reconstructed each match (and any loop needed to make it fit) from a blind pass. Timing (Pivot/Play/Close) was reused as fixed context, not re-tested.
                 Compared against your original plan only, never against ground truth. Kept separate from PLAN VALIDATION above. No overall pass/fail.
               </p>

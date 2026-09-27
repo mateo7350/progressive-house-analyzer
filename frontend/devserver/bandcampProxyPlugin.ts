@@ -27,7 +27,9 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import * as subsonic from './subsonicClient'
 import type { SubsonicCredentials } from './subsonicClient'
-import { readLocalConfig, writeLocalConfig } from './localConfig'
+import { readLocalConfig, writeLocalConfig, DEFAULT_CONFIG_DIR } from './localConfig'
+import { listPlaylists, getActivePlaylist, createPlaylist, setActivePlaylist, recordDownload, playlistsDir, PlaylistError } from './downloadPlaylists'
+import { cleanTag, tagDownloadedFile, finalizeDownload } from './downloadFinalize'
 import { registerImportedTrack, ImportRegistrationConflictError } from './trackRegistryStore'
 
 const ROOT = join(__dirname, '..', '..')
@@ -334,6 +336,11 @@ function scanNewOfficialLibrary(libraryPath: string): { filesFound: number; trac
   return { filesFound, tracks, invalid }
 }
 
+// Everything the Settings "Download Playlist" section needs in one shape.
+function playlistState() {
+  return { directory: playlistsDir(DEFAULT_CONFIG_DIR), playlists: listPlaylists(DEFAULT_CONFIG_DIR), active: getActivePlaylist(DEFAULT_CONFIG_DIR) }
+}
+
 export function bandcampProxyPlugin(subsonicCreds: SubsonicCredentials = { username: '', password: '' }): Plugin {
   return {
     name: 'bandcamp-dev-proxy',
@@ -586,13 +593,23 @@ export function bandcampProxyPlugin(subsonicCreds: SubsonicCredentials = { usern
             sendJson(500, { error: `write_failed: ${String(err)}` })
             return
           }
-          sendJson(200, { audioPath: destPath })
+          // Once the file is safely on disk (downloadFinalize.ts): write
+          // Artist/Title into the WAV from the Bandcamp metadata Subsonic gave
+          // us for this song (never from the file name), then append it to the
+          // active Download Playlist. Both are additive to the response - a
+          // failure in either never fails the download.
+          const { metadata, playlist } = finalizeDownload(DEFAULT_CONFIG_DIR, destPath, { artist: cleanTag(body.artist), title: cleanTag(body.title) }, `${artist} - ${title}`)
+          sendJson(200, { audioPath: destPath, metadata, playlist })
           return
         }
 
         if (reqUrl.pathname === '/api/bandcamp-proxy/import' && req.method === 'POST') {
           const decode = (h: string | string[] | undefined) => (typeof h === 'string' ? decodeURIComponent(h) : '')
           const originalFilename = decode(req.headers['x-pha-filename'])
+          // Raw Bandcamp values from Discover (meta.* below gets placeholders
+          // like 'Unknown Artist' when empty - those must never become tags).
+          const tagArtist = cleanTag(decode(req.headers['x-pha-artist']))
+          const tagTitle = cleanTag(decode(req.headers['x-pha-title']))
           const meta: ImportMetadata = {
             sourceUrl: decode(req.headers['x-pha-source-url']),
             title: decode(req.headers['x-pha-title']) || 'Untitled',
@@ -640,6 +657,8 @@ export function bandcampProxyPlugin(subsonicCreds: SubsonicCredentials = { usern
               audioPath: string
               sidecarPath: string
               registry: { registryTrackId: string; created: boolean } | { error: string }
+              metadata: ReturnType<typeof tagDownloadedFile>
+              playlist: ReturnType<typeof recordDownload>
             }> = []
 
             // R4: register-on-import. Called only after the audio file AND
@@ -689,14 +708,20 @@ export function bandcampProxyPlugin(subsonicCreds: SubsonicCredentials = { usern
                 const destPath = resolveNonCollidingPath(newOfficialLibraryPath, filename)
                 copyFileSync(src, destPath)
                 const sidecarPath = writeSidecar(destPath, meta)
-                results.push({ audioPath: destPath, sidecarPath, registry: registerOne(destPath) })
+                // Tag BEFORE registering, so the Registry sees the final file.
+                // A multi-track zip has no per-track Bandcamp title here (file
+                // names are not a source), so only the release artist is
+                // written for those.
+                const metadata = tagDownloadedFile(destPath, { artist: tagArtist, title: multi ? '' : tagTitle })
+                results.push({ audioPath: destPath, sidecarPath, metadata, registry: registerOne(destPath), playlist: recordDownload(DEFAULT_CONFIG_DIR, destPath, `${meta.artist} - ${meta.title}`) })
               }
             } else {
               const filename = safeFilename(meta.artist, meta.title, ext)
               const destPath = resolveNonCollidingPath(newOfficialLibraryPath, filename)
               copyFileSync(stagedPath, destPath)
               const sidecarPath = writeSidecar(destPath, meta)
-              results.push({ audioPath: destPath, sidecarPath, registry: registerOne(destPath) })
+              const metadata = tagDownloadedFile(destPath, { artist: tagArtist, title: tagTitle })
+              results.push({ audioPath: destPath, sidecarPath, metadata, registry: registerOne(destPath), playlist: recordDownload(DEFAULT_CONFIG_DIR, destPath, `${meta.artist} - ${meta.title}`) })
             }
 
             sendJson(200, { files: results, acquisition: 'MANUAL_BANDCAMP_DOWNLOAD', workflowStatus: 'READY_FOR_PREPARE' })
@@ -728,6 +753,49 @@ export function bandcampProxyPlugin(subsonicCreds: SubsonicCredentials = { usern
             sendJson(200, { configured: true, libraryPath: newOfficialLibraryPath, ...scan })
           } catch (err) {
             sendJson(500, { error: `library_scan_failed: ${String(err)}` })
+          }
+          return
+        }
+
+        // ---- Download Playlists ("tandas") - see downloadPlaylists.ts ----
+
+        if (reqUrl.pathname === '/api/bandcamp-proxy/playlists' && req.method === 'GET') {
+          sendJson(200, playlistState())
+          return
+        }
+
+        if (reqUrl.pathname === '/api/bandcamp-proxy/playlists' && req.method === 'POST') {
+          let body: Record<string, unknown>
+          try {
+            body = await readJsonBody(req)
+          } catch {
+            sendJson(400, { error: 'invalid_json_body' })
+            return
+          }
+          try {
+            const created = createPlaylist(DEFAULT_CONFIG_DIR, String(body.name ?? ''))
+            sendJson(200, { created, ...playlistState() })
+          } catch (err) {
+            if (err instanceof PlaylistError) sendJson(err.code === 'already_exists' ? 409 : 400, { error: err.code, message: err.message })
+            else sendJson(500, { error: `playlist_create_failed: ${String(err)}` })
+          }
+          return
+        }
+
+        if (reqUrl.pathname === '/api/bandcamp-proxy/playlists/active' && req.method === 'POST') {
+          let body: Record<string, unknown>
+          try {
+            body = await readJsonBody(req)
+          } catch {
+            sendJson(400, { error: 'invalid_json_body' })
+            return
+          }
+          try {
+            setActivePlaylist(DEFAULT_CONFIG_DIR, typeof body.id === 'string' ? body.id : null)
+            sendJson(200, playlistState())
+          } catch (err) {
+            if (err instanceof PlaylistError) sendJson(404, { error: err.code, message: err.message })
+            else sendJson(500, { error: `playlist_select_failed: ${String(err)}` })
           }
           return
         }

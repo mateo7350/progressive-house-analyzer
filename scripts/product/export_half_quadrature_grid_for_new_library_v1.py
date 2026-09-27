@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import librosa
@@ -37,8 +38,9 @@ def _load_diagnostic_module():
     """Imports run_bass_quality_diagnostic_v1.py as a module (unmodified)
     to reuse its analyze_quadrature/rms/db helpers verbatim - without
     executing its own main() (guarded by __name__ == '__main__')."""
-    spec = importlib.util.spec_from_file_location("run_bass_quality_diagnostic_v1", ROOT / "scripts" / "run_bass_quality_diagnostic_v1.py")
+    spec = importlib.util.spec_from_file_location("run_bass_quality_diagnostic_v1", ROOT / "scripts" / "product" / "run_bass_quality_diagnostic_v1.py")
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 

@@ -1,3 +1,4 @@
+# PHA-LEGACY-NO-SNAP-DEPRECATED: inserts cues without snap_cues_to_pqtz; use rekordbox_sync.py instead.
 """One authorized, fail-closed live DB6 write for the Rezident MVP validation."""
 from __future__ import annotations
 
@@ -212,4 +213,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import os as _os
+    if _os.environ.get("PHA_ALLOW_LEGACY_WRITER") != "1":
+        raise SystemExit("ABORTED: legacy writer without PQTZ snap. Use scripts/rekordbox_writers/rekordbox_sync.py "
+                         "(set PHA_ALLOW_LEGACY_WRITER=1 to override).")
     main()

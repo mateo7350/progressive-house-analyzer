@@ -32,7 +32,7 @@
 // applies to ENERGY CONTINUITY's categories.
 import { useEffect, useRef, useState } from 'react'
 import { loadRealTrackWaveform, type RealTrackWaveform } from '../../../data/realWaveformData'
-import { TRAINER_TRACKS } from '../../shared/gameData'
+import { loadEligibleTracks, pickTwoDistinct, type EligibleTrack } from '../../shared/gameData'
 import { loadBeatGrid } from '../../shared/beatGridData'
 import { loadHalfQuadratureGrid, type HalfQuadratureGrid } from '../../../data/halfQuadratureGridData'
 import { classifyClick, DEFAULT_TIMER_SECONDS, DEFAULT_VALID_WINDOW_BEATS, isWithinValidWindow, snapToNearestBeat, TIMER_OPTIONS_SECONDS, VALID_WINDOW_OPTIONS_BEATS } from '../game2/pivotMatchEngine'
@@ -82,8 +82,26 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
   const [screen, setScreen] = useState<Screen>('menu')
   const [menuError, setMenuError] = useState<string | null>(null)
 
-  const [trackAId, setTrackAId] = useState(TRAINER_TRACKS[0].id)
-  const [trackBId, setTrackBId] = useState(TRAINER_TRACKS[1]?.id ?? TRAINER_TRACKS[0].id)
+  // Live pool from the Track Registry (real Rekordbox import + ANLZ +
+  // analysis READY) - never a hardcoded list. null while loading, [] is a
+  // valid "nothing eligible yet" result.
+  const [eligibleTracks, setEligibleTracks] = useState<EligibleTrack[] | null>(null)
+  // Randomized so A/B don't always land on the same two tracks in the same
+  // order by default - players can still change either via its dropdown.
+  // Empty until the eligible pool loads.
+  const [trackAId, setTrackAId] = useState('')
+  const [trackBId, setTrackBId] = useState('')
+
+  useEffect(() => {
+    loadEligibleTracks().then((tracks) => {
+      setEligibleTracks(tracks)
+      if (tracks.length > 0) {
+        const [defaultA, defaultB] = pickTwoDistinct(tracks)
+        setTrackAId((current) => current || defaultA.id)
+        if (tracks.length > 1) setTrackBId((current) => current || defaultB.id)
+      }
+    })
+  }, [])
   const [timerSeconds, setTimerSeconds] = useState<number>(DEFAULT_TIMER_SECONDS)
   const [validWindowBeats, setValidWindowBeats] = useState<number>(DEFAULT_VALID_WINDOW_BEATS)
 
@@ -123,6 +141,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
 
   async function startGame() {
     setMenuError(null)
+    if (!trackAId || !trackBId) return
     if (trackAId === trackBId) {
       setMenuError('Elegí dos tracks distintos para Track A y Track B.')
       return
@@ -249,8 +268,8 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
   const lastResultValid = result ? isWithinValidWindow(result.errorBeats, validWindowBeats) : null
 
   const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: '±1 BEAT', oneBar: '±1 BAR', wrong: 'WRONG' }
-  const BUCKET_COLOR: Record<string, string> = { exact: '#4ee08a', oneBeat: '#8bd450', oneBar: '#ffd166', wrong: '#ff5c5c' }
-  const DIRECTION_COLOR: Record<string, string> = { RISE: '#8bd450', DROP: '#ff8c1a', NEUTRAL: '#8b8f97', UNAVAILABLE: '#6d7177' }
+  const BUCKET_COLOR: Record<string, string> = { exact: 'oklch(0.68 0.10 150)', oneBeat: '#8bd450', oneBar: '#ffd166', wrong: 'oklch(0.72 0.12 25)' }
+  const DIRECTION_COLOR: Record<string, string> = { RISE: '#8bd450', DROP: 'oklch(0.70 0.11 80)', NEUTRAL: 'oklch(0.68 0.01 250)', UNAVAILABLE: 'oklch(0.52 0.012 250)' }
 
   const phaseLabel: Record<Screen, string> = {
     menu: '',
@@ -262,45 +281,55 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0d0e11', fontFamily: 'Helvetica,Arial,sans-serif', color: '#e8e8ea', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1500, margin: '0 auto' }}>
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>FREE PIVOT / ENERGY CONTINUITY</div>
-        <div style={{ fontSize: 12, color: '#8b8f97', marginBottom: 20 }}>Mix Trainer — Game 3. Autosync ON. Elegí tus propios pivots y evaluá timing + continuidad de energía.</div>
+        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>Mix Trainer — Game 3. Autosync ON. Elegí tus propios pivots y evaluá timing + continuidad de energía.</div>
 
         {screen === 'menu' && (
-          <div style={{ background: '#171c26', border: '1px solid #2a3242', borderRadius: 6, padding: 24, maxWidth: 640 }}>
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: '#8b8f97', letterSpacing: 1, marginBottom: 6 }}>TRACK A</div>
-              <select
-                value={trackAId}
-                onChange={(e) => setTrackAId(e.target.value)}
-                style={{ background: '#24262b', border: '1px solid #3a3d44', color: '#d9dadd', fontSize: 13, padding: '8px 10px', borderRadius: 3, width: '100%' }}
-              >
-                {TRAINER_TRACKS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, maxWidth: 640 }}>
+            {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 18 }}>Cargando tracks...</div>}
+            {eligibleTracks !== null && eligibleTracks.length < 2 && (
+              <div style={{ fontSize: 12, color: 'oklch(0.72 0.12 25)', marginBottom: 18 }}>
+                No hay suficientes tracks elegibles todavía (necesitan estar importados a Rekordbox con ANLZ real).
+              </div>
+            )}
+            {eligibleTracks !== null && eligibleTracks.length >= 2 && (
+              <>
+                <div style={{ marginBottom: 18 }}>
+                  <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TRACK A</div>
+                  <select
+                    value={trackAId}
+                    onChange={(e) => setTrackAId(e.target.value)}
+                    style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontSize: 13, padding: '8px 10px', borderRadius: 6, width: '100%' }}
+                  >
+                    {eligibleTracks.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} — {t.artist}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ marginBottom: 18 }}>
+                  <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TRACK B</div>
+                  <select
+                    value={trackBId}
+                    onChange={(e) => setTrackBId(e.target.value)}
+                    style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontSize: 13, padding: '8px 10px', borderRadius: 6, width: '100%' }}
+                  >
+                    {eligibleTracks.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} — {t.artist}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
 
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: '#8b8f97', letterSpacing: 1, marginBottom: 6 }}>TRACK B</div>
-              <select
-                value={trackBId}
-                onChange={(e) => setTrackBId(e.target.value)}
-                style={{ background: '#24262b', border: '1px solid #3a3d44', color: '#d9dadd', fontSize: 13, padding: '8px 10px', borderRadius: 3, width: '100%' }}
-              >
-                {TRAINER_TRACKS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: '#8b8f97', letterSpacing: 1, marginBottom: 6 }}>TIEMPO PARA EL LAUNCH (FASE 3)</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TIEMPO PARA EL LAUNCH (FASE 3)</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {TIMER_OPTIONS_SECONDS.map((secs) => (
                   <button
@@ -310,9 +339,9 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                       flex: '1 1 80px',
                       padding: '10px 8px',
                       borderRadius: 4,
-                      border: '1px solid ' + (timerSeconds === secs ? '#3b7fd9' : '#3a3d44'),
-                      background: timerSeconds === secs ? '#3b7fd9' : '#24262b',
-                      color: timerSeconds === secs ? '#fff' : '#c7c9cd',
+                      border: '1px solid ' + (timerSeconds === secs ? 'oklch(0.60 0.135 280)' : 'oklch(0.36 0.016 250)'),
+                      background: timerSeconds === secs ? 'oklch(0.60 0.135 280)' : 'oklch(0.23 0.014 250)',
+                      color: timerSeconds === secs ? '#fff' : 'oklch(0.68 0.01 250)',
                       fontWeight: 700,
                       fontSize: 12,
                       cursor: 'pointer',
@@ -325,7 +354,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
             </div>
 
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: '#8b8f97', letterSpacing: 1, marginBottom: 6 }}>TOLERANCIA (VENTANA VÁLIDA)</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TOLERANCIA (VENTANA VÁLIDA)</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {VALID_WINDOW_OPTIONS_BEATS.map((beats) => (
                   <button
@@ -335,9 +364,9 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                       flex: '1 1 80px',
                       padding: '10px 8px',
                       borderRadius: 4,
-                      border: '1px solid ' + (validWindowBeats === beats ? '#3b7fd9' : '#3a3d44'),
-                      background: validWindowBeats === beats ? '#3b7fd9' : '#24262b',
-                      color: validWindowBeats === beats ? '#fff' : '#c7c9cd',
+                      border: '1px solid ' + (validWindowBeats === beats ? 'oklch(0.60 0.135 280)' : 'oklch(0.36 0.016 250)'),
+                      background: validWindowBeats === beats ? 'oklch(0.60 0.135 280)' : 'oklch(0.23 0.014 250)',
+                      color: validWindowBeats === beats ? '#fff' : 'oklch(0.68 0.01 250)',
                       fontWeight: 700,
                       fontSize: 12,
                       cursor: 'pointer',
@@ -349,31 +378,36 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
               </div>
             </div>
 
-            {menuError && <div style={{ color: '#ff6666', fontSize: 12, marginBottom: 12 }}>{menuError}</div>}
+            {menuError && <div style={{ color: 'oklch(0.72 0.12 25)', fontSize: 12, marginBottom: 12 }}>{menuError}</div>}
             <button
               onClick={startGame}
-              style={{ background: '#3b7fd9', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 4, cursor: 'pointer', letterSpacing: 0.5 }}
+              disabled={!trackAId || !trackBId}
+              style={
+                trackAId && trackBId
+                  ? { background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'pointer', letterSpacing: 0.5 }
+                  : { background: 'oklch(0.30 0.02 250)', border: 'none', color: 'oklch(0.55 0.01 250)', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'default', letterSpacing: 0.5 }
+              }
             >
               START
             </button>
           </div>
         )}
 
-        {screen === 'loading' && <div style={{ color: '#8b8f97' }}>Cargando datos reales de ambos tracks...</div>}
+        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando datos reales de ambos tracks...</div>}
 
         {screen !== 'menu' && screen !== 'loading' && deckA && deckB && (
-          <div style={{ background: '#171c26', border: '1px solid #2a3242', borderRadius: 6, padding: 18 }}>
+          <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ fontSize: 13, color: '#c7c9cd', fontWeight: 700 }}>{phaseLabel[screen]}</div>
+              <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)', fontWeight: 700 }}>{phaseLabel[screen]}</div>
               {screen === 'select-launch' && (
-                <div style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? '#ff5c5c' : '#ff8c1a' }}>
+                <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)' }}>
                   {timeLeft.toFixed(1)}s
                 </div>
               )}
             </div>
             {screen === 'select-launch' && (
-              <div style={{ height: 4, background: '#24262b', borderRadius: 2, marginBottom: 16, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${Math.max(0, (timeLeft / timerSeconds) * 100)}%`, background: timeLeft <= 3 ? '#ff5c5c' : '#3b7fd9', transition: 'width 0.1s linear' }} />
+              <div style={{ height: 4, background: 'oklch(0.23 0.014 250)', borderRadius: 2, marginBottom: 16, overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${Math.max(0, (timeLeft / timerSeconds) * 100)}%`, background: timeLeft <= 3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)', transition: 'width 0.1s linear' }} />
               </div>
             )}
 
@@ -398,7 +432,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                 <button
                   onClick={confirmPivotA}
                   disabled={!pivotA}
-                  style={{ background: pivotA ? '#3b7fd9' : '#24262b', border: 'none', color: pivotA ? '#fff' : '#6d7177', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 4, cursor: pivotA ? 'pointer' : 'not-allowed' }}
+                  style={{ background: pivotA ? 'oklch(0.60 0.135 280)' : 'oklch(0.23 0.014 250)', border: 'none', color: pivotA ? '#fff' : 'oklch(0.52 0.012 250)', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: pivotA ? 'pointer' : 'not-allowed' }}
                 >
                   CONFIRMAR PIVOT A
                 </button>
@@ -410,7 +444,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                 <button
                   onClick={confirmPivotB}
                   disabled={!pivotB}
-                  style={{ background: pivotB ? '#3b7fd9' : '#24262b', border: 'none', color: pivotB ? '#fff' : '#6d7177', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 4, cursor: pivotB ? 'pointer' : 'not-allowed' }}
+                  style={{ background: pivotB ? 'oklch(0.60 0.135 280)' : 'oklch(0.23 0.014 250)', border: 'none', color: pivotB ? '#fff' : 'oklch(0.52 0.012 250)', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: pivotB ? 'pointer' : 'not-allowed' }}
                 >
                   CONFIRMAR PIVOT B
                 </button>
@@ -419,14 +453,14 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
 
             {screen === 'select-launch' && (
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 13, color: '#8b8f97', marginBottom: 12 }}>Click o arrastrá sobre el overview de Track A para elegir el beat de lanzamiento, luego confirmá.</div>
+                <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)', marginBottom: 12 }}>Click o arrastrá sobre el overview de Track A para elegir el beat de lanzamiento, luego confirmá.</div>
                 <button
                   onClick={submitAnswer}
                   disabled={selectedLaunchBeatTimeSeconds == null}
                   style={{
-                    background: selectedLaunchBeatTimeSeconds == null ? '#24262b' : '#3b7fd9',
+                    background: selectedLaunchBeatTimeSeconds == null ? 'oklch(0.23 0.014 250)' : 'oklch(0.60 0.135 280)',
                     border: 'none',
-                    color: selectedLaunchBeatTimeSeconds == null ? '#6d7177' : '#fff',
+                    color: selectedLaunchBeatTimeSeconds == null ? 'oklch(0.52 0.012 250)' : '#fff',
                     fontWeight: 700,
                     fontSize: 13,
                     padding: '10px 24px',
@@ -442,42 +476,42 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
             {screen === 'reveal' && (
               <div>
                 <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 18 }}>
-                  <div style={{ flex: '1 1 320px', background: '#12151b', border: '1px solid #2a3242', borderRadius: 6, padding: 16 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: '#8b8f97', marginBottom: 10 }}>TIMING</div>
+                  <div style={{ flex: '1 1 320px', background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 16 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>TIMING</div>
                     {timedOut || !result ? (
-                      <div style={{ color: '#ff5c5c', fontSize: 13 }}>TIMEOUT — no se envió un launch a tiempo.</div>
+                      <div style={{ color: 'oklch(0.72 0.12 25)', fontSize: 13 }}>TIMEOUT — no se envió un launch a tiempo.</div>
                     ) : (
                       <>
-                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 4 }}>
+                        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
                           Ideal launch: <strong>{idealLaunch ? idealLaunch.timeSeconds.toFixed(2) : '—'}s</strong>
                         </div>
-                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 4 }}>
+                        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
                           Tu launch: <strong>{result.snappedBeatTimeSeconds.toFixed(2)}s</strong>
                         </div>
-                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 8 }}>
+                        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 8 }}>
                           Error: <strong>{result.errorBeats >= 0 ? '+' : ''}{result.errorBeats.toFixed(2)} beats</strong>
                         </div>
                         <div style={{ fontSize: 14, fontWeight: 700, color: BUCKET_COLOR[result.bucket] }}>{BUCKET_LABEL[result.bucket]}</div>
-                        <div style={{ fontSize: 12, marginTop: 4, color: lastResultValid ? '#4ee08a' : '#ff5c5c' }}>
+                        <div style={{ fontSize: 12, marginTop: 4, color: lastResultValid ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>
                           {lastResultValid ? `VÁLIDO (±${validWindowBeats} beat)` : `FUERA DE TOLERANCIA (±${validWindowBeats} beat)`}
                         </div>
                       </>
                     )}
                   </div>
 
-                  <div style={{ flex: '1 1 320px', background: '#12151b', border: '1px solid #2a3242', borderRadius: 6, padding: 16 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: '#8b8f97', marginBottom: 10 }}>ENERGY CONTINUITY</div>
+                  <div style={{ flex: '1 1 320px', background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 16 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>ENERGY CONTINUITY</div>
                     {!energyResult || energyResult.direction === 'UNAVAILABLE' ? (
-                      <div style={{ color: '#6d7177', fontSize: 13 }}>ENERGY DATA UNAVAILABLE</div>
+                      <div style={{ color: 'oklch(0.52 0.012 250)', fontSize: 13 }}>ENERGY DATA UNAVAILABLE</div>
                     ) : (
                       <>
-                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 4 }}>
+                        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
                           A before: <strong>{energyResult.beforeDbfs!.toFixed(2)} dBFS</strong>
                         </div>
-                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 8 }}>
+                        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 8 }}>
                           B after: <strong>{energyResult.afterDbfs!.toFixed(2)} dBFS</strong>
                         </div>
-                        <div style={{ fontSize: 12, color: '#c7c9cd', marginBottom: 4 }}>DELTA:</div>
+                        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>DELTA:</div>
                         <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>
                           {energyResult.deltaDb! >= 0 ? '+' : ''}
                           {energyResult.deltaDb!.toFixed(2)} dB
@@ -489,12 +523,12 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                 </div>
 
                 <div style={{ textAlign: 'center', display: 'flex', gap: 10, justifyContent: 'center' }}>
-                  <button onClick={newRound} style={{ background: '#3b7fd9', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 4, cursor: 'pointer' }}>
+                  <button onClick={newRound} style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: 'pointer' }}>
                     NUEVA RONDA
                   </button>
                   <button
                     onClick={() => setScreen('menu')}
-                    style={{ background: '#24262b', border: '1px solid #3a3d44', color: '#e8e8ea', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 4, cursor: 'pointer' }}
+                    style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: 'pointer' }}
                   >
                     CAMBIAR TRACKS
                   </button>

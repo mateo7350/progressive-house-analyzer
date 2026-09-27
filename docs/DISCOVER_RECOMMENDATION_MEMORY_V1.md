@@ -176,3 +176,42 @@ used.
   for tags (they don't change), but means a stale `account` value would
   persist until the cache is manually cleared. Not a problem observed in
   practice yet.
+
+
+## Amendment - one page of 8 per refresh (2026-09-20, design-v1)
+
+"Recommended for you" is now one small batch per explicit refresh, not a
+60-result feed. Limits live in `frontend/devserver/discoverRecommendationLimits.ts`
+(they supersede the numbers above):
+`MAX_RECOMMENDATIONS=8`, `BROAD_DISCOVERY_PAGES=1`, `ENRICH_BUDGET=24`,
+`ENRICH_CONCURRENCY=4` (`MAX_RELEASES_PER_ACCOUNT=15` is unchanged - it only
+caps candidates taken from one already-fetched discography page).
+
+- Candidates are interleaved round-robin across sources (each followed account,
+  each broad page) so the small enrichment budget covers all of them.
+- Tracks shown by earlier refreshes (this dev-server run) are skipped, so
+  Refresh brings new tracks; when that leaves < 8 and Bandcamp answered
+  cleanly, the memory is cleared and the page rebuilt.
+- Relevance rules, scoring, taste memory and the Registry are unchanged.
+- The UI keeps the last batch while the page is open: returning to Discover
+  does not fetch again; only Refresh does. A throttled (partial) batch is not
+  kept.
+
+
+## Amendment - load an album/EP from a link (2026-09-20, design-v1)
+
+Discover has a "Paste a Bandcamp album / EP link" field + "Load tracks". It
+replaces the current list with one card per track of that release:
+
+- ONE upstream request (the release page, through the existing tralbum proxy
+  and its 10-minute cache) instead of the ~30 a recommendations refresh needs.
+  `BandcampDiscoveryProvider.inspectRelease()` / `buildReleaseTracks()`.
+- Title/artist are the track's own; tags, price, artwork and relevance are the
+  release's (Bandcamp prices the release). `sourceUrl` stays the release URL,
+  so Open in Bandcamp, download and import behave as for any other card.
+- In-app preview per track: `/api/discover/stream-audio?url=<release>&track=<n>`
+  (new optional `track` param; without it the route behaves as before). Served
+  from the same cached page, so listening costs no extra Bandcamp requests. A
+  track without a public stream has no preview - never another track's audio.
+- Artist / label pages and non-Bandcamp links are rejected with a clear
+  message; a failed load keeps the current list.

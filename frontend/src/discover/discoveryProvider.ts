@@ -122,6 +122,16 @@ export type InspectError = 'invalid_url' | 'rate_limited' | 'network_error' | 's
 
 export type InspectOutcome = { ok: true; result: DiscoveryResult } | { ok: false; error: InspectError }
 
+/** A whole album / EP / single loaded from one Bandcamp link: every track as
+ * its own DiscoveryResult, from ONE upstream request (see
+ * BandcampDiscoveryProvider.inspectRelease). `not_a_release` = the page
+ * loaded but carries no track list (e.g. an artist page or a non-release
+ * link). */
+export type ReleaseError = InspectError | 'not_a_release'
+export type ReleaseOutcome =
+  | { ok: true; release: { title: string; artist: string; url: string }; tracks: DiscoveryResult[] }
+  | { ok: false; error: ReleaseError }
+
 export interface DiscoveryProvider {
   /** DIRECT SEARCH (docs/DISCOVER_V2_SEARCH_ARCHITECTURE.md §5A) - genre
    * bucket + real keyword/tag substring match over the fetched pool. Now

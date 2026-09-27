@@ -23,10 +23,12 @@ import {
   type GroundTruthBoundary,
   type SectionGroundTruth,
 } from './sectionGroundTruth'
-import type { Track } from '../app/types/track'
-
 interface Props {
-  track: Track
+  /** Resolved by the caller (e.g. via GET /api/tracks/by-path for a ReviewEntry's path) - null means "not
+   * registered in the Track Registry yet", same message as before. */
+  registryTrackId: string | null
+  title: string
+  artist: string
   onClose: () => void
 }
 
@@ -34,7 +36,7 @@ function newId(): string {
   return Math.random().toString(36).slice(2, 10)
 }
 
-export default function SectionGroundTruthEditor({ track, onClose }: Props) {
+export default function SectionGroundTruthEditor({ registryTrackId, title, artist, onClose }: Props) {
   // Canonical identity is registryTrackId (docs/TRACK_REGISTRY_V1_DESIGN.md
   // section 4/7 R3): resolve it to the real analysisTrackId via the
   // backend FIRST, never build data/new_library_analysis/<id>/ paths from
@@ -42,7 +44,6 @@ export default function SectionGroundTruthEditor({ track, onClose }: Props) {
   // R4/Bandcamp integration territory, not this turn) or one registered
   // but never analyzed (test case 8: analysis.trackId still null) gets a
   // clear message here instead of a silent, wrong-path 404.
-  const registryTrackId = track.identity.registryTrackId
   const [analysisTrackId, setAnalysisTrackId] = useState<string | null>(null)
   const [grid, setGrid] = useState<HalfQuadratureGrid | null>(null)
   const [boundaries, setBoundaries] = useState<GroundTruthBoundary[]>([])
@@ -119,8 +120,8 @@ export default function SectionGroundTruthEditor({ track, onClose }: Props) {
 
   const deck: DeckState = {
     trackIndex: 0,
-    trackName: track.identity.title,
-    artist: track.identity.artist,
+    trackName: title,
+    artist,
     bpm: 0,
     key: '',
     durationSeconds: grid.positions[grid.positions.length - 1]?.timeSeconds ?? 0,
@@ -238,7 +239,7 @@ export default function SectionGroundTruthEditor({ track, onClose }: Props) {
 
   return (
     <div style={pageContentStyle}>
-      <SectionHeader title="Section Ground Truth Editor" subtitle={`${track.identity.title} — ${track.identity.artist} · half-quadrature (0.5Q) resolution`} />
+      <SectionHeader title="Section Ground Truth Editor" subtitle={`${title} — ${artist} · half-quadrature (0.5Q) resolution`} />
       <button onClick={onClose} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, marginBottom: 16 }}>
         ← Back to Prepare
       </button>
@@ -258,13 +259,13 @@ export default function SectionGroundTruthEditor({ track, onClose }: Props) {
         <button onClick={handleAdd} disabled={!canAdd} style={{ ...(canAdd ? buttonPrimary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
           <Plus size={13} /> Add Section Boundary
         </button>
-        <button onClick={handleDelete} disabled={!selected} style={{ ...(selected ? buttonPrimary : buttonDisabled), background: selected ? colors.danger : undefined, display: 'flex', alignItems: 'center', gap: 6 }}>
+        <button onClick={handleDelete} disabled={!selected} style={{ ...(selected ? buttonPrimary : buttonDisabled), background: selected ? colors.dangerSolid : undefined, display: 'flex', alignItems: 'center', gap: 6 }}>
           <Trash2 size={13} /> Delete Selected
         </button>
         <button onClick={handleMove} disabled={!canMove} style={{ ...(canMove ? buttonPrimary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
           <Move size={13} /> Move Selected to Pending
         </button>
-        <button onClick={handleSave} disabled={!canSave} style={{ ...(canSave ? buttonPrimary : buttonDisabled), background: canSave ? colors.good : undefined, display: 'flex', alignItems: 'center', gap: 6 }}>
+        <button onClick={handleSave} disabled={!canSave} style={{ ...(canSave ? buttonPrimary : buttonDisabled), background: canSave ? colors.goodSolid : undefined, display: 'flex', alignItems: 'center', gap: 6 }}>
           <Save size={13} /> {saving ? 'Saving…' : 'Save'}
         </button>
       </div>
@@ -291,7 +292,7 @@ export default function SectionGroundTruthEditor({ track, onClose }: Props) {
               style={{
                 padding: '8px 10px',
                 marginBottom: 6,
-                borderRadius: 4,
+                borderRadius: 6,
                 cursor: 'pointer',
                 background: b.id === selectedId ? 'rgba(255,54,224,0.12)' : colors.card,
                 border: `1px solid ${b.id === selectedId ? '#ff36e0' : colors.cardBorder}`,
@@ -310,7 +311,7 @@ export default function SectionGroundTruthEditor({ track, onClose }: Props) {
           </div>
           {sortedBoundaries.length < 2 && <div style={{ color: colors.textFaint, fontSize: 12 }}>Need at least 2 boundaries to derive a section.</div>}
           {sections.map((s) => (
-            <div key={s.id} style={{ padding: '8px 10px', marginBottom: 6, borderRadius: 4, background: colors.card, border: `1px solid ${colors.cardBorder}`, fontSize: 12.5 }}>
+            <div key={s.id} style={{ padding: '8px 10px', marginBottom: 6, borderRadius: 8, background: colors.card, border: `1px solid ${colors.cardBorder}`, fontSize: 12.5 }}>
               <strong>SECTION {s.index}</strong> — {s.startLabel} → {s.endLabel} — {s.durationQuadratures}Q
             </div>
           ))}

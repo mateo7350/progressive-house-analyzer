@@ -73,6 +73,30 @@ export interface PlaylistGroup {
   pending?: number
 }
 
+// ---------------------------------------------------------------- user-defined libraries
+// Purely organizational grouping the user creates/names/assigns tracks to (Library view) - NOT the old/new/dev
+// `source` above, which is a technical pipeline-provenance tag untouched by this. A track belongs to at most one
+// library at a time; `assignments` maps a track's key (same scheme as everywhere else in this file) to a library id,
+// with no entry meaning "unassigned" (never a track disappearing - see track_libraries.py's own docstring).
+export interface TrackLibrary {
+  id: string
+  name: string
+  createdAt: string
+}
+
+export function libraryCounts(entries: ReviewEntry[], assignments: Record<string, string>): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const e of entries) {
+    const id = assignments[e.key]
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  return counts
+}
+
+export function unassignedCount(entries: ReviewEntry[], assignments: Record<string, string>): number {
+  return entries.filter((e) => !assignments[e.key]).length
+}
+
 export interface PreviewCue {
   index: number | null
   cue: string

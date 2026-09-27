@@ -135,8 +135,13 @@ async function fetchOnce(trackId: string): Promise<RealTrackWaveform | null> {
   }
 }
 
+// NOTE: no longer gated on REAL_DATA_TRACK_IDS (that Set predates the Track
+// Registry and only ever listed the 2 legacy POC tracks) - any track_id
+// with a real frontend/public/rekordbox-data/<id>.json export now loads
+// correctly. fetchOnce()'s own res.ok check already returns null for any
+// track without one, so the extra gate only ever blocked legitimate new
+// tracks, never added safety.
 export function loadRealTrackWaveform(trackId: string): Promise<RealTrackWaveform | null> {
-  if (!REAL_DATA_TRACK_IDS.has(trackId)) return Promise.resolve(null)
   if (!cache.has(trackId)) cache.set(trackId, fetchOnce(trackId))
   return cache.get(trackId)!
 }

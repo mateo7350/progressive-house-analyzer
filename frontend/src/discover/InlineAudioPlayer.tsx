@@ -7,7 +7,7 @@
 // search) always pauses and releases the audio - no zombie playback.
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause } from 'lucide-react'
-import { colors } from '../app/theme'
+import { colors, FONT_MONO } from '../app/theme'
 import { claimPlayback, releasePlayback } from './audioPlaybackRegistry'
 
 function fmt(sec: number): string {
@@ -120,7 +120,7 @@ export default function InlineAudioPlayer({
     return (
       <div style={{ fontSize: 10.5, color: colors.textFaint, display: 'flex', gap: 8, alignItems: 'center' }}>
         Preview unavailable right now.
-        <button onClick={retry} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 3, fontSize: 10.5, padding: '2px 8px', cursor: 'pointer' }}>
+        <button onClick={retry} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, fontSize: 10.5, padding: '2px 8px', cursor: 'pointer' }}>
           Retry
         </button>
       </div>
@@ -132,7 +132,7 @@ export default function InlineAudioPlayer({
       <button
         onClick={togglePlay}
         aria-label={playing ? 'Pause preview' : 'Play preview'}
-        style={{ background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 4, width: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}
+        style={{ background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, width: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}
       >
         {playing ? <Pause size={13} /> : <Play size={13} />}
       </button>
@@ -146,9 +146,9 @@ export default function InlineAudioPlayer({
           const audio = audioRef.current
           if (audio && duration > 0) audio.currentTime = (Number(e.target.value) / 1000) * duration
         }}
-        style={{ flex: 1, minWidth: 0 }}
+        style={{ flex: 1, minWidth: 0, accentColor: colors.accent }}
       />
-      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', flex: 'none' }}>
+      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO, flex: 'none' }}>
         {loading ? '…' : `${fmt(current)} / ${fmt(duration)}`}
       </span>
     </div>

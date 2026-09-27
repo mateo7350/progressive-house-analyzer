@@ -1,114 +1,316 @@
-// LIBRARY V1 - mock list view. Renders MOCK_TRACKS through the shared
-// Track type; no SQLite, no filesystem, no Rekordbox connection yet. Swap
-// MOCK_TRACKS for a real data source later without touching this component's
-// column logic.
+// LIBRARY - real track list, sourced from the same review.entries "Para revisar" already uses (the ~249 real
+// tracks PHA knows about), passed down from AppShell.tsx (one shared useReviewState() instance, so this view
+// never re-pays the Python-spawning fetch on its own). Previously rendered MOCK_TRACKS (Shell V1 placeholder
+// data, 6 fixed rows) - that's gone now; DJ metadata this view used to show (BPM/Key/Rating/Color/Comment) has
+// no real source yet (ReviewEntry doesn't carry it), so those columns are dropped rather than shown empty/faked.
 //
-// Column priority (confirmed): Title/Artist, Rating, Color, BPM, Key,
-// Status are primary and get fixed, tight widths so the table reads as a
-// dense real track list, not stretched dashboard cards. Comment and Source
-// are secondary - smaller, muted, and truncated.
-import { useState, type CSSProperties } from 'react'
-import { MOCK_TRACKS } from '../app/mockTracks'
-import { colors, inputStyle, pageContentStyle } from '../app/theme'
+// User-defined libraries (custom name, create/rename/delete, move tracks one at a time or in bulk) are a SEPARATE,
+// purely organizational concept from the internal "old"/"new"/"dev" `source` tag on ReviewEntry (which analysis
+// pipeline produced this track's proposed cues) - that tag is never shown here at all, on purpose: it's plumbing,
+// not something the user organizes by. Libraries are the opposite: entirely user-owned, starting empty (every
+// track "Unassigned" until the user sorts them). See track_libraries.py and libraryState.ts.
+import { useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { Pencil, Plus, Trash2, X } from 'lucide-react'
+import { colors, inputStyle, buttonPrimary, buttonSmall, pageContentStyle, segmentedItem } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
-import { RatingStars, ColorSwatch, WorkflowStatusPill } from '../app/StatusPill'
-import type { Track, TrackLibrary } from '../app/types/track'
+import { decisionLabel, libraryCounts, splitArtistTitle, unassignedCount, type ReviewEntry } from '../prepare/reviewLogic'
+import type { ReviewState } from '../prepare/ReviewSection'
+import type { LibraryState } from './libraryState'
+import { useAvailableListHeight } from '../app/useAvailableListHeight'
+import { SkeletonRows } from '../app/LoadingSkeleton'
 
-const LIBRARY_LABEL: Record<TrackLibrary, string> = { old: 'Old Library', new_official: 'New Official' }
+/** null = "All", 'unassigned' = no library, otherwise a library id. */
+type LibraryFilter = null | 'unassigned' | string
 
-const th: CSSProperties = { padding: '9px 12px', fontWeight: 600, letterSpacing: 0.3, whiteSpace: 'nowrap' }
-const td: CSSProperties = { padding: '9px 12px', verticalAlign: 'middle' }
-const tdSecondary: CSSProperties = { ...td, color: colors.textFaint, fontSize: 11.5 }
+const smallBtn = buttonSmall
 
-export default function LibraryView() {
-  const [libraryFilter, setLibraryFilter] = useState<TrackLibrary | 'all'>('all')
+const th: CSSProperties = { padding: '10px 12px', fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }
+const td: CSSProperties = { padding: '10px 12px', verticalAlign: 'middle' }
+const tdSecondary: CSSProperties = { ...td, color: colors.textFaint, fontSize: 12 }
+
+// Hover highlight is a global CSS rule (motion.css's `tbody tr:hover`, matching colors.card) rather than
+// useState/onMouseEnter/onMouseLeave - real :hover animates on its own, no JS needed.
+function LibraryRow({ children }: { children: ReactNode }) {
+  return <tr style={{ borderBottom: `1px solid ${colors.rowDivider}` }}>{children}</tr>
+}
+
+/** Reuses decisionLabel (reviewLogic.ts, already covers "Decisión vieja"/pending/approved/corrected) rather than
+ * inventing a second status vocabulary here - color-coded by the same tiers Pipeline's StageTracker uses. */
+function StatusPill({ entry }: { entry: ReviewEntry }) {
+  const label = entry.decision.status === 'pending' && entry.proposedCues === 0 ? 'Sin cues' : decisionLabel(entry)
+  const color = entry.stale ? colors.warn : entry.decision.status === 'approved' ? colors.approved : entry.proposedCues > 0 ? colors.computed : colors.textFaint
+  return <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: colors.inputBg, color }}>{label}</span>
+}
+
+/** Inline "+ New library" - a plain text field + Create button instead of window.prompt(), consistent with the
+ * rest of the app's own small dialogs (BatchDeleteDialog, VocalSection's BatchDialog). */
+function NewLibraryForm({ onCreate, onCancel }: { onCreate: (name: string) => void; onCancel: () => void }) {
+  const [name, setName] = useState('')
+  const submit = () => {
+    if (name.trim()) onCreate(name.trim())
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <input
+        autoFocus
+        placeholder="Library name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') submit()
+          if (e.key === 'Escape') onCancel()
+        }}
+        style={{ ...inputStyle, width: 160 }}
+      />
+      <button style={name.trim() ? buttonPrimary : { ...buttonPrimary, opacity: 0.5, cursor: 'default' }} disabled={!name.trim()} onClick={submit}>
+        Create
+      </button>
+      <button style={smallBtn} onClick={onCancel}>
+        <X size={12} />
+      </button>
+    </div>
+  )
+}
+
+/** One library tab: name + count, with a pencil (inline rename) and trash (delete, confirmed) that only show on
+ * hover-equivalent (always visible here, small enough not to clutter) - never for "All"/"Unassigned", which aren't
+ * real libraries. */
+function LibraryTab({ id, name, count, active, onSelect, onRename, onDelete }: {
+  id: string
+  name: string
+  count: number
+  active: boolean
+  onSelect: () => void
+  onRename: (name: string) => void
+  onDelete: () => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(name)
+  if (editing) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && draft.trim()) {
+              onRename(draft.trim())
+              setEditing(false)
+            }
+            if (e.key === 'Escape') {
+              setDraft(name)
+              setEditing(false)
+            }
+          }}
+          style={{ ...inputStyle, width: 120, padding: '4px 8px' }}
+        />
+        <button style={smallBtn} onClick={() => { if (draft.trim()) { onRename(draft.trim()); setEditing(false) } }}>
+          ✓
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center' }}>
+      <button onClick={onSelect} style={segmentedItem(active)}>
+        {name} ({count})
+      </button>
+      {active && (
+        <div style={{ display: 'flex', gap: 2, marginLeft: 4 }}>
+          <button title="Rename" style={{ ...smallBtn, padding: '4px 6px' }} onClick={() => { setDraft(name); setEditing(true) }}>
+            <Pencil size={11} />
+          </button>
+          <button
+            title="Delete library"
+            style={{ ...smallBtn, padding: '4px 6px' }}
+            onClick={() => {
+              if (window.confirm(`Delete "${name}"? Its tracks go back to Unassigned - nothing else is lost.`)) onDelete()
+            }}
+          >
+            <Trash2 size={11} />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function LibraryView({ review, libraries }: { review: ReviewState; libraries: LibraryState }) {
+  const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>(null)
   const [query, setQuery] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
+  const [moveTarget, setMoveTarget] = useState('')
+  // Same fixed-height, own-scrollbar treatment as Prepare's Finder/Review/Pipeline lists (useAvailableListHeight),
+  // so Library reads as roughly the same height at a glance instead of growing to fit all ~249 rows.
+  const sectionRef = useRef<HTMLDivElement>(null)
+  const tableWrapRef = useRef<HTMLDivElement>(null)
+  const tableMaxHeight = useAvailableListHeight(sectionRef, tableWrapRef)
 
-  const tracks: Track[] = MOCK_TRACKS.filter((t) => {
-    if (libraryFilter !== 'all' && t.identity.library !== libraryFilter) return false
-    if (query && !`${t.identity.title} ${t.identity.artist}`.toLowerCase().includes(query.toLowerCase())) return false
+  const counts = libraryCounts(review.entries, libraries.assignments)
+  const unassigned = unassignedCount(review.entries, libraries.assignments)
+
+  const entries = review.entries.filter((e) => {
+    if (query && !e.name.toLowerCase().includes(query.toLowerCase())) return false
+    if (libraryFilter === 'unassigned' && libraries.assignments[e.key]) return false
+    if (libraryFilter && libraryFilter !== 'unassigned' && libraries.assignments[e.key] !== libraryFilter) return false
     return true
   })
 
-  return (
-    <div style={pageContentStyle}>
-      <SectionHeader title="Library" subtitle={`${tracks.length} of ${MOCK_TRACKS.length} tracks · sample data, not yet connected to a live registry`} />
+  const toggleSelectMode = () => {
+    setSelectMode((v) => !v)
+    setSelectedKeys(new Set())
+  }
+  const toggleSelected = (key: string) => {
+    setSelectedKeys((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input placeholder="Search title or artist" value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, maxWidth: 240 }} />
-        <div style={{ display: 'flex', gap: 2, background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, borderRadius: 4, padding: 2 }}>
-          {(['all', 'old', 'new_official'] as const).map((lib) => (
+  const applyMove = () => {
+    if (selectedKeys.size === 0 || !moveTarget) return
+    const libraryId = moveTarget === 'unassigned' ? null : moveTarget
+    void libraries.assign([...selectedKeys], libraryId).then((ok) => {
+      if (ok) {
+        setSelectedKeys(new Set())
+        setSelectMode(false)
+        setMoveTarget('')
+      }
+    })
+  }
+
+  return (
+    <div ref={sectionRef} style={pageContentStyle}>
+      <SectionHeader title="Library" subtitle={`${entries.length} of ${review.entries.length} tracks`} />
+
+      <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button onClick={() => setLibraryFilter(null)} style={segmentedItem(libraryFilter === null)}>
+          All
+        </button>
+        <button onClick={() => setLibraryFilter('unassigned')} style={segmentedItem(libraryFilter === 'unassigned')}>
+          Unassigned ({unassigned})
+        </button>
+        {libraries.libraries.map((lib) => (
+          <LibraryTab
+            key={lib.id}
+            id={lib.id}
+            name={lib.name}
+            count={counts.get(lib.id) ?? 0}
+            active={libraryFilter === lib.id}
+            onSelect={() => setLibraryFilter(lib.id)}
+            onRename={(name) => void libraries.rename(lib.id, name)}
+            onDelete={() => {
+              void libraries.remove(lib.id)
+              if (libraryFilter === lib.id) setLibraryFilter(null)
+            }}
+          />
+        ))}
+        {creating ? (
+          <NewLibraryForm
+            onCancel={() => setCreating(false)}
+            onCreate={(name) => {
+              void libraries.create(name).then((lib) => {
+                setCreating(false)
+                if (lib) setLibraryFilter(lib.id)
+              })
+            }}
+          />
+        ) : (
+          <button style={smallBtn} onClick={() => setCreating(true)}>
+            <Plus size={12} style={{ marginRight: 4, verticalAlign: -1 }} />
+            New library
+          </button>
+        )}
+      </div>
+      {libraries.error && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{libraries.error}</div>}
+
+      <div style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input placeholder="Search title or artist" value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, maxWidth: 260 }} />
+        <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
+          {selectMode ? 'Cancel selection' : 'Select tracks'}
+        </button>
+        {selectMode && (
+          <>
+            <span style={{ fontSize: 11.5, color: colors.textFaint }}>{selectedKeys.size} selected</span>
+            <select value={moveTarget} onChange={(e) => setMoveTarget(e.target.value)} style={{ ...inputStyle, width: 180 }}>
+              <option value="">Move to…</option>
+              <option value="unassigned">Unassigned</option>
+              {libraries.libraries.map((lib) => (
+                <option key={lib.id} value={lib.id}>
+                  {lib.name}
+                </option>
+              ))}
+            </select>
             <button
-              key={lib}
-              onClick={() => setLibraryFilter(lib)}
-              style={{
-                background: libraryFilter === lib ? colors.accent : 'transparent',
-                border: 'none',
-                color: libraryFilter === lib ? '#fff' : colors.textDim,
-                fontSize: 11.5,
-                fontWeight: 600,
-                padding: '6px 12px',
-                borderRadius: 3,
-                cursor: 'pointer',
-              }}
+              style={selectedKeys.size && moveTarget ? buttonPrimary : { ...buttonPrimary, opacity: 0.5, cursor: 'default' }}
+              disabled={!selectedKeys.size || !moveTarget}
+              onClick={applyMove}
             >
-              {lib === 'all' ? 'All' : LIBRARY_LABEL[lib]}
+              Move {selectedKeys.size || ''}
             </button>
-          ))}
-        </div>
+          </>
+        )}
       </div>
 
-      <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 6, overflow: 'hidden' }}>
+      <div ref={tableWrapRef} style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 14, maxHeight: tableMaxHeight, overflowY: 'auto', background: colors.bg }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, tableLayout: 'fixed' }}>
           <colgroup>
-            <col style={{ width: '25%' }} />
-            <col style={{ width: '14%' }} />
-            <col style={{ width: '7%' }} />
-            <col style={{ width: '6%' }} />
+            {selectMode && <col style={{ width: '4%' }} />}
+            <col style={{ width: '32%' }} />
+            <col style={{ width: '22%' }} />
             <col style={{ width: '9%' }} />
-            <col style={{ width: '8%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '8%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '16%' }} />
           </colgroup>
           <thead>
-            <tr style={{ textAlign: 'left', color: colors.textFaint, borderBottom: `1px solid ${colors.cardBorder}`, fontSize: 10.5, textTransform: 'uppercase' }}>
+            <tr style={{ textAlign: 'left', color: colors.textFaint, borderBottom: `1px solid ${colors.divider}`, fontSize: 11, background: colors.bg, position: 'sticky', top: 0, zIndex: 1 }}>
+              {selectMode && <th style={th} />}
               <th style={th}>Title</th>
               <th style={th}>Artist</th>
-              <th style={th}>BPM</th>
-              <th style={th}>Key</th>
-              <th style={th}>Rating</th>
-              <th style={th}>Color</th>
+              <th style={th}>Cues</th>
               <th style={th}>Status</th>
-              <th style={th}>Comment</th>
-              <th style={{ ...th, textAlign: 'right' }}>Source</th>
+              <th style={{ ...th, textAlign: 'right' }}>Library</th>
             </tr>
           </thead>
           <tbody>
-            {tracks.map((t) => (
-              <tr key={t.identity.id} style={{ borderBottom: `1px solid ${colors.cardBorder}` }}>
-                <td style={{ ...td, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.identity.title}</td>
-                <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.identity.artist}</td>
-                <td style={{ ...td, color: colors.textDim, fontVariantNumeric: 'tabular-nums' }}>{t.djMetadata.bpm?.phaComputed?.toFixed(1) ?? t.djMetadata.bpm?.rekordboxObserved?.toFixed(1) ?? '—'}</td>
-                <td style={{ ...td, color: colors.textDim }}>{t.djMetadata.key?.phaComputed ?? t.djMetadata.key?.rekordboxObserved ?? '—'}</td>
-                <td style={td}>
-                  <RatingStars rating={t.djMetadata.rating} />
-                </td>
-                <td style={td}>
-                  <ColorSwatch color={t.djMetadata.color} />
-                </td>
-                <td style={td}>
-                  <WorkflowStatusPill status={t.workflowStatus} />
-                </td>
-                <td style={{ ...tdSecondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={t.djMetadata.comment}>
-                  {t.djMetadata.comment ?? '—'}
-                </td>
-                <td style={{ ...tdSecondary, textAlign: 'right' }}>{LIBRARY_LABEL[t.identity.library]}</td>
-              </tr>
-            ))}
-            {tracks.length === 0 && (
+            {entries.map((e) => {
+              const { artist, title } = splitArtistTitle(e.name)
+              const libId = libraries.assignments[e.key]
+              const libName = libId ? (libraries.libraries.find((l) => l.id === libId)?.name ?? '—') : '—'
+              return (
+                <LibraryRow key={e.key}>
+                  {selectMode && (
+                    <td style={td}>
+                      <input type="checkbox" checked={selectedKeys.has(e.key)} onChange={() => toggleSelected(e.key)} />
+                    </td>
+                  )}
+                  <td style={{ ...td, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={e.name}>
+                    {title}
+                  </td>
+                  <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artist || '—'}</td>
+                  <td style={tdSecondary}>{e.proposedCues}</td>
+                  <td style={td}>
+                    <StatusPill entry={e} />
+                  </td>
+                  <td style={{ ...tdSecondary, textAlign: 'right', color: libId ? colors.textDim : colors.textFaint }}>{libName}</td>
+                </LibraryRow>
+              )
+            })}
+            {entries.length === 0 && review.loading && (
               <tr>
-                <td colSpan={9} style={{ padding: 24, textAlign: 'center', color: colors.textFaint }}>
+                <td colSpan={selectMode ? 6 : 5} style={{ padding: 12 }}>
+                  <SkeletonRows rows={6} height={32} gap={6} />
+                </td>
+              </tr>
+            )}
+            {entries.length === 0 && !review.loading && (
+              <tr>
+                <td colSpan={selectMode ? 6 : 5} style={{ padding: 24, textAlign: 'center', color: colors.textFaint }}>
                   No tracks match this filter.
                 </td>
               </tr>

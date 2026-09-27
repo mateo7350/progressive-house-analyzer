@@ -1,0 +1,113 @@
+"""Playlist groups for "Para revisar" and "Vocales" - READ-ONLY.
+
+* Rekordbox playlists come from master.db (DjmdPlaylist + DjmdSongPlaylist, through a pyrekordbox session that is only
+  ever queried, never flushed or committed). Folders give the path ("Carpeta > Playlist"); smart lists (no stored links)
+  and folders themselves are not groups. This module NEVER writes playlists (or anything) to Rekordbox.
+* Tracks not imported into Rekordbox yet are grouped by the name of their PHA download .m3u8
+  (frontend/.local/playlists) with the label "Sin importar a Rekordbox".
+* Everything else -> "Sin playlist". A track can be in several groups.
+* The active download playlist (activeDownloadPlaylist in frontend/.local/pha-config.json) goes first.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LOCAL_DIR = ROOT / "frontend" / ".local"
+NO_PLAYLIST = {"id": "none", "name": "Sin playlist", "kind": "none", "label": "Sin playlist"}
+UNIMPORTED_LABEL = "Sin importar a Rekordbox"
+PLAYLIST_ATTRIBUTE, FOLDER_ATTRIBUTE = 0, 1
+
+
+def normalize_path(p: str | None) -> str:
+    return str(p or "").replace("\\", "/").rstrip("/").lower()
+
+
+def read_rekordbox_playlists(session, tables) -> list[dict]:
+    """[{id, name, path, content_ids}] for every normal playlist that has tracks. Query-only."""
+    rows = session.query(tables.DjmdPlaylist).all()
+    by_id = {str(r.ID): r for r in rows}
+
+    def path_of(r) -> str:
+        names, seen = [], set()
+        while r is not None and str(r.ID) not in seen:
+            seen.add(str(r.ID))
+            names.append(str(r.Name))
+            r = by_id.get(str(r.ParentID))
+        return " > ".join(reversed(names))
+
+    links: dict[str, list[str]] = {}
+    for l in session.query(tables.DjmdSongPlaylist).all():
+        links.setdefault(str(l.PlaylistID), []).append(str(l.ContentID))
+    out = []
+    for r in sorted(rows, key=lambda r: (int(r.Seq or 0), str(r.Name))):
+        if int(r.Attribute) == PLAYLIST_ATTRIBUTE and links.get(str(r.ID)):
+            out.append({"id": str(r.ID), "name": str(r.Name), "path": path_of(r), "content_ids": links[str(r.ID)]})
+    return out
+
+
+def read_m3u8_playlists(directory: Path | None = None) -> dict[str, list[str]]:
+    """{playlist name: [normalized audio paths]} from the .m3u8 files (comment lines skipped)."""
+    directory = Path(directory) if directory else LOCAL_DIR / "playlists"
+    out: dict[str, list[str]] = {}
+    if directory.is_dir():
+        for f in sorted(directory.glob("*.m3u8")):
+            out[f.stem] = [normalize_path(l.strip()) for l in f.read_text(encoding="utf-8").splitlines() if l.strip() and not l.strip().startswith("#")]
+    return out
+
+
+def active_download_playlist(config_path: Path | None = None) -> str:
+    p = Path(config_path) if config_path else LOCAL_DIR / "pha-config.json"
+    try:
+        return str(json.loads(p.read_text(encoding="utf-8")).get("activeDownloadPlaylist") or "")
+    except (OSError, ValueError):
+        return ""
+
+
+def assign_groups(tracks: list[dict], rb_playlists: list[dict], m3u8: dict[str, list[str]], active: str = "") -> tuple[list[dict], dict[str, list[str]]]:
+    """tracks: [{key, content_id, path, in_rekordbox}] -> (groups, {track key: [group ids]}).
+
+    Group = {id, name, kind: rekordbox|m3u8|none, label, active, total}. Order: the active download playlist first, then
+    Rekordbox playlists by path, then not-yet-imported .m3u8 groups, then "Sin playlist" last.
+    """
+    active_l = active.strip().lower()
+    by_content: dict[str, list[dict]] = {}
+    for pl in rb_playlists:
+        for cid in pl["content_ids"]:
+            by_content.setdefault(str(cid), []).append(pl)
+    membership: dict[str, list[str]] = {}
+    groups: dict[str, dict] = {}
+
+    def add(key: str, group: dict):
+        g = groups.setdefault(group["id"], {**group, "active": False, "total": 0})
+        g["total"] += 1
+        membership.setdefault(key, []).append(group["id"])
+
+    for t in tracks:
+        placed = False
+        if t.get("in_rekordbox"):
+            for pl in by_content.get(str(t.get("content_id")), []):
+                add(t["key"], {"id": f"rb:{pl['id']}", "name": pl["path"], "kind": "rekordbox", "label": pl["path"]})
+                placed = True
+        else:
+            p = normalize_path(t.get("path"))
+            for name, paths in m3u8.items():
+                if p in paths:
+                    add(t["key"], {"id": f"m3u8:{name}", "name": name, "kind": "m3u8", "label": f"{name} · {UNIMPORTED_LABEL}"})
+                    placed = True
+        if not placed:
+            add(t["key"], dict(NO_PLAYLIST))
+    for g in groups.values():
+        last = g["name"].split(" > ")[-1].strip().lower()
+        g["active"] = bool(active_l) and g["kind"] in ("rekordbox", "m3u8") and (last == active_l or g["name"].strip().lower() == active_l)
+    rank = {"rekordbox": 1, "m3u8": 2, "none": 3}
+    ordered = sorted(groups.values(), key=lambda g: (0 if g["active"] else 1, rank[g["kind"]], g["name"].lower()))
+    # an active Rekordbox playlist beats an active m3u8 of the same name
+    if sum(g["active"] for g in ordered) > 1:
+        ordered.sort(key=lambda g: (0 if g["active"] else 1, 0 if g["kind"] == "rekordbox" else 1, rank[g["kind"]], g["name"].lower()))
+    return ordered, membership
+
+
+def group_sort_index(groups: list[dict]) -> dict[str, int]:
+    return {g["id"]: i for i, g in enumerate(groups)}

@@ -192,15 +192,20 @@ export default function CDJWaveform({
     const playheadX = Math.round(cssWidth * playheadRatio)
     const pxPerSec = pxPerSecond
 
-    // beat / bar grid, drawn behind the waveform (matches the reference: thin
-    // ticks under a dense fill, brighter every 4th beat, bar number every 4 bars)
-    const beatDur = beatTimes.length > 1 ? beatTimes[1] - beatTimes[0] : 60 / 128
-    const firstBeatIndex = Math.floor((currentTimeSeconds - playheadX / pxPerSec) / beatDur) - 1
-    const lastTime = currentTimeSeconds + (cssWidth - playheadX) / pxPerSec
-    for (let n = Math.max(0, firstBeatIndex); n * beatDur <= lastTime + beatDur; n += 1) {
-      const bt = n * beatDur
+    // beat / bar grid, drawn behind the waveform (matches the reference: thin ticks under a dense fill, brighter
+    // every 4th beat, bar number every 4 bars). Drawn from each beat's OWN real time in `beatTimes` (one entry
+    // per actual beat - Rekordbox's own PQTZ grid, or Mix Trainer's equivalent export), never a single interval
+    // extrapolated from the first two beats: a track whose real tempo drifts even slightly would make that
+    // extrapolated grid visibly diverge from the true beat the further you get from the start of the track, while
+    // the memory cues themselves (always snapped to a real beat, elsewhere) stayed correct - i.e. exactly the
+    // "el grid queda desfasado" symptom this replaces. Only falls back to a synthetic constant-128bpm grid
+    // anchored at t=0 when there's no real beat data yet at all (e.g. still loading) - a placeholder, not meant
+    // to be accurate.
+    const windowStart = currentTimeSeconds - playheadX / pxPerSec
+    const windowEnd = currentTimeSeconds + (cssWidth - playheadX) / pxPerSec
+    const drawGridLine = (n: number, bt: number) => {
       const x = playheadX + (bt - currentTimeSeconds) * pxPerSec
-      if (x < 0 || x > cssWidth) continue
+      if (x < 0 || x > cssWidth) return
       const isBar = n % 4 === 0
       ctx.strokeStyle = isBar ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.1)'
       ctx.lineWidth = 1
@@ -216,6 +221,20 @@ export default function CDJWaveform({
           ctx.fillText(String(barNum), x + 3, 11)
         }
       }
+    }
+    if (beatTimes.length > 1) {
+      let lo = 0
+      let hi = beatTimes.length
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (beatTimes[mid] < windowStart) lo = mid + 1
+        else hi = mid
+      }
+      for (let n = Math.max(0, lo - 1); n < beatTimes.length && beatTimes[n] <= windowEnd; n += 1) drawGridLine(n, beatTimes[n])
+    } else {
+      const beatDur = 60 / 128
+      const firstBeatIndex = Math.floor(windowStart / beatDur) - 1
+      for (let n = Math.max(0, firstBeatIndex); n * beatDur <= windowEnd + beatDur; n += 1) drawGridLine(n, n * beatDur)
     }
 
     if (real && mode === 'threeBand') {

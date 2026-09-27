@@ -1,87 +1,150 @@
 // APP SHELL V1 - top-level navigation for the new product frontend.
 // Owns navigation, layout, and section switching only. Never touches
-// Trainer internals: MixTrainerApp is imported and rendered exactly as it
-// already exists in mix-trainer/ - not modified, not copied.
-import { useState } from 'react'
-import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon } from 'lucide-react'
+// Trainer internals: MixTrainerApp is imported and rendered as it exists in
+// mix-trainer/ (visual chrome per the design system; games/CDJ untouched).
+// Visual language: design-export-v1 "Visual System.dc.html".
+import { useEffect, useState } from 'react'
+import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import LibraryView from '../library/LibraryView'
+import { useLibraryState } from '../library/libraryState'
 import DiscoverView from '../discover/DiscoverView'
 import PrepareView from '../prepare/PrepareView'
 import SettingsView from '../settings/SettingsView'
 import MixTrainerApp from '../mix-trainer/MixTrainerApp'
-import { colors, pageStyle } from './theme'
+import { useReviewState } from '../prepare/ReviewSection'
+import { useVocalState } from '../prepare/VocalSection'
+import { resumeInFlightRuns } from '../prepare/phaAnalysis'
+import { prefetchRecommendations } from '../discover/recommendationsCache'
+import { colors, pageStyle, FONT_UI, motion } from './theme'
+import AnalysisRunsBar from './AnalysisRunsBar'
 
 type Section = 'library' | 'discover' | 'prepare' | 'trainer' | 'settings'
 
+// Settings is not part of the main nav: per the design it is reached from the
+// gear at the bottom of the sidebar.
 const NAV_ITEMS: Array<{ id: Section; label: string; icon: typeof Library }> = [
   { id: 'library', label: 'Library', icon: Library },
   { id: 'discover', label: 'Discover', icon: Search },
   { id: 'prepare', label: 'Prepare', icon: Wrench },
   { id: 'trainer', label: 'Mix Trainer', icon: Gamepad2 },
-  { id: 'settings', label: 'Settings', icon: SettingsIcon },
 ]
 
-const SIDEBAR_WIDTH = 208
+const SIDEBAR_WIDTH = 216
+const SIDEBAR_WIDTH_COLLAPSED = 72
+
+function NavButton({
+  label,
+  icon: Icon,
+  active,
+  collapsed,
+  muted,
+  onClick,
+}: {
+  label: string
+  icon: typeof Library
+  active?: boolean
+  collapsed: boolean
+  muted?: boolean
+  onClick: () => void
+}) {
+  const [hover, setHover] = useState(false)
+  return (
+    <button
+      onClick={onClick}
+      title={collapsed ? label : undefined}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        height: 40,
+        padding: '0 10px',
+        borderRadius: 8,
+        border: 'none',
+        cursor: 'pointer',
+        textAlign: 'left',
+        fontFamily: FONT_UI,
+        background: active ? colors.accentWash : hover ? 'oklch(0.60 0.135 280 / 0.08)' : 'transparent',
+        color: active ? colors.text : muted ? colors.textFaint : colors.textDim,
+        fontSize: muted ? 12 : 13,
+        fontWeight: muted ? 600 : 700,
+        whiteSpace: 'nowrap',
+        transition: `background ${motion.base} ${motion.ease}, color ${motion.base} ${motion.ease}`,
+      }}
+    >
+      <Icon size={16} strokeWidth={2} color={active ? colors.accent : colors.textFaint} style={{ flex: 'none' }} />
+      {!collapsed && label}
+    </button>
+  )
+}
 
 export default function AppShell() {
   const initial = (new URLSearchParams(window.location.search).get('section') as Section) || 'library'
   const [section, setSection] = useState<Section>(initial)
+  const [collapsed, setCollapsed] = useState(false)
+  // Active Mix Trainer game: full-bleed, no sidebar (design 09).
+  const [inTrainerSession, setInTrainerSession] = useState(false)
+  // Lives here (never unmounts) instead of inside PrepareView, so leaving Prepare and coming back doesn't lose the
+  // already-loaded review/vocal data and re-pay their cost (both spawn Python and read the whole library, "takes
+  // seconds" per existing comments in ReviewSection.tsx/VocalSection.tsx/vocalLogic.ts) - the same switch-based
+  // navigation below (no router) fully unmounts PrepareView on every section change, same as any other section.
+  // Library also reads `review` now, sharing the same data instead of a separate fetch. Deliberately NOT the
+  // display:none keep-alive pattern removed from Mix Trainer above (that caused a real canvas-measured-while-
+  // hidden bug) - PrepareView still fully unmounts/remounts, only the data itself survives, one level up.
+  const review = useReviewState()
+  const vocal = useVocalState()
+  const libraries = useLibraryState()
+  // Discover's "Recommended for you" starts loading the moment the app opens, not when the user first clicks
+  // Discover (DiscoverView.tsx fully unmounts/remounts on every section change same as everything else here - see
+  // the comment above). recommendationsCache.ts caches the result at module scope, so DiscoverView's own mount
+  // just reads (or joins) this same request instead of firing a second one.
+  useEffect(() => {
+    prefetchRecommendations()
+  }, [])
+  // Resumes watching any real ANALYZE run that was still going when the page was last open (analysisRunsStore.ts
+  // persists in-flight runIds to localStorage) - the Python subprocess itself never stopped on a refresh, only
+  // the UI lost track of it. AnalysisRunsBar (mounted below, outside the per-section <main>) is what actually
+  // shows progress, and stays visible across every section/tab since this component never unmounts.
+  useEffect(() => {
+    resumeInFlightRuns()
+  }, [])
 
   return (
     <div style={{ ...pageStyle, minHeight: '100vh', display: 'flex' }}>
-      <nav
-        style={{
-          width: SIDEBAR_WIDTH,
-          flex: 'none',
-          borderRight: `1px solid ${colors.cardBorder}`,
-          padding: '22px 0',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 2,
-        }}
-      >
-        <div
+      {!(section === 'trainer' && inTrainerSession) && (
+        <nav
           style={{
-            fontSize: 13,
-            fontWeight: 700,
-            letterSpacing: 1.5,
-            color: colors.textDim,
-            padding: '0 22px 22px',
-            marginBottom: 6,
-            borderBottom: `1px solid ${colors.cardBorder}`,
+            width: collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH,
+            flex: 'none',
+            background: colors.sidebar,
+            borderRight: `1px solid ${colors.cardBorder}`,
+            padding: '16px 12px',
+            display: 'flex',
+            flexDirection: 'column',
+            boxSizing: 'border-box',
+            position: 'sticky',
+            top: 0,
+            height: '100vh',
           }}
         >
-          PHA
-        </div>
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon
-          const active = section === item.id
-          return (
-            <button
-              key={item.id}
-              onClick={() => setSection(item.id)}
-              style={{
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 11,
-                background: active ? 'rgba(59,127,217,0.10)' : 'transparent',
-                border: 'none',
-                borderLeft: `2px solid ${active ? colors.accent : 'transparent'}`,
-                color: active ? colors.text : colors.textDim,
-                fontSize: 13,
-                fontWeight: active ? 600 : 400,
-                padding: '10px 22px',
-                cursor: 'pointer',
-                textAlign: 'left',
-              }}
-            >
-              <Icon size={15} strokeWidth={active ? 2.25 : 1.75} color={active ? colors.accent : colors.textFaint} />
-              {item.label}
-            </button>
-          )
-        })}
-      </nav>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px 20px' }}>
+            <div style={{ width: 24, height: 24, borderRadius: 6, background: colors.accent, flex: 'none' }} />
+            {!collapsed && <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>PHA</div>}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
+            {NAV_ITEMS.map((item) => (
+              <NavButton key={item.id} label={item.label} icon={item.icon} active={section === item.id} collapsed={collapsed} onClick={() => setSection(item.id)} />
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, borderTop: `1px solid ${colors.divider}`, paddingTop: 8, marginTop: 8 }}>
+            <NavButton label="Collapse" icon={collapsed ? PanelLeftOpen : PanelLeftClose} muted collapsed={collapsed} onClick={() => setCollapsed((c) => !c)} />
+            <NavButton label="Settings" icon={SettingsIcon} muted active={section === 'settings'} collapsed={collapsed} onClick={() => setSection('settings')} />
+          </div>
+        </nav>
+      )}
 
       {/* Mix Trainer is a real conditional mount, same as every other
           section - leaving 'trainer' unmounts MixTrainerApp entirely
@@ -97,12 +160,18 @@ export default function AppShell() {
           other sections which share a centered CONTENT_MAX_WIDTH (see
           theme.ts). */}
       <main style={{ flex: 1, minWidth: 0, overflow: 'auto' }}>
-        {section === 'library' && <LibraryView />}
-        {section === 'discover' && <DiscoverView />}
-        {section === 'prepare' && <PrepareView />}
-        {section === 'settings' && <SettingsView />}
-        {section === 'trainer' && <MixTrainerApp />}
+        {/* key={section} forces a fresh mount per switch (each section already fully unmounts/remounts - see the
+            comment above), which replays the pha-enter fade-in (motion.css) every time. A plain wrapper div, not
+            constrained, so it doesn't fight Trainer's own unconstrained-width requirement. */}
+        <div key={section} className="pha-enter" style={{ width: '100%', height: '100%' }}>
+          {section === 'library' && <LibraryView review={review} libraries={libraries} />}
+          {section === 'discover' && <DiscoverView />}
+          {section === 'prepare' && <PrepareView review={review} vocal={vocal} />}
+          {section === 'settings' && <SettingsView />}
+          {section === 'trainer' && <MixTrainerApp onSessionChange={setInTrainerSession} />}
+        </div>
       </main>
+      <AnalysisRunsBar sidebarWidth={section === 'trainer' && inTrainerSession ? 0 : collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH} />
     </div>
   )
 }

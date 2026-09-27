@@ -1,8 +1,8 @@
 // Thin client for /api/rekordbox-review/* (frontend/devserver/rekordboxReviewPlugin.ts).
 // Every failure is turned into a plain-Spanish message; nothing here decides
 // anything about cues or Rekordbox - the backend is the only authority.
-import type { BatchDeletePreviewRow, BatchDeleteResultRow, BatchForgetResultRow, DecisionData, DeletePreview, DeleteResult, PlaylistGroup, ReviewEntry, ReviewPreview } from './reviewLogic'
-import type { VocalQuestion, VocalResponse, VocalSibling } from './vocalLogic'
+import type { BatchDeletePreviewRow, BatchDeleteResultRow, BatchForgetResultRow, DecisionData, DeletePreview, DeleteResult, PlaylistGroup, ReviewEntry, ReviewPreview, TrackLibrary } from './reviewLogic'
+import type { VocalQuestion, VocalResponse } from './vocalLogic'
 
 const BASE = '/api/rekordbox-review'
 
@@ -112,8 +112,6 @@ export const reviewApi = {
     call<{ answer: unknown; cuesChanged: boolean; message: string }>('POST', 'vocal-answer', { contentId, quadrature, respuesta }),
   vocalUndo: (contentId: string, quadrature: number) => call<{ undone: boolean; cuesChanged: boolean; message: string }>('POST', 'vocal-undo', { contentId, quadrature }),
   vocalPolicy: (rule?: 'v1' | 'v2') => call<{ policy: { old_library_auto_rule: 'v1' | 'v2' } }>(rule ? 'POST' : 'GET', 'vocal-policy', rule ? { rule } : undefined),
-  vocalSiblings: (contentId: string, quadrature: number) =>
-    call<{ siblings: VocalSibling[] }>('GET', `vocal-siblings?contentId=${encodeURIComponent(contentId)}&quadrature=${quadrature}`),
   vocalBatchAnswer: (contentId: string, quadratures: number[], respuesta: VocalResponse) =>
     call<{ applied: unknown[]; quadratures: number[]; cuesChanged: boolean; message: string }>('POST', 'vocal-batch-answer', { contentId, quadratures, respuesta }),
   vocalBatchUndo: (contentId: string, quadratures: number[]) =>
@@ -139,4 +137,11 @@ export const reviewApi = {
   /** Real batch deletion - NEVER call without the user having confirmed via BatchDeleteDialog first. */
   deleteBatch: (keys: string[]) => call<{ tracks: BatchDeleteResultRow[] }>('POST', 'delete-batch', { keys, confirm: true }),
   forgetBatch: (keys: string[]) => call<{ tracks: BatchForgetResultRow[] }>('POST', 'forget-batch', { keys }),
+  // ---- user-defined libraries (Library view) - see track_libraries.py; unrelated to the old/new/dev source tag.
+  libraryList: () => call<{ libraries: TrackLibrary[]; assignments: Record<string, string> }>('GET', 'library-list'),
+  libraryCreate: (name: string) => call<{ library: TrackLibrary }>('POST', 'library-create', { name }),
+  libraryRename: (id: string, name: string) => call<{ library: TrackLibrary }>('POST', 'library-rename', { id, name }),
+  libraryDelete: (id: string) => call<{ id: string }>('POST', 'library-delete', { id }),
+  /** `libraryId: null` unassigns every given key. A single key and a bulk move are the same call. */
+  libraryAssign: (keys: string[], libraryId: string | null) => call<{ moved: number; libraryId: string | null }>('POST', 'library-assign', { keys, libraryId }),
 }

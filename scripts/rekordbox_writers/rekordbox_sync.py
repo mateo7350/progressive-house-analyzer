@@ -412,6 +412,17 @@ def state_hash(fp, decision, d) -> str:
     return hashlib.sha256(json.dumps({"fp": fp, "decision": dec, "cues": cues}, sort_keys=True).encode()).hexdigest()
 
 
+def drop_vocal_changed_if_approved(flags: list[dict], decision: dict | None, fp) -> list[dict]:
+    """VOCAL_ANSWER_CHANGED means a vocal answer moved this track's cues away from the plain automatic proposal -
+    but if a current, non-stale approval already covers exactly this cue set (a plain "Sí, está bien", or
+    review_api.py's automatic carry-forward when the answer changes a track that was already approved), there is
+    nothing left to review for it. Only drops the one code; every other flag (including a stale/missing approval
+    on a track that DOES still need review) is untouched."""
+    if not rd.usable(decision, fp):
+        return flags
+    return [f for f in flags if f["code"] != "VOCAL_ANSWER_CHANGED"]
+
+
 def eligibility(flags: list[dict], decision: dict | None, fp, d: dict) -> tuple[bool, str]:
     """Write policy: never with a blocker; always needs a current (non-stale) approval; guards must pass."""
     blockers = [f for f in flags if f["severity"] == BLOCKER]
@@ -451,7 +462,7 @@ def inspect_track(session, tables, plan, decisions_dir=None, probe=True, decisio
     if probe and grid and plan.get("cues"):
         import audio_probe
         audible = audio_probe.first_audible_ms(plan["path"])
-    flags = compute_flags(plan, grid, in_rekordbox=True, first_audible_ms=audible)
+    flags = drop_vocal_changed_if_approved(compute_flags(plan, grid, in_rekordbox=True, first_audible_ms=audible), dec, fp)
     eff = dec if rd.usable(dec, fp) else None
     d = decide_track(plan, grid, len(manual), decision=eff, audible_ms=audible)
     phrase_info = evaluate_phrase_rule([float(c["start_seconds"]) * 1000.0 for c in plan["cues"]], grid, audible) if grid else None

@@ -4,7 +4,7 @@
 // this file only renders state and forwards the user's intent. Approvals are
 // persisted server-side (data/review_decisions), never only in React state.
 import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { AlertTriangle, Check, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, LoaderCircle, RefreshCw } from 'lucide-react'
 import { colors, REKORDBOX_COLOR_HEX, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
 import { useAvailableListHeight } from '../app/useAvailableListHeight'
 import { SkeletonRows } from '../app/LoadingSkeleton'
@@ -348,7 +348,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
           source={source}
           real={real}
           currentTimeSeconds={currentTimeSeconds}
-          beatTimes={preview.grid.slice(0, 2).map(([ms]) => ms / 1000)}
+          beatTimes={preview.grid.map(([ms]) => ms / 1000)}
           phraseSegments={[]}
           mode="threeBand"
           pxPerSecond={CDJ_PX_PER_SECOND}
@@ -650,7 +650,13 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
             {entry.source === 'old' ? 'Biblioteca vieja' : entry.source === 'new' ? 'Biblioteca nueva' : 'Track de desarrollo'} · {decisionLabel(entry)} · {entry.proposedCues} cues propuestos
           </div>
         </div>
-        <DeleteTrackDialog entryKey={entry.key} onDeleted={state.removeEntry} />
+        <DeleteTrackDialog
+          entryKey={entry.key}
+          onDeleted={(key) => {
+            state.removeEntry(key)
+            if (entry.contentId) vocal.removeTrack(entry.contentId)
+          }}
+        />
       </div>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
@@ -911,6 +917,18 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
   }
   const { entries, groups } = state
   const vocalPendingByContentId = useMemo(() => pendingCountByContentId(vocal.questions), [vocal.questions])
+  // How many of THIS track's vocal answers are marked (staged, not yet applied) - for the small "N marcadas"
+  // badge on each row in the list below, so you can tell which tracks you already went through without opening
+  // them, even after leaving and coming back. Purely additive to the existing row layout/chips.
+  const vocalStagedByContentId = useMemo(() => {
+    const map = new Map<string, number>()
+    if (vocal.staged.size === 0) return map
+    for (const q of vocal.questions) {
+      if (!vocal.staged.has(q.id)) continue
+      map.set(q.contentId, (map.get(q.contentId) ?? 0) + 1)
+    }
+    return map
+  }, [vocal.questions, vocal.staged])
   useEffect(() => setPlaylist(resolveInitialGroup(groups, loadPersistedPlaylistFilter())), [groups])
   const choosePlaylist = (id: string) => {
     setPlaylist(id)
@@ -937,6 +955,15 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
         <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => void state.refresh()} disabled={state.loading}>
           <RefreshCw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />{state.loading ? 'Actualizando…' : 'Actualizar'}
         </button>
+        {/* GLOBAL across every track, not just the one currently open - respuestas de voz marcadas ("Guardar
+            respuesta" en la pestaña Vocales) de cualquier track se acumulan en vocal.staged (useVocalState, una
+            sola instancia para todo Prepare) hasta que se aplican todas juntas acá, de una sola vez. */}
+        {vocal.staged.size > 0 && (
+          <button style={vocal.applying ? buttonDisabled : { ...smallBtn, background: colors.accent, color: colors.accentText }} disabled={vocal.applying} onClick={() => void vocal.applyStaged()}>
+            {vocal.applying ? <LoaderCircle size={11} className="pha-spin" style={{ marginRight: 4, verticalAlign: -1 }} /> : null}
+            {vocal.applying && vocal.applyProgress ? `Aplicando… (${vocal.applyProgress.done}/${vocal.applyProgress.total})` : `Aplicar ${vocal.staged.size} ${vocal.staged.size === 1 ? 'respuesta de voz' : 'respuestas de voz'}`}
+          </button>
+        )}
         <button style={clean.length ? smallBtn : buttonDisabled} disabled={!clean.length} onClick={() => void state.approveClean()}>Aprobar todos los que no tienen dudas ({clean.length})</button>
         <button
           style={writable.length && !state.rekordboxOpen ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
@@ -1007,7 +1034,17 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
                   color: colors.text, fontFamily: 'inherit', cursor: 'pointer',
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
+                  {e.contentId && (vocalStagedByContentId.get(e.contentId) ?? 0) > 0 && (
+                    <span
+                      title="Respuestas de voz marcadas en este track, todavía sin aplicar"
+                      style={{ flex: 'none', fontSize: 9.5, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: colors.accent, color: colors.accentText }}
+                    >
+                      {vocalStagedByContentId.get(e.contentId)} marcada{(vocalStagedByContentId.get(e.contentId) ?? 0) === 1 ? '' : 's'}
+                    </span>
+                  )}
+                </div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
                   {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, e.contentId ? vocalPendingByContentId.get(e.contentId) : undefined)} />)}
                   <span style={{ fontSize: 10, color: e.stale ? colors.warn : colors.textFaint, marginLeft: 'auto' }}>{decisionLabel(e)} · {e.proposedCues} cues</span>

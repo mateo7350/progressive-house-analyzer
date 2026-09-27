@@ -26,7 +26,7 @@
 // The proxy (bandcampProxyPlugin.ts) already does one bounded retry + a
 // short TTL cache per upstream URL - this file does not retry on its own,
 // to avoid doubling up the request budget.
-import type { DiscoveryProvider, DiscoveryResult, DiscoverySearchFilters, InspectOutcome, PricingInfo, RelevanceStatus, SearchDiagnostics, SearchOutcome, StyleSearchDiagnostics, StyleSearchOutcome } from './discoveryProvider'
+import type { DiscoveryProvider, DiscoveryResult, DiscoverySearchFilters, InspectOutcome, ReleaseOutcome, PricingInfo, RelevanceStatus, SearchDiagnostics, SearchOutcome, StyleSearchDiagnostics, StyleSearchOutcome } from './discoveryProvider'
 import { computeRelevance, DEFAULT_TRUSTED_SEEDS } from './relevanceEngine'
 import { buildSeedProfile, rankStylePool, type StyleCandidateInput } from './styleSearch'
 
@@ -147,7 +147,7 @@ interface TralbumBlob {
   art_id?: number
   id?: number
   item_type?: string
-  trackinfo?: Array<{ id?: number }>
+  trackinfo?: Array<{ id?: number; track_num?: number | null; title?: string; artist?: string | null; file?: Record<string, string> | null }>
 }
 
 // UNCHANGED - identical pricing logic to before this turn. Exported for
@@ -298,6 +298,39 @@ function buildResult(candidate: Candidate, tralbum: TralbumBlob | null, tags: st
     relevanceStatus: relevance.status,
     relevanceReasons: relevance.reasons,
   } satisfies DiscoveryResult
+}
+
+/** An album / EP / single page as one card per track (Discover "load from
+ * link"). Everything comes from the ONE tralbum blob already fetched for the
+ * release page - no request per track:
+ *  - title/artist: the track's own (artist falls back to the release artist);
+ *  - tags, pricing, artwork, relevance: the release's (Bandcamp prices the
+ *    release; individual tracks are not priced separately in this data);
+ *  - sourceUrl: the release URL, so "Open in Bandcamp" / download / import
+ *    keep working exactly as for any other card;
+ *  - preview: the track's own public stream through the existing stream
+ *    proxy (`&track=<track_num>`), only when that track really has one -
+ *    otherwise no preview (never another track's audio). */
+export function buildReleaseTracks(releaseUrl: string, tralbum: TralbumBlob | null, tags: string[]): DiscoveryResult[] {
+  const trackinfo = tralbum?.trackinfo
+  if (!Array.isArray(trackinfo) || trackinfo.length === 0) return []
+  const base = buildResult({ sourceUrl: releaseUrl, discoveredBy: new Set(['manual:release']) }, tralbum, tags)
+  const releaseTitle = tralbum?.current?.title
+  return trackinfo.map((t, i) => {
+    const trackNum = typeof t.track_num === 'number' ? t.track_num : i + 1
+    const hasStream = typeof t.file?.['mp3-128'] === 'string'
+    return {
+      ...base,
+      id: `${releaseUrl}#track-${trackNum}`,
+      title: t.title || '(untitled)',
+      artist: t.artist || base.artist,
+      release: releaseTitle,
+      // The release-level embed would play the whole album from track 1:
+      // never offered per track. A track without a public stream has no preview.
+      previewEmbedUrl: undefined,
+      streamPath: hasStream ? `/api/discover/stream-audio?url=${encodeURIComponent(releaseUrl)}&track=${trackNum}` : undefined,
+    }
+  })
 }
 
 async function resolveAndBuild(candidateList: Candidate[]): Promise<{ built: DiscoveryResult[] } & ErrorFlags> {
@@ -502,6 +535,24 @@ export class BandcampDiscoveryProvider implements DiscoveryProvider {
     const candidate = { sourceUrl: trimmed, discoveredBy: new Set(['manual:inspect']) }
     const result = buildResult(candidate, outcome.data.tralbum, outcome.data.tags)
     return { ok: true, result }
+  }
+
+  // LOAD FROM LINK: an album / EP / single URL -> every track as a card. ONE
+  // request (the release's own page, served from the proxy's 10-minute cache
+  // if it was seen recently); the tracks' previews reuse that same cached
+  // page, so listening costs no further Bandcamp requests either.
+  async inspectRelease(url: string): Promise<ReleaseOutcome> {
+    const trimmed = url.trim()
+    if (!isValidBandcampReleaseUrl(trimmed)) return { ok: false, error: 'invalid_url' }
+    const outcome = await fetchTralbumAndTags(trimmed)
+    if (!outcome.ok) {
+      const error = outcome.kind === 'rate_limited' ? 'rate_limited' : outcome.kind === 'network_error' ? 'network_error' : 'schema_error'
+      return { ok: false, error }
+    }
+    const tracks = buildReleaseTracks(trimmed, outcome.data.tralbum, outcome.data.tags)
+    if (tracks.length === 0) return { ok: false, error: 'not_a_release' }
+    const { tralbum } = outcome.data
+    return { ok: true, release: { title: tralbum?.current?.title || '(untitled)', artist: tralbum?.artist || tracks[0].artist, url: trimmed }, tracks }
   }
 
   acquire(result: DiscoveryResult): { checkoutUrl: string } {

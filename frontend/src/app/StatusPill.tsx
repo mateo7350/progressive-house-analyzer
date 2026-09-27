@@ -1,59 +1,48 @@
 // Small shared status pill used by Library/Prepare to render
 // WorkflowStatus/ArtifactStatus consistently. Not used by the Trainer.
-import { colors } from './theme'
+import { colors, pillStyle } from './theme'
 import type { WorkflowStatus } from './types/track'
 
 const WORKFLOW_LABEL: Record<WorkflowStatus, string> = {
-  discovered: 'DISCOVERED',
-  classified: 'CLASSIFIED',
-  downloaded: 'DOWNLOADED',
-  imported: 'IMPORTED',
-  analyzing: 'ANALYZING',
-  analyzed: 'ANALYZED',
-  cues_ready: 'CUES READY',
-  cues_approved: 'CUES APPROVED',
-  rekordbox_synced: 'SYNCED',
-  error: 'ERROR',
+  discovered: 'Discovered',
+  classified: 'Classified',
+  downloaded: 'Downloaded',
+  imported: 'Imported',
+  analyzing: 'Analyzing',
+  analyzed: 'Analyzed',
+  cues_ready: 'Cues ready',
+  cues_approved: 'Cues approved',
+  rekordbox_synced: 'Synced',
+  error: 'Error',
 }
 
-const WORKFLOW_COLOR: Record<WorkflowStatus, string> = {
-  discovered: colors.textFaint,
-  classified: colors.textDim,
-  downloaded: colors.textDim,
-  imported: colors.textDim,
-  analyzing: colors.warn,
-  analyzed: '#8bd450',
-  cues_ready: colors.warn,
-  cues_approved: '#8bd450',
-  rekordbox_synced: colors.good,
-  error: colors.danger,
+// Design status pills: tinted wash + matching text (green = done, amber =
+// in progress / needs attention, neutral = not started, red = error).
+const NEUTRAL = { wash: colors.neutralWash, text: colors.textDim }
+const PROGRESS = { wash: colors.warnWash, text: colors.warn }
+const DONE = { wash: colors.goodWash, text: colors.good }
+const WORKFLOW_TONE: Record<WorkflowStatus, { wash: string; text: string }> = {
+  discovered: NEUTRAL,
+  classified: NEUTRAL,
+  downloaded: NEUTRAL,
+  imported: NEUTRAL,
+  analyzing: PROGRESS,
+  analyzed: DONE,
+  cues_ready: PROGRESS,
+  cues_approved: DONE,
+  rekordbox_synced: DONE,
+  error: { wash: colors.dangerWash, text: colors.danger },
 }
 
 export function WorkflowStatusPill({ status }: { status: WorkflowStatus }) {
-  const c = WORKFLOW_COLOR[status]
-  return (
-    <span
-      style={{
-        display: 'inline-block',
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: 0.5,
-        color: c,
-        border: `1px solid ${c}`,
-        borderRadius: 3,
-        padding: '2px 6px',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {WORKFLOW_LABEL[status]}
-    </span>
-  )
+  const tone = WORKFLOW_TONE[status]
+  return <span style={pillStyle(tone.wash, tone.text)}>{WORKFLOW_LABEL[status]}</span>
 }
 
 export function RatingStars({ rating }: { rating?: number }) {
   if (!rating) return <span style={{ color: colors.textFaint, fontSize: 12 }}>—</span>
   return (
-    <span style={{ color: '#ff8c1a', fontSize: 13, letterSpacing: 1 }}>
+    <span style={{ color: colors.warn, fontSize: 13, letterSpacing: 1 }}>
       {'★'.repeat(rating)}
       <span style={{ color: colors.inputBorder }}>{'★'.repeat(5 - rating)}</span>
     </span>

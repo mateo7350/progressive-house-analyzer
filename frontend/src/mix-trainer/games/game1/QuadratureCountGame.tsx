@@ -3,7 +3,7 @@
 // quadratureCountEngine.ts, and renders the CDJ-trainer-styled screen.
 import { useEffect, useRef, useState } from 'react'
 import { loadRealTrackWaveform, type RealTrackWaveform } from '../../../data/realWaveformData'
-import { loadPssiBoundaries, loadQuadratureGrid, TRAINER_TRACKS } from '../../shared/gameData'
+import { loadEligibleTracks, loadPssiBoundaries, loadQuadratureGrid, pickRandom, type EligibleTrack } from '../../shared/gameData'
 import { checkAnswer, generateQuestion, TIMER_SECONDS } from './quadratureCountEngine'
 import { getHighScore, reportScore } from './highScoreStorage'
 import type { Difficulty, PssiBoundaries, Question, QuadratureGrid } from '../../shared/types'
@@ -36,9 +36,23 @@ interface QuadratureCountGameProps {
 
 export default function QuadratureCountGame({ active = true }: QuadratureCountGameProps) {
   const [screen, setScreen] = useState<Screen>('menu')
-  const [trackId, setTrackId] = useState(TRAINER_TRACKS[0].id)
+  // Live pool from the Track Registry (real Rekordbox import + ANLZ +
+  // analysis READY) - never a hardcoded list. null while loading, [] is a
+  // valid "nothing eligible yet" result.
+  const [eligibleTracks, setEligibleTracks] = useState<EligibleTrack[] | null>(null)
+  // Randomized so the same track doesn't always land here by default -
+  // players can still change it via the dropdown below. Empty until the
+  // eligible pool loads.
+  const [trackId, setTrackId] = useState('')
   const [difficulty, setDifficulty] = useState<Difficulty>('hard')
   const [menuError, setMenuError] = useState<string | null>(null)
+
+  useEffect(() => {
+    loadEligibleTracks().then((tracks) => {
+      setEligibleTracks(tracks)
+      if (tracks.length > 0) setTrackId((current) => current || pickRandom(tracks).id)
+    })
+  }, [])
 
   const [real, setReal] = useState<RealTrackWaveform | null>(null)
   const [grid, setGrid] = useState<QuadratureGrid | null>(null)
@@ -170,32 +184,40 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
     })()
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0d0e11', fontFamily: 'Helvetica,Arial,sans-serif', color: '#e8e8ea', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>QUADRATURE COUNT</div>
-        <div style={{ fontSize: 12, color: '#8b8f97', marginBottom: 20 }}>
+        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
           Mix Trainer — Game 1. ¿Cuántas cuadraturas hay entre A y B?
         </div>
 
         {screen === 'menu' && (
-          <div style={{ background: '#171c26', border: '1px solid #2a3242', borderRadius: 6, padding: 24 }}>
+          <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24 }}>
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: '#8b8f97', letterSpacing: 1, marginBottom: 6 }}>TRACK</div>
-              <select
-                value={trackId}
-                onChange={(e) => setTrackId(e.target.value)}
-                style={{ background: '#24262b', border: '1px solid #3a3d44', color: '#d9dadd', fontSize: 13, padding: '8px 10px', borderRadius: 3, width: '100%' }}
-              >
-                {TRAINER_TRACKS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TRACK</div>
+              {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>Cargando tracks...</div>}
+              {eligibleTracks !== null && eligibleTracks.length === 0 && (
+                <div style={{ fontSize: 12, color: 'oklch(0.72 0.12 25)' }}>
+                  No hay tracks elegibles todavía (necesitan estar importados a Rekordbox con ANLZ real).
+                </div>
+              )}
+              {eligibleTracks !== null && eligibleTracks.length > 0 && (
+                <select
+                  value={trackId}
+                  onChange={(e) => setTrackId(e.target.value)}
+                  style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontSize: 13, padding: '8px 10px', borderRadius: 6, width: '100%' }}
+                >
+                  {eligibleTracks.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} — {t.artist}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: '#8b8f97', letterSpacing: 1, marginBottom: 6 }}>DIFFICULTY</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>DIFFICULTY</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {DIFFICULTIES.map((d) => (
                   <button
@@ -205,9 +227,9 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                       flex: '1 1 100px',
                       padding: '10px 8px',
                       borderRadius: 4,
-                      border: '1px solid ' + (difficulty === d ? '#3b7fd9' : '#3a3d44'),
-                      background: difficulty === d ? '#3b7fd9' : '#24262b',
-                      color: difficulty === d ? '#fff' : '#c7c9cd',
+                      border: '1px solid ' + (difficulty === d ? 'oklch(0.60 0.135 280)' : 'oklch(0.36 0.016 250)'),
+                      background: difficulty === d ? 'oklch(0.60 0.135 280)' : 'oklch(0.23 0.014 250)',
+                      color: difficulty === d ? '#fff' : 'oklch(0.68 0.01 250)',
                       fontWeight: 700,
                       fontSize: 12,
                       letterSpacing: 0.5,
@@ -218,36 +240,41 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                   </button>
                 ))}
               </div>
-              <div style={{ fontSize: 11, color: '#6d7177', marginTop: 8 }}>
-                High score ({DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: '#ff8c1a' }}>{highScore}</strong>
+              <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginTop: 8 }}>
+                High score ({DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
               </div>
             </div>
 
-            {menuError && <div style={{ color: '#ff6666', fontSize: 12, marginBottom: 12 }}>{menuError}</div>}
+            {menuError && <div style={{ color: 'oklch(0.72 0.12 25)', fontSize: 12, marginBottom: 12 }}>{menuError}</div>}
 
             <button
               onClick={startGame}
-              style={{ background: '#3b7fd9', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 4, cursor: 'pointer', letterSpacing: 0.5 }}
+              disabled={!trackId}
+              style={
+                trackId
+                  ? { background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'pointer', letterSpacing: 0.5 }
+                  : { background: 'oklch(0.30 0.02 250)', border: 'none', color: 'oklch(0.55 0.01 250)', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'default', letterSpacing: 0.5 }
+              }
             >
               START
             </button>
           </div>
         )}
 
-        {screen === 'loading' && <div style={{ color: '#8b8f97' }}>Cargando datos reales del track...</div>}
+        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando datos reales del track...</div>}
 
         {screen === 'playing' && question && real && deck && (
-          <div style={{ background: '#171c26', border: '1px solid #2a3242', borderRadius: 6, padding: 18 }}>
+          <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ fontSize: 12, color: '#8b8f97' }}>
-                SCORE <strong style={{ color: '#e8e8ea', fontSize: 16 }}>{score}</strong>
+              <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
+                SCORE <strong style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{score}</strong>
               </div>
-              <div style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? '#ff5c5c' : '#ff8c1a' }}>
+              <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)' }}>
                 {timeLeft.toFixed(1)}s
               </div>
             </div>
-            <div style={{ height: 4, background: '#24262b', borderRadius: 2, marginBottom: 16, overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${Math.max(0, (timeLeft / TIMER_SECONDS) * 100)}%`, background: timeLeft <= 3 ? '#ff5c5c' : '#3b7fd9', transition: 'width 0.1s linear' }} />
+            <div style={{ height: 4, background: 'oklch(0.23 0.014 250)', borderRadius: 2, marginBottom: 16, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${Math.max(0, (timeLeft / TIMER_SECONDS) * 100)}%`, background: timeLeft <= 3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)', transition: 'width 0.1s linear' }} />
             </div>
 
             <div style={{ marginBottom: 16 }}>
@@ -265,11 +292,11 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                 value={input}
                 onChange={(e) => setInput(e.target.value.replace(/[^0-9]/g, ''))}
                 onKeyDown={onInputKeyDown}
-                style={{ width: 100, fontSize: 22, textAlign: 'center', background: '#24262b', border: '1px solid #3a3d44', color: '#fff', borderRadius: 4, padding: '8px 0', fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace' }}
+                style={{ width: 100, fontSize: 22, textAlign: 'center', background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: '#fff', borderRadius: 6, padding: '8px 0', fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace' }}
               />
               <button
                 onClick={submitAnswer}
-                style={{ background: '#3b7fd9', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '0 20px', borderRadius: 4, cursor: 'pointer' }}
+                style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '0 20px', borderRadius: 6, cursor: 'pointer' }}
               >
                 ENTER
               </button>
@@ -278,23 +305,23 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
         )}
 
         {screen === 'gameover' && (
-          <div style={{ background: '#171c26', border: '1px solid #2a3242', borderRadius: 6, padding: 24, textAlign: 'center' }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: '#ff5c5c', marginBottom: 16 }}>GAME OVER</div>
-            <div style={{ fontSize: 13, color: '#8b8f97' }}>SCORE</div>
+          <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, textAlign: 'center' }}>
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>GAME OVER</div>
+            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>SCORE</div>
             <div style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>{finalScore}</div>
-            <div style={{ fontSize: 12, color: '#8b8f97' }}>
-              High score ({DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: '#ff8c1a' }}>{highScore}</strong>
+            <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
+              High score ({DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
             <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
               <button
                 onClick={startGame}
-                style={{ background: '#3b7fd9', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 4, cursor: 'pointer' }}
+                style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
                 RETRY
               </button>
               <button
                 onClick={() => setScreen('menu')}
-                style={{ background: '#24262b', border: '1px solid #3a3d44', color: '#e8e8ea', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 4, cursor: 'pointer' }}
+                style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
                 MENU
               </button>

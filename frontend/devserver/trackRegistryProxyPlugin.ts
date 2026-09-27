@@ -27,6 +27,7 @@ import {
   resolvePrepareInfo,
   computeGroundTruthRefresh,
   getTrainerEligibleTracks,
+  findByAudioPath,
 } from './trackRegistryStore'
 
 const ROOT = join(__dirname, '..', '..')
@@ -55,6 +56,27 @@ export function trackRegistryProxyPlugin(): Plugin {
           try {
             const doc = readRegistry(REGISTRY_PATH)
             sendJson(200, { tracks: listTrackSummaries(doc) })
+          } catch (err) {
+            sendJson(500, { error: `registry_read_failed: ${String(err)}` })
+          }
+          return
+        }
+
+        // Resolves a ReviewEntry's path to a registryTrackId, if any - so Pipeline (which only has ReviewEntry,
+        // never a registryTrackId, unlike the old mock Track data) can still offer "Edit Sections (Ground Truth)"
+        // for a track that IS registered. Wraps the existing findByAudioPath (already used server-side by
+        // attachAnalysisRun) in a route - no new lookup logic. null is a normal "not registered yet" result, not
+        // an error - same treatment attachAnalysisRun already gives it.
+        if (reqUrl.pathname === '/api/tracks/by-path' && req.method === 'GET') {
+          const path = reqUrl.searchParams.get('path') ?? ''
+          if (!path) {
+            sendJson(400, { error: 'missing_path' })
+            return
+          }
+          try {
+            const doc = readRegistry(REGISTRY_PATH)
+            const entry = findByAudioPath(doc, path)
+            sendJson(200, { registryTrackId: entry?.registry_track_id ?? null })
           } catch (err) {
             sendJson(500, { error: `registry_read_failed: ${String(err)}` })
           }

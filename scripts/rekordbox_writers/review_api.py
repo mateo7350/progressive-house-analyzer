@@ -22,6 +22,7 @@ import unanalyzed_tracks as ut  # noqa: E402
 import vocal_questions as vq  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
 import forgotten_tracks as ft  # noqa: E402
+import track_libraries as tl  # noqa: E402
 from bar_positions import Locator, phase_bar_pulse, phase_sentence  # noqa: E402
 from review_flags import compute_flags  # noqa: E402
 
@@ -556,29 +557,76 @@ def _answer_common(req: dict):
     return _ctx_from_content_id(req), q
 
 
-def _vocal_result(ctx: dict, extra: dict) -> dict:
+def _current_plan(ctx: dict) -> dict | None:
+    """Snapshot of ctx's plan with all its CURRENT vocal answers already applied, taken BEFORE the caller makes its
+    own change - lets _vocal_result tell whether that one change actually moved the resulting cues, so an existing
+    plain approval can be carried forward onto them (see _carry_forward_vocal_approval)."""
+    base = _base_plan_for(ctx)
+    return vq.apply_to_plan(base, ctx) if base is not None else None
+
+
+def _carry_forward_vocal_approval(ctx: dict, old_plan: dict | None, new_plan: dict | None) -> bool:
+    """A vocal answer just changed this track's proposed cues. If it was already approved - a PLAIN approval, with
+    no manual phase/shift/cue overrides - and that approval was still current right before this change, re-save the
+    same approval onto the new cues automatically: the user already made an explicit decision (answering the vocal
+    question), so re-clicking "Sí, está bien" in "Corregir cues" would only be re-confirming the same thing. A
+    decision with any manual edit is left untouched (falls back into "Para revisar" as before) - its cue_overrides
+    reference cue INDEXES that may no longer even apply once the cue list changes, so that judgment call stays with
+    the user. This only ever refreshes the LOCAL decision file, exactly like clicking "Sí, está bien" would - never
+    writes to Rekordbox by itself; "Escribir todos los aprobados" (or the batch write) stays a separate, explicit
+    action the user still has to take."""
+    if old_plan is None or new_plan is None:
+        return False
+    key = rd.decision_key(old_plan)
+    decision = rd.load_decision(key)
+    if decision is None or rd.has_edits(decision) or decision.get("status") not in ("approved", "corrected"):
+        return False
+    grid = _grid_for(ctx)
+    old_fp = rd.fingerprint(old_plan, grid)
+    if not rd.usable(decision, old_fp):
+        return False
+    new_fp = rd.fingerprint(new_plan, grid)
+    if new_fp == old_fp:
+        return False  # this change didn't actually move the cues - the existing approval is still exactly current
+    try:
+        rd.save_decision(key, new_plan, new_fp, {"status": decision["status"], "phase_offset_beats": 0, "global_shift": {"bars": 0, "beats": 0}, "cue_overrides": {}})
+    except ValueError:
+        return False
+    return True
+
+
+def _vocal_result(ctx: dict, old_plan: dict | None, extra: dict) -> dict:
     _reset_plans_cache()
     base = _base_plan_for(ctx)
-    changed = base is not None and vq.apply_to_plan(base, ctx) is not base
-    return {"ok": True, **extra, "cuesChanged": changed,
-            "message": "Guardado. Este track vuelve a «Para revisar»: cambió por tu respuesta de voz." if changed else "Guardado."}
+    new_plan = vq.apply_to_plan(base, ctx) if base is not None else None
+    changed = base is not None and new_plan is not base
+    carried = _carry_forward_vocal_approval(ctx, old_plan, new_plan)
+    if carried:
+        message = "Guardado y vuelto a aprobar automáticamente con los nuevos cues (ya estaba aprobado): falta escribirlo en Rekordbox."
+    elif changed:
+        message = "Guardado. Este track vuelve a «Para revisar»: cambió por tu respuesta de voz."
+    else:
+        message = "Guardado."
+    return {"ok": True, **extra, "cuesChanged": changed, "carriedApproval": carried, "message": message}
 
 
 def cmd_vocal_answer(req: dict) -> dict:
     ctx, q = _answer_common(req)
+    old_plan = _current_plan(ctx)
     try:
         entry_ = vq.save_answer(ctx, q, str(req.get("respuesta") or ""))
     except ValueError as exc:
         raise ApiError("BAD_ANSWER", str(exc))
     vq.export_labels(vq.old_contexts() + vq.new_contexts())
-    return _vocal_result(ctx, {"answer": entry_})
+    return _vocal_result(ctx, old_plan, {"answer": entry_})
 
 
 def cmd_vocal_undo(req: dict) -> dict:
     ctx, q = _answer_common(req)
+    old_plan = _current_plan(ctx)
     removed = vq.undo_answer(ctx, q)
     vq.export_labels(vq.old_contexts() + vq.new_contexts())
-    return _vocal_result(ctx, {"undone": removed})
+    return _vocal_result(ctx, old_plan, {"undone": removed})
 
 
 def _grid_for(ctx: dict):
@@ -630,6 +678,7 @@ def cmd_vocal_batch_answer(req: dict) -> dict:
     bad = [qn for qn in quadratures if qn not in valid]
     if bad:  # validate the WHOLE list before writing anything - never a partial batch
         raise ApiError("BAD_QUADRATURE", f"La cuadratura {bad[0]} no existe en este track.")
+    old_plan = _current_plan(ctx)
     applied = []
     for qn in quadratures:
         try:
@@ -637,16 +686,17 @@ def cmd_vocal_batch_answer(req: dict) -> dict:
         except ValueError as exc:
             raise ApiError("BAD_ANSWER", str(exc))
     vq.export_labels(vq.old_contexts() + vq.new_contexts())
-    return _vocal_result(ctx, {"applied": applied, "quadratures": [a["quadrature"] for a in applied]})
+    return _vocal_result(ctx, old_plan, {"applied": applied, "quadratures": [a["quadrature"] for a in applied]})
 
 
 def cmd_vocal_batch_undo(req: dict) -> dict:
     """Undoes an explicit list of quadratures of ONE track (mirrors cmd_vocal_batch_answer, for 'deshacer el lote')."""
     ctx = _ctx_from_content_id(req)
     quadratures = _quadrature_list(req)
+    old_plan = _current_plan(ctx)
     undone = [qn for qn in quadratures if vq.undo_answer(ctx, qn)]
     vq.export_labels(vq.old_contexts() + vq.new_contexts())
-    return _vocal_result(ctx, {"undone": undone})
+    return _vocal_result(ctx, old_plan, {"undone": undone})
 
 
 FULL_TRACK_STREAM_SECONDS = 6 * 60 * 60  # generous upper bound (matches reviewGuards.ts's MAX_CUE_MS) - ffmpeg just
@@ -947,12 +997,62 @@ def cmd_waveform_3band(req: dict) -> dict:
         return {"ok": True, "available": False}
     detail_low, detail_mid, detail_high = waveform_export.read_3band_entries(bytes(pwv7.content["entries"]))
     preview_low, preview_mid, preview_high = waveform_export.read_3band_entries(bytes(pwv6.content["entries"]))
-    resolution_hz = (len(detail_low) / duration_seconds) if duration_seconds else 0.0
+    resolution_hz = waveform_export.PWV_DETAIL_HZ
     return {
         "ok": True, "available": True, "resolutionHz": resolution_hz, "durationSeconds": duration_seconds,
         "detail": {"low": detail_low, "mid": detail_mid, "high": detail_high},
         "preview": {"low": preview_low, "mid": preview_mid, "high": preview_high},
     }
+
+
+# ------------------------------------------------------------------------------------------ user-defined libraries
+# Purely organizational (custom name, created/renamed/deleted/assigned freely by the user) - NOT the old/new/dev
+# `source` tag used everywhere above, which is a technical pipeline-provenance marker and is never touched here.
+# See track_libraries.py's own module docstring. Every track key here is the same decision_key() scheme used
+# throughout this file (Rekordbox ContentID, else `pha_<track_id>`), so a library assignment survives a track
+# migrating from track_id to content_id exactly like review_decisions/vocal_answers already do.
+def cmd_library_list(req: dict) -> dict:
+    doc = tl.list_libraries()
+    return {"ok": True, "libraries": doc["libraries"], "assignments": doc["assignments"]}
+
+
+def cmd_library_create(req: dict) -> dict:
+    try:
+        lib = tl.create_library(str(req.get("name") or ""))
+    except ValueError as exc:
+        raise ApiError("BAD_NAME", str(exc))
+    return {"ok": True, "library": lib}
+
+
+def cmd_library_rename(req: dict) -> dict:
+    try:
+        lib = tl.rename_library(str(req.get("id") or ""), str(req.get("name") or ""))
+    except ValueError as exc:
+        raise ApiError("BAD_NAME", str(exc))
+    return {"ok": True, "library": lib}
+
+
+def cmd_library_delete(req: dict) -> dict:
+    library_id = str(req.get("id") or "")
+    try:
+        tl.delete_library(library_id)
+    except ValueError as exc:
+        raise ApiError("UNKNOWN_LIBRARY", str(exc))
+    return {"ok": True, "id": library_id}
+
+
+def cmd_library_assign(req: dict) -> dict:
+    keys = req.get("keys")
+    if not isinstance(keys, list) or not keys or not all(isinstance(k, str) for k in keys):
+        raise ApiError("BAD_KEY", "Lista de tracks inválida.")
+    library_id = req.get("libraryId")
+    if library_id is not None and not isinstance(library_id, str):
+        raise ApiError("BAD_LIBRARY", "Identificador de librería inválido.")
+    try:
+        moved = tl.assign(keys, library_id)
+    except ValueError as exc:
+        raise ApiError("BAD_ASSIGN", str(exc))
+    return {"ok": True, "moved": moved, "libraryId": library_id}
 
 
 COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "vocal-undo": cmd_vocal_undo, "vocal-audio-info": cmd_vocal_audio_info,
@@ -961,7 +1061,9 @@ COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "voc
             "decision": cmd_decision, "vocal-mark-beat": cmd_vocal_mark_beat, "write": cmd_write,
             "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
-            "waveform-3band": cmd_waveform_3band, "unanalyzed-tracks": cmd_unanalyzed_tracks}
+            "waveform-3band": cmd_waveform_3band, "unanalyzed-tracks": cmd_unanalyzed_tracks,
+            "library-list": cmd_library_list, "library-create": cmd_library_create, "library-rename": cmd_library_rename,
+            "library-delete": cmd_library_delete, "library-assign": cmd_library_assign}
 
 
 def main(argv=None) -> int:

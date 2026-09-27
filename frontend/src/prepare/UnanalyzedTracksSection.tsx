@@ -6,10 +6,10 @@
 // evite dos análisis en paralelo, y todo el pipeline corre 100% CPU en esta máquina (sin GPU disponible), así
 // que lanzar varios a la vez competiría por el mismo recurso.
 import { useCallback, useState } from 'react'
-import { colors, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
+import { colors, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
 import { runPhaAnalysis } from './phaAnalysis'
 
-const smallBtn = { ...buttonSecondary, padding: '3px 8px', fontSize: 11 } as const
+const smallBtn = buttonSmall
 
 interface UnanalyzedTrack {
   content_id: string
@@ -74,7 +74,7 @@ export default function UnanalyzedTracksSection({ onAnalyzed }: { onAnalyzed?: (
       const label = trackLabel(t)
       setQueue({ current: i + 1, total: tracks.length, title: label, stage: 'starting' })
       try {
-        const summary = await runPhaAnalysis({ audioPath: t.path }, (stage) => setQueue((q) => (q ? { ...q, stage } : q)))
+        const summary = await runPhaAnalysis({ audioPath: t.path, label }, (stage) => setQueue((q) => (q ? { ...q, stage } : q)))
         collected.push({ title: label, ok: summary.final_status !== 'FAILED', error: summary.final_status === 'FAILED' ? summary.error : undefined })
       } catch (err) {
         collected.push({ title: label, ok: false, error: err instanceof Error ? err.message : String(err) })
@@ -87,7 +87,7 @@ export default function UnanalyzedTracksSection({ onAnalyzed }: { onAnalyzed?: (
   }
 
   return (
-    <div style={{ marginBottom: 24, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16, background: colors.bg }}>
+    <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>Tracks sin analizar{tracks ? ` (${tracks.length})` : ''}</div>
         <button style={smallBtn} onClick={() => void search()} disabled={loading}>

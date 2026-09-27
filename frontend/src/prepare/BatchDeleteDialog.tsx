@@ -5,15 +5,16 @@
 // instead of retyping every individual title, which is exactly the "sin tedio" part of the request.
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
-import { colors, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
+import { colors, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
 import { reviewApi } from './reviewApi'
+import { SkeletonLine } from '../app/LoadingSkeleton'
 import {
   DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, batchDeleteConfirmPhrase, canConfirmBatchDelete, canConfirmBatchForget,
   failureLines, splitBatchTargets, succeededKeys,
   type BatchDeleteDialogState, type BatchDeletePreviewRow, type BatchForgetDialogState, type ReviewEntry,
 } from './reviewLogic'
 
-const smallBtn = { ...buttonSecondary, padding: '3px 8px', fontSize: 11 } as const
+const smallBtn = buttonSmall
 
 export default function BatchDeleteDialog({ keys, entries, rekordboxOpen, onClose, onDone }: {
   keys: string[]
@@ -93,7 +94,11 @@ export default function BatchDeleteDialog({ keys, entries, rekordboxOpen, onClos
           <div style={{ fontWeight: 700, fontSize: 14 }}>Eliminar/olvidar {keys.length} tracks</div>
         </div>
 
-        {loading && <div style={{ fontSize: 12, color: colors.textFaint }}>Cargando vista previa…</div>}
+        {loading && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: colors.textFaint }}>
+            <SkeletonLine width={140} height={12} /> Cargando vista previa…
+          </div>
+        )}
         {error && <div style={{ fontSize: 12, color: colors.danger, marginBottom: 10 }}>{error}</div>}
 
         {resultLines && (

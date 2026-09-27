@@ -6,11 +6,11 @@
 //   node <tmpdir>/__tests__/vocalLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  ANSWER_LABEL, adjacentPendingIndex, adjustGroupPending, answerStatusLabel, applyLocalAnswer, batchButtonLabel, batchConfirmLabel, chartModel, CLIP_CONTEXT_PAD_SECONDS,
-  EXTENDED_CLIP_CONTEXT_PAD_SECONDS, absoluteMsInClip, clipDuration, clipDurationForPad, clipUrl, coveragePercentLabel, defaultBatchSelection, findQuestion,
+  ANSWER_LABEL, adjacentPendingIndex, adjustGroupPending, answerStatusLabel, applyLocalAnswer, chartModel, CLIP_CONTEXT_PAD_SECONDS,
+  EXTENDED_CLIP_CONTEXT_PAD_SECONDS, absoluteMsInClip, clipDuration, clipDurationForPad, clipUrl, coveragePercentLabel,
   firstVocalHitOffsetSeconds, isPending, nextPendingIndex, othersToPause, pendingCountByContentId,
-  progressOf, progressText, selectedQuadratures, sortSiblings, toggleBatchSelection,
-  type VocalProfile, type VocalQuestion, type VocalSibling,
+  progressOf, progressText,
+  type VocalProfile, type VocalQuestion,
 } from '../../src/prepare/vocalLogic'
 import type { PlaylistGroup } from '../../src/prepare/reviewLogic'
 
@@ -179,50 +179,6 @@ test('chartModel: quadrature span and threshold line map into the given pixel bo
   assert.ok(m.points[1].y < m.points[0].y) // a higher score draws higher (smaller y) on screen
 })
 
-// ---- batch apply within the same track -----------------------------------------------------------------------
-function sibling(over: Partial<VocalSibling> = {}): VocalSibling {
-  return { quadrature: 10, startLabel: 'Compás 17 · pulso 1', endLabel: 'Compás 19 · pulso 1', coverage: 0.06, correlation: 0.5, similar: false, ...over }
-}
-
-test('sortSiblings: similar ones first, then by correlation, then by quadrature', () => {
-  const a = sibling({ quadrature: 8, similar: false, correlation: 0.3 })
-  const b = sibling({ quadrature: 20, similar: true, correlation: 0.81 })
-  const c = sibling({ quadrature: 14, similar: true, correlation: 0.9 })
-  const d = sibling({ quadrature: 5, similar: false, correlation: 0.6 })
-  assert.deepEqual(sortSiblings([a, b, c, d]).map((s) => s.quadrature), [14, 20, 5, 8])
-})
-
-test('defaultBatchSelection: every sibling starts checked (opt-out, not opt-in)', () => {
-  const siblings = [sibling({ quadrature: 8 }), sibling({ quadrature: 10 }), sibling({ quadrature: 14 })]
-  const sel = defaultBatchSelection(siblings)
-  assert.deepEqual([...sel].sort((a, b) => a - b), [8, 10, 14])
-  assert.deepEqual(selectedQuadratures(siblings, sel), [8, 10, 14])
-})
-
-test('toggleBatchSelection: unchecking one excludes only that one; toggling again restores it', () => {
-  const siblings = [sibling({ quadrature: 8 }), sibling({ quadrature: 10 }), sibling({ quadrature: 14 })]
-  let sel = defaultBatchSelection(siblings)
-  sel = toggleBatchSelection(sel, 10)
-  assert.deepEqual(selectedQuadratures(siblings, sel), [8, 14])
-  sel = toggleBatchSelection(sel, 10)
-  assert.deepEqual(selectedQuadratures(siblings, sel).sort((a, b) => a - b), [8, 10, 14])
-})
-
-test('selectedQuadratures with everything unchecked is empty - nothing to confirm', () => {
-  const siblings = [sibling({ quadrature: 8 }), sibling({ quadrature: 10 })]
-  let sel = defaultBatchSelection(siblings)
-  for (const s of siblings) sel = toggleBatchSelection(sel, s.quadrature)
-  assert.deepEqual(selectedQuadratures(siblings, sel), [])
-})
-
-test('batchButtonLabel / batchConfirmLabel: plain Spanish, singular/plural, and "nothing selected" wording', () => {
-  assert.equal(batchButtonLabel([sibling()]), 'Aplicar esta respuesta a las otras 1 duda de este track')
-  assert.equal(batchButtonLabel([sibling(), sibling({ quadrature: 2 })]), 'Aplicar esta respuesta a las otras 2 dudas de este track')
-  assert.equal(batchConfirmLabel(0), 'Elegí al menos una cuadratura')
-  assert.equal(batchConfirmLabel(1), 'Aplicar a 1 cuadratura')
-  assert.equal(batchConfirmLabel(3), 'Aplicar a 3 cuadraturas')
-})
-
 // ---- optimistic local updates (bug #3: answering must not re-fetch the whole list) --------------------------
 function group(over: Partial<PlaylistGroup> = {}): PlaylistGroup {
   return { id: 'rb:1', name: 'Peak', kind: 'rekordbox', label: 'Peak', active: false, total: 5, questions: 10, pending: 4, ...over }
@@ -269,25 +225,6 @@ test('adjustGroupPending only touches the named groups, clamped at 0, others unt
 test('adjustGroupPending is a batch-friendly delta (e.g. -3 for a 3-quadrature batch answer)', () => {
   const groups = [group({ id: 'rb:1', pending: 5 })]
   assert.equal(adjustGroupPending(groups, ['rb:1'], -3)[0].pending, 2)
-})
-
-// ---- resolving a batch sibling back to its full question (UX #2: verify before applying) ---------------------
-test('findQuestion looks up a sibling by contentId+quadrature, matching the id scheme `${contentId}:${quadrature}`', () => {
-  const qs = [question({ id: '1:8', contentId: '1', quadrature: 8 }), question({ id: '1:10', contentId: '1', quadrature: 10 }), question({ id: '2:8', contentId: '2', quadrature: 8 })]
-  assert.equal(findQuestion(qs, '1', 10), qs[1])
-  assert.equal(findQuestion(qs, '2', 8), qs[2])
-})
-
-test('findQuestion never confuses the same quadrature number across different tracks', () => {
-  const qs = [question({ id: '1:8', contentId: '1', quadrature: 8 }), question({ id: '2:8', contentId: '2', quadrature: 8 })]
-  assert.equal(findQuestion(qs, '2', 8), qs[1])
-  assert.notEqual(findQuestion(qs, '2', 8), qs[0])
-})
-
-test('findQuestion returns undefined when the sibling is not (yet) in the local list', () => {
-  const qs = [question({ id: '1:8', contentId: '1', quadrature: 8 })]
-  assert.equal(findQuestion(qs, '1', 999), undefined)
-  assert.equal(findQuestion(qs, '9', 8), undefined)
 })
 
 // ---- "Ir a donde detectó voz" (bug/UX #2) -----------------------------------------------------------------

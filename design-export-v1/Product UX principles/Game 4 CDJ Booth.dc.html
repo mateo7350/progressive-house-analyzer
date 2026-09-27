@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+
+<helmet>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; background: oklch(0.14 0.010 250); font-family: 'Manrope', sans-serif; color: oklch(0.95 0.006 60); }
+    * { box-sizing: border-box; }
+  </style>
+</helmet>
+
+<div style="min-height: 100vh; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px;">
+
+  <div style="display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: oklch(0.52 0.012 250); text-transform: uppercase;">Mix Trainer · Full Mix Planning</div>
+      <div style="font-size: 20px; font-weight: 800; margin-top: 2px;">Make the mix</div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 14px;">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700;">01:04</div>
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: oklch(0.75 0.15 70);">Score {{ score }}</div>
+      <div style-hover="border-color: oklch(0.60 0.12 25);" style="height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid oklch(0.36 0.016 250); font-size: 12px; font-weight: 700; display: flex; align-items: center; cursor: pointer;">Exit Session</div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: minmax(0,1fr) 400px minmax(0,1fr); gap: 36px; align-items: start;">
+
+    <!-- CDJ A -->
+    <div style="background: oklch(0.115 0.010 250); border: 1px solid oklch(0.28 0.014 250); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="background: oklch(0.08 0.008 250); border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between">
+        <div>
+          <div style="font-size: 9px; font-weight: 700; letter-spacing: 0.06em; color: oklch(0.68 0.01 250)">DECK A · OUTGOING</div>
+          <div style="font-size: 13px; font-weight: 700; margin-top: 2px;">Halcyon Days</div>
+          <div style="font-size: 11px; color: oklch(0.52 0.012 250);">Cristoph</div>
+        </div>
+        <div style="text-align: right; font-family: 'JetBrains Mono', monospace;">
+          <div style="font-size: 16px; font-weight: 700; color: oklch(0.75 0.15 70);">122.0</div>
+          <div style="font-size: 10px; color: oklch(0.52 0.012 250);">Am</div>
+        </div>
+      </div>
+
+      <div onClick="{{ deckClickA }}" style="position: relative; height: 220px; background: oklch(0.16 0.012 250); border-radius: 10px; overflow: hidden; display: flex; align-items: center; padding: 0 4px; cursor: crosshair; min-width: 0;">
+        <sc-for list="{{ waveA }}" as="h" hint-placeholder-count="70">
+          <div style="flex: 1; min-width: 1px; margin: 0 1px; border-radius: 1px; height: {{ h }}px; background: oklch(0.38 0.01 250);"></div>
+        </sc-for>
+        <sc-if value="{{ markerA_active }}" hint-placeholder-val="{{ false }}">
+          <div style="position: absolute; top: 0; bottom: 0; left: {{ markerA }}%; width: 2px; background: oklch(0.95 0.006 60);"></div>
+        </sc-if>
+        <div style="position: absolute; bottom: 4px; left: 6px; font-family: 'JetBrains Mono', monospace; font-size: 8px; color: oklch(0.40 0.012 250);">TAP TO MARK</div>
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: center; gap: 12px;">
+        <div style-hover="background: oklch(0.24 0.015 250);" style="width: 40px; height: 40px; border-radius: 50%; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.28 0.014 250); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 13px;">▶</div>
+        <div style-hover="background: oklch(0.24 0.015 250);" style="width: 40px; height: 40px; border-radius: 50%; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.28 0.014 250); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 10px; font-weight: 700; color: oklch(0.68 0.01 250);">CUE</div>
+      </div>
+    </div>
+
+    <!-- MIXER -->
+    <div style="background: oklch(0.10 0.008 250); border: 1px solid oklch(0.28 0.014 250); border-top: 2px solid oklch(0.75 0.15 70); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 14px;">
+
+      <div style="display: flex; align-items: center; justify-content: center; gap: 14px;">
+        <div onClick="{{ cycleStagePrev }}" style-hover="color: oklch(0.95 0.006 60);" style="cursor: pointer; color: oklch(0.52 0.012 250); font-size: 14px;">◁</div>
+        <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: oklch(0.75 0.15 70);">{{ stageLabel }}</div>
+        <div onClick="{{ cycleStageNext }}" style-hover="color: oklch(0.95 0.006 60);" style="cursor: pointer; color: oklch(0.52 0.012 250); font-size: 14px;">▷</div>
+      </div>
+      <div style="height: 1px; background: oklch(0.28 0.014 250)"></div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0;">
+        <div style="text-align: center; font-size: 11px; font-weight: 700; color: oklch(0.68 0.01 250); border-right: 1px solid oklch(0.28 0.014 250); padding-bottom: 8px;">Halcyon Days</div>
+        <div style="text-align: center; font-size: 11px; font-weight: 700; color: oklch(0.75 0.15 70); padding-bottom: 8px;">Coastline</div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0;">
+        <div style="border-right: 1px solid oklch(0.28 0.014 250); padding-right: 10px; display: flex; flex-direction: column; gap: 10px;">
+          <sc-for list="{{ sectionsA }}" as="sec" hint-placeholder-count="1">
+            <div onClick="{{ () =&gt; selectSectionA(sec.id) }}" style="border-radius: 8px; padding: 8px; background: {{ sec.selected ? 'oklch(0.75 0.15 70 / 0.14)' : 'transparent' }}; border: 1px solid {{ sec.selected ? 'oklch(0.75 0.15 70 / 0.5)' : 'transparent' }}; cursor: pointer; display: flex; flex-direction: column; gap: 6px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: oklch(0.68 0.01 250);">{{ sec.tag }}</div>
+                <div onClick="{{ (e) =&gt; removeSectionA(e, sec.id) }}" style-hover="color: oklch(0.72 0.12 25);" style="cursor: pointer; color: oklch(0.40 0.012 250); font-size: 12px; font-weight: 700;">✕</div>
+              </div>
+              <div style="display: flex; align-items: center; justify-content: center; gap: 8px;">
+                <div onClick="{{ (e) =&gt; qStepA(e, sec.id, -1) }}" style-hover="color: oklch(0.95 0.006 60);" style="cursor: pointer; color: oklch(0.52 0.012 250); font-size: 13px;">◁</div>
+                <div style="width: 32px; height: 32px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.36 0.016 250); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700;">{{ sec.q }}</div>
+                <div onClick="{{ (e) =&gt; qStepA(e, sec.id, 1) }}" style-hover="color: oklch(0.95 0.006 60);" style="cursor: pointer; color: oklch(0.52 0.012 250); font-size: 13px;">▷</div>
+              </div>
+              <div style="width: 114px; margin: 0 auto; overflow: hidden;">
+                <div style="display: flex; gap: 6px; transform: translateX({{ sec.stripOffset }}px); transition: transform 0.25s ease;">
+                  <sc-for list="{{ sec.sizeStrip }}" as="sz" hint-placeholder-count="7">
+                    <div style="width: 34px; height: 26px; flex-shrink: 0; border-radius: 4px; border: 1px solid oklch(0.75 0.16 55); background: oklch(0.32 0.010 250); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: oklch(0.98 0.006 60);">{{ sz.v }}</div>
+                  </sc-for>
+                </div>
+              </div>
+              <div style="background: oklch(0.07 0.006 250); border-radius: 8px; padding: 10px 8px 6px; display: flex; align-items: flex-start; justify-content: center; gap: 10px;">
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 0;">
+                  <div onClick="{{ (e) =&gt; loopTapA(e, sec.id, 4) }}" style="width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; background: radial-gradient(circle at 35% 30%, oklch(0.30 0.010 250), oklch(0.05 0.006 250) 75%); border: 1px solid oklch(0.24 0.014 250); box-shadow: inset 0 1px 3px oklch(0 0 0 / 0.7); {{ sec.loopSeed === 4 ? 'outline: 2px solid oklch(0.75 0.15 70); outline-offset: 2px;' : '' }}">
+                    <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: oklch(0.72 0.15 80); text-shadow: {{ sec.loopSeed === 4 ? '0 0 6px oklch(0.75 0.18 80 / 0.9)' : 'none' }};">4</span>
+                  </div>
+                  <div style="width: 1px; height: 10px; background: oklch(0.28 0.014 250);"></div>
+                  <div style="border: 1px solid oklch(0.28 0.014 250); border-radius: 3px; padding: 1px 6px; font-size: 7px; font-weight: 600; color: oklch(0.55 0.012 250);">1/2X</div>
+                </div>
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 0;">
+                  <div onClick="{{ (e) =&gt; loopTapA(e, sec.id, 8) }}" style="width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; background: radial-gradient(circle at 35% 30%, oklch(0.30 0.010 250), oklch(0.05 0.006 250) 75%); border: 1px solid oklch(0.24 0.014 250); box-shadow: inset 0 1px 3px oklch(0 0 0 / 0.7); {{ sec.loopSeed === 8 ? 'outline: 2px solid oklch(0.75 0.15 70); outline-offset: 2px;' : '' }}">
+                    <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: oklch(0.72 0.15 80); text-shadow: {{ sec.loopSeed === 8 ? '0 0 6px oklch(0.75 0.18 80 / 0.9)' : 'none' }};">8</span>
+                  </div>
+                  <div style="width: 1px; height: 10px; background: oklch(0.28 0.014 250);"></div>
+                  <div style="border: 1px solid oklch(0.28 0.014 250); border-radius: 3px; padding: 1px 6px; font-size: 7px; font-weight: 600; color: oklch(0.55 0.012 250);">2X</div>
+                </div>
+              </div>
+              <sc-if value="{{ sec.loopActive }}" hint-placeholder-val="{{ false }}">
+                <div style="text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: oklch(0.68 0.01 250);">{{ sec.loopLabel }}</div>
+              </sc-if>
+            </div>
+          </sc-for>
+          <div onClick="{{ addSectionA }}" style-hover="border-color: oklch(0.36 0.016 250);" style="width: 30px; height: 30px; border-radius: 50%; border: 1px solid oklch(0.28 0.014 250); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px; color: oklch(0.68 0.01 250); align-self: center;">+</div>
+        </div>
+
+        <div style="padding-left: 10px; display: flex; flex-direction: column; gap: 10px;">
+          <sc-for list="{{ sectionsB }}" as="sec" hint-placeholder-count="1">
+            <div onClick="{{ () =&gt; selectSectionB(sec.id) }}" style="border-radius: 8px; padding: 8px; background: {{ sec.selected ? 'oklch(0.75 0.15 70 / 0.14)' : 'transparent' }}; border: 1px solid {{ sec.selected ? 'oklch(0.75 0.15 70 / 0.5)' : 'transparent' }}; cursor: pointer; display: flex; flex-direction: column; gap: 6px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: oklch(0.68 0.01 250);">{{ sec.tag }}</div>
+                <div onClick="{{ (e) =&gt; removeSectionB(e, sec.id) }}" style-hover="color: oklch(0.72 0.12 25);" style="cursor: pointer; color: oklch(0.40 0.012 250); font-size: 12px; font-weight: 700;">✕</div>
+              </div>
+              <div style="display: flex; align-items: center; justify-content: center; gap: 8px;">
+                <div onClick="{{ (e) =&gt; qStepB(e, sec.id, -1) }}" style-hover="color: oklch(0.95 0.006 60);" style="cursor: pointer; color: oklch(0.52 0.012 250); font-size: 13px;">◁</div>
+                <div style="width: 32px; height: 32px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.36 0.016 250); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700;">{{ sec.q }}</div>
+                <div onClick="{{ (e) =&gt; qStepB(e, sec.id, 1) }}" style-hover="color: oklch(0.95 0.006 60);" style="cursor: pointer; color: oklch(0.52 0.012 250); font-size: 13px;">▷</div>
+              </div>
+              <div style="width: 114px; margin: 0 auto; overflow: hidden;">
+                <div style="display: flex; gap: 6px; transform: translateX({{ sec.stripOffset }}px); transition: transform 0.25s ease;">
+                  <sc-for list="{{ sec.sizeStrip }}" as="sz" hint-placeholder-count="7">
+                    <div style="width: 34px; height: 26px; flex-shrink: 0; border-radius: 4px; border: 1px solid oklch(0.75 0.16 55); background: oklch(0.32 0.010 250); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: oklch(0.98 0.006 60);">{{ sz.v }}</div>
+                  </sc-for>
+                </div>
+              </div>
+              <div style="background: oklch(0.07 0.006 250); border-radius: 8px; padding: 10px 8px 6px; display: flex; align-items: flex-start; justify-content: center; gap: 10px;">
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 0;">
+                  <div onClick="{{ (e) =&gt; loopTapB(e, sec.id, 4) }}" style="width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; background: radial-gradient(circle at 35% 30%, oklch(0.30 0.010 250), oklch(0.05 0.006 250) 75%); border: 1px solid oklch(0.24 0.014 250); box-shadow: inset 0 1px 3px oklch(0 0 0 / 0.7); {{ sec.loopSeed === 4 ? 'outline: 2px solid oklch(0.75 0.15 70); outline-offset: 2px;' : '' }}">
+                    <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: oklch(0.72 0.15 80); text-shadow: {{ sec.loopSeed === 4 ? '0 0 6px oklch(0.75 0.18 80 / 0.9)' : 'none' }};">4</span>
+                  </div>
+                  <div style="width: 1px; height: 10px; background: oklch(0.28 0.014 250);"></div>
+                  <div style="border: 1px solid oklch(0.28 0.014 250); border-radius: 3px; padding: 1px 6px; font-size: 7px; font-weight: 600; color: oklch(0.55 0.012 250);">1/2X</div>
+                </div>
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 0;">
+                  <div onClick="{{ (e) =&gt; loopTapB(e, sec.id, 8) }}" style="width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; background: radial-gradient(circle at 35% 30%, oklch(0.30 0.010 250), oklch(0.05 0.006 250) 75%); border: 1px solid oklch(0.24 0.014 250); box-shadow: inset 0 1px 3px oklch(0 0 0 / 0.7); {{ sec.loopSeed === 8 ? 'outline: 2px solid oklch(0.75 0.15 70); outline-offset: 2px;' : '' }}">
+                    <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: oklch(0.72 0.15 80); text-shadow: {{ sec.loopSeed === 8 ? '0 0 6px oklch(0.75 0.18 80 / 0.9)' : 'none' }};">8</span>
+                  </div>
+                  <div style="width: 1px; height: 10px; background: oklch(0.28 0.014 250);"></div>
+                  <div style="border: 1px solid oklch(0.28 0.014 250); border-radius: 3px; padding: 1px 6px; font-size: 7px; font-weight: 600; color: oklch(0.55 0.012 250);">2X</div>
+                </div>
+              </div>
+              <sc-if value="{{ sec.loopActive }}" hint-placeholder-val="{{ false }}">
+                <div style="text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: oklch(0.68 0.01 250);">{{ sec.loopLabel }}</div>
+              </sc-if>
+            </div>
+          </sc-for>
+          <div onClick="{{ addSectionB }}" style-hover="border-color: oklch(0.36 0.016 250);" style="width: 30px; height: 30px; border-radius: 50%; border: 1px solid oklch(0.28 0.014 250); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px; color: oklch(0.68 0.01 250); align-self: center;">+</div>
+        </div>
+      </div>
+
+      <div style="height: 1px; background: oklch(0.28 0.014 250);"></div>
+      <div style="font-size: 9px; font-weight: 700; letter-spacing: 0.05em; color: oklch(0.52 0.012 250); text-align: center;">MATCHED SECTIONS</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 26px;">
+        <sc-for list="{{ connections }}" as="c" hint-placeholder-count="0">
+          <div onClick="{{ () =&gt; removeConnection(c.key) }}" style-hover="border-color: oklch(0.60 0.12 25);" style="padding: 4px 10px; border-radius: 999px; background: oklch(0.75 0.15 70 / 0.14); border: 1px solid oklch(0.75 0.15 70 / 0.4); font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: oklch(0.95 0.006 60); cursor: pointer;">{{ c.label }}</div>
+        </sc-for>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
+        <div style="display: flex; flex-direction: column; gap: 3px;">
+          <div style="height: 8px; border-radius: 3px; background: oklch(0.19 0.013 250); overflow: hidden;"><div style="height: 100%; width: {{ transitionPct }}%; background: oklch(0.75 0.15 70);"></div></div>
+        </div>
+        <div onClick="{{ openMemoryTest }}" style-hover="border-color: oklch(0.36 0.016 250);" style="height: 32px; border-radius: 6px; border: 1px solid oklch(0.28 0.014 250); font-size: 11px; font-weight: 600; color: oklch(0.68 0.01 250); display: flex; align-items: center; justify-content: center; cursor: pointer;">Memory Test</div>
+      </div>
+    </div>
+
+    <!-- CDJ B -->
+    <div style="background: oklch(0.115 0.010 250); border: 1px solid oklch(0.28 0.014 250); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+      <div style="background: oklch(0.08 0.008 250); border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;">
+        <div>
+          <div style="font-size: 9px; font-weight: 700; letter-spacing: 0.06em; color: oklch(0.75 0.15 70);">DECK B · INCOMING</div>
+          <div style="font-size: 13px; font-weight: 700; margin-top: 2px;">Coastline (Ambient Mix)</div>
+          <div style="font-size: 11px; color: oklch(0.52 0.012 250);">Yotto</div>
+        </div>
+        <div style="text-align: right; font-family: 'JetBrains Mono', monospace;">
+          <div style="font-size: 16px; font-weight: 700; color: oklch(0.75 0.15 70);">122.0</div>
+          <div style="font-size: 10px; color: oklch(0.52 0.012 250);">Am</div>
+        </div>
+      </div>
+
+      <div onClick="{{ deckClickB }}" style="position: relative; height: 220px; background: oklch(0.16 0.012 250); border-radius: 10px; overflow: hidden; display: flex; align-items: center; padding: 0 4px; cursor: crosshair; min-width: 0;">
+        <sc-for list="{{ waveB }}" as="h" hint-placeholder-count="70">
+          <div style="flex: 1; min-width: 1px; margin: 0 1px; border-radius: 1px; height: {{ h }}px; background: oklch(0.40 0.01 250);"></div>
+        </sc-for>
+        <sc-if value="{{ markerB_active }}" hint-placeholder-val="{{ false }}">
+          <div style="position: absolute; top: 0; bottom: 0; left: {{ markerB }}%; width: 2px; background: oklch(0.95 0.006 60);"></div>
+        </sc-if>
+        <div style="position: absolute; bottom: 4px; left: 6px; font-family: 'JetBrains Mono', monospace; font-size: 8px; color: oklch(0.40 0.012 250);">TAP TO MARK</div>
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: center; gap: 12px;">
+        <div style-hover="background: oklch(0.24 0.015 250);" style="width: 40px; height: 40px; border-radius: 50%; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.28 0.014 250); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 13px;">▶</div>
+        <div style-hover="background: oklch(0.24 0.015 250);" style="width: 40px; height: 40px; border-radius: 50%; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.28 0.014 250); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 10px; font-weight: 700; color: oklch(0.68 0.01 250);">CUE</div>
+      </div>
+    </div>
+  </div>
+
+  <sc-if value="{{ memoryTestOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; background: oklch(0.08 0.008 250 / 0.9); display: flex; align-items: center; justify-content: center; z-index: 50;">
+      <div style="width: 420px; background: oklch(0.115 0.010 250); border: 1px solid oklch(0.28 0.014 250); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; align-items: center; gap: 18px;">
+        <div style="padding: 4px 10px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; background: oklch(0.28 0.014 250); color: oklch(0.68 0.01 250);">MEMORY TEST — NO WAVEFORM</div>
+        <div style="font-size: 15px; font-weight: 700; text-align: center;">Now reproduce the plan from memory</div>
+        <div style="font-size: 13px; color: oklch(0.68 0.01 250); text-align: center;">How many quadratures was Section 1 on Track A?</div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div style="cursor: pointer; color: oklch(0.52 0.012 250); font-size: 16px;">◁</div>
+          <div style="width: 60px; height: 42px; border-radius: 6px; background: oklch(0.19 0.013 250); border: 1px solid oklch(0.36 0.016 250); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 700;">0</div>
+          <div style="cursor: pointer; color: oklch(0.52 0.012 250); font-size: 16px;">▷</div>
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <div onClick="{{ closeMemoryTest }}" style="height: 34px; padding: 0 16px; border-radius: 6px; border: 1px solid oklch(0.36 0.016 250); font-size: 12px; font-weight: 600; display: flex; align-items: center; cursor: pointer;">Cancel</div>
+          <div onClick="{{ closeMemoryTest }}" style-hover="background: oklch(0.80 0.15 70);" style="height: 34px; padding: 0 18px; border-radius: 6px; background: oklch(0.75 0.15 70); color: oklch(0.18 0.02 70); font-size: 12px; font-weight: 700; display: flex; align-items: center; cursor: pointer;">Submit</div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = {
+    stageIdx: 0,
+    markerA: null, markerB: null,
+    sectionsA: [{ id: 1, q: 0, loopSeed: null, loopBeats: null }],
+    sectionsB: [{ id: 1, q: 0, loopSeed: null, loopBeats: null }],
+    selA: null, selB: null,
+    connections: [],
+    nextIdA: 2, nextIdB: 2,
+    memoryTestOpen: false,
+    waveA: null, waveB: null,
+  };
+
+  componentDidMount() {
+    const rand = (n) => { const a = []; for (let i = 0; i < n; i++) a.push(6 + Math.round(Math.random() * 50)); return a; };
+    this.setState({ waveA: rand(70), waveB: rand(70) });
+  }
+
+  deckClickA(e) { const r = e.currentTarget.getBoundingClientRect(); this.setState({ markerA: Math.max(2, Math.min(96, Math.round(((e.clientX - r.left) / r.width) * 100))) }); }
+  deckClickB(e) { const r = e.currentTarget.getBoundingClientRect(); this.setState({ markerB: Math.max(2, Math.min(96, Math.round(((e.clientX - r.left) / r.width) * 100))) }); }
+
+  cycleStagePrev() { this.setState(s => ({ stageIdx: (s.stageIdx + 1) % 2 })); }
+  cycleStageNext() { this.setState(s => ({ stageIdx: (s.stageIdx + 1) % 2 })); }
+
+  qStepA(e, id, d) { e.stopPropagation(); this.setState(s => ({ sectionsA: s.sectionsA.map(sec => sec.id === id ? { ...sec, q: Math.max(0, sec.q + d) } : sec) })); }
+  qStepB(e, id, d) { e.stopPropagation(); this.setState(s => ({ sectionsB: s.sectionsB.map(sec => sec.id === id ? { ...sec, q: Math.max(0, sec.q + d) } : sec) })); }
+
+  loopTapA(e, id, seed) {
+    e.stopPropagation();
+    this.setState(s => ({ sectionsA: s.sectionsA.map(sec => {
+      if (sec.id !== id) return sec;
+      if (sec.loopSeed !== seed) return { ...sec, loopSeed: seed, loopBeats: seed };
+      return { ...sec, loopBeats: Math.min(64, sec.loopBeats * 2) };
+    }) }));
+  }
+  loopTapB(e, id, seed) {
+    e.stopPropagation();
+    this.setState(s => ({ sectionsB: s.sectionsB.map(sec => {
+      if (sec.id !== id) return sec;
+      if (sec.loopSeed !== seed) return { ...sec, loopSeed: seed, loopBeats: seed };
+      return { ...sec, loopBeats: Math.min(64, sec.loopBeats * 2) };
+    }) }));
+  }
+
+  addSectionA() { this.setState(s => s.sectionsA.length >= 4 ? null : ({ sectionsA: [...s.sectionsA, { id: s.nextIdA, q: 0, loopSeed: null, loopBeats: null }], nextIdA: s.nextIdA + 1 })); }
+  addSectionB() { this.setState(s => s.sectionsB.length >= 4 ? null : ({ sectionsB: [...s.sectionsB, { id: s.nextIdB, q: 0, loopSeed: null, loopBeats: null }], nextIdB: s.nextIdB + 1 })); }
+  removeSectionA(e, id) { e.stopPropagation(); this.setState(s => s.sectionsA.length <= 1 ? null : ({ sectionsA: s.sectionsA.filter(sec => sec.id !== id) })); }
+  removeSectionB(e, id) { e.stopPropagation(); this.setState(s => s.sectionsB.length <= 1 ? null : ({ sectionsB: s.sectionsB.filter(sec => sec.id !== id) })); }
+
+  selectSectionA(id) {
+    this.setState(s => {
+      if (s.selB != null) {
+        const key = 'a' + id + 'b' + s.selB;
+        if (s.connections.some(c => c.key === key)) return { selA: null, selB: null };
+        return { connections: [...s.connections, { key, aId: id, bId: s.selB, label: 'A·S' + id + ' → B·S' + s.selB }], selA: null, selB: null };
+      }
+      return { selA: s.selA === id ? null : id };
+    });
+  }
+  selectSectionB(id) {
+    this.setState(s => {
+      if (s.selA != null) {
+        const key = 'a' + s.selA + 'b' + id;
+        if (s.connections.some(c => c.key === key)) return { selA: null, selB: null };
+        return { connections: [...s.connections, { key, aId: s.selA, bId: id, label: 'A·S' + s.selA + ' → B·S' + id }], selA: null, selB: null };
+      }
+      return { selB: s.selB === id ? null : id };
+    });
+  }
+  removeConnection(key) { this.setState(s => ({ connections: s.connections.filter(c => c.key !== key) })); }
+
+  openMemoryTest() { this.setState({ memoryTestOpen: true }); }
+  closeMemoryTest() { this.setState({ memoryTestOpen: false }); }
+
+  loopMeta(beats) {
+    if (!beats) return { active: false, label: '' };
+    const label = beats === 32 ? beats + 'b · 1Q' : beats === 64 ? beats + 'b · 2Q' : beats + 'b';
+    return { active: true, label };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const sizeValues = ['1', '2', '4', '8', '16', '32', '64'];
+    const mapSections = (list, selId) => list.map(sec => {
+      const lm = this.loopMeta(sec.loopBeats);
+      const idx = sec.loopBeats != null ? sizeValues.indexOf(String(sec.loopBeats)) : sizeValues.indexOf('4');
+      const sizeStrip = sizeValues.map((v, i) => ({ v, active: sec.loopBeats != null && i === idx }));
+      const stripOffset = 40 * (1 - idx);
+      return { ...sec, tag: 'S' + sec.id, selected: selId === sec.id, loopActive: lm.active, loopLabel: lm.label, sizeStrip, stripOffset };
+    });
+    const stages = ['PRE', 'POST'];
+
+    return {
+      score: 1420,
+      stageLabel: stages[s.stageIdx],
+      waveA: s.waveA || [], waveB: s.waveB || [],
+      markerA_active: s.markerA != null, markerA: s.markerA,
+      markerB_active: s.markerB != null, markerB: s.markerB,
+      sectionsA: mapSections(s.sectionsA, s.selA), sectionsB: mapSections(s.sectionsB, s.selB),
+      connections: s.connections,
+      transitionPct: Math.min(100, 20 + s.connections.length * 25),
+      memoryTestOpen: s.memoryTestOpen,
+      deckClickA: (e) => this.deckClickA(e), deckClickB: (e) => this.deckClickB(e),
+      cycleStagePrev: () => this.cycleStagePrev(), cycleStageNext: () => this.cycleStageNext(),
+      qStepA: (e, id, d) => this.qStepA(e, id, d), qStepB: (e, id, d) => this.qStepB(e, id, d),
+      loopTapA: (e, id, seed) => this.loopTapA(e, id, seed), loopTapB: (e, id, seed) => this.loopTapB(e, id, seed),
+      addSectionA: () => this.addSectionA(), addSectionB: () => this.addSectionB(),
+      removeSectionA: (e, id) => this.removeSectionA(e, id), removeSectionB: (e, id) => this.removeSectionB(e, id),
+      selectSectionA: (id) => this.selectSectionA(id), selectSectionB: (id) => this.selectSectionB(id),
+      removeConnection: (key) => this.removeConnection(key),
+      openMemoryTest: () => this.openMemoryTest(), closeMemoryTest: () => this.closeMemoryTest(),
+    };
+  }
+}
+
+</script>
+</body>
+</html>

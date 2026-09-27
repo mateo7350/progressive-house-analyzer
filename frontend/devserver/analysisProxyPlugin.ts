@@ -71,6 +71,7 @@ export function analysisProxyPlugin(): Plugin {
           }
           const audioPath = String(body.audioPath ?? '')
           const sourceUrl = body.sourceUrl ? String(body.sourceUrl) : ''
+          const force = body.force === true
           if (!audioPath) {
             sendJson(400, { error: 'missing_audioPath' })
             return
@@ -101,6 +102,11 @@ export function analysisProxyPlugin(): Plugin {
 
           const args = [ANALYZE_SCRIPT, '--audio', audioPath, '--status-out', statusPath, '--summary-out', summaryPath]
           if (sourceUrl) args.push('--source-url', sourceUrl)
+          // For a track that already has SOME analysis (e.g. an old-library track re-analyzed after it came back
+          // with 0 cues - every stage's own JSON is otherwise reused, per analyze_new_library_track_v1.py's own
+          // "incremental unless --force" contract) - never set for the plain "never analyzed" case, which has
+          // nothing to force past anyway.
+          if (force) args.push('--force')
           execFile(PYTHON_MAIN, args, { cwd: ROOT, timeout: ANALYZE_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 }, () => {
             // Completion (success or failure) is observed by the client via
             // /status - summary.json (written by the script itself on every

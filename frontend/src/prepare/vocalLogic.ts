@@ -203,49 +203,6 @@ export function othersToPause(registeredIds: string[], playingId: string): strin
   return registeredIds.filter((id) => id !== playingId)
 }
 
-// ---------------------------------------------------------------- batch apply within the same track
-// After answering a question, the other still-pending doubtful quadratures of the SAME track can be answered the
-// same way in one go - but ONLY after the user sees the exact list and confirms it (each item pre-selected but
-// individually removable). Nothing here ever applies an answer by itself.
-export interface VocalSibling {
-  quadrature: number
-  startLabel: string
-  endLabel: string
-  coverage: number
-  correlation: number
-  /** Score-curve correlation >= the server's documented threshold: shown first, flagged "muy parecida". */
-  similar: boolean
-}
-
-/** Server already sorts similar-first; this only re-affirms that order for display (belt-and-braces, no re-ranking). */
-export function sortSiblings(siblings: VocalSibling[]): VocalSibling[] {
-  return [...siblings].sort((a, b) => (Number(b.similar) - Number(a.similar)) || b.correlation - a.correlation || a.quadrature - b.quadrature)
-}
-
-/** Every sibling starts checked (the common case: the user wants to apply to all of them); unchecking one excludes it. */
-export function defaultBatchSelection(siblings: VocalSibling[]): Set<number> {
-  return new Set(siblings.map((s) => s.quadrature))
-}
-
-export function toggleBatchSelection(selected: Set<number>, quadrature: number): Set<number> {
-  const next = new Set(selected)
-  if (next.has(quadrature)) next.delete(quadrature)
-  else next.add(quadrature)
-  return next
-}
-
-export function selectedQuadratures(siblings: VocalSibling[], selected: Set<number>): number[] {
-  return siblings.filter((s) => selected.has(s.quadrature)).map((s) => s.quadrature)
-}
-
-export function batchButtonLabel(siblings: VocalSibling[]): string {
-  return `Aplicar esta respuesta a las otras ${siblings.length} ${siblings.length === 1 ? 'duda' : 'dudas'} de este track`
-}
-
-export function batchConfirmLabel(count: number): string {
-  return count === 0 ? 'Elegí al menos una cuadratura' : `Aplicar a ${count} ${count === 1 ? 'cuadratura' : 'cuadraturas'}`
-}
-
 // ---------------------------------------------------------------- optimistic local updates (no full re-fetch)
 // Answering/undoing (single or batch) used to call the server's full question list again - reads the whole
 // library, spawns Python, takes seconds, and a click made while that was in flight could land on stale data or
@@ -269,17 +226,6 @@ export function removeTrackQuestions(questions: VocalQuestion[], contentId: stri
 export function adjustGroupPending(groups: PlaylistGroup[], groupIds: string[], delta: number): PlaylistGroup[] {
   const ids = new Set(groupIds)
   return groups.map((g) => (ids.has(g.id) ? { ...g, pending: Math.max(0, (g.pending ?? 0) + delta) } : g))
-}
-
-/**
- * The full VocalQuestion for a batch sibling (a VocalSibling only carries the display summary the server built,
- * not its own audio/chart data). A sibling is, by construction, another doubtful quadrature of the SAME track -
- * exactly the criterion the already-loaded ``questions`` list was built with - so it is normally already present
- * there under id `${contentId}:${quadrature}`; this looks it up instead of asking the server again. `undefined`
- * only in the rare case the local list hasn't caught up yet (e.g. right after a playlist change).
- */
-export function findQuestion(questions: VocalQuestion[], contentId: string, quadrature: number): VocalQuestion | undefined {
-  return questions.find((q) => q.contentId === contentId && q.quadrature === quadrature)
 }
 
 // ---------------------------------------------------------------- "Ir a donde detectó voz"

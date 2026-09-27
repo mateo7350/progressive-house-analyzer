@@ -1381,3 +1381,29 @@ each card self-contained; (c) reordering existing Mix Steps within a
 chain is explicitly deferred past V1 (§20.5.2) - append-only via `+ Add
 Mix Step` satisfies the "read top to bottom" goal without it, and adding
 reorder later is additive, not a redesign.
+
+
+## Amendment - Booth redesign (2026-09-18, design-v1)
+
+Source: `design-export-v1/Product UX principles/Game 4 CDJ Booth.dc.html`
+(approved by the user to replace the Sections/Matching interaction; the
+frozen CDJ/waveform components are unchanged).
+
+- Sections screen is now the 3-column "Make the mix" booth: CDJ A | mixer |
+  CDJ B (`BoothMixer.tsx`); PRE/POST is switched inside the mixer.
+- Section duration is a stepper (whole Q, plus 0.5 below 1) - free-text
+  quadratures/loop inputs are gone for planning.
+- Loops are beat loops: knob 4 (1/2X) or 8 (2X) starts a loop of that many
+  beats, the same knob doubles it (4, 8, 16, 32, 64 - 32 beats = 1Q), and
+  the tap after the largest size the section can hold clears it. Stored as
+  `loops = 1`, `loopLengthQuadratures = beats / 32`.
+- Engine: loop length may now be any positive multiple of 1/8 Q
+  (`isValidLoopLength`) instead of only 0.5 / whole Q, still <= the section's
+  base duration. Base section durations keep the 0.5-or-whole rule. Internal
+  rounding is 1/1000 Q (`roundQ`) so beat-sized loops don't round away.
+- Matching is a two-tap pair (Track A section, then Track B section) linking
+  the WHOLE section (original + every loop repeat). Per-occurrence and
+  many-to-many matching are no longer authored in planning; the engine model
+  (`MatchLink` with occurrence keys) and Memory Test / Reveal are unchanged.
+- The booth mock's timer, score and Play/CUE buttons are not shown: Game 4
+  has no timer or score and the decks here are read-only.

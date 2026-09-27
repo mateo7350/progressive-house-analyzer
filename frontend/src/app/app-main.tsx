@@ -13,8 +13,9 @@ import AppShell from './AppShell'
 // resize-on-redraw effect (which fires on every currentTimeSeconds tick
 // once Play starts) kept re-measuring that same wrong box.
 import '../dj-ui/poc.css'
+import './motion.css'
 
-document.body.style.background = '#0d0e11'
+document.body.style.background = 'oklch(0.16 0.012 250)'
 document.body.style.margin = '0'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
