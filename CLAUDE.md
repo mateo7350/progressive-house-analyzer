@@ -5,12 +5,18 @@ The latter is the current handoff; this file is the short operating contract.
 
 ## Safe starting position
 
-- Repository: `C:\progressive-house-analyzer` (Windows; deliberately broad and
-  dirty; one initial Git commit only). Preserve all unrelated changes and do
-  not commit, reset, clean, or delete environments/outputs automatically.
-- `main.py`, `src/`, and `frontend/` are production/frozen unless the user
-  explicitly asks for a product change. Research work belongs in `scripts/`
-  and `output/`.
+- Repository: `C:\progressive-house-analyzer` (Windows; broad). Git history
+  is real and active: 41+ commits on branch `design-v1`, ending in a
+  2026-09-27 checkpoint commit taken before a general cleanup and
+  modernization. `data/`, `output/`, and the `.venv*` environments are
+  deliberately outside Git (`data/` is backed up separately). Preserve all
+  unrelated changes and do not commit, reset, clean, or delete
+  environments/outputs automatically.
+- `frontend/` (React app + `frontend/devserver/` backend plugins) is the most
+  actively developed part of the product, not frozen: product changes there
+  are expected when the user asks for them. `main.py` and `src/` remain
+  stable/frozen unless the user explicitly asks for a change. Research work
+  belongs in `scripts/` and `output/`.
 - Never write Rekordbox `master.db` or alter Rekordbox data without explicit,
   separate approval. Prefer the read-only helpers and projection/dry-run
   artifacts.
