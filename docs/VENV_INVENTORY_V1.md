@@ -237,3 +237,15 @@ Basic Pitch, DJ Tagger/WSL, DrumSep, Jointist, OpenL3, All-In-One,
 YourMT3+, BeatThis, BeatNet, vocal-separation, rekordbox-audit) each have
 a genuinely distinct framework/purpose combination with no natural overlap
 partner.
+
+## Deleted 2026-09-27 (cleanup batch 4)
+
+Removed `.venv-allinone` (empty), `.venv-beatnet` (incomplete, BeatNet never
+installed), `.venv-clap-poc` and `.venv-mert-peak` (closed-research
+duplicates), ≈10.4 GB in total. Before deletion no active script, test,
+devserver plugin, launcher, or `research_archive/` script referenced them
+by path. Their package lists stay in `docs/venv-manifests/` if they ever
+need to be recreated. Remaining environments: `.venv`,
+`.venv-rekordbox-audit`, `.venv-svad-keums` (app runtime; exact pins in
+`requirements-lock-venv*.txt`), `.venv-beatthis`, `.venv-vocal-separation`
+(bass-quality investigation reproducibility).
