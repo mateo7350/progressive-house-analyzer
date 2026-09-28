@@ -151,7 +151,9 @@ class RealWorkerProcessTests(unittest.TestCase):
         self.proc = subprocess.Popen([str(RB_PYTHON), str(WORKER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL, cwd=ROOT)
         self.addCleanup(self._stop)
-        self.assertEqual(json.loads(self.proc.stdout.readline()), {"id": None, "ready": True})
+        ready = json.loads(self.proc.stdout.readline())
+        self.assertEqual((ready["id"], ready["ready"]), (None, True))
+        self.assertIsInstance(ready["pid"], int)
 
     def _stop(self):
         # Graceful first (stdin EOF). Proc.kill() alone would only kill the venv launcher on Windows, not the real
@@ -223,7 +225,7 @@ class IsolationAndShutdownTests(unittest.TestCase):
         out, err = proc.communicate(input=b'{"id": 1, "command": "status", "payload": {}}\n{"id": 2, "control": "ping"}\n', timeout=60)
         lines = out.decode().splitlines()
         self.assertEqual([json.loads(l) for l in lines],
-                         [{"id": None, "ready": True}, {"id": 1, "result": {"ok": True, "noisy": True}}, {"id": 2, "result": {"ok": True}}])
+                         [{"id": None, "ready": True, "pid": json.loads(lines[0])["pid"]}, {"id": 1, "result": {"ok": True, "noisy": True}}, {"id": 2, "result": {"ok": True}}])
         self.assertIn(b"a stray print", err)
         self.assertIn(b"a C-level write", err)
 

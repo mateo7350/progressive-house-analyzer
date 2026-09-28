@@ -3,6 +3,7 @@
 The devserver (frontend/devserver/pythonWorker.ts) starts it under .venv-rekordbox-audit and talks JSON Lines on
 stdin/stdout: one request per line -> one response per line, matched by "id".
 
+  ready:     {"id": null, "ready": true, "pid": 1234}   first line; pid of the real interpreter
   request:   {"id": 17, "command": "preview", "payload": {...}}
   response:  {"id": 17, "result": {...}}      result = exactly what `review_api.py <command>` prints today
   control:   {"id": 18, "control": "ping"} / {"id": 19, "control": "invalidate"}  ->  {"id": .., "result": {"ok": true}}
@@ -99,7 +100,9 @@ def main(argv=None) -> int:
 
     import review_api as api  # imported once: this is the whole point of the worker
 
-    protocol.write(json.dumps({"id": None, "ready": True}) + "\n")
+    # pid = this real interpreter (on Windows a venv's python.exe is only a launcher around it), for the devserver's
+    # memory checks and tree shutdown.
+    protocol.write(json.dumps({"id": None, "ready": True, "pid": os.getpid()}) + "\n")
     protocol.flush()
     for raw in stdin:
         try:
