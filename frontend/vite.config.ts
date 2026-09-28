@@ -19,5 +19,11 @@ export default defineConfig(({ mode }) => {
     // PHA's whole local API (devserver/phaApi.ts): the same handlers PHA's own server uses.
     plugins: [react(), phaApiPlugin({ subsonicCreds: subsonicConfig, pythonWorkers: env.PHA_PYTHON_WORKERS })],
     server: { port: 5173 },
+    build: {
+      // The app's only page is app.html (there is no index.html). public/ (~777 MB of Rekordbox data and audio) is NOT
+      // copied into the package: PHA's own server serves it from frontend/public/ in place.
+      rolldownOptions: { input: { app: 'app.html' } },
+      copyPublicDir: false,
+    },
   }
 })
