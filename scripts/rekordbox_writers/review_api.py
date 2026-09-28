@@ -521,8 +521,10 @@ def _find_ctx(content_id: str):
     raise ApiError("UNKNOWN_TRACK", "No conozco ese track.")  # only tracks registered in the library are ever served
 
 
-def _base_plan_for(ctx: dict):
-    for p in _base_plans():
+def _base_plan_for(ctx: dict, plans: list[dict] | None = None):
+    """First base plan matching ``ctx``. ``plans``: an already built _base_plans() list - a caller looking up many
+    contexts (vocal-list) builds it once instead of re-reading every plan file per context (~50 ms each time)."""
+    for p in (_base_plans() if plans is None else plans):
         if (ctx["source"] == "old" and p.get("content_id") == ctx["content_id"]) or (ctx["source"] == "new" and p.get("track_id") == ctx["track_id"]):
             return p
     return None
@@ -537,8 +539,9 @@ def cmd_vocal_list(req: dict) -> dict:
         policy = vq.load_policy()
         tracks, questions = [], []
         by_key = {}
+        base_plans = _base_plans()  # built once for all contexts (it was rebuilt per context: ~13 s of ~20 s)
         for ctx in contexts:
-            plan = _base_plan_for(ctx)
+            plan = _base_plan_for(ctx, base_plans)
             grid, in_rb, cid = None, False, ctx["content_id"]
             if plan is not None:
                 tr, err = sync._find_track(db.session, tables, plan)
