@@ -36,29 +36,25 @@ def frame_starts(native: list[dict]) -> list[float]:
     return [float(f["time_start"]) for f in native]
 
 
-def real_coverage(native: list[dict], start: float, end: float, threshold: float = THRESHOLD, starts: list[float] | None = None,
-                  ends: list[float] | None = None, scores: list[float] | None = None) -> float:
+def real_coverage(native: list[dict], start: float, end: float, threshold: float = THRESHOLD, starts: list[float] | None = None) -> float:
     """Fraction of the covered time inside [start, end) whose frame score is >= threshold (no fusion, no regions).
 
     Frames that only partly overlap the window count proportionally; time not covered by any frame is ignored.
-    When scoring many windows of one track, pass the frames' starts/ends/scores already converted to floats once per
-    track (see frame_starts); the arithmetic and its order are the same either way, so the result is identical.
     """
     if end <= start or not native:
         return 0.0
     starts = starts if starts is not None else frame_starts(native)  # frames are sorted by time; ~50 ms hop
-    end_of = ends.__getitem__ if ends is not None else (lambda k: float(native[k]["time_end"]))
-    score_of = scores.__getitem__ if scores is not None else (lambda k: float(native[k]["vocal_score"]))
     i = max(0, bisect.bisect_left(starts, start) - 2)
     covered = above = 0.0
     while i < len(native):
-        a, b = starts[i], end_of(i)
+        f = native[i]
+        a, b = float(f["time_start"]), float(f["time_end"])
         if a >= end:
             break
         overlap = min(b, end) - max(a, start)
         if overlap > 0:
             covered += overlap
-            if score_of(i) >= threshold:
+            if float(f["vocal_score"]) >= threshold:
                 above += overlap
         i += 1
     return above / covered if covered > 0 else 0.0

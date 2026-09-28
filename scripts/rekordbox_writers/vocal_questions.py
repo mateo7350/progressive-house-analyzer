@@ -108,10 +108,8 @@ def fingerprint(ctx: dict) -> str:
     """Identity of the raw vocal scores + the quadrature grid the questions refer to. If either changes, answers go stale."""
     h = hashlib.sha256()
     h.update(str(ctx.get("audio_sha256")).encode())
-    # Stored in data/vocal_answers (and _forgotten.json): the digest must never change. The per-frame text is exactly
-    # what it always was; it is hashed in one update instead of one per frame - SHA-256 of the same byte stream,
-    # whether fed in one piece or many, is identical.
-    h.update("".join(f"{float(f['time_start']):.3f}:{float(f['vocal_score']):.4f};" for f in native_of(ctx)).encode())
+    for f in native_of(ctx):
+        h.update(f"{float(f['time_start']):.3f}:{float(f['vocal_score']):.4f};".encode())
     for q in ctx["quadratures"]:
         h.update(f"{q['quadrature']}:{float(q['start_seconds']):.3f}-{float(q['end_seconds']):.3f};".encode())
     return h.hexdigest()
@@ -126,10 +124,8 @@ def mm_ss(seconds: float) -> str:
 def quadrature_facts(ctx: dict) -> list[dict]:
     """Per quadrature: real coverage, scores, the stored/current bit (v1), the v2 bit, and whether it is doubtful."""
     native = native_of(ctx)
-    # Each frame is converted to floats once per track, not once per quadrature.
     starts = v2.frame_starts(native)
     ends = [float(f["time_end"]) for f in native]
-    frame_scores = [float(f["vocal_score"]) for f in native]
     # Frames are sorted by time (real_coverage relies on it too), so the frames overlapping a quadrature - time_end > s
     # and time_start < e - form one contiguous run, found by bisection instead of scanning every frame of the track
     # for every quadrature. Unsorted frames (never seen in real data) fall back to the full scan: same result.
@@ -138,11 +134,12 @@ def quadrature_facts(ctx: dict) -> list[dict]:
     facts = []
     for q in ctx["quadratures"]:
         s, e = float(q["start_seconds"]), float(q["end_seconds"])
-        cov = v2.real_coverage(native, s, e, starts=starts, ends=ends, scores=frame_scores)
+        cov = v2.real_coverage(native, s, e, starts=starts)
         if sorted_frames:
-            scores = frame_scores[bisect.bisect_right(ends, s):bisect.bisect_left(starts, e)]
+            overlapping = native[bisect.bisect_right(ends, s):bisect.bisect_left(starts, e)]
         else:
-            scores = [frame_scores[k] for k in range(len(native)) if ends[k] > s and starts[k] < e]
+            overlapping = [f for f in native if float(f["time_end"]) > s and float(f["time_start"]) < e]
+        scores = [float(f["vocal_score"]) for f in overlapping]
         v1 = int(q["vocal"])
         v2_bit = int(cov >= v2.MIN_REAL_COVERAGE)
         in_band = lo <= cov <= hi
