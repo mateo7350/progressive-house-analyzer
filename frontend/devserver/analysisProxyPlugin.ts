@@ -17,8 +17,9 @@ import { tmpdir } from 'node:os'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { attachAnalysisRun } from './registryWriter'
+import { REPO_ROOT } from './paths'
 
-const ROOT = join(__dirname, '..', '..')
+const ROOT = REPO_ROOT
 const PYTHON_MAIN = join(ROOT, '.venv', 'Scripts', 'python.exe')
 const ANALYZE_SCRIPT = join(ROOT, 'scripts', 'product', 'analyze_new_library_track_v1.py')
 const NEW_LIBRARY_ANALYSIS_DIR = join(ROOT, 'data', 'new_library_analysis')

@@ -10,6 +10,7 @@ frontend/.local/
 audio/
 frontend/node_modules/
 frontend/dist/
+frontend/dist-server/
 frontend/public/audio/
 frontend/public/data/
 .tools/

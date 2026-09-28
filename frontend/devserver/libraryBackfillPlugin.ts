@@ -22,10 +22,11 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { REPO_ROOT } from './paths'
 
 const execFileAsync = promisify(execFile)
 
-const ROOT = join(__dirname, '..', '..')
+const ROOT = REPO_ROOT
 const PYTHON_MAIN = join(ROOT, '.venv', 'Scripts', 'python.exe')
 const PYTHON_REKORDBOX = join(ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
 const JOB_STATE_PATH = join(ROOT, 'data', 'library_backfill_job.json')

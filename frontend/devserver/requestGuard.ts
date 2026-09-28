@@ -40,11 +40,12 @@ export function checkLocalRequest(req: IncomingMessage): GuardVerdict {
   return { ok: true }
 }
 
-/** Guards /api/* (anything else passes untouched). A refused request gets 403 and one console line. */
-export function createRequestGuard(log: (msg: string) => void = (m) => console.warn(m)): Middleware {
+/** Guards /api/* (anything else passes untouched) - or every path with ``allPaths`` (PHA's own server, which also
+ * serves the app and the data files). A refused request gets 403 and one console line. */
+export function createRequestGuard(log: (msg: string) => void = (m) => console.warn(m), options: { allPaths?: boolean } = {}): Middleware {
   return (req, res, next) => {
     const path = (req.url ?? '').split('?')[0]
-    if (!path.startsWith('/api/')) return next()
+    if (!options.allPaths && !path.startsWith('/api/')) return next()
     const verdict = checkLocalRequest(req)
     if (verdict.ok) return next()
     log(`[pha-api] rechazado ${req.method ?? '?'} ${path}: ${verdict.reason}`)

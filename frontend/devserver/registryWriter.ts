@@ -10,6 +10,7 @@
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import type { RegistryEntry } from './trackRegistryStore'
+import { REPO_ROOT } from './paths'
 
 export interface RegistryWriterOptions {
   /** Repository root (defaults to two levels up from this file). Tests point it at the real repo from elsewhere. */
@@ -53,7 +54,7 @@ const EXIT_NOT_FOUND = 3
 const EXIT_NOT_ANALYZED = 4
 
 function runCli(command: string, payload: unknown, opts: RegistryWriterOptions): Promise<{ code: number; out: any }> {
-  const repoRoot = opts.repoRoot ?? join(__dirname, '..', '..')
+  const repoRoot = opts.repoRoot ?? REPO_ROOT
   const python = opts.python ?? join(repoRoot, '.venv', 'Scripts', 'python.exe')
   const args = [join(repoRoot, 'scripts', 'product', 'track_registry_cli.py'), command]
   if (opts.registryPath) args.push('--registry-path', opts.registryPath)

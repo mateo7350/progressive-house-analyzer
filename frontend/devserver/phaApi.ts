@@ -17,7 +17,12 @@ export interface PhaApiOptions {
   /** Server-side only (read from frontend/.env.local); never sent to the browser. */
   subsonicCreds?: SubsonicCredentials
   pythonWorkers?: ReviewApiOptions['pythonWorkers']
+  /** Who is serving: reported by the identity endpoint. */
+  mode?: 'vite' | 'server'
 }
+
+/** GET here answers {"app":"pha",...}: how a second start recognises an already running PHA on its port. */
+export const PHA_IDENTITY_PATH = '/api/pha-identity'
 
 export interface PhaApi {
   handle: Middleware
@@ -49,6 +54,12 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
   const review = createReviewApi({ pythonWorkers: options.pythonWorkers })
   const handle = chainMiddlewares([
     createRequestGuard(), // first: /api/* only from the PHA page or a local program (see requestGuard.ts)
+    (req, res, next) => {
+      if (req.method !== 'GET' || (req.url ?? '').split('?')[0] !== PHA_IDENTITY_PATH) return next()
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.end(JSON.stringify({ app: 'pha', mode: options.mode ?? 'vite', pid: process.pid }))
+    },
     createBandcampProxyApi(options.subsonicCreds),
     createAnalysisProxyApi(),
     createTrackRegistryProxyApi(),

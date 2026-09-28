@@ -1,0 +1,16 @@
+{
+  // PHA's own server -> dist-server/ (CommonJS, plain Node; no bundler, no new dependency). npm run build:server.
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "commonjs",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "rootDir": ".",
+    "outDir": "dist-server",
+    "noEmitOnError": true
+  },
+  "files": ["server/phaServer.ts"]
+}

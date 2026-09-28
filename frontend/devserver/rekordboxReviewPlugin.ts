@@ -17,8 +17,9 @@ import { join } from 'node:path'
 import { MESSAGES_ES, REVIEW_BASE, createReviewHandler, parseAudioClipQuery, parseCueAudioQuery, parseRangeHeader, parseWaveformQuery, type RunPython } from './reviewGuards'
 import { WAVEFORM_SAMPLE_RATE, waveformFor } from './waveformCache'
 import { PythonWorkerManager, createReviewPythonRunner, type ReviewPythonRunner } from './pythonWorker'
+import { FRONTEND_DIR, REPO_ROOT } from './paths'
 
-const ROOT = join(__dirname, '..', '..')
+const ROOT = REPO_ROOT
 const PYTHON = join(ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
 const SCRIPT = join(ROOT, 'scripts', 'rekordbox_writers', 'review_api.py')
 const TIMEOUT_MS = 10 * 60 * 1000
@@ -30,7 +31,7 @@ const AUDIO_ERROR_STATUS: Record<string, number> = { UNKNOWN_TRACK: 404, NO_AUDI
 // tracks are valid there).
 const AUDIO_EXTENSIONS = ['.wav', '.mp3', '.flac', '.m4a', '.aiff', '.aif', '.ogg']
 // Gitignored local-runtime location (see frontend/.gitignore's `.local/`), same convention as localConfig.ts.
-const WAVEFORM_CACHE_DIR = join(__dirname, '..', '.local', 'waveform-cache')
+const WAVEFORM_CACHE_DIR = join(FRONTEND_DIR, '.local', 'waveform-cache')
 
 const runPython: RunPython = (command, payload) =>
   new Promise((resolve, reject) => {

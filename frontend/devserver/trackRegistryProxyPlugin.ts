@@ -29,8 +29,9 @@ import {
   findByAudioPath,
 } from './trackRegistryStore'
 import { syncGroundTruth } from './registryWriter'
+import { REPO_ROOT } from './paths'
 
-const ROOT = join(__dirname, '..', '..')
+const ROOT = REPO_ROOT
 const REGISTRY_PATH = join(ROOT, 'data', 'track_registry.json')
 const REKORDBOX_AUDIT_PYTHON = join(ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
 const REKORDBOX_SYNC_SCRIPT = join(ROOT, 'scripts', 'rekordbox_readers', 'sync_track_registry_rekordbox_facts_v1.py')

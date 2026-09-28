@@ -49,8 +49,9 @@ import { pickPublicStream, pickPublicStreamForTrack, buildStreamPath, isAllowedB
 import { Readable } from 'node:stream'
 import { computeRelevance, DEFAULT_TRUSTED_SEEDS } from '../src/discover/relevanceEngine'
 import { resolvePricing } from '../src/discover/bandcampDiscoveryProvider'
+import { REPO_ROOT } from './paths'
 
-const ROOT = join(__dirname, '..', '..')
+const ROOT = REPO_ROOT
 const TASTE_CACHE_PATH = join(ROOT, 'data', 'discover_taste_memory_cache.json')
 
 // Request budget / result size: see discoverRecommendationLimits.ts.

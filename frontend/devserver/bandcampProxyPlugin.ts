@@ -32,8 +32,9 @@ import { readLocalConfig, writeLocalConfig, DEFAULT_CONFIG_DIR } from './localCo
 import { listPlaylists, getActivePlaylist, createPlaylist, setActivePlaylist, recordDownload, playlistsDir, PlaylistError } from './downloadPlaylists'
 import { cleanTag, tagDownloadedFile, finalizeDownload } from './downloadFinalize'
 import { registerImportedTrack, ImportRegistrationConflictError } from './registryWriter'
+import { REPO_ROOT } from './paths'
 
-const ROOT = join(__dirname, '..', '..')
+const ROOT = REPO_ROOT
 export const TRACK_REGISTRY_PATH = join(ROOT, 'data', 'track_registry.json')
 
 const execFileAsync = promisify(execFile)
