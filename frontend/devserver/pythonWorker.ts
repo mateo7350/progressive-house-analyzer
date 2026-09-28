@@ -1,9 +1,10 @@
 // Manager for ONE long-lived Python process (scripts/rekordbox_writers/review_worker.py) that answers review_api.py's
 // read-only commands without paying Python's start-up + data load on every request (plan step 2 of option B).
 //
-// NOT WIRED YET: nothing in the app uses this until step 3, and even then only when PHA_PYTHON_WORKERS=on (default
-// off - see pythonWorkersEnabled). Everything here degrades to plan B, `fallback`: the one-process-per-request path the
-// app uses today (rekordboxReviewPlugin.ts's runPython), so the worst case is exactly today's behaviour.
+// Used by rekordboxReviewPlugin.ts through createReviewPythonRunner, ONLY when PHA_PYTHON_WORKERS=on (default off - see
+// pythonWorkersEnabled; with it off no long-lived process is ever started). Everything here degrades to plan B,
+// `fallback`: the one-process-per-request runner the app has always used (rekordboxReviewPlugin.ts's runPython,
+// unchanged), so the worst case is exactly the old behaviour.
 //
 // Rules:
 // - Whitelist: only read-only commands are ever sent to the worker; anything else is refused HERE, before sending
@@ -49,6 +50,44 @@ export function workerCommandAllowed(command: string, payload: Record<string, un
   if (!WORKER_ALLOWED_COMMANDS.has(command)) return false
   if (command === 'vocal-policy' && payload && payload.rule) return false // saving the vocal policy is a write
   return true
+}
+
+/** What the review plugin needs from a manager (an interface, so tests can pass a spy). */
+export interface WorkerManagerLike {
+  run: RunPython
+  start: () => void
+  shutdown: () => Promise<void>
+}
+
+export interface ReviewPythonRunner {
+  /** Use this instead of the spawn runner: whitelisted reads -> manager, everything else -> spawnRun unchanged. */
+  runPython: RunPython
+  /** null when the switch is off: no long-lived process exists at all. */
+  manager: WorkerManagerLike | null
+  close: () => Promise<void>
+}
+
+/** Wires the manager into a plugin. Switch off (the default, also when the variable is missing) -> runPython IS
+ * spawnRun and createManager is never called. Switch on -> the manager (whose plan B is spawnRun itself) is started
+ * now, and only requests that pass workerCommandAllowed ever reach it; writes always go straight to spawnRun. */
+export function createReviewPythonRunner(deps: {
+  spawnRun: RunPython
+  createManager: (fallback: RunPython) => WorkerManagerLike
+  env?: NodeJS.ProcessEnv
+  log?: WorkerLog
+}): ReviewPythonRunner {
+  if (!pythonWorkersEnabled(deps.env ?? process.env)) {
+    return { runPython: deps.spawnRun, manager: null, close: async () => {} }
+  }
+  const manager = deps.createManager(deps.spawnRun)
+  manager.start()
+  ;(deps.log ?? console).info('[python-worker] PHA_PYTHON_WORKERS=on: proceso permanente para las consultas de lectura de Revisión.')
+  let closing: Promise<void> | null = null
+  return {
+    runPython: (command, payload) => (workerCommandAllowed(command, payload) ? manager.run(command, payload) : deps.spawnRun(command, payload)),
+    manager,
+    close: () => (closing ??= manager.shutdown()),
+  }
 }
 
 export interface WorkerLog {

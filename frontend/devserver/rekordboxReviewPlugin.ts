@@ -15,6 +15,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { MESSAGES_ES, REVIEW_BASE, createReviewHandler, parseAudioClipQuery, parseCueAudioQuery, parseRangeHeader, parseWaveformQuery, type RunPython } from './reviewGuards'
 import { WAVEFORM_SAMPLE_RATE, waveformFor } from './waveformCache'
+import { PythonWorkerManager, createReviewPythonRunner, type ReviewPythonRunner } from './pythonWorker'
 
 const ROOT = join(__dirname, '..', '..')
 const PYTHON = join(ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
@@ -42,6 +43,28 @@ const runPython: RunPython = (command, payload) =>
     })
     child.stdin?.end(JSON.stringify(payload))
   })
+
+const WORKER_SCRIPT = join(ROOT, 'scripts', 'rekordbox_writers', 'review_worker.py')
+// The worker's code: review_api.py and everything it imports (a change restarts the long-lived process).
+const WORKER_CODE_DIRS = ['scripts/rekordbox_writers', 'scripts/rekordbox_readers', 'scripts/product', 'src'].map((d) => join(ROOT, d))
+
+// Switch PHA_PYTHON_WORKERS (default off): off -> reviewRunner.runPython IS runPython above, and no long-lived process
+// exists. On -> whitelisted read-only commands go to one long-lived Python process (pythonWorker.ts) whose plan B is
+// runPython itself; writes always use runPython directly. Set per dev server in configureServer.
+let reviewRunner: ReviewPythonRunner = { runPython, manager: null, close: async () => {} }
+
+/** The runner the plugin is using right now (for tests). */
+export function activeReviewRunner(): ReviewPythonRunner {
+  return reviewRunner
+}
+
+export function createReviewRunner(env: NodeJS.ProcessEnv = process.env): ReviewPythonRunner {
+  return createReviewPythonRunner({
+    spawnRun: runPython,
+    env,
+    createManager: (fallback) => new PythonWorkerManager({ python: PYTHON, script: WORKER_SCRIPT, cwd: ROOT, fallback, watchDirs: WORKER_CODE_DIRS }),
+  })
+}
 
 let ffmpegPathPromise: Promise<string | null> | null = null
 
@@ -72,7 +95,7 @@ async function resolveAudioPath(key: string): Promise<{ ok: true; path: string }
   if (cachedPath !== undefined) return { ok: true, path: cachedPath }
   let result: Record<string, unknown>
   try {
-    result = await runPython('preview', { key })
+    result = await reviewRunner.runPython('preview', { key })
   } catch (err) {
     return { ok: false, status: 500, body: { ok: false, error: 'PYTHON_FAILED', message: MESSAGES_ES.pythonFailed, detail: String(err) } }
   }
@@ -208,11 +231,20 @@ function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send
   req.on('close', () => child.kill())
 }
 
-export function rekordboxReviewPlugin(): Plugin {
-  const handler = createReviewHandler({ runPython })
+export function rekordboxReviewPlugin(options: { createRunner?: () => ReviewPythonRunner } = {}): Plugin {
+  const handler = createReviewHandler({ runPython: (command, payload) => reviewRunner.runPython(command, payload) })
+  let ownRunner: ReviewPythonRunner | null = null
+  const closeOwnRunner = () => ownRunner?.close() ?? Promise.resolve()
   return {
     name: 'rekordbox-review-dev-proxy',
     configureServer(server) {
+      // One runner per dev server. On a Vite restart the new server is configured first, then the old one is closed:
+      // the previous runner is shut down here too, and again by the old server's close (both idempotent).
+      void reviewRunner.close()
+      const runner = (options.createRunner ?? createReviewRunner)()
+      ownRunner = runner
+      reviewRunner = runner
+      server.httpServer?.once('close', () => void runner.close())
       server.middlewares.use(async (req, res, next) => {
         if (!req.url) return next()
         const url = new URL(req.url, 'http://localhost')
@@ -228,7 +260,7 @@ export function rekordboxReviewPlugin(): Plugin {
           if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
           let info: Record<string, unknown>
           try {
-            info = await runPython('vocal-audio-info', { contentId: parsed.value.contentId, quadrature: parsed.value.quadrature, pad: parsed.value.pad, full: parsed.value.full })
+            info = await reviewRunner.runPython('vocal-audio-info', { contentId: parsed.value.contentId, quadrature: parsed.value.quadrature, pad: parsed.value.pad, full: parsed.value.full })
           } catch (err) {
             return send(500, { ok: false, error: 'PYTHON_FAILED', message: MESSAGES_ES.pythonFailed, detail: String(err) })
           }
@@ -294,6 +326,10 @@ export function rekordboxReviewPlugin(): Plugin {
         if (!out) return next()
         send(out.status, out.body)
       })
+    },
+    // Vite closes the plugin container when the dev server closes or restarts.
+    async closeBundle() {
+      await closeOwnRunner()
     },
   }
 }
