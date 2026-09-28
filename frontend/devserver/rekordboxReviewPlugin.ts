@@ -135,7 +135,7 @@ function decodePcm(ffmpeg: string, path: string): Promise<Buffer> {
 /** Pipes an ffmpeg cut of ``path`` (already server-resolved by the caller, never a client-given string) to the
  * response as mp3. Shared by /vocal-audio and /cue-audio so the two routes stay byte-for-byte consistent. */
 function streamClip(req: IncomingMessage, res: ServerResponse, send: (status: number, body: unknown) => void, ffmpeg: string, path: string, startSeconds: number, durationSeconds: number) {
-  const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, '-t', String(durationSeconds), '-f', 'mp3', '-q:a', '4', '-']
+  const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, '-t', String(durationSeconds), '-vn', '-f', 'mp3', '-q:a', '4', '-']
   const child = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
   let stderr = ''
   child.stderr.on('data', (d) => (stderr += String(d)))
@@ -207,7 +207,7 @@ function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send
     respondWithBufferRange(req, res, cached)
     return
   }
-  const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, '-f', 'mp3', '-q:a', '4', '-']
+  const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, '-vn', '-f', 'mp3', '-q:a', '4', '-']
   const child = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
   const chunks: Buffer[] = []
   let stderr = ''
