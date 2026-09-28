@@ -9,6 +9,7 @@ import { createBandcampProxyApi } from './bandcampProxyPlugin'
 import { createDiscoverRecommendationsApi } from './discoverRecommendationsPlugin'
 import { createLibraryBackfillApi } from './libraryBackfillPlugin'
 import { createReviewApi, type ReviewApiOptions } from './rekordboxReviewPlugin'
+import { createRequestGuard } from './requestGuard'
 import type { SubsonicCredentials } from './subsonicClient'
 import { createTrackRegistryProxyApi } from './trackRegistryProxyPlugin'
 
@@ -47,6 +48,7 @@ export function chainMiddlewares(handlers: Middleware[]): Middleware {
 export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
   const review = createReviewApi({ pythonWorkers: options.pythonWorkers })
   const handle = chainMiddlewares([
+    createRequestGuard(), // first: /api/* only from the PHA page or a local program (see requestGuard.ts)
     createBandcampProxyApi(options.subsonicCreds),
     createAnalysisProxyApi(),
     createTrackRegistryProxyApi(),

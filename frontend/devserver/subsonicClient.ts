@@ -59,7 +59,7 @@ async function callSubsonic<T = unknown>(method: string, creds: SubsonicCredenti
   try {
     res = await fetch(url, { headers: { 'User-Agent': 'PHA/0.1' } })
   } catch (err) {
-    return { ok: false, error: `network_error: ${String(err)}` }
+    return { ok: false, error: `network_error: ${redact(String(err), creds)}` }
   }
   if (!res.ok) {
     // Confirmed: Bandcamp returns a bare 500 with empty body on bad auth
@@ -71,9 +71,17 @@ async function callSubsonic<T = unknown>(method: string, creds: SubsonicCredenti
   if (!sub) return { ok: false, error: 'invalid_response' }
   if (sub.status !== 'ok') {
     const err = sub.error as { message?: string } | undefined
-    return { ok: false, error: err?.message || 'subsonic_error' }
+    return { ok: false, error: err?.message ? redact(err.message, creds) : 'subsonic_error' }
   }
   return { ok: true, data: sub as T }
+}
+
+/** Error text may quote the request URL (whose query carries u=<user>, t=<token>, s=<salt>) or echo the user name:
+ * blank all of it before anything leaves this module for the browser. */
+export function redact(text: string, creds: SubsonicCredentials): string {
+  let out = text.replace(/([?&](?:u|t|s|p)=)[^&\s"')]*/gi, '$1***')
+  for (const secret of [creds.username, creds.password]) if (secret) out = out.split(secret).join('***')
+  return out
 }
 
 export function ping(creds: SubsonicCredentials) {
@@ -110,6 +118,6 @@ export async function downloadSong(creds: SubsonicCredentials, songId: string): 
     if (!res.ok || !res.body) return { ok: false, error: `download_failed (status ${res.status})` }
     return { ok: true, response: res }
   } catch (err) {
-    return { ok: false, error: `network_error: ${String(err)}` }
+    return { ok: false, error: `network_error: ${redact(String(err), creds)}` }
   }
 }

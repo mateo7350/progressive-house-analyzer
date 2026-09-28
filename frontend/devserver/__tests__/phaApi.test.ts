@@ -19,7 +19,7 @@ async function test(name: string, fn: () => Promise<void> | void) {
 
 function fakeReq(method: string, url: string): IncomingMessage {
   const req = new EventEmitter() as unknown as IncomingMessage & { [Symbol.asyncIterator]: () => AsyncIterator<Buffer> }
-  Object.assign(req, { method, url, headers: {} })
+  Object.assign(req, { method, url, headers: { host: 'localhost:5180' }, socket: { localPort: 5180 } }) // a local program's request
   req[Symbol.asyncIterator] = async function* () {}
   return req
 }
