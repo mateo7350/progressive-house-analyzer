@@ -17,6 +17,7 @@ Data is read from stored raw outputs only; the vocal model is never run and mast
 """
 from __future__ import annotations
 
+import bisect
 import csv
 import hashlib
 import json
@@ -124,12 +125,21 @@ def quadrature_facts(ctx: dict) -> list[dict]:
     """Per quadrature: real coverage, scores, the stored/current bit (v1), the v2 bit, and whether it is doubtful."""
     native = native_of(ctx)
     starts = v2.frame_starts(native)
+    ends = [float(f["time_end"]) for f in native]
+    # Frames are sorted by time (real_coverage relies on it too), so the frames overlapping a quadrature - time_end > s
+    # and time_start < e - form one contiguous run, found by bisection instead of scanning every frame of the track
+    # for every quadrature. Unsorted frames (never seen in real data) fall back to the full scan: same result.
+    sorted_frames = all(a <= b for a, b in zip(starts, starts[1:])) and all(a <= b for a, b in zip(ends, ends[1:]))
     lo, hi = DOUBT_BAND
     facts = []
     for q in ctx["quadratures"]:
         s, e = float(q["start_seconds"]), float(q["end_seconds"])
         cov = v2.real_coverage(native, s, e, starts=starts)
-        scores = [float(f["vocal_score"]) for f in native if float(f["time_end"]) > s and float(f["time_start"]) < e]
+        if sorted_frames:
+            overlapping = native[bisect.bisect_right(ends, s):bisect.bisect_left(starts, e)]
+        else:
+            overlapping = [f for f in native if float(f["time_end"]) > s and float(f["time_start"]) < e]
+        scores = [float(f["vocal_score"]) for f in overlapping]
         v1 = int(q["vocal"])
         v2_bit = int(cov >= v2.MIN_REAL_COVERAGE)
         in_band = lo <= cov <= hi
