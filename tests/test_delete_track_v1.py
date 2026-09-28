@@ -14,12 +14,15 @@ check re-invokes sys.executable, so it must be this same interpreter):
 """
 from __future__ import annotations
 
+import gc
 import json
 import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
+import warnings
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -75,10 +78,24 @@ def make_row(cls, **overrides):
     return cls.create(**kwargs)
 
 
+def _remove_test_folder(path: Path) -> None:
+    """Delete a test's temp folder. Windows refuses to delete a file that is still open, and a database connection
+    left in a pool keeps test_master.db open: collect garbage (which closes connections nobody references any more),
+    retry, and if the folder still cannot go, warn - never leave it behind silently."""
+    for _ in range(20):
+        gc.collect()
+        shutil.rmtree(path, ignore_errors=True)
+        if not path.exists():
+            return
+        time.sleep(0.1)
+    left = [str(p.relative_to(path)) for p in path.rglob("*")][:5]
+    warnings.warn(f"could not delete test folder {path} (still open: {left})", ResourceWarning, stacklevel=2)
+
+
 class DeleteTrackTestCase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="pha_delete_track_test_"))
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.addCleanup(_remove_test_folder, self.tmp)  # runs even when the test fails
         self.db_path = self.tmp / "test_master.db"
         self.assertNotEqual(self.db_path, sync.DB, "test must never point at the real master.db")
         self.db_path.touch()
@@ -101,7 +118,7 @@ class DeleteTrackTestCase(unittest.TestCase):
         _now = datetime.now(timezone.utc)
         seed_db.add(make_row(tables.AgentRegistry, registry_id="localUpdateCount", int_1=0, created_at=_now, updated_at=_now))
         seed_db.session.commit()
-        seed_db.close()
+        sync._release_db(seed_db)  # close() alone keeps the pooled SQLite connection (and the file) open
 
         self.out_dir = self.tmp / "out"
         self.decisions_dir = self.tmp / "review_decisions"
