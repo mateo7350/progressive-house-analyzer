@@ -231,7 +231,9 @@ function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send
   req.on('close', () => child.kill())
 }
 
-export function rekordboxReviewPlugin(options: { createRunner?: () => ReviewPythonRunner } = {}): Plugin {
+/** ``pythonWorkers``: the PHA_PYTHON_WORKERS value vite.config.ts read with loadEnv (frontend/.env.local, where a
+ * variable set in the process environment wins); when omitted, process.env is used. ``createRunner`` is for tests. */
+export function rekordboxReviewPlugin(options: { pythonWorkers?: string; createRunner?: (env: NodeJS.ProcessEnv) => ReviewPythonRunner } = {}): Plugin {
   const handler = createReviewHandler({ runPython: (command, payload) => reviewRunner.runPython(command, payload) })
   let ownRunner: ReviewPythonRunner | null = null
   const closeOwnRunner = () => ownRunner?.close() ?? Promise.resolve()
@@ -241,7 +243,8 @@ export function rekordboxReviewPlugin(options: { createRunner?: () => ReviewPyth
       // One runner per dev server. On a Vite restart the new server is configured first, then the old one is closed:
       // the previous runner is shut down here too, and again by the old server's close (both idempotent).
       void reviewRunner.close()
-      const runner = (options.createRunner ?? createReviewRunner)()
+      const switchEnv = options.pythonWorkers !== undefined ? { PHA_PYTHON_WORKERS: options.pythonWorkers } : process.env
+      const runner = (options.createRunner ?? createReviewRunner)(switchEnv)
       ownRunner = runner
       reviewRunner = runner
       server.httpServer?.once('close', () => void runner.close())

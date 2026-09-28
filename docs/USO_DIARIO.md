@@ -29,6 +29,14 @@ Cuando el sistema no está seguro de si una cuadratura tiene voz, te pregunta en
 ## Copias de seguridad y cómo volver atrás
 Antes de cada escritura se guarda `master.db.pha_sync_…bak` en `%APPDATA%\Pioneer\rekordbox\`. Para restaurar: **cerrá Rekordbox** y, en PowerShell, copiá esa copia encima de `master.db` (cada escritura deja un `RESTORE.txt` con el comando exacto en `output\rekordbox_sync_ui_v1\<fecha>\`). Las copias **nunca se borran solas**: podés borrar a mano las más viejas cuando confirmes que todo anda.
 
+## Modo rápido de Prepare (PHA_PYTHON_WORKERS)
+La app puede dejar **un proceso de Python siempre abierto** para las consultas de Para revisar y Vocales (listas, vistas previas, formas de onda): no tiene que arrancar Python en cada clic, así que casi todo responde mucho más rápido. Las escrituras (en Rekordbox, decisiones, respuestas de voz, librerías) siguen **exactamente como antes**, una por una.
+- **Dónde se prende**: en `frontend\.env.local`, la línea `PHA_PYTHON_WORKERS=on`. Cambios en ese archivo se aplican al reiniciar la app (cerrá la ventana negra y abrí `iniciar_pha.bat` de nuevo).
+- **Cómo volver atrás**: cambiá esa línea a `PHA_PYTHON_WORKERS=off` (o borrala) y reiniciá la app. Todo vuelve a funcionar como antes.
+- **Memoria**: ese proceso usa **alrededor de 1 GB** mientras la app está abierta (guarda cargados los datos de voz). Se reinicia solo si pasa de 2 GB o después de 5000 consultas, y también si cambia el código de Python.
+- **Protección automática**: si ese proceso falla **3 veces en 5 minutos** (se cuelga, se cae o responde algo inválido), la app vuelve sola al modo de antes hasta que la reinicies, y lo avisa en la ventana negra («se desactiva el proceso permanente por el resto de la sesión»). Cada consulta que falla se repite automáticamente por el camino de antes: la pantalla recibe la respuesta correcta, con algo más de demora.
+- Al cerrar la app, ese proceso se cierra solo.
+
 ## Dónde está cada cosa
 - Tus decisiones: `data\review_decisions\` (una por track; sobreviven a los re-análisis).
 - Tus respuestas de voz: `data\vocal_answers\` (una por track, más `labels_export.csv` con todas juntas).

@@ -8,6 +8,8 @@
 //   node <tmpdir>/devserver/__tests__/reviewPythonRunner.test.js
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { REVIEW_BASE, createReviewHandler } from '../reviewGuards'
 import { WORKER_ALLOWED_COMMANDS, createReviewPythonRunner, type RunPython, type WorkerManagerLike } from '../pythonWorker'
 import { activeReviewRunner, createReviewRunner, rekordboxReviewPlugin } from '../rekordboxReviewPlugin'
@@ -173,6 +175,27 @@ async function main() {
     http2.emit('close')
     await (second.closeBundle as unknown as () => Promise<void>)()
     assert.ok(log.includes('close 2'))
+  })
+
+  await test('the switch value from vite.config (frontend/.env.local via loadEnv) reaches the runner unchanged', async () => {
+    const seen: NodeJS.ProcessEnv[] = []
+    const spyRunner = (env: NodeJS.ProcessEnv) => {
+      seen.push(env)
+      return { runPython: async () => ({ ok: true }), manager: null, close: async () => {} }
+    }
+    const configure = (plugin: ReturnType<typeof rekordboxReviewPlugin>) =>
+      (plugin.configureServer as unknown as (s: unknown) => void)({ httpServer: new EventEmitter(), middlewares: { use() {} } })
+    configure(rekordboxReviewPlugin({ pythonWorkers: 'on', createRunner: spyRunner }))
+    configure(rekordboxReviewPlugin({ pythonWorkers: 'off', createRunner: spyRunner }))
+    configure(rekordboxReviewPlugin({ createRunner: spyRunner })) // no value from the config -> process.env
+    assert.deepEqual(seen[0], { PHA_PYTHON_WORKERS: 'on' })
+    assert.deepEqual(seen[1], { PHA_PYTHON_WORKERS: 'off' })
+    assert.equal(seen[2], process.env)
+    // and createReviewRunner turns exactly those values on/off (no process is started for off)
+    assert.equal(createReviewRunner({ PHA_PYTHON_WORKERS: 'off' }).manager, null)
+    assert.equal(createReviewRunner({}).manager, null)
+    const src = readFileSync(join(process.cwd(), 'vite.config.ts'), 'utf-8')
+    assert.match(src, /rekordboxReviewPlugin\(\{ pythonWorkers: env\.PHA_PYTHON_WORKERS \}\)/, 'vite.config.ts passes the .env.local value')
   })
 
   console.log(`\n${passed} passed`)

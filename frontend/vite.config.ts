@@ -18,8 +18,10 @@ export default defineConfig(({ mode }) => {
     password: env.BANDCAMP_SUBSONIC_PASSWORD || '',
   }
 
+  // PHA_PYTHON_WORKERS (frontend/.env.local): "on" = one long-lived Python process for Review's read-only
+  // queries (see devserver/pythonWorker.ts); anything else or missing = one Python process per request.
   return {
-    plugins: [react(), bandcampProxyPlugin(subsonicConfig), analysisProxyPlugin(), trackRegistryProxyPlugin(), discoverRecommendationsPlugin(), rekordboxReviewPlugin(), libraryBackfillPlugin()],
+    plugins: [react(), bandcampProxyPlugin(subsonicConfig), analysisProxyPlugin(), trackRegistryProxyPlugin(), discoverRecommendationsPlugin(), rekordboxReviewPlugin({ pythonWorkers: env.PHA_PYTHON_WORKERS }), libraryBackfillPlugin()],
     server: { port: 5173 },
   }
 })
