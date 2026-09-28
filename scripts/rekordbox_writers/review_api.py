@@ -42,7 +42,33 @@ class ApiError(Exception):
         self.code, self.message = code, message
 
 
-_PLANS_CACHE: list[dict] | None = None
+_PLANS_CACHE: tuple[tuple, list[dict]] | None = None  # (inputs signature, plans)
+
+
+def _stat_entry(path: Path) -> tuple:
+    try:
+        st = path.stat()
+        return str(path), st.st_mtime_ns, st.st_size
+    except FileNotFoundError:
+        return str(path), None
+
+
+def _plans_inputs_signature() -> tuple:
+    """mtime + size of every file all_plans() builds its result from: the old-library and dev plan sources, every New
+    Library analysis folder, the vocal answers + policy, the vocal native files and the forgotten list. A cached
+    all_plans() result is reused only while this signature is unchanged, so a long-lived worker process never serves
+    plans that another process (a vocal answer, a forget, a new analysis) has since changed. A few ms per call."""
+    entries = [_stat_entry(p) for p in (sync.OLD_LIBRARY, sync.DEV_PROJECTION, sync.DEV_WRITE_PLAN,
+                                        vq.LIBRARY / "summary.json", ft.forgotten_path())]
+    for folder in (vq.answers_dir(), vq.LIBRARY / "vocal", sync.NEW_LIBRARY, vq.NEW_LIBRARY):
+        if not folder.is_dir():
+            entries.append((str(folder), None))
+            continue
+        for item in sorted(folder.iterdir()):
+            entries.append(_stat_entry(item))
+            if item.is_dir():  # a New Library analysis folder: its files (summary, projection, timeline, vocal...)
+                entries.extend(_stat_entry(f) for f in sorted(item.iterdir()))
+    return tuple(entries)
 
 
 def _dedupe_by_path(plans: list[dict]) -> list[dict]:
@@ -129,8 +155,9 @@ def all_plans() -> list[dict]:
     single preview).
     """
     global _PLANS_CACHE
-    if _PLANS_CACHE is not None:
-        return _PLANS_CACHE
+    signature = _plans_inputs_signature()
+    if _PLANS_CACHE is not None and _PLANS_CACHE[0] == signature:
+        return _PLANS_CACHE[1]
     forgotten = ft.forgotten_keys()
     plans = [p for p in _base_plans() if rd.decision_key(p) not in forgotten]
     old, new = _vocal_contexts()
@@ -142,7 +169,7 @@ def all_plans() -> list[dict]:
         if ctx is not None and (has_answers or ctx["source"] == "new" or policy.get("old_library_auto_rule") == "v2"):
             p = vq.apply_to_plan(p, ctx, policy=policy)
         out.append(p)
-    _PLANS_CACHE = out
+    _PLANS_CACHE = (signature, out)
     return out
 
 

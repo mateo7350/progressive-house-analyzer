@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -164,7 +166,12 @@ def usable(decision: dict | None, current_fp: str | None) -> bool:
 
 
 def migrate_to_content_id(plan: dict, content_id: str, directory: Path | None = None) -> bool:
-    """Copy pha_<track_id> -> <content_id> once the track appears in Rekordbox (old file kept)."""
+    """Copy pha_<track_id> -> <content_id> once the track appears in Rekordbox (old file kept).
+
+    Safe to run from several processes at once (review-list runs it, and more than one review-list can be in flight):
+    the copy is written complete to a temp file, then published with os.link, which atomically creates <content_id>
+    only if it does not exist yet. So it never overwrites a decision - one another process migrated first, or one the
+    user just saved - and nobody can ever read a half-written file. Returns True only for the call that created it."""
     directory = decisions_dir(directory)
     if not plan.get("track_id") or not content_id:
         return False
@@ -173,5 +180,14 @@ def migrate_to_content_id(plan: dict, content_id: str, directory: Path | None = 
         return False
     doc = json.loads(src.read_text(encoding="utf-8"))
     doc.update({"key": str(content_id), "content_id": str(content_id), "migrated_from": src.name})
-    dst.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
-    return True
+    fd, tmp = tempfile.mkstemp(dir=str(directory), prefix=f".{dst.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(doc, indent=2, ensure_ascii=False))
+        try:
+            os.link(tmp, dst)  # atomic create-if-absent: FileExistsError if anyone got there first
+        except FileExistsError:
+            return False
+        return True
+    finally:
+        os.unlink(tmp)
