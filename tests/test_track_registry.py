@@ -460,5 +460,54 @@ class ConcurrentWriterTests(TrackRegistryTestCase):
         self._register_sample(registry)  # and the next write is not blocked
 
 
+class LockAccessDeniedTests(TrackRegistryTestCase):
+    """Windows: right after the holder deletes the lock, creating it again can fail with access denied (the name is
+    still "delete pending") instead of "exists". That is a busy lock - wait and retry - never a crash."""
+
+    def _deny_lock_creation(self, times):
+        """os.open raising Windows' access denied for the lock file ``times`` times (None = always), then the real one."""
+        import os
+        real_open = os.open
+        calls = {"denied": 0}
+
+        def fake_open(path, flags, *args, **kwargs):
+            if str(path).endswith(".lock") and (times is None or calls["denied"] < times):
+                calls["denied"] += 1
+                raise PermissionError(13, "Permission denied", str(path))
+            return real_open(path, flags, *args, **kwargs)
+        return mock.patch.object(storage.os, "open", side_effect=fake_open), calls
+
+    @unittest.skipUnless(__import__("os").name == "nt", "access denied means 'busy' only on Windows")
+    def test_access_denied_while_the_lock_is_being_released_is_retried(self):
+        registry = self._fresh_registry()
+        patch, calls = self._deny_lock_creation(times=3)
+        with patch:
+            entry = self._register_sample(registry)
+        self.assertEqual(calls["denied"], 3)
+        self.assertIsNotNone(TrackRegistry.load(self.registry_path).get_track(entry.registry_track_id))
+        self.assertFalse(storage.lock_path_for(self.registry_path).exists())
+
+    @unittest.skipUnless(__import__("os").name == "nt", "access denied means 'busy' only on Windows")
+    def test_access_denied_that_never_clears_times_out_like_a_held_lock_and_writes_nothing(self):
+        registry = self._fresh_registry()
+        self._register_sample(registry)
+        before = self.registry_path.read_bytes()
+        patch, calls = self._deny_lock_creation(times=None)
+        with mock.patch.object(storage, "LOCK_TIMEOUT_SECONDS", 0.3), patch:
+            with self.assertRaises(RegistryLockTimeoutError) as ctx:
+                registry.register_track(source_platform="manual", ingest_method="manual_add", current_audio_path="C:/x.wav")
+        self.assertIsInstance(ctx.exception.__cause__, PermissionError)
+        self.assertGreater(calls["denied"], 1)
+        self.assertEqual(self.registry_path.read_bytes(), before)
+
+    def test_access_denied_is_still_an_immediate_error_outside_windows(self):
+        registry = self._fresh_registry()
+        patch, calls = self._deny_lock_creation(times=None)
+        with mock.patch.object(storage, "_ON_WINDOWS", False), patch:
+            with self.assertRaises(PermissionError):
+                self._register_sample(registry)
+        self.assertEqual(calls["denied"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

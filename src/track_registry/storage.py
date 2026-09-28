@@ -38,6 +38,7 @@ STALE_LOCK_SECONDS = 30.0
 LOCK_TIMEOUT_SECONDS = 20.0
 _LOCK_POLL_SECONDS = 0.05
 _REPLACE_RETRIES = 20  # Windows refuses os.replace while another process has the file open for reading
+_ON_WINDOWS = os.name == "nt"  # access denied on the lock file means "busy" only there (see registry_lock)
 
 
 def lock_path_for(path: Path) -> Path:
@@ -79,6 +80,19 @@ def registry_lock(path: Path, *, timeout: float | None = None, stale_after: floa
                     f"could not acquire {lock} within {timeout:.0f}s (held by another writer for {age:.1f}s); "
                     "nothing was written"
                 )
+            time.sleep(_LOCK_POLL_SECONDS)
+            continue
+        except PermissionError as exc:
+            # Windows: right after the holder deletes the lock file, the name can stay "delete pending" for a moment,
+            # and creating it again fails with access denied instead of "exists". That is "busy": retry within the
+            # same timeout. Elsewhere access denied is a real permission problem and still raises at once.
+            if not _ON_WINDOWS:
+                raise
+            if time.monotonic() >= deadline:
+                raise RegistryLockTimeoutError(
+                    f"could not acquire {lock} within {timeout:.0f}s (access denied while another writer held or was "
+                    "releasing it); nothing was written"
+                ) from exc
             time.sleep(_LOCK_POLL_SECONDS)
             continue
         try:
