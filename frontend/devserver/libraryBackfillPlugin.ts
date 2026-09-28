@@ -16,6 +16,7 @@
 // "keep what's done so far, or cancel everything" prompt before doing
 // anything else.
 import type { Plugin } from 'vite'
+import type { Middleware } from './middleware'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -214,178 +215,184 @@ async function runLoop(): Promise<void> {
   }
 }
 
+/** This plugin's request handler, independent of Vite: devserver/phaApi.ts chains it with the others, for the
+ * Vite dev server and for PHA's own server alike. */
+export function createLibraryBackfillApi(): Middleware {
+  return async (req, res, next) => {
+    if (!req.url) return next()
+    const reqUrl = new URL(req.url, 'http://localhost')
+    const sendJson = (status: number, body: unknown) => {
+      res.statusCode = status
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify(body))
+    }
+
+    if (reqUrl.pathname === '/api/library-backfill/playlists' && req.method === 'GET') {
+      try {
+        const { stdout } = await execFileAsync(PYTHON_REKORDBOX, [LIST_PLAYLISTS_SCRIPT, '--json'], { cwd: ROOT, timeout: 15000 })
+        sendJson(200, JSON.parse(stdout))
+      } catch (err) {
+        const e = err as { stderr?: string; message?: string }
+        sendJson(500, { error: 'list_playlists_failed', detail: String(e?.stderr ?? e?.message ?? err) })
+      }
+      return
+    }
+
+    if (reqUrl.pathname === '/api/library-backfill/status' && req.method === 'GET') {
+      const state = readState()
+      const awaitingResumeDecision = state.status === 'running' && !loopActive
+      sendJson(200, { ...state, awaitingResumeDecision })
+      return
+    }
+
+    if (reqUrl.pathname === '/api/library-backfill/start' && req.method === 'POST') {
+      let body: Record<string, unknown>
+      try {
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        body = raw ? JSON.parse(raw) : {}
+      } catch {
+        sendJson(400, { error: 'invalid_json_body' })
+        return
+      }
+      const playlistNames = Array.isArray(body.playlistNames) ? body.playlistNames.map((n) => String(n)).filter(Boolean) : []
+      if (playlistNames.length === 0) {
+        sendJson(400, { error: 'missing_playlistNames' })
+        return
+      }
+      const existing = readState()
+      if (existing.status === 'running' || existing.status === 'paused') {
+        sendJson(409, { error: 'job_already_in_progress', state: existing })
+        return
+      }
+
+      // Resolve every selected playlist and merge into one queue,
+      // deduped by contentId - a track present in more than one
+      // selected playlist is only ever processed once.
+      const queue: QueueEntry[] = []
+      const seenContentIds = new Set<string>()
+      for (const playlistName of playlistNames) {
+        let resolved: { status: string; entries?: Array<{ status: string; content_id: string; folder_path: string; title: string; artist: string; path_exists: boolean }> }
+        try {
+          const { stdout } = await execFileAsync(PYTHON_REKORDBOX, [LIST_PLAYLISTS_SCRIPT, '--playlist-name', playlistName, '--json'], { cwd: ROOT, timeout: 15000 })
+          resolved = JSON.parse(stdout)
+        } catch (err) {
+          const e = err as { stderr?: string; message?: string }
+          sendJson(500, { error: 'resolve_playlist_failed', detail: `${playlistName}: ${String(e?.stderr ?? e?.message ?? err)}` })
+          return
+        }
+        if (resolved.status !== 'PLAYLIST_OK') {
+          sendJson(400, { error: 'playlist_not_found', status: resolved.status, playlistName })
+          return
+        }
+        for (const e of resolved.entries ?? []) {
+          if (e.status !== 'ENTRY_OK' || seenContentIds.has(e.content_id)) continue
+          seenContentIds.add(e.content_id)
+          queue.push({
+            contentId: e.content_id,
+            folderPath: e.folder_path,
+            title: e.title || null,
+            artist: e.artist || null,
+            pathExists: e.path_exists,
+            sourcePlaylist: playlistName,
+            status: 'pending' as TrackStatus,
+          })
+        }
+      }
+
+      const state: JobState = {
+        status: 'running',
+        playlistNames,
+        queue,
+        currentIndex: 0,
+        startedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+      writeState(state)
+      pauseRequested = false
+      void runLoop()
+      sendJson(202, state)
+      return
+    }
+
+    if (reqUrl.pathname === '/api/library-backfill/pause' && req.method === 'POST') {
+      pauseRequested = true
+      sendJson(200, { ok: true })
+      return
+    }
+
+    if (reqUrl.pathname === '/api/library-backfill/resume' && req.method === 'POST') {
+      const state = readState()
+      if (state.status !== 'paused') {
+        sendJson(409, { error: 'job_not_paused', state })
+        return
+      }
+      state.status = 'running'
+      state.pauseMessage = undefined
+      writeState(state)
+      pauseRequested = false
+      void runLoop()
+      sendJson(200, state)
+      return
+    }
+
+    // Manual reset (e.g. "cancel and pick a different playlist"), as
+    // opposed to /resolve-interrupted which only ever fires from the
+    // crash-recovery prompt. Only allowed when nothing is actively
+    // running - a paused or finished job is always safe to reset since
+    // pause never leaves a track mid-way; a running one must be paused
+    // first so this can never race the loop's own writes.
+    if (reqUrl.pathname === '/api/library-backfill/reset' && req.method === 'POST') {
+      const state = readState()
+      if (state.status === 'running') {
+        sendJson(409, { error: 'job_running', state })
+        return
+      }
+      writeState(emptyState())
+      sendJson(200, { ok: true })
+      return
+    }
+
+    if (reqUrl.pathname === '/api/library-backfill/resolve-interrupted' && req.method === 'POST') {
+      let body: Record<string, unknown>
+      try {
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        body = raw ? JSON.parse(raw) : {}
+      } catch {
+        sendJson(400, { error: 'invalid_json_body' })
+        return
+      }
+      const action = String(body.action ?? '')
+      const state = readState()
+      if (action === 'cancel_all') {
+        writeState(emptyState())
+        sendJson(200, { ok: true })
+        return
+      }
+      if (action === 'keep') {
+        const inProgress = state.queue.find((q) => q.status === 'in_progress')
+        if (inProgress) inProgress.status = 'pending'
+        state.status = 'running'
+        writeState(state)
+        pauseRequested = false
+        void runLoop()
+        sendJson(200, state)
+        return
+      }
+      sendJson(400, { error: 'invalid_action' })
+      return
+    }
+
+    next()
+  }
+}
+
 export function libraryBackfillPlugin(): Plugin {
   return {
     name: 'pha-library-backfill-dev-proxy',
     configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        if (!req.url) return next()
-        const reqUrl = new URL(req.url, 'http://localhost')
-        const sendJson = (status: number, body: unknown) => {
-          res.statusCode = status
-          res.setHeader('Content-Type', 'application/json')
-          res.end(JSON.stringify(body))
-        }
-
-        if (reqUrl.pathname === '/api/library-backfill/playlists' && req.method === 'GET') {
-          try {
-            const { stdout } = await execFileAsync(PYTHON_REKORDBOX, [LIST_PLAYLISTS_SCRIPT, '--json'], { cwd: ROOT, timeout: 15000 })
-            sendJson(200, JSON.parse(stdout))
-          } catch (err) {
-            const e = err as { stderr?: string; message?: string }
-            sendJson(500, { error: 'list_playlists_failed', detail: String(e?.stderr ?? e?.message ?? err) })
-          }
-          return
-        }
-
-        if (reqUrl.pathname === '/api/library-backfill/status' && req.method === 'GET') {
-          const state = readState()
-          const awaitingResumeDecision = state.status === 'running' && !loopActive
-          sendJson(200, { ...state, awaitingResumeDecision })
-          return
-        }
-
-        if (reqUrl.pathname === '/api/library-backfill/start' && req.method === 'POST') {
-          let body: Record<string, unknown>
-          try {
-            let raw = ''
-            for await (const chunk of req) raw += chunk
-            body = raw ? JSON.parse(raw) : {}
-          } catch {
-            sendJson(400, { error: 'invalid_json_body' })
-            return
-          }
-          const playlistNames = Array.isArray(body.playlistNames) ? body.playlistNames.map((n) => String(n)).filter(Boolean) : []
-          if (playlistNames.length === 0) {
-            sendJson(400, { error: 'missing_playlistNames' })
-            return
-          }
-          const existing = readState()
-          if (existing.status === 'running' || existing.status === 'paused') {
-            sendJson(409, { error: 'job_already_in_progress', state: existing })
-            return
-          }
-
-          // Resolve every selected playlist and merge into one queue,
-          // deduped by contentId - a track present in more than one
-          // selected playlist is only ever processed once.
-          const queue: QueueEntry[] = []
-          const seenContentIds = new Set<string>()
-          for (const playlistName of playlistNames) {
-            let resolved: { status: string; entries?: Array<{ status: string; content_id: string; folder_path: string; title: string; artist: string; path_exists: boolean }> }
-            try {
-              const { stdout } = await execFileAsync(PYTHON_REKORDBOX, [LIST_PLAYLISTS_SCRIPT, '--playlist-name', playlistName, '--json'], { cwd: ROOT, timeout: 15000 })
-              resolved = JSON.parse(stdout)
-            } catch (err) {
-              const e = err as { stderr?: string; message?: string }
-              sendJson(500, { error: 'resolve_playlist_failed', detail: `${playlistName}: ${String(e?.stderr ?? e?.message ?? err)}` })
-              return
-            }
-            if (resolved.status !== 'PLAYLIST_OK') {
-              sendJson(400, { error: 'playlist_not_found', status: resolved.status, playlistName })
-              return
-            }
-            for (const e of resolved.entries ?? []) {
-              if (e.status !== 'ENTRY_OK' || seenContentIds.has(e.content_id)) continue
-              seenContentIds.add(e.content_id)
-              queue.push({
-                contentId: e.content_id,
-                folderPath: e.folder_path,
-                title: e.title || null,
-                artist: e.artist || null,
-                pathExists: e.path_exists,
-                sourcePlaylist: playlistName,
-                status: 'pending' as TrackStatus,
-              })
-            }
-          }
-
-          const state: JobState = {
-            status: 'running',
-            playlistNames,
-            queue,
-            currentIndex: 0,
-            startedAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          }
-          writeState(state)
-          pauseRequested = false
-          void runLoop()
-          sendJson(202, state)
-          return
-        }
-
-        if (reqUrl.pathname === '/api/library-backfill/pause' && req.method === 'POST') {
-          pauseRequested = true
-          sendJson(200, { ok: true })
-          return
-        }
-
-        if (reqUrl.pathname === '/api/library-backfill/resume' && req.method === 'POST') {
-          const state = readState()
-          if (state.status !== 'paused') {
-            sendJson(409, { error: 'job_not_paused', state })
-            return
-          }
-          state.status = 'running'
-          state.pauseMessage = undefined
-          writeState(state)
-          pauseRequested = false
-          void runLoop()
-          sendJson(200, state)
-          return
-        }
-
-        // Manual reset (e.g. "cancel and pick a different playlist"), as
-        // opposed to /resolve-interrupted which only ever fires from the
-        // crash-recovery prompt. Only allowed when nothing is actively
-        // running - a paused or finished job is always safe to reset since
-        // pause never leaves a track mid-way; a running one must be paused
-        // first so this can never race the loop's own writes.
-        if (reqUrl.pathname === '/api/library-backfill/reset' && req.method === 'POST') {
-          const state = readState()
-          if (state.status === 'running') {
-            sendJson(409, { error: 'job_running', state })
-            return
-          }
-          writeState(emptyState())
-          sendJson(200, { ok: true })
-          return
-        }
-
-        if (reqUrl.pathname === '/api/library-backfill/resolve-interrupted' && req.method === 'POST') {
-          let body: Record<string, unknown>
-          try {
-            let raw = ''
-            for await (const chunk of req) raw += chunk
-            body = raw ? JSON.parse(raw) : {}
-          } catch {
-            sendJson(400, { error: 'invalid_json_body' })
-            return
-          }
-          const action = String(body.action ?? '')
-          const state = readState()
-          if (action === 'cancel_all') {
-            writeState(emptyState())
-            sendJson(200, { ok: true })
-            return
-          }
-          if (action === 'keep') {
-            const inProgress = state.queue.find((q) => q.status === 'in_progress')
-            if (inProgress) inProgress.status = 'pending'
-            state.status = 'running'
-            writeState(state)
-            pauseRequested = false
-            void runLoop()
-            sendJson(200, state)
-            return
-          }
-          sendJson(400, { error: 'invalid_action' })
-          return
-        }
-
-        next()
-      })
+      server.middlewares.use(createLibraryBackfillApi())
     },
   }
 }

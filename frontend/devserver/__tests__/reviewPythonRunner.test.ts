@@ -195,7 +195,7 @@ async function main() {
     assert.equal(createReviewRunner({ PHA_PYTHON_WORKERS: 'off' }).manager, null)
     assert.equal(createReviewRunner({}).manager, null)
     const src = readFileSync(join(process.cwd(), 'vite.config.ts'), 'utf-8')
-    assert.match(src, /rekordboxReviewPlugin\(\{ pythonWorkers: env\.PHA_PYTHON_WORKERS \}\)/, 'vite.config.ts passes the .env.local value')
+    assert.match(src, /phaApiPlugin\(\{ subsonicCreds: subsonicConfig, pythonWorkers: env\.PHA_PYTHON_WORKERS \}\)/, 'vite.config.ts passes the .env.local value')
   })
 
   console.log(`\n${passed} passed`)

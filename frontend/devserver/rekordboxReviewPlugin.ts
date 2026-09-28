@@ -9,6 +9,7 @@
 // request naming an unregistered or arbitrary path is rejected there (UNKNOWN_TRACK / NO_AUDIO), and this file never
 // reads a path out of the request itself, so there is no path-traversal surface here.
 import type { Plugin } from 'vite'
+import type { Middleware } from './middleware'
 import { existsSync } from 'node:fs'
 import { execFile, spawn } from 'node:child_process'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -231,108 +232,125 @@ function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send
   req.on('close', () => child.kill())
 }
 
-/** ``pythonWorkers``: the PHA_PYTHON_WORKERS value vite.config.ts read with loadEnv (frontend/.env.local, where a
- * variable set in the process environment wins); when omitted, process.env is used. ``createRunner`` is for tests. */
-export function rekordboxReviewPlugin(options: { pythonWorkers?: string; createRunner?: (env: NodeJS.ProcessEnv) => ReviewPythonRunner } = {}): Plugin {
+export interface ReviewApiOptions {
+  /** The PHA_PYTHON_WORKERS value read from frontend/.env.local (a variable set in the process environment wins);
+   * when omitted, process.env is used. */
+  pythonWorkers?: string
+  /** For tests. */
+  createRunner?: (env: NodeJS.ProcessEnv) => ReviewPythonRunner
+}
+
+export interface ReviewApi {
+  handle: Middleware
+  /** Shuts this API's long-lived Python process down (idempotent). */
+  close: () => Promise<void>
+}
+
+/** The review API independent of Vite (devserver/phaApi.ts chains it with the others). One per server: creating a
+ * new one shuts the previous runner down - on a Vite restart the new server is configured before the old one closes. */
+export function createReviewApi(options: ReviewApiOptions = {}): ReviewApi {
   const handler = createReviewHandler({ runPython: (command, payload) => reviewRunner.runPython(command, payload) })
-  let ownRunner: ReviewPythonRunner | null = null
-  const closeOwnRunner = () => ownRunner?.close() ?? Promise.resolve()
+  void reviewRunner.close()
+  const switchEnv = options.pythonWorkers !== undefined ? { PHA_PYTHON_WORKERS: options.pythonWorkers } : process.env
+  const runner = (options.createRunner ?? createReviewRunner)(switchEnv)
+  reviewRunner = runner
+  const handle: Middleware = async (req, res, next) => {
+    if (!req.url) return next()
+    const url = new URL(req.url, 'http://localhost')
+    if (!url.pathname.startsWith(REVIEW_BASE + '/')) return next()
+    const send = (status: number, body: unknown) => {
+      res.statusCode = status
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.end(JSON.stringify(body))
+    }
+
+    if (url.pathname === `${REVIEW_BASE}/vocal-audio` && req.method === 'GET') {
+      const parsed = parseAudioClipQuery(url.searchParams)
+      if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
+      let info: Record<string, unknown>
+      try {
+        info = await reviewRunner.runPython('vocal-audio-info', { contentId: parsed.value.contentId, quadrature: parsed.value.quadrature, pad: parsed.value.pad, full: parsed.value.full })
+      } catch (err) {
+        return send(500, { ok: false, error: 'PYTHON_FAILED', message: MESSAGES_ES.pythonFailed, detail: String(err) })
+      }
+      if (info.ok === false) {
+        const code = String(info.error ?? 'INTERNAL')
+        return send(AUDIO_ERROR_STATUS[code] ?? 500, { ok: false, error: code, message: info.message })
+      }
+      const ffmpeg = await findFfmpeg()
+      if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
+      // The path comes only from review_api.py's own resolution above, never from this request.
+      if (parsed.value.full) bufferAndServeWithRange(req, res, send, ffmpeg, String(info.path), Number(info.startSeconds))
+      else streamClip(req, res, send, ffmpeg, String(info.path), Number(info.startSeconds), Number(info.durationSeconds))
+      return
+    }
+
+    if (url.pathname === `${REVIEW_BASE}/cue-audio` && req.method === 'GET') {
+      const parsed = parseCueAudioQuery(url.searchParams)
+      if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
+      const resolved = await resolveAudioPath(parsed.value.key)
+      if (!resolved.ok) return send(resolved.status, resolved.body)
+      const { centerMs, pad, full } = parsed.value
+      // full: true streams the whole track (startSeconds 0, real EOF via bufferAndServeWithRange - no
+      // duration hint needed there) instead of the pad-bounded clip around centerMs.
+      const startSeconds = full ? 0 : Math.max(0, centerMs / 1000 - pad)
+      const durationSeconds = Math.max(0, centerMs / 1000 + pad - startSeconds)
+      const ffmpeg = await findFfmpeg()
+      if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
+      if (full) bufferAndServeWithRange(req, res, send, ffmpeg, resolved.path, startSeconds)
+      else streamClip(req, res, send, ffmpeg, resolved.path, startSeconds, durationSeconds)
+      return
+    }
+
+    if (url.pathname === `${REVIEW_BASE}/waveform` && req.method === 'GET') {
+      const parsed = parseWaveformQuery(url.searchParams)
+      if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
+      const resolved = await resolveAudioPath(parsed.value.key)
+      if (!resolved.ok) return send(resolved.status, resolved.body)
+      const ffmpeg = await findFfmpeg()
+      if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
+      try {
+        const result = await waveformFor(WAVEFORM_CACHE_DIR, resolved.path, (path) => decodePcm(ffmpeg, path))
+        return send(200, { ok: true, ...result })
+      } catch (err) {
+        return send(500, { ok: false, error: 'WAVEFORM_FAILED', message: 'No pude generar la forma de onda de este track.', detail: String(err) })
+      }
+    }
+
+    let body: Record<string, unknown> | null = {}
+    if (req.method === 'POST') {
+      try {
+        let raw = ''
+        for await (const chunk of req) {
+          raw += chunk
+          if (raw.length > MAX_BODY_BYTES) throw new Error('too_large')
+        }
+        body = raw ? JSON.parse(raw) : {}
+        if (body === null || typeof body !== 'object' || Array.isArray(body)) body = null
+      } catch {
+        body = null
+      }
+    }
+    const out = await handler.handle(req.method ?? 'GET', url.pathname, url.searchParams, body)
+    if (!out) return next()
+    send(out.status, out.body)
+  }
+  return { handle, close: () => runner.close() }
+}
+
+export function rekordboxReviewPlugin(options: ReviewApiOptions = {}): Plugin {
+  let own: ReviewApi | null = null
   return {
     name: 'rekordbox-review-dev-proxy',
     configureServer(server) {
-      // One runner per dev server. On a Vite restart the new server is configured first, then the old one is closed:
-      // the previous runner is shut down here too, and again by the old server's close (both idempotent).
-      void reviewRunner.close()
-      const switchEnv = options.pythonWorkers !== undefined ? { PHA_PYTHON_WORKERS: options.pythonWorkers } : process.env
-      const runner = (options.createRunner ?? createReviewRunner)(switchEnv)
-      ownRunner = runner
-      reviewRunner = runner
-      server.httpServer?.once('close', () => void runner.close())
-      server.middlewares.use(async (req, res, next) => {
-        if (!req.url) return next()
-        const url = new URL(req.url, 'http://localhost')
-        if (!url.pathname.startsWith(REVIEW_BASE + '/')) return next()
-        const send = (status: number, body: unknown) => {
-          res.statusCode = status
-          res.setHeader('Content-Type', 'application/json; charset=utf-8')
-          res.end(JSON.stringify(body))
-        }
-
-        if (url.pathname === `${REVIEW_BASE}/vocal-audio` && req.method === 'GET') {
-          const parsed = parseAudioClipQuery(url.searchParams)
-          if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
-          let info: Record<string, unknown>
-          try {
-            info = await reviewRunner.runPython('vocal-audio-info', { contentId: parsed.value.contentId, quadrature: parsed.value.quadrature, pad: parsed.value.pad, full: parsed.value.full })
-          } catch (err) {
-            return send(500, { ok: false, error: 'PYTHON_FAILED', message: MESSAGES_ES.pythonFailed, detail: String(err) })
-          }
-          if (info.ok === false) {
-            const code = String(info.error ?? 'INTERNAL')
-            return send(AUDIO_ERROR_STATUS[code] ?? 500, { ok: false, error: code, message: info.message })
-          }
-          const ffmpeg = await findFfmpeg()
-          if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
-          // The path comes only from review_api.py's own resolution above, never from this request.
-          if (parsed.value.full) bufferAndServeWithRange(req, res, send, ffmpeg, String(info.path), Number(info.startSeconds))
-          else streamClip(req, res, send, ffmpeg, String(info.path), Number(info.startSeconds), Number(info.durationSeconds))
-          return
-        }
-
-        if (url.pathname === `${REVIEW_BASE}/cue-audio` && req.method === 'GET') {
-          const parsed = parseCueAudioQuery(url.searchParams)
-          if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
-          const resolved = await resolveAudioPath(parsed.value.key)
-          if (!resolved.ok) return send(resolved.status, resolved.body)
-          const { centerMs, pad, full } = parsed.value
-          // full: true streams the whole track (startSeconds 0, real EOF via bufferAndServeWithRange - no
-          // duration hint needed there) instead of the pad-bounded clip around centerMs.
-          const startSeconds = full ? 0 : Math.max(0, centerMs / 1000 - pad)
-          const durationSeconds = Math.max(0, centerMs / 1000 + pad - startSeconds)
-          const ffmpeg = await findFfmpeg()
-          if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
-          if (full) bufferAndServeWithRange(req, res, send, ffmpeg, resolved.path, startSeconds)
-          else streamClip(req, res, send, ffmpeg, resolved.path, startSeconds, durationSeconds)
-          return
-        }
-
-        if (url.pathname === `${REVIEW_BASE}/waveform` && req.method === 'GET') {
-          const parsed = parseWaveformQuery(url.searchParams)
-          if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
-          const resolved = await resolveAudioPath(parsed.value.key)
-          if (!resolved.ok) return send(resolved.status, resolved.body)
-          const ffmpeg = await findFfmpeg()
-          if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
-          try {
-            const result = await waveformFor(WAVEFORM_CACHE_DIR, resolved.path, (path) => decodePcm(ffmpeg, path))
-            return send(200, { ok: true, ...result })
-          } catch (err) {
-            return send(500, { ok: false, error: 'WAVEFORM_FAILED', message: 'No pude generar la forma de onda de este track.', detail: String(err) })
-          }
-        }
-
-        let body: Record<string, unknown> | null = {}
-        if (req.method === 'POST') {
-          try {
-            let raw = ''
-            for await (const chunk of req) {
-              raw += chunk
-              if (raw.length > MAX_BODY_BYTES) throw new Error('too_large')
-            }
-            body = raw ? JSON.parse(raw) : {}
-            if (body === null || typeof body !== 'object' || Array.isArray(body)) body = null
-          } catch {
-            body = null
-          }
-        }
-        const out = await handler.handle(req.method ?? 'GET', url.pathname, url.searchParams, body)
-        if (!out) return next()
-        send(out.status, out.body)
-      })
+      const api = createReviewApi(options)
+      own = api
+      server.httpServer?.once('close', () => void api.close())
+      server.middlewares.use(api.handle)
     },
     // Vite closes the plugin container when the dev server closes or restarts.
     async closeBundle() {
-      await closeOwnRunner()
+      await own?.close()
     },
   }
 }

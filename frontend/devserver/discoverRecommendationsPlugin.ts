@@ -12,6 +12,7 @@
 // rule vocabulary from the product's own Discover search path - nothing
 // here is a second, different implementation of either.
 import type { Plugin } from 'vite'
+import type { Middleware } from './middleware'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import {
@@ -403,28 +404,34 @@ async function handleStreamAudio(req: import('node:http').IncomingMessage, res: 
   }
 }
 
+/** This plugin's request handler, independent of Vite: devserver/phaApi.ts chains it with the others, for the
+ * Vite dev server and for PHA's own server alike. */
+export function createDiscoverRecommendationsApi(): Middleware {
+  return async (req, res, next) => {
+    if (!req.url) return next()
+    const reqUrl = new URL(req.url, 'http://localhost')
+    if (reqUrl.pathname === '/api/discover/stream-audio' && req.method === 'GET') {
+      return handleStreamAudio(req, res, reqUrl.searchParams.get('url'), reqUrl.searchParams.get('track'))
+    }
+    if (reqUrl.pathname !== '/api/discover/recommendations' || req.method !== 'GET') return next()
+    try {
+      const result = await buildRecommendationsForCurrentTaste()
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify(result))
+    } catch (err) {
+      res.statusCode = 500
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ error: 'recommendations_failed', message: String(err) }))
+    }
+  }
+}
+
 export function discoverRecommendationsPlugin(): Plugin {
   return {
     name: 'discover-recommendations-dev-proxy',
     configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        if (!req.url) return next()
-        const reqUrl = new URL(req.url, 'http://localhost')
-        if (reqUrl.pathname === '/api/discover/stream-audio' && req.method === 'GET') {
-          return handleStreamAudio(req, res, reqUrl.searchParams.get('url'), reqUrl.searchParams.get('track'))
-        }
-        if (reqUrl.pathname !== '/api/discover/recommendations' || req.method !== 'GET') return next()
-        try {
-          const result = await buildRecommendationsForCurrentTaste()
-          res.statusCode = 200
-          res.setHeader('Content-Type', 'application/json')
-          res.end(JSON.stringify(result))
-        } catch (err) {
-          res.statusCode = 500
-          res.setHeader('Content-Type', 'application/json')
-          res.end(JSON.stringify({ error: 'recommendations_failed', message: String(err) }))
-        }
-      })
+      server.middlewares.use(createDiscoverRecommendationsApi())
     },
   }
 }
