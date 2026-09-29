@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import {
   ANSWER_LABEL, adjacentPendingIndex, adjustGroupPending, answerStatusLabel, applyLocalAnswer, chartModel, CLIP_CONTEXT_PAD_SECONDS,
   EXTENDED_CLIP_CONTEXT_PAD_SECONDS, absoluteMsInClip, clipDuration, clipDurationForPad, clipUrl, coveragePercentLabel,
-  firstVocalHitOffsetSeconds, isPending, nextPendingIndex, othersToPause, pendingCountByContentId,
+  firstVocalHitOffsetSeconds, isPending, jumpTargetInClip, PROFILE_CONTEXT_PAD_SECONDS, nextPendingIndex, othersToPause, pendingCountByContentId,
   progressOf, progressText,
   type VocalProfile, type VocalQuestion,
 } from '../../src/prepare/vocalLogic'
@@ -89,7 +89,7 @@ test('nextPendingIndex: wraps and finds the next unanswered/stale question, or -
 
 test('clipUrl builds a safe, server-resolved query - never a filesystem path', () => {
   const url = clipUrl({ contentId: '113804395', quadrature: 18 })
-  assert.equal(url, '/api/rekordbox-review/vocal-audio?contentId=113804395&quadrature=18&pad=3')
+  assert.equal(url, '/api/rekordbox-review/vocal-audio?contentId=113804395&quadrature=18&pad=0') // default: exactly the quadrature
   const withPad = clipUrl({ contentId: '113804395', quadrature: 18 }, 5)
   assert.match(withPad, /pad=5$/)
 })
@@ -106,7 +106,7 @@ test('clipUrl with full:true asks the server to stream the whole track (point 2\
 // never from the browser - see cmd_vocal_audio_info's start/duration formula in vocal_questions.py.
 test('clipDuration reproduces the backend clip-cutting formula exactly (quadEnd + pad - t0)', () => {
   const profile = { t0: 266.77, step: 0.25, scores: [], threshold: 0.5, quadStart: 269.77, quadEnd: 285.64 }
-  assert.equal(clipDuration(profile), 285.64 + CLIP_CONTEXT_PAD_SECONDS - 266.77)
+  assert.equal(clipDuration(profile), 285.64 + PROFILE_CONTEXT_PAD_SECONDS - 266.77)
   assert.ok(Math.abs(clipDuration(profile) - 21.87) < 1e-9)
 })
 
@@ -116,6 +116,15 @@ test('clipDuration and clipUrl agree on the default padding used', () => {
   const withCustomPad = clipDuration(q.profile, 5)
   assert.equal(withCustomPad, q.profile.quadEnd + 5 - q.profile.t0)
   assert.notEqual(withCustomPad, clipDuration(q.profile)) // different pad, genuinely different duration
+})
+
+test('"Ir a donde detectó voz" seeks to the same moment of the song whatever clip is playing (quadrature, +10 s, whole track)', () => {
+  const profile = { t0: 266.77, step: 0.25, scores: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.9], threshold: 0.5, quadStart: 269.77, quadEnd: 285.64 }
+  const hitSong = 266.77 + 14 * 0.25 + 0.125 // the song time of the first vocal hit
+  assert.ok(Math.abs((jumpTargetInClip(profile, 0) as number) - (hitSong - 269.77)) < 1e-9)
+  assert.ok(Math.abs((jumpTargetInClip(profile, 10) as number) - (hitSong - 259.77)) < 1e-9)
+  assert.ok(Math.abs((jumpTargetInClip(profile, 0, true) as number) - hitSong) < 1e-9)
+  assert.equal(jumpTargetInClip({ ...profile, scores: [] }, 0), null)
 })
 
 test('clipDuration never goes negative even for a degenerate (empty/backwards) profile', () => {
@@ -129,7 +138,8 @@ test('clipDuration is a real finite positive number - never the 0/NaN/Infinity a
 
 test('clipDurationForPad mirrors the backend formula for the default pad (matches clipDuration exactly)', () => {
   const profile = question().profile
-  assert.equal(clipDurationForPad(profile, CLIP_CONTEXT_PAD_SECONDS), clipDuration(profile))
+  assert.equal(clipDurationForPad(profile, PROFILE_CONTEXT_PAD_SECONDS), clipDuration(profile))
+  assert.equal(clipDurationForPad(profile, CLIP_CONTEXT_PAD_SECONDS), profile.quadEnd - profile.quadStart) // default clip = the quadrature
 })
 
 test('clipDurationForPad gives the real duration for a wider ("escuchar más contexto") pad, unlike clipDuration which is locked to the fetch-time pad', () => {

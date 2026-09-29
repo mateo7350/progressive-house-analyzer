@@ -102,8 +102,13 @@ export function nextPendingIndex(questions: VocalQuestion[], fromIndex: number):
   return -1
 }
 
-/** Context padding clipUrl() asks the server for, in seconds - shared with clipDuration() so both always agree. */
-export const CLIP_CONTEXT_PAD_SECONDS = 3
+/** Context clipUrl() asks the server for by default, in seconds: 0 = exactly the quadrature (8 bars), nothing
+ * before/after. "Escuchar más contexto" widens it to EXTENDED_CLIP_CONTEXT_PAD_SECONDS. */
+export const CLIP_CONTEXT_PAD_SECONDS = 0
+
+/** The context vocal_questions.build_questions() bakes into question.profile (t0 = quadStart - this): what the mini
+ * chart spans. Independent of what is played. */
+export const PROFILE_CONTEXT_PAD_SECONDS = 3
 
 /** URL of the audio fragment for one question (server resolves the real path; nothing here names a filesystem path).
  * `full: true` streams the WHOLE track instead of a pad-bounded clip (point 2's "reproducción extendida real") -
@@ -123,7 +128,7 @@ export function clipUrl(question: Pick<VocalQuestion, 'contentId' | 'quadrature'
  * `start` (vocal_questions.build_questions uses the identical formula with the same pad), so this reproduces the
  * backend's number exactly without a second network round trip.
  */
-export function clipDuration(profile: Pick<VocalProfile, 't0' | 'quadEnd'>, pad = CLIP_CONTEXT_PAD_SECONDS): number {
+export function clipDuration(profile: Pick<VocalProfile, 't0' | 'quadEnd'>, pad = PROFILE_CONTEXT_PAD_SECONDS): number {
   return Math.max(0, profile.quadEnd + pad - profile.t0)
 }
 
@@ -236,6 +241,15 @@ export function adjustGroupPending(groups: PlaylistGroup[], groupIds: string[], 
  * whole quadrature; this only speeds up the listening. `null` when nothing in the quadrature crosses the
  * threshold (there is nowhere useful to jump to).
  */
+/** Where "Ir a donde detectó voz" must seek in the clip actually playing: the first vocal hit converted from the
+ * profile's origin (t0) to the clip's own start - max(0, quadStart - pad), or 0 for the whole track. */
+export function jumpTargetInClip(profile: VocalProfile, pad: number, full = false): number | null {
+  const hit = firstVocalHitOffsetSeconds(profile)
+  if (hit === null) return null
+  const clipStart = full ? 0 : Math.max(0, profile.quadStart - pad)
+  return Math.max(0, profile.t0 + hit - clipStart)
+}
+
 export function firstVocalHitOffsetSeconds(profile: VocalProfile): number | null {
   for (let i = 0; i < profile.scores.length; i++) {
     const center = profile.t0 + i * profile.step + profile.step / 2

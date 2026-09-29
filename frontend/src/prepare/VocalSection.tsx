@@ -25,7 +25,7 @@ import { SkeletonRows } from '../app/LoadingSkeleton'
 import {
   ANSWER_LABEL, CLIP_CONTEXT_PAD_SECONDS, EXTENDED_CLIP_CONTEXT_PAD_SECONDS, HELP_TEXT, absoluteMsInClip, adjacentPendingIndex, adjustGroupPending,
   answerStatusLabel, applyLocalAnswer, chartModel, clipDurationForPad, clipUrl, coveragePercentLabel,
-  firstVocalHitOffsetSeconds, isPending, nextPendingIndex,
+  firstVocalHitOffsetSeconds, jumpTargetInClip, isPending, nextPendingIndex,
   progressOf, progressText, removeTrackQuestions,
   type VocalQuestion, type VocalResponse,
 } from './vocalLogic'
@@ -234,7 +234,7 @@ function AudioClip({ question, id, onMarkBeat, marking, markNotice }: {
   // streamed ffmpeg mp3 - a piped clip has no reliable duration in its container (see vocalLogic.clipDurationForPad).
   // In 'full' mode there is no such precomputed number (the backend doesn't know the track's real length either
   // without decoding it) - duration is left to the browser's own `loadedmetadata` there, same as any normal player.
-  const jumpTarget = firstVocalHitOffsetSeconds(question.profile)
+  const jumpTarget = jumpTargetInClip(question.profile, pad, full)
   return (
     <div>
       <ScrubbablePlayer
@@ -247,7 +247,7 @@ function AudioClip({ question, id, onMarkBeat, marking, markNotice }: {
       />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 10.5, color: colors.textFaint }}>
-          {question.startLabel} → {question.endLabel}{full ? ' (track completo)' : ' (con un poco de contexto antes y después)'}
+          {question.startLabel} → {question.endLabel}{full ? ' (track completo)' : mode === 'wide' ? ` (con ${EXTENDED_CLIP_CONTEXT_PAD_SECONDS} s de contexto antes y después)` : ' (solo la cuadratura)'}
         </span>
         <button
           disabled={jumpTarget === null}
