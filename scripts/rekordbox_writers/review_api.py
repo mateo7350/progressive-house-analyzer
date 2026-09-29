@@ -241,13 +241,13 @@ def entry(plan: dict, d: dict) -> dict:
     if d.get("in_rekordbox") and d["cues"]:
         want = sorted((c["pqtz_ms"], c["color"], c["comment"]) for c in d["cues"] if c["pqtz_ms"] is not None)
         have = sorted((c["ms"], c["color"], c["comment"]) for c in d["db_cues"])
-        db_matches = want == have
+        db_matches = want == have and not d.get("manual_cues")  # leftover non-PHA memory cues still need the write to replace them
     return {"key": d["key"], "contentId": d.get("content_id") or plan.get("content_id"), "trackId": plan.get("track_id"),
             "source": plan.get("source"), "name": plan.get("track"), "path": plan.get("path"), "proposedCues": len(plan["cues"]),
             "flags": d["flags"], "summary": d["summary"], "decision": _decision_view(d["decision"]), "stale": d["stale"],
             "eligible": d["eligible"], "eligibilityReason": d["eligibility_reason"], "inRekordbox": d["in_rekordbox"],
             "hasGrid": d["has_grid"], "dbMatchesDecision": db_matches, "stateHash": d["state_hash"], "phrase": _phrase_view(d.get("phrase")),
-            "vocalChanged": bool(plan.get("vocal_changed"))}
+            "vocalChanged": bool(plan.get("vocal_changed")), "manualCues": d.get("manual_cues", 0)}
 
 
 def _close(db) -> None:
@@ -352,7 +352,7 @@ def cmd_preview(req: dict) -> dict:
             for key in [str(k) for k in req["keys"]][:300]:
                 plan = _resolve(db, tables, key)
                 e = entry(plan, sync.inspect_track(db.session, tables, plan))
-                rows.append({k: e[k] for k in ("key", "name", "stateHash", "eligible", "eligibilityReason", "dbMatchesDecision")})
+                rows.append({k: e[k] for k in ("key", "name", "stateHash", "eligible", "eligibilityReason", "dbMatchesDecision", "manualCues")})
             return {"ok": True, "tracks": rows, "rekordboxOpen": bool(pid())}
         finally:
             _close(db)
@@ -367,7 +367,7 @@ def cmd_preview(req: dict) -> dict:
             except ValueError as exc:
                 raise ApiError("BAD_DECISION", str(exc))
         d = sync.inspect_track(db.session, tables, plan, decision_override=override)
-        auto = sync.decide_track(plan, d["grid"], d.get("manual_cues", 0), audible_ms=d.get("first_audible_ms")) if d.get("grid") else None
+        auto = sync.decide_track(plan, d["grid"], 0, audible_ms=d.get("first_audible_ms")) if d.get("grid") else None
         grid = d.get("grid") or []
         loc = Locator(grid)
         base = override if override is not None else (d["decision"] if rd.usable(d["decision"], d["fingerprint"]) else None) or {}
@@ -378,10 +378,9 @@ def cmd_preview(req: dict) -> dict:
         e = entry(plan, d)
         e.update({"after": _with_bar_pulse(_cue_rows(d), loc), "afterStatus": d["status"], "afterReasons": d["reasons"], "afterWarnings": d["warnings"],
                   "proposal": proposal, "currentInRekordbox": _with_bar_pulse(sorted(d["db_cues"], key=lambda c: c["ms"]), loc),
-                  "phases": _phase_table(plan, grid, d.get("manual_cues", 0), base, loc) if grid else {},
+                  "phases": _phase_table(plan, grid, 0, base, loc) if grid else {},  # non-PHA memory cues are replaced: not counted
                   "firstAudible": _pos(loc, d.get("first_audible_ms")), "analyzerBeat1": _pos(loc, plan.get("first_beat_ms")),
                   "bar1Ms": next((t for t, b in zip(loc.times, loc.bib) if b == 1), None),
-                  "manualCues": d.get("manual_cues", 0),
                   "grid": [[int(b["time_ms"]), int(b["beat_in_bar"])] for b in sorted(grid, key=lambda b: b["time_ms"])],
                   "firstAudibleMs": d.get("first_audible_ms"), "rekordboxOpen": bool(pid())})
         if plan.get("vocal_changed") and plan.get("vocal_base_cues") is not None:

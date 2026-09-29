@@ -473,7 +473,9 @@ def inspect_track(session, tables, plan, decisions_dir=None, probe=True, decisio
         audible = audio_probe.first_audible_ms(plan["path"])
     flags = drop_vocal_changed_if_approved(compute_flags(plan, grid, in_rekordbox=True, first_audible_ms=audible), dec, fp)
     eff = dec if rd.usable(dec, fp) else None
-    d = decide_track(plan, grid, len(manual), decision=eff, audible_ms=audible)
+    # Memory cues without a "PHA xxx" comment are leftovers the write REPLACES (user decision 2026-09-29), so the
+    # 10-cue limit counts only the PHA cues that will be written.
+    d = decide_track(plan, grid, 0, decision=eff, audible_ms=audible)
     phrase_info = evaluate_phrase_rule([float(c["start_seconds"]) * 1000.0 for c in plan["cues"]], grid, audible) if grid else None
     if gerr:
         d["status"] = "BLOCKED" if d["status"] != "SKIP_NO_CUES" else d["status"]
@@ -482,7 +484,8 @@ def inspect_track(session, tables, plan, decisions_dir=None, probe=True, decisio
         d["status"] = "BLOCKED"; d["reasons"].append("CONTENTCUE_ROWS>1")
     d["db_cues"] = [{"ms": int(c.InMsec), "color": int(c.Color), "comment": c.Comment}
                     for c in memory if c.Comment and PHA_RE.fullmatch(c.Comment)]
-    d["track"], d["content_id"] = track, str(track.ID)
+    d["manual_db_cues"] = [{"ms": int(c.InMsec), "color": int(c.Color), "comment": c.Comment} for c in manual]
+    d["track"], d["content_id"], d["track_name"] = track, str(track.ID), plan.get("track")
     ok, why = eligibility(flags, dec, fp, d)
     d.update({"key": key, "flags": flags, "summary": summarize(flags), "decision": dec, "stale": rd.is_stale(dec, fp),
               "fingerprint": fp, "eligible": ok, "eligibility_reason": why, "state_hash": state_hash(fp, eff, d),
@@ -508,7 +511,9 @@ def _cache_item(c, now):
 
 
 def _write_track(db, tables, d):
-    """Replace only 'PHA xxx' memory cues; manual memory cues and hot cues are kept."""
+    """Replace ALL memory cues of the track with the PHA ones: memory cues PHA does not recognise (no 'PHA xxx'
+    comment) are leftovers of old tests and are deleted too (user decision 2026-09-29), after being recorded in
+    ``replaced_before`` and in the report of write_replaced_report(). Hot cues are kept."""
     track = d["track"]
     allc = db.session.query(tables.DjmdCue).filter_by(ContentID=track.ID).all()
     memory = [c for c in allc if int(c.Kind) == 0]
@@ -516,8 +521,8 @@ def _write_track(db, tables, d):
     manual = [c for c in memory if not c.Comment or not PHA_RE.fullmatch(c.Comment)]
     caches = db.session.query(tables.ContentCue).filter_by(ContentID=track.ID).all()
     audit = {"content_id": str(track.ID), "hot_before": [_cue_snapshot(c) for c in hot],
-             "manual_before": [_cue_snapshot(c) for c in manual], "expected": d["cues"], "unchanged": False}
-    have = sorted((int(c.InMsec), int(c.InFrame), int(c.Color), c.Comment) for c in memory if c not in manual)
+             "replaced_before": [_cue_snapshot(c) for c in manual], "expected": d["cues"], "unchanged": False}
+    have = sorted((int(c.InMsec), int(c.InFrame), int(c.Color), c.Comment) for c in memory)
     want = sorted((int(x["pqtz_ms"]), frame_from_ms(int(x["pqtz_ms"])), x["color"], x["comment"]) for x in d["cues"])
     if have == want and caches and int(caches[0].rb_cue_count) == len(memory) and \
             len(json.loads(caches[0].Cues or "[]")) == len(memory):
@@ -529,8 +534,7 @@ def _write_track(db, tables, d):
     if not caches:
         db.session.add(cache)
     for c in memory:
-        if c not in manual:
-            db.delete(c)
+        db.delete(c)
     new = []
     for x in d["cues"]:
         ms = int(x["pqtz_ms"])
@@ -540,9 +544,27 @@ def _write_track(db, tables, d):
                            Kind=0, Color=x["color"], ColorTableIndex=None, ActiveLoop=None, Comment=x["comment"])
         db.session.add(c)
         new.append(c)
-    cache.Cues = json.dumps([_cache_item(c, now) for c in [*manual, *new]], separators=(",", ":"), ensure_ascii=False)
-    cache.rb_cue_count = len(manual) + len(new)
+    cache.Cues = json.dumps([_cache_item(c, now) for c in new], separators=(",", ":"), ensure_ascii=False)
+    cache.rb_cue_count = len(new)
     return audit
+
+
+def write_replaced_report(out_dir: Path, decisions: list[dict]) -> Path | None:
+    """BEFORE overwriting: record every memory cue PHA does not recognise that this write will delete (track, how
+    many, position and colour), so a surprise can always be checked later. Nothing to record -> no file."""
+    tracks = [{"track": d.get("track_name"), "content_id": d.get("content_id"), "count": len(d["manual_db_cues"]),
+               "cues": [{"ms": c["ms"], "time": f"{c['ms'] // 60000}:{c['ms'] // 1000 % 60:02d}.{c['ms'] % 1000:03d}",
+                         "color": c["color"], "color_label": _LABEL_BY_INT.get(c["color"]), "comment": c["comment"]}
+                        for c in sorted(d["manual_db_cues"], key=lambda c: c["ms"])]}
+              for d in decisions if d.get("manual_db_cues")]
+    if not tracks:
+        return None
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "replaced_memory_cues.json"
+    path.write_text(json.dumps({"written_at": datetime.now().isoformat(timespec="seconds"),
+                                "note": "Memory cues sin comentario 'PHA xxx' que esta escritura reemplazó (estado ANTES de escribir).",
+                                "tracks": tracks}, indent=2, ensure_ascii=False), encoding="utf-8")
+    return path
 
 
 def _readback(db, tables, audit):
@@ -562,12 +584,12 @@ def _readback(db, tables, audit):
             and int(c.Color) == x["color"] and c.Comment == x["comment"] and bib_by_ms.get(int(c.InMsec)) == x["beat_in_bar"]
             for c, x in zip(pha, exp))
         hot_same = [_cue_snapshot(c) for c in allc if int(c.Kind) != 0] == a["hot_before"]
-        manual_same = [_cue_snapshot(c) for c in memory if c not in pha] == a["manual_before"]
+        foreign_gone = not [c for c in memory if c not in pha]
         cache = db.session.query(tables.ContentCue).filter_by(ContentID=t.ID).one()
         cache_ok = len(json.loads(cache.Cues or "[]")) == len(memory) and int(cache.rb_cue_count) == len(memory)
         results.append({"content_id": a["content_id"], "delta_zero_vs_pqtz": exact, "hot_cues_unchanged": hot_same,
-                        "manual_cues_unchanged": manual_same, "contentcue_consistent": cache_ok,
-                        "ok": exact and hot_same and manual_same and cache_ok})
+                        "foreign_memory_cues_removed": foreign_gone, "contentcue_consistent": cache_ok,
+                        "ok": exact and hot_same and foreign_gone and cache_ok})
     return results
 
 
@@ -699,9 +721,11 @@ def _verify_child(payload_path: str) -> dict:
             wrong_bar = [x["pqtz_ms"] for x in item["expected"] if bib.get(x["pqtz_ms"]) != x["beat_in_bar"]]
             cache = db.session.query(tables.ContentCue).filter_by(ContentID=trk.ID).all()
             memory = [c for c in cues if int(c.Kind) == 0]
+            foreign = sum(not PHA_RE.fullmatch(c.Comment or "") for c in memory)
             cache_ok = len(cache) == 1 and len(json.loads(cache[0].Cues or "[]")) == len(memory) and int(cache[0].rb_cue_count) == len(memory)
-            if have != want or wrong_bar or not cache_ok:
-                mismatches.append({"content_id": item["content_id"], "cues_match": have == want, "wrong_bar": wrong_bar[:5], "cache_ok": cache_ok})
+            if have != want or wrong_bar or not cache_ok or foreign:
+                mismatches.append({"content_id": item["content_id"], "cues_match": have == want, "wrong_bar": wrong_bar[:5], "cache_ok": cache_ok,
+                                   "foreign_memory_cues_left": foreign})
     finally:
         _release_db(db)
     return {"ok": not mismatches, "tracks_checked": len(payload["items"]), "mismatches": mismatches}
@@ -788,6 +812,7 @@ def run_write(plans: list[dict], out_dir: Path, db_path: Path | None = None, exp
         shutil.copy2(db_path, backup)
         if sha256(backup) != sha_before:
             raise RuntimeError("BACKUP_HASH_MISMATCH")
+        write_replaced_report(out_dir, decisions)
         for d in decisions:
             audit.append(_write_track(db, tables, d))
         db.session.flush()
@@ -815,7 +840,8 @@ def run_write(plans: list[dict], out_dir: Path, db_path: Path | None = None, exp
         _release_db(db)
     persisted = confirm_persisted(db_path, audit, sha_before, checkpoint)
     passed = all(r["ok"] for r in results) and integrity == "ok"
-    payload = {"mode": "write", "backup": str(backup), "backup_sha256": sha256(backup), "db_sha256_before": sha_before,
+    payload = {"mode": "write", "backup": str(backup), "replaced_memory_cues": sum(len(a.get("replaced_before") or []) for a in audit),
+"backup_sha256": sha256(backup), "db_sha256_before": sha_before,
                "db_sha256_after": persisted["db_sha256_after"], "persisted": persisted, "tracks_in_plan": len(plans), "tracks_verified": len(results),
                "tracks_rewritten": sum(not a["unchanged"] for a in audit), "tracks_unchanged": sum(a["unchanged"] for a in audit),
                "cues_verified": sum(len(a["expected"]) for a in audit), "skipped_no_cues": skipped, "phase_inconsistent_left_untouched": phase_skipped,

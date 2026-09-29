@@ -57,6 +57,8 @@ export interface ReviewEntry {
   phrase?: PhraseInfo | null
   /** True when the cues were recomputed from a "Vocales" answer - the track must be re-approved, never auto-written. */
   vocalChanged?: boolean
+  /** Memory cues in Rekordbox PHA does not recognise (no "PHA xxx" comment): writing REPLACES them. */
+  manualCues?: number
   /** Playlist group ids this track belongs to (see playlistLogic.ts); ["none"] = "Sin playlist". */
   groups?: string[]
 }
@@ -484,7 +486,14 @@ export function oldCuesStayWarning(preview: Pick<ReviewPreview, 'after' | 'curre
   return `Este track quedó sin cues propuestos, pero Rekordbox todavía tiene ${n} ${n === 1 ? 'memory cue' : 'memory cues'} de PHA de una escritura anterior: esos cues viejos NO se van a actualizar ni borrar.`
 }
 
-export type VocalChangeKind = 'appeared' | 'disappeared' | 'recolored' | 'moved'
+/** Writing replaces EVERY memory cue of the track: the ones PHA does not recognise are deleted too (they are recorded
+ * first in output/.../replaced_memory_cues.json). Null when the track has none. */
+export function replacedCuesWarning(n: number | null | undefined): string | null {
+  if (!n || n <= 0) return null
+  return `Rekordbox tiene ${n} ${n === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en este track: al escribir se ${n === 1 ? 'reemplaza' : 'reemplazan'} por los de PHA (queda registro en output/). Los hot cues no se tocan.`
+}
+
+export type VocalChangeKind ='appeared' | 'disappeared' | 'recolored' | 'moved'
 export interface VocalChangeItem {
   kind: VocalChangeKind
   before: PreviewCue | null

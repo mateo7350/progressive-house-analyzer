@@ -764,6 +764,41 @@ class BatchAllOrNothingTests(unittest.TestCase):
         self.assertTrue(db.rolled_back)  # and the failure rolled everything back
         self.assertFalse(db.committed)
 
+    def test_replaced_cues_report_is_written_after_the_backup_and_before_the_first_write(self):
+        info = {**self.info("a", True), "track_name": "Artist - Song", "content_id": "77",
+                "manual_db_cues": [{"ms": 65432, "color": 1, "comment": "intro"}, {"ms": 1000, "color": 0, "comment": None}]}
+        self.infos({"a": info})
+        out = Path(self.tmp.name) / "out"
+        seen = {}
+
+        def fake_write(db, tables, d):
+            seen["backups"] = len(list(Path(self.tmp.name).glob("master.db.pha_sync*.bak")))
+            seen["report"] = json.loads((out / "replaced_memory_cues.json").read_text(encoding="utf-8"))
+            raise RuntimeError("stop here")
+
+        sync._write_track = fake_write
+        with self.assertRaisesRegex(RuntimeError, "stop here"):
+            sync.run_write([{"track": "a"}], out, self.db_path)
+        self.assertEqual(seen["backups"], 1)  # the automatic backup is still made first
+        t = seen["report"]["tracks"][0]
+        self.assertEqual((t["track"], t["content_id"], t["count"]), ("Artist - Song", "77", 2))
+        self.assertEqual([(c["ms"], c["time"], c["color"]) for c in t["cues"]], [(1000, "0:01.000", 0), (65432, "1:05.432", 1)])
+
+    def test_no_report_when_no_track_has_foreign_cues(self):
+        self.infos({"a": {**self.info("a", True), "manual_db_cues": []}})
+        out = Path(self.tmp.name) / "out"
+        sync._write_track = lambda db, tables, d: (_ for _ in ()).throw(RuntimeError("stop here"))
+        with self.assertRaisesRegex(RuntimeError, "stop here"):
+            sync.run_write([{"track": "a"}], out, self.db_path)
+        self.assertFalse((out / "replaced_memory_cues.json").exists())
+
+    def test_writer_replaces_every_memory_cue_and_limit_ignores_foreign_ones(self):
+        src = (WRITERS / "rekordbox_sync.py").read_text(encoding="utf-8")
+        body = src.split("def _write_track")[1].split("\ndef ")[0]
+        self.assertIn("for c in memory:\n        db.delete(c)", body)  # every memory cue, not only 'PHA xxx'
+        self.assertIn("for c in new]", body)  # the cue cache holds only the new PHA cues
+        self.assertIn("d = decide_track(plan, grid, 0, decision=eff", src)  # CUE_LIMIT counts PHA cues only
+
     def test_rekordbox_open_aborts_before_backup(self):
         sync._db_modules = lambda: (FakeDb, object(), lambda: 4242)
         with self.assertRaisesRegex(RuntimeError, "BLOCKED_REKORDBOX_OPEN"):

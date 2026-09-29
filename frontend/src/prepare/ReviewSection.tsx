@@ -24,7 +24,7 @@ import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
-  setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
+  setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, replacedCuesWarning,suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
 } from './reviewLogic'
 
@@ -221,13 +221,25 @@ function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview |
 // ------------------------------------------------------------------ "Escribir todos": confirm with the names
 /** Lists, by name, every track "Escribir todos" is about to write - nothing is written until "Escribir" here. */
 function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: ReviewEntry[]; scope: string; onCancel: () => void; onConfirm: () => void }) {
+  const withForeign = tracks.filter((e) => (e.manualCues ?? 0) > 0)
+  const nForeign = withForeign.reduce((s, e) => s + (e.manualCues ?? 0), 0)
   return (
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div style={{ background: colors.card, border: `1px solid ${colors.inputBorder}`, borderRadius: 10, padding: 18, width: 'min(560px, 92vw)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>Se van a escribir {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'} de {scope} en Rekordbox</div>
         <div style={{ fontSize: 12, color: colors.textDim }}>Es todo o nada y antes se hace una copia de seguridad de la base de Rekordbox. Revisá la lista:</div>
+        {nForeign > 0 && (
+          <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>
+            Se van a reemplazar {nForeign} {nForeign === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en {withForeign.length} {withForeign.length === 1 ? 'track' : 'tracks'} (marcados abajo). Quedan registrados en output/ antes de escribir. Los hot cues no se tocan.
+          </div>
+        )}
         <ol style={{ margin: 0, paddingLeft: 22, overflowY: 'auto', fontSize: 12, lineHeight: 1.6, border: `1px solid ${colors.rowDivider}`, borderRadius: 6, padding: '6px 6px 6px 28px' }}>
-          {tracks.map((e) => <li key={e.key}>{e.name || e.key}</li>)}
+          {tracks.map((e) => (
+            <li key={e.key}>
+              {e.name || e.key}
+              {(e.manualCues ?? 0) > 0 && <span style={{ color: colors.warn, fontWeight: 600 }}> — reemplaza {e.manualCues} {e.manualCues === 1 ? 'cue que no es' : 'cues que no son'} de PHA</span>}
+            </li>
+          ))}
         </ol>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button style={smallBtn} onClick={onCancel}>Cancelar</button>
@@ -253,6 +265,7 @@ export function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefin
         Escribir en Rekordbox
       </button>
       {ws.reason && <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 6, lineHeight: 1.5 }}>{ws.reason}</div>}
+      {replacedCuesWarning(preview?.manualCues ?? entry?.manualCues) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginTop: 6, lineHeight: 1.5 }}>{replacedCuesWarning(preview?.manualCues ?? entry?.manualCues)}</div>}
       {oldCuesStayWarning(preview) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginTop: 6, lineHeight: 1.5 }}>{oldCuesStayWarning(preview)}</div>}
       {result && <WriteResult result={result} />}
     </div>
@@ -762,7 +775,7 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
           />
 
           {preview && preview.afterStatus !== 'OK' && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 8 }}>Con estos cambios no se puede escribir: {preview.afterReasons.join('; ')}</div>}
-          {preview && preview.manualCues > 0 && <div style={{ ...grey, marginBottom: 8 }}>Este track tiene {preview.manualCues} memory cues manuales: se conservan, igual que los hot cues.</div>}
+          {preview && replacedCuesWarning(preview.manualCues) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginBottom: 8 }}>{replacedCuesWarning(preview.manualCues)}</div>}
 
           {preview && preview.vocalBefore && (() => {
             // "Cambió por tu respuesta de voz": what the vocal answers changed, cue by cue (before the answers -> now).
@@ -1189,6 +1202,7 @@ export function TrackReviewActions({ entry, state }: { entry: ReviewEntry | unde
         Escribir en Rekordbox
       </button>
       {ws.reason && <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.5 }}>{ws.reason}</div>}
+      {replacedCuesWarning(state.previews[entry.key]?.manualCues ?? entry.manualCues) && <div style={{ fontSize: 10.5, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>{replacedCuesWarning(state.previews[entry.key]?.manualCues ?? entry.manualCues)}</div>}
       {oldCuesStayWarning(state.previews[entry.key] ?? null) && <div style={{ fontSize: 10.5, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>{oldCuesStayWarning(state.previews[entry.key] ?? null)}</div>}
     </>
   )

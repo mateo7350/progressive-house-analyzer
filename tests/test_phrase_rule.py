@@ -435,7 +435,7 @@ class ApprovalWithoutEditsKeepsThePhraseRuleTests(unittest.TestCase):
         sync_src = (WRITERS / "rekordbox_sync.py").read_text(encoding="utf-8")
         self.assertIn("sync.inspect_track(db.session, tables, plan, decision_override=override)", api_src)  # preview
         self.assertIn("d = inspect_track(db.session, tables, plan, probe=True)", sync_src)  # run_write
-        self.assertEqual(sync_src.count("d = decide_track(plan, grid, len(manual), decision=eff, audible_ms=audible)"), 1)  # single call site
+        self.assertEqual(sync_src.count("d = decide_track(plan, grid, 0, decision=eff, audible_ms=audible)"), 1)  # single call site
 
 
 if __name__ == "__main__":

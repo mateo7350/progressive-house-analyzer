@@ -51,6 +51,7 @@ export interface BatchPreviewRow {
   eligible: boolean
   eligibilityReason: string
   dbMatchesDecision: boolean | null
+  manualCues?: number
 }
 
 export interface WriteResponse {
@@ -59,7 +60,7 @@ export interface WriteResponse {
   tracksWritten: number
   tracksUnchanged: number
   cuesVerified: number
-  readback: Array<{ content_id: string; ok: boolean; delta_zero_vs_pqtz: boolean; hot_cues_unchanged: boolean; manual_cues_unchanged: boolean; contentcue_consistent: boolean }>
+  readback: Array<{ content_id: string; ok: boolean; delta_zero_vs_pqtz: boolean; hot_cues_unchanged: boolean; foreign_memory_cues_removed: boolean; contentcue_consistent: boolean }>
   othersUnchanged: boolean
   /** Read back from a NEW process after closing the DB; without this the write is never reported as done. */
   persisted: { ok: boolean; file_changed: boolean; wal_bytes: number; new_process_readback_ok: boolean; tracks_checked: number }
