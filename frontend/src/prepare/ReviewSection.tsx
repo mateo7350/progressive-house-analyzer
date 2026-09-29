@@ -24,7 +24,7 @@ import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
-  setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
+  setPhase, shiftAll, shiftText, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
 } from './reviewLogic'
 
@@ -742,6 +742,34 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
 
           {preview && preview.afterStatus !== 'OK' && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 8 }}>Con estos cambios no se puede escribir: {preview.afterReasons.join('; ')}</div>}
           {preview && preview.manualCues > 0 && <div style={{ ...grey, marginBottom: 8 }}>Este track tiene {preview.manualCues} memory cues manuales: se conservan, igual que los hot cues.</div>}
+
+          {preview && preview.vocalBefore && (() => {
+            // "Cambió por tu respuesta de voz": what the vocal answers changed, cue by cue (before the answers -> now).
+            const changes = vocalChangeDiff(preview.vocalBefore, preview.after)
+            const neverWritten = preview.currentInRekordbox.length === 0
+            const KIND: Record<VocalChangeKind, string> = { appeared: 'apareció', disappeared: 'desapareció', recolored: 'cambió de color', moved: 'se movió' }
+            const pos = (c: PreviewCue) => [c.bar != null ? `Compás ${c.bar}` : null, c.absolutePulse != null ? `pulso ${c.absolutePulse}` : null].filter(Boolean).join(' · ') || formatMs(c.ms ?? c.simple_ms)
+            const dot = (c: PreviewCue | null) => c && <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: swatch(c.color_label), margin: '0 4px', verticalAlign: -1 }} title={c.color_label ?? ''} />
+            return (
+              <div style={{ marginBottom: 10, padding: '10px 12px', background: colors.accentWash, border: `1px solid ${colors.accent}`, borderRadius: 8, fontSize: 12 }}>
+                <div style={{ fontWeight: 700, marginBottom: 4 }}>Cambios por tus respuestas de voz: antes {preview.vocalBefore.length} cues → ahora {preview.after.length}</div>
+                <div style={{ ...grey, marginBottom: 6 }}>
+                  {neverWritten
+                    ? 'Este track todavía no tiene cues de PHA escritos en Rekordbox: acá se compara la propuesta de antes de tus respuestas con la de ahora.'
+                    : 'Se compara la propuesta de antes de tus respuestas con la de ahora (lo que ya está escrito en Rekordbox se compara aparte).'}
+                </div>
+                {changes.length === 0 && <div>Tus respuestas no cambiaron la posición ni el color de ningún cue.</div>}
+                {changes.map((ch, i) => (
+                  <div key={i} style={{ marginBottom: 2 }}>
+                    {ch.kind === 'moved' ? `${pos(ch.before as PreviewCue)} → ${pos(ch.after as PreviewCue)}` : pos((ch.after ?? ch.before) as PreviewCue)}: <b>{KIND[ch.kind]}</b>
+                    {dot(ch.before)}{ch.before && ch.after ? '→' : ''}{dot(ch.after)}
+                    {ch.kind === 'recolored' && <span style={grey}> ({ch.before?.color_label} → {ch.after?.color_label})</span>}
+                  </div>
+                ))}
+                {preview.after.length === 0 && <div style={{ marginTop: 6, color: colors.warn, fontWeight: 600 }}>Con tus respuestas este track se queda sin ningún cue propuesto.</div>}
+              </div>
+            )
+          })()}
 
           {preview && trimSuggestions.length > 0 && (
             <div style={{ marginBottom: 10, padding: '10px 12px', background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8 }}>

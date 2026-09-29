@@ -384,6 +384,12 @@ def cmd_preview(req: dict) -> dict:
                   "manualCues": d.get("manual_cues", 0),
                   "grid": [[int(b["time_ms"]), int(b["beat_in_bar"])] for b in sorted(grid, key=lambda b: b["time_ms"])],
                   "firstAudibleMs": d.get("first_audible_ms"), "rekordboxOpen": bool(pid())})
+        if plan.get("vocal_changed") and plan.get("vocal_base_cues") is not None:
+            # "Cambió por tu respuesta de voz": the cues as they were BEFORE the vocal answers, through the very same
+            # snapping/decision as ``after``, so the screen can show exactly what the answers changed.
+            d_before = sync.inspect_track(db.session, tables, {**plan, "cues": plan["vocal_base_cues"], "vocal_changed": False},
+                                          decision_override=override)
+            e["vocalBefore"] = _with_bar_pulse(_cue_rows(d_before), loc)
         return {"ok": True, **e}
     finally:
         _close(db)

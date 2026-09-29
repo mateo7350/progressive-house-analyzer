@@ -14,6 +14,7 @@ import {
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
+import { vocalChangeDiff } from '../../src/prepare/reviewLogic'
 
 let passed = 0
 function test(name: string, fn: () => void) {
@@ -756,6 +757,23 @@ test('unassignedCount: only entries with no assignment key at all', () => {
   assert.equal(unassignedCount(es, { a: 'lib1' }), 2)
   assert.equal(unassignedCount(es, {}), 3)
   assert.equal(unassignedCount(es, { a: 'lib1', b: 'lib1', c: 'lib2' }), 0)
+})
+
+const vc = (ms: number, bits: string, color: string): PreviewCue => ({ index: null, cue: 'PHA ' + bits, state_bits: bits, color_label: color, color: null,
+  analyzer_ms: ms, ms, simple_ms: ms, beat_in_bar: 1, shift_beats: 0, offset_ms: 0, bar: Math.round(ms / 2000) + 1, pulse: 1, absolutePulse: Math.round(ms / 500) + 1 })
+
+test('vocalChangeDiff: what the vocal answers changed, cue by cue, in time order', () => {
+  const before = [vc(0, '100', 'YELLOW'), vc(16000, '110', 'PURPLE'), vc(32000, '100', 'YELLOW'), vc(64000, '001', 'GREEN')]
+  const after = [vc(0, '100', 'YELLOW'), vc(16000, '100', 'YELLOW'), vc(36000, '100', 'YELLOW'), vc(80000, '110', 'PURPLE')]
+  const d = vocalChangeDiff(before, after)
+  assert.deepEqual(d.map((x) => [x.kind, x.before?.ms ?? null, x.after?.ms ?? null]), [
+    ['recolored', 16000, 16000], // same position, now without voice
+    ['moved', 32000, 36000], // same state, 4 s later
+    ['disappeared', 64000, null],
+    ['appeared', null, 80000],
+  ])
+  assert.deepEqual(vocalChangeDiff(before, before), [], 'nothing changed -> nothing listed')
+  assert.deepEqual(vocalChangeDiff(before.slice(0, 2), []).map((x) => x.kind), ['disappeared', 'disappeared'], 'the answers can leave a track with no cue at all')
 })
 
 console.log(`\n${passed} tests passed`)

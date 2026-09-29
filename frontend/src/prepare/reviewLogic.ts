@@ -164,6 +164,9 @@ export interface ReviewPreview extends ReviewEntry {
   afterReasons: string[]
   afterWarnings: string[]
   currentInRekordbox: CurrentCue[]
+  /** Only when the cues changed because of vocal answers ("Cambió por tu respuesta de voz"): the cues as they were
+   * BEFORE those answers, snapped exactly like ``after`` - see vocalChangeDiff(). */
+  vocalBefore?: PreviewCue[]
   phases: Record<string, PhaseOption>
   firstAudible: BarPos | null
   analyzerBeat1: BarPos | null
@@ -455,6 +458,38 @@ export interface ChangeSummary {
   total: number
   /** Every cue is already where the option puts it and none would disappear. */
   noChange: boolean
+}
+
+export type VocalChangeKind = 'appeared' | 'disappeared' | 'recolored' | 'moved'
+export interface VocalChangeItem {
+  kind: VocalChangeKind
+  before: PreviewCue | null
+  after: PreviewCue | null
+}
+
+/** What the vocal answers changed: cues present BEFORE the answers (preview.vocalBefore) vs now (preview.after).
+ * Same position (within 50 ms) -> unchanged or "recolored" (other color/state); then, among the rest, the same state
+ * within 8 s -> "moved"; anything left -> "disappeared" (before only) / "appeared" (now only). In time order. */
+export function vocalChangeDiff(before: PreviewCue[], after: PreviewCue[]): VocalChangeItem[] {
+  const at = (c: PreviewCue) => c.ms ?? c.simple_ms ?? c.analyzer_ms
+  const leftB = [...before].sort((x, y) => at(x) - at(y))
+  const leftA = [...after].sort((x, y) => at(x) - at(y))
+  const out: VocalChangeItem[] = []
+  const take = (match: (b: PreviewCue, a: PreviewCue) => boolean, kindOf: (b: PreviewCue, a: PreviewCue) => VocalChangeKind | null) => {
+    for (const b of [...leftB]) {
+      const a = leftA.find((x) => match(b, x))
+      if (!a) continue
+      leftB.splice(leftB.indexOf(b), 1)
+      leftA.splice(leftA.indexOf(a), 1)
+      const kind = kindOf(b, a)
+      if (kind) out.push({ kind, before: b, after: a })
+    }
+  }
+  take((b, a) => Math.abs(at(b) - at(a)) <= 50, (b, a) => (b.state_bits !== a.state_bits || b.color_label !== a.color_label ? 'recolored' : null))
+  take((b, a) => b.state_bits === a.state_bits && Math.abs(at(b) - at(a)) <= 8000, () => 'moved')
+  for (const b of leftB) out.push({ kind: 'disappeared', before: b, after: null })
+  for (const a of leftA) out.push({ kind: 'appeared', before: null, after: a })
+  return out.sort((x, y) => at((x.after ?? x.before) as PreviewCue) - at((y.after ?? y.before) as PreviewCue))
 }
 
 /** Compares the result of the current decision (preview.after) with what Rekordbox holds today (preview.currentInRekordbox). */
