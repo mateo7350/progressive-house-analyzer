@@ -1029,13 +1029,9 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
           style={clean.length ? smallBtn : buttonDisabled}
           disabled={!clean.length}
           onClick={() => window.confirm(
-            `Vas a aprobar ${clean.length} tracks sin dudas de TODA la biblioteca (no solo de esta playlist).
-
-` +
+            `Vas a aprobar ${clean.length} tracks sin dudas de TODA la biblioteca (no solo de esta playlist).\n\n` +
             'Esto puede incluir tracks que nunca abriste para revisar uno por uno. Aprobar no escribe nada en Rekordbox: ' +
-            'después vas a ver la lista con los nombres antes de escribir.
-
-¿Aprobarlos?',
+            'después vas a ver la lista con los nombres antes de escribir.\n\n¿Aprobarlos?',
           ) && void state.approveClean()}
         >Aprobar los {clean.length} sin dudas de toda la biblioteca</button>
         <button
