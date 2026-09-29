@@ -163,6 +163,57 @@ class SaveLoadUndoTests(unittest.TestCase):
         self.assertEqual(len(rows), 3)  # header + 2 answers
 
 
+class IncrementalLabelsExportTests(unittest.TestCase):
+    """export_labels_for(ctx) must leave labels_export.csv byte-identical to a full export_labels() regeneration."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        native = synthetic_native([(3.14, 1.0), (12.56, 0.0), (15.7, 0.3), (15.7, 1.0)])
+        self.ctxs = [make_ctx(three_quadratures(), native, content_id=str(k), track=f"Track, \"{k}\"") for k in (10, 20, 30)]
+        self.ctxs.append(make_ctx(three_quadratures(), native, content_id=None, track_id="n1", source="new", track="Nuevo"))
+
+    def full_bytes(self):
+        other = self.dir / "full"
+        other.mkdir(exist_ok=True)
+        for p in self.dir.glob("*.json"):
+            (other / p.name).write_bytes(p.read_bytes())
+        return vq.export_labels(self.ctxs, other).read_bytes()
+
+    def check(self, ctx):
+        got = vq.export_labels_for(ctx, self.ctxs, self.dir).read_bytes()
+        self.assertEqual(got, self.full_bytes())
+        return got
+
+    def test_identical_to_full_regeneration_step_by_step(self):
+        a, b, c, n = self.ctxs
+        vq.save_answer(a, 1, "si", self.dir); self.check(a)  # no file yet -> full
+        vq.save_answer(c, 2, "no", self.dir); self.check(c)  # appended at the end
+        vq.save_answer(b, 3, "no_se", self.dir); self.check(b)  # inserted in the middle
+        vq.save_answer(n, 1, "si", self.dir); self.check(n)
+        vq.save_answer(b, 1, "no", self.dir); self.check(b)  # a second answer of one track
+        vq.save_answer(b, 3, "si", self.dir); self.check(b)  # replaced answer
+        vq.undo_answer(b, 3, self.dir); self.check(b)
+        vq.undo_answer(b, 1, self.dir); self.check(b)  # the track leaves the CSV
+        self.assertEqual(len(self.check(a).decode().splitlines()), 4)
+
+    def test_untrusted_current_file_falls_back_to_the_full_export(self):
+        a, b, c, n = self.ctxs
+        for ctx in (a, b, c):
+            vq.save_answer(ctx, 1, "si", self.dir)
+        vq.export_labels(self.ctxs, self.dir)
+        out = self.dir / "labels_export.csv"
+        # another track's answer changed without re-export: its stale row must not survive
+        vq.save_answer(c, 1, "no", self.dir)
+        vq.save_answer(a, 2, "no", self.dir); self.check(a)
+        # hand-edited / broken file, and a file whose rows are out of order
+        out.write_text("garbage\n", encoding="utf-8"); self.check(b)
+        lines = out.read_text(encoding="utf-8").splitlines(keepends=True)
+        out.write_text(lines[0] + "".join(reversed(lines[1:])), encoding="utf-8"); self.check(b)
+        out.unlink(); self.check(c)
+
+
 class PolicyTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

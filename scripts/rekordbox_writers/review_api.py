@@ -656,7 +656,7 @@ def cmd_vocal_answer(req: dict) -> dict:
         entry_ = vq.save_answer(ctx, q, str(req.get("respuesta") or ""))
     except ValueError as exc:
         raise ApiError("BAD_ANSWER", str(exc))
-    vq.export_labels(vq.old_contexts() + vq.new_contexts())
+    vq.export_labels_for(ctx, vq.old_contexts() + vq.new_contexts())  # only this track's rows are recomputed
     return _vocal_result(ctx, old_plan, {"answer": entry_})
 
 
@@ -664,7 +664,7 @@ def cmd_vocal_undo(req: dict) -> dict:
     ctx, q = _answer_common(req)
     old_plan = _current_plan(ctx)
     removed = vq.undo_answer(ctx, q)
-    vq.export_labels(vq.old_contexts() + vq.new_contexts())
+    vq.export_labels_for(ctx, vq.old_contexts() + vq.new_contexts())  # only this track's rows are recomputed
     return _vocal_result(ctx, old_plan, {"undone": removed})
 
 
@@ -724,7 +724,7 @@ def cmd_vocal_batch_answer(req: dict) -> dict:
             applied.append(vq.save_answer(ctx, qn, respuesta))
         except ValueError as exc:
             raise ApiError("BAD_ANSWER", str(exc))
-    vq.export_labels(vq.old_contexts() + vq.new_contexts())
+    vq.export_labels_for(ctx, vq.old_contexts() + vq.new_contexts())  # only this track's rows are recomputed
     return _vocal_result(ctx, old_plan, {"applied": applied, "quadratures": [a["quadrature"] for a in applied]})
 
 
@@ -734,7 +734,7 @@ def cmd_vocal_batch_undo(req: dict) -> dict:
     quadratures = _quadrature_list(req)
     old_plan = _current_plan(ctx)
     undone = [qn for qn in quadratures if vq.undo_answer(ctx, qn)]
-    vq.export_labels(vq.old_contexts() + vq.new_contexts())
+    vq.export_labels_for(ctx, vq.old_contexts() + vq.new_contexts())  # only this track's rows are recomputed
     return _vocal_result(ctx, old_plan, {"undone": undone})
 
 

@@ -411,22 +411,79 @@ def export_labels(contexts: list[dict], directory: Path | None = None) -> Path:
     directory = answers_dir(directory)
     rows = []
     for ctx in contexts:
-        doc = load_answers(context_key(ctx), directory)
-        if not doc["answers"]:
-            continue
-        facts = {f["quadrature"]: f for f in quadrature_facts(ctx)}
-        for a in doc["answers"]:
-            f = facts.get(int(a["quadrature"]))
-            if f:
-                rows.append({"track": ctx["track"], "cuadrante": f"{a['quadrature']} ({mm_ss(f['start_seconds'])}-{mm_ss(f['end_seconds'])})", "respuesta": a["respuesta"],
-                             "cobertura": f["coverage"], "score": f["mean_score"], "content_id": context_key(ctx), "answered_at": a["answered_at"]})
+        rows += _label_rows(ctx, directory)
+    return _write_labels(directory, rows)
+
+
+LABEL_FIELDS = ["track", "cuadrante", "respuesta", "cobertura", "score", "content_id", "answered_at"]
+
+
+def _label_rows(ctx: dict, directory: Path) -> list[dict]:
+    doc = load_answers(context_key(ctx), directory)
+    if not doc["answers"]:
+        return []
+    facts = {f["quadrature"]: f for f in quadrature_facts(ctx)}
+    rows = []
+    for a in doc["answers"]:
+        f = facts.get(int(a["quadrature"]))
+        if f:
+            rows.append({"track": ctx["track"], "cuadrante": f"{a['quadrature']} ({mm_ss(f['start_seconds'])}-{mm_ss(f['end_seconds'])})", "respuesta": a["respuesta"],
+                         "cobertura": f["coverage"], "score": f["mean_score"], "content_id": context_key(ctx), "answered_at": a["answered_at"]})
+    return rows
+
+
+def _write_labels(directory: Path, rows: list[dict]) -> Path:
     out = Path(directory) / "labels_export.csv"
     Path(directory).mkdir(parents=True, exist_ok=True)
     with out.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=["track", "cuadrante", "respuesta", "cobertura", "score", "content_id", "answered_at"])
+        w = csv.DictWriter(fh, fieldnames=LABEL_FIELDS)
         w.writeheader()
         w.writerows(rows)
     return out
+
+
+def export_labels_for(ctx: dict, contexts: list[dict], directory: Path | None = None) -> Path:
+    """Same file export_labels(contexts) would write, but after a change to ONE track (``ctx``) only that track's rows
+    are recomputed; every other track's rows are copied from the current file. Falls back to the full export whenever
+    the current file cannot be trusted to equal a full regeneration for the other tracks: missing/other header, rows
+    of an unknown track or out of the ``contexts`` order, a repeated track key, or rows that no longer match another
+    track's answers file (quadrature, answer, time)."""
+    directory = answers_dir(directory)
+    keys = [context_key(c) for c in contexts]
+    target = context_key(ctx)
+    out = Path(directory) / "labels_export.csv"
+    if len(set(keys)) != len(keys) or target not in keys or not out.is_file():
+        return export_labels(contexts, directory)
+    with out.open(newline="", encoding="utf-8") as fh:
+        reader = csv.DictReader(fh)
+        if reader.fieldnames != LABEL_FIELDS:
+            return export_labels(contexts, directory)
+        current = list(reader)
+    by_key: dict[str, list[dict]] = {}
+    order: list[str] = []
+    for r in current:
+        k = r["content_id"]
+        if k not in by_key:
+            by_key[k] = []
+            order.append(k)
+        elif order[-1] != k:  # rows of one track not contiguous
+            return export_labels(contexts, directory)
+        by_key[k].append(r)
+    position = {k: i for i, k in enumerate(keys)}
+    if any(k not in position for k in order) or [position[k] for k in order] != sorted(position[k] for k in order):
+        return export_labels(contexts, directory)
+    for k in keys:
+        if k == target:
+            continue
+        answers = load_answers(k, directory)["answers"]
+        want = [(str(a["quadrature"]), a["respuesta"], a["answered_at"]) for a in answers]
+        have = [(r["cuadrante"].split(" ", 1)[0], r["respuesta"], r["answered_at"]) for r in by_key.get(k, [])]
+        if want != have:
+            return export_labels(contexts, directory)
+    rows = []
+    for k in keys:
+        rows += _label_rows(ctx, directory) if k == target else by_key.get(k, [])
+    return _write_labels(directory, rows)
 
 
 # ------------------------------------------------------------------------------------------ effective cues for a plan
