@@ -329,6 +329,9 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
   const cueMks = useMemo(() => cueMarkers(preview.after, swatch, selectedIndex), [preview.after, selectedIndex])
   const audibleMks = useMemo(() => audibleMarker(preview.firstAudibleMs, colors.warn), [preview.firstAudibleMs])
   const triggerMks = useMemo(() => triggerMarker(triggerCenterMs, colors.accent), [triggerCenterMs])
+  // CDJWaveform draws its own white playhead BEFORE the markers, so a bar accent (or cue) at the same x covered it
+  // completely. The same white line again as the LAST marker keeps "where the audio is now" on top of everything.
+  const positionMks = useMemo(() => [{ timeSeconds: currentTimeSeconds, label: '', color: '#ffffff', style: 'solid' as const, glow: 4 }], [currentTimeSeconds])
 
   // Drag-to-scrub (point 1): a continuous gesture, not just a click. The tap itself (pointerdown) still jumps to
   // the clicked point, same as before (cdjDetailMsAtX, playhead-relative). Once dragging, though, every further
@@ -388,7 +391,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
           mode="threeBand"
           pxPerSecond={CDJ_PX_PER_SECOND}
           playheadRatio={CDJ_PLAYHEAD_RATIO}
-          markers={[...gridMks, ...cueMks, ...audibleMks, ...triggerMks]}
+          markers={[...gridMks, ...cueMks, ...audibleMks, ...triggerMks, ...positionMks]}
         />
       </div>
       <div style={{ display: 'flex', gap: 6, margin: '6px 0', flexWrap: 'wrap' }}>
