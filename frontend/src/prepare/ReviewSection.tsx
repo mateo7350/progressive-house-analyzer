@@ -1060,7 +1060,8 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
         {filterBtn('TODOS', 'Con dudas', reviewCount)}
         {reasons.map((r) => filterBtn(r.code, reasonLabel(r.code), r.count))}
         {filterBtn('VIEJAS', 'Decisión vieja', entries.filter((e) => e.stale).length)}
-        {filterBtn('APROBADOS', 'Aprobados', entries.filter((e) => e.decision.status !== 'pending' && !e.stale).length)}
+        {filterBtn('APROBADOS', 'Aprobados (escritos o no)', byPlaylist.filter((e) => e.decision.status !== 'pending' && !e.stale).length)}
+        {filterBtn('PENDIENTES_ESCRIBIR', 'Pendientes de escribir', writable.length)}
         {filterBtn('SIN_DUDAS', 'Sin dudas', entries.filter((e) => !needsReview(e)).length)}
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar…" style={{ marginLeft: 'auto', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '3px 8px', fontSize: 11 }} />
       </div>

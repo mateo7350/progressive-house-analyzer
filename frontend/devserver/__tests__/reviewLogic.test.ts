@@ -85,6 +85,16 @@ test('filters: con dudas / sin dudas / by reason / viejas / aprobados / search',
   assert.deepEqual(filterEntries(all, 'SIN_DUDAS', 'one').map((e) => e.key), ['c'])
 })
 
+test('"Pendientes de escribir" lists exactly what "Escribir los N pendientes" writes (approved AND eligible AND not yet in Rekordbox)', () => {
+  const written = entry({ key: 'w', decision: { ...approved }, eligible: true, dbMatchesDecision: true })
+  const pending = entry({ key: 'p', decision: { ...approved }, eligible: true, dbMatchesDecision: false })
+  const notEligible = entry({ key: 'n', decision: { ...approved }, eligible: false, dbMatchesDecision: false })
+  const all = [written, pending, notEligible]
+  assert.deepEqual(filterEntries(all, 'PENDIENTES_ESCRIBIR').map((e) => e.key), ['p'])
+  assert.deepEqual(filterEntries(all, 'PENDIENTES_ESCRIBIR').map((e) => e.key), batchWritable(all).map((e) => e.key))
+  assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['w', 'p', 'n'], '"Aprobados (escritos o no)" keeps written ones too')
+})
+
 test('countByReason counts each flag once per track', () => {
   const list = [entry({ flags: [flag('FEW_CUES'), flag('LARGE_OFFSET')] }), entry({ flags: [flag('FEW_CUES')] })]
   assert.deepEqual(countByReason(list), [{ code: 'LARGE_OFFSET', count: 1 }, { code: 'FEW_CUES', count: 2 }])

@@ -286,7 +286,7 @@ export function hasCueDoubts(e: Pick<ReviewEntry, 'flags' | 'stale'>): boolean {
   return e.stale || e.flags.some((f) => f.code !== VOCAL_ONLY_FLAG)
 }
 
-export type ReviewFilter = 'TODOS' | 'SIN_DUDAS' | 'VIEJAS' | 'APROBADOS' | string
+export type ReviewFilter = 'TODOS' | 'SIN_DUDAS' | 'VIEJAS' | 'APROBADOS' | 'PENDIENTES_ESCRIBIR' | string
 
 export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, query = ''): ReviewEntry[] {
   const q = query.trim().toLowerCase()
@@ -296,6 +296,7 @@ export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, quer
     if (filter === 'SIN_DUDAS') return !needsReview(e)
     if (filter === 'VIEJAS') return e.stale
     if (filter === 'APROBADOS') return e.decision.status !== 'pending' && !e.stale
+    if (filter === 'PENDIENTES_ESCRIBIR') return e.eligible && e.dbMatchesDecision !== true // exactly batchWritable()
     return e.flags.some((f) => f.code === filter)
   })
 }
