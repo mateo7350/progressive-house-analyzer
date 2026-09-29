@@ -995,7 +995,9 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
   const visible = useMemo(() => filterEntries(byPlaylist, filter, query), [byPlaylist, filter, query])
   const selected = entries.find((e) => e.key === state.selectedKey) ?? null
   const reasons = countByReason(byPlaylist)
-  const clean = cleanPending(byPlaylist)
+  // The server's approve_clean approves every clean pending track of the WHOLE library (not only this tab): the
+  // button and its warning count exactly that set.
+  const clean = cleanPending(entries)
   const writable = batchWritable(byPlaylist)
   // Which tab the batch buttons act on: every count and action below is for the chosen playlist only.
   const scopeGroup = playlist === ALL_GROUP ? null : groups.find((g) => g.id === playlist) ?? null
@@ -1023,7 +1025,19 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
             {vocal.applying && vocal.applyProgress ? `Aplicando… (${vocal.applyProgress.done}/${vocal.applyProgress.total})` : `Aplicar ${vocal.staged.size} ${vocal.staged.size === 1 ? 'respuesta de voz' : 'respuestas de voz'}`}
           </button>
         )}
-        <button style={clean.length ? smallBtn : buttonDisabled} disabled={!clean.length} onClick={() => void state.approveClean()}>Aprobar todos los que no tienen dudas ({clean.length})</button>
+        <button
+          style={clean.length ? smallBtn : buttonDisabled}
+          disabled={!clean.length}
+          onClick={() => window.confirm(
+            `Vas a aprobar ${clean.length} tracks sin dudas de TODA la biblioteca (no solo de esta playlist).
+
+` +
+            'Esto puede incluir tracks que nunca abriste para revisar uno por uno. Aprobar no escribe nada en Rekordbox: ' +
+            'después vas a ver la lista con los nombres antes de escribir.
+
+¿Aprobarlos?',
+          ) && void state.approveClean()}
+        >Aprobar los {clean.length} sin dudas de toda la biblioteca</button>
         <button
           style={writable.length && !state.rekordboxOpen ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
           disabled={!writable.length || state.rekordboxOpen || state.writing}
