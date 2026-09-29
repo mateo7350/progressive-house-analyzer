@@ -220,11 +220,11 @@ function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview |
 
 // ------------------------------------------------------------------ "Escribir todos": confirm with the names
 /** Lists, by name, every track "Escribir todos" is about to write - nothing is written until "Escribir" here. */
-function WriteConfirmDialog({ tracks, onCancel, onConfirm }: { tracks: ReviewEntry[]; onCancel: () => void; onConfirm: () => void }) {
+function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: ReviewEntry[]; scope: string; onCancel: () => void; onConfirm: () => void }) {
   return (
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div style={{ background: colors.card, border: `1px solid ${colors.inputBorder}`, borderRadius: 10, padding: 18, width: 'min(560px, 92vw)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>Se van a escribir {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'} en Rekordbox</div>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>Se van a escribir {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'} de {scope} en Rekordbox</div>
         <div style={{ fontSize: 12, color: colors.textDim }}>Es todo o nada y antes se hace una copia de seguridad de la base de Rekordbox. Revisá la lista:</div>
         <ol style={{ margin: 0, paddingLeft: 22, overflowY: 'auto', fontSize: 12, lineHeight: 1.6, border: `1px solid ${colors.rowDivider}`, borderRadius: 6, padding: '6px 6px 6px 28px' }}>
           {tracks.map((e) => <li key={e.key}>{e.name || e.key}</li>)}
@@ -997,6 +997,9 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
   const reasons = countByReason(byPlaylist)
   const clean = cleanPending(byPlaylist)
   const writable = batchWritable(byPlaylist)
+  // Which tab the batch buttons act on: every count and action below is for the chosen playlist only.
+  const scopeGroup = playlist === ALL_GROUP ? null : groups.find((g) => g.id === playlist) ?? null
+  const scopeLabel = scopeGroup ? `«${groupLabel(scopeGroup)}»` : 'todas las playlists'
   const filterBtn = (id: ReviewFilter, label: string, n: number) => (
     <button key={id} onClick={() => setFilter(id)} style={{ ...smallBtn, ...(filter === id ? { background: colors.accent, color: colors.accentText } : {}) }}>
       {label} ({n})
@@ -1027,7 +1030,7 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
           title={state.rekordboxOpen ? 'Cerrá Rekordbox para escribir.' : undefined}
           onClick={() => setWriteConfirm(writable)}
         >
-          Escribir todos los aprobados ({writable.length})
+          Escribir los {writable.length} pendientes de {scopeLabel}
         </button>
         <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
           {selectMode ? 'Cancelar selección' : 'Seleccionar'}
@@ -1133,6 +1136,7 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
       {writeConfirm && (
         <WriteConfirmDialog
           tracks={writeConfirm}
+          scope={scopeLabel}
           onCancel={() => setWriteConfirm(null)}
           onConfirm={() => { const keys = writeConfirm.map((e) => e.key); setWriteConfirm(null); void state.writeKeys(keys) }}
         />
