@@ -503,7 +503,7 @@ export default function DiscoverView() {
 
         {r.tags.length > 0 && (
           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-            {r.tags.map((tag) => (
+            {[...new Set(r.tags)].map((tag) => ( /* Bandcamp pages can list a tag twice: one chip each, unique React keys */
               <span key={tag} style={tagStyle}>
                 {tag}
               </span>
