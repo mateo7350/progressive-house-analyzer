@@ -6,6 +6,7 @@
 import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { AlertTriangle, Check, ChevronDown, ChevronRight, LoaderCircle, RefreshCw } from 'lucide-react'
 import { colors, REKORDBOX_COLOR_HEX, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
+import WriteMarkPill from './WriteMarkPill'
 import { useAvailableListHeight } from '../app/useAvailableListHeight'
 import { SkeletonRows } from '../app/LoadingSkeleton'
 import { reviewApi, type ThreeBandWaveformResponse, type WriteResponse } from './reviewApi'
@@ -1142,6 +1143,7 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
                   {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, e.contentId ? vocalPendingByContentId.get(e.contentId) : undefined)} />)}
                   <span style={{ fontSize: 10, color: e.stale ? colors.warn : colors.textFaint, marginLeft: 'auto' }}>{decisionLabel(e)} · {e.proposedCues} cues</span>
+                  <WriteMarkPill entry={e} />
                 </div>
               </button>
             )

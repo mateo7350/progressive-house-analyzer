@@ -14,7 +14,7 @@ import {
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
-import { oldCuesStayWarning, startHereDraft, vocalChangeDiff } from '../../src/prepare/reviewLogic'
+import { oldCuesStayWarning, startHereDraft, vocalChangeDiff, writeMark } from '../../src/prepare/reviewLogic'
 
 let passed = 0
 function test(name: string, fn: () => void) {
@@ -101,6 +101,11 @@ test('"Pendientes de escribir" lists exactly what "Escribir los N pendientes" wr
   assert.deepEqual(filterEntries(all, 'PENDIENTES_ESCRIBIR').map((e) => e.key), ['p'])
   assert.deepEqual(filterEntries(all, 'PENDIENTES_ESCRIBIR').map((e) => e.key), batchWritable(all).map((e) => e.key))
   assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['w', 'p', 'n'], '"Aprobados (escritos o no)" keeps written ones too')
+  // the row mark uses the same data: "Pendiente" rows are exactly the filter, "Escrito ✓" the approved ones Rekordbox already holds
+  assert.deepEqual(all.map(writeMark), ['written', 'pending', null])
+  assert.deepEqual(all.filter((e) => writeMark(e) === 'pending').map((e) => e.key), batchWritable(all).map((e) => e.key))
+  assert.equal(writeMark(entry({ decision: { ...approved }, stale: true, dbMatchesDecision: true })), null, 'a stale approval is not "written"')
+  assert.equal(writeMark(entry({ dbMatchesDecision: true })), null, 'not approved: no mark')
 })
 
 test('countByReason counts each flag once per track', () => {

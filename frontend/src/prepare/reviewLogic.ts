@@ -314,6 +314,15 @@ export function batchWritable(entries: ReviewEntry[]): ReviewEntry[] {
   return entries.filter((e) => e.eligible && e.dbMatchesDecision !== true)
 }
 
+/** Row mark "Escrito ✓" / "Pendiente" for an approved track: 'pending' is exactly the «Pendientes de escribir»
+ * filter (= batchWritable), 'written' is a current approval Rekordbox already holds. Null otherwise (not approved,
+ * or approved but blocked/stale - its own reason is shown elsewhere). */
+export function writeMark(e: Pick<ReviewEntry, 'eligible' | 'dbMatchesDecision' | 'decision' | 'stale'>): 'written' | 'pending' | null {
+  if (e.eligible && e.dbMatchesDecision !== true) return 'pending'
+  if (e.decision.status !== 'pending' && !e.stale && e.dbMatchesDecision === true) return 'written'
+  return null
+}
+
 export function cleanPending(entries: ReviewEntry[]): ReviewEntry[] {
   return entries.filter((e) => e.inRekordbox && e.summary.auto_eligible && e.decision.status === 'pending')
 }

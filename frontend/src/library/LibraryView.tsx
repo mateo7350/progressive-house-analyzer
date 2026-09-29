@@ -15,6 +15,7 @@ import { colors, inputStyle, buttonPrimary, buttonSmall, pageContentStyle, segme
 import SectionHeader from '../app/SectionHeader'
 import { decisionLabel, libraryCounts, splitArtistTitle, unassignedCount, type ReviewEntry } from '../prepare/reviewLogic'
 import type { ReviewState } from '../prepare/ReviewSection'
+import WriteMarkPill from '../prepare/WriteMarkPill'
 import type { LibraryState } from './libraryState'
 import { useAvailableListHeight } from '../app/useAvailableListHeight'
 import { SkeletonRows } from '../app/LoadingSkeleton'
@@ -295,7 +296,10 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
                   <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artist || '—'}</td>
                   <td style={tdSecondary}>{e.proposedCues}</td>
                   <td style={td}>
-                    <StatusPill entry={e} />
+                    <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                      <StatusPill entry={e} />
+                      <WriteMarkPill entry={e} />
+                    </span>
                   </td>
                   <td style={{ ...tdSecondary, textAlign: 'right', color: libId ? colors.textDim : colors.textFaint }}>{libName}</td>
                 </LibraryRow>
