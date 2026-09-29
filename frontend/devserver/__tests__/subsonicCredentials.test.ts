@@ -74,7 +74,21 @@ async function main() {
   console.log(`ok - ${answers} answers across 5 scenarios (success, network error quoting the URL, HTTP 500, bad JSON, Subsonic error echoing the user): no user name, password, token or salt in any of them`)
   assert.equal(subsonic.redact('x?u=FAKEUSER_zq81&t=abc&s=def&v=1', CREDS), 'x?u=***&t=***&s=***&v=1')
   console.log('ok - redact() blanks u/t/s/p query values and the literal user name/password')
-  console.log('\n2 passed')
+  // download with an unknown song id: Subsonic answers HTTP 200 + an error document, never audio to save
+  const reply = (body: string, type: string) => { globalThis.fetch = (async () => new Response(body, { status: 200, headers: { 'content-type': type } })) as typeof fetch }
+  reply(JSON.stringify({ 'subsonic-response': { status: 'failed', error: { code: 70, message: `Song not found for ${CREDS.username}` } } }), 'application/json')
+  const j = await subsonic.downloadSong(CREDS, 'nope')
+  assert.equal(j.ok, false)
+  assert.match((j as { error: string }).error, /^download_rejected: Song not found for \*\*\*$/)
+  reply('<subsonic-response status="failed"><error code="70" message="Requested song not found"/></subsonic-response>', 'text/xml; charset=utf-8')
+  const x = await subsonic.downloadSong(CREDS, 'nope')
+  assert.deepEqual(x, { ok: false, error: 'download_rejected: Requested song not found' })
+  reply('', 'application/json')
+  assert.match((await subsonic.downloadSong(CREDS, 'nope') as { error: string }).error, /download_rejected: Bandcamp no devolvió audio/)
+  reply('ID3fake-mp3-bytes', 'audio/mpeg')
+  assert.equal((await subsonic.downloadSong(CREDS, '9')).ok, true, 'real audio is still handed to the caller')
+  console.log('ok - an unknown song id (200 + JSON/XML/empty error) is a clear error, never a file; real audio still downloads')
+  console.log('\n3 passed')
 }
 
 main().catch((err) => {

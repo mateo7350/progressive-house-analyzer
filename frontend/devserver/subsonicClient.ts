@@ -116,6 +116,19 @@ export async function downloadSong(creds: SubsonicCredentials, songId: string): 
   try {
     const res = await fetch(url, { headers: { 'User-Agent': 'PHA/0.1' } })
     if (!res.ok || !res.body) return { ok: false, error: `download_failed (status ${res.status})` }
+    // Subsonic reports errors (e.g. an unknown song id) with HTTP 200 and a small JSON/XML document instead of
+    // audio: never hand that to the caller as a file to save.
+    const type = res.headers.get('content-type') ?? ''
+    if (/json|xml|text\//i.test(type)) {
+      const text = await res.text().catch(() => '')
+      let message = ''
+      try {
+        message = (JSON.parse(text)?.['subsonic-response']?.error?.message as string | undefined) ?? ''
+      } catch {
+        message = /message="([^"]*)"/.exec(text)?.[1] ?? ''
+      }
+      return { ok: false, error: `download_rejected: ${redact(message || 'Bandcamp no devolvió audio para esta canción', creds)}` }
+    }
     return { ok: true, response: res }
   } catch (err) {
     return { ok: false, error: `network_error: ${redact(String(err), creds)}` }
