@@ -369,6 +369,21 @@ export function shiftAll(d: DecisionData, unit: 'bars' | 'beats', delta: number)
   return { ...d, global_shift: { ...d.global_shift, [unit]: clamp64(d.global_shift[unit] + delta) } }
 }
 
+/** "Empieza acá": how many whole bars to add to "correr todos los cues" so that the 8-bar phrase grid the current
+ * cues sit on (preview.after, which already reflects ``d``) starts at the bar nearest to ``startMs`` (where the
+ * player is). The nearest equivalent is chosen (-3..+4 bars). Returns exactly what pressing "±1 compás" that many
+ * times gives - the same decision field, nothing new is written - or null when there is no grid/cue to measure from. */
+export function startHereDraft(d: DecisionData, preview: { after: PreviewCue[]; grid: Array<[number, number]> }, startMs: number): { draft: DecisionData; deltaBars: number } | null {
+  const ref = preview.after.find((c) => c.absolutePulse != null)
+  if (!ref || preview.grid.length === 0) return null
+  let nearest = 0
+  for (let i = 1; i < preview.grid.length; i++) if (Math.abs(preview.grid[i][0] - startMs) < Math.abs(preview.grid[nearest][0] - startMs)) nearest = i
+  const bars = Math.round((nearest + 1 - (ref.absolutePulse as number)) / 4)
+  let delta = ((bars % 8) + 8) % 8
+  if (delta > 4) delta -= 8
+  return { draft: shiftAll(d, 'bars', delta), deltaBars: delta }
+}
+
 export function moveCue(d: DecisionData, index: number, deltaBars: number): DecisionData {
   const cur = d.cue_overrides[String(index)]
   if (cur && cur.action === 'delete') return d

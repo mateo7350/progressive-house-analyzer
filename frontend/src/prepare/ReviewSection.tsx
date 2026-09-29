@@ -24,7 +24,7 @@ import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
-  setPhase, shiftAll, shiftText, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
+  setPhase, shiftAll, shiftText, startHereDraft, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
 } from './reviewLogic'
 
@@ -851,6 +851,12 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
                   Esto es DISTINTO del pulso de arriba: no elige cuál pulso es el compás real, sino que corre TODO el resultado ya resuelto por esa elección un poco más - por ejemplo, si el análisis cuenta los compases bien alineado en pulso pero desfasado un compás entero o medio compás de más. Usalo solo si, después de elegir el pulso correcto arriba, hace falta correr todo un poco más - no es otra forma de elegir la fase, es una corrección aparte que se suma encima.
                 </div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  <button
+                    style={smallBtn}
+                    disabled={!preview || playheadMs === null}
+                    title="Llevá el reproductor a donde arranca de verdad la música y tocá acá: corre todos los cues los compases necesarios (lo mismo que ±1 compás, sin tantear)"
+                    onClick={() => { const r = preview && playheadMs !== null ? startHereDraft(draft, preview, playheadMs) : null; if (r) setDraft(r.draft) }}
+                  >Empieza acá (posición del reproductor)</button>
                   <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'bars', -1))}>− 1 compás</button>
                   <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'bars', 1))}>+ 1 compás</button>
                   <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'beats', -2))}>− 2 pulsos</button>

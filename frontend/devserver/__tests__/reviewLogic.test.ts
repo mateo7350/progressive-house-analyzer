@@ -14,7 +14,7 @@ import {
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
-import { vocalChangeDiff } from '../../src/prepare/reviewLogic'
+import { startHereDraft, vocalChangeDiff } from '../../src/prepare/reviewLogic'
 
 let passed = 0
 function test(name: string, fn: () => void) {
@@ -774,6 +774,20 @@ test('vocalChangeDiff: what the vocal answers changed, cue by cue, in time order
   ])
   assert.deepEqual(vocalChangeDiff(before, before), [], 'nothing changed -> nothing listed')
   assert.deepEqual(vocalChangeDiff(before.slice(0, 2), []).map((x) => x.kind), ['disappeared', 'disappeared'], 'the answers can leave a track with no cue at all')
+})
+
+test('startHereDraft ("Empieza acá"): the same decision as pressing ±1 compás, nearest equivalent of the 8-bar grid', () => {
+  const grid: Array<[number, number]> = Array.from({ length: 400 }, (_, i) => [i * 500, (i % 4) + 1])
+  const cue = { ...vc(8000, '100', 'YELLOW'), absolutePulse: 17 } // pulse 17 = bar 5
+  const base = { status: 'approved', phase_offset_beats: 0, global_shift: { bars: 0, beats: 1 }, cue_overrides: {} } as unknown as Parameters<typeof startHereDraft>[0]
+  for (let k = -3; k <= 4; k++) {
+    const r = startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * k][0] + 120) // a bit off the pulse: still that bar
+    assert.equal(r?.deltaBars, k)
+    assert.deepEqual(r?.draft, shiftAll(base, 'bars', k))
+  }
+  assert.equal(startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * 8][0])?.deltaBars, 0, 'a whole phrase away = already aligned')
+  assert.equal(startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * 5][0])?.deltaBars, -3, 'the nearest equivalent (-3, not +5)')
+  assert.equal(startHereDraft(base, { after: [], grid }, 1000), null)
 })
 
 console.log(`\n${passed} tests passed`)
