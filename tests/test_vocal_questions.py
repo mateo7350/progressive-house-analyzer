@@ -166,6 +166,13 @@ class SaveLoadUndoTests(unittest.TestCase):
 class RhythmJumpRuleTests(unittest.TestCase):
     """R bit: per-track threshold (0.85 x p90, inside the range that keeps the 8 human labels right) + jump rule."""
 
+    def test_app_and_new_library_analyzer_share_one_implementation(self):
+        import rhythm_jump_rule
+        self.assertIs(vq.rhythm_bits, rhythm_jump_rule.rhythm_bits)
+        src = (ROOT / "scripts" / "product" / "analyze_new_library_track_v1.py").read_text(encoding="utf-8")
+        self.assertIn("from rhythm_jump_rule import", src)
+        self.assertIn("r = r_bits[q_index]", src)  # the stored R bit comes from the jump rule, not the fixed threshold
+
     def test_dense_track_keeps_the_frozen_threshold(self):
         self.assertEqual(vq.rhythm_threshold([4.0] * 20 + [2.0] * 5), 3.3125)
 

@@ -70,6 +70,7 @@ from run_bass_quality_diagnostic_v1 import (  # noqa: E402
 )
 from build_v1_integrated_vm_poc import GAP, MIN_DUR, THRESHOLD as VOCAL_THRESHOLD, post_vocal  # noqa: E402
 from post_vocal_v2 import MIN_REAL_COVERAGE, USE_VOCAL_RULE_V2, post_vocal_v2, vocal_rule_version  # noqa: E402  (versioned V rule + config switch)
+from rhythm_jump_rule import RHYTHM_RULE, rhythm_bits, rhythm_threshold  # noqa: E402  (same rule the app applies)
 from src.memory_cue_projection import project_state_runs  # noqa: E402
 from src.rekordbox_memorycue_colors import MEMORY_CUE_COLOR_BY_LABEL, PRODUCT_STATE_COLOR_BY_BITS  # noqa: E402
 
@@ -276,6 +277,10 @@ def stage_timeline(out_dir: Path, beat_clock: dict, quadratures: list[dict], har
     h_by_q = {q["quadrature"]: q for q in harmonic["quadratures"]}
     r_by_q = {q["quadrature"]: q for q in rhythm["quadratures"]}
     h_peak = max((float(q["E_q_db"]) for q in harmonic["quadratures"]), default=0.0)
+    # R bit: the "jump" rule (scripts/product/rhythm_jump_rule.py, 2026-09-29) instead of the fixed threshold - the
+    # same rule the app applies to every stored analysis. The fixed-threshold bit is still saved for reference.
+    activity = [float(r_by_q[q["quadrature"]]["rhythm_activity"]) for q in quadratures]
+    r_bits = rhythm_bits(activity)
 
     if USE_VOCAL_RULE_V2:  # real-coverage rule (post_vocal_v2): needs the native frame scores saved by stage_vocal
         native_payload = read_json(out_dir / "vocal_native.json") or {}
@@ -291,10 +296,10 @@ def stage_timeline(out_dir: Path, beat_clock: dict, quadratures: list[dict], har
         else:  # legacy frozen rule: any beat inside a fused region
             v, vocal_cov = int(any(begin <= beat < end for beat in beat_slice for begin, end in regions)), None
         h = int(float(h_by_q[qn]["E_q_db"]) - h_peak >= HARMONIC_RELATIVE_THRESHOLD_DB)
-        r = int(float(r_by_q[qn]["rhythm_activity"]) >= RHYTHM_ACTIVITY_THRESHOLD)
+        r = r_bits[q_index]
         state = f"{h}{v}{r}"
         color_value = PRODUCT_STATE_COLOR_BY_BITS[state]
-        rows.append({"quadrature": qn, "start_seconds": q["start_seconds"], "end_seconds": q["end_seconds"], "harmonic": h, "vocal": v, "vocal_real_coverage": vocal_cov, "rhythm_loaded": r, "state_bits": state, "color": COLOR_LABEL_BY_VALUE[color_value], "djmd_cue_color": color_value, "harmonic_E_q_db": h_by_q[qn]["E_q_db"], "harmonic_peak_db": h_peak, "rhythm_activity": r_by_q[qn]["rhythm_activity"]})
+        rows.append({"quadrature": qn, "start_seconds": q["start_seconds"], "end_seconds": q["end_seconds"], "harmonic": h, "vocal": v, "vocal_real_coverage": vocal_cov, "rhythm_loaded": r, "state_bits": state, "color": COLOR_LABEL_BY_VALUE[color_value], "djmd_cue_color": color_value, "harmonic_E_q_db": h_by_q[qn]["E_q_db"], "harmonic_peak_db": h_peak, "rhythm_activity": r_by_q[qn]["rhythm_activity"], "rhythm_loaded_fixed_threshold": int(activity[q_index] >= RHYTHM_ACTIVITY_THRESHOLD)})
 
     runs, i = [], 0
     while i < len(rows):
@@ -304,7 +309,7 @@ def stage_timeline(out_dir: Path, beat_clock: dict, quadratures: list[dict], har
         runs.append({"run": len(runs) + 1, "start_quadrature": rows[i]["quadrature"], "end_quadrature": rows[j - 1]["quadrature"], "start_seconds": rows[i]["start_seconds"], "end_seconds": rows[j - 1]["end_seconds"], "state_bits": rows[i]["state_bits"], "color": rows[i]["color"], "djmd_cue_color": rows[i]["djmd_cue_color"], "quadrature_count": j - i})
         i = j
 
-    result = {"frozen_rules": {"harmonic_relative_threshold_db": HARMONIC_RELATIVE_THRESHOLD_DB, "vocal_threshold": VOCAL_THRESHOLD, "vocal_rule": vocal_rule_version(), "vocal_min_real_coverage": MIN_REAL_COVERAGE if USE_VOCAL_RULE_V2 else None, "rhythm_loaded_threshold_events_per_beat": RHYTHM_ACTIVITY_THRESHOLD, "color_mapping_source": "src.rekordbox_memorycue_colors.PRODUCT_STATE_COLOR_BY_BITS"}, "quadratures": rows, "state_runs": runs}
+    result = {"frozen_rules": {"harmonic_relative_threshold_db": HARMONIC_RELATIVE_THRESHOLD_DB, "vocal_threshold": VOCAL_THRESHOLD, "vocal_rule": vocal_rule_version(), "vocal_min_real_coverage": MIN_REAL_COVERAGE if USE_VOCAL_RULE_V2 else None, "rhythm_rule": RHYTHM_RULE, "rhythm_track_threshold": rhythm_threshold(activity) if activity else None, "rhythm_loaded_threshold_events_per_beat": RHYTHM_ACTIVITY_THRESHOLD, "color_mapping_source": "src.rekordbox_memorycue_colors.PRODUCT_STATE_COLOR_BY_BITS"}, "quadratures": rows, "state_runs": runs}
     write_json(out_dir / "three_bit_timeline.json", result)
     return result
 
