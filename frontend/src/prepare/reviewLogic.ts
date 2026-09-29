@@ -476,6 +476,14 @@ export interface ChangeSummary {
   noChange: boolean
 }
 
+/** A track left with 0 proposed cues that still has PHA memory cues in Rekordbox from an earlier write: nothing
+ * will update or remove those (a plan with no cues is never written). Null when that is not the case. */
+export function oldCuesStayWarning(preview: Pick<ReviewPreview, 'after' | 'currentInRekordbox'> | null): string | null {
+  if (!preview || preview.after.length > 0 || preview.currentInRekordbox.length === 0) return null
+  const n = preview.currentInRekordbox.length
+  return `Este track quedó sin cues propuestos, pero Rekordbox todavía tiene ${n} ${n === 1 ? 'memory cue' : 'memory cues'} de PHA de una escritura anterior: esos cues viejos NO se van a actualizar ni borrar.`
+}
+
 export type VocalChangeKind = 'appeared' | 'disappeared' | 'recolored' | 'moved'
 export interface VocalChangeItem {
   kind: VocalChangeKind

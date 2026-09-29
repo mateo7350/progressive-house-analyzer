@@ -24,7 +24,7 @@ import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
-  setPhase, shiftAll, shiftText, startHereDraft, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
+  setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
 } from './reviewLogic'
 
@@ -253,6 +253,7 @@ export function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefin
         Escribir en Rekordbox
       </button>
       {ws.reason && <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 6, lineHeight: 1.5 }}>{ws.reason}</div>}
+      {oldCuesStayWarning(preview) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginTop: 6, lineHeight: 1.5 }}>{oldCuesStayWarning(preview)}</div>}
       {result && <WriteResult result={result} />}
     </div>
   )
@@ -1178,6 +1179,7 @@ export function TrackReviewActions({ entry, state }: { entry: ReviewEntry | unde
         Escribir en Rekordbox
       </button>
       {ws.reason && <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.5 }}>{ws.reason}</div>}
+      {oldCuesStayWarning(state.previews[entry.key] ?? null) && <div style={{ fontSize: 10.5, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>{oldCuesStayWarning(state.previews[entry.key] ?? null)}</div>}
     </>
   )
 }

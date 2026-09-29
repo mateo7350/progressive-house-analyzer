@@ -14,7 +14,7 @@ import {
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
-import { startHereDraft, vocalChangeDiff } from '../../src/prepare/reviewLogic'
+import { oldCuesStayWarning, startHereDraft, vocalChangeDiff } from '../../src/prepare/reviewLogic'
 
 let passed = 0
 function test(name: string, fn: () => void) {
@@ -83,6 +83,14 @@ test('filters: con dudas / sin dudas / by reason / viejas / aprobados / search',
   assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['a'])
   assert.deepEqual(filterEntries(all, 'SIN_DUDAS', 'clean').map((e) => e.key), ['c', 'a'])
   assert.deepEqual(filterEntries(all, 'SIN_DUDAS', 'one').map((e) => e.key), ['c'])
+})
+
+test('oldCuesStayWarning: only when 0 cues are proposed AND Rekordbox still has PHA cues from before', () => {
+  const cur = [{ ms: 1000, color: 1, comment: 'PHA 100' }, { ms: 9000, color: 2, comment: 'PHA 110' }]
+  assert.match(oldCuesStayWarning({ after: [], currentInRekordbox: cur as never }) ?? '', /todavía tiene 2 memory cues de PHA .* NO se van a actualizar ni borrar/)
+  assert.equal(oldCuesStayWarning({ after: [], currentInRekordbox: [] }), null, 'never written: nothing to warn about')
+  assert.equal(oldCuesStayWarning({ after: [{ ms: 0 }] as never, currentInRekordbox: cur as never }), null, 'it still has cues: they will be written')
+  assert.equal(oldCuesStayWarning(null), null)
 })
 
 test('"Pendientes de escribir" lists exactly what "Escribir los N pendientes" writes (approved AND eligible AND not yet in Rekordbox)', () => {
