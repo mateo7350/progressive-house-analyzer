@@ -1052,6 +1052,16 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
           </button>
         )}
       </div>
+      {(state.writing || state.rekordboxOpen || !writable.length) && (
+        // Why "Escribir los N pendientes" can't be used right now - always visible, not only on hover.
+        <div style={{ fontSize: 11.5, color: state.rekordboxOpen ? colors.warn : colors.textFaint, fontWeight: state.rekordboxOpen ? 600 : 400, marginBottom: 8 }}>
+          {state.writing
+            ? 'Escribiendo en Rekordbox…'
+            : state.rekordboxOpen
+              ? 'Para escribir, cerrá Rekordbox (y su Agent, el ícono junto al reloj).'
+              : `No hay tracks pendientes de escribir en ${scopeLabel}.`}
+        </div>
+      )}
       {!state.playlistsAvailable && <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>Cerrá Rekordbox para ver las playlists de Rekordbox (por ahora solo se agrupa por descargas sin importar).</div>}
       {groups.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
