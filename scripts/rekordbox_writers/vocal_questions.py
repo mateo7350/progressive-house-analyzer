@@ -69,6 +69,59 @@ def _load_native(path: Path, key: str | None = None) -> list[dict]:
     return native
 
 
+# ------------------------------------------------------------------------------------------ rhythm bit ("jump" rule)
+# User decision 2026-09-29, after a library-wide audit: the frozen fixed threshold (R = 1 if RHYTHM_ACTIVITY >= 3.3125
+# events/beat) left ~42% of the proposed cues hanging on values within 0.3 of it. The same continuous signal
+# (rhythm_activity, unchanged) now gives the bit through:
+#   - a per-track threshold T = 0.85 x the track's own 90th percentile of rhythm_activity, kept inside
+#     (2.65625, 3.3125] - the range where all 8 human calibration labels (rhythm_loaded_final_calibration.json)
+#     are still classified right - so dense tracks keep T = 3.3125 exactly as before;
+#   - a "jump" condition: R only changes when the step from the previous quadrature is >= 0.5 or the value is
+#     >= 0.35 away from T; otherwise it keeps the previous quadrature's R (a big jump flips right there, no delay).
+# The frozen bit stays available as ``rhythm_loaded_frozen``.
+RHYTHM_RULE = "jump_v1"
+RHYTHM_FIXED_THRESHOLD = 3.3125
+RHYTHM_MIN_THRESHOLD = 2.65625 + 0.01
+RHYTHM_TRACK_FACTOR, RHYTHM_TRACK_PERCENTILE = 0.85, 90
+RHYTHM_MIN_JUMP, RHYTHM_MIN_DISTANCE = 0.5, 0.35
+
+
+def rhythm_threshold(activity: list[float]) -> float:
+    import numpy as np
+    p = float(np.percentile(activity, RHYTHM_TRACK_PERCENTILE))
+    return min(RHYTHM_FIXED_THRESHOLD, max(RHYTHM_MIN_THRESHOLD, RHYTHM_TRACK_FACTOR * p))
+
+
+def rhythm_bits(activity: list[float]) -> list[int]:
+    if not activity:
+        return []
+    t = rhythm_threshold(activity)
+    out = [int(activity[0] >= t)]
+    for prev, x in zip(activity, activity[1:]):
+        out.append(int(x >= t) if abs(x - prev) >= RHYTHM_MIN_JUMP or abs(x - t) >= RHYTHM_MIN_DISTANCE else out[-1])
+    return out
+
+
+def with_rhythm_rule(quadratures: list[dict]) -> list[dict]:
+    """Quadratures with ``rhythm_loaded`` from the jump rule (the frozen bit kept as ``rhythm_loaded_frozen``).
+    Rows without ``rhythm_activity`` (synthetic contexts) are returned untouched."""
+    if not quadratures or any("rhythm_activity" not in q for q in quadratures):
+        return quadratures
+    bits = rhythm_bits([float(q["rhythm_activity"]) for q in quadratures])
+    return [{**q, "rhythm_loaded_frozen": q.get("rhythm_loaded_frozen", q["rhythm_loaded"]), "rhythm_loaded": b} for q, b in zip(quadratures, bits)]
+
+
+def rhythm_rule_changed(ctx: dict) -> bool:
+    return any(q.get("rhythm_loaded_frozen", q["rhythm_loaded"]) != q["rhythm_loaded"] for q in ctx["quadratures"])
+
+
+def base_cues(ctx: dict) -> list[dict]:
+    """The track's proposed cues BEFORE any vocal answer, with the current rhythm rule: the stored (frozen) vocal bits,
+    through the same projection the frozen library used. Same cue shape apply_to_plan() produces."""
+    return [{"start_seconds": c["start_seconds"], "state_bits": c["state_bits"], "color_label": dry.label(c["state_bits"]), "source_color_label": None}
+            for c in cues_from_bits(ctx, [int(q["vocal"]) for q in ctx["quadratures"]])]
+
+
 # old_contexts/new_contexts still bind their default paths at import time. Reviewed 2026-09-27 and accepted as low
 # risk: they only read. See docs/PATH_DEFAULTS_AUDIT_V1.md.
 def old_contexts(library: Path = LIBRARY) -> list[dict]:
@@ -78,7 +131,7 @@ def old_contexts(library: Path = LIBRARY) -> list[dict]:
         raw = library / "vocal" / f"{tr['audio_sha256']}.json"
         if raw.is_file():
             out.append({"content_id": str(tr["content_id"]), "track_id": None, "track": tr["track"], "path": tr["path"], "source": "old",
-                        "audio_sha256": tr["audio_sha256"], "quadratures": tr["quadratures"], "native_path": raw})
+                        "audio_sha256": tr["audio_sha256"], "quadratures": with_rhythm_rule(tr["quadratures"]), "native_path": raw})
     return out
 
 
@@ -92,7 +145,7 @@ def new_contexts(root: Path = NEW_LIBRARY) -> list[dict]:
             continue
         s = json.loads(summary.read_text(encoding="utf-8"))
         out.append({"content_id": None, "track_id": s.get("track_id") or folder.name, "track": Path(s["audio_path"]).stem, "path": s["audio_path"], "source": "new",
-                    "audio_sha256": None, "quadratures": json.loads(timeline.read_text(encoding="utf-8"))["quadratures"], "native_path": native})
+                    "audio_sha256": None, "quadratures": with_rhythm_rule(json.loads(timeline.read_text(encoding="utf-8"))["quadratures"]), "native_path": native})
     return out
 
 

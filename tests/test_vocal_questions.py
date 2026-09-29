@@ -163,6 +163,35 @@ class SaveLoadUndoTests(unittest.TestCase):
         self.assertEqual(len(rows), 3)  # header + 2 answers
 
 
+class RhythmJumpRuleTests(unittest.TestCase):
+    """R bit: per-track threshold (0.85 x p90, inside the range that keeps the 8 human labels right) + jump rule."""
+
+    def test_dense_track_keeps_the_frozen_threshold(self):
+        self.assertEqual(vq.rhythm_threshold([4.0] * 20 + [2.0] * 5), 3.3125)
+
+    def test_sparse_track_gets_its_own_lower_threshold_but_never_below_the_labels(self):
+        self.assertAlmostEqual(vq.rhythm_threshold([3.2] * 20), 0.85 * 3.2)
+        self.assertGreater(vq.rhythm_threshold([0.5] * 20), 2.65625)  # the highest human-labelled SIMPLE sample stays 0
+
+    def test_small_crossings_near_the_threshold_are_ignored(self):
+        self.assertEqual(vq.rhythm_bits([4.0, 4.0, 3.5, 3.2, 3.4, 3.1, 3.45, 4.0]), [1] * 8)
+
+    def test_big_jump_flips_on_that_quadrature(self):
+        self.assertEqual(vq.rhythm_bits([4.0, 4.0, 4.0, 2.6, 2.7, 3.53, 4.0, 4.0]), [1, 1, 1, 0, 0, 1, 1, 1])
+
+    def test_value_far_from_threshold_flips_even_after_a_slow_drift(self):
+        self.assertEqual(vq.rhythm_bits([4.0, 4.0, 4.0, 3.6, 3.2, 2.9, 2.6, 4.0]), [1, 1, 1, 1, 1, 0, 0, 1])
+
+    def test_contexts_keep_the_frozen_bit_and_synthetic_rows_are_untouched(self):
+        qs = [{"quadrature": i + 1, "rhythm_activity": a, "rhythm_loaded": int(a >= 3.3125), "vocal": 0, "harmonic": 1} for i, a in enumerate([4.0, 3.6, 3.2, 3.6])]
+        out = vq.with_rhythm_rule(qs)
+        self.assertEqual([q["rhythm_loaded_frozen"] for q in out], [1, 1, 0, 1])
+        self.assertEqual([q["rhythm_loaded"] for q in out], [1, 1, 1, 1])
+        self.assertTrue(vq.rhythm_rule_changed({"quadratures": out}))
+        synthetic = three_quadratures()
+        self.assertIs(vq.with_rhythm_rule(synthetic), synthetic)
+
+
 class IncrementalLabelsExportTests(unittest.TestCase):
     """export_labels_for(ctx) must leave labels_export.csv byte-identical to a full export_labels() regeneration."""
 

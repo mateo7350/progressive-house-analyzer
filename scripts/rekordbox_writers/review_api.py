@@ -99,7 +99,22 @@ def _dedupe_by_path(plans: list[dict]) -> list[dict]:
 def _base_plans() -> list[dict]:
     plans = sync.plans_from_old_library_all() + sync.plans_from_dev_projection()
     plans += sync.plans_from_new_library() if sync.NEW_LIBRARY.is_dir() else []
-    return _dedupe_by_path(plans)
+    return _with_rhythm_rule(_dedupe_by_path(plans))
+
+
+def _with_rhythm_rule(plans: list[dict]) -> list[dict]:
+    """The stored plans carry cues projected with the frozen fixed rhythm threshold; a track whose rhythm bits differ
+    under the current rule (vq.with_rhythm_rule) gets its base cues rebuilt from them. Tracks whose bits don't change
+    keep their plan object untouched (same cues, same decision fingerprints). Vocal answers are applied later, on
+    top of these base cues, exactly as before."""
+    old, new = _vocal_contexts()
+    out = []
+    for p in plans:
+        ctx = _vocal_ctx_for_plan(p, old, new)
+        if ctx is not None and p.get("cues") and vq.rhythm_rule_changed(ctx):
+            p = {**p, "cues": vq.base_cues(ctx), "rhythm_rule": vq.RHYTHM_RULE}
+        out.append(p)
+    return out
 
 
 def _vocal_contexts() -> tuple[dict, dict]:
