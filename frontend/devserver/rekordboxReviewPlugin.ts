@@ -132,26 +132,12 @@ function decodePcm(ffmpeg: string, path: string): Promise<Buffer> {
   })
 }
 
-/** Pipes an ffmpeg cut of ``path`` (already server-resolved by the caller, never a client-given string) to the
- * response as mp3. Shared by /vocal-audio and /cue-audio so the two routes stay byte-for-byte consistent. */
+/** An ffmpeg cut of ``path`` (already server-resolved by the caller, never a client-given string) as mp3. Shared by
+ * /vocal-audio and /cue-audio so the two routes stay byte-for-byte consistent. Built whole in memory and served with
+ * real Range support (bufferAndServeWithRange): a piped clip had no length and ignored Range, so jumping to a part
+ * the browser had not downloaded yet restarted the clip from 0 instead of going there. */
 function streamClip(req: IncomingMessage, res: ServerResponse, send: (status: number, body: unknown) => void, ffmpeg: string, path: string, startSeconds: number, durationSeconds: number) {
-  const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, '-t', String(durationSeconds), '-vn', '-f', 'mp3', '-q:a', '4', '-']
-  const child = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
-  let stderr = ''
-  child.stderr.on('data', (d) => (stderr += String(d)))
-  child.on('error', () => {
-    if (!res.headersSent) send(500, { ok: false, error: 'FFMPEG_FAILED', message: 'No pude recortar el audio.' })
-  })
-  child.stdout.once('data', () => {
-    res.statusCode = 200
-    res.setHeader('Content-Type', 'audio/mpeg')
-    res.setHeader('Cache-Control', 'no-store')
-  })
-  child.stdout.pipe(res)
-  child.on('close', (code) => {
-    if (code !== 0 && !res.headersSent) send(500, { ok: false, error: 'FFMPEG_FAILED', message: `No pude recortar el audio: ${stderr.slice(0, 200)}` })
-  })
-  req.on('close', () => child.kill())
+  bufferAndServeWithRange(req, res, send, ffmpeg, path, startSeconds, durationSeconds)
 }
 
 /** In-memory cache for bufferAndServeWithRange's transcoded output, keyed by ``${path}::${startSeconds}`` - both
@@ -198,16 +184,15 @@ function respondWithBufferRange(req: IncomingMessage, res: ServerResponse, buf: 
  * follow-up Range request while resolving metadata for a larger stream, and gives up entirely - "stuck at
  * 0:00/0:00" - when the server can't honor it; adding real Range support was the only thing that fixed it in
  * testing, regardless of preload value, VBR vs CBR, or streaming-vs-single-write timing (all independently ruled
- * out). Used only for full-track mode ("Escuchar completo") - the short pad-bounded clip stays on streamClip's
- * cheaper direct pipe, which has always worked fine at that size. */
-function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send: (status: number, body: unknown) => void, ffmpeg: string, path: string, startSeconds: number) {
-  const cacheKey = `${path}::${startSeconds}`
+ * out). Used for full-track mode ("Escuchar completo") and, through streamClip, for the short clips too. */
+function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send: (status: number, body: unknown) => void, ffmpeg: string, path: string, startSeconds: number, durationSeconds?: number) {
+  const cacheKey = `${path}::${startSeconds}::${durationSeconds ?? 'end'}` // durationSeconds: a clip (streamClip); none = to the end
   const cached = fullTrackCache.get(cacheKey)
   if (cached) {
     respondWithBufferRange(req, res, cached)
     return
   }
-  const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, '-vn', '-f', 'mp3', '-q:a', '4', '-']
+  const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, ...(durationSeconds === undefined ? [] : ['-t', String(durationSeconds)]), '-vn', '-f', 'mp3', '-q:a', '4', '-']
   const child = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
   const chunks: Buffer[] = []
   let stderr = ''
