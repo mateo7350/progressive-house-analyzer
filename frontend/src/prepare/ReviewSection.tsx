@@ -218,6 +218,26 @@ function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview |
   return { noChange: !!s?.noChange, noChangeConfirmed: !!preview && state.noChangeOk[key] === preview.stateHash }
 }
 
+// ------------------------------------------------------------------ "Escribir todos": confirm with the names
+/** Lists, by name, every track "Escribir todos" is about to write - nothing is written until "Escribir" here. */
+function WriteConfirmDialog({ tracks, onCancel, onConfirm }: { tracks: ReviewEntry[]; onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+      <div style={{ background: colors.card, border: `1px solid ${colors.inputBorder}`, borderRadius: 10, padding: 18, width: 'min(560px, 92vw)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>Se van a escribir {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'} en Rekordbox</div>
+        <div style={{ fontSize: 12, color: colors.textDim }}>Es todo o nada y antes se hace una copia de seguridad de la base de Rekordbox. Revisá la lista:</div>
+        <ol style={{ margin: 0, paddingLeft: 22, overflowY: 'auto', fontSize: 12, lineHeight: 1.6, border: `1px solid ${colors.rowDivider}`, borderRadius: 6, padding: '6px 6px 6px 28px' }}>
+          {tracks.map((e) => <li key={e.key}>{e.name || e.key}</li>)}
+        </ol>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <button style={smallBtn} onClick={onCancel}>Cancelar</button>
+          <button style={{ ...buttonPrimary, background: colors.dangerSolid }} onClick={onConfirm}>Escribir estos {tracks.length} en Rekordbox</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ------------------------------------------------------------------ write box (shared by Review detail and Prepare)
 export function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefined; state: ReviewState; dirty: boolean }) {
   const preview = entry ? state.previews[entry.key] ?? null : null
@@ -945,6 +965,8 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
   const [selectMode, setSelectMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
   const [batchDialogOpen, setBatchDialogOpen] = useState(false)
+  // "Escribir todos": the exact tracks about to be written, shown by name before anything is written (null = closed).
+  const [writeConfirm, setWriteConfirm] = useState<ReviewEntry[] | null>(null)
   const toggleSelectMode = () => {
     setSelectMode((v) => !v)
     setSelectedKeys(new Set())
@@ -1003,7 +1025,7 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
           style={writable.length && !state.rekordboxOpen ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
           disabled={!writable.length || state.rekordboxOpen || state.writing}
           title={state.rekordboxOpen ? 'Cerrá Rekordbox para escribir.' : undefined}
-          onClick={() => window.confirm(`Escribir ${writable.length} tracks aprobados en Rekordbox? Es todo o nada y se hace una copia de seguridad antes.`) && void state.writeKeys(writable.map((e) => e.key))}
+          onClick={() => setWriteConfirm(writable)}
         >
           Escribir todos los aprobados ({writable.length})
         </button>
@@ -1106,6 +1128,13 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
               return next
             })
           }}
+        />
+      )}
+      {writeConfirm && (
+        <WriteConfirmDialog
+          tracks={writeConfirm}
+          onCancel={() => setWriteConfirm(null)}
+          onConfirm={() => { const keys = writeConfirm.map((e) => e.key); setWriteConfirm(null); void state.writeKeys(keys) }}
         />
       )}
     </div>
