@@ -600,7 +600,6 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
     setDraft(draftFromEntry(entry))
     setAdjusting(false)
     setCueTableOpen(false)
-    setThreeBand(null)
     setPlayheadSeconds(0)
     setCuePlaying(false)
     setAudioMode('clip')
@@ -618,7 +617,10 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.key, vocal.loading])
 
+  // Cleared only when the TRACK changes (same deps as this fetch): clearing it in the reset effect above, which also
+  // runs when the decision changes, emptied the waveform on every approval with nothing to fetch it again.
   useEffect(() => {
+    setThreeBand(null)
     if (!entry.inRekordbox) return
     let cancelled = false
     void reviewApi.waveform3Band(entry.key).then((res) => {
