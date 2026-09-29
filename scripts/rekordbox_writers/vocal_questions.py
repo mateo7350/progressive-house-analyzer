@@ -150,6 +150,25 @@ def quadrature_facts(ctx: dict) -> list[dict]:
     return facts
 
 
+_FACTS_CACHE: dict[tuple, tuple[list[dict], str]] = {}
+
+
+def cached_facts_and_fingerprint(ctx: dict) -> tuple[list[dict], str]:
+    """quadrature_facts(ctx) + fingerprint(ctx), memoized on exactly what they are computed from: the native vocal
+    file (path + mtime), the quadrature grid (number, start, end, v1 bit) and audio_sha256. A long-lived worker thus
+    stops re-scoring every track on every review-list; any change of those inputs recomputes. READ-ONLY result
+    (shared between calls): callers must not mutate it. Contexts carrying their native scores inline are not cached."""
+    if "native" in ctx:
+        return quadrature_facts(ctx), fingerprint(ctx)
+    path = Path(ctx["native_path"])
+    key = (str(path), path.stat().st_mtime_ns, str(ctx.get("audio_sha256")),
+           tuple((q["quadrature"], q["start_seconds"], q["end_seconds"], q["vocal"]) for q in ctx["quadratures"]))
+    hit = _FACTS_CACHE.get(key)
+    if hit is None:
+        hit = _FACTS_CACHE[key] = (quadrature_facts(ctx), fingerprint(ctx))
+    return hit
+
+
 def auto_bits(ctx: dict, facts: list[dict], policy: dict | None = None) -> list[int]:
     """The automatic result: new tracks -> v2; old library -> v1 until the user accepts v2."""
     use_v2 = ctx["source"] == "new" or (policy or DEFAULT_POLICY).get("old_library_auto_rule") == "v2"

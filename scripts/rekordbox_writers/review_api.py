@@ -112,10 +112,14 @@ def _has_pending_vocal_questions(ctx: dict, policy: dict | None) -> bool:
 
     Expensive (quadrature_facts() decodes/scores every quadrature of the track, ~30-50ms each) - see
     with_vocal_pending()/plan_vocal_pending() below for why this is never called for every plan up front any more."""
-    st = vq.effective_state(ctx, policy=policy)
-    answered_qs = {int(a["quadrature"]) for a in st["doc"]["answers"]}
-    stale = set(st["stale"])
-    return any(f["doubtful"] and (f["quadrature"] not in answered_qs or f["quadrature"] in stale) for f in st["facts"])
+    # Same inputs as effective_state() uses for this answer (facts, fingerprint, answers doc), but the heavy facts +
+    # fingerprint come from vq.cached_facts_and_fingerprint(); the answers are re-read every time, so a new answer
+    # counts immediately. ``policy`` only changes the automatic bits, never "pending".
+    facts, fp = vq.cached_facts_and_fingerprint(ctx)
+    doc = vq.load_answers(vq.context_key(ctx))
+    answered_qs = {int(a["quadrature"]) for a in doc["answers"]}
+    stale = set(vq.valid_answers(doc, fp)[1])
+    return any(f["doubtful"] and (f["quadrature"] not in answered_qs or f["quadrature"] in stale) for f in facts)
 
 
 def _vocal_ctx_for_plan(plan: dict, old: dict, new: dict) -> dict | None:

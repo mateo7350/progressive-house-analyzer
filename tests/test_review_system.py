@@ -699,6 +699,63 @@ class FakeDb:
         self.closed = True
 
 
+class CachedVocalPendingTests(unittest.TestCase):
+    """_has_pending_vocal_questions() now reuses cached facts/fingerprint: it must answer exactly like the original
+    effective_state()-based logic, including right after an answer, a stale answer and a changed native file."""
+
+    @staticmethod
+    def original(ctx, policy):  # the implementation before the cache, verbatim
+        st = api.vq.effective_state(ctx, policy=policy)
+        answered_qs = {int(a["quadrature"]) for a in st["doc"]["answers"]}
+        stale = set(st["stale"])
+        return any(f["doubtful"] and (f["quadrature"] not in answered_qs or f["quadrature"] in stale) for f in st["facts"])
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        p = patch.object(api.vq, "ANSWERS_DIR", self.dir)
+        p.start()
+        self.addCleanup(p.stop)
+        self.native = self.dir / "native.json"
+        # quadrature 1 ~20% coverage (doubtful), 2 silent, 3 full voice with v1=0 (rules disagree -> doubtful)
+        frames = [{"time_start": round(i * 0.05, 3), "time_end": round(i * 0.05 + 0.05, 3), "vocal_score": 1.0 if (i < 63 or i >= 628) else 0.0}
+                  for i in range(942)]
+        self.native.write_text(json.dumps({"native": frames}), encoding="utf-8")
+        self.ctx = {"content_id": "42", "track_id": None, "track": "T", "path": "x.wav", "source": "old", "audio_sha256": "sha",
+                    "quadratures": [{"quadrature": i + 1, "start_seconds": i * 15.7, "end_seconds": (i + 1) * 15.7, "vocal": 0,
+                                     "harmonic": 1, "rhythm_loaded": 1} for i in range(3)],
+                    "native_path": self.native}
+
+    def same(self):
+        for policy in ({"old_library_auto_rule": "v1"}, {"old_library_auto_rule": "v2"}):
+            self.assertEqual(api._has_pending_vocal_questions(self.ctx, policy), self.original(self.ctx, policy))
+        return api._has_pending_vocal_questions(self.ctx, None)
+
+    def test_matches_the_original_logic_through_answers_staleness_and_file_changes(self):
+        facts = api.vq.quadrature_facts(self.ctx)
+        doubtful = [f["quadrature"] for f in facts if f["doubtful"]]
+        self.assertGreaterEqual(len(doubtful), 2)
+        self.assertTrue(self.same())  # nothing answered
+        api.vq.save_answer(self.ctx, doubtful[0], "si")
+        self.assertTrue(self.same())  # one left - a fresh answer counts at once (cache hit)
+        for q in doubtful[1:]:
+            api.vq.save_answer(self.ctx, q, "no_se")
+        self.assertFalse(self.same())  # all answered
+        doc_path = self.dir / "42.json"
+        doc = json.loads(doc_path.read_text(encoding="utf-8"))
+        doc["answers"][0]["fingerprint"] = "old"
+        doc_path.write_text(json.dumps(doc), encoding="utf-8")
+        self.assertTrue(self.same())  # a stale answer is pending again
+        frames = json.loads(self.native.read_text(encoding="utf-8"))["native"]
+        for f in frames:
+            f["vocal_score"] = 0.0
+        self.native.write_text(json.dumps({"native": frames}), encoding="utf-8")
+        import os
+        os.utime(self.native, ns=(1, 1))  # a different mtime: the cache must recompute
+        self.same()
+
+
 class BatchAllOrNothingTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
