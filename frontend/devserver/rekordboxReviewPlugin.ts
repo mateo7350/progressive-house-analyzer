@@ -192,7 +192,11 @@ function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send
     respondWithBufferRange(req, res, cached)
     return
   }
-  const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, ...(durationSeconds === undefined ? [] : ['-t', String(durationSeconds)]), '-vn', '-f', 'mp3', '-q:a', '4', '-']
+  // Constant bitrate on purpose: written to a pipe, the MP3 gets no Xing/LAME header, and a VBR stream without it
+  // cannot be seeked or timed by the browser (Edge guessed durations up to 26 s off and, after a jump, played audio
+  // 1-3 s away from the reported position, so the waveform playhead did not match what was heard). With CBR the
+  // byte->time mapping is exact.
+  const args = ['-v', 'error', '-ss', String(startSeconds), '-i', path, ...(durationSeconds === undefined ? [] : ['-t', String(durationSeconds)]), '-vn', '-f', 'mp3', '-b:a', '192k', '-']
   const child = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
   const chunks: Buffer[] = []
   let stderr = ''
