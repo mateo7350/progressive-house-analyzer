@@ -272,8 +272,26 @@ export function findEntryByContentId(entries: ReviewEntry[], contentId: string |
 /** DOM id of ReviewSection's root - "Vocales" scrolls to it after selecting a track, since both sections share the same Prepare page. */
 export const REVIEW_SECTION_ANCHOR_ID = 'prepare-review-section'
 
-export function needsReview(e: ReviewEntry): boolean {
+/** The analysis has doubts about this track (any flag) or its decision went stale - whether or not it was approved. */
+export function hasDoubts(e: ReviewEntry): boolean {
   return e.flags.length > 0 || e.stale
+}
+
+/** «Con dudas» / «Para revisar»: still waiting for YOUR review - doubts and no current approval. An approved (or
+ * corrected) track leaves this list even if its flags remain; a stale decision brings it back. */
+export function needsReview(e: ReviewEntry): boolean {
+  return e.stale || (e.flags.length > 0 && e.decision.status === 'pending')
+}
+
+/** The list as it will be once the approvals being saved land: shown right away (the list does not wait for the
+ * server). A failed save is NOT applied, so its track goes back into «Con dudas». Never used for what gets written
+ * (that follows the server's own eligibility). */
+export function withPendingApprovals(entries: ReviewEntry[], saves: Record<string, PendingSave>): ReviewEntry[] {
+  if (!Object.values(saves).some((s) => s.status === 'saving')) return entries
+  return entries.map((e) => {
+    const s = saves[e.key]
+    return s?.status === 'saving' ? { ...e, stale: false, decision: { ...e.decision, status: s.optimisticStatus } } : e
+  })
 }
 
 /** Flag codes that are purely about "Vocales" doubts, not about the cues themselves - VOCAL_ANSWER_CHANGED means
@@ -295,7 +313,7 @@ export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, quer
   return entries.filter((e) => {
     if (q && !e.name.toLowerCase().includes(q)) return false
     if (filter === 'TODOS') return needsReview(e)
-    if (filter === 'SIN_DUDAS') return !needsReview(e)
+    if (filter === 'SIN_DUDAS') return !hasDoubts(e)
     if (filter === 'VIEJAS') return e.stale
     if (filter === 'APROBADOS') return e.decision.status !== 'pending' && !e.stale
     if (filter === 'PENDIENTES_ESCRIBIR') return e.eligible && e.dbMatchesDecision !== true // exactly batchWritable()

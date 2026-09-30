@@ -24,7 +24,7 @@ import { runPhaAnalysis } from './phaAnalysis'
 import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
-  draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
+  draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, hasDoubts, needsReview, overviewMsAtFrac, withPendingApprovals, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
   setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
 } from './reviewLogic'
@@ -1085,11 +1085,17 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
     savePersistedPlaylistFilter(id === ALL_GROUP ? null : id)
   }
   const byPlaylist = useMemo(() => filterByGroup(entries, playlist), [entries, playlist])
-  const reviewCount = byPlaylist.filter(needsReview).length
-  const visible = useMemo(() => filterEntries(byPlaylist, filter, query), [byPlaylist, filter, query])
+  // What the list SHOWS: approvals still being saved already count as approved (they leave «Con dudas» at once);
+  // what gets WRITTEN (writable, below) keeps following the server's own eligibility only.
+  const listed = useMemo(() => withPendingApprovals(byPlaylist, state.saves), [byPlaylist, state.saves])
+  const reviewCount = listed.filter(needsReview).length
+  const visible = useMemo(() => filterEntries(listed, filter, query), [listed, filter, query])
   const selected = entries.find((e) => e.key === state.selectedKey) ?? null
   const selectedIndex = selected ? visible.findIndex((e) => e.key === selected.key) : -1
-  const nextKey = (selectedIndex >= 0 ? visible[selectedIndex + 1] : visible.find((e) => e.key !== state.selectedKey))?.key ?? null
+  // An approved track can leave the current filter: "next" is then whichever track slid into its place.
+  const lastIndexRef = useRef(0)
+  if (selectedIndex >= 0) lastIndexRef.current = selectedIndex
+  const nextKey = (selectedIndex >= 0 ? visible[selectedIndex + 1] : visible[Math.min(lastIndexRef.current, visible.length - 1)])?.key ?? null
   const saveBlock = saveBlockReason(state.saves)
   const failedSaves = Object.entries(state.saves).filter(([, sv]) => sv.status === 'failed')
   const reasons = countByReason(byPlaylist)
@@ -1191,9 +1197,9 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
         {filterBtn('TODOS', 'Con dudas', reviewCount)}
         {reasons.map((r) => filterBtn(r.code, reasonLabel(r.code), r.count))}
         {filterBtn('VIEJAS', 'Decisión vieja', entries.filter((e) => e.stale).length)}
-        {filterBtn('APROBADOS', 'Aprobados (escritos o no)', byPlaylist.filter((e) => e.decision.status !== 'pending' && !e.stale).length)}
+        {filterBtn('APROBADOS', 'Aprobados (escritos o no)', listed.filter((e) => e.decision.status !== 'pending' && !e.stale).length)}
         {filterBtn('PENDIENTES_ESCRIBIR', 'Pendientes de escribir', writable.length)}
-        {filterBtn('SIN_DUDAS', 'Sin dudas', entries.filter((e) => !needsReview(e)).length)}
+        {filterBtn('SIN_DUDAS', 'Sin dudas', entries.filter((e) => !hasDoubts(e)).length)}
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar…" style={{ marginLeft: 'auto', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '3px 8px', fontSize: 11 }} />
       </div>
 

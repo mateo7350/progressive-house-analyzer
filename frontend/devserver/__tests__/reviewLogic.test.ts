@@ -14,7 +14,7 @@ import {
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
-import { oldCuesStayWarning, saveBlockReason, startHereDraft, vocalChangeDiff, writeMark, writeState as writeStateFn } from '../../src/prepare/reviewLogic'
+import { oldCuesStayWarning, saveBlockReason, withPendingApprovals, startHereDraft, vocalChangeDiff, writeMark, writeState as writeStateFn } from '../../src/prepare/reviewLogic'
 
 let passed = 0
 function test(name: string, fn: () => void) {
@@ -83,6 +83,23 @@ test('filters: con dudas / sin dudas / by reason / viejas / aprobados / search',
   assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['a'])
   assert.deepEqual(filterEntries(all, 'SIN_DUDAS', 'clean').map((e) => e.key), ['c', 'a'])
   assert.deepEqual(filterEntries(all, 'SIN_DUDAS', 'one').map((e) => e.key), ['c'])
+})
+
+test('«Con dudas» drops a track as soon as it is approved (even while the save is running), and a failed save brings it back', () => {
+  const doubt = entry({ key: 'd', flags: [flag('SHIFT_AMBIGUOUS')] })
+  const approvedDoubt = entry({ key: 'ad', flags: [flag('SHIFT_AMBIGUOUS')], decision: { ...approved } })
+  const staleDoubt = entry({ key: 'sd', flags: [flag('SHIFT_AMBIGUOUS')], decision: { ...approved }, stale: true })
+  const all = [doubt, approvedDoubt, staleDoubt]
+  assert.deepEqual(filterEntries(all, 'TODOS').map((e) => e.key), ['d', 'sd'], 'approved (not stale) left the list; stale is back in it')
+  assert.deepEqual(filterEntries(all, 'SIN_DUDAS').map((e) => e.key), [], '«Sin dudas» is still about the analysis flags, not about approval')
+  assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['ad'])
+  const pendingSave = (status: 'saving' | 'failed') => ({ d: { name: 'D', status, optimisticStatus: 'approved' as const, draft: { ...approved } } })
+  const saving = withPendingApprovals(all, pendingSave('saving'))
+  assert.deepEqual(filterEntries(saving, 'TODOS').map((e) => e.key), ['sd'], 'gone from «Con dudas» the moment "Sí, está bien" is pressed')
+  assert.deepEqual(filterEntries(saving, 'APROBADOS').map((e) => e.key), ['d', 'ad'])
+  assert.equal(saving.find((e) => e.key === 'd')?.eligible, doubt.eligible, 'never made writable by the optimistic view')
+  assert.deepEqual(filterEntries(withPendingApprovals(all, pendingSave('failed')), 'TODOS').map((e) => e.key), ['d', 'sd'], 'a failed save puts it back')
+  assert.equal(withPendingApprovals(all, {}), all)
 })
 
 test('oldCuesStayWarning: only when 0 cues are proposed AND Rekordbox still has PHA cues from before', () => {
