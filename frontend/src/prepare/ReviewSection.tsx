@@ -26,7 +26,7 @@ import {
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
   setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, replacedCuesWarning,suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
-  type DecisionData, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
+  type DecisionData, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
 } from './reviewLogic'
 
 // ------------------------------------------------------------------ shared state
@@ -44,6 +44,12 @@ export interface ReviewState {
   previews: Record<string, ReviewPreview>
   loadPreview: (key: string, draft?: DecisionData) => Promise<ReviewPreview | null>
   save: (key: string, draft: DecisionData, note?: string) => Promise<boolean>
+  /** "Sí, está bien" / "Guardar corrección y aprobar": saves in the background (the screen is never blocked);
+   * progress and failures live in ``saves``, a success briefly in ``justSaved``. */
+  approve: (key: string, name: string, draft: DecisionData, note?: string) => Promise<boolean>
+  saves: Record<string, PendingSave>
+  /** key -> name of approvals confirmed by the server in the last few seconds (brief "✓ Guardado"). */
+  justSaved: Record<string, string>
   restore: (key: string) => Promise<boolean>
   approveClean: () => Promise<void>
   writeKeys: (keys: string[]) => Promise<void>
@@ -118,6 +124,26 @@ export function useReviewState(): ReviewState {
     return res.ok
   }, [refresh, loadPreview])
 
+  const [saves, setSaves] = useState<Record<string, PendingSave>>({})
+  const [justSaved, setJustSaved] = useState<Record<string, string>>({})
+  const approve = useCallback(async (key: string, name: string, draft: DecisionData, note?: string) => {
+    const optimisticStatus = hasCorrections(draft) ? 'corrected' as const : 'approved' as const
+    setSaves((s) => ({ ...s, [key]: { name, status: 'saving', optimisticStatus, draft } }))
+    setJustSaved((j) => { const n = { ...j }; delete n[key]; return n })
+    const res = await reviewApi.saveDecision(key, draftToPayload(draft))
+    if (!res.ok) {
+      setSaves((s) => ({ ...s, [key]: { name, status: 'failed', optimisticStatus, message: res.message, draft } }))
+      return false
+    }
+    setSaves((s) => { const n = { ...s }; delete n[key]; return n })
+    setJustSaved((j) => ({ ...j, [key]: name }))
+    setTimeout(() => setJustSaved((j) => { const n = { ...j }; delete n[key]; return n }), 4000)
+    setNotice(note ? `Decisión guardada (${name}): ${note}.` : `Decisión guardada (${name}).`)
+    await refresh()
+    await loadPreview(key, draft)
+    return true
+  }, [refresh, loadPreview])
+
   const restore = useCallback(async (key: string) => {
     const res = await reviewApi.restore(key)
     setNotice(res.ok ? 'Volviste a la propuesta original.' : res.message)
@@ -173,7 +199,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, save, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, save, approve, saves, justSaved, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -217,6 +243,38 @@ function tabBtnStyle(active: boolean, hasContent: boolean) {
 function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview | null) {
   const s = changeSummary(preview)
   return { noChange: !!s?.noChange, noChangeConfirmed: !!preview && state.noChangeOk[key] === preview.stateHash }
+}
+
+// ------------------------------------------------------------------ approve button + its save status
+/** "Sí, está bien" / "Guardar corrección y aprobar": disabled with a spinner the moment it is pressed, until the server answers. */
+function ApproveButton({ label, canApprove, blockedByNoChange, saving, onApprove }: { label: string; canApprove: boolean; blockedByNoChange: boolean; saving: boolean; onApprove: () => void }) {
+  if (saving) {
+    return (
+      <button disabled style={buttonDisabled} data-approve-state="saving">
+        <LoaderCircle size={12} className="pha-spin" style={{ marginRight: 4, verticalAlign: -1 }} />Guardando…
+      </button>
+    )
+  }
+  return (
+    <button disabled={!canApprove} title={blockedByNoChange ? NO_CHANGE_MESSAGE : undefined} style={canApprove ? buttonPrimary : buttonDisabled} onClick={onApprove}>
+      <Check size={12} style={{ marginRight: 4, verticalAlign: -1 }} />{label}
+    </button>
+  )
+}
+
+/** Under the approve button: a brief green confirmation, or a failure that stays until it is retried (or closed in
+ * the notice at the top of «Para revisar»). */
+function ApproveStatus({ pending, saved, onRetry }: { pending: PendingSave | undefined; saved: boolean; onRetry: () => void }) {
+  if (pending?.status === 'failed') {
+    return (
+      <div role="alert" data-approve-state="failed" style={{ fontSize: 12, color: colors.danger, background: colors.dangerWash, borderRadius: 8, padding: '8px 10px', marginBottom: 8, lineHeight: 1.5 }}>
+        <b>No se guardó la aprobación.</b> {pending.message} Nada se escribió en Rekordbox.{' '}
+        <button style={smallBtn} onClick={onRetry}>Reintentar</button>
+      </div>
+    )
+  }
+  if (saved) return <div data-approve-state="saved" style={{ fontSize: 12, color: colors.good, fontWeight: 600, marginBottom: 8 }}><Check size={12} style={{ verticalAlign: -1 }} /> Guardado (todavía no escrito en Rekordbox).</div>
+  return null
 }
 
 // ------------------------------------------------------------------ "Escribir todos": confirm with the names
@@ -667,19 +725,23 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
   const summary = changeSummary(preview)
   const noChangeConfirmed = !!preview && state.noChangeOk[entry.key] === preview.stateHash
   const blockedByNoChange = !!summary?.noChange && !noChangeConfirmed
-  const [savedNote, setSavedNote] = useState<string | null>(null)
-  const correctionsKey = JSON.stringify([draft.phase_offset_beats, draft.global_shift, draft.cue_overrides])
-  useEffect(() => setSavedNote(null), [correctionsKey])
+  const pendingSave = state.saves[entry.key]
   const canApprove = canApproveEntry({ entry, writing: state.writing, blockedByNoChange })
   const confirmNoChange = (checked: boolean) => state.confirmNoChange(entry.key, checked && preview ? preview.stateHash : null)
   const th = { textAlign: 'left', fontWeight: 600, padding: '2px 6px', color: colors.textFaint } as const
   const td = { padding: '4px 6px', verticalAlign: 'top' } as const
 
-  const handleApprove = async () => {
+  // Saved in the background: the button shows it at once, and nothing else on screen waits for the server.
+  const handleApprove = () => {
     const note = summary ? changeText(summary) : ''
-    const ok = await state.save(entry.key, draft, note)
-    if (ok) setSavedNote(note ? `Decisión guardada: ${note}.` : 'Decisión guardada.')
+    void state.approve(entry.key, entry.name, draft, note)
   }
+  const approveButton = (label: string) => (
+    <ApproveButton label={label} canApprove={canApprove} blockedByNoChange={blockedByNoChange} saving={pendingSave?.status === 'saving'} onApprove={handleApprove} />
+  )
+  const approveStatus = (
+    <ApproveStatus pending={pendingSave} saved={!!state.justSaved[entry.key]} onRetry={() => pendingSave && void state.approve(entry.key, entry.name, pendingSave.draft)} />
+  )
 
   return (
     <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 16, background: colors.card }}>
@@ -857,12 +919,10 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
               {summary && !summary.noChange && <div style={{ ...grey, marginBottom: 8 }}>Con esta opción: {changeText(summary)}.</div>}
               <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>¿Está bien así?</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-                <button disabled={!canApprove} title={blockedByNoChange ? NO_CHANGE_MESSAGE : undefined} style={canApprove ? buttonPrimary : buttonDisabled} onClick={() => void handleApprove()}>
-                  <Check size={12} style={{ marginRight: 4, verticalAlign: -1 }} />Sí, está bien
-                </button>
+                {approveButton('Sí, está bien')}
                 <button style={smallBtn} onClick={() => setAdjusting(true)}>No, ajustar</button>
               </div>
-              {savedNote && <div style={{ fontSize: 12, color: colors.good, marginBottom: 8 }}>{savedNote}</div>}
+              {approveStatus}
             </div>
           )}
 
@@ -946,14 +1006,12 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
               {summary && summary.noChange && <NoChangeGuard entry={entry} noChangeConfirmed={noChangeConfirmed} onConfirm={confirmNoChange} />}
               {summary && !summary.noChange && <div style={{ ...grey, marginBottom: 8 }}>Con esta opción: {changeText(summary)}.</div>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-                <button disabled={!canApprove} title={blockedByNoChange ? NO_CHANGE_MESSAGE : undefined} style={canApprove ? buttonPrimary : buttonDisabled} onClick={() => void handleApprove()}>
-                  <Check size={12} style={{ marginRight: 4, verticalAlign: -1 }} />{approveLabel}
-                </button>
+                {approveButton(approveLabel)}
                 <button disabled={!entry.inRekordbox} style={entry.inRekordbox ? smallBtn : buttonDisabled} onClick={() => { setDraft(defaultDraft()); void state.restore(entry.key) }}>
                   Restaurar propuesta
                 </button>
               </div>
-              {savedNote && <div style={{ fontSize: 12, color: colors.good, marginBottom: 8 }}>{savedNote}</div>}
+              {approveStatus}
             </div>
           )}
         </>

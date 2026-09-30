@@ -459,6 +459,17 @@ export function writeState(i: WriteInput): { enabled: boolean; reason: string | 
   return { enabled: true, reason: null }
 }
 
+/** One approval being saved in the background ('saving') or whose save failed ('failed', kept until the user retries
+ * it or closes the notice on purpose). Keyed by track key in ReviewState.saves. */
+export interface PendingSave {
+  name: string
+  status: 'saving' | 'failed'
+  /** What the approval will set once saved (the list shows it right away). */
+  optimisticStatus: 'approved' | 'corrected'
+  message?: string
+  draft: DecisionData
+}
+
 export interface ApproveInput {
   entry: ReviewEntry
   writing: boolean
