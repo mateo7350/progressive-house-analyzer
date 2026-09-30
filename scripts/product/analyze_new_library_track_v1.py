@@ -70,7 +70,8 @@ from run_bass_quality_diagnostic_v1 import (  # noqa: E402
 )
 from build_v1_integrated_vm_poc import GAP, MIN_DUR, THRESHOLD as VOCAL_THRESHOLD, post_vocal  # noqa: E402
 from post_vocal_v2 import MIN_REAL_COVERAGE, USE_VOCAL_RULE_V2, post_vocal_v2, vocal_rule_version  # noqa: E402  (versioned V rule + config switch)
-from rhythm_jump_rule import RHYTHM_RULE, rhythm_bits, rhythm_threshold  # noqa: E402  (same rule the app applies)
+from rhythm_jump_rule import rhythm_threshold  # noqa: E402  (same rule the app applies)
+from rhythm_kick_floor import RHYTHM_RULE, kick_bar_db, kick_bars_payload, kickless_quadratures, rhythm_bits_with_kick  # noqa: E402
 from src.memory_cue_projection import project_state_runs  # noqa: E402
 from src.rekordbox_memorycue_colors import MEMORY_CUE_COLOR_BY_LABEL, PRODUCT_STATE_COLOR_BY_BITS  # noqa: E402
 
@@ -232,6 +233,17 @@ def stage_rhythm(out_dir: Path, audio_path: Path, quadratures: list[dict], force
     return result
 
 
+def stage_kick_bars(out_dir: Path, audio_path: Path, quadratures: list[dict], force: bool) -> dict:
+    """Per-bar kick energy for the rhythm kick floor (rhythm_kick_floor.py) - the same values the app reads."""
+    cache = read_json(out_dir / "kick_bars.json")
+    if cache and not force:
+        return cache
+    set_status(out_dir, "kick_bars", "running")
+    result = kick_bars_payload(quadratures, kick_bar_db(audio_path, quadratures))
+    write_json(out_dir / "kick_bars.json", result)
+    return result
+
+
 def stage_vocal(out_dir: Path, audio_path: Path, force: bool) -> dict:
     cache = read_json(out_dir / "vocal_evidence.json")
     if cache and not force:
@@ -267,7 +279,7 @@ def stage_vocal(out_dir: Path, audio_path: Path, force: bool) -> dict:
     return result
 
 
-def stage_timeline(out_dir: Path, beat_clock: dict, quadratures: list[dict], harmonic: dict, rhythm: dict, vocal: dict, force: bool) -> dict:
+def stage_timeline(out_dir: Path, beat_clock: dict, quadratures: list[dict], harmonic: dict, rhythm: dict, vocal: dict, force: bool, kick: dict | None = None) -> dict:
     cache = read_json(out_dir / "three_bit_timeline.json")
     if cache and not force and cache.get("frozen_rules", {}).get("vocal_rule") == vocal_rule_version():
         return cache  # a timeline built with another Vocal rule version is stale and is recomputed
@@ -277,10 +289,12 @@ def stage_timeline(out_dir: Path, beat_clock: dict, quadratures: list[dict], har
     h_by_q = {q["quadrature"]: q for q in harmonic["quadratures"]}
     r_by_q = {q["quadrature"]: q for q in rhythm["quadratures"]}
     h_peak = max((float(q["E_q_db"]) for q in harmonic["quadratures"]), default=0.0)
-    # R bit: the "jump" rule (scripts/product/rhythm_jump_rule.py, 2026-09-29) instead of the fixed threshold - the
-    # same rule the app applies to every stored analysis. The fixed-threshold bit is still saved for reference.
+    # R bit: jump rule + kick floor (rhythm_jump_rule.py, rhythm_kick_floor.py) - the same rule the app applies to
+    # every stored analysis. The fixed-threshold bit is still saved for reference.
     activity = [float(r_by_q[q["quadrature"]]["rhythm_activity"]) for q in quadratures]
-    r_bits = rhythm_bits(activity)
+    kick_db = kick["kick_db"] if kick else None
+    r_bits = rhythm_bits_with_kick(activity, kick_db)
+    kickless = kickless_quadratures(kick_db) if kick_db else [False] * len(quadratures)
 
     if USE_VOCAL_RULE_V2:  # real-coverage rule (post_vocal_v2): needs the native frame scores saved by stage_vocal
         native_payload = read_json(out_dir / "vocal_native.json") or {}
@@ -299,7 +313,7 @@ def stage_timeline(out_dir: Path, beat_clock: dict, quadratures: list[dict], har
         r = r_bits[q_index]
         state = f"{h}{v}{r}"
         color_value = PRODUCT_STATE_COLOR_BY_BITS[state]
-        rows.append({"quadrature": qn, "start_seconds": q["start_seconds"], "end_seconds": q["end_seconds"], "harmonic": h, "vocal": v, "vocal_real_coverage": vocal_cov, "rhythm_loaded": r, "state_bits": state, "color": COLOR_LABEL_BY_VALUE[color_value], "djmd_cue_color": color_value, "harmonic_E_q_db": h_by_q[qn]["E_q_db"], "harmonic_peak_db": h_peak, "rhythm_activity": r_by_q[qn]["rhythm_activity"], "rhythm_loaded_fixed_threshold": int(activity[q_index] >= RHYTHM_ACTIVITY_THRESHOLD)})
+        rows.append({"quadrature": qn, "start_seconds": q["start_seconds"], "end_seconds": q["end_seconds"], "harmonic": h, "vocal": v, "vocal_real_coverage": vocal_cov, "rhythm_loaded": r, "state_bits": state, "color": COLOR_LABEL_BY_VALUE[color_value], "djmd_cue_color": color_value, "harmonic_E_q_db": h_by_q[qn]["E_q_db"], "harmonic_peak_db": h_peak, "rhythm_activity": r_by_q[qn]["rhythm_activity"], "rhythm_loaded_fixed_threshold": int(activity[q_index] >= RHYTHM_ACTIVITY_THRESHOLD), "kickless": kickless[q_index]})
 
     runs, i = [], 0
     while i < len(rows):
@@ -359,10 +373,13 @@ def run(audio_path: Path, source_url: str | None, output_root: Path, force: bool
         rhythm = stage_rhythm(out_dir, audio_path, quadratures, force)
         summary["rhythm"] = {"status": "OK"}
 
+        kick = stage_kick_bars(out_dir, audio_path, quadratures, force)
+        summary["kick_bars"] = {"status": "OK"}
+
         vocal = stage_vocal(out_dir, audio_path, force)
         summary["vocal"] = {"status": "OK", "region_count": len(vocal["regions"])}
 
-        timeline = stage_timeline(out_dir, beat_clock, quadratures, harmonic, rhythm, vocal, force)
+        timeline = stage_timeline(out_dir, beat_clock, quadratures, harmonic, rhythm, vocal, force, kick)
         summary["timeline"] = {"status": "OK", "state_runs": len(timeline["state_runs"]), "unique_states": sorted({r["state_bits"] for r in timeline["quadratures"]})}
 
         memory_cues = stage_memory_cues(out_dir, timeline, force)

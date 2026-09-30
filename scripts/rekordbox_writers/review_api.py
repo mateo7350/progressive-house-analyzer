@@ -60,7 +60,7 @@ def _plans_inputs_signature() -> tuple:
     plans that another process (a vocal answer, a forget, a new analysis) has since changed. A few ms per call."""
     entries = [_stat_entry(p) for p in (sync.OLD_LIBRARY, sync.DEV_PROJECTION, sync.DEV_WRITE_PLAN,
                                         vq.LIBRARY / "summary.json", ft.forgotten_path())]
-    for folder in (vq.answers_dir(), vq.LIBRARY / "vocal", sync.NEW_LIBRARY, vq.NEW_LIBRARY):
+    for folder in (vq.answers_dir(), vq.LIBRARY / "vocal", sync.NEW_LIBRARY, vq.NEW_LIBRARY, vq.KICK_BARS_DIR):
         if not folder.is_dir():
             entries.append((str(folder), None))
             continue

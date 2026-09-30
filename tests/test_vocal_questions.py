@@ -172,6 +172,9 @@ class RhythmJumpRuleTests(unittest.TestCase):
         src = (ROOT / "scripts" / "product" / "analyze_new_library_track_v1.py").read_text(encoding="utf-8")
         self.assertIn("from rhythm_jump_rule import", src)
         self.assertIn("r = r_bits[q_index]", src)  # the stored R bit comes from the jump rule, not the fixed threshold
+        self.assertIn("r_bits = rhythm_bits_with_kick(activity, kick_db)", src)  # ...with the same kick floor as the app
+        import rhythm_kick_floor
+        self.assertIs(vq.rhythm_bits_with_kick, rhythm_kick_floor.rhythm_bits_with_kick)
 
     def test_dense_track_keeps_the_frozen_threshold(self):
         self.assertEqual(vq.rhythm_threshold([4.0] * 20 + [2.0] * 5), 3.3125)
@@ -197,6 +200,47 @@ class RhythmJumpRuleTests(unittest.TestCase):
         self.assertTrue(vq.rhythm_rule_changed({"quadratures": out}))
         synthetic = three_quadratures()
         self.assertIs(vq.with_rhythm_rule(synthetic), synthetic)
+
+
+class RhythmKickFloorTests(unittest.TestCase):
+    """Kick floor ("e"): >= 5 consecutive bars at <= -6 dB under the track's median kick -> those quadratures have no
+    rhythm; shorter gaps are ignored; without per-bar kick values the plain jump rule applies."""
+
+    @staticmethod
+    def kick(rows):  # rows of 8 bar values relative to 0 dB (the median bar)
+        return [[float(v) for v in r] for r in rows]
+
+    def test_a_long_kickless_stretch_zeroes_rhythm_there(self):
+        import rhythm_kick_floor as kf
+        k = self.kick([[0] * 8, [0] * 8, [-12] * 8, [0] * 8, [0] * 8])
+        self.assertEqual(kf.kickless_quadratures(k), [False, False, True, False, False])
+        self.assertEqual(vq.rhythm_bits_with_kick([4.0, 3.9, 3.4, 4.0, 3.9], k), [1, 1, 0, 1, 1])  # a dense break without kick
+
+    def test_gaps_shorter_than_five_bars_are_ignored(self):
+        import rhythm_kick_floor as kf
+        k = self.kick([[0] * 8, [0, 0, 0, 0, -20, -20, -20, -20], [0] * 8])  # 4 bars: a production detail
+        self.assertEqual(kf.kickless_quadratures(k), [False, False, False])
+        k2 = self.kick([[0] * 8, [0, 0, 0, -20, -20, -20, -20, -20], [0] * 8])  # 5 bars, 5 of them in quadrature 2
+        self.assertEqual(kf.kickless_quadratures(k2), [False, True, False])
+
+    def test_a_run_split_across_quadratures_needs_half_of_the_bars(self):
+        import rhythm_kick_floor as kf
+        k = self.kick([[0] * 8, [0, 0, 0, 0, 0, -9, -9, -9], [-9, -9, -9, 0, 0, 0, 0, 0], [0] * 8])  # 6 bars: 3 + 3
+        self.assertEqual(kf.kickless_quadratures(k), [False, False, False, False])
+
+    def test_without_kick_values_the_jump_rule_is_unchanged(self):
+        a = [4.0, 4.0, 4.0, 2.6, 2.7, 3.53, 4.0, 4.0]
+        self.assertEqual(vq.rhythm_bits_with_kick(a, None), vq.rhythm_bits(a))
+
+    def test_stored_values_only_apply_to_the_same_quadrature_grid(self):
+        import rhythm_kick_floor as kf
+        qs = three_quadratures()
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "kick_bars.json").write_text(json.dumps(kf.kick_bars_payload(qs, [[1.0] * 8] * 3)), encoding="utf-8")
+            self.assertEqual(kf.load_kick_bars("pha_x", qs, folder), [[1.0] * 8] * 3)
+            moved = [{**q, "start_seconds": q["start_seconds"] + 0.5} for q in qs]
+            self.assertIsNone(kf.load_kick_bars("pha_x", moved, folder))  # another grid: never misapplied
 
 
 class IncrementalLabelsExportTests(unittest.TestCase):

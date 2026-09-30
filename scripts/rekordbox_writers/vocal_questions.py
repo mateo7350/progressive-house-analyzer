@@ -34,7 +34,8 @@ for extra in (ROOT, ROOT / "scripts" / "product", Path(__file__).resolve().paren
 import post_vocal_v2 as v2  # noqa: E402
 import vocal_rule_v2_dryrun_v1 as dry  # noqa: E402  (state_runs / project_state_runs / canonical colours, unchanged logic)
 from bar_positions import Locator, bar_pulse_label  # noqa: E402
-from rhythm_jump_rule import RHYTHM_RULE, rhythm_bits, rhythm_threshold  # noqa: E402,F401  (shared with the analyzer)
+from rhythm_jump_rule import rhythm_bits, rhythm_threshold  # noqa: E402,F401  (shared with the analyzer)
+from rhythm_kick_floor import KICK_BARS_DIR, RHYTHM_RULE, load_kick_bars, rhythm_bits_with_kick  # noqa: E402,F401  (shared with the analyzer)
 
 DOUBT_BAND = (0.12, 0.36)
 ANSWERS_DIR = ROOT / "data" / "vocal_answers"
@@ -70,17 +71,18 @@ def _load_native(path: Path, key: str | None = None) -> list[dict]:
     return native
 
 
-# ------------------------------------------------------------------------------------------ rhythm bit ("jump" rule)
-# The rule itself lives in scripts/product/rhythm_jump_rule.py (shared with the New Library analyzer, which already
+# ------------------------------------------------------------------------------------------ rhythm bit (jump rule + kick floor)
+# The rule itself lives in scripts/product/rhythm_jump_rule.py + rhythm_kick_floor.py (shared with the New Library analyzer, which already
 # stores its bits). Applied here to every context read, so analyses stored with the old fixed threshold (the frozen
 # old library, and new tracks analyzed before 2026-09-29) are shown with it too. The stored bit stays available as
 # ``rhythm_loaded_frozen``.
-def with_rhythm_rule(quadratures: list[dict]) -> list[dict]:
-    """Quadratures with ``rhythm_loaded`` from the jump rule (the frozen bit kept as ``rhythm_loaded_frozen``).
-    Rows without ``rhythm_activity`` (synthetic contexts) are returned untouched."""
+def with_rhythm_rule(quadratures: list[dict], kick_db: list[list[float]] | None = None) -> list[dict]:
+    """Quadratures with ``rhythm_loaded`` from the current rule (the frozen bit kept as ``rhythm_loaded_frozen``):
+    the kick floor (rhythm_kick_floor, 2026-09-30) when the track's per-bar kick values are given, else the plain jump
+    rule. Rows without ``rhythm_activity`` (synthetic contexts) are returned untouched."""
     if not quadratures or any("rhythm_activity" not in q for q in quadratures):
         return quadratures
-    bits = rhythm_bits([float(q["rhythm_activity"]) for q in quadratures])
+    bits = rhythm_bits_with_kick([float(q["rhythm_activity"]) for q in quadratures], kick_db)
     return [{**q, "rhythm_loaded_frozen": q.get("rhythm_loaded_frozen", q["rhythm_loaded"]), "rhythm_loaded": b} for q, b in zip(quadratures, bits)]
 
 
@@ -104,7 +106,7 @@ def old_contexts(library: Path = LIBRARY) -> list[dict]:
         raw = library / "vocal" / f"{tr['audio_sha256']}.json"
         if raw.is_file():
             out.append({"content_id": str(tr["content_id"]), "track_id": None, "track": tr["track"], "path": tr["path"], "source": "old",
-                        "audio_sha256": tr["audio_sha256"], "quadratures": with_rhythm_rule(tr["quadratures"]), "native_path": raw})
+                        "audio_sha256": tr["audio_sha256"], "quadratures": with_rhythm_rule(tr["quadratures"], load_kick_bars(str(tr["content_id"]), tr["quadratures"])), "native_path": raw})
     return out
 
 
@@ -117,8 +119,10 @@ def new_contexts(root: Path = NEW_LIBRARY) -> list[dict]:
         if not (timeline.is_file() and native.is_file() and summary.is_file()):
             continue
         s = json.loads(summary.read_text(encoding="utf-8"))
-        out.append({"content_id": None, "track_id": s.get("track_id") or folder.name, "track": Path(s["audio_path"]).stem, "path": s["audio_path"], "source": "new",
-                    "audio_sha256": None, "quadratures": with_rhythm_rule(json.loads(timeline.read_text(encoding="utf-8"))["quadratures"]), "native_path": native})
+        tid = s.get("track_id") or folder.name
+        qs = json.loads(timeline.read_text(encoding="utf-8"))["quadratures"]
+        out.append({"content_id": None, "track_id": tid, "track": Path(s["audio_path"]).stem, "path": s["audio_path"], "source": "new",
+                    "audio_sha256": None, "quadratures": with_rhythm_rule(qs, load_kick_bars(f"pha_{tid}", qs, folder)), "native_path": native})
     return out
 
 
