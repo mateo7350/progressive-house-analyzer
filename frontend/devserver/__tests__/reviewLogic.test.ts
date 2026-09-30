@@ -14,7 +14,7 @@ import {
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
-import { oldCuesStayWarning, startHereDraft, vocalChangeDiff, writeMark } from '../../src/prepare/reviewLogic'
+import { oldCuesStayWarning, saveBlockReason, startHereDraft, vocalChangeDiff, writeMark, writeState as writeStateFn } from '../../src/prepare/reviewLogic'
 
 let passed = 0
 function test(name: string, fn: () => void) {
@@ -91,6 +91,21 @@ test('oldCuesStayWarning: only when 0 cues are proposed AND Rekordbox still has 
   assert.equal(oldCuesStayWarning({ after: [], currentInRekordbox: [] }), null, 'never written: nothing to warn about')
   assert.equal(oldCuesStayWarning({ after: [{ ms: 0 }] as never, currentInRekordbox: cur as never }), null, 'it still has cues: they will be written')
   assert.equal(oldCuesStayWarning(null), null)
+})
+
+test('an approval still saving or not saved blocks EVERY write to Rekordbox, with a visible reason', () => {
+  const pending = (status: 'saving' | 'failed', name = 'Tema A') => ({ name, status, optimisticStatus: 'approved' as const, draft: { ...approved }, message: 'No pude comunicarme con el servidor local.' })
+  assert.equal(saveBlockReason({}), null)
+  assert.match(saveBlockReason({ a: pending('saving') }) ?? '', /^Esperá: hay una aprobación guardándose/)
+  assert.match(saveBlockReason({ a: pending('saving'), b: pending('failed', 'Tema B') }) ?? '', /«Tema B» no se guardó/, 'a failure wins over "still saving"')
+  assert.match(saveBlockReason({ a: pending('failed'), b: pending('failed') }) ?? '', /2 aprobaciones no se guardaron/)
+  // the same reason disables the single-track write button, even for a track that is otherwise ready to write
+  const e = entry({ decision: { ...approved }, eligible: true, stateHash: 'h' })
+  const p = preview(e, { stateHash: 'h' })
+  assert.equal(writeStateFn({ entry: e, rekordboxOpen: false, dirty: false, preview: p, writing: false }).enabled, true)
+  const blocked = writeStateFn({ entry: e, rekordboxOpen: false, dirty: false, preview: p, writing: false, saveBlock: saveBlockReason({ x: pending('failed') }) })
+  assert.equal(blocked.enabled, false)
+  assert.match(blocked.reason ?? '', /no se guardó/)
 })
 
 test('"Pendientes de escribir" lists exactly what "Escribir los N pendientes" writes (approved AND eligible AND not yet in Rekordbox)', () => {

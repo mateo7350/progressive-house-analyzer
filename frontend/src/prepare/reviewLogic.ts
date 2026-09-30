@@ -437,6 +437,8 @@ export interface WriteInput {
   noChange?: boolean
   /** The user explicitly confirmed saving/writing even though nothing moves. */
   noChangeConfirmed?: boolean
+  /** saveBlockReason(state.saves): an approval still saving or not saved blocks EVERY write. */
+  saveBlock?: string | null
 }
 
 /** One rule for every "Write to Rekordbox" button: disabled with a visible reason until all conditions hold. */
@@ -445,6 +447,7 @@ export function writeState(i: WriteInput): { enabled: boolean; reason: string | 
   const e = i.entry
   if (!e) return no('Este track no está conectado a Rekordbox (solo datos de ejemplo).')
   if (i.writing) return no('Escribiendo…')
+  if (i.saveBlock) return no(i.saveBlock)
   if (i.rekordboxOpen) return no('Cerrá Rekordbox para escribir.')
   const blocker = e.flags.find((f) => f.severity === 'blocker')
   if (blocker) return no(blocker.reason_es)
@@ -468,6 +471,20 @@ export interface PendingSave {
   optimisticStatus: 'approved' | 'corrected'
   message?: string
   draft: DecisionData
+}
+
+/** Writing to Rekordbox is refused while any approval is still being saved or failed to save (and the user has not
+ * closed that notice): the server could still hold an older approval of that track, and writing it would put cues in
+ * Rekordbox that the user never approved. Null when nothing blocks. */
+export function saveBlockReason(saves: Record<string, PendingSave>): string | null {
+  const all = Object.values(saves)
+  const failed = all.filter((s) => s.status === 'failed')
+  if (failed.length) {
+    return `No se puede escribir: ${failed.length === 1 ? `la aprobación de «${failed[0].name}» no se guardó` : `${failed.length} aprobaciones no se guardaron`}. Reintentala o cerrá el aviso rojo de arriba.`
+  }
+  const saving = all.filter((s) => s.status === 'saving').length
+  if (saving) return `Esperá: ${saving === 1 ? 'hay una aprobación guardándose' : `hay ${saving} aprobaciones guardándose`}.`
+  return null
 }
 
 export interface ApproveInput {

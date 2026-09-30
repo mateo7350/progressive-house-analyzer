@@ -25,7 +25,7 @@ import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, needsReview, overviewMsAtFrac, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
-  setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, replacedCuesWarning,suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
+  setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
 } from './reviewLogic'
 
@@ -48,6 +48,8 @@ export interface ReviewState {
    * progress and failures live in ``saves``, a success briefly in ``justSaved``. */
   approve: (key: string, name: string, draft: DecisionData, note?: string) => Promise<boolean>
   saves: Record<string, PendingSave>
+  /** Closes a failed-save notice on purpose; the track is reloaded so it shows what the server really has. */
+  dismissSave: (key: string) => void
   /** key -> name of approvals confirmed by the server in the last few seconds (brief "✓ Guardado"). */
   justSaved: Record<string, string>
   restore: (key: string) => Promise<boolean>
@@ -125,6 +127,8 @@ export function useReviewState(): ReviewState {
   }, [refresh, loadPreview])
 
   const [saves, setSaves] = useState<Record<string, PendingSave>>({})
+  const savesRef = useRef(saves)
+  savesRef.current = saves
   const [justSaved, setJustSaved] = useState<Record<string, string>>({})
   const approve = useCallback(async (key: string, name: string, draft: DecisionData, note?: string) => {
     const optimisticStatus = hasCorrections(draft) ? 'corrected' as const : 'approved' as const
@@ -144,6 +148,11 @@ export function useReviewState(): ReviewState {
     return true
   }, [refresh, loadPreview])
 
+  const dismissSave = useCallback((key: string) => {
+    setSaves((s) => { const n = { ...s }; delete n[key]; return n })
+    void refresh()
+  }, [refresh])
+
   const restore = useCallback(async (key: string) => {
     const res = await reviewApi.restore(key)
     setNotice(res.ok ? 'Volviste a la propuesta original.' : res.message)
@@ -161,6 +170,9 @@ export function useReviewState(): ReviewState {
   }, [refresh])
 
   const writeKeys = useCallback(async (keys: string[]) => {
+    // Last line of defence, whatever button called this: never write while an approval is saving or failed to save.
+    const blocked = saveBlockReason(savesRef.current)
+    if (blocked) return setNotice(blocked)
     setWriting(true)
     setNotice(null)
     try {
@@ -199,7 +211,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, save, approve, saves, justSaved, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, save, approve, saves, dismissSave, justSaved, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -312,7 +324,7 @@ function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: Re
 // ------------------------------------------------------------------ write box (shared by Review detail and Prepare)
 export function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefined; state: ReviewState; dirty: boolean }) {
   const preview = entry ? state.previews[entry.key] ?? null : null
-  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty, preview, writing: state.writing, ...(entry ? noChangeFlags(state, entry.key, preview) : {}) })
+  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty, preview, writing: state.writing, saveBlock: saveBlockReason(state.saves), ...(entry ? noChangeFlags(state, entry.key, preview) : {}) })
   const result = entry && state.lastWrite?.keys.includes(entry.key) ? state.lastWrite : null
   return (
     <div>
@@ -581,7 +593,7 @@ function NoChangeGuard({ entry, noChangeConfirmed, onConfirm }: { entry: ReviewE
 }
 
 // ------------------------------------------------------------------ detail panel
-function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: ReviewState; vocal: VocalState }) {
+function ReviewDetail({ entry, state, vocal, onNext }: { entry: ReviewEntry; state: ReviewState; vocal: VocalState; onNext?: () => void }) {
   // Two tabs: this track's cue corrections (unchanged, everything below), and its "Vocales" doubts - previously a
   // whole separate, standalone, cross-track section; now scoped to just this track (VocalTab).
   const [tab, setTab] = useState<'cues' | 'vocals'>('cues')
@@ -737,7 +749,11 @@ function ReviewDetail({ entry, state, vocal }: { entry: ReviewEntry; state: Revi
     void state.approve(entry.key, entry.name, draft, note)
   }
   const approveButton = (label: string) => (
-    <ApproveButton label={label} canApprove={canApprove} blockedByNoChange={blockedByNoChange} saving={pendingSave?.status === 'saving'} onApprove={handleApprove} />
+    <>
+      <ApproveButton label={label} canApprove={canApprove} blockedByNoChange={blockedByNoChange} saving={pendingSave?.status === 'saving'} onApprove={handleApprove} />
+      {/* Never waits for the save: the result (or a failure) follows the track, and a failure shows at the top. */}
+      {onNext && <button style={smallBtn} onClick={onNext} title="Pasar al track siguiente de la lista (no espera a que termine de guardar)">Siguiente track ▶</button>}
+    </>
   )
   const approveStatus = (
     <ApproveStatus pending={pendingSave} saved={!!state.justSaved[entry.key]} onRetry={() => pendingSave && void state.approve(entry.key, entry.name, pendingSave.draft)} />
@@ -1072,6 +1088,10 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
   const reviewCount = byPlaylist.filter(needsReview).length
   const visible = useMemo(() => filterEntries(byPlaylist, filter, query), [byPlaylist, filter, query])
   const selected = entries.find((e) => e.key === state.selectedKey) ?? null
+  const selectedIndex = selected ? visible.findIndex((e) => e.key === selected.key) : -1
+  const nextKey = (selectedIndex >= 0 ? visible[selectedIndex + 1] : visible.find((e) => e.key !== state.selectedKey))?.key ?? null
+  const saveBlock = saveBlockReason(state.saves)
+  const failedSaves = Object.entries(state.saves).filter(([, sv]) => sv.status === 'failed')
   const reasons = countByReason(byPlaylist)
   // The server's approve_clean approves every clean pending track of the WHOLE library (not only this tab): the
   // button and its warning count exactly that set.
@@ -1113,8 +1133,8 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
           ) && void state.approveClean()}
         >Aprobar los {clean.length} sin dudas de toda la biblioteca</button>
         <button
-          style={writable.length && !state.rekordboxOpen ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
-          disabled={!writable.length || state.rekordboxOpen || state.writing}
+          style={writable.length && !state.rekordboxOpen && !saveBlock ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
+          disabled={!writable.length || state.rekordboxOpen || state.writing || !!saveBlock}
           title={state.rekordboxOpen ? 'Cerrá Rekordbox para escribir.' : undefined}
           onClick={() => setWriteConfirm(writable)}
         >
@@ -1129,16 +1149,29 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
           </button>
         )}
       </div>
-      {(state.writing || state.rekordboxOpen || !writable.length) && (
+      {(state.writing || state.rekordboxOpen || !writable.length || saveBlock) && (
         // Why "Escribir los N pendientes" can't be used right now - always visible, not only on hover.
         <div style={{ fontSize: 11.5, color: state.rekordboxOpen ? colors.warn : colors.textFaint, fontWeight: state.rekordboxOpen ? 600 : 400, marginBottom: 8 }}>
           {state.writing
             ? 'Escribiendo en Rekordbox…'
+            : saveBlock
+              ? saveBlock
             : state.rekordboxOpen
               ? 'Para escribir, cerrá Rekordbox (y su Agent, el ícono junto al reloj).'
               : `No hay tracks pendientes de escribir en ${scopeLabel}.`}
         </div>
       )}
+      {failedSaves.map(([key, sv]) => (
+        // Persistent on purpose: stays (whatever track is open) until retried successfully or closed by the user.
+        <div key={key} role="alert" data-save-failed={key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12.5, marginBottom: 8, lineHeight: 1.5 }}>
+          <AlertTriangle size={15} style={{ flex: 'none', marginTop: 2 }} />
+          <div style={{ flex: 1 }}>
+            <b>No se guardó la aprobación de «{sv.name}».</b> {sv.message} Nada se escribió en Rekordbox. Mientras este aviso siga abierto, no se puede escribir en Rekordbox. Si lo cerrás, ese track queda como estaba antes de aprobarlo.
+          </div>
+          <button style={smallBtn} onClick={() => void state.approve(key, sv.name, sv.draft)}>Reintentar</button>
+          <button style={smallBtn} onClick={() => state.dismissSave(key)}>Cerrar aviso</button>
+        </div>
+      ))}
       {!state.playlistsAvailable && <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>Cerrá Rekordbox para ver las playlists de Rekordbox (por ahora solo se agrupa por descargas sin importar).</div>}
       {groups.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -1213,7 +1246,7 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
           })}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} vocal={vocal} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
+          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} vocal={vocal} onNext={nextKey ? () => state.select(nextKey) : undefined} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
         </div>
       </div>
 
@@ -1251,7 +1284,7 @@ export function TrackReviewActions({ entry, state }: { entry: ReviewEntry | unde
     return <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.5 }}>Este track no está conectado a Rekordbox (solo datos de ejemplo), así que no se puede aprobar ni escribir.</div>
   }
   const quick = entry.summary.auto_eligible && entry.decision.status === 'pending' && entry.inRekordbox
-  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty: false, preview: state.previews[entry.key] ?? null, writing: state.writing, ...noChangeFlags(state, entry.key, state.previews[entry.key] ?? null) })
+  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty: false, preview: state.previews[entry.key] ?? null, writing: state.writing, saveBlock: saveBlockReason(state.saves), ...noChangeFlags(state, entry.key, state.previews[entry.key] ?? null) })
   return (
     <>
       <button
