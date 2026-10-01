@@ -27,7 +27,9 @@ import {
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, hasDoubts, needsReview, overviewMsAtFrac, withPendingApprovals, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
   setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
+  ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, libraryCounts, unassignedCount,
 } from './reviewLogic'
+import type { LibraryState } from '../library/libraryState'
 
 // ------------------------------------------------------------------ shared state
 export interface ReviewState {
@@ -1043,13 +1045,16 @@ function ReviewDetail({ entry, state, vocal, onNext }: { entry: ReviewEntry; sta
 }
 
 // ------------------------------------------------------------------ the section
-export default function ReviewSection({ state, vocal }: { state: ReviewState; vocal: VocalState }) {
+export default function ReviewSection({ state, vocal, libraries }: { state: ReviewState; vocal: VocalState; libraries?: LibraryState }) {
   const sectionRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listMaxHeight = useAvailableListHeight(sectionRef, listRef)
   const [filter, setFilter] = useState<ReviewFilter>('TODOS')
   const [query, setQuery] = useState('')
   const [playlist, setPlaylist] = useState<string>(ALL_GROUP)
+  // PHA library (data/track_libraries.json, same data as the Library view). Applied BEFORE the playlist tab, so every
+  // count and batch action below ("Escribir los N pendientes", reasons, writable) is scoped to the chosen library too.
+  const [library, setLibrary] = useState<string>(ALL_LIBRARIES)
   // Multi-select "Eliminar/olvidar seleccionados": OFF by default, the list behaves exactly as always (a row's
   // own click opens it, no checkbox visible anywhere). "Seleccionar" turns select mode ON: a row's click now
   // toggles it into/out of the marked set instead of opening it (the touch itself IS the mark - no checkbox), and
@@ -1084,7 +1089,15 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
     setPlaylist(id)
     savePersistedPlaylistFilter(id === ALL_GROUP ? null : id)
   }
-  const byPlaylist = useMemo(() => filterByGroup(entries, playlist), [entries, playlist])
+  const assignments = libraries?.assignments ?? {}
+  const libraryList = libraries?.libraries ?? []
+  const byLibrary = useMemo(() => filterByLibrary(entries, assignments, library), [entries, assignments, library])
+  const libCounts = useMemo(() => libraryCounts(entries, assignments), [entries, assignments])
+  const noLibrary = useMemo(() => unassignedCount(entries, assignments), [entries, assignments])
+  const byPlaylist = useMemo(() => filterByGroup(byLibrary, playlist), [byLibrary, playlist])
+  useEffect(() => {  // the chosen library was deleted in the Library view: back to every track, never an empty list
+    if (library !== ALL_LIBRARIES && library !== UNASSIGNED_LIBRARY && !libraryList.some((l) => l.id === library)) setLibrary(ALL_LIBRARIES)
+  }, [library, libraryList])
   // What the list SHOWS: approvals still being saved already count as approved (they leave «Con dudas» at once);
   // what gets WRITTEN (writable, below) keeps following the server's own eligibility only.
   const listed = useMemo(() => withPendingApprovals(byPlaylist, state.saves), [byPlaylist, state.saves])
@@ -1105,7 +1118,8 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
   const writable = batchWritable(byPlaylist)
   // Which tab the batch buttons act on: every count and action below is for the chosen playlist only.
   const scopeGroup = playlist === ALL_GROUP ? null : groups.find((g) => g.id === playlist) ?? null
-  const scopeLabel = scopeGroup ? `«${groupLabel(scopeGroup)}»` : 'todas las playlists'
+  const scopeLibrary = library === UNASSIGNED_LIBRARY ? 'sin librería' : libraryList.find((l) => l.id === library)?.name ?? null
+  const scopeLabel = (scopeGroup ? `«${groupLabel(scopeGroup)}»` : 'todas las playlists') + (scopeLibrary ? ` · librería «${scopeLibrary}»` : '')
   const filterBtn = (id: ReviewFilter, label: string, n: number) => (
     <button key={id} onClick={() => setFilter(id)} style={{ ...smallBtn, ...(filter === id ? { background: colors.accent, color: colors.accentText } : {}) }}>
       {label} ({n})
@@ -1178,6 +1192,21 @@ export default function ReviewSection({ state, vocal }: { state: ReviewState; vo
           <button style={smallBtn} onClick={() => state.dismissSave(key)}>Cerrar aviso</button>
         </div>
       ))}
+      {libraryList.length > 0 && (
+        // PHA libraries (read-only here; created/assigned in the Library view). Same look as the playlist tabs below.
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+          <span style={{ fontSize: 11, color: colors.textFaint }}>Librería PHA:</span>
+          {[
+            { id: ALL_LIBRARIES, label: 'Todas', n: null as number | null },
+            ...libraryList.map((l) => ({ id: l.id, label: l.name, n: libCounts.get(l.id) ?? 0 })),
+            ...(noLibrary > 0 ? [{ id: UNASSIGNED_LIBRARY, label: 'Sin librería', n: noLibrary }] : []),
+          ].map((o) => (
+            <button key={o.id} onClick={() => setLibrary(o.id)} style={{ ...smallBtn, ...(library === o.id ? { background: colors.accent, color: colors.accentText } : {}) }}>
+              {o.label}{o.n === null ? '' : ` (${o.n})`}
+            </button>
+          ))}
+        </div>
+      )}
       {!state.playlistsAvailable && <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>Cerrá Rekordbox para ver las playlists de Rekordbox (por ahora solo se agrupa por descargas sin importar).</div>}
       {groups.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>

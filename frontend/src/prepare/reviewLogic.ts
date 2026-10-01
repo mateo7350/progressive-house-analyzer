@@ -99,6 +99,17 @@ export function unassignedCount(entries: ReviewEntry[], assignments: Record<stri
   return entries.filter((e) => !assignments[e.key]).length
 }
 
+/** PHA library filter for "Para revisar": ALL_LIBRARIES = every track, UNASSIGNED_LIBRARY = tracks in no library,
+ * otherwise a library id. Read-only over data/track_libraries.json (the same assignments the Library view uses). */
+export const ALL_LIBRARIES = '__all_libraries__'
+export const UNASSIGNED_LIBRARY = '__unassigned__'
+
+export function filterByLibrary<T extends { key: string }>(items: T[], assignments: Record<string, string>, libraryId: string): T[] {
+  if (libraryId === ALL_LIBRARIES) return items
+  if (libraryId === UNASSIGNED_LIBRARY) return items.filter((i) => !assignments[i.key])
+  return items.filter((i) => assignments[i.key] === libraryId)
+}
+
 export interface PreviewCue {
   index: number | null
   cue: string

@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import {
   NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
-  failureLines, libraryCounts, splitBatchTargets, succeededKeys, toggleKeySelection, unassignedCount,
+  failureLines, libraryCounts, splitBatchTargets, ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, succeededKeys, toggleKeySelection, unassignedCount,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
@@ -695,6 +695,16 @@ test('deleteConsequences omits lines for whatever the track does NOT have (no fa
   const lines = deleteConsequences(deletePreview({ cueCount: 0, playlists: [], hasDecision: false, hasVocalAnswers: false, inTrackRegistry: false }))
   assert.equal(lines.length, 1) // only the "sin cues" line
   assert.match(lines[0], /Sin cues/)
+})
+
+// ---------------------------------------------------------------- filterByLibrary (PHA library filter in "Para revisar")
+test('filterByLibrary: all, one library, and tracks in no library', () => {
+  const items = [{ key: 'a' }, { key: 'b' }, { key: 'c' }]
+  const assignments = { a: 'lib1', b: 'lib2' }
+  assert.deepEqual(filterByLibrary(items, assignments, ALL_LIBRARIES).map((i) => i.key), ['a', 'b', 'c'])
+  assert.deepEqual(filterByLibrary(items, assignments, 'lib1').map((i) => i.key), ['a'])
+  assert.deepEqual(filterByLibrary(items, assignments, UNASSIGNED_LIBRARY).map((i) => i.key), ['c'])
+  assert.deepEqual(filterByLibrary(items, assignments, 'gone'), [])
 })
 
 // ---------------------------------------------------------------- suggestedCueTrim (OVER_LIMIT recorte)

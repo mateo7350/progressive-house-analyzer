@@ -20,6 +20,7 @@ import { scanNewOfficialLibrary, type LibraryScanResult } from './newLibraryScan
 import SectionGroundTruthEditor from './SectionGroundTruthEditor'
 import ReviewSection, { TrackReviewActions, type ReviewState } from './ReviewSection'
 import type { VocalState } from './VocalSection'
+import type { LibraryState } from '../library/libraryState'
 import { AudioExclusivityContext, useAudioExclusivity } from './audioExclusivity'
 import { runPhaAnalysis, type RealAnalysisSummary } from './phaAnalysis'
 import UnanalyzedTracksSection from './UnanalyzedTracksSection'
@@ -111,7 +112,7 @@ const PREP_TABS: Array<{ id: 'finder' | 'review' | 'pipeline'; label: string }> 
   { id: 'pipeline', label: 'Pipeline' },
 ]
 
-export default function PrepareView({ review, vocal }: { review: ReviewState; vocal: VocalState }) {
+export default function PrepareView({ review, vocal, libraries }: { review: ReviewState; vocal: VocalState; libraries?: LibraryState }) {
   // Puramente de presentación - agrupa los 4 bloques ya existentes (scan header + Tracks sin analizar, Para
   // revisar, y el rail Tracks(N)+StageTracker) bajo pestañas; ninguno cambió de lógica, solo de dónde se
   // renderiza. `review`/`vocal` ahora vienen de AppShell.tsx (nunca se desmonta), no de un hook local acá - así
@@ -279,7 +280,7 @@ export default function PrepareView({ review, vocal }: { review: ReviewState; vo
 
       {prepTab === 'review' && (
         <AudioExclusivityContext.Provider value={audioExclusivity}>
-          <ReviewSection state={review} vocal={vocal} />
+          <ReviewSection state={review} vocal={vocal} libraries={libraries} />
         </AudioExclusivityContext.Provider>
       )}
 

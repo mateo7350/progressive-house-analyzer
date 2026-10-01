@@ -166,7 +166,7 @@ export default function AppShell() {
         <div key={section} className="pha-enter" style={{ width: '100%', height: '100%' }}>
           {section === 'library' && <LibraryView review={review} libraries={libraries} />}
           {section === 'discover' && <DiscoverView />}
-          {section === 'prepare' && <PrepareView review={review} vocal={vocal} />}
+          {section === 'prepare' && <PrepareView review={review} vocal={vocal} libraries={libraries} />}
           {section === 'settings' && <SettingsView />}
           {section === 'trainer' && <MixTrainerApp onSessionChange={setInTrainerSession} />}
         </div>
