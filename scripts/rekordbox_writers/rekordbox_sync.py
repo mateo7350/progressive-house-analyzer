@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.rekordbox_memorycue_colors import MEMORY_CUE_COLOR_BY_LABEL, PRODUCT_STATE_COLOR_BY_BITS
+from src.rekordbox_memorycue_colors import MEMORY_CUE_COLOR_BY_LABEL, PRODUCT_STATE_COLOR_BY_BITS, state_color
 from src.rekordbox_pqtz import analysis_data_file, parse_pqtz, snap_cues_to_downbeat, snap_cues_to_pqtz
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -63,8 +63,14 @@ _LABEL_BY_INT = {v: k for k, v in MEMORY_CUE_COLOR_BY_LABEL.items()}
 
 
 # ---------------------------------------------------------------- adapters
-def canonical_label(bits) -> str | None:
-    return _LABEL_BY_INT.get(PRODUCT_STATE_COLOR_BY_BITS.get(bits))
+def canonical_label(bits, scheme: str | None = None) -> str | None:
+    """Canonical colour label of ``bits``: H/V/R table by default, the Melody V1 table for scheme "MVR"."""
+    return _LABEL_BY_INT.get(state_color(bits, scheme))
+
+
+def _scheme_of(cue: dict) -> dict:
+    """{"state_scheme": ...} for a Melody V1 cue, {} otherwise (H/V/R cue dicts keep their exact shape)."""
+    return {"state_scheme": cue["state_scheme"]} if cue.get("state_scheme") else {}
 
 
 def _cue(c: dict, source_label) -> dict:
@@ -146,12 +152,12 @@ def plans_from_new_library(root: Path = NEW_LIBRARY) -> list[dict]:
 def state_errors(cues: list[dict]) -> list[str]:
     """Blocking check: every cue needs a valid state_bits (colour is derived from it)."""
     return [f"invalid/missing state_bits {c.get('state_bits')!r}" for c in cues
-            if c.get("state_bits") not in PRODUCT_STATE_COLOR_BY_BITS]
+            if state_color(c.get("state_bits"), c.get("state_scheme")) is None]
 
 
 def source_color_mismatch(cue: dict) -> bool:
     """Informational: the source label / djmd colour disagrees with the canonical colour."""
-    canon = PRODUCT_STATE_COLOR_BY_BITS.get(cue.get("state_bits"))
+    canon = state_color(cue.get("state_bits"), cue.get("state_scheme"))
     if canon is None:
         return False
     label = cue.get("source_color_label")
@@ -207,10 +213,10 @@ def decide_track(plan: dict, grid: list[dict] | None, n_manual_cues: int = 0, de
         out["needs_manual_review"] = abs(out["offset_median_ms"]) > MANUAL_REVIEW_OFFSET_MS or out["phase_inconsistent"]
     for i, cue in enumerate(cues):
         s = snapped[i] if snapped else {}
-        canon = PRODUCT_STATE_COLOR_BY_BITS.get(cue.get("state_bits"))
+        canon = state_color(cue.get("state_bits"), cue.get("state_scheme"))
         moved = bool(res) and res["phase_consistent"]
         out["cues"].append({
-            "state_bits": cue.get("state_bits"), "color_label": canonical_label(cue.get("state_bits")),
+            **_scheme_of(cue), "state_bits": cue.get("state_bits"), "color_label": canonical_label(cue.get("state_bits"), cue.get("state_scheme")),
             "color": None if canon is None else int(canon), "comment": f"PHA {cue.get('state_bits')}",
             "source_color_label": cue.get("source_color_label"), "source_color_mismatch": source_color_mismatch(cue),
             "analyzer_ms": float(cue["start_seconds"]) * 1000.0,
@@ -234,9 +240,9 @@ def _decide_with_phrase(plan: dict, phrase: dict, out: dict) -> dict:
     out["constant_shift"], out["shifts"] = phrase["shift_beats"], [phrase["shift_beats"]] * len(cues)
     for c in phrase["cues"]:
         cue = cues[c["index"]]
-        canon = PRODUCT_STATE_COLOR_BY_BITS.get(cue.get("state_bits"))
+        canon = state_color(cue.get("state_bits"), cue.get("state_scheme"))
         out["cues"].append({
-            "state_bits": cue.get("state_bits"), "color_label": canonical_label(cue.get("state_bits")),
+            **_scheme_of(cue), "state_bits": cue.get("state_bits"), "color_label": canonical_label(cue.get("state_bits"), cue.get("state_scheme")),
             "color": None if canon is None else int(canon), "comment": f"PHA {cue.get('state_bits')}",
             "source_color_label": cue.get("source_color_label"), "source_color_mismatch": source_color_mismatch(cue),
             "analyzer_ms": float(cue["start_seconds"]) * 1000.0, "pqtz_ms": c["pqtz_ms"], "simple_ms": c["simple_ms"],
@@ -306,9 +312,9 @@ def _decide_with_decision(plan: dict, grid: list[dict] | None, decision: dict, n
         out["offset_median_ms"] = statistics.median(r[1] for r in rows)
     for i, offset_ms, simple_ms, pqtz_ms, beat_in_bar, shift_beats, is_pinned in rows:
         cue = cues[i]
-        canon = PRODUCT_STATE_COLOR_BY_BITS.get(cue.get("state_bits"))
+        canon = state_color(cue.get("state_bits"), cue.get("state_scheme"))
         out["cues"].append({
-            "state_bits": cue.get("state_bits"), "color_label": canonical_label(cue.get("state_bits")),
+            **_scheme_of(cue), "state_bits": cue.get("state_bits"), "color_label": canonical_label(cue.get("state_bits"), cue.get("state_scheme")),
             "color": None if canon is None else int(canon), "comment": f"PHA {cue.get('state_bits')}",
             "source_color_label": cue.get("source_color_label"), "source_color_mismatch": source_color_mismatch(cue),
             "analyzer_ms": float(cue["start_seconds"]) * 1000.0, "pqtz_ms": pqtz_ms, "simple_ms": simple_ms,

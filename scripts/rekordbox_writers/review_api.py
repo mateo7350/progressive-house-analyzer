@@ -60,7 +60,7 @@ def _plans_inputs_signature() -> tuple:
     plans that another process (a vocal answer, a forget, a new analysis) has since changed. A few ms per call."""
     entries = [_stat_entry(p) for p in (sync.OLD_LIBRARY, sync.DEV_PROJECTION, sync.DEV_WRITE_PLAN,
                                         vq.LIBRARY / "summary.json", ft.forgotten_path())]
-    for folder in (vq.answers_dir(), vq.LIBRARY / "vocal", sync.NEW_LIBRARY, vq.NEW_LIBRARY, vq.KICK_BARS_DIR):
+    for folder in (vq.answers_dir(), vq.LIBRARY / "vocal", sync.NEW_LIBRARY, vq.NEW_LIBRARY, vq.KICK_BARS_DIR, vq.MELODY_BARS_DIR):
         if not folder.is_dir():
             entries.append((str(folder), None))
             continue
@@ -111,7 +111,10 @@ def _with_rhythm_rule(plans: list[dict]) -> list[dict]:
     out = []
     for p in plans:
         ctx = _vocal_ctx_for_plan(p, old, new)
-        if ctx is not None and p.get("cues") and vq.rhythm_rule_changed(ctx):
+        mctx = _melody_ctx_for_plan(p, old, new)
+        if mctx is not None and p.get("cues"):  # Melody V1: M/V/R cues rebuilt from the stored melody evidence
+            p = {**p, "cues": vq.base_cues(mctx), "rhythm_rule": vq.RHYTHM_RULE, "melody_rule": vq.MELODY_RULE}
+        elif ctx is not None and p.get("cues") and vq.rhythm_rule_changed(ctx):
             p = {**p, "cues": vq.base_cues(ctx), "rhythm_rule": vq.RHYTHM_RULE}
         out.append(p)
     return out
@@ -139,6 +142,16 @@ def _has_pending_vocal_questions(ctx: dict, policy: dict | None) -> bool:
 
 def _vocal_ctx_for_plan(plan: dict, old: dict, new: dict) -> dict | None:
     return old.get(plan.get("content_id")) if plan.get("source") == "old" else new.get(plan.get("track_id")) if plan.get("source") == "new" else None
+
+
+def _melody_ctx_for_plan(plan: dict, old: dict, new: dict) -> dict | None:
+    """The context whose stored Melody V1 evidence drives this plan's cues, or None (the plan keeps H/V/R). A dev plan
+    (e.g. Rezident) has no vocal context of its own; when the old library holds the same ContentID with melody
+    evidence, that context is used for melody only (vocal questions still ignore dev plans)."""
+    ctx = _vocal_ctx_for_plan(plan, old, new)
+    if ctx is None and plan.get("source") == "dev" and plan.get("content_id"):
+        ctx = old.get(str(plan["content_id"]))
+    return ctx if vq.has_melody(ctx) else None
 
 
 def plan_vocal_pending(plan: dict, old: dict, new: dict, policy: dict) -> dict:
@@ -185,8 +198,13 @@ def all_plans() -> list[dict]:
     for p in plans:
         ctx = _vocal_ctx_for_plan(p, old, new)
         has_answers = ctx is not None and (vq.ANSWERS_DIR / f"{vq.context_key(ctx)}.json").is_file()
-        if ctx is not None and (has_answers or ctx["source"] == "new" or policy.get("old_library_auto_rule") == "v2"):
+        recomputed = ctx is not None and (has_answers or ctx["source"] == "new" or policy.get("old_library_auto_rule") == "v2")
+        if recomputed:
             p = vq.apply_to_plan(p, ctx, policy=policy)
+        mctx = _melody_ctx_for_plan(p, old, new)
+        if mctx is not None and p.get("cues"):  # review windows for the SAME final V bits the cues were built with
+            bits = vq.effective_state(mctx, policy=policy)["bits"] if recomputed else [int(q["vocal"]) for q in mctx["quadratures"]]
+            p = {**p, "melody_flags": vq.melody_flags(mctx, bits)}
         out.append(p)
     _PLANS_CACHE = (signature, out)
     return out
@@ -210,7 +228,7 @@ def _cue_rows(d: dict) -> list[dict]:
     return [{"index": c.get("source_index"), "cue": c["comment"], "state_bits": c["state_bits"], "color_label": c["color_label"],
              "color": c["color"], "analyzer_ms": round(c["analyzer_ms"], 1), "ms": c["pqtz_ms"], "simple_ms": c["simple_ms"],
              "beat_in_bar": c["beat_in_bar"], "shift_beats": c["shift_beats"], "offset_ms": None if c["offset_ms"] is None else round(c["offset_ms"], 1),
-             "quadrature": c.get("quadrature")}
+             "quadrature": c.get("quadrature"), **({"state_scheme": c["state_scheme"]} if c.get("state_scheme") else {})}
             for c in d["cues"]]
 
 

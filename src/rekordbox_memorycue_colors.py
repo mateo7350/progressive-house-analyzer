@@ -40,6 +40,30 @@ PRODUCT_STATE_COLOR_BY_BITS = MappingProxyType({
 })
 
 
+# Melody V1 (user decision 2026-10-01): tracks WITH stored melody evidence use M/V/R bits (Melody, Vocal, Rhythm)
+# instead of H/V/R. Same palette, except PURPLE and ORANGE swap meaning: 011 (Vocal+Rhythm) -> PURPLE and
+# 110 (Melody+Vocal) -> ORANGE. Tracks without melody evidence keep H/V/R and the table above, unchanged.
+MELODY_STATE_COLOR_BY_BITS = MappingProxyType({
+    "000": MEMORY_CUE_COLOR_BY_LABEL["GREEN"],
+    "001": MEMORY_CUE_COLOR_BY_LABEL["AQUAMARINE"],
+    "100": MEMORY_CUE_COLOR_BY_LABEL["YELLOW"],
+    "101": MEMORY_CUE_COLOR_BY_LABEL["BLUE"],
+    "010": MEMORY_CUE_COLOR_BY_LABEL["PINK"],
+    "011": MEMORY_CUE_COLOR_BY_LABEL["PURPLE"],
+    "110": MEMORY_CUE_COLOR_BY_LABEL["ORANGE"],
+    "111": MEMORY_CUE_COLOR_BY_LABEL["RED"],
+})
+
+# state_scheme -> table. "HVR" is the default for every cue that does not say otherwise.
+STATE_COLOR_TABLES = MappingProxyType({"HVR": PRODUCT_STATE_COLOR_BY_BITS, "MVR": MELODY_STATE_COLOR_BY_BITS})
+
+
+def state_color(bits, scheme: str | None = None) -> int | None:
+    """``DjmdCue.Color`` for state ``bits`` under ``scheme`` ("HVR" when None); None for unknown bits/scheme."""
+    table = STATE_COLOR_TABLES.get(scheme or "HVR")
+    return None if table is None else table.get(bits)
+
+
 def memory_cue_color(label: str) -> int:
     """Return the explicit, ground-truth ``DjmdCue.Color`` value."""
     return MEMORY_CUE_COLOR_BY_LABEL[label.strip().upper()]

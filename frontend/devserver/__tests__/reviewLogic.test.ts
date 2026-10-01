@@ -735,6 +735,16 @@ test('suggestedCueTrim: cuts tier-3 (no voice, no harmony) cues first, shortest 
   assert.deepEqual(two.map((s) => s.index), [1, 3]) // both tier-3, shortest first - tier2 not touched yet
 })
 
+test('suggestedCueTrim: Melody V1 cues (MVR) use the same tiers but name melody instead of harmony', () => {
+  const mvr = (index: number, bits: string, ms: number): PreviewCue => ({ ...mkCue(index, bits, ms), state_scheme: 'MVR' })
+  const cues = [mvr(0, '000', 0), mvr(1, '100', 500), ...Array.from({ length: 10 }, (_, i) => mvr(i + 2, '010', 1000 + i * 1000))]
+  const result = suggestedCueTrim(cues, 10)
+  assert.deepEqual(result.map((s) => s.index), [0, 1])
+  assert.match(result[0].reasonEs, /sin voz ni melodía/)
+  assert.match(result[1].reasonEs, /con melodía pero sin voz/)
+  assert.match(suggestedCueTrim([mkCue(0, '000', 0), ...cues.slice(2), mvr(12, '010', 20000)], 10)[0].reasonEs, /sin voz ni armonía/)
+})
+
 test('suggestedCueTrim: falls through to tier 2, then tier 1 only once tier 3 is exhausted', () => {
   const cues = [
     mkCue(0, '000', 0), // tier3, only one - 1000ms

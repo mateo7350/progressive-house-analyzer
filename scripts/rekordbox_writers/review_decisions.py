@@ -58,7 +58,10 @@ def decision_key(plan: dict) -> str:
 
 def fingerprint(plan: dict, grid: list[dict] | None) -> str:
     """Hash of the proposed cues + the PQTZ grid: changes if the analysis or the grid change."""
-    cues = [[round(float(c["start_seconds"]), 3), c.get("state_bits")] for c in plan.get("cues") or []]
+    # A Melody V1 cue adds its scheme: the same bits mean another state and colour under M/V/R, so a decision taken on
+    # the H/V/R proposal must go stale. H/V/R cues keep the exact entry (and fingerprint) they always had.
+    cues = [[round(float(c["start_seconds"]), 3), c.get("state_bits")] + ([c["state_scheme"]] if c.get("state_scheme") else [])
+            for c in plan.get("cues") or []]
     g = [[int(b["time_ms"]), int(b["beat_in_bar"])] for b in (grid or [])]
     return hashlib.sha256(json.dumps({"cues": cues, "grid": g}, separators=(",", ":")).encode()).hexdigest()
 

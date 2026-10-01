@@ -122,6 +122,8 @@ export interface PreviewCue {
    * already shows as "Cuadratura N". Not every source populates it (old plans built before this field existed),
    * so it's nullable even though it's a stable value once present, not a runtime measurement. */
   quadrature?: number | null
+  /** 'MVR' on a Melody V1 track (first bit = Melody instead of Harmony); absent = the usual H/V/R. */
+  state_scheme?: string
   /** Where the ANALYZER itself put the cue (proposal rows only). */
   analyzer_bar?: number | null
   analyzer_pulse?: number | null
@@ -196,9 +198,11 @@ export const REASON_LABEL: Record<string, string> = {
   STATE_BITS_INVALID: 'Estado inválido',
   VOCAL_ANSWER_CHANGED: 'Cambió por tu respuesta de voz',
   VOCAL_QUESTIONS_PENDING: 'Preguntas de voz sin responder',
+  MELODY_CONFUSION: 'Posible confusión de melodía',
+  MELODY_BRIEF: 'Evidencia breve de melodía',
 }
 
-export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'NO_CUES', 'SNAP_FAILED', 'STATE_BITS_INVALID', 'VOCAL_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'PHRASE_UNCERTAIN', 'SHIFT_AMBIGUOUS', 'PHASE_DISAGREEMENT', 'PHRASE_NO_ANCHOR', 'EMPTY_INTRO', 'LARGE_OFFSET', 'FEW_CUES']
+export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'NO_CUES', 'SNAP_FAILED', 'STATE_BITS_INVALID', 'VOCAL_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'PHRASE_UNCERTAIN', 'SHIFT_AMBIGUOUS', 'PHASE_DISAGREEMENT', 'PHRASE_NO_ANCHOR', 'MELODY_CONFUSION', 'MELODY_BRIEF', 'EMPTY_INTRO', 'LARGE_OFFSET', 'FEW_CUES']
 
 export function reasonLabel(code: string): string {
   return REASON_LABEL[code] ?? code
@@ -897,13 +901,25 @@ export function firstCueMs(preview: Pick<ReviewPreview, 'after'>): number | null
  * 2 = no voice but has harmony (yellow/blue) - cut second.
  * 3 = no voice and no harmony (green/aquamarine) - cut first.
  * Matches src/rekordbox_memorycue_colors.py's real bits->color table exactly: state_bits is "HVR"
- * (Harmonic, Vocal, Rhythm), and the color is decided by the state the cue ENTERS, not the one it leaves. */
+ * (Harmonic, Vocal, Rhythm), and the color is decided by the state the cue ENTERS, not the one it leaves.
+ * Melody V1 tracks (state_scheme 'MVR') use the same tiers with Melody in Harmony's place: tier 2 = melody without
+ * voice, tier 3 = neither voice nor melody. */
 export type CueTrimTier = 1 | 2 | 3
 
 export const CUE_TRIM_REASON: Record<CueTrimTier, string> = {
   3: 'Se sugiere sacar este cue: da entrada a una sección sin voz ni armonía.',
   2: 'Se sugiere sacar este cue: da entrada a una sección con armonía pero sin voz.',
   1: 'Se sugiere sacar este cue como último recurso: da entrada a una sección con voz.',
+}
+
+export const CUE_TRIM_REASON_MELODY: Record<CueTrimTier, string> = {
+  3: 'Se sugiere sacar este cue: da entrada a una sección sin voz ni melodía.',
+  2: 'Se sugiere sacar este cue: da entrada a una sección con melodía pero sin voz.',
+  1: 'Se sugiere sacar este cue como último recurso: da entrada a una sección con voz.',
+}
+
+function trimReason(tier: CueTrimTier, scheme: string | undefined): string {
+  return (scheme === 'MVR' ? CUE_TRIM_REASON_MELODY : CUE_TRIM_REASON)[tier]
 }
 
 export interface CueTrimSuggestion {
@@ -942,22 +958,23 @@ export function suggestedCueTrim(cues: PreviewCue[], limit = 10): CueTrimSuggest
   const withLength = byTime.map((x, i) => ({
     index: x.cue.index,
     tier: cueTier(x.cue.state_bits),
+    scheme: x.cue.state_scheme,
     lengthMs: i + 1 < byTime.length ? byTime[i + 1].ms - x.ms : Infinity,
   }))
 
   const excess = cues.length - limit
-  const candidates: Array<{ index: number | null; tier: CueTrimTier }> = []
+  const candidates: Array<{ index: number | null; tier: CueTrimTier; scheme: string | undefined }> = []
   for (const tier of [3, 2, 1] as const) {
     withLength
       .filter((c) => c.tier === tier)
       .sort((a, b) => a.lengthMs - b.lengthMs)
-      .forEach((c) => candidates.push({ index: c.index, tier: c.tier }))
+      .forEach((c) => candidates.push({ index: c.index, tier: c.tier, scheme: c.scheme }))
   }
 
   return candidates
-    .filter((c): c is { index: number; tier: CueTrimTier } => c.index !== null)
+    .filter((c): c is { index: number; tier: CueTrimTier; scheme: string | undefined } => c.index !== null)
     .slice(0, excess)
-    .map((c) => ({ index: c.index, tier: c.tier, reasonEs: CUE_TRIM_REASON[c.tier] }))
+    .map((c) => ({ index: c.index, tier: c.tier, reasonEs: trimReason(c.tier, c.scheme) }))
 }
 
 /** Seconds of context played before/after the cue by default - mirrors vocalLogic.CLIP_CONTEXT_PAD_SECONDS's role. */

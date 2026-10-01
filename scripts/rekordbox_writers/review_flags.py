@@ -37,7 +37,9 @@ EMPTY_INTRO_MIN_BEATS = 1.0
 
 BLOCKER, REVIEW = "blocker", "review"
 BLOCKER_CODES = ("NOT_IN_REKORDBOX", "NO_GRID", "NO_CUES", "SNAP_FAILED", "STATE_BITS_INVALID")
-REVIEW_CODES = ("PHASE_DISAGREEMENT", "SHIFT_AMBIGUOUS", "EMPTY_INTRO", "LARGE_OFFSET", "FEW_CUES", "OVER_LIMIT", "PHRASE_UNCERTAIN", "PHRASE_NO_ANCHOR", "VOCAL_ANSWER_CHANGED", "VOCAL_QUESTIONS_PENDING")
+REVIEW_CODES = ("PHASE_DISAGREEMENT", "SHIFT_AMBIGUOUS", "EMPTY_INTRO", "LARGE_OFFSET", "FEW_CUES", "OVER_LIMIT", "PHRASE_UNCERTAIN", "PHRASE_NO_ANCHOR", "VOCAL_ANSWER_CHANGED", "VOCAL_QUESTIONS_PENDING",
+                "MELODY_CONFUSION", "MELODY_BRIEF")
+MELODY_REASON_ES = {"grave": "grave", "nota_fija": "nota fija", "debil": "débil"}
 
 # ---- phrase rule ---------------------------------------------------------------------------------
 PHRASE_BARS = 8  # a phrase = 8 bars = 32 pulses (the analyzer's quadrature)
@@ -104,6 +106,11 @@ def _flag(code: str, severity: str, reason: str, **data) -> dict:
     return {"code": code, "severity": severity, "reason_es": reason, "data": data}
 
 
+def _mm_ss(seconds: float) -> str:
+    s = int(seconds)
+    return f"{s // 60}:{s % 60:02d}"
+
+
 def _plural(n: int, one: str, many: str) -> str:
     return one if abs(n) == 1 else many
 
@@ -141,6 +148,15 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
                            base_cues=len(plan.get("vocal_base_cues") or []), cues=n))
     if plan.get("vocal_pending"):  # has doubtful vocal quadratures with no current answer - separate from vocal_changed above
         flags.append(_flag("VOCAL_QUESTIONS_PENDING", REVIEW, "Tiene preguntas de voz sin responder en «Vocales»: contestalas antes de aprobar sin dudas."))
+    melody = plan.get("melody_flags") or {}  # Melody V1 review windows (melody_rule_v1.review_flags), only on melody tracks
+    if melody.get("confusion"):
+        where = ", ".join(f"{_mm_ss(w['start_seconds'])} ({', '.join(MELODY_REASON_ES.get(r, r) for r in w['reasons'])})" for w in melody["confusion"])
+        flags.append(_flag("MELODY_CONFUSION", REVIEW, f"Posible confusión de melodía en {where}: confirmá por oído que es una melodía.",
+                           windows=melody["confusion"]))
+    if melody.get("brief"):
+        where = ", ".join(f"{_mm_ss(w['start_seconds'])}–{_mm_ss(w['end_seconds'])}" for w in melody["brief"])
+        flags.append(_flag("MELODY_BRIEF", REVIEW, f"Evidencia breve de melodía en {where}: escuchá la ventana completa para confirmarla.",
+                           windows=melody["brief"]))
     if not (in_rekordbox and grid and n) or any(f["code"] == "STATE_BITS_INVALID" for f in flags):
         return flags
     cue_ms = [float(c["start_seconds"]) * 1000.0 for c in cues]

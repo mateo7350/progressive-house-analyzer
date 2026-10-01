@@ -17,33 +17,42 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from post_vocal_v2 import MIN_REAL_COVERAGE, VOCAL_RULE_VERSION, post_vocal_v2  # noqa: E402
 from src.memory_cue_projection import project_state_runs  # noqa: E402
-from src.rekordbox_memorycue_colors import MEMORY_CUE_COLOR_BY_LABEL, PRODUCT_STATE_COLOR_BY_BITS  # noqa: E402
+from src.rekordbox_memorycue_colors import MEMORY_CUE_COLOR_BY_LABEL, PRODUCT_STATE_COLOR_BY_BITS, state_color  # noqa: E402
 
 LIB = ROOT / "output" / "memory_cue_library_preparation_v1" / "full_frozen_hvr_v1"
 OUT = ROOT / "output" / "vocal_rule_v2_dryrun_v1"
 LABEL_BY_INT = {v: k for k, v in MEMORY_CUE_COLOR_BY_LABEL.items()}
 
 
-def label(bits: str) -> str:
-    return LABEL_BY_INT[PRODUCT_STATE_COLOR_BY_BITS[bits]]
+def label(bits: str, scheme: str | None = None) -> str:
+    """Colour label of ``bits``: H/V/R table by default, the Melody V1 table for scheme "MVR"."""
+    return LABEL_BY_INT[PRODUCT_STATE_COLOR_BY_BITS[bits] if scheme in (None, "HVR") else state_color(bits, scheme)]
 
 
 def state_runs(rows: list[dict]) -> list[dict]:
-    """Same run construction as the frozen preparation script (copied logic, not imported)."""
+    """Same run construction as the frozen preparation script (copied logic, not imported). Rows of a Melody V1 track
+    carry ``state_scheme`` "MVR" (colour from that table) and ``protected`` (Evidencia breve: never compressed)."""
     result, i = [], 0
     while i < len(rows):
         j = i + 1
         while j < len(rows) and rows[j]["state_bits"] == rows[i]["state_bits"]:
             j += 1
-        result.append({"run": len(result) + 1, "start_quadrature": rows[i]["quadrature"], "end_quadrature": rows[j - 1]["quadrature"],
-                       "start_seconds": rows[i]["start_seconds"], "end_seconds": rows[j - 1]["end_seconds"], "state_bits": rows[i]["state_bits"],
-                       "color": label(rows[i]["state_bits"]), "quadrature_count": j - i})
+        run = {"run": len(result) + 1, "start_quadrature": rows[i]["quadrature"], "end_quadrature": rows[j - 1]["quadrature"],
+               "start_seconds": rows[i]["start_seconds"], "end_seconds": rows[j - 1]["end_seconds"], "state_bits": rows[i]["state_bits"],
+               "color": label(rows[i]["state_bits"], rows[i].get("state_scheme")), "quadrature_count": j - i}
+        if any(r.get("protected") for r in rows[i:j]):
+            run["protected"] = True
+        result.append(run)
         i = j
     return result
 
 
 def project(rows: list[dict]) -> list[dict]:
-    return project_state_runs(state_runs(rows), protect_vocal_transitions=True)[1]
+    cues = project_state_runs(state_runs(rows), protect_vocal_transitions=True)[1]
+    scheme = rows[0].get("state_scheme") if rows else None
+    if scheme and scheme != "HVR":
+        cues = [{**c, "state_scheme": scheme} for c in cues]
+    return cues
 
 
 def compare_cues(old: list[dict], new: list[dict]) -> dict:

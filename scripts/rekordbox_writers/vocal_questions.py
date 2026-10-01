@@ -36,6 +36,7 @@ import vocal_rule_v2_dryrun_v1 as dry  # noqa: E402  (state_runs / project_state
 from bar_positions import Locator, bar_pulse_label  # noqa: E402
 from rhythm_jump_rule import rhythm_bits, rhythm_threshold  # noqa: E402,F401  (shared with the analyzer)
 from rhythm_kick_floor import KICK_BARS_DIR, RHYTHM_RULE, load_kick_bars, rhythm_bits_with_kick  # noqa: E402,F401  (shared with the analyzer)
+from melody_rule_v1 import MELODY_BARS_DIR, MELODY_RULE, load_melody_bars, melody_state, review_flags as melody_review_flags  # noqa: E402,F401
 
 DOUBT_BAND = (0.12, 0.36)
 ANSWERS_DIR = ROOT / "data" / "vocal_answers"
@@ -90,11 +91,32 @@ def rhythm_rule_changed(ctx: dict) -> bool:
     return any(q.get("rhythm_loaded_frozen", q["rhythm_loaded"]) != q["rhythm_loaded"] for q in ctx["quadratures"])
 
 
+def plan_cue(c: dict) -> dict:
+    """A projected cue in the plan shape. ``state_scheme`` is only present on Melody V1 (M/V/R) cues, so H/V/R cues
+    keep exactly the shape (and decision fingerprint) they always had."""
+    scheme = c.get("state_scheme")
+    out = {"start_seconds": c["start_seconds"], "state_bits": c["state_bits"], "color_label": dry.label(c["state_bits"], scheme), "source_color_label": None}
+    if scheme:
+        out["state_scheme"] = scheme
+    return out
+
+
 def base_cues(ctx: dict) -> list[dict]:
     """The track's proposed cues BEFORE any vocal answer, with the current rhythm rule: the stored (frozen) vocal bits,
     through the same projection the frozen library used. Same cue shape apply_to_plan() produces."""
-    return [{"start_seconds": c["start_seconds"], "state_bits": c["state_bits"], "color_label": dry.label(c["state_bits"]), "source_color_label": None}
-            for c in cues_from_bits(ctx, [int(q["vocal"]) for q in ctx["quadratures"]])]
+    return [plan_cue(c) for c in cues_from_bits(ctx, [int(q["vocal"]) for q in ctx["quadratures"]])]
+
+
+def has_melody(ctx: dict | None) -> bool:
+    return bool(ctx and ctx.get("melody"))
+
+
+def melody_flags(ctx: dict, bits: list[int]) -> dict | None:
+    """Melody V1 review windows (Posible confusión / Evidencia breve) for the final V bits; None without melody."""
+    if not has_melody(ctx):
+        return None
+    st = melody_state(ctx["melody"], bits, [int(q["rhythm_loaded"]) for q in ctx["quadratures"]])
+    return melody_review_flags(st, ctx["quadratures"])
 
 
 # old_contexts/new_contexts still bind their default paths at import time. Reviewed 2026-09-27 and accepted as low
@@ -105,9 +127,17 @@ def old_contexts(library: Path = LIBRARY) -> list[dict]:
     for tr in summary["tracks"]:
         raw = library / "vocal" / f"{tr['audio_sha256']}.json"
         if raw.is_file():
-            out.append({"content_id": str(tr["content_id"]), "track_id": None, "track": tr["track"], "path": tr["path"], "source": "old",
-                        "audio_sha256": tr["audio_sha256"], "quadratures": with_rhythm_rule(tr["quadratures"], load_kick_bars(str(tr["content_id"]), tr["quadratures"])), "native_path": raw})
+            ctx = {"content_id": str(tr["content_id"]), "track_id": None, "track": tr["track"], "path": tr["path"], "source": "old",
+                   "audio_sha256": tr["audio_sha256"], "quadratures": with_rhythm_rule(tr["quadratures"], load_kick_bars(str(tr["content_id"]), tr["quadratures"])), "native_path": raw}
+            out.append(_with_melody(ctx))
     return out
+
+
+def _with_melody(ctx: dict) -> dict:
+    """Attaches the stored Melody V1 evidence (only when it exists for this exact quadrature grid). Without it the
+    context is returned untouched and the track keeps the Harmony bit everywhere."""
+    melody = load_melody_bars(context_key(ctx), ctx["quadratures"])
+    return {**ctx, "melody": melody} if melody is not None else ctx
 
 
 def new_contexts(root: Path = NEW_LIBRARY) -> list[dict]:
@@ -121,8 +151,8 @@ def new_contexts(root: Path = NEW_LIBRARY) -> list[dict]:
         s = json.loads(summary.read_text(encoding="utf-8"))
         tid = s.get("track_id") or folder.name
         qs = json.loads(timeline.read_text(encoding="utf-8"))["quadratures"]
-        out.append({"content_id": None, "track_id": tid, "track": Path(s["audio_path"]).stem, "path": s["audio_path"], "source": "new",
-                    "audio_sha256": None, "quadratures": with_rhythm_rule(qs, load_kick_bars(f"pha_{tid}", qs, folder)), "native_path": native})
+        out.append(_with_melody({"content_id": None, "track_id": tid, "track": Path(s["audio_path"]).stem, "path": s["audio_path"], "source": "new",
+                                 "audio_sha256": None, "quadratures": with_rhythm_rule(qs, load_kick_bars(f"pha_{tid}", qs, folder)), "native_path": native}))
     return out
 
 
@@ -218,8 +248,21 @@ def apply_answers(auto: list[int], facts: list[dict], answers: dict[int, str]) -
 
 
 def cues_from_bits(ctx: dict, bits: list[int]) -> list[dict]:
-    """Timeline -> state runs -> project_state_runs (unchanged) -> cues with canonical colours."""
+    """Timeline -> state runs -> project_state_runs -> cues with canonical colours.
+
+    Melody V1: a track WITH stored melody evidence uses M/V/R (the M bit from melody_rule_v1, computed with these
+    final V bits and the current R bits) and the Melody colour table; its "Evidencia breve" quadratures are protected
+    from compression. A track without it keeps H/V/R exactly as before."""
     rows = []
+    if has_melody(ctx):
+        st = melody_state(ctx["melody"], list(bits), [int(q["rhythm_loaded"]) for q in ctx["quadratures"]])
+        brief = set(st["brief"])
+        for i, (q, b) in enumerate(zip(ctx["quadratures"], bits)):
+            row = {**q, "vocal": b, "melody": st["m"][i], "state_bits": f"{st['m'][i]}{b}{q['rhythm_loaded']}", "state_scheme": "MVR"}
+            if i in brief:
+                row["protected"] = True
+            rows.append(row)
+        return dry.project(rows)
     for q, b in zip(ctx["quadratures"], bits):
         rows.append({**q, "vocal": b, "state_bits": f"{q['harmonic']}{b}{q['rhythm_loaded']}"})
     return dry.project(rows)
@@ -229,13 +272,15 @@ def diff_cues(before: list[dict], after: list[dict]) -> list[dict]:
     b = {c["quadrature"]: c for c in before}
     a = {c["quadrature"]: c for c in after}
     changes = []
+    def lab(c: dict) -> str:
+        return dry.label(c["state_bits"], c.get("state_scheme"))
     for q in sorted(set(a) | set(b)):
         if q in b and q not in a:
-            changes.append({"kind": "removed", "quadrature": q, "time_seconds": b[q]["start_seconds"], "before": dry.label(b[q]["state_bits"]), "after": None})
+            changes.append({"kind": "removed", "quadrature": q, "time_seconds": b[q]["start_seconds"], "before": lab(b[q]), "after": None})
         elif q in a and q not in b:
-            changes.append({"kind": "added", "quadrature": q, "time_seconds": a[q]["start_seconds"], "before": None, "after": dry.label(a[q]["state_bits"])})
-        elif a[q]["state_bits"] != b[q]["state_bits"]:
-            changes.append({"kind": "recolored", "quadrature": q, "time_seconds": a[q]["start_seconds"], "before": dry.label(b[q]["state_bits"]), "after": dry.label(a[q]["state_bits"])})
+            changes.append({"kind": "added", "quadrature": q, "time_seconds": a[q]["start_seconds"], "before": None, "after": lab(a[q])})
+        elif a[q]["state_bits"] != b[q]["state_bits"] or a[q].get("state_scheme") != b[q].get("state_scheme"):
+            changes.append({"kind": "recolored", "quadrature": q, "time_seconds": a[q]["start_seconds"], "before": lab(b[q]), "after": lab(a[q])})
     return changes
 
 
@@ -534,11 +579,11 @@ def apply_to_plan(plan: dict, ctx: dict, directory: Path | None = None, policy: 
     tracks without answers keep exactly the cues (and decision fingerprints) they had."""
     directory = answers_dir(directory)
     st = effective_state(ctx, directory, policy)
-    original = [(round(float(c["start_seconds"]), 3), c["state_bits"]) for c in plan["cues"]]
-    new = [(round(float(c["start_seconds"]), 3), c["state_bits"]) for c in st["cues"]]
+    original = [(round(float(c["start_seconds"]), 3), c["state_bits"], c.get("state_scheme")) for c in plan["cues"]]
+    new = [(round(float(c["start_seconds"]), 3), c["state_bits"], c.get("state_scheme")) for c in st["cues"]]
     if original == new:
         return plan
-    cues = [{"start_seconds": c["start_seconds"], "state_bits": c["state_bits"], "color_label": dry.label(c["state_bits"]), "source_color_label": None} for c in st["cues"]]
+    cues = [plan_cue(c) for c in st["cues"]]
     return {**plan, "cues": cues, "vocal_changed": True, "vocal_base_cues": plan["cues"]}
 
 

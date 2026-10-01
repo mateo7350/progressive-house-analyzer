@@ -15,7 +15,8 @@ def project_state_runs(runs: list[dict], *, protect_vocal_transitions: bool = Tr
     non-``000`` → ``000`` state run remains an ordinary projected transition
     and therefore emits GREEN. If cue pressure exceeds ten, a
     temporary A→B→A run can be omitted only when neither boundary changes the
-    Vocal bit. The initial run stays implicit.
+    Vocal bit. A run marked ``protected`` (Melody V1 "Evidencia breve", 2026-10-01)
+    is never omitted either. The initial run stays implicit.
     """
     active = [dict(run, source_runs=[run["run"]]) for run in runs]
     removed = []
@@ -24,6 +25,7 @@ def project_state_runs(runs: list[dict], *, protect_vocal_transitions: bool = Tr
             (
                 i for i in range(1, len(active) - 1)
                 if active[i]["quadrature_count"] == 1
+                and not active[i].get("protected")
                 and active[i - 1]["state_bits"] == active[i + 1]["state_bits"]
                 and (
                     not protect_vocal_transitions
