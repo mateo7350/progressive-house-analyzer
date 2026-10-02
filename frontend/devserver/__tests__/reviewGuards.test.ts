@@ -350,6 +350,24 @@ async function main() {
     assert.equal(okUndo!.status, 200)
   })
 
+  await test('Preguntas: melody/rhythm answers carry their kind; a vocal answer reaches Python exactly as before; a bad kind is refused', async () => {
+    const { handler, calls } = makeHandler({ 'vocal-answer': { ok: true }, 'vocal-batch-undo': { ok: true }, 'question-list': { ok: true, questions: [] } })
+    await handler.handle('POST', '/api/rekordbox-review/vocal-answer', q(), { contentId: '113804395', quadrature: 18, respuesta: 'no', kind: 'vocal' })
+    assert.deepEqual(calls[0], { command: 'vocal-answer', payload: { contentId: '113804395', quadrature: 18, respuesta: 'no' } })
+    await handler.handle('POST', '/api/rekordbox-review/vocal-answer', q(), { contentId: '113804395', quadrature: 18, respuesta: 'si', kind: 'melody' })
+    assert.deepEqual(calls[1], { command: 'vocal-answer', payload: { contentId: '113804395', quadrature: 18, respuesta: 'si', kind: 'melody' } })
+    await handler.handle('POST', '/api/rekordbox-review/vocal-batch-undo', q(), { contentId: '113804395', quadratures: [3, 4], kind: 'rhythm' })
+    assert.deepEqual(calls[2], { command: 'vocal-batch-undo', payload: { contentId: '113804395', quadratures: [3, 4], kind: 'rhythm' } })
+    const bad = await handler.handle('POST', '/api/rekordbox-review/vocal-answer', q(), { contentId: '113804395', quadrature: 18, respuesta: 'si', kind: 'harmony' })
+    assert.equal(bad!.status, 400)
+    const list = await handler.handle('GET', '/api/rekordbox-review/question-list', q('kind=rhythm'), null)
+    assert.equal(list!.status, 200)
+    assert.deepEqual(calls[3], { command: 'question-list', payload: { kind: 'rhythm', playlist: '' } })
+    const badList = await handler.handle('GET', '/api/rekordbox-review/question-list', q('kind=x'), null)
+    assert.equal(badList!.status, 400)
+    assert.equal(calls.length, 4)
+  })
+
   await test('a track that changes cues from a vocal answer is relayed as an ordinary message, never auto-written', async () => {
     const { handler } = makeHandler({ 'vocal-answer': { ok: true, cuesChanged: true, message: 'Guardado. Este track vuelve a «Para revisar»: cambió por tu respuesta de voz.' } })
     const res = await handler.handle('POST', '/api/rekordbox-review/vocal-answer', q(), { contentId: '113804395', quadrature: 18, respuesta: 'no' })

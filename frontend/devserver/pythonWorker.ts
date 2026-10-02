@@ -29,9 +29,10 @@ export type RunPython = (command: string, payload: Record<string, unknown>) => P
 export const WORKER_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   'status', 'health', 'library-list', 'vocal-policy', 'vocal-list', 'vocal-siblings', 'vocal-audio-info',
   'preview', 'delete-preview', 'delete-preview-batch', 'waveform-3band', 'unanalyzed-tracks', 'review-list',
+  'question-list',
 ])
 
-export const LONG_COMMANDS: ReadonlySet<string> = new Set(['review-list', 'unanalyzed-tracks', 'vocal-list'])
+export const LONG_COMMANDS: ReadonlySet<string> = new Set(['review-list', 'unanalyzed-tracks', 'vocal-list', 'question-list'])
 
 // Measured on the real library (259 tracks, 466 read-only requests): ~67 MB at start, ~881 MB after the first
 // review-list, plateau ~985 MB, no growth over repeated review-lists. 2 GB leaves room for the library to roughly

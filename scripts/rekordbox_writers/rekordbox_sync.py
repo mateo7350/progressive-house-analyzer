@@ -435,7 +435,7 @@ def drop_vocal_changed_if_approved(flags: list[dict], decision: dict | None, fp)
     on a track that DOES still need review) is untouched."""
     if not rd.usable(decision, fp):
         return flags
-    return [f for f in flags if f["code"] != "VOCAL_ANSWER_CHANGED"]
+    return [f for f in flags if f["code"] not in ("VOCAL_ANSWER_CHANGED", "QUESTION_ANSWER_CHANGED")]
 
 
 def eligibility(flags: list[dict], decision: dict | None, fp, d: dict) -> tuple[bool, str]:

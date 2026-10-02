@@ -38,7 +38,8 @@ EMPTY_INTRO_MIN_BEATS = 1.0
 BLOCKER, REVIEW = "blocker", "review"
 BLOCKER_CODES = ("NOT_IN_REKORDBOX", "NO_GRID", "NO_CUES", "SNAP_FAILED", "STATE_BITS_INVALID")
 REVIEW_CODES = ("PHASE_DISAGREEMENT", "SHIFT_AMBIGUOUS", "EMPTY_INTRO", "LARGE_OFFSET", "FEW_CUES", "OVER_LIMIT", "PHRASE_UNCERTAIN", "PHRASE_NO_ANCHOR", "VOCAL_ANSWER_CHANGED", "VOCAL_QUESTIONS_PENDING",
-                "MELODY_CONFUSION", "MELODY_BRIEF")
+                "MELODY_CONFUSION", "MELODY_BRIEF", "QUESTION_ANSWER_CHANGED")
+ANSWER_KIND_ES = {"melody": "melodía", "rhythm": "ritmo"}
 MELODY_REASON_ES = {"grave": "grave", "nota_fija": "nota fija", "debil": "débil"}
 
 # ---- phrase rule ---------------------------------------------------------------------------------
@@ -143,7 +144,11 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
         flags.append(_flag("OVER_LIMIT", REVIEW, f"Se proponen {n} cues y Rekordbox admite {CUE_LIMIT}: elegí cuáles quitar.", cues=n))
     elif 0 < n <= FEW_CUES_MAX:
         flags.append(_flag("FEW_CUES", REVIEW, f"Solo se {_plural(n, 'propone 1 cue', f'proponen {n} cues')}: revisá que no falte ninguno.", cues=n))
-    if plan.get("vocal_changed"):  # the cues were recomputed from the user's vocal answers (never written on their own)
+    if plan.get("vocal_changed") and plan.get("answer_kinds"):  # melody/rhythm answers took part (Preguntas)
+        kinds = " y ".join(ANSWER_KIND_ES.get(k, k) for k in plan["answer_kinds"])
+        flags.append(_flag("QUESTION_ANSWER_CHANGED", REVIEW, f"Cambió por tus respuestas de {kinds}: mirá la vista previa (antes y después) y aprobalo de nuevo.",
+                           base_cues=len(plan.get("vocal_base_cues") or []), cues=n, kinds=plan["answer_kinds"]))
+    elif plan.get("vocal_changed"):  # the cues were recomputed from the user's vocal answers (never written on their own)
         flags.append(_flag("VOCAL_ANSWER_CHANGED", REVIEW, "Cambió por tu respuesta de voz: mirá la vista previa (antes y después) y aprobalo de nuevo.",
                            base_cues=len(plan.get("vocal_base_cues") or []), cues=n))
     if plan.get("vocal_pending"):  # has doubtful vocal quadratures with no current answer - separate from vocal_changed above

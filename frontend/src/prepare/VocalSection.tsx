@@ -23,16 +23,19 @@ import type { ReviewState } from './ReviewSection'
 import { AudioExclusivityContext } from './audioExclusivity'
 import { SkeletonRows } from '../app/LoadingSkeleton'
 import {
-  ANSWER_LABEL, CLIP_CONTEXT_PAD_SECONDS, EXTENDED_CLIP_CONTEXT_PAD_SECONDS, HELP_TEXT, absoluteMsInClip, adjacentPendingIndex, adjustGroupPending,
-  answerStatusLabel, applyLocalAnswer, chartModel, clipDurationForPad, clipUrl, coveragePercentLabel,
+  ANSWER_LABEL, CHART_CAPTION, CLIP_CONTEXT_PAD_SECONDS, EXTENDED_CLIP_CONTEXT_PAD_SECONDS, HELP_TEXT_BY_KIND, KIND_LABEL, QUESTION_KINDS, QUESTION_TEXT,
+  absoluteMsInClip, adjacentPendingIndex, adjustGroupPending,
+  answerStatusLabel, applyLocalAnswer, chartModel, clipDurationForPad, clipUrl, kindOf, questionFactsLine,
   firstVocalHitOffsetSeconds, jumpTargetInClip, isPending, nextPendingIndex,
   progressOf, progressText, removeTrackQuestions,
-  type VocalQuestion, type VocalResponse,
+  type QuestionKind, type VocalQuestion, type VocalResponse,
 } from './vocalLogic'
 
 const smallBtn = buttonSmall
 
-export function useVocalState() {
+/** `kind` (2026-10-02, "Preguntas"): AppShell creates one instance per bit - 'vocal' (the original, unchanged: same
+ * list endpoint, same requests), 'melody' and 'rhythm' (question-list + the same answer routes with `kind`). */
+export function useVocalState(kind: QuestionKind = 'vocal') {
   const [questions, setQuestions] = useState<VocalQuestion[]>([])
   const [groups, setGroups] = useState<PlaylistGroup[]>([])
   const [playlistsAvailable, setPlaylistsAvailable] = useState(true)
@@ -52,20 +55,20 @@ export function useVocalState() {
   const refresh = useCallback(async (playlist?: string) => {
     setLoading(true)
     setError(null)
-    const res = await reviewApi.vocalList(playlist)
+    const res = kind === 'vocal' ? await reviewApi.vocalList(playlist) : await reviewApi.questionList(kind, playlist)
     if (res.ok) {
       setQuestions(res.data.questions)
       setGroups(res.data.groups)
       setPlaylistsAvailable(res.data.playlistsAvailable)
     } else setError(res.message)
     setLoading(false)
-  }, [])
+  }, [kind])
 
   // Every mutation below: ONE network call, then an OPTIMISTIC local update - never a full list refresh.
   const answer = useCallback(async (q: VocalQuestion, respuesta: VocalResponse): Promise<string | null> => {
     setSaving(true)
     setNotice(null)
-    const res = await reviewApi.vocalAnswer(q.contentId, q.quadrature, respuesta)
+    const res = await reviewApi.vocalAnswer(q.contentId, q.quadrature, respuesta, kind)
     setSaving(false)
     if (!res.ok) {
       setNotice(res.message)
@@ -75,12 +78,12 @@ export function useVocalState() {
     setQuestions((qs) => applyLocalAnswer(qs, q.contentId, [q.quadrature], respuesta, new Date().toISOString()))
     if (wasPending) setGroups((gs) => adjustGroupPending(gs, q.groups, -1))
     return res.data.message
-  }, [])
+  }, [kind])
 
   const undo = useCallback(async (q: VocalQuestion): Promise<string | null> => {
     setSaving(true)
     setNotice(null)
-    const res = await reviewApi.vocalUndo(q.contentId, q.quadrature)
+    const res = await reviewApi.vocalUndo(q.contentId, q.quadrature, kind)
     setSaving(false)
     if (!res.ok) {
       setNotice(res.message)
@@ -90,12 +93,12 @@ export function useVocalState() {
     setQuestions((qs) => applyLocalAnswer(qs, q.contentId, [q.quadrature], null, null))
     if (!wasPending) setGroups((gs) => adjustGroupPending(gs, q.groups, 1))
     return res.data.message
-  }, [])
+  }, [kind])
 
   const batchAnswer = useCallback(async (contentId: string, quadratures: number[], respuesta: VocalResponse, groupIds: string[]): Promise<string | null> => {
     setSaving(true)
     setNotice(null)
-    const res = await reviewApi.vocalBatchAnswer(contentId, quadratures, respuesta)
+    const res = await reviewApi.vocalBatchAnswer(contentId, quadratures, respuesta, kind)
     setSaving(false)
     if (!res.ok) {
       setNotice(res.message)
@@ -104,12 +107,12 @@ export function useVocalState() {
     setQuestions((qs) => applyLocalAnswer(qs, contentId, quadratures, respuesta, new Date().toISOString()))
     setGroups((gs) => adjustGroupPending(gs, groupIds, -quadratures.length))
     return res.data.message
-  }, [])
+  }, [kind])
 
   const batchUndo = useCallback(async (contentId: string, quadratures: number[], groupIds: string[]): Promise<string | null> => {
     setSaving(true)
     setNotice(null)
-    const res = await reviewApi.vocalBatchUndo(contentId, quadratures)
+    const res = await reviewApi.vocalBatchUndo(contentId, quadratures, kind)
     setSaving(false)
     if (!res.ok) {
       setNotice(res.message)
@@ -118,7 +121,7 @@ export function useVocalState() {
     setQuestions((qs) => applyLocalAnswer(qs, contentId, quadratures, null, null))
     setGroups((gs) => adjustGroupPending(gs, groupIds, quadratures.length))
     return res.data.message
-  }, [])
+  }, [kind])
 
   useEffect(() => {
     void refresh()
@@ -181,7 +184,7 @@ export function useVocalState() {
   }, [staged, applying, questions, answer])
 
   return {
-    questions, groups, playlistsAvailable, loading, error, notice, saving, refresh, answer, undo, batchAnswer, batchUndo, removeTrack,
+    kind, questions, groups, playlistsAvailable, loading, error, notice, saving, refresh, answer, undo, batchAnswer, batchUndo, removeTrack,
     staged, stageAnswer, unstage, applying, applyProgress, applyStaged,
   }
 }
@@ -190,17 +193,23 @@ export function useVocalState() {
  * both for the per-row "Preguntas de voz sin responder (N)" chip count and for the "Vocales" tab in ReviewDetail. */
 export type VocalState = ReturnType<typeof useVocalState>
 
-function MiniChart({ profile }: { profile: VocalQuestion['profile'] }) {
+/** `bars` (Melody / Rhythm questions): one bar per sample instead of the vocal score line - green when at or over the
+ * threshold. The vocal chart is drawn exactly as before. */
+function MiniChart({ profile, bars = false }: { profile: VocalQuestion['profile']; bars?: boolean }) {
   const W = 480
   const H = 64
   const m = chartModel(profile, { width: W, height: H })
   const path = m.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+  const barW = m.points.length ? (W / m.points.length) * 0.7 : 0
   return (
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H, background: colors.inputBg, border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
       <rect x={m.quadStartX} y={0} width={Math.max(0, m.quadEndX - m.quadStartX)} height={H} fill={colors.accentWash} />
+      {bars && m.points.map((p, i) => (
+        <rect key={i} x={p.x - barW / 2} y={p.y} width={barW} height={Math.max(0, H - p.y)} fill={p.aboveThreshold ? colors.good : colors.accent} opacity={0.85} />
+      ))}
       <line x1={0} x2={W} y1={m.thresholdY} y2={m.thresholdY} stroke={colors.warn} strokeDasharray="3 3" strokeWidth={1} />
-      <path d={path} fill="none" stroke={colors.accent} strokeWidth={1.5} />
-      {m.points.filter((p) => p.aboveThreshold).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={1.6} fill={colors.good} />)}
+      {!bars && <path d={path} fill="none" stroke={colors.accent} strokeWidth={1.5} />}
+      {!bars && m.points.filter((p) => p.aboveThreshold).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={1.6} fill={colors.good} />)}
       <line x1={m.quadStartX} x2={m.quadStartX} y1={0} y2={H} stroke={colors.textFaint} strokeWidth={1} />
       <line x1={m.quadEndX} x2={m.quadEndX} y1={0} y2={H} stroke={colors.textFaint} strokeWidth={1} />
     </svg>
@@ -234,7 +243,9 @@ function AudioClip({ question, id, onMarkBeat, marking, markNotice }: {
   // streamed ffmpeg mp3 - a piped clip has no reliable duration in its container (see vocalLogic.clipDurationForPad).
   // In 'full' mode there is no such precomputed number (the backend doesn't know the track's real length either
   // without decoding it) - duration is left to the browser's own `loadedmetadata` there, same as any normal player.
-  const jumpTarget = jumpTargetInClip(question.profile, pad, full)
+  // Rhythm questions chart three whole quadratures: there is no "first hit" inside this one to jump to.
+  const kind = kindOf(question)
+  const jumpTarget = kind === 'rhythm' ? null : jumpTargetInClip(question.profile, pad, full)
   return (
     <div>
       <ScrubbablePlayer
@@ -249,14 +260,16 @@ function AudioClip({ question, id, onMarkBeat, marking, markNotice }: {
         <span style={{ fontSize: 10.5, color: colors.textFaint }}>
           {question.startLabel} → {question.endLabel}{full ? ' (track completo)' : mode === 'wide' ? ` (con ${EXTENDED_CLIP_CONTEXT_PAD_SECONDS} s de contexto antes y después)` : ' (solo la cuadratura)'}
         </span>
-        <button
-          disabled={jumpTarget === null}
-          title="Salta a la primera marca verde del gráfico, dentro de esta cuadratura, para decidir sin escuchar todo el fragmento"
-          style={jumpTarget === null ? { ...smallBtn, opacity: 0.5, cursor: 'default' } : smallBtn}
-          onClick={() => jumpTarget !== null && playerRef.current?.seekTo(jumpTarget)}
-        >
-          <Volume2 size={11} style={{ marginRight: 4, verticalAlign: -1 }} />Ir a donde detectó voz
-        </button>
+        {kind !== 'rhythm' && (
+          <button
+            disabled={jumpTarget === null}
+            title="Salta a la primera marca verde del gráfico, dentro de esta cuadratura, para decidir sin escuchar todo el fragmento"
+            style={jumpTarget === null ? { ...smallBtn, opacity: 0.5, cursor: 'default' } : smallBtn}
+            onClick={() => jumpTarget !== null && playerRef.current?.seekTo(jumpTarget)}
+          >
+            <Volume2 size={11} style={{ marginRight: 4, verticalAlign: -1 }} />{kind === 'melody' ? 'Ir al primer compás con melodía' : 'Ir a donde detectó voz'}
+          </button>
+        )}
         <button
           title="Un poco más de contexto antes y después de esta cuadratura (10 s)"
           style={mode === 'wide' ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
@@ -342,6 +355,7 @@ function QuestionCard({ question, draftAnswer, onSelectDraft, onSave, stagedAnsw
   // pick > whatever's really saved.
   const effective = draftAnswer ?? stagedAnswer ?? question.answer
   const pending = hasNewDraft || isStaged
+  const kind = kindOf(question)
   const pickStyle = (base: typeof buttonPrimary, picked: boolean, solidColor: string) => ({
     ...base,
     background: picked ? solidColor : base.background,
@@ -351,21 +365,22 @@ function QuestionCard({ question, draftAnswer, onSelectDraft, onSave, stagedAnsw
     <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 16, background: colors.card }}>
       <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{question.track}</div>
       <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>
-        Cuadratura {question.quadrature} · {question.startLabel} → {question.endLabel} · cobertura real {coveragePercentLabel(question.coverage)}
+        Cuadratura {question.quadrature} · {question.startLabel} → {question.endLabel} · {questionFactsLine(question)}
         {question.answerStale && <span style={{ color: colors.warn }}> · decisión vieja: cambió el análisis</span>}
       </div>
+      {kind !== 'vocal' && question.reasons.length > 0 && (
+        <div style={{ fontSize: 11, color: colors.textDim, marginBottom: 10 }}>{question.reasons.join(' ')}</div>
+      )}
       <div style={{ marginBottom: 10 }}><AudioClip question={question} id={`main:${question.id}`} onMarkBeat={onMarkBeat} marking={marking} markNotice={markNotice} /></div>
-      <div style={{ marginBottom: 10 }}><MiniChart profile={question.profile} /></div>
-      <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>
-        Línea punteada: nivel a partir del cual el sistema considera que hay voz. Puntos verdes: donde lo detectó. Franja: esta cuadratura.
-      </div>
+      <div style={{ marginBottom: 10 }}><MiniChart profile={question.profile} bars={kind !== 'vocal'} /></div>
+      <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>{CHART_CAPTION[kind]}</div>
 
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, marginBottom: 12, padding: '8px 10px', background: colors.inputBg, borderRadius: 8 }}>
         <HelpCircle size={14} style={{ flex: 'none', marginTop: 1, color: colors.textFaint }} />
-        <div style={{ fontSize: 11, color: colors.textDim, lineHeight: 1.5 }}>{HELP_TEXT}</div>
+        <div style={{ fontSize: 11, color: colors.textDim, lineHeight: 1.5 }}>{HELP_TEXT_BY_KIND[kind]}</div>
       </div>
 
-      <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>¿Esta cuadratura contiene voz?</div>
+      <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{QUESTION_TEXT[kind]}</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
         <div>
           <button disabled={locked} style={pickStyle(buttonPrimary, effective === 'si', colors.goodSolid)} onClick={() => onSelectDraft('si')}>Sí</button>
@@ -422,7 +437,44 @@ function QuestionCard({ question, draftAnswer, onSelectDraft, onSave, stagedAnsw
  * DIFFERENT track's own Vocales tab (a fresh VocalTab instance) - answer several tracks' worth of doubts, then
  * hit the ONE global "Aplicar" button in ReviewSection.tsx's toolbar to send everything, across every track, in
  * one batch. Nothing here ever triggers that send by itself. */
-export default function VocalTab({ vocal, review, entry }: { vocal: VocalState; review: ReviewState; entry: ReviewEntry }) {
+export default function VocalTab({ vocal, melody, rhythm, review, entry }: {
+  vocal: VocalState
+  melody?: VocalState
+  rhythm?: VocalState
+  review: ReviewState
+  entry: ReviewEntry
+}) {
+  // "Preguntas" (2026-10-02): the same tab for the three bits. Each kind has its own VocalState (AppShell), and the
+  // card/audio/buttons/staging below are shared unchanged; only the selected kind's questions are shown.
+  const states: Record<QuestionKind, VocalState | undefined> = { vocal, melody, rhythm }
+  const [kind, setKind] = useState<QuestionKind>('vocal')
+  const pendingFor = (k: QuestionKind) => (states[k]?.questions ?? []).filter((q) => q.contentId === entry.contentId && isPending(q)).length
+  const totalFor = (k: QuestionKind) => (states[k]?.questions ?? []).filter((q) => q.contentId === entry.contentId).length
+  const active = states[kind] ?? vocal
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        {QUESTION_KINDS.filter((k) => states[k]).map((k) => {
+          const pending = pendingFor(k)
+          return (
+            <button key={k} onClick={() => setKind(k)} style={{ ...smallBtn, ...(kind === k ? { background: colors.accent, color: colors.accentText } : {}) }}>
+              {KIND_LABEL[k]}{totalFor(k) ? ` (${pending ? `${pending} sin responder` : totalFor(k)})` : ''}
+            </button>
+          )
+        })}
+      </div>
+      <KindTab key={kind} kind={kind} vocal={active} review={review} entry={entry} />
+    </div>
+  )
+}
+
+const NO_DOUBTS_TEXT: Record<QuestionKind, string> = {
+  vocal: 'Este track no tiene dudas de voz.',
+  melody: 'Este track no tiene dudas de melodía (o no tiene melodía calculada).',
+  rhythm: 'Este track no tiene cambios de ritmo dudosos.',
+}
+
+function KindTab({ kind, vocal, review, entry }: { kind: QuestionKind; vocal: VocalState; review: ReviewState; entry: ReviewEntry }) {
   const trackQuestions = useMemo(() => vocal.questions.filter((q) => q.contentId === entry.contentId), [vocal.questions, entry.contentId])
   const [index, setIndex] = useState(0)
   const [draftAnswer, setDraftAnswer] = useState<VocalResponse | null>(null)
@@ -493,14 +545,14 @@ export default function VocalTab({ vocal, review, entry }: { vocal: VocalState; 
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 11, color: colors.textFaint }}>{trackQuestions.length ? progressText(progress) : 'Sin dudas de voz para este track'}</span>
+        <span style={{ fontSize: 11, color: colors.textFaint }}>{trackQuestions.length ? progressText(progress) : (kind === 'vocal' ? 'Sin dudas de voz para este track' : NO_DOUBTS_TEXT[kind])}</span>
       </div>
       {vocal.error && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{vocal.error}</div>}
       {vocal.notice && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{vocal.notice}</div>}
       <ApplyBanner applyProgress={vocal.applyProgress} reviewRefreshing={review.loading && !vocal.applying} />
 
       {vocal.loading && <SkeletonRows rows={3} height={36} gap={6} />}
-      {!vocal.loading && !current && <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Este track no tiene dudas de voz.</div>}
+      {!vocal.loading && !current && <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>{NO_DOUBTS_TEXT[kind]}</div>}
       {current && (
         <>
           {trackQuestions.length > 1 && (

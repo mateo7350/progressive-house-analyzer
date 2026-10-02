@@ -595,16 +595,21 @@ function NoChangeGuard({ entry, noChangeConfirmed, onConfirm }: { entry: ReviewE
 }
 
 // ------------------------------------------------------------------ detail panel
-function ReviewDetail({ entry, state, vocal, onNext }: { entry: ReviewEntry; state: ReviewState; vocal: VocalState; onNext?: () => void }) {
-  // Two tabs: this track's cue corrections (unchanged, everything below), and its "Vocales" doubts - previously a
-  // whole separate, standalone, cross-track section; now scoped to just this track (VocalTab).
+function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: ReviewEntry; state: ReviewState; vocal: VocalState; melody?: VocalState; rhythm?: VocalState; onNext?: () => void }) {
+  // Two tabs: this track's cue corrections (unchanged, everything below), and its "Preguntas" (voice, melody and
+  // rhythm doubts - VocalTab) - previously a whole separate, standalone, cross-track section; now scoped to this track.
   const [tab, setTab] = useState<'cues' | 'vocals'>('cues')
   const vocalPendingCount = useMemo(() => (entry.contentId ? pendingCountByContentId(vocal.questions).get(entry.contentId) ?? 0 : 0), [vocal.questions, entry.contentId])
+  const otherPendingCount = useMemo(() => {
+    if (!entry.contentId) return 0
+    return [melody, rhythm].reduce((n, s) => n + (s ? pendingCountByContentId(s.questions).get(entry.contentId as string) ?? 0 : 0), 0)
+  }, [melody, rhythm, entry.contentId])
+  const questionsPendingCount = vocalPendingCount + otherPendingCount
   const cueHasDoubts = hasCueDoubts(entry)
   // The track is genuinely done - nothing left in either tab - only once it's actually been approved/written, not
-  // merely "no flags right now": a track with 0 vocal doubts and 0 cue flags but still decision.status==='pending'
+  // merely "no flags right now": a track with 0 open questions and 0 cue flags but still decision.status==='pending'
   // still has one real action left (approve it), so "Corregir cues" stays the right place to be, not a dead end.
-  const taskComplete = !cueHasDoubts && vocalPendingCount === 0 && !entry.stale && entry.decision.status !== 'pending'
+  const taskComplete = !cueHasDoubts && questionsPendingCount === 0 && !entry.stale && entry.decision.status !== 'pending'
   // "Reanalizar" (NO_CUES): the real per-track pipeline, --force so it doesn't just replay the same cached (empty)
   // result. Re-fetches the whole review list on success so the new plan (source:'new', with real cues, per the
   // backend dedupe in review_api.py's _base_plans) replaces the stale old one instead of appearing alongside it.
@@ -688,7 +693,7 @@ function ReviewDetail({ entry, state, vocal, onNext }: { entry: ReviewEntry; sta
   // fetch), never merely because the count changed underneath an already-open tab.
   useEffect(() => {
     if (vocal.loading) return
-    setTab(!cueHasDoubts && vocalPendingCount > 0 ? 'vocals' : 'cues')
+    setTab(!cueHasDoubts && questionsPendingCount > 0 ? 'vocals' : 'cues')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.key, vocal.loading])
 
@@ -790,25 +795,25 @@ function ReviewDetail({ entry, state, vocal, onNext }: { entry: ReviewEntry; sta
         </button>
         <button
           disabled={taskComplete}
-          title={taskComplete ? 'Este track no tiene correcciones pendientes' : vocalPendingCount > 0 ? undefined : 'Sin dudas de voz para este track'}
-          style={taskComplete ? smallBtnDisabled : tabBtnStyle(tab === 'vocals', vocalPendingCount > 0)}
+          title={taskComplete ? 'Este track no tiene correcciones pendientes' : questionsPendingCount > 0 ? undefined : 'Sin preguntas pendientes para este track'}
+          style={taskComplete ? smallBtnDisabled : tabBtnStyle(tab === 'vocals', questionsPendingCount > 0)}
           onClick={() => setTab('vocals')}
         >
-          Vocales{vocalPendingCount > 0 ? ` (${vocalPendingCount})` : ''}
+          Preguntas{questionsPendingCount > 0 ? ` (${questionsPendingCount})` : ''}
         </button>
       </div>
 
       {taskComplete && (
         <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderRadius: 8, background: colors.goodWash, color: colors.good, fontSize: 12.5, marginBottom: 12, fontWeight: 600 }}>
           <Check size={14} style={{ flex: 'none', marginTop: 1 }} />
-          Este track no tiene correcciones pendientes: ya está aprobado, sin dudas de cues ni de voz.
+          Este track no tiene correcciones pendientes: ya está aprobado, sin dudas de cues ni preguntas abiertas.
         </div>
       )}
 
       {taskComplete ? null : (
       <div key={tab} className="pha-enter">
       {tab === 'vocals' ? (
-        <VocalTab vocal={vocal} review={state} entry={entry} />
+        <VocalTab vocal={vocal} melody={melody} rhythm={rhythm} review={state} entry={entry} />
       ) : (
         <>
       {entry.stale && (
@@ -1045,7 +1050,7 @@ function ReviewDetail({ entry, state, vocal, onNext }: { entry: ReviewEntry; sta
 }
 
 // ------------------------------------------------------------------ the section
-export default function ReviewSection({ state, vocal, libraries }: { state: ReviewState; vocal: VocalState; libraries?: LibraryState }) {
+export default function ReviewSection({ state, vocal, melody, rhythm, libraries }: { state: ReviewState; vocal: VocalState; melody?: VocalState; rhythm?: VocalState; libraries?: LibraryState }) {
   const sectionRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listMaxHeight = useAvailableListHeight(sectionRef, listRef)
@@ -1071,6 +1076,13 @@ export default function ReviewSection({ state, vocal, libraries }: { state: Revi
     setSelectedKeys(new Set())
   }
   const { entries, groups } = state
+  const questionStates = [vocal, melody, rhythm].filter((s): s is VocalState => !!s)
+  const stagedTotal = questionStates.reduce((n, s) => n + s.staged.size, 0)
+  const applyingState = questionStates.find((s) => s.applying) ?? null
+  const anyApplying = applyingState !== null
+  const applyAllStaged = async () => {
+    for (const s of questionStates) if (s.staged.size > 0) await s.applyStaged()
+  }
   const vocalPendingByContentId = useMemo(() => pendingCountByContentId(vocal.questions), [vocal.questions])
   // How many of THIS track's vocal answers are marked (staged, not yet applied) - for the small "N marcadas"
   // badge on each row in the list below, so you can tell which tracks you already went through without opening
@@ -1137,10 +1149,16 @@ export default function ReviewSection({ state, vocal, libraries }: { state: Revi
         {/* GLOBAL across every track, not just the one currently open - respuestas de voz marcadas ("Guardar
             respuesta" en la pestaña Vocales) de cualquier track se acumulan en vocal.staged (useVocalState, una
             sola instancia para todo Prepare) hasta que se aplican todas juntas acá, de una sola vez. */}
-        {vocal.staged.size > 0 && (
-          <button style={vocal.applying ? buttonDisabled : { ...smallBtn, background: colors.accent, color: colors.accentText }} disabled={vocal.applying} onClick={() => void vocal.applyStaged()}>
-            {vocal.applying ? <LoaderCircle size={11} className="pha-spin" style={{ marginRight: 4, verticalAlign: -1 }} /> : null}
-            {vocal.applying && vocal.applyProgress ? `Aplicando… (${vocal.applyProgress.done}/${vocal.applyProgress.total})` : `Aplicar ${vocal.staged.size} ${vocal.staged.size === 1 ? 'respuesta de voz' : 'respuestas de voz'}`}
+        {stagedTotal > 0 && (
+          // One global "Aplicar" for the answers marked in every kind (voice, melody, rhythm); voice-only keeps its
+          // exact old label. Kinds are sent one after another, each with its own sequential applyStaged().
+          <button style={anyApplying ? buttonDisabled : { ...smallBtn, background: colors.accent, color: colors.accentText }} disabled={anyApplying} onClick={() => void applyAllStaged()}>
+            {anyApplying ? <LoaderCircle size={11} className="pha-spin" style={{ marginRight: 4, verticalAlign: -1 }} /> : null}
+            {anyApplying && applyingState?.applyProgress
+              ? `Aplicando… (${applyingState.applyProgress.done}/${applyingState.applyProgress.total})`
+              : stagedTotal === vocal.staged.size
+                ? `Aplicar ${vocal.staged.size} ${vocal.staged.size === 1 ? 'respuesta de voz' : 'respuestas de voz'}`
+                : `Aplicar ${stagedTotal} ${stagedTotal === 1 ? 'respuesta' : 'respuestas'}`}
           </button>
         )}
         <button
@@ -1281,7 +1299,7 @@ export default function ReviewSection({ state, vocal, libraries }: { state: Revi
           })}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} vocal={vocal} onNext={nextKey ? () => state.select(nextKey) : undefined} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
+          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} vocal={vocal} melody={melody} rhythm={rhythm} onNext={nextKey ? () => state.select(nextKey) : undefined} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
         </div>
       </div>
 

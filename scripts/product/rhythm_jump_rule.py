@@ -34,3 +34,25 @@ def rhythm_bits(activity: list[float]) -> list[int]:
     for prev, x in zip(activity, activity[1:]):
         out.append(int(x >= t) if abs(x - prev) >= RHYTHM_MIN_JUMP or abs(x - t) >= RHYTHM_MIN_DISTANCE else out[-1])
     return out
+
+
+# "Cambio de ritmo al borde" (docs/REVIEW_FLAGS_HUMAN_EAR_V1.md, flag 2): a flip of R is "at the edge" when every
+# condition that allowed it (step >= RHYTHM_MIN_JUMP, distance to T >= RHYTHM_MIN_DISTANCE) passed by less than this.
+RHYTHM_EDGE_MARGIN = 0.05
+
+
+def rhythm_edges(activity: list[float]) -> list[bool]:
+    """Per quadrature: True where R flips (vs the previous quadrature) only by an edge margin. Never changes R."""
+    if not activity:
+        return []
+    t = rhythm_threshold(activity)
+    bits = rhythm_bits(activity)
+    out = [False]
+    for i in range(1, len(activity)):
+        if bits[i] == bits[i - 1]:
+            out.append(False)
+            continue
+        step, dist = abs(activity[i] - activity[i - 1]), abs(activity[i] - t)
+        margins = ([step - RHYTHM_MIN_JUMP] if step >= RHYTHM_MIN_JUMP else []) + ([dist - RHYTHM_MIN_DISTANCE] if dist >= RHYTHM_MIN_DISTANCE else [])
+        out.append(bool(margins) and all(m < RHYTHM_EDGE_MARGIN for m in margins))
+    return out

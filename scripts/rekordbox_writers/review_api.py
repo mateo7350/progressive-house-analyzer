@@ -197,14 +197,24 @@ def all_plans() -> list[dict]:
     out = []
     for p in plans:
         ctx = _vocal_ctx_for_plan(p, old, new)
-        has_answers = ctx is not None and (vq.ANSWERS_DIR / f"{vq.context_key(ctx)}.json").is_file()
+        mctx = _melody_ctx_for_plan(p, old, new)
+        # any answers file (vocal, melody or rhythm) makes the plan follow its answers, exactly as vocal answers always did
+        has_answers = ctx is not None and vq.has_answer_files(vq.context_key(ctx))
         recomputed = ctx is not None and (has_answers or ctx["source"] == "new" or policy.get("old_library_auto_rule") == "v2")
+        st = None
         if recomputed:
             p = vq.apply_to_plan(p, ctx, policy=policy)
-        mctx = _melody_ctx_for_plan(p, old, new)
-        if mctx is not None and p.get("cues"):  # review windows for the SAME final V bits the cues were built with
-            bits = vq.effective_state(mctx, policy=policy)["bits"] if recomputed else [int(q["vocal"]) for q in mctx["quadratures"]]
-            p = {**p, "melody_flags": vq.melody_flags(mctx, bits)}
+        elif ctx is None and mctx is not None and p.get("cues") and vq.has_answer_files(vq.context_key(mctx)):
+            p = _plan_with_answers(mctx, p)  # a dev plan (Rezident) with melody/rhythm answers on its melody context
+            recomputed = True
+            policy_used = {"old_library_auto_rule": "v1"}
+            st = vq.effective_state(mctx, policy=policy_used)
+        if mctx is not None and p.get("cues"):  # review windows for the SAME final V/R bits the cues were built with
+            if recomputed:
+                st = st or vq.effective_state(mctx, policy=policy)
+                p = {**p, "melody_flags": vq.melody_flags(mctx, st["bits"], st["rhythm"])}
+            else:
+                p = {**p, "melody_flags": vq.melody_flags(mctx, [int(q["vocal"]) for q in mctx["quadratures"]])}
         out.append(p)
     _PLANS_CACHE = (signature, out)
     return out
@@ -573,6 +583,19 @@ def _base_plan_for(ctx: dict, plans: list[dict] | None = None):
 
 
 def cmd_vocal_list(req: dict) -> dict:
+    return _question_list(req, lambda ctx, grid, policy: vq.build_questions(ctx, grid=grid, policy=policy))
+
+
+def cmd_question_list(req: dict) -> dict:
+    """Preguntas: the doubt questions of one kind ("vocal" = exactly vocal-list; "melody" / "rhythm" = the same list
+    shape built by vocal_questions.build_bit_questions), with the same playlist groups and progress."""
+    kind = _kind(req)
+    if kind == "vocal":
+        return {**cmd_vocal_list(req), "kind": kind}
+    return {**_question_list(req, lambda ctx, grid, policy: vq.build_bit_questions(ctx, kind, grid=grid, policy=policy)), "kind": kind}
+
+
+def _question_list(req: dict, build) -> dict:
     sha_before = sync.sha256(DB)
     playlist = str(req.get("playlist") or "")
     db, tables, pid = _open_db()
@@ -592,7 +615,7 @@ def cmd_vocal_list(req: dict) -> dict:
                     grid, _ = sync.load_grid(tr)
             key = vq.context_key(ctx)
             tracks.append({"key": key, "content_id": cid if in_rb else None, "path": ctx["path"], "in_rekordbox": in_rb})
-            for q in vq.build_questions(ctx, grid=grid, policy=policy):
+            for q in build(ctx, grid, policy):
                 by_key.setdefault(key, []).append(q)
         groups, membership, available = _read_groups(db, tables, pid, tracks)
     finally:
@@ -682,7 +705,78 @@ def _vocal_result(ctx: dict, old_plan: dict | None, extra: dict) -> dict:
     return {"ok": True, **extra, "cuesChanged": changed, "carriedApproval": carried, "message": message}
 
 
+KIND_ES = {"melody": "melodía", "rhythm": "ritmo"}
+
+
+def _kind(req: dict) -> str:
+    kind = str(req.get("kind") or "vocal")
+    if kind not in vq.KINDS:
+        raise ApiError("BAD_KIND", "Tipo de pregunta inválido.")
+    return kind
+
+
+def _answer_plan_base(ctx: dict):
+    """The base plan a melody/rhythm answer changes: ``ctx``'s own plan, or - for an old-library context whose track is
+    shown as a dev plan (Rezident) - that dev plan with the same ContentID (Melody V1 uses this context for it)."""
+    base = _base_plan_for(ctx)
+    if base is None and ctx["source"] == "old":
+        base = next((p for p in _base_plans() if p.get("source") == "dev" and p.get("content_id") == ctx["content_id"]), None)
+    return base
+
+
+def _plan_with_answers(ctx: dict, base: dict | None):
+    if base is None:
+        return None
+    # a dev plan's cues were never built from vocal answers or the v2 policy: keep its stored vocal bits (v1)
+    policy = {"old_library_auto_rule": "v1"} if base.get("source") == "dev" else None
+    return vq.apply_to_plan(base, ctx, policy=policy)
+
+
+def _bit_answers(req: dict, kind: str, quadratures: list[int], respuesta: str | None) -> dict:
+    """Melody/Rhythm: save (respuesta) or undo (None) answers of ONE track, then the same result as a vocal answer
+    (cues recomputed, a plain current approval carried forward). Validates the whole list before writing anything."""
+    ctx = _ctx_from_content_id(req)
+    if kind == "melody" and not vq.has_melody(ctx):
+        raise ApiError("BAD_KIND", "Este track no tiene melodía calculada.")
+    valid = {int(q["quadrature"]) for q in ctx["quadratures"]}
+    bad = [qn for qn in quadratures if qn not in valid]
+    if bad:
+        raise ApiError("BAD_QUADRATURE", f"La cuadratura {bad[0]} no existe en este track.")
+    base = _answer_plan_base(ctx)
+    old_plan = _plan_with_answers(ctx, base)
+    if respuesta is None:
+        extra = {"undone": [qn for qn in quadratures if vq.undo_answer(ctx, qn, kind=kind)]}
+    else:
+        applied = []
+        for qn in quadratures:
+            try:
+                applied.append(vq.save_answer(ctx, qn, respuesta, kind=kind))
+            except ValueError as exc:
+                raise ApiError("BAD_ANSWER", str(exc))
+        extra = {"applied": applied, "answer": applied[0] if applied else None, "quadratures": [a["quadrature"] for a in applied]}
+    _reset_plans_cache()
+    base = _answer_plan_base(ctx)
+    new_plan = _plan_with_answers(ctx, base)
+    changed = new_plan is not None and old_plan is not None and \
+        [(round(float(c["start_seconds"]), 3), c["state_bits"], c.get("state_scheme")) for c in new_plan["cues"]] != \
+        [(round(float(c["start_seconds"]), 3), c["state_bits"], c.get("state_scheme")) for c in old_plan["cues"]]
+    carried = _carry_forward_vocal_approval(ctx, old_plan, new_plan) if changed else False
+    if carried:
+        message = "Guardado y vuelto a aprobar automáticamente con los nuevos cues (ya estaba aprobado): falta escribirlo en Rekordbox."
+    elif changed:
+        message = f"Guardado. Este track vuelve a «Para revisar»: cambió por tu respuesta de {KIND_ES[kind]}."
+    else:
+        message = "Guardado."
+    return {"ok": True, "kind": kind, **extra, "cuesChanged": changed, "carriedApproval": carried, "message": message}
+
+
 def cmd_vocal_answer(req: dict) -> dict:
+    kind = _kind(req)
+    if kind != "vocal":
+        q = req.get("quadrature")
+        if not isinstance(q, int) or isinstance(q, bool):
+            raise ApiError("BAD_QUADRATURE", "Cuadratura inválida.")
+        return _bit_answers(req, kind, [q], str(req.get("respuesta") or ""))
     ctx, q = _answer_common(req)
     old_plan = _current_plan(ctx)
     try:
@@ -694,6 +788,13 @@ def cmd_vocal_answer(req: dict) -> dict:
 
 
 def cmd_vocal_undo(req: dict) -> dict:
+    kind = _kind(req)
+    if kind != "vocal":
+        q = req.get("quadrature")
+        if not isinstance(q, int) or isinstance(q, bool):
+            raise ApiError("BAD_QUADRATURE", "Cuadratura inválida.")
+        res = _bit_answers(req, kind, [q], None)
+        return {**res, "undone": bool(res["undone"])}
     ctx, q = _answer_common(req)
     old_plan = _current_plan(ctx)
     removed = vq.undo_answer(ctx, q)
@@ -743,6 +844,9 @@ def _quadrature_list(req: dict) -> list[int]:
 def cmd_vocal_batch_answer(req: dict) -> dict:
     """Applies ONE response to an explicit list of quadratures of ONE track - only ever called after the user has
     seen that exact list and confirmed it (frontend); this function itself never discovers or adds quadratures."""
+    kind = _kind(req)
+    if kind != "vocal":
+        return _bit_answers(req, kind, _quadrature_list(req), str(req.get("respuesta") or ""))
     ctx = _ctx_from_content_id(req)
     quadratures = _quadrature_list(req)
     respuesta = str(req.get("respuesta") or "")
@@ -763,6 +867,9 @@ def cmd_vocal_batch_answer(req: dict) -> dict:
 
 def cmd_vocal_batch_undo(req: dict) -> dict:
     """Undoes an explicit list of quadratures of ONE track (mirrors cmd_vocal_batch_answer, for 'deshacer el lote')."""
+    kind = _kind(req)
+    if kind != "vocal":
+        return _bit_answers(req, kind, _quadrature_list(req), None)
     ctx = _ctx_from_content_id(req)
     quadratures = _quadrature_list(req)
     old_plan = _current_plan(ctx)
@@ -1134,7 +1241,7 @@ COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "voc
             "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
             "waveform-3band": cmd_waveform_3band, "unanalyzed-tracks": cmd_unanalyzed_tracks,
-            "library-list": cmd_library_list, "library-create": cmd_library_create, "library-rename": cmd_library_rename,
+            "question-list": cmd_question_list, "library-list": cmd_library_list, "library-create": cmd_library_create, "library-rename": cmd_library_rename,
             "library-delete": cmd_library_delete, "library-assign": cmd_library_assign}
 
 

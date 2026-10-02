@@ -204,6 +204,16 @@ export interface VocalAnswerBody {
 }
 
 /** POST .../vocal-answer body. */
+/** "Preguntas" kind of a question: which bit it answers. Absent = 'vocal' (every pre-existing caller). */
+export const QUESTION_KINDS = ['vocal', 'melody', 'rhythm'] as const
+export type QuestionKind = (typeof QUESTION_KINDS)[number]
+
+export function parseQuestionKind(raw: unknown): { ok: true; kind: QuestionKind } | { ok: false; message: string } {
+  if (raw === undefined || raw === null || raw === '') return { ok: true, kind: 'vocal' }
+  if (typeof raw === 'string' && (QUESTION_KINDS as readonly string[]).includes(raw)) return { ok: true, kind: raw as QuestionKind }
+  return { ok: false, message: 'Tipo de pregunta inválido.' }
+}
+
 export function validateVocalAnswerBody(body: VocalAnswerBody): { ok: true; contentId: string; quadrature: number; respuesta: string } | { ok: false; message: string } {
   if (typeof body.contentId !== 'string' || !SAFE_KEY.test(body.contentId)) return { ok: false, message: MESSAGES_ES.badKey }
   if (typeof body.quadrature !== 'number' || !Number.isInteger(body.quadrature)) return { ok: false, message: 'Cuadratura inválida.' }
@@ -291,6 +301,11 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'health' && method === 'GET') return safe('health', {})
       if (route === 'vocal-list' && method === 'GET') return safe('vocal-list', { playlist: query.get('playlist') ?? '' })
       if (route === 'vocal-policy' && method === 'GET') return safe('vocal-policy', {})
+      if (route === 'question-list' && method === 'GET') {
+        const kind = parseQuestionKind(query.get('kind'))
+        if (!kind.ok) return { status: 400, body: { ok: false, error: 'BAD_KIND', message: kind.message } }
+        return safe('question-list', { kind: kind.kind, playlist: query.get('playlist') ?? '' })
+      }
       if (route === 'vocal-siblings' && method === 'GET') {
         const contentId = query.get('contentId') ?? ''
         const quadratureRaw = query.get('quadrature') ?? ''
@@ -314,26 +329,33 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       }
       if (method !== 'POST') return { status: 405, body: { ok: false, error: 'METHOD', message: MESSAGES_ES.unknownRoute } }
       if (body === null) return { status: 400, body: { ok: false, error: 'BAD_JSON', message: MESSAGES_ES.invalidJson } }
+      // "Preguntas": the four answer routes also serve Melody/Rhythm questions via an optional `kind`. A vocal answer
+      // (no kind, or 'vocal') reaches Python with exactly the payload it always had.
+      const answerKind = parseQuestionKind(body.kind)
+      if (!answerKind.ok && ['vocal-answer', 'vocal-undo', 'vocal-batch-answer', 'vocal-batch-undo'].includes(route)) {
+        return { status: 400, body: { ok: false, error: 'BAD_KIND', message: answerKind.message } }
+      }
+      const withKind = (payload: Record<string, unknown>) => (answerKind.ok && answerKind.kind !== 'vocal' ? { ...payload, kind: answerKind.kind } : payload)
       if (route === 'vocal-answer') {
         const v = validateVocalAnswerBody(body)
         if (!v.ok) return { status: 400, body: { ok: false, error: 'BAD_ANSWER', message: v.message } }
-        return safe('vocal-answer', { contentId: v.contentId, quadrature: v.quadrature, respuesta: v.respuesta })
+        return safe('vocal-answer', withKind({ contentId: v.contentId, quadrature: v.quadrature, respuesta: v.respuesta }))
       }
       if (route === 'vocal-undo') {
         if (typeof body.contentId !== 'string' || !SAFE_KEY.test(body.contentId)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
         if (typeof body.quadrature !== 'number' || !Number.isInteger(body.quadrature)) return { status: 400, body: { ok: false, error: 'BAD_QUADRATURE', message: 'Cuadratura inválida.' } }
-        return safe('vocal-undo', { contentId: body.contentId, quadrature: body.quadrature })
+        return safe('vocal-undo', withKind({ contentId: body.contentId, quadrature: body.quadrature }))
       }
       if (route === 'vocal-batch-answer') {
         const v = validateVocalBatchAnswerBody(body)
         if (!v.ok) return { status: 400, body: { ok: false, error: 'BAD_ANSWER', message: v.message } }
-        return safe('vocal-batch-answer', { contentId: v.contentId, quadratures: v.quadratures, respuesta: v.respuesta })
+        return safe('vocal-batch-answer', withKind({ contentId: v.contentId, quadratures: v.quadratures, respuesta: v.respuesta }))
       }
       if (route === 'vocal-batch-undo') {
         if (typeof body.contentId !== 'string' || !SAFE_KEY.test(body.contentId)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
         const list = validateQuadratureList(body.quadratures)
         if (!list.ok) return { status: 400, body: { ok: false, error: 'BAD_QUADRATURE', message: list.message } }
-        return safe('vocal-batch-undo', { contentId: body.contentId, quadratures: list.quadratures })
+        return safe('vocal-batch-undo', withKind({ contentId: body.contentId, quadratures: list.quadratures }))
       }
       if (route === 'vocal-policy') {
         if (body.rule !== 'v1' && body.rule !== 'v2') return { status: 400, body: { ok: false, error: 'BAD_POLICY', message: 'Regla inválida.' } }

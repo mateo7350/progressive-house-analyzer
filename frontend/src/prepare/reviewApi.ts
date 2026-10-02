@@ -2,7 +2,7 @@
 // Every failure is turned into a plain-Spanish message; nothing here decides
 // anything about cues or Rekordbox - the backend is the only authority.
 import type { BatchDeletePreviewRow, BatchDeleteResultRow, BatchForgetResultRow, DecisionData, DeletePreview, DeleteResult, PlaylistGroup, ReviewEntry, ReviewPreview, TrackLibrary } from './reviewLogic'
-import type { VocalQuestion, VocalResponse } from './vocalLogic'
+import type { QuestionKind, VocalQuestion, VocalResponse } from './vocalLogic'
 
 const BASE = '/api/rekordbox-review'
 
@@ -32,6 +32,11 @@ export interface ReviewListResponse {
   groups: PlaylistGroup[]
   playlistsAvailable: boolean
   masterDbUnchanged: boolean
+}
+
+/** A vocal request carries no `kind` at all (exactly as before); melody/rhythm ones add it. */
+function withKind<T extends Record<string, unknown>>(payload: T, kind: QuestionKind): T | (T & { kind: QuestionKind }) {
+  return kind === 'vocal' ? payload : { ...payload, kind }
 }
 
 export interface VocalListResponse {
@@ -109,14 +114,18 @@ export const reviewApi = {
   approveClean: () => call<{ approved: number }>('POST', 'decision', { action: 'approve_clean' }),
   write: (keys: string[], previewHashes: Record<string, string>) => call<WriteResponse>('POST', 'write', { keys, previewHashes }),
   vocalList: (playlist?: string) => call<VocalListResponse>('GET', `vocal-list${playlist ? `?playlist=${encodeURIComponent(playlist)}` : ''}`),
-  vocalAnswer: (contentId: string, quadrature: number, respuesta: VocalResponse) =>
-    call<{ answer: unknown; cuesChanged: boolean; message: string }>('POST', 'vocal-answer', { contentId, quadrature, respuesta }),
-  vocalUndo: (contentId: string, quadrature: number) => call<{ undone: boolean; cuesChanged: boolean; message: string }>('POST', 'vocal-undo', { contentId, quadrature }),
+  /** "Preguntas" list of one kind; 'vocal' is the same data as vocalList. */
+  questionList: (kind: QuestionKind, playlist?: string) =>
+    call<VocalListResponse>('GET', `question-list?kind=${kind}${playlist ? `&playlist=${encodeURIComponent(playlist)}` : ''}`),
+  vocalAnswer: (contentId: string, quadrature: number, respuesta: VocalResponse, kind: QuestionKind = 'vocal') =>
+    call<{ answer: unknown; cuesChanged: boolean; message: string }>('POST', 'vocal-answer', withKind({ contentId, quadrature, respuesta }, kind)),
+  vocalUndo: (contentId: string, quadrature: number, kind: QuestionKind = 'vocal') =>
+    call<{ undone: boolean; cuesChanged: boolean; message: string }>('POST', 'vocal-undo', withKind({ contentId, quadrature }, kind)),
   vocalPolicy: (rule?: 'v1' | 'v2') => call<{ policy: { old_library_auto_rule: 'v1' | 'v2' } }>(rule ? 'POST' : 'GET', 'vocal-policy', rule ? { rule } : undefined),
-  vocalBatchAnswer: (contentId: string, quadratures: number[], respuesta: VocalResponse) =>
-    call<{ applied: unknown[]; quadratures: number[]; cuesChanged: boolean; message: string }>('POST', 'vocal-batch-answer', { contentId, quadratures, respuesta }),
-  vocalBatchUndo: (contentId: string, quadratures: number[]) =>
-    call<{ undone: number[]; cuesChanged: boolean; message: string }>('POST', 'vocal-batch-undo', { contentId, quadratures }),
+  vocalBatchAnswer: (contentId: string, quadratures: number[], respuesta: VocalResponse, kind: QuestionKind = 'vocal') =>
+    call<{ applied: unknown[]; quadratures: number[]; cuesChanged: boolean; message: string }>('POST', 'vocal-batch-answer', withKind({ contentId, quadratures, respuesta }, kind)),
+  vocalBatchUndo: (contentId: string, quadratures: number[], kind: QuestionKind = 'vocal') =>
+    call<{ undone: number[]; cuesChanged: boolean; message: string }>('POST', 'vocal-batch-undo', withKind({ contentId, quadratures }, kind)),
   /** Marks the exact beat heard while listening in "Vocales" as a real, persisted cue correction (a "pin" cue
    * override, immune to phase/global-shift) - independent of the si/no/no_se vocal answer for the same quadrature.
    * `key` is the track's "Para revisar" key (not contentId); `ms` is the absolute position in the track. */

@@ -56,9 +56,52 @@ export interface VocalQuestion {
   impact: { si: VocalImpact; no: VocalImpact }
   profile: VocalProfile
   groups: string[]
+  /** "Preguntas" (2026-10-02): which bit this question answers. Absent = 'vocal' (the vocal list never sends it). */
+  kind?: QuestionKind
+  /** Melody: per-bar share of melody frames (8 values), own melodic bars, median melody pitch (Hz). */
+  bars?: number[]
+  ownBars?: number
+  f0?: number | null
+  /** Rhythm: rhythm activity of this and the previous quadrature, and the track's threshold. */
+  activity?: number
+  previousActivity?: number | null
+  threshold?: number
+}
+
+/** Which bit a "Preguntas" question answers. */
+export type QuestionKind = 'vocal' | 'melody' | 'rhythm'
+export const QUESTION_KINDS: QuestionKind[] = ['vocal', 'melody', 'rhythm']
+export const KIND_LABEL: Record<QuestionKind, string> = { vocal: 'Voz', melody: 'Melodía', rhythm: 'Ritmo' }
+export const QUESTION_TEXT: Record<QuestionKind, string> = {
+  vocal: '¿Esta cuadratura contiene voz?',
+  melody: '¿Esta cuadratura tiene melodía?',
+  rhythm: '¿Esta cuadratura tiene ritmo?',
 }
 
 export const HELP_TEXT = 'Voz cantada o hablada, incluidos coros. No cuentan sonidos que solo parecen voz (sintetizadores o fragmentos sin palabras).'
+export const HELP_TEXT_BY_KIND: Record<QuestionKind, string> = {
+  vocal: HELP_TEXT,
+  melody: 'Una línea melódica que se reconoce: lead, hook, arpegio protagonista o melodía vocal. No cuentan el bajo, un pad sostenido ni una sola nota repetida.',
+  rhythm: 'El groove sigue sonando: kick y percusión llevando el pulso. No cuenta un break o un filtro donde el kick desaparece.',
+}
+export const CHART_CAPTION: Record<QuestionKind, string> = {
+  vocal: 'Línea punteada: nivel a partir del cual el sistema considera que hay voz. Puntos verdes: donde lo detectó. Franja: esta cuadratura.',
+  melody: 'Barras: proporción de melodía detectada en cada uno de los 8 compases. Línea punteada: 10 % (a partir de ahí el compás cuenta como melódico).',
+  rhythm: 'Actividad rítmica de la cuadratura anterior, esta (franja) y la siguiente. Línea punteada: umbral del tema.',
+}
+
+/** The kind of a question (the vocal list never sends one). */
+export function kindOf(q: Pick<VocalQuestion, 'kind'>): QuestionKind {
+  return q.kind ?? 'vocal'
+}
+
+/** One-line facts under the track name: vocal keeps its exact wording; melody/rhythm show what the doubt rests on. */
+export function questionFactsLine(q: VocalQuestion): string {
+  const kind = kindOf(q)
+  if (kind === 'melody') return `compases con melodía: ${q.ownBars ?? 0} de 8${q.f0 ? ` · nota mediana ${Math.round(q.f0)} Hz` : ''}`
+  if (kind === 'rhythm') return `actividad rítmica ${q.activity?.toFixed(2) ?? '-'}${q.previousActivity != null ? ` (antes ${q.previousActivity.toFixed(2)})` : ''} · umbral ${q.threshold?.toFixed(2) ?? '-'}`
+  return `cobertura real ${coveragePercentLabel(q.coverage)}`
+}
 
 export function isPending(q: VocalQuestion): boolean {
   return q.answer === null || q.answerStale

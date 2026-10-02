@@ -9,7 +9,7 @@ import {
   ANSWER_LABEL, adjacentPendingIndex, adjustGroupPending, answerStatusLabel, applyLocalAnswer, chartModel, CLIP_CONTEXT_PAD_SECONDS,
   EXTENDED_CLIP_CONTEXT_PAD_SECONDS, absoluteMsInClip, clipDuration, clipDurationForPad, clipUrl, coveragePercentLabel,
   firstVocalHitOffsetSeconds, isPending, jumpTargetInClip, PROFILE_CONTEXT_PAD_SECONDS, nextPendingIndex, othersToPause, pendingCountByContentId,
-  progressOf, progressText,
+  progressOf, progressText, kindOf, questionFactsLine, QUESTION_TEXT,
   type VocalProfile, type VocalQuestion,
 } from '../../src/prepare/vocalLogic'
 import type { PlaylistGroup } from '../../src/prepare/reviewLogic'
@@ -303,6 +303,15 @@ test('othersToPause returns every registered player id except the one that just 
 
 test('othersToPause is empty when only one player is registered - nothing else to pause', () => {
   assert.deepEqual(othersToPause(['main:1:8'], 'main:1:8'), [])
+})
+
+test('Preguntas: a question without kind is vocal and keeps its exact facts line; melody/rhythm describe their own data', () => {
+  const base = { coverage: 0.25 } as VocalQuestion
+  assert.equal(kindOf(base), 'vocal')
+  assert.equal(questionFactsLine(base), 'cobertura real 25%')
+  assert.equal(questionFactsLine({ ...base, kind: 'melody', ownBars: 2, f0: 156.4 } as VocalQuestion), 'compases con melodía: 2 de 8 · nota mediana 156 Hz')
+  assert.equal(questionFactsLine({ ...base, kind: 'rhythm', activity: 2.94, previousActivity: 3.4, threshold: 3.3125 } as VocalQuestion), 'actividad rítmica 2.94 (antes 3.40) · umbral 3.31')
+  assert.equal(QUESTION_TEXT.vocal, '¿Esta cuadratura contiene voz?')
 })
 
 console.log(`\n${passed} tests passed`)

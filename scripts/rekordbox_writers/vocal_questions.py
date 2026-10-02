@@ -37,9 +37,16 @@ from bar_positions import Locator, bar_pulse_label  # noqa: E402
 from rhythm_jump_rule import rhythm_bits, rhythm_threshold  # noqa: E402,F401  (shared with the analyzer)
 from rhythm_kick_floor import KICK_BARS_DIR, RHYTHM_RULE, load_kick_bars, rhythm_bits_with_kick  # noqa: E402,F401  (shared with the analyzer)
 from melody_rule_v1 import MELODY_BARS_DIR, MELODY_RULE, load_melody_bars, melody_state, review_flags as melody_review_flags  # noqa: E402,F401
+from rhythm_kick_floor import rhythm_edges_with_kick  # noqa: E402
+from rhythm_jump_rule import RHYTHM_EDGE_MARGIN  # noqa: E402,F401
 
 DOUBT_BAND = (0.12, 0.36)
 ANSWERS_DIR = ROOT / "data" / "vocal_answers"
+# "Preguntas" (2026-10-02): the same si/no/no_se mechanism for the Melody (Melody V1 tracks only) and Rhythm bits.
+# Each kind has its own folder and fingerprint; "vocal" stays exactly as it always was.
+MELODY_ANSWERS_DIR = ROOT / "data" / "melody_answers"
+RHYTHM_ANSWERS_DIR = ROOT / "data" / "rhythm_answers"
+KINDS = ("vocal", "melody", "rhythm")
 LIBRARY = ROOT / "output" / "memory_cue_library_preparation_v1" / "full_frozen_hvr_v1"
 NEW_LIBRARY = ROOT / "data" / "new_library_analysis"
 RESPONSES = ("si", "no", "no_se")
@@ -50,11 +57,18 @@ COLOR_ES = {"GREEN": "verde", "AQUAMARINE": "aguamarina", "YELLOW": "amarillo", 
 AUDIO_EXTENSIONS = (".wav", ".mp3", ".flac", ".m4a", ".aiff", ".aif", ".ogg")
 
 
-def answers_dir(directory: Path | str | None = None) -> Path:
+def answers_dir(directory: Path | str | None = None, kind: str = "vocal") -> Path:
     """The vocal-answers folder to read/write. ``None`` means the module-level ``ANSWERS_DIR``, looked up at CALL time
     rather than bound as a default argument at import time: pointing ``ANSWERS_DIR`` at a temp folder (as the tests do)
-    therefore redirects EVERY read and write here, including export_labels() and the review_api handlers that call it."""
-    return Path(directory) if directory is not None else ANSWERS_DIR
+    therefore redirects EVERY read and write here, including export_labels() and the review_api handlers that call it.
+    ``kind`` "melody"/"rhythm" -> MELODY_ANSWERS_DIR / RHYTHM_ANSWERS_DIR, looked up the same way."""
+    if directory is not None:
+        return Path(directory)
+    if kind == "melody":
+        return MELODY_ANSWERS_DIR
+    if kind == "rhythm":
+        return RHYTHM_ANSWERS_DIR
+    return ANSWERS_DIR
 
 
 _NATIVE_CACHE: dict[str, tuple[float, list[dict]]] = {}
@@ -111,11 +125,11 @@ def has_melody(ctx: dict | None) -> bool:
     return bool(ctx and ctx.get("melody"))
 
 
-def melody_flags(ctx: dict, bits: list[int]) -> dict | None:
-    """Melody V1 review windows (Posible confusión / Evidencia breve) for the final V bits; None without melody."""
+def melody_flags(ctx: dict, bits: list[int], rhythm: list[int] | None = None) -> dict | None:
+    """Melody V1 review windows (Posible confusión / Evidencia breve) for the final V (and R) bits; None without melody."""
     if not has_melody(ctx):
         return None
-    st = melody_state(ctx["melody"], bits, [int(q["rhythm_loaded"]) for q in ctx["quadratures"]])
+    st = melody_state(ctx["melody"], bits, [int(q["rhythm_loaded"]) for q in ctx["quadratures"]] if rhythm is None else list(rhythm))
     return melody_review_flags(st, ctx["quadratures"])
 
 
@@ -247,24 +261,29 @@ def apply_answers(auto: list[int], facts: list[dict], answers: dict[int, str]) -
     return bits
 
 
-def cues_from_bits(ctx: dict, bits: list[int]) -> list[dict]:
+def cues_from_bits(ctx: dict, bits: list[int], rhythm: list[int] | None = None, melody_answers: dict[int, str] | None = None) -> list[dict]:
     """Timeline -> state runs -> project_state_runs -> cues with canonical colours.
 
-    Melody V1: a track WITH stored melody evidence uses M/V/R (the M bit from melody_rule_v1, computed with these
-    final V bits and the current R bits) and the Melody colour table; its "Evidencia breve" quadratures are protected
-    from compression. A track without it keeps H/V/R exactly as before."""
+    ``bits`` = final V bits. ``rhythm`` = final R bits (the current rule with the user's rhythm answers applied); None
+    = the context's own R bits. Order (2026-10-02): Rhythm answers -> Voice answers -> the Melody rule, which uses
+    those final V and R (its hole rule depends on them) -> Melody answers (``melody_answers``, {quadrature: si/no/no_se}).
+
+    Melody V1: a track WITH stored melody evidence uses M/V/R and the Melody colour table; its "Evidencia breve"
+    quadratures are protected from compression. A track without it keeps H/V/R exactly as before."""
+    rbits = [int(q["rhythm_loaded"]) for q in ctx["quadratures"]] if rhythm is None else [int(r) for r in rhythm]
     rows = []
     if has_melody(ctx):
-        st = melody_state(ctx["melody"], list(bits), [int(q["rhythm_loaded"]) for q in ctx["quadratures"]])
+        st = melody_state(ctx["melody"], list(bits), rbits)
+        m = apply_answers(st["m"], ctx["quadratures"], melody_answers or {})
         brief = set(st["brief"])
-        for i, (q, b) in enumerate(zip(ctx["quadratures"], bits)):
-            row = {**q, "vocal": b, "melody": st["m"][i], "state_bits": f"{st['m'][i]}{b}{q['rhythm_loaded']}", "state_scheme": "MVR"}
+        for i, (q, b, r) in enumerate(zip(ctx["quadratures"], bits, rbits)):
+            row = {**q, "vocal": b, "rhythm_loaded": r, "melody": m[i], "state_bits": f"{m[i]}{b}{r}", "state_scheme": "MVR"}
             if i in brief:
                 row["protected"] = True
             rows.append(row)
         return dry.project(rows)
-    for q, b in zip(ctx["quadratures"], bits):
-        rows.append({**q, "vocal": b, "state_bits": f"{q['harmonic']}{b}{q['rhythm_loaded']}"})
+    for q, b, r in zip(ctx["quadratures"], bits, rbits):
+        rows.append({**q, "vocal": b, "state_bits": f"{q['harmonic']}{b}{r}"})
     return dry.project(rows)
 
 
@@ -303,15 +322,17 @@ def impact_text(answer: str, changes: list[dict], same_as_current: bool) -> str:
     return f"Si respondés {word}, " + "; ".join(parts) + extra + "."
 
 
-def answer_impact(ctx: dict, facts: list[dict], current_bits: list[int], quadrature: int) -> dict:
-    """What each answer would do to the cues, relative to the bits in use right now."""
+def answer_impact(ctx: dict, facts: list[dict], current_bits: list[int], quadrature: int, *, rhythm: list[int] | None = None,
+                  melody_answers: dict[int, str] | None = None) -> dict:
+    """What each answer would do to the cues, relative to the bits in use right now (with the current rhythm and
+    melody answers, so the preview matches what applying it really does)."""
     idx = next(i for i, f in enumerate(facts) if f["quadrature"] == quadrature)
-    before = cues_from_bits(ctx, current_bits)
+    before = cues_from_bits(ctx, current_bits, rhythm=rhythm, melody_answers=melody_answers)
     out = {}
     for ans, bit in (("si", 1), ("no", 0)):
         bits = list(current_bits)
         bits[idx] = bit
-        after = cues_from_bits(ctx, bits)
+        after = cues_from_bits(ctx, bits, rhythm=rhythm, melody_answers=melody_answers)
         changes = diff_cues(before, after)
         out[ans] = {"cuesBefore": len(before), "cuesAfter": len(after), "sameAsCurrent": current_bits[idx] == bit, "changes": [
             {"kind": c["kind"], "quadrature": c["quadrature"], "timeMs": round(c["time_seconds"] * 1000), "timeLabel": mm_ss(c["time_seconds"]), "before": c["before"], "after": c["after"]} for c in changes],
@@ -411,8 +432,8 @@ def _answers_file(content_key: str, directory: Path) -> Path:
     return Path(directory) / f"{content_key}.json"
 
 
-def load_answers(content_key: str, directory: Path | None = None) -> dict:
-    directory = answers_dir(directory)
+def load_answers(content_key: str, directory: Path | None = None, kind: str = "vocal") -> dict:
+    directory = answers_dir(directory, kind)
     p = _answers_file(content_key, directory)
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {"content_id": content_key, "track": None, "answers": [], "history": []}
 
@@ -428,18 +449,22 @@ def valid_answers(doc: dict, current_fp: str) -> tuple[dict[int, str], list[int]
     return applied, stale
 
 
-def save_answer(ctx: dict, quadrature: int, respuesta: str, directory: Path | None = None, now: datetime | None = None) -> dict:
-    directory = answers_dir(directory)
+def save_answer(ctx: dict, quadrature: int, respuesta: str, directory: Path | None = None, now: datetime | None = None, kind: str = "vocal") -> dict:
+    directory = answers_dir(directory, kind)
     if respuesta not in RESPONSES:
         raise ValueError("Respuesta inválida (sí, no o no sé).")
-    facts = {f["quadrature"]: f for f in quadrature_facts(ctx)}
+    if kind == "vocal":
+        facts = {f["quadrature"]: f for f in quadrature_facts(ctx)}
+    else:
+        _check_kind(ctx, kind)
+        facts = {int(q["quadrature"]): {"start_seconds": float(q["start_seconds"]), "end_seconds": float(q["end_seconds"])} for q in ctx["quadratures"]}
     if quadrature not in facts:
         raise ValueError("Esa cuadratura no existe.")
     key = context_key(ctx)
     doc = load_answers(key, directory)
     f = facts[quadrature]
     entry = {"quadrature": quadrature, "cuadrante": {"start_seconds": round(f["start_seconds"], 3), "end_seconds": round(f["end_seconds"], 3)},
-             "respuesta": respuesta, "answered_at": (now or datetime.now(timezone.utc)).isoformat(), "fingerprint": fingerprint(ctx)}
+             "respuesta": respuesta, "answered_at": (now or datetime.now(timezone.utc)).isoformat(), "fingerprint": kind_fingerprint(ctx, kind)}
     doc["content_id"], doc["track"] = key, ctx["track"]
     old = [a for a in doc["answers"] if int(a["quadrature"]) == quadrature]
     doc.setdefault("history", []).extend({**a, "replaced_at": entry["answered_at"]} for a in old)
@@ -450,9 +475,9 @@ def save_answer(ctx: dict, quadrature: int, respuesta: str, directory: Path | No
     return entry
 
 
-def undo_answer(ctx: dict, quadrature: int, directory: Path | None = None, now: datetime | None = None) -> bool:
+def undo_answer(ctx: dict, quadrature: int, directory: Path | None = None, now: datetime | None = None, kind: str = "vocal") -> bool:
     """Removes the answer (kept in ``history``); returns whether there was one."""
-    directory = answers_dir(directory)
+    directory = answers_dir(directory, kind)
     key = context_key(ctx)
     doc = load_answers(key, directory)
     gone = [a for a in doc["answers"] if int(a["quadrature"]) == quadrature]
@@ -571,7 +596,14 @@ def effective_state(ctx: dict, directory: Path | None = None, policy: dict | Non
     applied, stale = valid_answers(doc, fp)
     auto = auto_bits(ctx, facts, policy if policy is not None else load_policy(directory))
     bits = apply_answers(auto, facts, applied)
-    return {"facts": facts, "fingerprint": fp, "doc": doc, "applied": applied, "stale": stale, "auto": auto, "bits": bits, "cues": cues_from_bits(ctx, bits)}
+    # Rhythm and Melody answers (their own folders/fingerprints). Without any, rhythm == the context's R bits and
+    # melody_applied == {} - exactly the cues this function always returned.
+    rhythm_applied = kind_answers(ctx, "rhythm")[0]
+    rhythm = apply_answers([int(q["rhythm_loaded"]) for q in ctx["quadratures"]], ctx["quadratures"], rhythm_applied)
+    melody_applied = kind_answers(ctx, "melody")[0] if has_melody(ctx) else {}
+    return {"facts": facts, "fingerprint": fp, "doc": doc, "applied": applied, "stale": stale, "auto": auto, "bits": bits,
+            "rhythm": rhythm, "rhythm_applied": rhythm_applied, "melody_applied": melody_applied,
+            "cues": cues_from_bits(ctx, bits, rhythm=rhythm, melody_answers=melody_applied)}
 
 
 def apply_to_plan(plan: dict, ctx: dict, directory: Path | None = None, policy: dict | None = None) -> dict:
@@ -584,7 +616,11 @@ def apply_to_plan(plan: dict, ctx: dict, directory: Path | None = None, policy: 
     if original == new:
         return plan
     cues = [plan_cue(c) for c in st["cues"]]
-    return {**plan, "cues": cues, "vocal_changed": True, "vocal_base_cues": plan["cues"]}
+    out = {**plan, "cues": cues, "vocal_changed": True, "vocal_base_cues": plan["cues"]}
+    kinds = [k for k, a in (("melody", st["melody_applied"]), ("rhythm", st["rhythm_applied"])) if a]
+    if kinds:  # only present when melody/rhythm answers took part: a voice-only change keeps the exact old plan shape
+        out["answer_kinds"] = kinds
+    return out
 
 
 def build_questions(ctx: dict, *, grid: list[dict] | None = None, directory: Path | None = None, policy: dict | None = None, pad: float = 3.0) -> list[dict]:
@@ -608,7 +644,161 @@ def build_questions(ctx: dict, *, grid: list[dict] | None = None, directory: Pat
             "coverage": f["coverage"], "meanScore": f["mean_score"], "maxScore": f["max_score"], "v1": f["v1"], "v2": f["v2"], "inBand": f["in_band"], "reasons": f["reasons"],
             "autoBit": st["auto"][f["quadrature"] - 1] if f["quadrature"] - 1 < len(st["auto"]) else None,
             "answer": answered["respuesta"] if answered else None, "answerStale": f["quadrature"] in st["stale"], "answeredAt": answered["answered_at"] if answered else None,
-            "impact": answer_impact(ctx, st["facts"], apply_answers(st["auto"], st["facts"], {q: r for q, r in st["applied"].items() if q != f["quadrature"]}), f["quadrature"]),
+            "impact": answer_impact(ctx, st["facts"], apply_answers(st["auto"], st["facts"], {q: r for q, r in st["applied"].items() if q != f["quadrature"]}), f["quadrature"],
+                                    rhythm=st["rhythm"], melody_answers=st["melody_applied"]),
             "profile": {"t0": round(t0, 3), "step": PROFILE_STEP, "scores": score_profile(native, t0, e + pad), "threshold": v2.THRESHOLD, "quadStart": round(s, 3), "quadEnd": round(e, 3)},
+        })
+    return out
+
+
+# ------------------------------------------------------------------------------------------ Melody / Rhythm questions
+# "Preguntas" (2026-10-02): the same si/no/no_se mechanism as Vocales, for the M bit (Melody V1 tracks) and the R bit.
+# Answers live in MELODY_ANSWERS_DIR / RHYTHM_ANSWERS_DIR with the same JSON shape as the vocal ones; each kind has
+# its own fingerprint, so an answer goes stale (kept, not applied) when the data it was given on changes. Questions
+# are only asked where there is a real doubt: Melody -> the "Evidencia breve" window or "Posible confusión";
+# Rhythm -> a flip "al borde" (rhythm_jump_rule.rhythm_edges, docs/REVIEW_FLAGS_HUMAN_EAR_V1.md).
+MELODY_REASON_TEXT = {
+    "breve": "Evidencia breve de melodía: una sola cuadratura con melodía, o vecina de una con algo de melodía.",
+    "grave": "La melodía detectada es muy grave: puede ser el bajo.",
+    "nota_fija": "Casi toda en la misma nota: puede ser un riff o una nota sostenida, no una melodía.",
+    "debil": "Muy poca melodía detectada en esta cuadratura.",
+}
+RHYTHM_REASON_TEXT = "El ritmo cambia por muy poco en esta cuadratura: escuchá si el cambio es real."
+
+
+def _check_kind(ctx: dict, kind: str) -> None:
+    if kind not in KINDS:
+        raise ValueError("Tipo de pregunta inválido.")
+    if kind == "melody" and not has_melody(ctx):
+        raise ValueError("Este track no tiene melodía calculada.")
+
+
+def kind_fingerprint(ctx: dict, kind: str) -> str:
+    """Identity of what an answer of ``kind`` was given on. "vocal" = fingerprint() (unchanged). "melody" = the stored
+    melody evidence + grid. "rhythm" = rhythm activity + current R bits (rule + kick floor) + grid."""
+    if kind == "vocal":
+        return fingerprint(ctx)
+    h = hashlib.sha256()
+    h.update(f"{kind};{ctx.get('audio_sha256')};".encode())
+    for q in ctx["quadratures"]:
+        h.update(f"{q['quadrature']}:{float(q['start_seconds']):.3f}-{float(q['end_seconds']):.3f};".encode())
+    if kind == "melody":
+        h.update(json.dumps((ctx.get("melody") or {}).get("quadratures"), sort_keys=True).encode())
+    else:
+        for q in ctx["quadratures"]:
+            h.update(f"{float(q.get('rhythm_activity', 0.0)):.4f}:{int(q['rhythm_loaded'])};".encode())
+    return h.hexdigest()
+
+
+def kind_answers(ctx: dict, kind: str) -> tuple[dict[int, str], list[int], dict]:
+    """(applied {quadrature: respuesta}, stale quadratures, the answers doc) of ``kind`` for this track."""
+    doc = load_answers(context_key(ctx), kind=kind)
+    if not doc.get("answers"):
+        return {}, [], doc
+    applied, stale = valid_answers(doc, kind_fingerprint(ctx, kind))
+    return applied, stale, doc
+
+
+def has_answer_files(content_key: str) -> bool:
+    """True if this track has an answers file of any kind (vocal, melody or rhythm)."""
+    return any(_answers_file(content_key, answers_dir(kind=k)).is_file() for k in KINDS)
+
+
+def rhythm_edge_quadratures(ctx: dict) -> list[bool]:
+    """Per quadrature: the R flip there is "al borde" (same activity + kick floor the R bit came from)."""
+    if any("rhythm_activity" not in q for q in ctx["quadratures"]):
+        return [False] * len(ctx["quadratures"])
+    folder = Path(ctx["native_path"]).parent if ctx.get("source") == "new" and ctx.get("native_path") else None
+    kick = load_kick_bars(context_key(ctx), ctx["quadratures"], folder)
+    return rhythm_edges_with_kick([float(q["rhythm_activity"]) for q in ctx["quadratures"]], kick)
+
+
+def _bit_impact(ctx: dict, st: dict, kind: str, idx: int, quadrature: int) -> dict:
+    """What si/no on this melody/rhythm question would do to the cues, relative to every OTHER current answer."""
+    qs = ctx["quadratures"]
+    m_ans = dict(st["melody_applied"])
+    r_ans = dict(st["rhythm_applied"])
+    if kind == "melody":
+        m_ans.pop(quadrature, None)
+        rhythm = st["rhythm"]
+        current = melody_state(ctx["melody"], st["bits"], rhythm)["m"][idx]
+    else:
+        r_ans.pop(quadrature, None)
+        rhythm = apply_answers([int(q["rhythm_loaded"]) for q in qs], qs, r_ans)
+        current = rhythm[idx]
+    before = cues_from_bits(ctx, st["bits"], rhythm=rhythm, melody_answers=m_ans)
+    out = {}
+    for ans, bit in (("si", 1), ("no", 0)):
+        if kind == "melody":
+            after = cues_from_bits(ctx, st["bits"], rhythm=rhythm, melody_answers={**m_ans, quadrature: ans})
+        else:
+            r2 = list(rhythm)
+            r2[idx] = bit
+            after = cues_from_bits(ctx, st["bits"], rhythm=r2, melody_answers=m_ans)
+        changes = diff_cues(before, after)
+        out[ans] = {"cuesBefore": len(before), "cuesAfter": len(after), "sameAsCurrent": current == bit, "changes": [
+            {"kind": c["kind"], "quadrature": c["quadrature"], "timeMs": round(c["time_seconds"] * 1000), "timeLabel": mm_ss(c["time_seconds"]), "before": c["before"], "after": c["after"]} for c in changes],
+            "text": impact_text(ans, changes, current == bit)}
+    return out
+
+
+def build_bit_questions(ctx: dict, kind: str, *, grid: list[dict] | None = None, policy: dict | None = None) -> list[dict]:
+    """Melody or Rhythm doubt questions of one track, in the SAME shape as build_questions() (vocal-only fields filled
+    neutrally) plus ``kind``. ``profile`` drives the same mini chart: Melody = the 8 per-bar melody shares of the
+    quadrature with the 10 % line; Rhythm = the rhythm activity of the previous, this and the next quadrature with the
+    track's threshold (scaled to 0..1)."""
+    if kind not in ("melody", "rhythm") or (kind == "melody" and not has_melody(ctx)):
+        return []
+    qs = ctx["quadratures"]
+    applied, stale, doc = kind_answers(ctx, kind)
+    answers_by_q = {int(a["quadrature"]): a for a in doc.get("answers", [])}
+    if kind == "rhythm":
+        edges = rhythm_edge_quadratures(ctx)
+        if not any(edges) and not answers_by_q:
+            return []  # nothing doubtful and nothing answered: skip the (costly) effective state entirely
+    st = effective_state(ctx, policy=policy)
+    if kind == "melody":
+        ms = melody_state(ctx["melody"], st["bits"], st["rhythm"])
+        doubt = {i: ["breve"] for i in ms["brief"]}
+        for i, why in ms["confusion"].items():
+            doubt.setdefault(i, []).extend(why)
+        auto = ms["m"]
+    else:
+        doubt = {i: ["edge"] for i, e in enumerate(edges) if e}
+        auto = [int(q["rhythm_loaded"]) for q in qs]
+        act = [float(q.get("rhythm_activity", 0.0)) for q in qs]
+        thr = rhythm_threshold(act) if act else 0.0
+    loc = Locator(grid) if grid else None
+    out = []
+    for i, q in enumerate(qs):
+        qn = int(q["quadrature"])
+        answered = answers_by_q.get(qn)
+        if not (i in doubt or answered):
+            continue
+        s, e = float(q["start_seconds"]), float(q["end_seconds"])
+        sp, ep = (loc.locate(s * 1000), loc.locate(e * 1000)) if loc else (None, None)
+        if kind == "melody":
+            bars = [float(b) for b in ctx["melody"]["quadratures"][i]["bars"]]
+            reasons = [MELODY_REASON_TEXT[r] for r in doubt.get(i, [])]
+            profile = {"t0": round(s, 3), "step": round((e - s) / len(bars), 4), "scores": [round(b, 4) for b in bars], "threshold": 0.10,
+                       "quadStart": round(s, 3), "quadEnd": round(e, 3)}
+            extra = {"bars": bars, "ownBars": ms["own_bars"][i], "f0": ctx["melody"]["quadratures"][i].get("f0_median_hz")}
+        else:
+            lo, hi = max(0, i - 1), min(len(qs) - 1, i + 1)
+            window = act[lo:hi + 1]
+            scale = max(max(window), thr) * 1.25 or 1.0
+            t0 = float(qs[lo]["start_seconds"])
+            profile = {"t0": round(t0, 3), "step": round((float(qs[hi]["end_seconds"]) - t0) / len(window), 4), "scores": [round(a / scale, 4) for a in window],
+                       "threshold": round(thr / scale, 4), "quadStart": round(s, 3), "quadEnd": round(e, 3)}
+            reasons = [RHYTHM_REASON_TEXT] if i in doubt else []
+            extra = {"activity": round(act[i], 4), "previousActivity": round(act[i - 1], 4) if i else None, "threshold": round(thr, 4)}
+        out.append({
+            "id": f"{context_key(ctx)}:{kind}:{qn}", "kind": kind, "contentId": context_key(ctx), "track": ctx["track"], "source": ctx["source"], "quadrature": qn,
+            "startMs": round(s * 1000), "endMs": round(e * 1000), "startLabel": bar_pulse_label(sp["bar"], sp["pulse"]) if sp else mm_ss(s),
+            "endLabel": bar_pulse_label(ep["bar"], ep["pulse"]) if ep else mm_ss(e),
+            "coverage": 0.0, "meanScore": 0.0, "maxScore": 0.0, "v1": auto[i], "v2": auto[i], "inBand": False, "reasons": reasons,
+            "autoBit": auto[i], "answer": answered["respuesta"] if answered else None, "answerStale": qn in stale,
+            "answeredAt": answered["answered_at"] if answered else None,
+            "impact": _bit_impact(ctx, st, kind, i, qn), "profile": profile, **extra,
         })
     return out

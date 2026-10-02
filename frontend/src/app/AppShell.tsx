@@ -94,6 +94,9 @@ export default function AppShell() {
   // hidden bug) - PrepareView still fully unmounts/remounts, only the data itself survives, one level up.
   const review = useReviewState()
   const vocal = useVocalState()
+  // "Preguntas" (2026-10-02): the same question state for the Melody and Rhythm bits.
+  const melodyQuestions = useVocalState('melody')
+  const rhythmQuestions = useVocalState('rhythm')
   const libraries = useLibraryState()
   // Discover's "Recommended for you" starts loading the moment the app opens, not when the user first clicks
   // Discover (DiscoverView.tsx fully unmounts/remounts on every section change same as everything else here - see
@@ -166,7 +169,7 @@ export default function AppShell() {
         <div key={section} className="pha-enter" style={{ width: '100%', height: '100%' }}>
           {section === 'library' && <LibraryView review={review} libraries={libraries} />}
           {section === 'discover' && <DiscoverView />}
-          {section === 'prepare' && <PrepareView review={review} vocal={vocal} libraries={libraries} />}
+          {section === 'prepare' && <PrepareView review={review} vocal={vocal} melody={melodyQuestions} rhythm={rhythmQuestions} libraries={libraries} />}
           {section === 'settings' && <SettingsView />}
           {section === 'trainer' && <MixTrainerApp onSessionChange={setInTrainerSession} />}
         </div>
