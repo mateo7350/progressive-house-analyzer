@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import {
   NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
-  failureLines, libraryCounts, splitBatchTargets, ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, succeededKeys, toggleKeySelection, unassignedCount,
+  failureLines, libraryCounts, splitBatchTargets, ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, cueSectionSpans, succeededKeys, toggleKeySelection, unassignedCount,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
@@ -695,6 +695,21 @@ test('deleteConsequences omits lines for whatever the track does NOT have (no fa
   const lines = deleteConsequences(deletePreview({ cueCount: 0, playlists: [], hasDecision: false, hasVocalAnswers: false, inTrackRegistry: false }))
   assert.equal(lines.length, 1) // only the "sin cues" line
   assert.match(lines[0], /Sin cues/)
+})
+
+// ---------------------------------------------------------------- cueSectionSpans (translucent blocks on the waveform)
+test('cueSectionSpans: one block per cue up to the next cue, the last one to the end, in the cue colour; unplaced cues skipped', () => {
+  const colour = (l: string | null) => `c-${l}`
+  const spans = cueSectionSpans([
+    { ms: 30000, color_label: 'BLUE' }, { ms: null, color_label: 'RED' }, { ms: 10000, color_label: 'GREEN' }, { ms: 60000, color_label: 'YELLOW' },
+  ], colour, 90000)
+  assert.deepEqual(spans, [
+    { startSeconds: 10, endSeconds: 30, color: 'c-GREEN' },
+    { startSeconds: 30, endSeconds: 60, color: 'c-BLUE' },
+    { startSeconds: 60, endSeconds: 90, color: 'c-YELLOW' },
+  ])
+  assert.equal(cueSectionSpans([{ ms: 60000, color_label: 'RED' }], colour, null).length, 0) // unknown end: no open-ended block
+  assert.deepEqual(cueSectionSpans([], colour, 90000), [])
 })
 
 // ---------------------------------------------------------------- filterByLibrary (PHA library filter in "Para revisar")

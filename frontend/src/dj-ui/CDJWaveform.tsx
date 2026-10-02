@@ -29,7 +29,22 @@ interface CDJWaveformProps {
    * static question screen. Defaults to false so cdj-poc.html (the
    * dual-deck POC) is completely unaffected. */
   minimal?: boolean
+  /** Optional translucent time ranges (e.g. Para revisar's quadratures, cue to
+   * next cue) painted over the waveform's full height, BEHIND the grid and the
+   * waveform itself. Omitted/empty = nothing is drawn and every existing caller
+   * (Mix Trainer, cdj-poc) renders exactly as before. */
+  spans?: WaveformSpan[]
 }
+
+export interface WaveformSpan {
+  startSeconds: number
+  endSeconds: number
+  color: string
+  /** 0..1, default SPAN_DEFAULT_OPACITY - low, so the waveform colours stay readable. */
+  opacity?: number
+}
+
+export const SPAN_DEFAULT_OPACITY = 0.16
 
 const BG = '#050607'
 const PLAYHEAD_COLOR = '#ffffff'
@@ -162,6 +177,7 @@ export default function CDJWaveform({
   playheadRatio = 0.27,
   markers,
   minimal,
+  spans,
 }: CDJWaveformProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -191,6 +207,20 @@ export default function CDJWaveform({
     const midY = waveHeight / 2
     const playheadX = Math.round(cssWidth * playheadRatio)
     const pxPerSec = pxPerSecond
+
+    // optional spans: translucent blocks over the waveform's full height, drawn first (just over the background) so
+    // the grid, the waveform and every marker stay on top. No spans -> this loop never runs.
+    if (spans && spans.length) {
+      for (const span of spans) {
+        const x0 = playheadX + (span.startSeconds - currentTimeSeconds) * pxPerSec
+        const x1 = playheadX + (span.endSeconds - currentTimeSeconds) * pxPerSec
+        if (x1 <= 0 || x0 >= cssWidth) continue
+        ctx.globalAlpha = Math.max(0, Math.min(1, span.opacity ?? SPAN_DEFAULT_OPACITY))
+        ctx.fillStyle = span.color
+        ctx.fillRect(Math.max(0, x0), 0, Math.min(cssWidth, x1) - Math.max(0, x0), waveHeight)
+      }
+      ctx.globalAlpha = 1
+    }
 
     // beat / bar grid, drawn behind the waveform (matches the reference: thin ticks under a dense fill, brighter
     // every 4th beat, bar number every 4 bars). Drawn from each beat's OWN real time in `beatTimes` (one entry
@@ -379,7 +409,7 @@ export default function CDJWaveform({
         drawMarker(ctx, x, waveHeight, marker)
       }
     }
-  }, [source, real, currentTimeSeconds, beatTimes, phraseSegments, mode, pxPerSecond, playheadRatio, markers, minimal])
+  }, [source, real, currentTimeSeconds, beatTimes, phraseSegments, mode, pxPerSecond, playheadRatio, markers, minimal, spans])
 
   return <canvas ref={canvasRef} className="cdj-waveform-canvas" />
 }

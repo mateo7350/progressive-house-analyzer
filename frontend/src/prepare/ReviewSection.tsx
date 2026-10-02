@@ -23,7 +23,7 @@ import { pendingCountByContentId } from './vocalLogic'
 import { runPhaAnalysis } from './phaAnalysis'
 import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
-  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, decisionLabel, defaultDraft, draftFromEntry,
+  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, hasDoubts, needsReview, overviewMsAtFrac, withPendingApprovals, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
   setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformPeaks,
@@ -399,6 +399,8 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
 
   const gridMks = useMemo(() => gridMarkers(preview.grid, draft.phase_offset_beats, currentTimeSeconds), [preview.grid, draft.phase_offset_beats, currentTimeSeconds])
   const cueMks = useMemo(() => cueMarkers(preview.after, swatch, selectedIndex), [preview.after, selectedIndex])
+  // Each cue's section as a translucent block over the waveform (display only - no click/drag on it yet).
+  const sectionSpans = useMemo(() => cueSectionSpans(preview.after, swatch, durationMs > 0 ? durationMs : null), [preview.after, durationMs])
   const audibleMks = useMemo(() => audibleMarker(preview.firstAudibleMs, colors.warn), [preview.firstAudibleMs])
   const triggerMks = useMemo(() => triggerMarker(triggerCenterMs, colors.accent), [triggerCenterMs])
   // CDJWaveform draws its own white playhead BEFORE the markers, so a bar accent (or cue) at the same x covered it
@@ -464,6 +466,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
           pxPerSecond={CDJ_PX_PER_SECOND}
           playheadRatio={CDJ_PLAYHEAD_RATIO}
           markers={[...gridMks, ...cueMks, ...audibleMks, ...triggerMks, ...positionMks]}
+          spans={sectionSpans}
         />
       </div>
       <div style={{ display: 'flex', gap: 6, margin: '6px 0', flexWrap: 'wrap' }}>

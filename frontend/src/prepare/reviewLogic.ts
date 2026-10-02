@@ -696,6 +696,21 @@ export function cueMarkers(cues: Array<{ ms: number | null; index: number | null
     .map((c) => ({ timeSeconds: (c.ms as number) / 1000, label: '', color: colorForCue(c.color_label), style: 'solid' as const, glow: c.index === selectedIndex ? 12 : 6 }))
 }
 
+/** One translucent block per proposed cue's section - from the cue to the next cue (the last one to the end of the
+ * track, when the duration is known) - in that cue's Rekordbox colour, for CDJWaveform's `spans`. Before the first
+ * cue there is no section of its own (the first state is implicit), so nothing is painted there. Display only. */
+export function cueSectionSpans(cues: Array<{ ms: number | null; color_label: string | null }>, colorForCue: (label: string | null) => string,
+  durationMs: number | null): Array<{ startSeconds: number; endSeconds: number; color: string }> {
+  const placed = cues.filter((c): c is { ms: number; color_label: string | null } => c.ms !== null).sort((a, b) => a.ms - b.ms)
+  const out: Array<{ startSeconds: number; endSeconds: number; color: string }> = []
+  placed.forEach((c, i) => {
+    const end = i + 1 < placed.length ? placed[i + 1].ms : durationMs
+    if (end === null || !(end > c.ms)) return
+    out.push({ startSeconds: c.ms / 1000, endSeconds: end / 1000, color: colorForCue(c.color_label) })
+  })
+  return out
+}
+
 /** The first audible sound as its own dashed marker (kept the same warn color across the old and new visuals). */
 export function audibleMarker(firstAudibleMs: number | null, color: string): WaveformMarker[] {
   return firstAudibleMs === null ? [] : [{ timeSeconds: firstAudibleMs / 1000, label: '', color, style: 'dashed', glow: 5 }]
