@@ -49,6 +49,8 @@ export function useVocalState(kind: QuestionKind = 'vocal') {
   // VocalTab instance), which is the whole point: answer several tracks' worth of doubts, then Aplicar once for
   // everything. See applyStaged() below for the actual bulk send, and ReviewSection.tsx's toolbar for the button.
   const [staged, setStaged] = useState<Map<string, VocalResponse>>(new Map())
+  /** Where a staged id goes when it is not a question of the list (see stageQuadrature). */
+  const [stagedTargets, setStagedTargets] = useState<Map<string, { contentId: string; quadrature: number }>>(new Map())
   const [applying, setApplying] = useState(false)
   const [applyProgress, setApplyProgress] = useState<{ done: number; total: number } | null>(null)
 
@@ -142,15 +144,36 @@ export function useVocalState(kind: QuestionKind = 'vocal') {
     setStaged((prev) => {
       const next = new Map(prev)
       for (const q of questions) if (q.contentId === contentId) next.delete(q.id)
+      for (const [id, target] of stagedTargets) if (target.contentId === contentId) next.delete(id)
       return next
     })
-  }, [questions])
+  }, [questions, stagedTargets])
 
   const stageAnswer = useCallback((question: VocalQuestion, respuesta: VocalResponse) => {
     setStaged((prev) => {
       const next = new Map(prev)
       if (next.get(question.id) === respuesta) next.delete(question.id)
       else next.set(question.id, respuesta)
+      return next
+    })
+  }, [])
+
+  // "Editar cuadraturas" (Review): a colour picked for ANY quadrature marks answers here too, under the same id its
+  // question has (or would have) in this list - so it is one and the same draft as an answer marked in "Preguntas".
+  // A quadrature without a doubt has no question to look up at apply time, so where it goes is kept in stagedTargets.
+  const stageQuadrature = useCallback((id: string, contentId: string, quadrature: number, respuesta: VocalResponse | null) => {
+    setStaged((prev) => {
+      if (respuesta === null ? !prev.has(id) : prev.get(id) === respuesta) return prev
+      const next = new Map(prev)
+      if (respuesta === null) next.delete(id)
+      else next.set(id, respuesta)
+      return next
+    })
+    setStagedTargets((prev) => {
+      if (respuesta === null ? !prev.has(id) : prev.has(id)) return prev
+      const next = new Map(prev)
+      if (respuesta === null) next.delete(id)
+      else next.set(id, { contentId, quadrature })
       return next
     })
   }, [])
@@ -173,19 +196,29 @@ export function useVocalState(kind: QuestionKind = 'vocal') {
     setApplying(true)
     const entries = Array.from(staged.entries())
     setApplyProgress({ done: 0, total: entries.length })
+    let outsideList = false
     for (const [questionId, respuesta] of entries) {
       const question = questions.find((q) => q.id === questionId)
+      const target = stagedTargets.get(questionId)
       if (question) await answer(question, respuesta)
+      else if (target) {
+        // a quadrature marked in "Editar cuadraturas" that has no question in the list: same route, same payload
+        const res = await reviewApi.vocalAnswer(target.contentId, target.quadrature, respuesta, kind)
+        if (res.ok) outsideList = true
+        else setNotice(res.message)
+      }
       setApplyProgress((p) => (p ? { ...p, done: p.done + 1 } : p))
     }
     setStaged(new Map())
+    setStagedTargets(new Map())
     setApplyProgress(null)
     setApplying(false)
-  }, [staged, applying, questions, answer])
+    if (outsideList) void refresh() // those answers are new entries of the list (shown as answered questions)
+  }, [staged, stagedTargets, applying, questions, answer, kind, refresh])
 
   return {
     kind, questions, groups, playlistsAvailable, loading, error, notice, saving, refresh, answer, undo, batchAnswer, batchUndo, removeTrack,
-    staged, stageAnswer, unstage, applying, applyProgress, applyStaged,
+    staged, stageAnswer, stageQuadrature, unstage, applying, applyProgress, applyStaged,
   }
 }
 

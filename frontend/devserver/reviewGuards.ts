@@ -374,7 +374,9 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
           const err = validateDecisionBody(body.decision)
           if (err) return { status: 400, body: { ok: false, error: 'BAD_DECISION', message: err } }
         }
-        const res = await safe('preview', { key: body.key, decision: body.decision })
+        // `quadratures` ("Editar cuadraturas") is only forwarded when asked for: every other preview request reaches
+        // Python with exactly the payload it always had.
+        const res = await safe('preview', body.quadratures === true ? { key: body.key, decision: body.decision, quadratures: true } : { key: body.key, decision: body.decision })
         if (res.status === 200) registry.record(String(res.body.key), res.body.stateHash as string | undefined)
         return res
       }

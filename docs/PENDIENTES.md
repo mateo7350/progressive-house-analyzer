@@ -35,3 +35,5 @@ cues congeladas originales como si fueran las actuales.
 - **Banderas «Posible filtro de kick» y su pregunta de Ritmo:** `docs/REVIEW_FLAGS_HUMAN_EAR_V1.md` y
   `docs/PREGUNTAS_V1.md`.
 - **Melodía para temas fuera de «Prueba Melodía»:** `docs/MELODY_V1.md`.
+- **Límites conocidos de «Editar cuadraturas»** (bloques poco visibles en el carril con zoom, borrador de corrimiento
+  que se pierde al aplicar respuestas en un tema ya aprobado): `docs/EDIT_MODE_V1.md`.

@@ -9,6 +9,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Play, Pause } from 'lucide-react'
 import { colors, FONT_MONO } from '../app/theme'
 import { claimPlayback, releasePlayback } from './audioPlaybackRegistry'
+import { applyPlaybackRate, cyclePlaybackRate, getPlaybackRate, playbackRateLabel } from '../app/playbackRate'
+import { usePlaybackRate } from '../app/usePlaybackRate'
 
 function fmt(sec: number): string {
   if (!isFinite(sec) || sec < 0) sec = 0
@@ -32,6 +34,9 @@ export default function InlineAudioPlayer({
   const [failed, setFailed] = useState(false)
   const [current, setCurrent] = useState(0)
   const [duration, setDuration] = useState(0)
+  // Playback speed (x1 / x1.5 / x2), shared with every other player of the app and kept outside this component.
+  const rate = usePlaybackRate()
+  useEffect(() => applyPlaybackRate(audioRef.current, rate), [rate])
 
   function ensureAudio(): HTMLAudioElement {
     if (audioRef.current) return audioRef.current
@@ -55,7 +60,10 @@ export default function InlineAudioPlayer({
       setLoading(false)
       setFailed(false)
     })
-    audio.addEventListener('loadedmetadata', () => setDuration(audio.duration))
+    audio.addEventListener('loadedmetadata', () => {
+      applyPlaybackRate(audio, getPlaybackRate()) // the browser resets the speed when a source loads
+      setDuration(audio.duration)
+    })
     audio.addEventListener('timeupdate', () => setCurrent(audio.currentTime))
     audio.addEventListener('error', () => {
       setLoading(false)
@@ -63,6 +71,7 @@ export default function InlineAudioPlayer({
       setFailed(true)
     })
     audio.src = src
+    applyPlaybackRate(audio, getPlaybackRate())
     audioRef.current = audio
     stopRef.current = () => audio.pause()
     return audio
@@ -151,6 +160,16 @@ export default function InlineAudioPlayer({
       <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO, flex: 'none' }}>
         {loading ? '…' : `${fmt(current)} / ${fmt(duration)}`}
       </span>
+      <button
+        onClick={() => cyclePlaybackRate()}
+        aria-label={`Playback speed ${playbackRateLabel(rate)}`}
+        title="Playback speed: x1 → x1.5 → x2"
+        data-playback-rate={rate}
+        style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT_MONO, fontSize: 10.5, fontWeight: 700,
+          background: rate === 1 ? 'transparent' : colors.accent, color: rate === 1 ? colors.textDim : colors.accentText, border: `1px solid ${rate === 1 ? colors.inputBorder : colors.accent}` }}
+      >
+        {playbackRateLabel(rate)}
+      </button>
     </div>
   )
 }

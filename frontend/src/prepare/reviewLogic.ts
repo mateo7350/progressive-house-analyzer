@@ -7,6 +7,8 @@
 // the user decides where the bar starts when there is doubt, and the app
 // never overwrites a user correction (stale decisions are shown, not erased).
 
+import type { PreviewQuadrature, QuadratureInfo } from './editModeLogic'
+
 export type Severity = 'blocker' | 'review'
 export type DecisionStatus = 'pending' | 'approved' | 'corrected'
 
@@ -190,6 +192,10 @@ export interface ReviewPreview extends ReviewEntry {
   firstAudibleMs: number | null
   manualCues: number
   rekordboxOpen: boolean
+  /** Only when the preview was asked for them ("Editar cuadraturas"): every quadrature on the grid, and what the
+   * editor needs to turn a colour into answers. ``quadratureInfo`` null = the track has no stored analysis context. */
+  quadratures?: PreviewQuadrature[]
+  quadratureInfo?: QuadratureInfo | null
 }
 
 // ---------------------------------------------------------------- labels / chips

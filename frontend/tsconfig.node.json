@@ -17,6 +17,8 @@
     "src/discover/discoveryProvider.ts",
     "src/discover/styleSearch.ts",
     "src/prepare/reviewLogic.ts",
+    "src/prepare/editModeLogic.ts",
+    "src/app/playbackRate.ts",
     "src/prepare/reviewWaveformAdapter.ts",
     "src/prepare/vocalLogic.ts",
     "src/prepare/playlistLogic.ts",

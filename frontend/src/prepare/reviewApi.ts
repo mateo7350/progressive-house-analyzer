@@ -107,7 +107,10 @@ export const reviewApi = {
   health: () => call<{ health: HealthReport }>('GET', 'health'),
   list: () => call<ReviewListResponse>('GET', 'review-list'),
   status: (trackId: string) => call<{ rekordboxOpen: boolean; inRekordbox: boolean | null; hasPqtz: boolean | null; contentId: string | null; message: string }>('GET', `status?trackId=${encodeURIComponent(trackId)}`),
-  preview: (key: string, decision?: DecisionPayload) => call<ReviewPreview>('POST', 'preview', { key, decision }),
+  /** `quadratures` ("Editar cuadraturas") adds every quadrature on the grid to the answer; without it the request is
+   * exactly the one it always was. */
+  preview: (key: string, decision?: DecisionPayload, quadratures = false) =>
+    call<ReviewPreview>('POST', 'preview', quadratures ? { key, decision, quadratures: true } : { key, decision }),
   previewBatch: (keys: string[]) => call<{ tracks: BatchPreviewRow[]; rekordboxOpen: boolean }>('POST', 'preview', { keys }),
   saveDecision: (key: string, decision: DecisionPayload) => call<{ decision: DecisionData; key: string }>('POST', 'decision', { action: 'save', key, decision }),
   restore: (key: string) => call<{ decision: DecisionData; key: string }>('POST', 'decision', { action: 'restore', key }),

@@ -5,6 +5,8 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { Pause, Play } from 'lucide-react'
 import { colors, buttonPrimary, FONT_MONO } from '../app/theme'
 import { formatTime, isValidDuration, seekBarToTime, seekBarValue, SEEK_BAR_MAX } from './audioPlayerLogic'
+import { applyPlaybackRate, cyclePlaybackRate, playbackRateLabel } from '../app/playbackRate'
+import { usePlaybackRate } from '../app/usePlaybackRate'
 
 export interface ScrubbablePlayerHandle {
   /** Jumps to ``seconds`` into the clip and starts playing - e.g. "Ir a donde detectó voz". */
@@ -40,6 +42,12 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
 
   const playPromiseRef = useRef<Promise<void> | null>(null)
   const wantsPlayRef = useRef(false)
+
+  // Playback speed (x1 / x1.5 / x2): shared by every player and kept outside this component, so a new question or cue
+  // (a remount, or a new `src`) keeps the speed that was chosen. Re-applied on every source load, since the browser
+  // resets it then.
+  const rate = usePlaybackRate()
+  useEffect(() => applyPlaybackRate(ref.current, rate), [rate, src])
 
   // A new fragment (different question) always starts paused, at the beginning.
   useEffect(() => {
@@ -137,6 +145,16 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO, flex: 'none' }}>
         {formatTime(current)} / {formatTime(duration)}
       </span>
+      <button
+        onClick={() => cyclePlaybackRate()}
+        aria-label={`Velocidad de reproducción ${playbackRateLabel(rate)}`}
+        title="Velocidad de reproducción: x1 → x1.5 → x2"
+        data-playback-rate={rate}
+        style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT_MONO, fontSize: 10.5, fontWeight: 700,
+          background: rate === 1 ? 'transparent' : colors.accent, color: rate === 1 ? colors.textDim : colors.accentText, border: `1px solid ${rate === 1 ? colors.inputBorder : colors.accent}` }}
+      >
+        {playbackRateLabel(rate)}
+      </button>
       <audio
         ref={ref}
         src={src}
@@ -153,7 +171,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
           setPlaying(false)
           onPlayingChange?.(false)
         }}
-        onLoadedMetadata={(e) => setBrowserDuration(e.currentTarget.duration)}
+        onLoadedMetadata={(e) => { applyPlaybackRate(e.currentTarget, rate); setBrowserDuration(e.currentTarget.duration) }}
         onCanPlay={(e) => { if (wantsPlayRef.current) safePlay(e.currentTarget) }}
         onTimeUpdate={(e) => {
           const t = e.currentTarget.currentTime

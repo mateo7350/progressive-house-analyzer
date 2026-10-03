@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from 'react'
 import { skinColors, type WaveformSource } from './waveformSource'
-import type { WaveformMode } from './CDJWaveform'
+import { SPAN_DEFAULT_OPACITY, type WaveformMode, type WaveformSpan } from './CDJWaveform'
 import type { RealTrackWaveform } from '../data/realWaveformData'
 import { REKORDBOX_VISUAL_APPROXIMATION_WEIGHTS } from './rekordboxVisualApproximation'
 import type { Marker } from './markers'
@@ -29,6 +29,10 @@ interface CDJOverviewProps {
    * keeps working if the pointer strays slightly outside the canvas.
    * Undefined for cdj-poc.html and quadrature-count-poc.html (unaffected). */
   onOverviewPointer?: (fracX: number, phase: 'down' | 'move' | 'up') => void
+  /** Optional translucent time ranges (e.g. Para revisar's quadratures in "Editar cuadraturas"), painted over the
+   * waveform area right after the background, BEHIND the solid waveform and everything else. Omitted/empty =
+   * nothing is drawn and every existing caller (Mix Trainer, cdj-poc) renders exactly as before. */
+  spans?: WaveformSpan[]
 }
 
 /** Marker: a vertical guide line only - no badge, no letter, no structural
@@ -99,7 +103,7 @@ function gain(unit: number, mode: WaveformMode): number {
 // gain brings that close to, but not over, the top of the drawable area).
 const OVERVIEW_3BAND_GAIN = 2.0
 
-export default function CDJOverview({ source, real, currentTimeSeconds, mode, pxPerSecond, playheadRatio, markers, minimal, onOverviewPointer }: CDJOverviewProps) {
+export default function CDJOverview({ source, real, currentTimeSeconds, mode, pxPerSecond, playheadRatio, markers, minimal, onOverviewPointer, spans }: CDJOverviewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -124,6 +128,20 @@ export default function CDJOverview({ source, real, currentTimeSeconds, mode, px
     const baseline = h - 18
     const maxH = h - 22
     const duration = real ? real.meta.durationSeconds : source.durationSeconds
+
+    // optional spans: translucent blocks over the waveform area, drawn first (just over the background) so the solid
+    // waveform, the time axis and every marker stay on top. No spans -> this loop never runs.
+    if (spans && spans.length && duration > 0) {
+      for (const span of spans) {
+        const x0 = Math.max(0, (span.startSeconds / duration) * w)
+        const x1 = Math.min(w, (span.endSeconds / duration) * w)
+        if (x1 <= x0) continue
+        ctx.globalAlpha = Math.max(0, Math.min(1, span.opacity ?? SPAN_DEFAULT_OPACITY))
+        ctx.fillStyle = span.color
+        ctx.fillRect(x0, 0, x1 - x0, baseline)
+      }
+      ctx.globalAlpha = 1
+    }
 
     if (real && mode === 'threeBand') {
       // PWV6: 1200 fixed buckets, real [low, mid, high] one-byte columns
@@ -269,7 +287,7 @@ export default function CDJOverview({ source, real, currentTimeSeconds, mode, px
         drawMarker(ctx, x, h, marker)
       }
     }
-  }, [source, real, currentTimeSeconds, mode, pxPerSecond, playheadRatio, markers, minimal])
+  }, [source, real, currentTimeSeconds, mode, pxPerSecond, playheadRatio, markers, minimal, spans])
 
   function fracFromEvent(e: PointerEvent<HTMLCanvasElement>): number {
     const rect = e.currentTarget.getBoundingClientRect()

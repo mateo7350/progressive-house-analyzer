@@ -270,6 +270,11 @@ def cues_from_bits(ctx: dict, bits: list[int], rhythm: list[int] | None = None, 
 
     Melody V1: a track WITH stored melody evidence uses M/V/R and the Melody colour table; its "Evidencia breve"
     quadratures are protected from compression. A track without it keeps H/V/R exactly as before."""
+    return dry.project(state_rows(ctx, bits, rhythm, melody_answers))
+
+
+def state_rows(ctx: dict, bits: list[int], rhythm: list[int] | None = None, melody_answers: dict[int, str] | None = None) -> list[dict]:
+    """One row per quadrature with its final ``state_bits`` - exactly what cues_from_bits() projects into cues."""
     rbits = [int(q["rhythm_loaded"]) for q in ctx["quadratures"]] if rhythm is None else [int(r) for r in rhythm]
     rows = []
     if has_melody(ctx):
@@ -281,10 +286,20 @@ def cues_from_bits(ctx: dict, bits: list[int], rhythm: list[int] | None = None, 
             if i in brief:
                 row["protected"] = True
             rows.append(row)
-        return dry.project(rows)
+        return rows
     for q, b, r in zip(ctx["quadratures"], bits, rbits):
         rows.append({**q, "vocal": b, "state_bits": f"{q['harmonic']}{b}{r}"})
-    return dry.project(rows)
+    return rows
+
+
+def quadrature_states(ctx: dict, policy: dict | None = None) -> list[dict]:
+    """Read-only: the final state of EVERY quadrature (current rules + every current answer), as state_rows(). The
+    same bits effective_state() builds its cues from, through the cached facts so one track is cheap to ask for."""
+    facts, fp = cached_facts_and_fingerprint(ctx)
+    applied = valid_answers(load_answers(context_key(ctx)), fp)[0]
+    bits = apply_answers(auto_bits(ctx, facts, policy if policy is not None else load_policy()), facts, applied)
+    rhythm = apply_answers([int(q["rhythm_loaded"]) for q in ctx["quadratures"]], ctx["quadratures"], kind_answers(ctx, "rhythm")[0])
+    return state_rows(ctx, bits, rhythm, kind_answers(ctx, "melody")[0] if has_melody(ctx) else {})
 
 
 def diff_cues(before: list[dict], after: list[dict]) -> list[dict]:

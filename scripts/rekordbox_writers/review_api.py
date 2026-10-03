@@ -23,6 +23,7 @@ import vocal_questions as vq  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
 import forgotten_tracks as ft  # noqa: E402
 import track_libraries as tl  # noqa: E402
+import quadrature_view as qv  # noqa: E402
 from bar_positions import Locator, phase_bar_pulse, phase_sentence  # noqa: E402
 from review_flags import compute_flags  # noqa: E402
 
@@ -391,6 +392,23 @@ def cmd_status(req: dict) -> dict:
         _close(db)
 
 
+def _quadrature_view(plan: dict, d: dict, loc: Locator, decision: dict) -> dict:
+    """Every quadrature of the track on the grid, with its current state and colour, plus what the editor needs to turn
+    a colour into answers (the context key, the state scheme and its 8 colours). Empty when the track has no stored
+    analysis context: nothing is guessed."""
+    old, new = _vocal_contexts()
+    ctx = _vocal_ctx_for_plan(plan, old, new) or _melody_ctx_for_plan(plan, old, new)
+    if ctx is None or not loc.times:
+        return {"quadratures": [], "quadratureInfo": None}
+    # same policy the plan's own cues were built with (a dev plan keeps its stored vocal bits, see _plan_with_answers)
+    policy = {"old_library_auto_rule": "v1"} if plan.get("source") == "dev" else vq.load_policy()
+    rows = vq.quadrature_states(ctx, policy)
+    scheme = "MVR" if vq.has_melody(ctx) else "HVR"
+    return {"quadratures": qv.place_quadratures(rows, d.get("cues") or [], loc, (decision or {}).get("cue_overrides"), vq.dry.label),
+            "quadratureInfo": {"contentId": vq.context_key(ctx), "scheme": scheme, "palette": qv.palette(scheme, vq.dry.label),
+                               "kinds": list(qv.KIND_OF_BIT[scheme])}}
+
+
 def cmd_preview(req: dict) -> dict:
     if req.get("keys") is not None:  # batch: only the state hashes + eligibility (no cue tables)
         db, tables, pid = _open_db()
@@ -430,6 +448,8 @@ def cmd_preview(req: dict) -> dict:
                   "bar1Ms": next((t for t, b in zip(loc.times, loc.bib) if b == 1), None),
                   "grid": [[int(b["time_ms"]), int(b["beat_in_bar"])] for b in sorted(grid, key=lambda b: b["time_ms"])],
                   "firstAudibleMs": d.get("first_audible_ms"), "rekordboxOpen": bool(pid())})
+        if req.get("quadratures") is True:  # "Editar cuadraturas": every quadrature on the grid (read-only, on request)
+            e.update(_quadrature_view(plan, d, loc, base))
         if plan.get("vocal_changed") and plan.get("vocal_base_cues") is not None:
             # "Cambió por tu respuesta de voz": the cues as they were BEFORE the vocal answers, through the very same
             # snapping/decision as ``after``, so the screen can show exactly what the answers changed.
