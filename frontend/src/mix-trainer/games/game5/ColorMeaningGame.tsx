@@ -1,14 +1,18 @@
 // GAME 5: COLOR MEANING - main UI. Shows a color swatch; player marks
-// which full component labels (Armonía/Voz/Ritmo) make it up - exact
+// which full component labels (Melodía/Voz/Ritmo) make it up - exact
 // match required, no partial credit. A setup screen picks the per-question
 // timer and the lives for this round (both persisted per-game in
-// localStorage). With limited lives, each wrong/timed-out answer costs one
-// life; hitting 0 ends the round with a game-over screen. "Ilimitado" never
-// ends the round - a wrong answer only resets the streak, as before.
+// localStorage), and shows a short glossary of what each letter means in
+// plain terms (never during play - that would turn the glossary into a
+// cheat sheet for the very thing being tested). With limited lives, each
+// wrong/timed-out answer costs one life; hitting 0 ends the round with a
+// game-over screen. "Ilimitado" never ends the round - a wrong answer only
+// resets the streak, as before.
 import { useEffect, useRef, useState } from 'react'
 import { generateQuestion, resolveOutcome, type ColorMeaningQuestion } from './colorMeaningEngine'
 import { getHighScore, reportScore } from './highScoreStorage'
-import { ALL_LETTERS, LETTER_LABEL, shuffled, type HvrLetter } from '../../shared/colorSystem'
+import { ALL_LETTERS, LETTER_HELP, LETTER_LABEL, shuffled, type MvrLetter } from '../../shared/colorSystem'
+import { LetterGlossary } from '../../shared/LetterGlossary'
 import { TIMER_OPTIONS, getTimerPreference, setTimerPreference, timerLabel } from '../../shared/timerPreference'
 import { LIVES_OPTIONS, getLivesPreference, livesLabel, setLivesPreference } from '../../shared/livesPreference'
 
@@ -29,8 +33,8 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
   const [question, setQuestion] = useState<ColorMeaningQuestion>(() => generateQuestion())
   // Reshuffled on every question so the three toggles' screen positions
   // never stay fixed - answering shouldn't be learnable as muscle memory.
-  const [letterOrder, setLetterOrder] = useState<HvrLetter[]>(() => shuffled(ALL_LETTERS))
-  const [marked, setMarked] = useState<Set<HvrLetter>>(new Set())
+  const [letterOrder, setLetterOrder] = useState<MvrLetter[]>(() => shuffled(ALL_LETTERS))
+  const [marked, setMarked] = useState<Set<MvrLetter>>(new Set())
   const [streak, setStreak] = useState(0)
   const [finalStreak, setFinalStreak] = useState(0)
   const [highScore, setHighScore] = useState(() => getHighScore())
@@ -57,7 +61,7 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, question, timerSeconds, active])
 
-  function toggleLetter(letter: HvrLetter) {
+  function toggleLetter(letter: MvrLetter) {
     if (feedback) return
     setMarked((prev) => {
       const next = new Set(prev)
@@ -171,6 +175,8 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
                 </button>
               ))}
             </div>
+
+            <LetterGlossary />
 
             <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginBottom: 20 }}>
               Mejor racha: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>

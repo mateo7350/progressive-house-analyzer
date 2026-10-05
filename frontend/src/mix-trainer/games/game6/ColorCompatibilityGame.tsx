@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { generateQuestion, resolveOutcome, type CompatibilityQuestion } from './colorCompatibilityEngine'
 import { getHighScore, reportScore } from './highScoreStorage'
 import { COMPAT_TIER_COLOR, COMPAT_TIER_LABEL } from '../../shared/colorSystem'
+import { LetterGlossary } from '../../shared/LetterGlossary'
 import { TIMER_OPTIONS, getTimerPreference, setTimerPreference, timerLabel } from '../../shared/timerPreference'
 import { LIVES_OPTIONS, getLivesPreference, livesLabel, setLivesPreference } from '../../shared/livesPreference'
 
@@ -167,6 +168,8 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
                 </button>
               ))}
             </div>
+
+            <LetterGlossary />
 
             <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginBottom: 20 }}>
               Mejor racha: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>

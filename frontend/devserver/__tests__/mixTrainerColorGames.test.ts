@@ -1,12 +1,12 @@
 // Tests for the mix-trainer color-practice games (5 and 6): the shared
-// H/V/R color system plus each game's pure engine. Same manual runner
+// M/V/R color system plus each game's pure engine. Same manual runner
 // convention as the other devserver tests:
 //
 //   npx tsc devserver/__tests__/mixTrainerColorGames.test.ts --outDir <tmpdir> --module commonjs \
 //     --target es2020 --esModuleInterop --skipLibCheck --ignoreConfig --types node
 //   node <tmpdir>/devserver/__tests__/mixTrainerColorGames.test.js
 import assert from 'node:assert/strict'
-import { ALL_LETTERS, COLORS, LETTER_LABEL, compatibilityTier, letterCodeLabel, sharedLetterCount, type HvrLetter } from '../../src/mix-trainer/shared/colorSystem'
+import { ALL_LETTERS, COLORS, LETTER_HELP, LETTER_LABEL, compatibilityTier, letterCodeLabel, sharedLetterCount, type MvrLetter } from '../../src/mix-trainer/shared/colorSystem'
 import { getTimerPreference, setTimerPreference, timerLabel, TIMER_OPTIONS } from '../../src/mix-trainer/shared/timerPreference'
 import { getLivesPreference, setLivesPreference, livesLabel, LIVES_OPTIONS } from '../../src/mix-trainer/shared/livesPreference'
 import { checkAnswer, generateQuestion as generateMeaningQuestion, resolveOutcome as resolveMeaningOutcome } from '../../src/mix-trainer/games/game5/colorMeaningEngine'
@@ -36,7 +36,7 @@ const yellow = COLORS.find((c) => c.name === 'YELLOW')!
 const blue = COLORS.find((c) => c.name === 'BLUE')!
 const purple = COLORS.find((c) => c.name === 'PURPLE')!
 
-test('COLORS has exactly the 8 rekordbox colors, each with a distinct H/V/R letter set', () => {
+test('COLORS has exactly the 8 rekordbox colors, each with a distinct M/V/R letter set', () => {
   assert.equal(COLORS.length, 8)
   const codes = new Set(COLORS.map((c) => c.letters.slice().sort().join('')))
   assert.equal(codes.size, 8)
@@ -44,21 +44,28 @@ test('COLORS has exactly the 8 rekordbox colors, each with a distinct H/V/R lett
 
 test('letterCodeLabel formats letters joined by "+", and shows a dash for no letters (GREEN)', () => {
   assert.equal(letterCodeLabel(green), '—')
-  assert.equal(letterCodeLabel(blue), 'H+R')
-  assert.equal(letterCodeLabel(red), 'H+V+R')
+  assert.equal(letterCodeLabel(blue), 'M+R')
+  assert.equal(letterCodeLabel(red), 'M+V+R')
 })
 
-test('LETTER_LABEL has the full Spanish names for H/V/R', () => {
-  assert.equal(LETTER_LABEL.H, 'Armonía')
+test('LETTER_LABEL has the full Spanish names for M/V/R (Melodía V1\'s scheme, not the older H/V/R)', () => {
+  assert.equal(LETTER_LABEL.M, 'Melodía')
   assert.equal(LETTER_LABEL.V, 'Voz')
   assert.equal(LETTER_LABEL.R, 'Ritmo')
-  assert.deepEqual(ALL_LETTERS, ['H', 'V', 'R'])
+  assert.deepEqual(ALL_LETTERS, ['M', 'V', 'R'])
+})
+
+test('LETTER_HELP explains each letter in plain language - no model/threshold jargon', () => {
+  for (const letter of ALL_LETTERS) assert.ok(LETTER_HELP[letter].length > 10)
+  for (const jargon of ['SegNet', 'umbral', 'threshold', 'modelo', 'score']) {
+    for (const letter of ALL_LETTERS) assert.ok(!LETTER_HELP[letter].toLowerCase().includes(jargon.toLowerCase()), `${letter}: "${jargon}"`)
+  }
 })
 
 test('sharedLetterCount is the size of the letter intersection', () => {
   assert.equal(sharedLetterCount(green, red), 0)
-  assert.equal(sharedLetterCount(yellow, blue), 1) // both have H
-  assert.equal(sharedLetterCount(purple, red), 2) // H and V
+  assert.equal(sharedLetterCount(yellow, blue), 1) // both have M
+  assert.equal(sharedLetterCount(purple, red), 2) // V and R
   assert.equal(sharedLetterCount(red, red), 3)
 })
 
@@ -81,33 +88,33 @@ test('game5 generateQuestion: never repeats the same color twice in a row', () =
 })
 
 test('game5 checkAnswer: correct only when marked is EXACTLY the color letters', () => {
-  const q = { color: purple } // letters: H, V
-  assert.equal(checkAnswer(q, new Set<HvrLetter>(['H', 'V'])), true)
-  assert.equal(checkAnswer(q, new Set<HvrLetter>(['V', 'H'])), true) // order doesn't matter
+  const q = { color: purple } // letters: V, R
+  assert.equal(checkAnswer(q, new Set<MvrLetter>(['V', 'R'])), true)
+  assert.equal(checkAnswer(q, new Set<MvrLetter>(['R', 'V'])), true) // order doesn't matter
 })
 
 test('game5 checkAnswer: a subset (missing a letter) is wrong, no partial credit', () => {
-  const q = { color: purple } // H, V
-  assert.equal(checkAnswer(q, new Set<HvrLetter>(['H'])), false)
-  assert.equal(checkAnswer(q, new Set<HvrLetter>(['V'])), false)
-  assert.equal(checkAnswer(q, new Set<HvrLetter>()), false)
+  const q = { color: purple } // V, R
+  assert.equal(checkAnswer(q, new Set<MvrLetter>(['V'])), false)
+  assert.equal(checkAnswer(q, new Set<MvrLetter>(['R'])), false)
+  assert.equal(checkAnswer(q, new Set<MvrLetter>()), false)
 })
 
 test('game5 checkAnswer: a superset (one extra letter) is wrong', () => {
-  const q = { color: purple } // H, V
-  assert.equal(checkAnswer(q, new Set<HvrLetter>(['H', 'V', 'R'])), false)
+  const q = { color: purple } // V, R
+  assert.equal(checkAnswer(q, new Set<MvrLetter>(['M', 'V', 'R'])), false)
 })
 
 test('game5 checkAnswer: GREEN (no letters) is correct only with nothing marked', () => {
   const q = { color: green }
-  assert.equal(checkAnswer(q, new Set<HvrLetter>()), true)
-  assert.equal(checkAnswer(q, new Set<HvrLetter>(['H'])), false)
+  assert.equal(checkAnswer(q, new Set<MvrLetter>()), true)
+  assert.equal(checkAnswer(q, new Set<MvrLetter>(['M'])), false)
 })
 
 test('game5 resolveOutcome: a timeout is always a failure regardless of what was marked', () => {
   const q = { color: purple }
-  assert.equal(resolveMeaningOutcome(q, new Set<HvrLetter>(['H', 'V']), true), false)
-  assert.equal(resolveMeaningOutcome(q, new Set<HvrLetter>(['H', 'V']), false), true)
+  assert.equal(resolveMeaningOutcome(q, new Set<MvrLetter>(['V', 'R']), true), false)
+  assert.equal(resolveMeaningOutcome(q, new Set<MvrLetter>(['V', 'R']), false), true)
 })
 
 test('game5 checkAnswer: regression check for EVERY one of the 8 colors, including ORANGE and PURPLE', () => {
@@ -120,16 +127,16 @@ test('game5 checkAnswer: regression check for EVERY one of the 8 colors, includi
       assert.equal(checkAnswer(q, subset), false, `${color.name} minus "${dropped}" should be wrong`)
     }
   }
-  // spelled out explicitly for the two colors reported as suspicious:
-  // ORANGE = Voz + Ritmo (V+R), PURPLE = Armonía + Voz (H+V) - distinct from PINK (V only).
+  // spelled out explicitly for the two colors that swapped vs the older H/V/R table (docs/MELODY_V1.md):
+  // ORANGE = Melodía + Voz (M+V), PURPLE = Voz + Ritmo (V+R) - distinct from PINK (V only).
   const orange = COLORS.find((c) => c.name === 'ORANGE')!
-  assert.deepEqual(orange.letters.slice().sort(), ['R', 'V'])
-  assert.equal(checkAnswer({ color: orange }, new Set<HvrLetter>(['V', 'R'])), true)
-  assert.equal(checkAnswer({ color: orange }, new Set<HvrLetter>(['V'])), false) // that's PINK's answer, not ORANGE's
+  assert.deepEqual(orange.letters.slice().sort(), ['M', 'V'])
+  assert.equal(checkAnswer({ color: orange }, new Set<MvrLetter>(['M', 'V'])), true)
+  assert.equal(checkAnswer({ color: orange }, new Set<MvrLetter>(['V'])), false) // that's PINK's answer, not ORANGE's
 
-  assert.deepEqual(purple.letters.slice().sort(), ['H', 'V'])
+  assert.deepEqual(purple.letters.slice().sort(), ['R', 'V'])
   assert.notEqual(purple.hex, COLORS.find((c) => c.name === 'PINK')!.hex)
-  assert.equal(checkAnswer({ color: purple }, new Set<HvrLetter>(['H', 'V'])), true)
+  assert.equal(checkAnswer({ color: purple }, new Set<MvrLetter>(['V', 'R'])), true)
 })
 
 // --- Game 6: Color Compatibility (full 7-color list) ---
