@@ -37,7 +37,7 @@ from bar_positions import Locator, bar_pulse_label  # noqa: E402
 from rhythm_jump_rule import rhythm_bits, rhythm_threshold  # noqa: E402,F401  (shared with the analyzer)
 from rhythm_kick_floor import KICK_BARS_DIR, RHYTHM_RULE, load_kick_bars, rhythm_bits_with_kick  # noqa: E402,F401  (shared with the analyzer)
 from melody_rule_v1 import MELODY_BARS_DIR, MELODY_RULE, load_melody_bars, melody_state, review_flags as melody_review_flags  # noqa: E402,F401
-from rhythm_kick_floor import rhythm_edges_with_kick  # noqa: E402
+from rhythm_kick_floor import kick_filter_windows, load_other_bands, rhythm_edges_with_kick  # noqa: E402
 from rhythm_jump_rule import RHYTHM_EDGE_MARGIN  # noqa: E402,F401
 
 DOUBT_BAND = (0.12, 0.36)
@@ -133,6 +133,42 @@ def melody_flags(ctx: dict, bits: list[int], rhythm: list[int] | None = None) ->
     return melody_review_flags(st, ctx["quadratures"])
 
 
+def _windows_from_bool(flagged: list[bool], quadratures: list[dict]) -> list[dict]:
+    """Contiguous runs of ``flagged`` as {start_seconds, end_seconds, quadratures} windows - same shape
+    rhythm_kick_floor.kick_filter_windows() and melody_rule_v1.review_flags() already use."""
+    out, i = [], 0
+    while i < len(flagged):
+        if not flagged[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(flagged) and flagged[j]:
+            j += 1
+        out.append({"start_seconds": float(quadratures[i]["start_seconds"]), "end_seconds": float(quadratures[j - 1]["end_seconds"]),
+                    "quadratures": [int(quadratures[k]["quadrature"]) for k in range(i, j)]})
+        i = j
+    return out
+
+
+def rhythm_review_flags(ctx: dict) -> dict | None:
+    """Review windows for "Cambio de ritmo al borde" and "Posible filtro de kick" (docs/REVIEW_FLAGS_HUMAN_EAR_V1.md) -
+    computed from the track's own rhythm activity/kick evidence, independent of any current Preguntas-Ritmo answer
+    (same spirit as melody's confusion/brief: these describe how marginal the AUTOMATIC evidence was, not whether the
+    user already decided). None when the track has no rhythm_activity at all (synthetic/incomplete contexts)."""
+    qs = ctx.get("quadratures") or []
+    if not qs or any("rhythm_activity" not in q for q in qs):
+        return None
+    activity = [float(q["rhythm_activity"]) for q in qs]
+    folder = Path(ctx["native_path"]).parent if ctx.get("source") == "new" and ctx.get("native_path") else None
+    kick_db = load_kick_bars(context_key(ctx), qs, folder)
+    edge = _windows_from_bool(rhythm_edges_with_kick(activity, kick_db), qs)
+    kick_filter = []
+    if kick_db is not None:
+        other_bands = load_other_bands(context_key(ctx), qs, folder)
+        kick_filter = kick_filter_windows(qs, kick_db, other_bands, activity)
+    return {"edge": edge, "kick_filter": kick_filter}
+
+
 # old_contexts/new_contexts still bind their default paths at import time. Reviewed 2026-09-27 and accepted as low
 # risk: they only read. See docs/PATH_DEFAULTS_AUDIT_V1.md.
 def old_contexts(library: Path = LIBRARY) -> list[dict]:
@@ -144,6 +180,22 @@ def old_contexts(library: Path = LIBRARY) -> list[dict]:
             ctx = {"content_id": str(tr["content_id"]), "track_id": None, "track": tr["track"], "path": tr["path"], "source": "old",
                    "audio_sha256": tr["audio_sha256"], "quadratures": with_rhythm_rule(tr["quadratures"], load_kick_bars(str(tr["content_id"]), tr["quadratures"])), "native_path": raw}
             out.append(_with_melody(ctx))
+    return out
+
+
+def old_contexts_unreadable(library: Path = LIBRARY) -> list[dict]:
+    """docs/PENDIENTES.md (2026-10-02): the tracks old_contexts() silently drops because its vocal-scores file could
+    not be read (missing, moved, a disk that isn't attached, a path too long for this machine - see the doc for how
+    this was first found). Read-only; never raises - a track whose own fields are missing/malformed is still listed
+    with whatever it has, since the whole POINT is to never hide a failure the way the original code did."""
+    summary = json.loads((library / "summary.json").read_text(encoding="utf-8"))
+    out = []
+    for tr in summary["tracks"]:
+        raw = library / "vocal" / f"{tr.get('audio_sha256')}.json"
+        if raw.is_file():
+            continue
+        reason = "No se encuentra el archivo de voz" if not raw.exists() else "El archivo de voz no se puede leer"
+        out.append({"content_id": str(tr.get("content_id")), "track": tr.get("track"), "path": tr.get("path"), "reason": f"{reason} ({raw})."})
     return out
 
 
@@ -678,7 +730,10 @@ MELODY_REASON_TEXT = {
     "nota_fija": "Casi toda en la misma nota: puede ser un riff o una nota sostenida, no una melodía.",
     "debil": "Muy poca melodía detectada en esta cuadratura.",
 }
-RHYTHM_REASON_TEXT = "El ritmo cambia por muy poco en esta cuadratura: escuchá si el cambio es real."
+RHYTHM_REASON_TEXT = {
+    "edge": "El ritmo cambia por muy poco en esta cuadratura: escuchá si el cambio es real.",
+    "kick_filter": "El kick baja de a poco pero hats y shakers siguen: puede ser un filtro, no una caída real.",
+}
 
 
 def _check_kind(ctx: dict, kind: str) -> None:
@@ -769,7 +824,10 @@ def build_bit_questions(ctx: dict, kind: str, *, grid: list[dict] | None = None,
     answers_by_q = {int(a["quadrature"]): a for a in doc.get("answers", [])}
     if kind == "rhythm":
         edges = rhythm_edge_quadratures(ctx)
-        if not any(edges) and not answers_by_q:
+        rflags = rhythm_review_flags(ctx) or {}
+        kick_filter_qs = {n for w in rflags.get("kick_filter", []) for n in w["quadratures"]}
+        kick_filter = [int(q["quadrature"]) in kick_filter_qs for q in qs]
+        if not any(edges) and not any(kick_filter) and not answers_by_q:
             return []  # nothing doubtful and nothing answered: skip the (costly) effective state entirely
     st = effective_state(ctx, policy=policy)
     if kind == "melody":
@@ -779,7 +837,13 @@ def build_bit_questions(ctx: dict, kind: str, *, grid: list[dict] | None = None,
             doubt.setdefault(i, []).extend(why)
         auto = ms["m"]
     else:
-        doubt = {i: ["edge"] for i, e in enumerate(edges) if e}
+        doubt: dict[int, list[str]] = {}
+        for i, e in enumerate(edges):
+            if e:
+                doubt.setdefault(i, []).append("edge")
+        for i, k in enumerate(kick_filter):
+            if k:
+                doubt.setdefault(i, []).append("kick_filter")
         auto = [int(q["rhythm_loaded"]) for q in qs]
         act = [float(q.get("rhythm_activity", 0.0)) for q in qs]
         thr = rhythm_threshold(act) if act else 0.0
@@ -805,7 +869,7 @@ def build_bit_questions(ctx: dict, kind: str, *, grid: list[dict] | None = None,
             t0 = float(qs[lo]["start_seconds"])
             profile = {"t0": round(t0, 3), "step": round((float(qs[hi]["end_seconds"]) - t0) / len(window), 4), "scores": [round(a / scale, 4) for a in window],
                        "threshold": round(thr / scale, 4), "quadStart": round(s, 3), "quadEnd": round(e, 3)}
-            reasons = [RHYTHM_REASON_TEXT] if i in doubt else []
+            reasons = [RHYTHM_REASON_TEXT[r] for r in doubt.get(i, [])]
             extra = {"activity": round(act[i], 4), "previousActivity": round(act[i - 1], 4) if i else None, "threshold": round(thr, 4)}
         out.append({
             "id": f"{context_key(ctx)}:{kind}:{qn}", "kind": kind, "contentId": context_key(ctx), "track": ctx["track"], "source": ctx["source"], "quadrature": qn,

@@ -38,7 +38,7 @@ EMPTY_INTRO_MIN_BEATS = 1.0
 BLOCKER, REVIEW = "blocker", "review"
 BLOCKER_CODES = ("NOT_IN_REKORDBOX", "NO_GRID", "NO_CUES", "SNAP_FAILED", "STATE_BITS_INVALID")
 REVIEW_CODES = ("PHASE_DISAGREEMENT", "SHIFT_AMBIGUOUS", "EMPTY_INTRO", "LARGE_OFFSET", "FEW_CUES", "OVER_LIMIT", "PHRASE_UNCERTAIN", "PHRASE_NO_ANCHOR", "VOCAL_ANSWER_CHANGED", "VOCAL_QUESTIONS_PENDING",
-                "MELODY_CONFUSION", "MELODY_BRIEF", "QUESTION_ANSWER_CHANGED")
+                "MELODY_CONFUSION", "MELODY_BRIEF", "QUESTION_ANSWER_CHANGED", "KICK_FILTER_POSSIBLE", "RHYTHM_EDGE", "CONTEXT_UNREADABLE")
 ANSWER_KIND_ES = {"melody": "melodía", "rhythm": "ritmo"}
 MELODY_REASON_ES = {"grave": "grave", "nota_fija": "nota fija", "debil": "débil"}
 
@@ -132,6 +132,10 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
     cues = plan.get("cues") or []
     n = len(cues)
     flags: list[dict] = []
+    if plan.get("context_unreadable"):  # docs/PENDIENTES.md: never a silent fallback to frozen cues
+        flags.append(_flag("CONTEXT_UNREADABLE", REVIEW,
+                           "No se pudo leer el análisis de este tema: se muestran cues guardadas, sin tus respuestas ni la regla actual. "
+                           + plan["context_unreadable"]))
     if not in_rekordbox:
         flags.append(_flag("NOT_IN_REKORDBOX", BLOCKER, "Importá el track en Rekordbox y esperá a que analice."))
     elif not grid:
@@ -162,6 +166,17 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
         where = ", ".join(f"{_mm_ss(w['start_seconds'])}–{_mm_ss(w['end_seconds'])}" for w in melody["brief"])
         flags.append(_flag("MELODY_BRIEF", REVIEW, f"Evidencia breve de melodía en {where}: escuchá la ventana completa para confirmarla.",
                            windows=melody["brief"]))
+    # "Human ear" rhythm flags (docs/REVIEW_FLAGS_HUMAN_EAR_V1.md) - never a blocker, never part of the fingerprint.
+    rhythm = plan.get("rhythm_review_flags") or {}
+    if rhythm.get("kick_filter"):
+        where = ", ".join(_mm_ss(w["start_seconds"]) for w in rhythm["kick_filter"])
+        flags.append(_flag("KICK_FILTER_POSSIBLE", REVIEW,
+                           f"Posible filtro de kick en {where}: el kick baja de a poco pero hats y shakers siguen: escuchá si es un filtro.",
+                           windows=rhythm["kick_filter"]))
+    if rhythm.get("edge"):
+        where = ", ".join(_mm_ss(w["start_seconds"]) for w in rhythm["edge"])
+        flags.append(_flag("RHYTHM_EDGE", REVIEW, f"El ritmo cambia por muy poco en {where}: escuchá si el cambio es real.",
+                           windows=rhythm["edge"]))
     if not (in_rekordbox and grid and n) or any(f["code"] == "STATE_BITS_INVALID" for f in flags):
         return flags
     cue_ms = [float(c["start_seconds"]) * 1000.0 for c in cues]

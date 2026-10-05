@@ -31,10 +31,15 @@ temas y en las 545 preguntas de voz).
   «Evidencia breve» o con «Posible confusión» (grave, nota fija, débil). 127 preguntas en 25 temas.
 - **Ritmo** (todos los temas): cuadraturas donde R cambia «al borde» — todas las condiciones que permitieron el cambio
   (salto ≥ 0.5, distancia al umbral ≥ 0.35) pasaron por menos de 0.05 (`rhythm_jump_rule.rhythm_edges`, criterio de
-  `docs/REVIEW_FLAGS_HUMAN_EAR_V1.md`). 24 cuadraturas en 20 temas (14 en 12 temas de los que hoy muestra la app).
+  `docs/REVIEW_FLAGS_HUMAN_EAR_V1.md`) — **o** la cuadratura es «Posible filtro de kick» (ver abajo).
 - Una cuadratura ya respondida sigue en la lista aunque deje de ser dudosa.
 
-«Posible filtro de kick» todavía no tiene preguntas: necesita la energía por compás de otras tres bandas.
+**«Posible filtro de kick» (2026-10-05):** ya tiene pregunta de Ritmo, con su propio texto
+(`vocal_questions.RHYTHM_REASON_TEXT["kick_filter"]`: «El kick baja de a poco pero hats y shakers siguen: puede ser
+un filtro, no una caída real.»). Necesitaba la energía por compás de las otras tres bandas
+(`rhythm_kick_floor.other_bands_bar_db`, backfill `scripts/product/backfill_rhythm_other_bands_v1.py`, guardada
+junto al kick en `output/rhythm_kick_bars_v1/<key>.json`); un tema sin esa energía todavía calculada simplemente no
+muestra esta pregunta (no inventa nada). Ver `docs/REVIEW_FLAGS_HUMAN_EAR_V1.md` para el criterio completo.
 
 ## Al aplicar
 

@@ -42,6 +42,8 @@ export interface ReviewState {
   groups: PlaylistGroup[]
   playlistsAvailable: boolean
   rekordboxOpen: boolean
+  /** docs/PENDIENTES.md: tracks whose analysis could not be read (shown with frozen/old cues) - 0 once backfilled/fixed. */
+  unreadableContextsCount: number
   loading: boolean
   error: string | null
   notice: string | null
@@ -80,6 +82,7 @@ export function useReviewState(): ReviewState {
   const [groups, setGroups] = useState<PlaylistGroup[]>([])
   const [playlistsAvailable, setPlaylistsAvailable] = useState(true)
   const [rekordboxOpen, setRekordboxOpen] = useState(false)
+  const [unreadableContextsCount, setUnreadableContextsCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -106,6 +109,7 @@ export function useReviewState(): ReviewState {
       setGroups(res.data.groups)
       setPlaylistsAvailable(res.data.playlistsAvailable)
       setRekordboxOpen(res.data.rekordboxOpen)
+      setUnreadableContextsCount(res.data.unreadableContextsCount)
     } else setError(res.message)
     setLoading(false)
   }, [])
@@ -226,7 +230,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, unreadableContextsCount, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -1474,6 +1478,17 @@ export default function ReviewSection({ state, vocal, melody, rhythm, libraries 
         </div>
       )}
       {!state.playlistsAvailable && <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>Cerrá Rekordbox para ver las playlists de Rekordbox (por ahora solo se agrupa por descargas sin importar).</div>}
+      {state.unreadableContextsCount > 0 && (
+        // docs/PENDIENTES.md: never a silent fallback - a global count on top of each affected track's own
+        // "No se pudo leer el análisis" chip, so the problem is visible even before opening any one track.
+        <div data-unreadable-contexts-banner style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, fontWeight: 600, marginBottom: 8 }}>
+          <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
+          <span>
+            No se pudo leer el análisis de {state.unreadableContextsCount} {state.unreadableContextsCount === 1 ? 'tema' : 'temas'}: {state.unreadableContextsCount === 1 ? 'muestra' : 'muestran'} cues guardadas, sin tus respuestas ni la regla actual.
+            Filtrá por «{reasonLabel('CONTEXT_UNREADABLE')}» para verlos.
+          </span>
+        </div>
+      )}
       {groups.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
           <button onClick={() => choosePlaylist(ALL_GROUP)} style={{ ...smallBtn, ...(playlist === ALL_GROUP ? { background: colors.accent, color: colors.accentText } : {}) }}>Todas</button>

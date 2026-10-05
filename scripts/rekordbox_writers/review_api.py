@@ -194,11 +194,14 @@ def all_plans() -> list[dict]:
     forgotten = ft.forgotten_keys()
     plans = [p for p in _base_plans() if rd.decision_key(p) not in forgotten]
     old, new = _vocal_contexts()
+    unreadable = {u["content_id"]: u for u in vq.old_contexts_unreadable()}  # docs/PENDIENTES.md: never silent
     policy = vq.load_policy()
     out = []
     for p in plans:
         ctx = _vocal_ctx_for_plan(p, old, new)
         mctx = _melody_ctx_for_plan(p, old, new)
+        if ctx is None and p.get("source") == "old" and str(p.get("content_id")) in unreadable:
+            p = {**p, "context_unreadable": unreadable[str(p["content_id"])]["reason"]}
         # any answers file (vocal, melody or rhythm) makes the plan follow its answers, exactly as vocal answers always did
         has_answers = ctx is not None and vq.has_answer_files(vq.context_key(ctx))
         recomputed = ctx is not None and (has_answers or ctx["source"] == "new" or policy.get("old_library_auto_rule") == "v2")
@@ -216,6 +219,9 @@ def all_plans() -> list[dict]:
                 p = {**p, "melody_flags": vq.melody_flags(mctx, st["bits"], st["rhythm"])}
             else:
                 p = {**p, "melody_flags": vq.melody_flags(mctx, [int(q["vocal"]) for q in mctx["quadratures"]])}
+        rctx = ctx if ctx is not None else mctx  # "Posible filtro de kick" / "Cambio de ritmo al borde" - independent of melody
+        if rctx is not None and p.get("cues"):
+            p = {**p, "rhythm_review_flags": vq.rhythm_review_flags(rctx)}
         out.append(p)
     _PLANS_CACHE = (signature, out)
     return out
@@ -338,8 +344,9 @@ def cmd_review_list(req: dict) -> dict:
     for e in out:
         e["groups"] = membership.get(e["key"], ["none"])
     out.sort(key=lambda e: (-e["summary"]["doubt_score"], e["name"] or ""))
+    unreadable_count = sum(1 for e in out if any(f["code"] == "CONTEXT_UNREADABLE" for f in e["flags"]))
     return {"ok": True, "rekordboxOpen": bool(pid()), "generatedAt": datetime.now().isoformat(), "tracks": out, "groups": groups, "playlistsAvailable": available,
-            "masterDbUnchanged": sync.sha256(DB) == sha_before}
+            "masterDbUnchanged": sync.sha256(DB) == sha_before, "unreadableContextsCount": unreadable_count}
 
 
 def cmd_unanalyzed_tracks(req: dict) -> dict:

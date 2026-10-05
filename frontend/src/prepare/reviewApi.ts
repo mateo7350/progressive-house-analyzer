@@ -32,6 +32,9 @@ export interface ReviewListResponse {
   groups: PlaylistGroup[]
   playlistsAvailable: boolean
   masterDbUnchanged: boolean
+  /** docs/PENDIENTES.md: tracks whose analysis file could not be read (shown with frozen/old cues) - also present
+   * per track as the CONTEXT_UNREADABLE flag; this is the same count, for a global banner. */
+  unreadableContextsCount: number
 }
 
 /** A vocal request carries no `kind` at all (exactly as before); melody/rhythm ones add it. */

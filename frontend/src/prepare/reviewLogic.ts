@@ -218,9 +218,14 @@ export const REASON_LABEL: Record<string, string> = {
   QUESTION_ANSWER_CHANGED: 'Cambió por tus respuestas',
   MELODY_CONFUSION: 'Posible confusión de melodía',
   MELODY_BRIEF: 'Evidencia breve de melodía',
+  // "Human ear" rhythm flags (docs/REVIEW_FLAGS_HUMAN_EAR_V1.md) - never a blocker, never part of the decision fingerprint.
+  KICK_FILTER_POSSIBLE: 'Posible filtro de kick',
+  RHYTHM_EDGE: 'Cambio de ritmo al borde',
+  // docs/PENDIENTES.md (2026-10-02): the track's own analysis file could not be read - its cues are frozen/old, never a silent fallback.
+  CONTEXT_UNREADABLE: 'No se pudo leer el análisis',
 }
 
-export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'NO_CUES', 'SNAP_FAILED', 'STATE_BITS_INVALID', 'VOCAL_ANSWER_CHANGED', 'QUESTION_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'PHRASE_UNCERTAIN', 'SHIFT_AMBIGUOUS', 'PHASE_DISAGREEMENT', 'PHRASE_NO_ANCHOR', 'MELODY_CONFUSION', 'MELODY_BRIEF', 'EMPTY_INTRO', 'LARGE_OFFSET', 'FEW_CUES']
+export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'NO_CUES', 'SNAP_FAILED', 'STATE_BITS_INVALID', 'CONTEXT_UNREADABLE', 'VOCAL_ANSWER_CHANGED', 'QUESTION_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'PHRASE_UNCERTAIN', 'SHIFT_AMBIGUOUS', 'PHASE_DISAGREEMENT', 'PHRASE_NO_ANCHOR', 'MELODY_CONFUSION', 'MELODY_BRIEF', 'KICK_FILTER_POSSIBLE', 'RHYTHM_EDGE', 'EMPTY_INTRO', 'LARGE_OFFSET', 'FEW_CUES']
 
 export function reasonLabel(code: string): string {
   return REASON_LABEL[code] ?? code

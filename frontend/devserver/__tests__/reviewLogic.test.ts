@@ -7,7 +7,7 @@
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  NO_CHANGE_MESSAGE, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
+  NO_CHANGE_MESSAGE, REASON_ORDER, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
   failureLines, libraryCounts, splitBatchTargets, ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, cueSectionSpans, succeededKeys, toggleKeySelection, unassignedCount,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
@@ -503,6 +503,16 @@ test('phrase rule is visible in plain Spanish', () => {
   assert.equal(phraseLabel({}), null)
   assert.equal(reasonLabel('PHRASE_UNCERTAIN'), 'Frase incierta')
   assert.equal(reasonLabel('PHRASE_NO_ANCHOR'), 'Sin ancla de frase')
+})
+
+// ---- "human ear" rhythm flags (docs/REVIEW_FLAGS_HUMAN_EAR_V1.md) --------------------------------------------
+test('rhythm human-ear flags have labels and sit in REASON_ORDER, next to the melody windows', () => {
+  assert.equal(reasonLabel('KICK_FILTER_POSSIBLE'), 'Posible filtro de kick')
+  assert.equal(reasonLabel('RHYTHM_EDGE'), 'Cambio de ritmo al borde')
+  assert.ok(REASON_ORDER.includes('KICK_FILTER_POSSIBLE'))
+  assert.ok(REASON_ORDER.includes('RHYTHM_EDGE'))
+  const chips = chipsFor(entry({ flags: [flag('RHYTHM_EDGE'), flag('KICK_FILTER_POSSIBLE'), flag('MELODY_BRIEF')] }))
+  assert.deepEqual(chips.map((c) => c.code), ['MELODY_BRIEF', 'KICK_FILTER_POSSIBLE', 'RHYTHM_EDGE']) // REASON_ORDER, not insertion order
 })
 
 // ---- "this option changes nothing" guard (dreams: content 340282166) ------------------------------------------

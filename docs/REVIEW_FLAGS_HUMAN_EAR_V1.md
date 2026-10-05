@@ -1,7 +1,9 @@
-# Review flags for "human ear" cases — design v1 (pending, not implemented)
+# Review flags for "human ear" cases — V1
 
-Status: **design only, 2026-09-30.** To be implemented after the class. Nothing here changes cues, colours or
-decisions.
+Status: **implemented, 2026-10-05** (designed 2026-09-30). Nothing here changes cues, colours or decisions - these
+are purely informational doubts, like «Intro vacío» / «Frase incierta». `KICK_FILTER_POSSIBLE` only fires for a
+track whose three extra percussion bands have been backfilled (`scripts/product/backfill_rhythm_other_bands_v1.py`,
+`output/rhythm_kick_bars_v1/<key>.json`'s `other_bands_db` - absent means "not computed yet", never a guess).
 
 ## Why these flags exist
 
@@ -61,22 +63,31 @@ an approval into "Decisión vieja".
 
 The same flag system as «Intro vacío» / «Frase incierta»:
 
-- **`scripts/rekordbox_writers/review_flags.py`:** a new `REVIEW`-severity flag (never a blocker) whose `data`
-  holds the cue times.
-- **`frontend/src/prepare/reviewLogic.ts`:**
-  - a label in the reason map;
-  - an entry in `REASON_ORDER`, next to `PHRASE_UNCERTAIN`;
-  - the list chip and the filter button appear automatically.
-- **Track detail:** the flag's `reason_es` names the times, e.g. «3:44 y 4:00: el kick baja de a poco pero hats y
-  shakers siguen: escuchá si es un filtro» / «7:04: el ritmo cambia por muy poco: escuchá si el cambio es real».
+- **`scripts/rekordbox_writers/review_flags.py`:** `KICK_FILTER_POSSIBLE` and `RHYTHM_EDGE`, `REVIEW`-severity
+  (never a blocker), reading `plan["rhythm_review_flags"]` (`{"kick_filter": [...], "edge": [...]}` windows,
+  computed by `vocal_questions.rhythm_review_flags(ctx)` from `rhythm_kick_floor.kick_filter_windows` /
+  `rhythm_edges_with_kick`, attached in `review_api.all_plans()` for every plan with a vocal/melody context).
+- **`frontend/src/prepare/reviewLogic.ts`:** label in `REASON_LABEL`, entry in `REASON_ORDER` next to the melody
+  windows; the list chip and the filter button appear automatically, with live counts.
+- **Track detail:** the flag's `reason_es` names the times, e.g. «3:44: el kick baja de a poco pero hats y shakers
+  siguen: escuchá si es un filtro» / «7:04: el ritmo cambia por muy poco: escuchá si el cambio es real».
+- **Preguntas → Ritmo:** both become real si/no/no_sé doubts too (`vocal_questions.build_bit_questions`, reason
+  texts in `RHYTHM_REASON_TEXT`), not just visual chips - see `docs/PREGUNTAS_V1.md`.
 
-## Implementation steps (after the class)
+## Implementation (2026-10-05)
 
-1. Store the three extra bands per bar, copied from the 2026-09-30 per-bar computation. Verify by recomputing
-   three tracks with the product function.
-2. Add both flag computations next to the rules they describe, with unit tests.
-3. Add the flags, labels and order; add tests for the chip and filter.
-4. Validate:
-   - photo of the whole library before and after — cues and decisions identical, only flags added;
-   - the counts above match (43 and 24);
-   - check in Edge on a copy.
+1. The three extra bands per bar: `rhythm_kick_floor.other_bands_bar_db` (same HPSS decomposition/bar-binning as
+   kick, disjoint frequency windows: snare/clap 150–2000 Hz, hats 2000–6000 Hz, shaker > 6000 Hz). Backfilled into
+   every track that already has kick data, merged into the SAME `kick_bars.json` (kick itself untouched, same
+   schema so a track not yet backfilled keeps working exactly as before) via
+   `scripts/product/backfill_rhythm_other_bands_v1.py`.
+2. `rhythm_kick_floor.kick_filter_quadratures`/`kick_filter_windows`: a quadrature only flags when the kick floor
+   actually changed its rhythm bit (not merely "kickless") AND its covering kickless run(s) pass the criterion
+   (every bar of the three other bands within `BAND_STABLE_DB`=3 of their own track median; no one-bar kick drop
+   of `KICK_FADE_DROP_DB`=8 or more right where the run starts). Unit tests: `tests/test_rhythm_human_ear_flags_v1.py`.
+3. Flags/labels/order/Preguntas wiring above; tests for the chip, the filter and the new Preguntas-Ritmo reason.
+4. Validated: full test suites (both venvs) before/after identical except the new tests; `data/` byte-identical to
+   the session's backup; checked live in Edge on a copy (the chip, its filter button with a live count, and the
+   Preguntas-Ritmo question with the kick-filter reason text, all confirmed against the real, partially-backfilled
+   library). The exact 2026-09-30 counts (43 and 24) were measured on a different, smaller per-bar computation and
+   are not reproduced exactly here; the library-wide count once the backfill finishes is the current reference.

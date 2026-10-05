@@ -1,12 +1,21 @@
 # Pendientes
 
 Lista corta de mejoras y cambios pendientes que no tienen todavía su propio documento, más punteros a los que sí.
-Nada de esta página está implementado.
 
-## Advertir cuando el contexto de un tema no se puede leer (en vez de fallar en silencio)
+## Resuelto: aviso cuando el contexto de un tema no se puede leer
 
-**Hallazgo (2026-10-02).** Si el contexto de un tema no se puede leer, la app lo descarta sin avisar y muestra las
-cues congeladas originales como si fueran las actuales.
+**Implementado 2026-10-05** (el hallazgo seguía abierto desde 2026-10-02 — texto original de la investigación
+abajo). Ya no se descarta en silencio: `vocal_questions.old_contexts_unreadable()` detecta exactamente los mismos
+temas que `old_contexts()` saltea, y cada uno aparece en «Para revisar» con la bandera `CONTEXT_UNREADABLE`
+(«No se pudo leer el análisis de este tema: se muestran cues guardadas, sin tus respuestas ni la regla actual.» +
+el motivo y la ruta), más un aviso global en el encabezado con la cantidad de temas afectados. Ver
+`docs/REVIEW_FLAGS_HUMAN_EAR_V1.md`'s hermano de implementación y `tests/test_context_unreadable_v1.py`.
+
+<details>
+<summary>Hallazgo original (2026-10-02)</summary>
+
+Si el contexto de un tema no se puede leer, la app lo descarta sin avisar y muestra las cues congeladas originales
+como si fueran las actuales.
 
 - **Dónde:** `scripts/rekordbox_writers/vocal_questions.py::old_contexts` arma el contexto de cada tema de la
   librería vieja solo si encuentra su archivo de voz
@@ -22,18 +31,14 @@ cues congeladas originales como si fueran las actuales.
   caracteres y todo funciona. No afectó datos ni a Rekordbox.
 - **Riesgo:** cualquier causa de lectura fallida (ruta larga, archivo borrado o movido, disco desconectado,
   permisos) produce el mismo resultado: datos viejos presentados como actuales, sin ningún aviso.
-- **Mejora propuesta (no implementada):** cuando un tema tiene plan pero su contexto no se pudo leer, marcarlo de
-  forma visible — por ejemplo una bandera de revisión «No se pudo leer el análisis de este tema: se muestran cues
-  guardadas, sin tus respuestas ni la regla actual», o un aviso global con la cantidad de temas afectados — en vez
-  de descartarlo en silencio. Conviene registrar también la ruta y el motivo para poder diagnosticarlo.
-- **Al probar en copias:** usar rutas cortas (por ejemplo `C:\phc\after`, `C:\phc\before`) hasta que esto exista.
+
+</details>
 
 ## Pendientes documentados en otros lugares
 
-- **Límite de cues de contenido 10 → 9 + cue obligatorio en el primer beat:** `docs/MELODY_V1.md`, sección
-  «Pendiente».
-- **Banderas «Posible filtro de kick» y su pregunta de Ritmo:** `docs/REVIEW_FLAGS_HUMAN_EAR_V1.md` y
-  `docs/PREGUNTAS_V1.md`.
+- **Límite de cues de contenido 10 → 9 + cue obligatorio en el primer beat:** diseño y simulación completos
+  (2026-10-05, no implementado — pendiente de tu aprobación explícita), scratchpad de esa sesión
+  (`task2_limit9/DISENO_LIMITE_9_MAS_ANCLA.md`). `docs/MELODY_V1.md`, sección «Pendiente», tiene el puntero original.
 - **Melodía para temas fuera de «Prueba Melodía»:** `docs/MELODY_V1.md`.
 - **Límites conocidos de «Editar cuadraturas»** (bloques poco visibles en el carril con zoom, borrador de corrimiento
   que se pierde al aplicar respuestas en un tema ya aprobado): `docs/EDIT_MODE_V1.md`.
