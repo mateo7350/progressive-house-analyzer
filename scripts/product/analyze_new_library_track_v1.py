@@ -71,12 +71,15 @@ from run_bass_quality_diagnostic_v1 import (  # noqa: E402
 from build_v1_integrated_vm_poc import GAP, MIN_DUR, THRESHOLD as VOCAL_THRESHOLD, post_vocal  # noqa: E402
 from post_vocal_v2 import MIN_REAL_COVERAGE, USE_VOCAL_RULE_V2, post_vocal_v2, vocal_rule_version  # noqa: E402  (versioned V rule + config switch)
 from rhythm_jump_rule import rhythm_threshold  # noqa: E402  (same rule the app applies)
-from rhythm_kick_floor import RHYTHM_RULE, kick_bar_db, kick_bars_payload, kickless_quadratures, rhythm_bits_with_kick  # noqa: E402
+from rhythm_kick_floor import RHYTHM_RULE, kick_bar_db, kick_bars_payload, kickless_quadratures, other_bands_bar_db, rhythm_bits_with_kick  # noqa: E402
 from src.memory_cue_projection import project_state_runs  # noqa: E402
 from src.rekordbox_memorycue_colors import MEMORY_CUE_COLOR_BY_LABEL, PRODUCT_STATE_COLOR_BY_BITS  # noqa: E402
 
 VOCAL_WORKER = Path(__file__).resolve().parent / "_analyze_new_track_vocal_worker_v1.py"
 SVAD_PYTHON = ROOT / ".venv-svad-keums" / "Scripts" / "python.exe"
+MELODY_WORKER = Path(__file__).resolve().parent / "_analyze_new_track_melody_worker_v1.py"
+MELODY_PYTHON = ROOT / ".venv-vocal-separation" / "Scripts" / "python.exe"
+MELODY_WORKER_TIMEOUT_SECONDS = 900  # melody_segnet_v1.py: "~3.5-4 min per track" - generous, never the expected duration
 
 # Frozen thresholds (never re-derived here - see module docstring for where
 # each is independently asserted/calibrated in the existing codebase).
@@ -233,15 +236,68 @@ def stage_rhythm(out_dir: Path, audio_path: Path, quadratures: list[dict], force
     return result
 
 
-def stage_kick_bars(out_dir: Path, audio_path: Path, quadratures: list[dict], force: bool) -> dict:
-    """Per-bar kick energy for the rhythm kick floor (rhythm_kick_floor.py) - the same values the app reads."""
+def stage_kick_bars(out_dir: Path, audio_path: Path, quadratures: list[dict], force: bool) -> tuple[dict, dict]:
+    """Per-bar kick energy for the rhythm kick floor (rhythm_kick_floor.py), plus the three OTHER percussive bands
+    ("Posible filtro de kick", docs/REVIEW_FLAGS_HUMAN_EAR_V1.md) in the SAME pass - so a New Library track never
+    needs the separate backfill_rhythm_other_bands_v1.py batch script. The other-bands computation is non-fatal:
+    if it raises, kick_db (required for the rhythm bit itself) is still written and the base analysis continues;
+    the caller reports the failure via the returned status dict instead of raising. Returns (kick_bars.json
+    payload, {"status": "OK"|"FAILED", ["error": str]})."""
     cache = read_json(out_dir / "kick_bars.json")
     if cache and not force:
-        return cache
+        return cache, {"status": "OK" if "other_bands_db" in cache else "FAILED", "error": None if "other_bands_db" in cache else "cached from before this stage computed other bands; re-run with --force to retry"}
     set_status(out_dir, "kick_bars", "running")
-    result = kick_bars_payload(quadratures, kick_bar_db(audio_path, quadratures))
+    kick_db = kick_bar_db(audio_path, quadratures)
+    try:
+        other_bands_db = other_bands_bar_db(audio_path, quadratures)
+        other_bands_status = {"status": "OK"}
+    except Exception as error:  # noqa: BLE001 - kick_db is still usable; the track is flagged, never silently stuck
+        other_bands_db = None
+        other_bands_status = {"status": "FAILED", "error": f"{type(error).__name__}: {error}"}
+    result = kick_bars_payload(quadratures, kick_db, other_bands_db)
     write_json(out_dir / "kick_bars.json", result)
-    return result
+    return result, other_bands_status
+
+
+def stage_melody(out_dir: Path, audio_path: Path, quadratures: list[dict], tid: str, force: bool) -> dict:
+    """Melody V1 evidence (out-of-process, .venv-vocal-separation - see melody_segnet_v1.py) for this exact track,
+    written to the SAME shared output/melody_bars_v1/pha_<tid>.json location vocal_questions.py already reads for
+    melody-analysed tracks - so a New Library track never needs the separate manual melody_segnet_v1.py --keys
+    step. Non-fatal: any failure (worker missing, CFP error, timeout) is reported in the returned status dict and
+    never raises - the base analysis stays usable (H/V/R colors) and the track is flagged MELODY_PENDING for
+    review instead of silently looking like a track with no melody at all."""
+    import subprocess
+
+    from melody_rule_v1 import MELODY_BARS_DIR, load_melody_bars
+
+    key = f"pha_{tid}"
+    if load_melody_bars(key, quadratures) is not None and not force:
+        return {"status": "OK"}
+    set_status(out_dir, "melody", "running")
+    if not MELODY_PYTHON.is_file():
+        return {"status": "FAILED", "error": f"{MELODY_PYTHON} not found - .venv-vocal-separation is not set up on this machine"}
+    raw_path = out_dir / "melody_native.json"
+    try:
+        completed = subprocess.run(
+            [str(MELODY_PYTHON), str(MELODY_WORKER), str(audio_path), str(out_dir / "quadratures.json"), str(raw_path)],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            timeout=MELODY_WORKER_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return {"status": "FAILED", "error": f"melody_segnet_v1 worker subprocess timed out after {MELODY_WORKER_TIMEOUT_SECONDS}s"}
+    payload_doc = read_json(raw_path)
+    if payload_doc is None:
+        return {"status": "FAILED", "error": f"worker produced no readable output; returncode={completed.returncode} stderr={completed.stderr[-800:]}"}
+    if not payload_doc.get("ok"):
+        return {"status": "FAILED", "error": payload_doc.get("error", "unknown melody_segnet_v1 worker error")}
+    MELODY_BARS_DIR.mkdir(parents=True, exist_ok=True)
+    dst = MELODY_BARS_DIR / f"{key}.json"
+    tmp = dst.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload_doc["melody"]), encoding="utf-8")
+    tmp.replace(dst)
+    return {"status": "OK"}
 
 
 def stage_vocal(out_dir: Path, audio_path: Path, force: bool) -> dict:
@@ -373,8 +429,9 @@ def run(audio_path: Path, source_url: str | None, output_root: Path, force: bool
         rhythm = stage_rhythm(out_dir, audio_path, quadratures, force)
         summary["rhythm"] = {"status": "OK"}
 
-        kick = stage_kick_bars(out_dir, audio_path, quadratures, force)
+        kick, other_bands_status = stage_kick_bars(out_dir, audio_path, quadratures, force)
         summary["kick_bars"] = {"status": "OK"}
+        summary["other_bands"] = other_bands_status  # "Posible filtro de kick" evidence - never fails kick_bars itself
 
         vocal = stage_vocal(out_dir, audio_path, force)
         summary["vocal"] = {"status": "OK", "region_count": len(vocal["regions"])}
@@ -384,6 +441,8 @@ def run(audio_path: Path, source_url: str | None, output_root: Path, force: bool
 
         memory_cues = stage_memory_cues(out_dir, timeline, force)
         summary["memory_cues"] = {"status": memory_cues["status"], "cue_count": memory_cues["cue_count"]}
+
+        summary["melody"] = stage_melody(out_dir, audio_path, quadratures, tid, force)  # Melody V1 - never fails the base analysis
 
         summary["final_status"] = memory_cues["status"]  # READY or MANUAL_REVIEW
         set_status(out_dir, "done", "done")

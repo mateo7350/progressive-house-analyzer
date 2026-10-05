@@ -202,6 +202,14 @@ def all_plans() -> list[dict]:
         mctx = _melody_ctx_for_plan(p, old, new)
         if ctx is None and p.get("source") == "old" and str(p.get("content_id")) in unreadable:
             p = {**p, "context_unreadable": unreadable[str(p["content_id"])]["reason"]}
+        # The chained Melody/other-bands stages of analyze_new_library_track_v1.py failed for THIS track's own
+        # analysis run - never set for a track analysed before this feature existed (see new_contexts()), so an
+        # already-analysed track's flags never change just because these fields are now read.
+        if ctx is not None and ctx.get("source") == "new":
+            if ctx.get("melody_evidence_status") == "FAILED":
+                p = {**p, "melody_pending": True}
+            if ctx.get("other_bands_status") == "FAILED":
+                p = {**p, "rhythm_bands_pending": True}
         # any answers file (vocal, melody or rhythm) makes the plan follow its answers, exactly as vocal answers always did
         has_answers = ctx is not None and vq.has_answer_files(vq.context_key(ctx))
         recomputed = ctx is not None and (has_answers or ctx["source"] == "new" or policy.get("old_library_auto_rule") == "v2")
@@ -345,8 +353,11 @@ def cmd_review_list(req: dict) -> dict:
         e["groups"] = membership.get(e["key"], ["none"])
     out.sort(key=lambda e: (-e["summary"]["doubt_score"], e["name"] or ""))
     unreadable_count = sum(1 for e in out if any(f["code"] == "CONTEXT_UNREADABLE" for f in e["flags"]))
+    melody_pending_count = sum(1 for e in out if any(f["code"] == "MELODY_PENDING" for f in e["flags"]))
+    rhythm_bands_pending_count = sum(1 for e in out if any(f["code"] == "RHYTHM_BANDS_PENDING" for f in e["flags"]))
     return {"ok": True, "rekordboxOpen": bool(pid()), "generatedAt": datetime.now().isoformat(), "tracks": out, "groups": groups, "playlistsAvailable": available,
-            "masterDbUnchanged": sync.sha256(DB) == sha_before, "unreadableContextsCount": unreadable_count}
+            "masterDbUnchanged": sync.sha256(DB) == sha_before, "unreadableContextsCount": unreadable_count,
+            "melodyPendingCount": melody_pending_count, "rhythmBandsPendingCount": rhythm_bands_pending_count}
 
 
 def cmd_unanalyzed_tracks(req: dict) -> dict:

@@ -35,6 +35,10 @@ export interface ReviewListResponse {
   /** docs/PENDIENTES.md: tracks whose analysis file could not be read (shown with frozen/old cues) - also present
    * per track as the CONTEXT_UNREADABLE flag; this is the same count, for a global banner. */
   unreadableContextsCount: number
+  /** 2026-10-05: tracks whose own chained Melody / other-bands auto-analysis stage failed (MELODY_PENDING /
+   * RHYTHM_BANDS_PENDING flags) - same counts, for a global banner, never confused with "sin melodía" (no flag). */
+  melodyPendingCount: number
+  rhythmBandsPendingCount: number
 }
 
 /** A vocal request carries no `kind` at all (exactly as before); melody/rhythm ones add it. */

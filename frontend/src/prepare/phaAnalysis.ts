@@ -16,6 +16,10 @@ export interface RealAnalysisSummary {
   vocal?: { status: string; region_count?: number }
   timeline?: { status: string; state_runs?: number; unique_states?: string[] }
   memory_cues?: { status: string; cue_count?: number }
+  /** "Posible filtro de kick" evidence, computed in the same pass as kick_bars - non-fatal, see review_flags.RHYTHM_BANDS_PENDING. */
+  other_bands?: { status: 'OK' | 'FAILED'; error?: string }
+  /** Melody V1, chained after the base analysis - non-fatal, see review_flags.MELODY_PENDING. */
+  melody?: { status: 'OK' | 'FAILED'; error?: string }
 }
 
 /** Polls an already-started run's status.json every 2s (onStage fires with the current frozen-pipeline stage

@@ -24,9 +24,11 @@ const PYTHON_MAIN = join(ROOT, '.venv', 'Scripts', 'python.exe')
 const ANALYZE_SCRIPT = join(ROOT, 'scripts', 'product', 'analyze_new_library_track_v1.py')
 const NEW_LIBRARY_ANALYSIS_DIR = join(ROOT, 'data', 'new_library_analysis')
 // Anchor V2 alone allows up to 1800s; the vocal specialist subprocess is
-// bounded the same way; HPSS/DSP stages are fast. 20 minutes is a generous
-// ceiling, not an expected duration - a real run on one track took ~3 min.
-const ANALYZE_TIMEOUT_MS = 20 * 60 * 1000
+// bounded the same way; the chained Melody worker (melody_segnet_v1, 2026-10-05)
+// is bounded at 900s; HPSS/DSP stages are fast. 35 minutes is a generous
+// ceiling, not an expected duration - a real run on one track took ~3 min
+// before chaining Melody (~3.5-4 min more, typically).
+const ANALYZE_TIMEOUT_MS = 35 * 60 * 1000
 
 interface RunState {
   runId: string

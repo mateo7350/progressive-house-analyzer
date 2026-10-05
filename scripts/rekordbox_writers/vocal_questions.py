@@ -221,8 +221,13 @@ def new_contexts(root: Path = NEW_LIBRARY) -> list[dict]:
         s = json.loads(summary.read_text(encoding="utf-8"))
         tid = s.get("track_id") or folder.name
         qs = json.loads(timeline.read_text(encoding="utf-8"))["quadratures"]
-        out.append(_with_melody({"content_id": None, "track_id": tid, "track": Path(s["audio_path"]).stem, "path": s["audio_path"], "source": "new",
-                                 "audio_sha256": None, "quadratures": with_rhythm_rule(qs, load_kick_bars(f"pha_{tid}", qs, folder)), "native_path": native}))
+        ctx = {"content_id": None, "track_id": tid, "track": Path(s["audio_path"]).stem, "path": s["audio_path"], "source": "new",
+               "audio_sha256": None, "quadratures": with_rhythm_rule(qs, load_kick_bars(f"pha_{tid}", qs, folder)), "native_path": native,
+               # Only set when THIS run's own analyze_new_library_track_v1.py attempted the chained Melody/other-bands
+               # stages and that attempt failed - absent (not "FAILED") for a track analysed before this feature
+               # existed, so an already-analysed track's flags never change just because this field is now read.
+               "melody_evidence_status": (s.get("melody") or {}).get("status"), "other_bands_status": (s.get("other_bands") or {}).get("status")}
+        out.append(_with_melody(ctx))
     return out
 
 

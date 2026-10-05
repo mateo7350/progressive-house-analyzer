@@ -460,6 +460,12 @@ export default function PrepareView({ review, vocal, melody, rhythm, libraries }
                   {lastSummary.vocal && <div>vocal regions: {lastSummary.vocal.region_count}</div>}
                   {lastSummary.timeline && <div>state runs: {lastSummary.timeline.state_runs} ({lastSummary.timeline.unique_states?.join(', ')})</div>}
                   {lastSummary.memory_cues && <div>memory cues: {lastSummary.memory_cues.cue_count}</div>}
+                  {lastSummary.other_bands?.status === 'FAILED' && (
+                    <div style={{ color: colors.warn, marginTop: 4 }}>listo, con bandas de percusión pendientes (falló el cálculo automático; sin esto no se puede detectar «Posible filtro de kick»)</div>
+                  )}
+                  {lastSummary.melody?.status === 'FAILED' && (
+                    <div style={{ color: colors.warn, marginTop: 4 }}>listo, con Melodía pendiente (falló el análisis automático de Melodía)</div>
+                  )}
                   {lastSummary.error && <div style={{ color: colors.danger, marginTop: 4 }}>{lastSummary.failed_stage}: {lastSummary.error}</div>}
                 </div>
               )}

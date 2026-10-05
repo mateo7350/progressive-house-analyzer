@@ -44,6 +44,9 @@ export interface ReviewState {
   rekordboxOpen: boolean
   /** docs/PENDIENTES.md: tracks whose analysis could not be read (shown with frozen/old cues) - 0 once backfilled/fixed. */
   unreadableContextsCount: number
+  /** 2026-10-05: tracks whose own chained Melody / other-bands auto-analysis stage failed - 0 once re-analyzed. */
+  melodyPendingCount: number
+  rhythmBandsPendingCount: number
   loading: boolean
   error: string | null
   notice: string | null
@@ -83,6 +86,8 @@ export function useReviewState(): ReviewState {
   const [playlistsAvailable, setPlaylistsAvailable] = useState(true)
   const [rekordboxOpen, setRekordboxOpen] = useState(false)
   const [unreadableContextsCount, setUnreadableContextsCount] = useState(0)
+  const [melodyPendingCount, setMelodyPendingCount] = useState(0)
+  const [rhythmBandsPendingCount, setRhythmBandsPendingCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -110,6 +115,8 @@ export function useReviewState(): ReviewState {
       setPlaylistsAvailable(res.data.playlistsAvailable)
       setRekordboxOpen(res.data.rekordboxOpen)
       setUnreadableContextsCount(res.data.unreadableContextsCount)
+      setMelodyPendingCount(res.data.melodyPendingCount)
+      setRhythmBandsPendingCount(res.data.rhythmBandsPendingCount)
     } else setError(res.message)
     setLoading(false)
   }, [])
@@ -230,7 +237,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, unreadableContextsCount, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, unreadableContextsCount, melodyPendingCount, rhythmBandsPendingCount, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -1486,6 +1493,23 @@ export default function ReviewSection({ state, vocal, melody, rhythm, libraries 
           <span>
             No se pudo leer el análisis de {state.unreadableContextsCount} {state.unreadableContextsCount === 1 ? 'tema' : 'temas'}: {state.unreadableContextsCount === 1 ? 'muestra' : 'muestran'} cues guardadas, sin tus respuestas ni la regla actual.
             Filtrá por «{reasonLabel('CONTEXT_UNREADABLE')}» para verlos.
+          </span>
+        </div>
+      )}
+      {(state.melodyPendingCount > 0 || state.rhythmBandsPendingCount > 0) && (
+        // 2026-10-05: the chained Melody/other-bands auto-analysis stages are not guaranteed to succeed (torch/CFP
+        // worker, HPSS over three bands) - this banner makes a failed attempt visible, never confused with "sin
+        // melodía" (which has no flag at all, by design).
+        <div data-evidence-pending-banner style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, fontWeight: 600, marginBottom: 8 }}>
+          <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
+          <span>
+            {state.melodyPendingCount > 0 && (
+              <>Falló el análisis automático de Melodía en {state.melodyPendingCount} {state.melodyPendingCount === 1 ? 'tema' : 'temas'} (filtrá por «{reasonLabel('MELODY_PENDING')}»). </>
+            )}
+            {state.rhythmBandsPendingCount > 0 && (
+              <>Falló el análisis automático de bandas de percusión en {state.rhythmBandsPendingCount} {state.rhythmBandsPendingCount === 1 ? 'tema' : 'temas'} (filtrá por «{reasonLabel('RHYTHM_BANDS_PENDING')}»). </>
+            )}
+            Podés reintentar re-analizando esos temas.
           </span>
         </div>
       )}
