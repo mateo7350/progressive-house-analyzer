@@ -57,11 +57,18 @@ def decision_key(plan: dict) -> str:
 
 
 def fingerprint(plan: dict, grid: list[dict] | None) -> str:
-    """Hash of the proposed cues + the PQTZ grid: changes if the analysis or the grid change."""
+    """Hash of the proposed cues + the PQTZ grid: changes if the analysis or the grid change.
+
+    The "cue del inicio" (the track's first-section cue, ``is_first_section`` - 2026-10-05) is deliberately left out:
+    it is a real cue that gets written like any other, but it must never by itself turn an existing approval into
+    "Decisión vieja" (same rule already applied to the "human ear" review flags). The one gap this accepts: if ONLY
+    that first cue's own state changes and nothing else about the track does, an approval stays usable even though
+    what would be written changed - the preview the user opens before writing is always freshly recomputed either way.
+    """
     # A Melody V1 cue adds its scheme: the same bits mean another state and colour under M/V/R, so a decision taken on
     # the H/V/R proposal must go stale. H/V/R cues keep the exact entry (and fingerprint) they always had.
     cues = [[round(float(c["start_seconds"]), 3), c.get("state_bits")] + ([c["state_scheme"]] if c.get("state_scheme") else [])
-            for c in plan.get("cues") or []]
+            for c in plan.get("cues") or [] if not c.get("is_first_section")]
     g = [[int(b["time_ms"]), int(b["beat_in_bar"])] for b in (grid or [])]
     return hashlib.sha256(json.dumps({"cues": cues, "grid": g}, separators=(",", ":")).encode()).hexdigest()
 

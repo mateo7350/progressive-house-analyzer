@@ -155,13 +155,14 @@ class DryRunHelperTests(unittest.TestCase):
                 for i, s in enumerate(states)]
 
     def test_projection_uses_the_canonical_colors(self):
+        # "cue del inicio" (2026-10-05): quadrature 1's own state now emits a cue too
         cues = dry.project(self.rows(["000", "101", "101", "110", "110"]))
-        self.assertEqual([(c["quadrature"], c["state_bits"], c["color"]) for c in cues], [(2, "101", "BLUE"), (4, "110", "PURPLE")])
+        self.assertEqual([(c["quadrature"], c["state_bits"], c["color"]) for c in cues], [(1, "000", "GREEN"), (2, "101", "BLUE"), (4, "110", "PURPLE")])
 
     def test_removing_a_false_vocal_bit_changes_cues_and_is_counted(self):
         old = dry.project(self.rows(["100", "110", "110", "100"]))  # false V=1 in the middle: 2 vocal transitions
         new = dry.project(self.rows(["100", "100", "100", "100"]))
-        self.assertEqual((len(old), len(new)), (2, 0))
+        self.assertEqual((len(old), len(new)), (3, 1))  # quadrature 1's own cue is in both; the two transitions differ
         d = dry.compare_cues(old, new)
         self.assertEqual((d["cues_removed"], d["cues_added"], d["cues_recolored"], d["cue_changes_total"]), (2, 0, 0, 2))
 
@@ -170,7 +171,7 @@ class DryRunHelperTests(unittest.TestCase):
         new = dry.project(self.rows(["000", "110", "110", "101"]))  # same transition quadrature, different state -> recolored
         d = dry.compare_cues(old, new)
         self.assertEqual(d["cues_recolored"], 1)
-        self.assertEqual(d["cues_unchanged"], 1)
+        self.assertEqual(d["cues_unchanged"], 2)  # quadrature 1 (the first-section cue) AND quadrature 4
         self.assertEqual(d["cue_changes_total"], 1)
 
 

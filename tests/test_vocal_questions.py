@@ -313,7 +313,10 @@ class PolicyTests(unittest.TestCase):
 
 
 def plan_cue(c):
-    return {"start_seconds": c["start_seconds"], "state_bits": c["state_bits"], "color_label": vq.dry.label(c["state_bits"]), "source_color_label": None}
+    out = {"start_seconds": c["start_seconds"], "state_bits": c["state_bits"], "color_label": vq.dry.label(c["state_bits"]), "source_color_label": None}
+    if c.get("is_first_section"):
+        out["is_first_section"] = True
+    return out
 
 
 class CueRecomputationAndReviewReturnTests(unittest.TestCase):
@@ -325,13 +328,14 @@ class CueRecomputationAndReviewReturnTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.answers_dir = Path(self.tmp.name) / "answers"
         self.decisions_dir = Path(self.tmp.name) / "decisions"
-        # 4 quadratures, harmonic/rhythm fixed: q1,q2 vocal=0 (run1, implicit, no cue); q3 vocal=1 (run2, a cue);
-        # q4 vocal=0 (run3, a cue) - so the baseline already has 2 real cues and the toggled quadrature is not first.
+        # 4 quadratures, harmonic/rhythm fixed: q1,q2 vocal=0 (run1 - its own "cue del inicio", 2026-10-05); q3
+        # vocal=1 (run2, a cue); q4 vocal=0, same bits as run1 but a separate run since run2 interrupts (a cue too) -
+        # so the baseline has 3 real cues and the toggled quadrature (q2/q3) is never the first one.
         self.qs = [{"quadrature": i + 1, "start_seconds": i * 15.7, "end_seconds": (i + 1) * 15.7, "harmonic": 1, "rhythm_loaded": 0, "vocal": (1 if i == 2 else 0)} for i in range(4)]
         self.native = synthetic_native([(62.8, 0.0)])
         self.ctx = make_ctx(self.qs, self.native, content_id="99")
         self.baseline_cues = vq.cues_from_bits(self.ctx, [q["vocal"] for q in self.qs])
-        self.assertEqual(len(self.baseline_cues), 2)  # sanity: the fixture really has 2 projected cues
+        self.assertEqual(len(self.baseline_cues), 3)  # sanity: the fixture really has 3 projected cues
         self.plan = {"content_id": "99", "path": "x.wav", "track": "T", "source": "old", "cues": [plan_cue(c) for c in self.baseline_cues]}
 
     def test_no_answers_leaves_the_plan_identical(self):
@@ -342,17 +346,24 @@ class CueRecomputationAndReviewReturnTests(unittest.TestCase):
         vq.save_answer(self.ctx, 2, "si", self.answers_dir)  # q2 joins the vocal run -> the cue starts one quadrature earlier
         out = vq.apply_to_plan(self.plan, self.ctx, self.answers_dir)
         self.assertTrue(out["vocal_changed"])
-        self.assertEqual([round(c["start_seconds"], 1) for c in out["cues"]], [round(self.qs[1]["start_seconds"], 1), round(self.qs[3]["start_seconds"], 1)])
-        self.assertEqual(out["cues"][0]["state_bits"], "110")  # harmonic=1, vocal=1, rhythm=0
+        self.assertEqual([round(c["start_seconds"], 1) for c in out["cues"]],
+                         [round(self.qs[0]["start_seconds"], 1), round(self.qs[1]["start_seconds"], 1), round(self.qs[3]["start_seconds"], 1)])
+        self.assertTrue(out["cues"][0]["is_first_section"])
+        self.assertEqual(out["cues"][0]["state_bits"], "100")  # quadrature 1's own state, unaffected by this answer
+        self.assertEqual(out["cues"][1]["state_bits"], "110")  # harmonic=1, vocal=1, rhythm=0 - the vocal run itself
         self.assertEqual(out["vocal_base_cues"], self.plan["cues"])
 
     def test_written_tracks_saved_decision_goes_stale_after_the_answer_changes_cues(self):
         grid = [{"beat_index": i, "beat_in_bar": i % 4 + 1, "tempo_x100": 12000, "time_ms": 1000 + 500 * i} for i in range(400)]
         fp_before = rd.fingerprint(self.plan, grid)
         rd.save_decision("99", self.plan, fp_before, {"status": "approved"}, self.decisions_dir)
-        vq.save_answer(self.ctx, 3, "no", self.answers_dir)  # forces the only vocal quadrature back to 0 -> no more cues
+        vq.save_answer(self.ctx, 3, "no", self.answers_dir)  # forces the only vocal quadrature back to 0 -> no more content cues
         new_plan = vq.apply_to_plan(self.plan, self.ctx, self.answers_dir)
-        self.assertEqual(new_plan["cues"], [])
+        # the whole track is now one run ("100" throughout): only its own "cue del inicio" is left, and even that
+        # one is excluded from the fingerprint - yet the fingerprint still changes, because the two CONTENT cues
+        # (q3 "110", q4 "100") that fed it before are simply gone now.
+        self.assertEqual([c["state_bits"] for c in new_plan["cues"]], ["100"])
+        self.assertTrue(new_plan["cues"][0]["is_first_section"])
         fp_after = rd.fingerprint(new_plan, grid)
         self.assertNotEqual(fp_before, fp_after)
         saved = rd.load_decision("99", self.decisions_dir)
@@ -360,7 +371,8 @@ class CueRecomputationAndReviewReturnTests(unittest.TestCase):
 
     def test_answering_then_undoing_restores_the_original_cues(self):
         vq.save_answer(self.ctx, 3, "no", self.answers_dir)
-        self.assertEqual(vq.apply_to_plan(self.plan, self.ctx, self.answers_dir)["cues"], [])
+        after_answer = vq.apply_to_plan(self.plan, self.ctx, self.answers_dir)["cues"]
+        self.assertEqual([c["state_bits"] for c in after_answer], ["100"])
         vq.undo_answer(self.ctx, 3, self.answers_dir)
         out = vq.apply_to_plan(self.plan, self.ctx, self.answers_dir)
         self.assertIs(out, self.plan)

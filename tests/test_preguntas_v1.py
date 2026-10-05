@@ -117,25 +117,26 @@ class OrderOfApplicationTests(TempAnswers):
     def test_rhythm_answer_reaches_the_melody_hole_rule(self):
         ctx = make_ctx(melody_bars=[ON, OFF, ON, ON, ON])  # quadrature 2 is a hole inside melody
         st = vq.effective_state(ctx)
-        self.assertEqual([c["state_bits"] for c in st["cues"]], [])  # R steady -> hole filled -> one run, no cue
+        # R steady -> hole filled -> one run; its own "cue del inicio" (2026-10-05) still emits, just the one
+        self.assertEqual([c["state_bits"] for c in st["cues"]], ["101"])
         vq.save_answer(ctx, 2, "no", kind="rhythm")  # the user says rhythm drops there
         st = vq.effective_state(ctx)
         self.assertEqual(st["rhythm"], [1, 0, 1, 1, 1])
-        # R changes at the hole -> kept as a real break: M=0 and R=0 there
-        self.assertEqual([(c["quadrature"], c["state_bits"]) for c in st["cues"]], [(2, "000"), (3, "101")])
+        # R changes at the hole -> kept as a real break: M=0 and R=0 there; quadrature 1's own cue is still there too
+        self.assertEqual([(c["quadrature"], c["state_bits"]) for c in st["cues"]], [(1, "101"), (2, "000"), (3, "101")])
 
     def test_melody_answer_is_applied_after_the_rule(self):
         ctx = make_ctx(melody_bars=[ON, ON, ON, ON, ON])
         vq.save_answer(ctx, 4, "no", kind="melody")
         st = vq.effective_state(ctx)
-        self.assertEqual([(c["quadrature"], c["state_bits"]) for c in st["cues"]], [(4, "001"), (5, "101")])
+        self.assertEqual([(c["quadrature"], c["state_bits"]) for c in st["cues"]], [(1, "101"), (4, "001"), (5, "101")])
         self.assertTrue(all(c["state_scheme"] == "MVR" for c in st["cues"]))
 
     def test_rhythm_answer_on_a_harmony_track(self):
         ctx = make_ctx(rhythm=[1, 1, 1, 1, 1])
         vq.save_answer(ctx, 5, "no", kind="rhythm")
         st = vq.effective_state(ctx)
-        self.assertEqual([(c["quadrature"], c["state_bits"]) for c in st["cues"]], [(5, "100")])
+        self.assertEqual([(c["quadrature"], c["state_bits"]) for c in st["cues"]], [(1, "101"), (5, "100")])
         self.assertTrue(all("state_scheme" not in c for c in st["cues"]))
 
     def test_plan_marks_the_kinds_that_changed_it(self):

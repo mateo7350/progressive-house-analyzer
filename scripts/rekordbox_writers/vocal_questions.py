@@ -107,11 +107,15 @@ def rhythm_rule_changed(ctx: dict) -> bool:
 
 def plan_cue(c: dict) -> dict:
     """A projected cue in the plan shape. ``state_scheme`` is only present on Melody V1 (M/V/R) cues, so H/V/R cues
-    keep exactly the shape (and decision fingerprint) they always had."""
+    keep exactly the shape (and decision fingerprint) they always had. ``is_first_section`` ("cue del inicio",
+    2026-10-05) is only present on the track's very first cue - real colour/comment like any other, but excluded
+    from the decision fingerprint (review_decisions.fingerprint) so it alone never invalidates an approval."""
     scheme = c.get("state_scheme")
     out = {"start_seconds": c["start_seconds"], "state_bits": c["state_bits"], "color_label": dry.label(c["state_bits"], scheme), "source_color_label": None}
     if scheme:
         out["state_scheme"] = scheme
+    if c.get("is_first_section"):
+        out["is_first_section"] = True
     return out
 
 

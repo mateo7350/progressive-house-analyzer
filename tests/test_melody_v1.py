@@ -101,23 +101,25 @@ def runs(states, protected=()):
 
 
 class ProtectionTests(unittest.TestCase):
-    STATES = ["100", "101", "100", "101", "100", "101", "100", "101", "100", "101", "100", "101", "100"]  # 12 cues
+    STATES = ["100", "101", "100", "101", "100", "101", "100", "101", "100", "101", "100", "101", "100"]  # 13 runs
 
     def test_unprotected_excursions_are_compressed_to_ten(self):
+        # the limit now counts every emitted cue, the first-section one included (2026-10-05): 13 runs need TWO
+        # removals (not one) to reach <=10 total, since one of the 10 is now always "spent" on the first cue
         removed, cues = project_state_runs(runs(self.STATES))
-        self.assertEqual(len(cues), 10)
-        self.assertEqual(removed[0]["quadrature"], 2)
+        self.assertEqual(len(cues), 9)
+        self.assertEqual([r["quadrature"] for r in removed], [2, 4])
 
     def test_protected_excursion_is_never_compressed(self):
         removed, cues = project_state_runs(runs(self.STATES, protected={1, 3, 5, 7, 9, 11}))
         self.assertTrue(all(r["quadrature"] % 2 == 1 for r in removed))  # only the unprotected "100" runs went
         self.assertNotIn(2, [r["quadrature"] for r in removed])
-        self.assertEqual(len(cues), 10)
+        self.assertEqual(len(cues), 9)
 
     def test_everything_protected_stays_over_the_limit(self):
         removed, cues = project_state_runs(runs(self.STATES, protected=set(range(13))))
         self.assertEqual(removed, [])
-        self.assertEqual(len(cues), 12)
+        self.assertEqual(len(cues), 13)
 
 
 class FallbackTests(unittest.TestCase):
@@ -128,19 +130,24 @@ class FallbackTests(unittest.TestCase):
                    for i, (h, r) in enumerate([(1, 0), (1, 1), (1, 1), (0, 1)])]
 
     def test_track_without_melody_keeps_hvr_cues_and_shape(self):
+        # "cue del inicio" (2026-10-05): quadrature 1's own state ("100") now emits a cue too, marked is_first_section
         cues = self.vq.cues_from_bits({"quadratures": self.qs}, [0, 0, 0, 0])
-        self.assertEqual([c["state_bits"] for c in cues], ["101", "001"])
+        self.assertEqual([c["state_bits"] for c in cues], ["100", "101", "001"])
+        self.assertEqual([c.get("is_first_section") for c in cues], [True, None, None])
         self.assertTrue(all("state_scheme" not in c for c in cues))
         plan = [self.vq.plan_cue(c) for c in cues]
-        self.assertEqual(sorted(plan[0]), ["color_label", "source_color_label", "start_seconds", "state_bits"])
-        self.assertEqual(plan[0]["color_label"], "BLUE")
+        self.assertEqual(sorted(plan[1]), ["color_label", "source_color_label", "start_seconds", "state_bits"])
+        self.assertEqual(plan[1]["color_label"], "BLUE")
+        self.assertEqual(sorted(plan[0]), ["color_label", "is_first_section", "source_color_label", "start_seconds", "state_bits"])
+        self.assertTrue(plan[0]["is_first_section"])
 
     def test_track_with_melody_uses_mvr_and_melody_colours(self):
         ctx = {"quadratures": self.qs, "melody": evidence([OFF, OFF, OFF, OFF])}
         ctx["quadratures"] = [dict(q, vocal=v) for q, v in zip(self.qs, [1, 1, 0, 0])]
         cues = self.vq.cues_from_bits(ctx, [1, 1, 0, 0])
-        self.assertEqual([(c["state_bits"], c["state_scheme"]) for c in cues], [("011", "MVR"), ("001", "MVR")])
-        self.assertEqual(self.vq.plan_cue(cues[0])["color_label"], "PURPLE")  # 011 = Vocal+Rhythm under M/V/R
+        self.assertEqual([(c["state_bits"], c["state_scheme"]) for c in cues], [("010", "MVR"), ("011", "MVR"), ("001", "MVR")])
+        self.assertEqual(self.vq.plan_cue(cues[0])["is_first_section"], True)
+        self.assertEqual(self.vq.plan_cue(cues[1])["color_label"], "PURPLE")  # 011 = Vocal+Rhythm under M/V/R
 
     def test_fingerprint_unchanged_for_hvr_and_scheme_aware_for_mvr(self):
         import review_decisions as rd
