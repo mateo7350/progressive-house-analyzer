@@ -20,7 +20,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeWavInfoTags, readWavInfo } from '../wavMetadata'
-import { cleanTag, finalizeDownload, tagDownloadedFile } from '../downloadFinalize'
+import { cleanTag, finalizeDownload, stripArtistPrefix, tagDownloadedFile } from '../downloadFinalize'
 import { createPlaylist, readPlaylistEntries, playlistsDir } from '../downloadPlaylists'
 
 let failures = 0
@@ -340,6 +340,33 @@ test('6d. re-tagging replaces Artist/Title instead of duplicating them', (dir) =
   assert.equal(info.info.INAM, 'Second')
   assert.equal(info.layout.chunks.filter((c) => c.id === 'LIST').length, 1)
   assert.equal(sha(pcmBytes(p)), beforePcm)
+})
+
+// ---- 7. stripArtistPrefix (2026-10-07: the artist duplicated into the filename/title) ----
+
+test('7a. a title that already starts with "<artist> - " loses exactly that prefix', () => {
+  assert.equal(stripArtistPrefix('Agustin Buttini - Joggen', 'Agustin Buttini'), 'Joggen')
+})
+
+test('7b. a title with no artist prefix is untouched', () => {
+  assert.equal(stripArtistPrefix('Joggen', 'Agustin Buttini'), 'Joggen')
+})
+
+test('7c. a " - " inside the title that is NOT the artist is left alone', () => {
+  assert.equal(stripArtistPrefix('Joggen - Dub Mix', 'Agustin Buttini'), 'Joggen - Dub Mix')
+})
+
+test('7d. case-insensitive match', () => {
+  assert.equal(stripArtistPrefix('agustin buttini - Joggen', 'Agustin Buttini'), 'Joggen')
+})
+
+test('7e. empty artist or title is returned unchanged', () => {
+  assert.equal(stripArtistPrefix('Agustin Buttini - Joggen', ''), 'Agustin Buttini - Joggen')
+  assert.equal(stripArtistPrefix('', 'Agustin Buttini'), '')
+})
+
+test('7f. only the first occurrence is stripped, never a title that is just the artist repeated', () => {
+  assert.equal(stripArtistPrefix('Agustin Buttini - Agustin Buttini - Joggen', 'Agustin Buttini'), 'Agustin Buttini - Joggen')
 })
 
 if (failures > 0) {

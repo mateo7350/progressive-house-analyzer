@@ -15,6 +15,7 @@
     "src/discover/relevanceEngine.ts",
     "src/discover/bandcampDiscoveryProvider.ts",
     "src/discover/discoveryProvider.ts",
+    "src/discover/discoverViewLogic.ts",
     "src/discover/styleSearch.ts",
     "src/prepare/reviewLogic.ts",
     "src/prepare/editModeLogic.ts",

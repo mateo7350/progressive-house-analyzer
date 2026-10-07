@@ -30,7 +30,7 @@ import * as subsonic from './subsonicClient'
 import type { SubsonicCredentials } from './subsonicClient'
 import { readLocalConfig, writeLocalConfig, DEFAULT_CONFIG_DIR } from './localConfig'
 import { listPlaylists, getActivePlaylist, createPlaylist, setActivePlaylist, recordDownload, playlistsDir, PlaylistError } from './downloadPlaylists'
-import { cleanTag, tagDownloadedFile, finalizeDownload } from './downloadFinalize'
+import { cleanTag, stripArtistPrefix, tagDownloadedFile, finalizeDownload } from './downloadFinalize'
 import { registerImportedTrack, ImportRegistrationConflictError } from './registryWriter'
 import { REPO_ROOT } from './paths'
 
@@ -609,12 +609,18 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
       const originalFilename = decode(req.headers['x-pha-filename'])
       // Raw Bandcamp values from Discover (meta.* below gets placeholders
       // like 'Unknown Artist' when empty - those must never become tags).
-      const tagArtist = cleanTag(decode(req.headers['x-pha-artist']))
-      const tagTitle = cleanTag(decode(req.headers['x-pha-title']))
+      // Some releases store the track's own title as "<artist> - <title>"
+      // (the artist typed it that way on Bandcamp) - stripped once, before
+      // it is used for either the filename or the WAV tag, so neither one
+      // ends up with the artist twice (downloadFinalize.stripArtistPrefix).
+      const rawArtist = decode(req.headers['x-pha-artist'])
+      const cleanTitle = stripArtistPrefix(decode(req.headers['x-pha-title']), rawArtist)
+      const tagArtist = cleanTag(rawArtist)
+      const tagTitle = cleanTag(cleanTitle)
       const meta: ImportMetadata = {
         sourceUrl: decode(req.headers['x-pha-source-url']),
-        title: decode(req.headers['x-pha-title']) || 'Untitled',
-        artist: decode(req.headers['x-pha-artist']) || 'Unknown Artist',
+        title: cleanTitle || 'Untitled',
+        artist: rawArtist || 'Unknown Artist',
         release: decode(req.headers['x-pha-release']),
         pricingStatus: decode(req.headers['x-pha-pricing-status']),
         rating: decode(req.headers['x-pha-rating']),

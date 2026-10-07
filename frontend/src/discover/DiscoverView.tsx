@@ -30,6 +30,7 @@ import { paginate, PAGE_SIZE } from './pagination'
 import InlineAudioPlayer from './InlineAudioPlayer'
 import { getCachedRecommendations, loadRecommendations as loadRecommendationsCache } from './recommendationsCache'
 import { SkeletonCards } from '../app/LoadingSkeleton'
+import { openInBandcampLabel } from './discoverViewLogic'
 
 const provider = new BandcampDiscoveryProvider()
 const collectionProvider = new BandcampSubsonicCollectionProvider()
@@ -593,69 +594,63 @@ export default function DiscoverView() {
             )
           }
 
-          // FREE_NYP $0: never lands in Bandcamp Collection (confirmed
-          // - typing "0" is not a checkout Subsonic can see), so
-          // there's no automatic download path here. Not an error -
-          // this is the expected, documented dual-flow branch: open
-          // Bandcamp to download by hand, then hand PHA that file.
-          if (r.pricing.status === 'FREE_NYP') {
-            const impState = importState[r.id] ?? 'idle'
-            if (impState === 'done') {
-              return (
-                <div>
-                  <div style={{ ...buttonPrimary, background: colors.goodSolid, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
-                    <Check size={13} /> Imported ({importedPaths[r.id]?.length ?? 0} file{(importedPaths[r.id]?.length ?? 0) === 1 ? '' : 's'})
-                  </div>
-                  <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>acquisition: MANUAL_BANDCAMP_DOWNLOAD · workflowStatus: READY_FOR_PREPARE</div>
-                  {importedPaths[r.id]?.map((p) => (
-                    <div key={p} style={{ fontSize: 9.5, color: colors.textFaint, marginTop: 2, wordBreak: 'break-all' }}>{p}</div>
-                  ))}
-                </div>
-              )
-            }
+          // 2026-10-07: "Import Downloaded File" is offered for EVERY release, not only FREE_NYP $0 - it never
+          // downloads anything itself (always a manual file picker), so there is no extra risk in a paid release:
+          // the user acquires it by hand on Bandcamp (name-your-price with a real minimum, or a fixed price) and
+          // then hands PHA that file, exactly like the $0 case. Only the explanatory text on the "open" button
+          // changes by pricing - FREE_NYP keeps the "(set $0)" hint, everything else just says "Open in Bandcamp".
+          // The taste-memory signal is untouched: it is keyed off a successful import's ingest_method alone
+          // (trackRegistryStore.ts), never off pricing.
+          const impState = importState[r.id] ?? 'idle'
+          if (impState === 'done') {
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <button
-                  onClick={() => handleOpenInBandcamp(r)}
-                  style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-                >
-                  <ExternalLink size={13} />
-                  {openedIds.has(r.id) ? 'Opened in Bandcamp ↗ (open again)' : 'Download manually on Bandcamp (set $0)'}
-                </button>
-                <label
-                  style={{
-                    ...(impState === 'importing' ? buttonDisabled : buttonPrimary),
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    cursor: impState === 'importing' ? 'default' : 'pointer',
-                  }}
-                >
-                  <Upload size={13} />
-                  {impState === 'importing' ? 'Importing…' : 'Import Downloaded File'}
-                  <input
-                    type="file"
-                    accept=".mp3,.wav,.flac,.aac,.m4a,.ogg,.oga,.aiff,.aif,.alac,.wma,.zip,audio/*,application/zip"
-                    disabled={impState === 'importing'}
-                    style={{ display: 'none' }}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      e.target.value = ''
-                      if (file) handleImportFile(r, file)
-                    }}
-                  />
-                </label>
-                {impState === 'error' && <div style={{ fontSize: 10.5, color: colors.danger }}>{importError[r.id]}</div>}
+              <div>
+                <div style={{ ...buttonPrimary, background: colors.goodSolid, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
+                  <Check size={13} /> Imported ({importedPaths[r.id]?.length ?? 0} file{(importedPaths[r.id]?.length ?? 0) === 1 ? '' : 's'})
+                </div>
+                <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>acquisition: MANUAL_BANDCAMP_DOWNLOAD · workflowStatus: READY_FOR_PREPARE</div>
+                {importedPaths[r.id]?.map((p) => (
+                  <div key={p} style={{ fontSize: 9.5, color: colors.textFaint, marginTop: 2, wordBreak: 'break-all' }}>{p}</div>
+                ))}
               </div>
             )
           }
-
+          const openLabel = openInBandcampLabel(r.pricing.status, openedIds.has(r.id))
           return (
-            <button onClick={() => handleOpenInBandcamp(r)} style={{ ...buttonPrimary, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-              <ExternalLink size={13} />
-              {openedIds.has(r.id) ? 'Opened in Bandcamp ↗ (open again)' : 'Open in Bandcamp'}
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button
+                onClick={() => handleOpenInBandcamp(r)}
+                style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              >
+                <ExternalLink size={13} />
+                {openLabel}
+              </button>
+              <label
+                style={{
+                  ...(impState === 'importing' ? buttonDisabled : buttonPrimary),
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  cursor: impState === 'importing' ? 'default' : 'pointer',
+                }}
+              >
+                <Upload size={13} />
+                {impState === 'importing' ? 'Importing…' : 'Import Downloaded File'}
+                <input
+                  type="file"
+                  accept=".mp3,.wav,.flac,.aac,.m4a,.ogg,.oga,.aiff,.aif,.alac,.wma,.zip,audio/*,application/zip"
+                  disabled={impState === 'importing'}
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (file) handleImportFile(r, file)
+                  }}
+                />
+              </label>
+              {impState === 'error' && <div style={{ fontSize: 10.5, color: colors.danger }}>{importError[r.id]}</div>}
+            </div>
           )
         })()}
       </div>

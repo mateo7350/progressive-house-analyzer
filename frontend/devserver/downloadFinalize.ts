@@ -17,6 +17,20 @@ export function cleanTag(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+/** Some Bandcamp releases store a track's own title as "<artist> - <real title>" (the artist typed it that way
+ * when uploading). Used verbatim, that duplicates the artist into both the filename and the WAV title tag
+ * ("Artist - Artist - Title.wav", INAM "Artist - Title"). Strips exactly one leading "<artist> - " (case-
+ * insensitive), and ONLY that - a " - " elsewhere in the title (e.g. "Title - Dub Mix") is never touched, since
+ * it doesn't match the artist at the start. Empty artist or title is returned unchanged. */
+export function stripArtistPrefix(title: string, artist: string): string {
+  const a = artist.trim()
+  const t = title.trim()
+  if (!a || !t) return t
+  const prefix = `${a} - `
+  if (t.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase()) return t.slice(prefix.length).trim()
+  return t
+}
+
 /** Writes Artist/Title into the file if it is a WAV. Never throws. Non-WAV
  * files come back as { status: 'skipped', reason: 'not_wav' } untouched. */
 export function tagDownloadedFile(audioPath: string, tags: WavTags): WavTagResult {
