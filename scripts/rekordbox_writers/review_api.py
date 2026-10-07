@@ -1272,6 +1272,22 @@ def cmd_library_assign(req: dict) -> dict:
     return {"ok": True, "moved": moved, "libraryId": library_id}
 
 
+def cmd_playlist_folders(req: dict) -> dict:
+    """Existing Rekordbox PLAYLIST FOLDERS (DjmdPlaylist with Attribute==1), read-only, for the Settings target-
+    playlist picker (2026-10-07, Discover "Fase 1" point 3) - never creates or writes anything. Same "needs
+    Rekordbox closed" gate as every other bulk DjmdPlaylist scan in this file (cmd_unanalyzed_tracks, playlists_readonly)."""
+    db, tables, pid = _open_db()
+    try:
+        available = not pid()
+        if not available:
+            return {"ok": True, "rekordboxOpen": True, "available": False, "folders": []}
+        rows = db.session.query(tables.DjmdPlaylist).filter_by(Attribute=1).all()
+        folders = sorted(({"id": str(r.ID), "name": r.Name} for r in rows), key=lambda f: f["name"].lower())
+    finally:
+        _close(db)
+    return {"ok": True, "rekordboxOpen": bool(pid()), "available": True, "folders": folders}
+
+
 COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "vocal-undo": cmd_vocal_undo, "vocal-audio-info": cmd_vocal_audio_info,
             "vocal-siblings": cmd_vocal_siblings, "vocal-batch-answer": cmd_vocal_batch_answer, "vocal-batch-undo": cmd_vocal_batch_undo,
             "vocal-policy": cmd_vocal_policy, "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
@@ -1280,7 +1296,7 @@ COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "voc
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
             "waveform-3band": cmd_waveform_3band, "unanalyzed-tracks": cmd_unanalyzed_tracks,
             "question-list": cmd_question_list, "library-list": cmd_library_list, "library-create": cmd_library_create, "library-rename": cmd_library_rename,
-            "library-delete": cmd_library_delete, "library-assign": cmd_library_assign}
+            "library-delete": cmd_library_delete, "library-assign": cmd_library_assign, "playlist-folders": cmd_playlist_folders}
 
 
 def main(argv=None) -> int:

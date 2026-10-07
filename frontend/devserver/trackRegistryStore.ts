@@ -57,6 +57,17 @@ export interface RegistryEntry {
     waveform_usable: boolean | null
     last_verified_at: string | null
   }
+  /** 2026-10-07 (Discover "Fase 1"): the rating/color/target-playlist chosen at import time, and where the track
+   * stands in the (future) "Enviar a Rekordbox" flow - distinct from `rekordbox.imported_status` above (that one
+   * is about whether the track is confirmed to already exist for real in Rekordbox). Absent on any entry
+   * registered before this feature existed; readRegistry() callers should treat a missing section the same as
+   * `rekordbox_status: 'imported'`, rating/color/playlist_name all null. */
+  discover_classification?: {
+    rating: number | null
+    color: string | null
+    playlist_name: string | null
+    rekordbox_status: 'imported' | 'sent_pending_analysis' | 'analyzed'
+  }
   timestamps: { registered_at: string; updated_at: string }
   notes: string | null
 }
@@ -85,6 +96,9 @@ export interface TrackSummary {
   analysisStatus: string
   groundTruthStatus: 'NONE' | 'PRESENT'
   audioPath: string
+  /** 2026-10-07 (Discover "Fase 1" point 4): null for any entry that never went through a Discover import (no
+   * discover_classification section at all) - never confused with a real "imported" status. */
+  rekordboxStatus: 'imported' | 'sent_pending_analysis' | 'analyzed' | null
 }
 
 export interface TrainerEligibleTrack {
@@ -133,6 +147,7 @@ export function listTrackSummaries(doc: RegistryDocument): TrackSummary[] {
     analysisStatus: entry.analysis.status,
     groundTruthStatus: entry.ground_truth.status,
     audioPath: entry.path.current_audio_path,
+    rekordboxStatus: entry.discover_classification?.rekordbox_status ?? null,
   }))
 }
 

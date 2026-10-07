@@ -6,7 +6,8 @@ live in one place: src/track_registry. The devserver still READS the file direct
 
 Usage: python track_registry_cli.py <command> [--registry-path P] [--new-library-dir D]   (JSON payload on stdin)
 
-  register-import    {"sourcePlatform", "ingestMethod", "sourceUrl", "currentAudioPath", "title", "artist"}
+  register-import    {"sourcePlatform", "ingestMethod", "sourceUrl", "currentAudioPath", "title", "artist",
+                      "rating"?, "color"?, "playlistName"?}
                      -> {"entry": {...}, "created": bool}
   attach-analysis    {"audioPath", "status", "trackId"?, "artifactDir"?, "analyzedAt"?}
                      (a missing key leaves that field alone, null clears it) -> {"entry": {...} | null}
@@ -45,6 +46,9 @@ def register_import(registry: TrackRegistry, payload: dict) -> tuple[int, dict]:
             current_audio_path=payload["currentAudioPath"],
             title=payload.get("title") or None,
             artist=payload.get("artist") or None,
+            rating=payload.get("rating"),
+            color=payload.get("color") or None,
+            playlist_name=payload.get("playlistName") or None,
         )
     except (RegistrySourceConflictError, RegistryDuplicateTrackError) as exc:
         return EXIT_CONFLICT, {"error": "conflict", "message": str(exc)}

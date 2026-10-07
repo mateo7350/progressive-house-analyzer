@@ -30,6 +30,11 @@ export interface ImportFacts {
   currentAudioPath: string
   title: string | null
   artist: string | null
+  /** 2026-10-07 (Discover "Fase 1"): only applied to a BRAND NEW entry - an entry reused via source_url/audio-path
+   * match (see register_import's own rule) keeps its original classification untouched. */
+  rating?: number | null
+  color?: string | null
+  playlistName?: string | null
 }
 
 export type ImportRegistrationResult = { entry: RegistryEntry; created: boolean }
@@ -87,7 +92,8 @@ function runCli(command: string, payload: unknown, opts: RegistryWriterOptions):
 /** Registers an imported, already-written audio file. Reuses the entry for the same source URL or the same audio
  * file (normalized path); throws ImportRegistrationConflictError when the URL belongs to another existing file. */
 export async function registerImportedTrack(facts: ImportFacts, opts: RegistryWriterOptions = {}): Promise<ImportRegistrationResult> {
-  const { code, out } = await runCli('register-import', facts, opts)
+  const payload = { ...facts, rating: facts.rating ?? undefined, color: facts.color ?? undefined, playlistName: facts.playlistName ?? undefined }
+  const { code, out } = await runCli('register-import', payload, opts)
   if (code === EXIT_CONFLICT) throw new ImportRegistrationConflictError(out.message)
   return { entry: out.entry as RegistryEntry, created: Boolean(out.created) }
 }

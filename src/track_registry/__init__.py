@@ -25,6 +25,7 @@ from .schema import (
     AnalysisInfo,
     AnalysisStatus,
     ContentInfo,
+    DiscoverClassificationInfo,
     FileSignature,
     GroundTruthInfo,
     GroundTruthStatus,
@@ -34,6 +35,7 @@ from .schema import (
     PathStatus,
     RekordboxImportedStatus,
     RekordboxInfo,
+    RekordboxSendStatus,
     SourceInfo,
     SourcePlatform,
     Timestamps,
@@ -70,4 +72,6 @@ __all__ = [
     "PathStatus",
     "SourcePlatform",
     "IngestMethod",
+    "DiscoverClassificationInfo",
+    "RekordboxSendStatus",
 ]

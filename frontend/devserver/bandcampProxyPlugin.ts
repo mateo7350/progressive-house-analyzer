@@ -30,7 +30,7 @@ import * as subsonic from './subsonicClient'
 import type { SubsonicCredentials } from './subsonicClient'
 import { readLocalConfig, writeLocalConfig, DEFAULT_CONFIG_DIR } from './localConfig'
 import { listPlaylists, getActivePlaylist, createPlaylist, setActivePlaylist, recordDownload, playlistsDir, PlaylistError } from './downloadPlaylists'
-import { cleanTag, stripArtistPrefix, tagDownloadedFile, finalizeDownload } from './downloadFinalize'
+import { cleanTag, stripArtistPrefix, tagDownloadedFile, finalizeDownload, validateRatingAndColor } from './downloadFinalize'
 import { registerImportedTrack, ImportRegistrationConflictError } from './registryWriter'
 import { REPO_ROOT } from './paths'
 
@@ -633,7 +633,16 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
         sendJson(400, { error: 'unsupported_file_type', ext })
         return
       }
-      const { newOfficialLibraryPath } = readLocalConfig()
+      // Rating and color are mandatory for every Discover import (2026-10-07, Fase 1 point 1): the client already
+      // disables "Import Downloaded File" until both are chosen - this is defense in depth, same as every other
+      // server-side mirror of a client-side rule in this file, never the only check.
+      const ratingColor = validateRatingAndColor(meta.rating, meta.color)
+      if (!ratingColor.ok) {
+        sendJson(400, { error: ratingColor.error, message: ratingColor.message })
+        return
+      }
+      const ratingNum = ratingColor.rating
+      const { newOfficialLibraryPath, rekordboxTargetPlaylistName } = readLocalConfig()
       if (!newOfficialLibraryPath) {
         sendJson(400, { error: 'new_official_library_path_not_configured' })
         return
@@ -685,6 +694,9 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
               currentAudioPath: destPath,
               title: meta.title || null,
               artist: meta.artist || null,
+              rating: ratingNum,
+              color: meta.color,
+              playlistName: rekordboxTargetPlaylistName || null,
             })
             return { registryTrackId: entry.registry_track_id, created }
           } catch (err) {
@@ -822,8 +834,10 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
         sendJson(400, { error: 'invalid_json_body' })
         return
       }
-      const patch: { newOfficialLibraryPath?: string } = {}
+      const patch: { newOfficialLibraryPath?: string; rekordboxTargetPlaylistName?: string; rekordboxTargetFolderName?: string | null } = {}
       if (typeof body.newOfficialLibraryPath === 'string') patch.newOfficialLibraryPath = body.newOfficialLibraryPath
+      if (typeof body.rekordboxTargetPlaylistName === 'string') patch.rekordboxTargetPlaylistName = body.rekordboxTargetPlaylistName
+      if (typeof body.rekordboxTargetFolderName === 'string' || body.rekordboxTargetFolderName === null) patch.rekordboxTargetFolderName = body.rekordboxTargetFolderName
       sendJson(200, writeLocalConfig(patch))
       return
     }

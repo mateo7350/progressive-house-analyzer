@@ -214,6 +214,96 @@ function DownloadPlaylistSection() {
   )
 }
 
+// ---- Rekordbox target playlist (2026-10-07, Discover "Fase 1" point 3) ----
+// Where a Discover import's track is MEANT to end up, once the (not yet implemented) "Enviar a Rekordbox" batch
+// sender exists. Saving here only writes frontend/.local/pha-config.json (via devserver/localConfig.ts) - it
+// NEVER creates a playlist or touches Rekordbox. The folder list is read-only from the real master.db (same
+// "needs Rekordbox closed" gate as every other bulk Rekordbox read in this app).
+interface PlaylistFolder {
+  id: string
+  name: string
+}
+
+function RekordboxTargetPlaylistSection() {
+  const [playlistName, setPlaylistName] = useState('')
+  const [folderName, setFolderName] = useState<string>('') // '' = root
+  const [folders, setFolders] = useState<PlaylistFolder[] | null>(null)
+  const [rekordboxOpen, setRekordboxOpen] = useState(false)
+  const [loadError, setLoadError] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/bandcamp-proxy/config')
+      .then((r) => r.json())
+      .then((cfg) => {
+        setPlaylistName(cfg.rekordboxTargetPlaylistName || '')
+        setFolderName(cfg.rekordboxTargetFolderName || '')
+      })
+      .catch(() => {})
+    fetch('/api/rekordbox-review/playlist-folders')
+      .then((r) => r.json())
+      .then((body: { ok: boolean; rekordboxOpen: boolean; available: boolean; folders: PlaylistFolder[] }) => {
+        setRekordboxOpen(body.rekordboxOpen)
+        setFolders(body.available ? body.folders : null)
+      })
+      .catch(() => setLoadError(true))
+  }, [])
+
+  async function save(patch: { rekordboxTargetPlaylistName?: string; rekordboxTargetFolderName?: string | null }) {
+    setSaved(false)
+    await fetch('/api/bandcamp-proxy/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => {})
+    setSaved(true)
+  }
+
+  return (
+    <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden', marginTop: 20 }}>
+      <div style={{ padding: '14px 18px', borderBottom: `1px solid ${colors.divider}`, fontSize: 15, fontWeight: 700 }}>Rekordbox target playlist</div>
+
+      <div style={rowStyle}>
+        <div style={labelStyle}>Playlist name</div>
+        <input
+          value={playlistName}
+          onChange={(e) => setPlaylistName(e.target.value)}
+          onBlur={() => void save({ rekordboxTargetPlaylistName: playlistName })}
+          placeholder="e.g. PHA Nuevos"
+          style={inputStyle}
+        />
+        <div style={hintStyle}>
+          Where an "Enviar a Rekordbox" batch would put your Discover imports - escribí el nombre de una playlist existente o uno nuevo (se crearía recién cuando esa función exista). Nada se crea en Rekordbox guardando esto.
+        </div>
+      </div>
+
+      <div style={rowStyle}>
+        <div style={labelStyle}>Folder</div>
+        {rekordboxOpen && <div style={{ fontSize: 12, color: colors.warn, marginBottom: 8 }}>Cerrá Rekordbox para ver las carpetas existentes.</div>}
+        {loadError && <div style={{ fontSize: 12, color: colors.danger, marginBottom: 8 }}>No pude leer las carpetas de Rekordbox.</div>}
+        <select
+          value={folderName}
+          onChange={(e) => {
+            setFolderName(e.target.value)
+            void save({ rekordboxTargetFolderName: e.target.value || null })
+          }}
+          style={inputStyle}
+        >
+          <option value="">Raíz (sin carpeta)</option>
+          {(folders ?? []).map((f) => (
+            <option key={f.id} value={f.name}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+        <div style={hintStyle}>Carpeta existente de Rekordbox (ej. "Todo") dentro de la cual iría la playlist, o la raíz.</div>
+      </div>
+
+      {saved && <div style={{ padding: '0 18px 14px', fontSize: 12, color: colors.good }}>Saved.</div>}
+    </div>
+  )
+}
+
 export default function SettingsView() {
   const [settings, setSettings] = useState<SettingsState>(DEFAULTS)
   const [saved, setSaved] = useState(false)
@@ -289,6 +379,7 @@ export default function SettingsView() {
       </div>
 
       <DownloadPlaylistSection />
+      <RekordboxTargetPlaylistSection />
       <LibraryBackfillPanel />
       <HealthCheckPanel />
     </div>

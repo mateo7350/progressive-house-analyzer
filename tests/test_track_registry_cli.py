@@ -36,9 +36,16 @@ class TrackRegistryCliTests(unittest.TestCase):
     def tracks(self):
         return json.loads(self.registry.read_text(encoding="utf-8"))["tracks"] if self.registry.exists() else {}
 
-    def import_(self, path=None, url=URL, title="One"):
-        return self.cli("register-import", {"sourcePlatform": "bandcamp", "ingestMethod": "bandcamp_import", "sourceUrl": url,
-                                            "currentAudioPath": str(path or self.audio), "title": title, "artist": "Villa"})
+    def import_(self, path=None, url=URL, title="One", rating=None, color=None, playlist_name=None):
+        payload = {"sourcePlatform": "bandcamp", "ingestMethod": "bandcamp_import", "sourceUrl": url,
+                   "currentAudioPath": str(path or self.audio), "title": title, "artist": "Villa"}
+        if rating is not None:
+            payload["rating"] = rating
+        if color is not None:
+            payload["color"] = color
+        if playlist_name is not None:
+            payload["playlistName"] = playlist_name
+        return self.cli("register-import", payload)
 
     # --- register-import
     def test_import_creates_one_entry_with_uuid4_and_the_source_url(self):
@@ -152,6 +159,60 @@ class TrackRegistryCliTests(unittest.TestCase):
         _, imported = self.import_()
         self.assertEqual(self.cli("ground-truth-sync", {"registryTrackId": "nope"})[0], 3)
         self.assertEqual(self.cli("ground-truth-sync", {"registryTrackId": imported["entry"]["registry_track_id"]})[0], 4)
+
+    # --- discover_classification (2026-10-07, Discover "Fase 1": rating/color/playlist + rekordbox_status)
+    def test_rating_color_playlist_are_stored_on_a_new_entry(self):
+        code, out = self.import_(rating=3, color="green", playlist_name="PHA PRUEBA")
+        self.assertEqual(code, 0)
+        dc = out["entry"]["discover_classification"]
+        self.assertEqual(dc, {"rating": 3, "color": "green", "playlist_name": "PHA PRUEBA", "rekordbox_status": "imported"})
+
+    def test_no_rating_color_or_playlist_given_leaves_them_null(self):
+        _, out = self.import_()
+        dc = out["entry"]["discover_classification"]
+        self.assertEqual(dc, {"rating": None, "color": None, "playlist_name": None, "rekordbox_status": "imported"})
+
+    def test_an_out_of_range_rating_is_rejected_and_nothing_is_written(self):
+        self.assertFalse(self.registry.exists())
+        proc = subprocess.run(
+            [sys.executable, str(CLI), "register-import", "--registry-path", str(self.registry), "--new-library-dir", str(self.new_library)],
+            input=json.dumps({"sourcePlatform": "bandcamp", "ingestMethod": "bandcamp_import", "sourceUrl": URL,
+                              "currentAudioPath": str(self.audio), "title": "One", "artist": "Villa", "rating": 6}).encode("utf-8"),
+            capture_output=True, timeout=120)
+        self.assertEqual(proc.returncode, 1)  # unexpected failure - nothing half-written, per the CLI's own contract
+        self.assertFalse(self.registry.exists())
+
+    def test_reusing_an_existing_entry_by_source_url_never_changes_its_classification(self):
+        _, first = self.import_(rating=2, color="red", playlist_name="Old List")
+        other_spelling = str(self.audio).replace("\\", "/").upper()
+        code, second = self.import_(path=other_spelling, rating=5, color="blue", playlist_name="New List")
+        self.assertEqual(code, 0)
+        self.assertFalse(second["created"])
+        self.assertEqual(second["entry"]["registry_track_id"], first["entry"]["registry_track_id"])
+        # The reused entry keeps its ORIGINAL classification - "importing again" never changes it.
+        self.assertEqual(second["entry"]["discover_classification"], first["entry"]["discover_classification"])
+
+    def test_an_entry_registered_before_this_feature_existed_reads_back_with_defaults(self):
+        """A hand-crafted entry with no discover_classification section at all (every real entry before today) must
+        still load and round-trip cleanly - no migration needed."""
+        legacy = {
+            "registry_track_id": "legacy-1", "entry_schema_version": 1,
+            "source": {"source_platform": "manual", "ingest_method": "manual_add", "source_url": None, "original_audio_path": "C:/a.wav"},
+            "content": {"audio_signature": None},
+            "path": {"current_audio_path": "C:/a.wav", "status": "OK", "last_verified_at": None, "file_signature": None},
+            "metadata": {"title": None, "artist": None, "duration_seconds": None, "bpm": None, "key": None},
+            "analysis": {"status": "NOT_ANALYZED", "track_id": None, "pipeline_version": None, "artifact_dir": None, "analyzed_at": None},
+            "ground_truth": {"status": "NONE", "path": None, "boundary_count": None, "last_verified_at": None},
+            "rekordbox": {"imported_status": "UNKNOWN", "content_id": None, "folder_path_at_verification": None,
+                          "anlz_available": None, "waveform_usable": None, "last_verified_at": None},
+            "timestamps": {"registered_at": "2026-01-01T00:00:00+00:00", "updated_at": "2026-01-01T00:00:00+00:00"},
+            "notes": None,
+        }
+        self.registry.write_text(json.dumps({"schemaVersion": 1, "tracks": {"legacy-1": legacy}}), encoding="utf-8")
+        code, out = self.cli("attach-analysis", {"audioPath": "C:/a.wav", "status": "RUNNING"})
+        self.assertEqual(code, 0)
+        self.assertEqual(out["entry"]["discover_classification"],
+                         {"rating": None, "color": None, "playlist_name": None, "rekordbox_status": "imported"})
 
 
 if __name__ == "__main__":

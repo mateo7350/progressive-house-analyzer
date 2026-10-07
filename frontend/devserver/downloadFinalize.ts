@@ -22,6 +22,25 @@ export function cleanTag(value: unknown): string {
  * ("Artist - Artist - Title.wav", INAM "Artist - Title"). Strips exactly one leading "<artist> - " (case-
  * insensitive), and ONLY that - a " - " elsewhere in the title (e.g. "Title - Dub Mix") is never touched, since
  * it doesn't match the artist at the start. Empty artist or title is returned unchanged. */
+export type RatingColorValidation =
+  | { ok: true; rating: number }
+  | { ok: false; error: 'rating_required' | 'color_required'; message: string }
+
+/** 2026-10-07 (Discover "Fase 1" point 1): rating (0-5) and color are mandatory for every Discover import. The
+ * client already disables "Import Downloaded File" until both are chosen - this validates the same rule
+ * server-side, defense in depth, never the only check. `ratingRaw`/`colorRaw` are the decoded X-PHA-Rating /
+ * X-PHA-Color header values (empty string = not chosen). */
+export function validateRatingAndColor(ratingRaw: string, colorRaw: string): RatingColorValidation {
+  const rating = ratingRaw === '' ? NaN : Number(ratingRaw)
+  if (!Number.isInteger(rating) || rating < 0 || rating > 5) {
+    return { ok: false, error: 'rating_required', message: 'Elegí un rating (0 a 5 estrellas) antes de importar.' }
+  }
+  if (!colorRaw) {
+    return { ok: false, error: 'color_required', message: 'Elegí un color antes de importar.' }
+  }
+  return { ok: true, rating }
+}
+
 export function stripArtistPrefix(title: string, artist: string): string {
   const a = artist.trim()
   const t = title.trim()

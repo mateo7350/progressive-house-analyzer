@@ -32,6 +32,7 @@ from .schema import (
     AnalysisInfo,
     AnalysisStatus,
     ContentInfo,
+    DiscoverClassificationInfo,
     FileSignature,
     GroundTruthInfo,
     GroundTruthStatus,
@@ -409,6 +410,9 @@ class TrackRegistry:
         current_audio_path: str,
         title: Optional[str] = None,
         artist: Optional[str] = None,
+        rating: Optional[int] = None,
+        color: Optional[str] = None,
+        playlist_name: Optional[str] = None,
         path_exists: Callable[[str], bool] = os.path.exists,
     ) -> tuple[TrackRegistryEntry, bool]:
         """Registers an imported audio file (e.g. a Bandcamp download) that is already on disk; returns
@@ -420,9 +424,15 @@ class TrackRegistry:
         - Otherwise, the same audio file already registered from any source (the one identity rule) -> that entry,
           unchanged.
         - Otherwise a new entry: path status OK (the file was just written), Rekordbox NOT_IMPORTED, not analyzed.
-        """
+
+        ``rating``/``color``/``playlist_name`` (2026-10-07, Discover "Fase 1") are stored on ``discover_classification``
+        ONLY for a brand-new entry - an entry reused via source_url/audio-path match is returned exactly as it was
+        (same rule every other field already follows here: a track already registered never changes just because
+        it's "imported" again)."""
         if not current_audio_path or not isinstance(current_audio_path, str):
             raise RegistryValidationError("current_audio_path is required and must be a non-empty string")
+        if rating is not None and (not isinstance(rating, int) or isinstance(rating, bool) or not 0 <= rating <= 5):
+            raise RegistryValidationError(f"rating must be an int 0-5 or null, got {rating!r}")
         source_platform = _coerce_enum(SourcePlatform, source_platform, "source_platform")
         ingest_method = _coerce_enum(IngestMethod, ingest_method, "ingest_method")
         changed = []
@@ -466,6 +476,7 @@ class TrackRegistry:
                 analysis=AnalysisInfo(status=AnalysisStatus.NOT_ANALYZED),
                 ground_truth=GroundTruthInfo(status=GroundTruthStatus.NONE),
                 rekordbox=RekordboxInfo(imported_status=RekordboxImportedStatus.NOT_IMPORTED),
+                discover_classification=DiscoverClassificationInfo(rating=rating, color=color, playlist_name=playlist_name),
                 timestamps=Timestamps(registered_at=now, updated_at=now),
             )
             entries[registry_track_id] = entry

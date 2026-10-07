@@ -9,11 +9,11 @@
 // pipeline produced this track's proposed cues) - that tag is never shown here at all, on purpose: it's plumbing,
 // not something the user organizes by. Libraries are the opposite: entirely user-owned, starting empty (every
 // track "Unassigned" until the user sorts them). See track_libraries.py and libraryState.ts.
-import { useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonSmall, pageContentStyle, segmentedItem } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
-import { decisionLabel, libraryCounts, splitArtistTitle, unassignedCount, type ReviewEntry } from '../prepare/reviewLogic'
+import { decisionLabel, libraryCounts, normalizePath, splitArtistTitle, unassignedCount, type ReviewEntry } from '../prepare/reviewLogic'
 import type { ReviewState } from '../prepare/ReviewSection'
 import WriteMarkPill from '../prepare/WriteMarkPill'
 import type { LibraryState } from './libraryState'
@@ -41,6 +41,17 @@ function StatusPill({ entry }: { entry: ReviewEntry }) {
   const label = entry.decision.status === 'pending' && entry.proposedCues === 0 ? 'Sin cues' : decisionLabel(entry)
   const color = entry.stale ? colors.warn : entry.decision.status === 'approved' ? colors.approved : entry.proposedCues > 0 ? colors.computed : colors.textFaint
   return <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: colors.inputBg, color }}>{label}</span>
+}
+
+// 2026-10-07 (Discover "Fase 1" point 4): where a Discover-imported track stands in the (future, not yet
+// implemented) "Enviar a Rekordbox" flow - null (no chip at all) for any track that never went through Discover's
+// import ("importado" must never be confused with "este track no tiene este dato"). Only 'imported' can occur
+// today; the other two values exist in the Registry schema already for the phases this one doesn't build yet.
+const REKORDBOX_STATUS_LABEL: Record<string, string> = { imported: 'Importado', sent_pending_analysis: 'Enviado', analyzed: 'Analizado' }
+
+function RekordboxStatusChip({ status }: { status: string | null }) {
+  if (!status) return null
+  return <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: colors.inputBg, color: colors.textDim }}>{REKORDBOX_STATUS_LABEL[status] ?? status}</span>
 }
 
 /** Inline "+ New library" - a plain text field + Create button instead of window.prompt(), consistent with the
@@ -144,6 +155,23 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
   const [selectMode, setSelectMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
   const [moveTarget, setMoveTarget] = useState('')
+  // 2026-10-07 (Discover "Fase 1" point 4): normalized-audio-path -> rekordboxStatus, fetched once from the
+  // Registry (same /api/tracks endpoint PrepareView's "Edit Sections" lookup already uses, never a second source
+  // of truth). A path with no entry (or one with no discover_classification) simply isn't in this map.
+  const [rekordboxStatusByPath, setRekordboxStatusByPath] = useState<Map<string, string>>(new Map())
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/tracks')
+      .then((r) => r.json())
+      .then((body: { tracks?: Array<{ audioPath: string; rekordboxStatus: string | null }> }) => {
+        if (cancelled) return
+        const map = new Map<string, string>()
+        for (const t of body.tracks ?? []) if (t.rekordboxStatus) map.set(normalizePath(t.audioPath), t.rekordboxStatus)
+        setRekordboxStatusByPath(map)
+      })
+      .catch(() => { /* additive - Library still shows everything else without this chip */ })
+    return () => { cancelled = true }
+  }, [])
   // Same fixed-height, own-scrollbar treatment as Prepare's Finder/Review/Pipeline lists (useAvailableListHeight),
   // so Library reads as roughly the same height at a glance instead of growing to fit all ~249 rows.
   const sectionRef = useRef<HTMLDivElement>(null)
@@ -296,9 +324,10 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
                   <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artist || '—'}</td>
                   <td style={tdSecondary}>{e.proposedCues}</td>
                   <td style={td}>
-                    <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                    <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
                       <StatusPill entry={e} />
                       <WriteMarkPill entry={e} />
+                      <RekordboxStatusChip status={rekordboxStatusByPath.get(normalizePath(e.path)) ?? null} />
                     </span>
                   </td>
                   <td style={{ ...tdSecondary, textAlign: 'right', color: libId ? colors.textDim : colors.textFaint }}>{libName}</td>

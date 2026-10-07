@@ -616,6 +616,11 @@ export default function DiscoverView() {
             )
           }
           const openLabel = openInBandcampLabel(r.pricing.status, openedIds.has(r.id))
+          // 2026-10-07 (Discover "Fase 1" point 1): rating AND color are mandatory before importing - the backend
+          // already refuses an import without both (defense in depth), but disabling it here is what actually
+          // stops the user from trying and makes the reason visible instead of a failed request.
+          const missingClassification = !c.rating || !c.color
+          const importDisabled = impState === 'importing' || missingClassification
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <button
@@ -627,12 +632,12 @@ export default function DiscoverView() {
               </button>
               <label
                 style={{
-                  ...(impState === 'importing' ? buttonDisabled : buttonPrimary),
+                  ...(importDisabled ? buttonDisabled : buttonPrimary),
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 6,
-                  cursor: impState === 'importing' ? 'default' : 'pointer',
+                  cursor: importDisabled ? 'default' : 'pointer',
                 }}
               >
                 <Upload size={13} />
@@ -640,7 +645,7 @@ export default function DiscoverView() {
                 <input
                   type="file"
                   accept=".mp3,.wav,.flac,.aac,.m4a,.ogg,.oga,.aiff,.aif,.alac,.wma,.zip,audio/*,application/zip"
-                  disabled={impState === 'importing'}
+                  disabled={importDisabled}
                   style={{ display: 'none' }}
                   onChange={(e) => {
                     const file = e.target.files?.[0]
@@ -649,6 +654,9 @@ export default function DiscoverView() {
                   }}
                 />
               </label>
+              {missingClassification && impState !== 'importing' && (
+                <div style={{ fontSize: 10.5, color: colors.warn }}>Elegí un rating y un color antes de importar.</div>
+              )}
               {impState === 'error' && <div style={{ fontSize: 10.5, color: colors.danger }}>{importError[r.id]}</div>}
             </div>
           )

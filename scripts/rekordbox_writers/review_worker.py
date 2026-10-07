@@ -37,7 +37,7 @@ if str(HERE) not in sys.path:
 ALLOWED_COMMANDS = frozenset({
     "status", "health", "library-list", "vocal-policy", "vocal-list", "vocal-siblings", "vocal-audio-info",
     "preview", "delete-preview", "delete-preview-batch", "waveform-3band", "unanalyzed-tracks", "review-list",
-    "question-list",
+    "question-list", "playlist-folders",
 })
 
 

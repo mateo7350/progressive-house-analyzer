@@ -58,6 +58,16 @@ class RekordboxImportedStatus(_StrEnum):
     UNKNOWN = "UNKNOWN"
 
 
+class RekordboxSendStatus(_StrEnum):
+    """2026-10-07: where a Discover-imported track stands in the (future) "Enviar a Rekordbox" flow - distinct
+    from RekordboxImportedStatus above, which is about whether the track is confirmed to already exist for real
+    in Rekordbox (used for Trainer eligibility, set by the sync/backfill scripts). This one is set by PHA's own
+    Discover import and, later, by the batch sender - never by anything that reads real Rekordbox state."""
+    IMPORTED = "imported"
+    SENT_PENDING_ANALYSIS = "sent_pending_analysis"
+    ANALYZED = "analyzed"
+
+
 class PathStatus(_StrEnum):
     OK = "OK"
     MISSING = "MISSING"
@@ -328,6 +338,42 @@ class RekordboxInfo:
 
 
 @dataclasses.dataclass
+class DiscoverClassificationInfo:
+    """2026-10-07 (Discover "Fase 1"): the rating/color/target-playlist the user chose at import time, and where
+    the track stands in the (future, not-yet-implemented) "Enviar a Rekordbox" flow. Optional/additive section -
+    an entry with none of this (every entry before today) reads back with all fields None/the default status, no
+    migration needed."""
+    rating: Optional[int] = None
+    color: Optional[str] = None
+    playlist_name: Optional[str] = None
+    rekordbox_status: RekordboxSendStatus = RekordboxSendStatus.IMPORTED
+
+    def to_dict(self) -> dict:
+        return {
+            "rating": self.rating,
+            "color": self.color,
+            "playlist_name": self.playlist_name,
+            "rekordbox_status": self.rekordbox_status.value,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Optional[dict]) -> "DiscoverClassificationInfo":
+        data = data or {}
+        _require(isinstance(data, dict), "discover_classification must be an object")
+        rating = data.get("rating")
+        if rating is not None:
+            _require(isinstance(rating, int) and not isinstance(rating, bool) and 0 <= rating <= 5,
+                     "discover_classification.rating must be an int 0-5 or null")
+        return cls(
+            rating=rating,
+            color=_optional_str(data.get("color"), "discover_classification.color"),
+            playlist_name=_optional_str(data.get("playlist_name"), "discover_classification.playlist_name"),
+            rekordbox_status=_enum_from(RekordboxSendStatus, data.get("rekordbox_status", RekordboxSendStatus.IMPORTED.value),
+                                        "discover_classification.rekordbox_status"),
+        )
+
+
+@dataclasses.dataclass
 class Timestamps:
     registered_at: str
     updated_at: str
@@ -356,6 +402,7 @@ class TrackRegistryEntry:
     timestamps: Timestamps
     content: ContentInfo = dataclasses.field(default_factory=ContentInfo)
     metadata: MetadataInfo = dataclasses.field(default_factory=MetadataInfo)
+    discover_classification: DiscoverClassificationInfo = dataclasses.field(default_factory=DiscoverClassificationInfo)
     entry_schema_version: int = ENTRY_SCHEMA_VERSION
     notes: Optional[str] = None
 
@@ -370,6 +417,7 @@ class TrackRegistryEntry:
             "analysis": self.analysis.to_dict(),
             "ground_truth": self.ground_truth.to_dict(),
             "rekordbox": self.rekordbox.to_dict(),
+            "discover_classification": self.discover_classification.to_dict(),
             "timestamps": self.timestamps.to_dict(),
             "notes": self.notes,
         }
@@ -401,6 +449,7 @@ class TrackRegistryEntry:
             analysis=AnalysisInfo.from_dict(data["analysis"]),
             ground_truth=GroundTruthInfo.from_dict(data["ground_truth"]),
             rekordbox=RekordboxInfo.from_dict(data["rekordbox"]),
+            discover_classification=DiscoverClassificationInfo.from_dict(data.get("discover_classification")),
             timestamps=Timestamps.from_dict(data["timestamps"]),
             notes=notes,
         )

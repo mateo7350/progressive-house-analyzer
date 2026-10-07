@@ -20,7 +20,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeWavInfoTags, readWavInfo } from '../wavMetadata'
-import { cleanTag, finalizeDownload, stripArtistPrefix, tagDownloadedFile } from '../downloadFinalize'
+import { cleanTag, finalizeDownload, stripArtistPrefix, tagDownloadedFile, validateRatingAndColor } from '../downloadFinalize'
 import { createPlaylist, readPlaylistEntries, playlistsDir } from '../downloadPlaylists'
 
 let failures = 0
@@ -367,6 +367,28 @@ test('7e. empty artist or title is returned unchanged', () => {
 
 test('7f. only the first occurrence is stripped, never a title that is just the artist repeated', () => {
   assert.equal(stripArtistPrefix('Agustin Buttini - Agustin Buttini - Joggen', 'Agustin Buttini'), 'Agustin Buttini - Joggen')
+})
+
+// ---- 8. validateRatingAndColor (2026-10-07: Discover import now requires both) ----
+
+test('8a. a valid rating (0-5) and a color pass', () => {
+  for (const r of [0, 1, 2, 3, 4, 5]) {
+    assert.deepEqual(validateRatingAndColor(String(r), 'green'), { ok: true, rating: r })
+  }
+})
+
+test('8b. missing rating is rejected with rating_required', () => {
+  assert.deepEqual(validateRatingAndColor('', 'green'), { ok: false, error: 'rating_required', message: 'Elegí un rating (0 a 5 estrellas) antes de importar.' })
+})
+
+test('8c. out-of-range or non-integer rating is rejected', () => {
+  for (const bad of ['6', '-1', '2.5', 'abc']) {
+    assert.equal(validateRatingAndColor(bad, 'green').ok, false)
+  }
+})
+
+test('8d. missing color is rejected with color_required, even with a valid rating', () => {
+  assert.deepEqual(validateRatingAndColor('3', ''), { ok: false, error: 'color_required', message: 'Elegí un color antes de importar.' })
 })
 
 if (failures > 0) {

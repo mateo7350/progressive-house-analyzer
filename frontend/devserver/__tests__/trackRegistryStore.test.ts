@@ -91,6 +91,16 @@ test('listTrackSummaries exposes Villa by registryTrackId with minimal fields', 
   assert.equal(summaries[0].title, 'Villa La Angostura')
   assert.equal(summaries[0].analysisStatus, 'READY')
   assert.equal(summaries[0].groundTruthStatus, 'PRESENT')
+  assert.equal(summaries[0].rekordboxStatus, null) // no discover_classification at all - never confused with 'imported'
+})
+
+// 2026-10-07 (Discover "Fase 1" point 4): rekordboxStatus is read straight from discover_classification.
+test('listTrackSummaries exposes rekordboxStatus when discover_classification is present', () => {
+  const villa = makeEntry({
+    discover_classification: { rating: 4, color: 'green', playlist_name: 'PHA PRUEBA', rekordbox_status: 'imported' },
+  })
+  const summaries = listTrackSummaries(makeDoc([villa]))
+  assert.equal(summaries[0].rekordboxStatus, 'imported')
 })
 
 // 2 & 3. Prepare lookup by registryTrackId resolves correct analysisTrackId,
