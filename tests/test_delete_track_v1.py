@@ -123,6 +123,8 @@ class DeleteTrackTestCase(unittest.TestCase):
         self.out_dir = self.tmp / "out"
         self.decisions_dir = self.tmp / "review_decisions"
         self.answers_dir = self.tmp / "vocal_answers"
+        self.melody_answers_dir = self.tmp / "melody_answers"
+        self.rhythm_answers_dir = self.tmp / "rhythm_answers"
         self.registry_path = self.tmp / "track_registry.json"
         self.log_path = self.tmp / "deleted_log.json"
         # Every default location delete_track_v1 can fall back to points into this test's temp folder. The module
@@ -130,7 +132,8 @@ class DeleteTrackTestCase(unittest.TestCase):
         # master.db, output/delete_track_v1/, data/ or the waveform cache.
         for module, name, value in ((dt, "DB", self.db_path), (dt, "OUT_DIR", self.out_dir), (dt, "DELETE_LOG", self.log_path),
                                     (dt, "DEFAULT_REGISTRY_PATH", self.registry_path), (dt, "WAVEFORM_CACHE_DIR", self.tmp / "waveform-cache"),
-                                    (dt.rd, "DECISIONS_DIR", self.decisions_dir), (dt.vq, "ANSWERS_DIR", self.answers_dir)):
+                                    (dt.rd, "DECISIONS_DIR", self.decisions_dir), (dt.vq, "ANSWERS_DIR", self.answers_dir),
+                                    (dt.vq, "MELODY_ANSWERS_DIR", self.melody_answers_dir), (dt.vq, "RHYTHM_ANSWERS_DIR", self.rhythm_answers_dir)):
             self.addCleanup(setattr, module, name, getattr(module, name))
             setattr(module, name, value)
 
@@ -344,10 +347,29 @@ class DeleteTrackTestCase(unittest.TestCase):
         remaining = json.loads(self.registry_path.read_text())
         self.assertNotIn("reg-uuid-1", remaining["tracks"])
 
+    def test_cleanup_sidecars_removes_melody_and_rhythm_answers_too(self):
+        """2026-10-14 bug fix: this cleanup used to only ever remove vocal_answers, silently leaving a deleted
+        track's melody/rhythm doubts behind forever. Covers both content_id AND the pre-Rekordbox-migration
+        pha_<track_id> key, same as the existing vocal/decisions coverage above."""
+        self.melody_answers_dir.mkdir()
+        self.rhythm_answers_dir.mkdir()
+        (self.melody_answers_dir / "1.json").write_text("{}")
+        (self.rhythm_answers_dir / "1.json").write_text("{}")
+        (self.melody_answers_dir / "pha_trk1.json").write_text("{}")
+        (self.rhythm_answers_dir / "pha_trk1.json").write_text("{}")
+        removed = dt.cleanup_sidecars("1", "trk1", None, decisions_dir=self.decisions_dir, answers_dir=self.answers_dir,
+                                       registry_path=self.registry_path, re_export_labels=False)
+        self.assertEqual(sorted(removed["melodyAnswers"]), ["1", "pha_trk1"])
+        self.assertEqual(sorted(removed["rhythmAnswers"]), ["1", "pha_trk1"])
+        self.assertFalse((self.melody_answers_dir / "1.json").exists())
+        self.assertFalse((self.rhythm_answers_dir / "1.json").exists())
+        self.assertFalse((self.melody_answers_dir / "pha_trk1.json").exists())
+        self.assertFalse((self.rhythm_answers_dir / "pha_trk1.json").exists())
+
     def test_cleanup_sidecars_is_a_safe_no_op_when_nothing_exists_for_this_track(self):
         removed = dt.cleanup_sidecars("no-such-id", None, None, decisions_dir=self.decisions_dir,
                                        answers_dir=self.answers_dir, registry_path=self.registry_path, re_export_labels=False)
-        self.assertEqual(removed, {"reviewDecisions": [], "vocalAnswers": [], "trackRegistry": None, "waveformCache": None})
+        self.assertEqual(removed, {"reviewDecisions": [], "vocalAnswers": [], "melodyAnswers": [], "rhythmAnswers": [], "trackRegistry": None, "waveformCache": None})
 
     # ---------------------------------------------------------------- the whole feature end to end
     def test_delete_track_end_to_end_db_then_file_then_sidecars_in_order(self):

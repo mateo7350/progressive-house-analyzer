@@ -57,7 +57,13 @@ const REKORDBOX_SYNC_TIMEOUT_MS = 2 * 60 * 1000
 const SEND_TO_REKORDBOX_SCRIPT = join(ROOT, 'scripts', 'rekordbox_writers', 'send_to_rekordbox_v1.py')
 const SEND_TO_REKORDBOX_TIMEOUT_MS = 5 * 60 * 1000
 
-const TRACKS_ITEM_RE = /^\/api\/tracks\/([^/]+)\/(prepare|ground-truth-sync)$/
+const TRACKS_ITEM_RE = /^\/api\/tracks\/([^/]+)\/(prepare|ground-truth-sync|remove-preview|remove)$/
+// 2026-10-14 ("Quitar de PHA"): plain `.venv` is enough - remove_from_pha_v1.py never imports pyrekordbox, never
+// opens master.db (that is the whole point of this being distinct from "Eliminar track"/send-to-rekordbox above,
+// which DO need .venv-rekordbox-audit). See that script's own module docstring.
+const MAIN_PYTHON = join(ROOT, '.venv', 'Scripts', 'python.exe')
+const REMOVE_FROM_PHA_SCRIPT = join(ROOT, 'scripts', 'rekordbox_writers', 'remove_from_pha_v1.py')
+const REMOVE_FROM_PHA_TIMEOUT_MS = 60 * 1000
 
 /** This plugin's request handler, independent of Vite: devserver/phaApi.ts chains it with the others, for the
  * Vite dev server and for PHA's own server alike. Also returns the "Enviar a Rekordbox" queue worker and the
@@ -248,6 +254,63 @@ export function createTrackRegistryProxyApi(
         } catch (err) {
           sendJson(500, { error: `registry_read_failed: ${String(err)}` })
         }
+        return
+      }
+
+      // "Quitar de PHA" (2026-10-14) - preview is read-only (nothing moved/deleted/written); the real removal
+      // requires confirm:true in the body, same gate remove_from_pha_v1.py itself enforces server-side (this
+      // route's own `confirm` check is a convenience, never the only guard). Never opens master.db - see
+      // REMOVE_FROM_PHA_SCRIPT's own module docstring and this plugin's MAIN_PYTHON comment above.
+      if (action === 'remove-preview' && req.method === 'GET') {
+        if (!existsSync(MAIN_PYTHON)) {
+          sendJson(500, { error: 'main_venv_not_found', detail: MAIN_PYTHON })
+          return
+        }
+        execFile(MAIN_PYTHON, [REMOVE_FROM_PHA_SCRIPT, '--registry-track-id', registryTrackId], { cwd: ROOT, timeout: REMOVE_FROM_PHA_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+          if (err) {
+            sendJson(500, { error: 'remove_preview_failed', detail: stderr || String(err) })
+            return
+          }
+          try {
+            sendJson(200, JSON.parse(stdout))
+          } catch {
+            sendJson(500, { error: 'remove_preview_output_unparseable', detail: stdout })
+          }
+        })
+        return
+      }
+
+      if (action === 'remove' && req.method === 'POST') {
+        let body: Record<string, unknown> = {}
+        try {
+          let raw = ''
+          for await (const chunk of req) raw += chunk
+          body = raw ? JSON.parse(raw) : {}
+        } catch {
+          sendJson(400, { error: 'invalid_json_body' })
+          return
+        }
+        if (body.confirm !== true) {
+          sendJson(400, { error: 'confirm_required' })
+          return
+        }
+        if (!existsSync(MAIN_PYTHON)) {
+          sendJson(500, { error: 'main_venv_not_found', detail: MAIN_PYTHON })
+          return
+        }
+        execFile(MAIN_PYTHON, [REMOVE_FROM_PHA_SCRIPT, '--registry-track-id', registryTrackId, '--confirm'], { cwd: ROOT, timeout: REMOVE_FROM_PHA_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+          if (stdout && stdout.trim()) {
+            try {
+              const parsed = JSON.parse(stdout)
+              sendJson(parsed.ok ? 200 : 400, parsed)
+              return
+            } catch {
+              // fall through to the stderr-based report below
+            }
+          }
+          const lastLine = (stderr || '').trim().split('\n').pop() || String(err)
+          sendJson(500, { error: 'remove_failed', message: lastLine })
+        })
         return
       }
 

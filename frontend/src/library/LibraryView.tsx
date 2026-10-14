@@ -47,22 +47,36 @@ function LibraryRow({ children, onClick, clickable, title }: { children: ReactNo
 /** Inline per-row library picker (2026-10-14, replaces the old "Select tracks" -> checkbox -> separate "Move to…"
  * select -> "Move" button flow for the single-track case: one change IS the action, no intermediate steps). Stops
  * its own click from bubbling to the row's onClick (LibraryRow above) - otherwise opening the dropdown (a native
- * click on the <select>) would also trigger row navigation/selection the instant it opens. */
-function LibraryPicker({ value, libraries, onChange }: { value: string | null; libraries: Array<{ id: string; name: string }>; onChange: (libraryId: string | null) => void }) {
+ * click on the <select>) would also trigger row navigation/selection the instant it opens. Also carries the
+ * per-row "Quitar de PHA" trash icon (2026-10-14) - same cell, same stopPropagation, so it never fights the row's
+ * own click either; `onRemove` is omitted (icon not rendered) for a row this track has no registryTrackId to
+ * remove by. */
+function LibraryPicker({ value, libraries, onChange, onRemove }: { value: string | null; libraries: Array<{ id: string; name: string }>; onChange: (libraryId: string | null) => void; onRemove?: () => void }) {
   return (
     <td style={{ ...td, textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-      <select
-        value={value ?? 'unassigned'}
-        onChange={(ev) => onChange(ev.target.value === 'unassigned' ? null : ev.target.value)}
-        style={{ ...inputStyle, width: '100%', maxWidth: 160, padding: '3px 6px', fontSize: 11 }}
-      >
-        <option value="unassigned">Unassigned</option>
-        {libraries.map((lib) => (
-          <option key={lib.id} value={lib.id}>
-            {lib.name}
-          </option>
-        ))}
-      </select>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        <select
+          value={value ?? 'unassigned'}
+          onChange={(ev) => onChange(ev.target.value === 'unassigned' ? null : ev.target.value)}
+          style={{ ...inputStyle, width: 130, padding: '3px 6px', fontSize: 11 }}
+        >
+          <option value="unassigned">Unassigned</option>
+          {libraries.map((lib) => (
+            <option key={lib.id} value={lib.id}>
+              {lib.name}
+            </option>
+          ))}
+        </select>
+        {onRemove && (
+          <button
+            title="Quitar de PHA"
+            onClick={onRemove}
+            style={{ background: 'transparent', border: 'none', color: colors.textFaint, cursor: 'pointer', padding: 2, display: 'flex' }}
+          >
+            <Trash2 size={13} />
+          </button>
+        )}
+      </span>
     </td>
   )
 }
@@ -370,6 +384,100 @@ export default function LibraryView({
     setSendReport(null)
   }
 
+  // ---- "Quitar de PHA" (2026-10-14) - PHA-only removal, never touches Rekordbox (see remove_from_pha_v1.py's own
+  // module docstring). Distinct from "Enviar a Rekordbox" above: this is destructive (moves the audio file,
+  // deletes PHA's own records) and needs the same confirmation weight Prepare's existing "Eliminar track" already
+  // uses (a preview + one explicit "entiendo lo que esto hace" checkbox) - never silent, never one click. ----
+  interface RemovePreviewRow {
+    registryTrackId: string
+    label: string
+    ok: boolean
+    title?: string | null
+    stillInRekordbox?: boolean
+    rekordboxStatus?: string | null
+    message?: string
+  }
+  type RemovePhase = 'idle' | 'loading' | 'confirm' | 'removing' | 'done' | 'error'
+  const [removePhase, setRemovePhase] = useState<RemovePhase>('idle')
+  const [removePreviews, setRemovePreviews] = useState<RemovePreviewRow[]>([])
+  const [removeAck, setRemoveAck] = useState(false)
+  const [removeError, setRemoveError] = useState('')
+  const [removeResults, setRemoveResults] = useState<Array<{ registryTrackId: string; label: string; ok: boolean; message?: string }>>([])
+
+  // Library row key -> {registryTrackId, label}: the one lookup both the per-row trash icon and the batch
+  // "Quitar N de PHA" button need, built from data already on hand (no extra fetch) - real rows resolve through
+  // the same discoverInfoByPath the "Enviar a Rekordbox" eligibility check above already uses; virtual rows
+  // already carry their own registryTrackId directly. A row with neither (a pre-Registry "old"/"dev" track) has
+  // no entry here - the trash icon simply isn't offered for it (see LibraryPicker's own onRemove docstring).
+  const registryInfoByKey = new Map<string, { registryTrackId: string; label: string }>()
+  for (const e of review.entries) {
+    const info = discoverInfoByPath.get(normalizePath(e.path))
+    if (info) registryInfoByKey.set(e.key, { registryTrackId: info.registryTrackId, label: e.name })
+  }
+  for (const t of unanalyzedImports) {
+    registryInfoByKey.set(registryKey(t.registryTrackId), { registryTrackId: t.registryTrackId, label: t.title || t.artist || 'Untitled' })
+  }
+
+  const startRemovePreview = async (keys: string[]) => {
+    const targets = keys.map((k) => registryInfoByKey.get(k)).filter((x): x is { registryTrackId: string; label: string } => !!x)
+    if (targets.length === 0) return
+    setRemovePhase('loading')
+    setRemoveError('')
+    setRemovePreviews([])
+    setRemoveResults([])
+    try {
+      const previews = await Promise.all(
+        targets.map(async (t): Promise<RemovePreviewRow> => {
+          const res = await fetch(`/api/tracks/${encodeURIComponent(t.registryTrackId)}/remove-preview`)
+          const body = await res.json()
+          return {
+            registryTrackId: t.registryTrackId, label: t.label, ok: res.ok && body.ok !== false,
+            title: body.title, stillInRekordbox: body.stillInRekordbox, rekordboxStatus: body.rekordboxStatus,
+            message: body.message,
+          }
+        }),
+      )
+      setRemovePreviews(previews)
+      setRemovePhase('confirm')
+    } catch (err) {
+      setRemoveError(err instanceof Error ? err.message : String(err))
+      setRemovePhase('error')
+    }
+  }
+
+  const confirmRemove = async () => {
+    setRemovePhase('removing')
+    const valid = removePreviews.filter((p) => p.ok)
+    const results: Array<{ registryTrackId: string; label: string; ok: boolean; message?: string }> = []
+    for (const p of valid) {
+      try {
+        const res = await fetch(`/api/tracks/${encodeURIComponent(p.registryTrackId)}/remove`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirm: true }),
+        })
+        const body = await res.json()
+        results.push({ registryTrackId: p.registryTrackId, label: p.label, ok: res.ok && body.ok !== false, message: body.message })
+      } catch (err) {
+        results.push({ registryTrackId: p.registryTrackId, label: p.label, ok: false, message: err instanceof Error ? err.message : String(err) })
+      }
+    }
+    setRemoveResults(results)
+    setRemovePhase('done')
+    void review.refresh()
+    refreshDiscoverInfo()
+    setSelectedKeys(new Set())
+    setSelectMode(false)
+  }
+
+  const cancelRemove = () => {
+    setRemovePhase('idle')
+    setRemovePreviews([])
+    setRemoveAck(false)
+    setRemoveError('')
+    setRemoveResults([])
+  }
+
   // 2026-10-14 (tab-badge bug fix): badges must count the SAME universe the table actually renders - real
   // review.entries AND "sin analizar todavía" virtual rows alike (registryKey(...)-keyed, same key the table body
   // below already uses for them) - never review.entries alone, which is what silently made "Unassigned" read
@@ -532,9 +640,74 @@ export default function LibraryView({
                 </button>
               )
             })()}
+            <button
+              style={selectedKeys.size === 0 || removePhase !== 'idle' ? buttonDisabled : { ...smallBtn, color: colors.danger, borderColor: colors.danger }}
+              disabled={selectedKeys.size === 0 || removePhase !== 'idle'}
+              onClick={() => void startRemovePreview([...selectedKeys])}
+            >
+              Quitar de PHA {selectedKeys.size || ''}
+            </button>
           </>
         )}
       </div>
+
+      {removePhase !== 'idle' && (
+        <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16, border: `1px solid ${colors.danger}` }}>
+          <div style={{ fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10, color: colors.danger }}>
+            Quitar de PHA
+            {removePhase === 'loading' && <LoadingIndicator label="Revisando qué se va a quitar…" />}
+          </div>
+          {removePhase === 'error' && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={removeError} /></div>}
+          {removePhase === 'confirm' && (
+            <div style={{ fontSize: 12, lineHeight: 1.7 }}>
+              <div style={{ marginBottom: 6, color: colors.textFaint }}>
+                Esto NO es reversible desde la app. El archivo de audio se mueve a una carpeta "Eliminados" junto a la biblioteca (no se borra directo); todo lo demás
+                (registro interno, respuestas guardadas, carpeta de análisis) se borra para siempre.
+              </div>
+              {removePreviews.map((p) => (
+                <div key={p.registryTrackId} style={{ padding: '6px 0', borderBottom: `1px solid ${colors.rowDivider}` }}>
+                  <div style={{ fontWeight: 600 }}>{p.label}</div>
+                  {!p.ok && <div style={{ color: colors.danger, fontSize: 11 }}>No se puede quitar: {p.message || 'error desconocido'}</div>}
+                  {p.ok && p.stillInRekordbox && (
+                    <div style={{ color: colors.warn, fontSize: 11 }}>
+                      Este tema ya está en tu Rekordbox real{p.rekordboxStatus ? ` (${p.rekordboxStatus})` : ''} - quitarlo de PHA NO lo borra de Rekordbox, solo deja de rastrearlo acá.
+                    </div>
+                  )}
+                </div>
+              ))}
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, cursor: 'pointer' }}>
+                <input type="checkbox" checked={removeAck} onChange={(e) => setRemoveAck(e.target.checked)} />
+                Entiendo que esto borra archivos y datos reales de PHA, y no se puede deshacer desde la app.
+              </label>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <button
+                  style={removeAck && removePreviews.some((p) => p.ok) ? { ...buttonPrimary, background: colors.danger } : buttonDisabled}
+                  disabled={!removeAck || !removePreviews.some((p) => p.ok)}
+                  onClick={() => void confirmRemove()}
+                >
+                  Quitar {removePreviews.filter((p) => p.ok).length} de PHA
+                </button>
+                <button style={smallBtn} onClick={cancelRemove}>
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+          {removePhase === 'removing' && <LoadingIndicator label="Quitando de PHA…" />}
+          {removePhase === 'done' && (
+            <div style={{ fontSize: 12 }}>
+              {removeResults.map((r) => (
+                <div key={r.registryTrackId} style={{ padding: '4px 0', color: r.ok ? colors.good : colors.danger }}>
+                  {r.label}: {r.ok ? 'quitado de PHA' : `error - ${r.message || 'desconocido'}`}
+                </div>
+              ))}
+              <button style={{ ...smallBtn, marginTop: 8 }} onClick={cancelRemove}>
+                Cerrar
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {sendPhase !== 'idle' && (
         <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16 }}>
@@ -630,7 +803,12 @@ export default function LibraryView({
                       <RekordboxStatusChip status={discoverInfoByPath.get(normalizePath(e.path))?.rekordboxStatus ?? null} />
                     </span>
                   </td>
-                  <LibraryPicker value={libId} libraries={libraries.libraries} onChange={(id) => void libraries.assign([e.key], id)} />
+                  <LibraryPicker
+                    value={libId}
+                    libraries={libraries.libraries}
+                    onChange={(id) => void libraries.assign([e.key], id)}
+                    onRemove={registryInfoByKey.has(e.key) ? () => void startRemovePreview([e.key]) : undefined}
+                  />
                 </LibraryRow>
               )
             })}
@@ -674,7 +852,12 @@ export default function LibraryView({
                       <RatingColorBadge rating={t.rating} color={t.color} />
                     </span>
                   </td>
-                  <LibraryPicker value={libId} libraries={libraries.libraries} onChange={(id) => void libraries.assign([key], id)} />
+                  <LibraryPicker
+                    value={libId}
+                    libraries={libraries.libraries}
+                    onChange={(id) => void libraries.assign([key], id)}
+                    onRemove={() => void startRemovePreview([key])}
+                  />
                 </LibraryRow>
               )
             })}

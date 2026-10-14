@@ -295,25 +295,33 @@ def _waveform_cache_hit(audio_path: str, mtime_ms: int) -> Path | None:
 
 def cleanup_sidecars(content_id: str, track_id: str | None, audio_path: str | None, *, decisions_dir: Path | None = None,
                       answers_dir: Path | None = None, registry_path: Path | None = None, re_export_labels: bool = True) -> dict:
-    """Removes data/review_decisions, data/vocal_answers and the track_registry entry for this track, and
-    (best-effort) its waveform-cache file. Re-exports vocal labels afterward so the CSV stays in sync (tests pass
-    re_export_labels=False to skip that - it globs the REAL library roots regardless of answers_dir)."""
+    """Removes data/review_decisions, data/vocal_answers + data/melody_answers + data/rhythm_answers (2026-10-14:
+    melody/rhythm were a real gap here - this cleaned up vocal's own answers but silently left melody/rhythm
+    doubts behind for a deleted track) and the track_registry entry for this track, plus (best-effort) its
+    waveform-cache file. Re-exports vocal labels afterward so the CSV stays in sync (tests pass re_export_labels=
+    False to skip that - it globs the REAL library roots regardless of answers_dir)."""
     decisions_dir = rd.decisions_dir(decisions_dir)
-    answers_dir = vq.answers_dir(answers_dir)
+    vocal_dir = vq.answers_dir(answers_dir)
+    # melody/rhythm have their own directories (vocal_questions.py's MELODY_ANSWERS_DIR/RHYTHM_ANSWERS_DIR) - no
+    # override param for those here (nothing else in this module needs one); tests redirect them the same way
+    # they already redirect ANSWERS_DIR, by monkeypatching the vq module constants directly.
+    kind_dirs = {"vocal": vocal_dir, "melody": vq.answers_dir(None, kind="melody"), "rhythm": vq.answers_dir(None, kind="rhythm")}
     registry_path = _or_current(registry_path, DEFAULT_REGISTRY_PATH)
-    removed = {"reviewDecisions": [], "vocalAnswers": [], "trackRegistry": None, "waveformCache": None}
+    removed = {"reviewDecisions": [], "vocalAnswers": [], "melodyAnswers": [], "rhythmAnswers": [], "trackRegistry": None, "waveformCache": None}
     mtime_ms = None
     if audio_path and Path(audio_path).is_file():
         mtime_ms = int(Path(audio_path).stat().st_mtime * 1000)
+    removed_keys = {"vocal": "vocalAnswers", "melody": "melodyAnswers", "rhythm": "rhythmAnswers"}
     for key in filter(None, [content_id, f"pha_{track_id}" if track_id else None]):
         f = decisions_dir / f"{key}.json"
         if f.is_file():
             f.unlink()
             removed["reviewDecisions"].append(key)
-        f = answers_dir / f"{key}.json"
-        if f.is_file():
-            f.unlink()
-            removed["vocalAnswers"].append(key)
+        for kind, kind_dir in kind_dirs.items():
+            f = kind_dir / f"{key}.json"
+            if f.is_file():
+                f.unlink()
+                removed[removed_keys[kind]].append(key)
     with reg_storage.registry_lock(registry_path):  # re-read inside the registry write lock, never a stale copy
         registry_id, entries = _find_registry_entry(content_id, registry_path)
         if registry_id is not None:
@@ -327,7 +335,7 @@ def cleanup_sidecars(content_id: str, track_id: str | None, audio_path: str | No
             removed["waveformCache"] = hit.name
     if re_export_labels:
         try:
-            vq.export_labels(vq.old_contexts() + vq.new_contexts(), directory=answers_dir)
+            vq.export_labels(vq.old_contexts() + vq.new_contexts(), directory=vocal_dir)
         except Exception:
             pass  # best-effort re-export; the sidecar files themselves are already removed regardless
     return removed
