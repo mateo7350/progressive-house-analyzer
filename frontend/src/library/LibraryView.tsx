@@ -11,13 +11,15 @@
 // track "Unassigned" until the user sorts them). See track_libraries.py and libraryState.ts.
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonSmall, pageContentStyle, segmentedItem } from '../app/theme'
+import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, pageContentStyle, segmentedItem, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import { decisionLabel, libraryCounts, normalizePath, splitArtistTitle, unassignedCount, type ReviewEntry } from '../prepare/reviewLogic'
 import type { ReviewState } from '../prepare/ReviewSection'
 import WriteMarkPill from '../prepare/WriteMarkPill'
 import type { LibraryState } from './libraryState'
 import { useAvailableListHeight } from '../app/useAvailableListHeight'
+import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend } from './libraryUnanalyzedLogic'
+import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { SkeletonRows } from '../app/LoadingSkeleton'
 
 /** null = "All", 'unassigned' = no library, otherwise a library id. */
@@ -52,6 +54,18 @@ const REKORDBOX_STATUS_LABEL: Record<string, string> = { imported: 'Importado', 
 function RekordboxStatusChip({ status }: { status: string | null }) {
   if (!status) return null
   return <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: colors.inputBg, color: colors.textDim }}>{REKORDBOX_STATUS_LABEL[status] ?? status}</span>
+}
+
+/** rating/color for a "sin analizar todavía" virtual row (req. 1) - these have no StatusPill/WriteMarkPill (no
+ * cues/decision exist yet), so this is their only classification shown besides the status chip. */
+function RatingColorBadge({ rating, color }: { rating: number | null; color: string | null }) {
+  if (rating === null && !color) return null
+  return (
+    <span style={{ fontSize: 10.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5, color: colors.textDim }}>
+      {rating !== null && <span>{'★'.repeat(rating)}</span>}
+      {color && <span style={{ width: 8, height: 8, borderRadius: '50%', background: REKORDBOX_COLOR_HEX[color] ?? colors.textFaint, flex: 'none' }} title={color} />}
+    </span>
+  )
 }
 
 /** Inline "+ New library" - a plain text field + Create button instead of window.prompt(), consistent with the
@@ -155,23 +169,156 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
   const [selectMode, setSelectMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
   const [moveTarget, setMoveTarget] = useState('')
-  // 2026-10-07 (Discover "Fase 1" point 4): normalized-audio-path -> rekordboxStatus, fetched once from the
-  // Registry (same /api/tracks endpoint PrepareView's "Edit Sections" lookup already uses, never a second source
-  // of truth). A path with no entry (or one with no discover_classification) simply isn't in this map.
-  const [rekordboxStatusByPath, setRekordboxStatusByPath] = useState<Map<string, string>>(new Map())
-  useEffect(() => {
-    let cancelled = false
+  // 2026-10-07 (Discover "Fase 1" point 4, Fase 2, and the "sin analizar todavía" fix): every Registry track
+  // summary, fetched once from /api/tracks (same source PrepareView's "Edit Sections" lookup already uses, never
+  // a second source of truth). Two things are derived from this single list below: `discoverInfoByPath` (the
+  // chip on a REAL review.entries row) and `unanalyzedImports` (a Discover import PHA hasn't analyzed yet, so it
+  // has no review.entries row of its own at all - see this file's own header comment on why).
+  interface TrackSummaryInfo {
+    registryTrackId: string
+    audioPath: string
+    artist: string | null
+    title: string | null
+    rekordboxStatus: string | null
+    rating: number | null
+    color: string | null
+    isForgotten: boolean
+  }
+  const [trackSummaries, setTrackSummaries] = useState<TrackSummaryInfo[]>([])
+  const refreshDiscoverInfo = () => {
     fetch('/api/tracks')
       .then((r) => r.json())
-      .then((body: { tracks?: Array<{ audioPath: string; rekordboxStatus: string | null }> }) => {
-        if (cancelled) return
-        const map = new Map<string, string>()
-        for (const t of body.tracks ?? []) if (t.rekordboxStatus) map.set(normalizePath(t.audioPath), t.rekordboxStatus)
-        setRekordboxStatusByPath(map)
-      })
+      .then((body: { tracks?: TrackSummaryInfo[] }) => setTrackSummaries(body.tracks ?? []))
       .catch(() => { /* additive - Library still shows everything else without this chip */ })
-    return () => { cancelled = true }
+  }
+
+  // "Actualizar estados" (2026-10-07): read-only on master.db, same safe-read convention every other bulk Rekordbox
+  // read in this app already uses (review_api.py's cmd_unanalyzed_tracks/cmd_playlists) - if Rekordbox is open,
+  // /api/tracks/check-analyzed reports that back instead of failing (never touches master.db in that case either).
+  // Runs once automatically when Library mounts, and again any time the button below is pressed.
+  type CheckAnalyzedState = 'idle' | 'checking' | 'done' | 'rekordbox_open' | 'error'
+  const [checkState, setCheckState] = useState<CheckAnalyzedState>('idle')
+  const [checkMessage, setCheckMessage] = useState('')
+  const runCheckAnalyzed = async () => {
+    setCheckState('checking')
+    setCheckMessage('')
+    try {
+      const res = await fetch('/api/tracks/check-analyzed', { method: 'POST' })
+      const body = await res.json()
+      if (!res.ok) {
+        setCheckState('error')
+        setCheckMessage(body.message || body.error || `HTTP ${res.status}`)
+        return
+      }
+      if (body.rekordboxOpen) {
+        setCheckState('rekordbox_open')
+        return
+      }
+      setCheckState('done')
+      refreshDiscoverInfo() // always, not only when something advanced - keeps the view current either way
+    } catch (err) {
+      setCheckState('error')
+      setCheckMessage(err instanceof Error ? err.message : String(err))
+    }
+  }
+  useEffect(() => {
+    refreshDiscoverInfo()
+    void runCheckAnalyzed()
   }, [])
+  const discoverInfoByPath = new Map<string, TrackSummaryInfo>()
+  for (const t of trackSummaries) if (t.rekordboxStatus) discoverInfoByPath.set(normalizePath(t.audioPath), t)
+
+  // A Discover import whose status is 'imported'/'sent_pending_analysis' but whose path has no review.entries
+  // match at all (PHA never ran its own analysis on it - see this file's header comment) - rendered as its own
+  // row below, "sin analizar todavía", with no cues/decision/write-mark columns since none of that exists yet.
+  // Logic lives in libraryUnanalyzedLogic.ts (unit-tested there, without rendering this component).
+  //
+  // 2026-10-07 (real bug, confirmed on screen): while review.loading is true, review.entries is still [] -
+  // analyzedPaths would be empty, so EVERY classified registry entry (209 of 209 here) looked like it had no
+  // review.entries match yet, and showed up as "sin analizar" even for tracks that review-list was about to
+  // report as already analyzed a couple of seconds later (a cold worker's first review-list call measured
+  // 8+ seconds - this was never just a one-frame flash). Gated on review.loading itself now: no virtual rows at
+  // all until review has a real, complete analyzedPaths set to compare against.
+  const analyzedPaths = new Set(review.entries.map((e) => normalizePath(e.path)))
+  const unanalyzedImports = unanalyzedImportsWhileReady(trackSummaries, analyzedPaths, normalizePath, review.loading)
+
+  // ---- "Enviar a Rekordbox" (Discover Fase 2) ----
+  type SendAction = { registry_track_id: string; title: string; audio_path: string; rating: number; color: string; playlist_name: string; folder_name: string | null }
+  type SendPhase = 'idle' | 'dry_run' | 'applying' | 'done' | 'error'
+  const [sendPhase, setSendPhase] = useState<SendPhase>('idle')
+  const [sendPlan, setSendPlan] = useState<SendAction[]>([])
+  const [sendError, setSendError] = useState('')
+  const [sendReport, setSendReport] = useState<Record<string, unknown> | null>(null)
+
+  const eligibleSelectedIds = () =>
+    resolveEligibleRegistryIds(
+      selectedKeys,
+      (key) => {
+        const e = review.entries.find((x) => x.key === key)
+        if (!e) return null
+        const info = discoverInfoByPath.get(normalizePath(e.path))
+        return info && info.rekordboxStatus === 'imported' ? info.registryTrackId : null
+      },
+      unanalyzedImports,
+    )
+
+  const startSendDryRun = async () => {
+    const ids = eligibleSelectedIds()
+    if (ids.length === 0) return
+    setSendPhase('dry_run')
+    setSendError('')
+    setSendReport(null)
+    try {
+      const res = await fetch('/api/tracks/send-to-rekordbox', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ registryTrackIds: ids }),
+      })
+      const body = await res.json()
+      if (!res.ok) {
+        setSendError(body.message || body.error || `HTTP ${res.status}`)
+        setSendPhase('error')
+        return
+      }
+      setSendPlan(body.actions ?? [])
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : String(err))
+      setSendPhase('error')
+    }
+  }
+
+  const confirmSend = async () => {
+    const ids = eligibleSelectedIds()
+    setSendPhase('applying')
+    try {
+      const res = await fetch('/api/tracks/send-to-rekordbox', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ registryTrackIds: ids, apply: true }),
+      })
+      const body = await res.json()
+      setSendReport(body)
+      if (!res.ok && res.status !== 207) {
+        setSendError(body.message || body.error || `HTTP ${res.status}`)
+        setSendPhase('error')
+        return
+      }
+      setSendPhase('done')
+      refreshDiscoverInfo()
+      setSelectedKeys(new Set())
+      setSelectMode(false)
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : String(err))
+      setSendPhase('error')
+    }
+  }
+
+  const cancelSend = () => {
+    setSendPhase('idle')
+    setSendPlan([])
+    setSendError('')
+    setSendReport(null)
+  }
   // Same fixed-height, own-scrollbar treatment as Prepare's Finder/Review/Pipeline lists (useAvailableListHeight),
   // so Library reads as roughly the same height at a glance instead of growing to fit all ~249 rows.
   const sectionRef = useRef<HTMLDivElement>(null)
@@ -185,6 +332,16 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
     if (query && !e.name.toLowerCase().includes(query.toLowerCase())) return false
     if (libraryFilter === 'unassigned' && libraries.assignments[e.key]) return false
     if (libraryFilter && libraryFilter !== 'unassigned' && libraries.assignments[e.key] !== libraryFilter) return false
+    return true
+  })
+  // Same search text + library filter as `entries` above (req. 3: "el buscador y el filtro de librería también las
+  // filtran") - a separate pass because these have no `.name`/`ReviewEntry` shape, not because the rule differs.
+  const filteredUnanalyzedImports = unanalyzedImports.filter((t) => {
+    const key = registryKey(t.registryTrackId)
+    const name = `${t.artist ?? ''} ${t.title ?? ''}`.toLowerCase()
+    if (query && !name.includes(query.toLowerCase())) return false
+    if (libraryFilter === 'unassigned' && libraries.assignments[key]) return false
+    if (libraryFilter && libraryFilter !== 'unassigned' && libraries.assignments[key] !== libraryFilter) return false
     return true
   })
 
@@ -215,7 +372,15 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
 
   return (
     <div ref={sectionRef} style={pageContentStyle}>
-      <SectionHeader title="Library" subtitle={`${entries.length} of ${review.entries.length} tracks`} />
+      <SectionHeader
+        title="Library"
+        subtitle={
+          review.loading && review.entries.length === 0
+            ? 'Cargando biblioteca…' // first load: no real count exists yet - never show one, not even "0 of 0"
+            : `${entries.length + filteredUnanalyzedImports.length} of ${review.entries.length + unanalyzedImports.length} tracks`
+        }
+        right={review.loading && review.entries.length > 0 ? <LoadingIndicator label="Actualizando biblioteca…" /> : undefined}
+      />
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <button onClick={() => setLibraryFilter(null)} style={segmentedItem(libraryFilter === null)}>
@@ -260,6 +425,22 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap', alignItems: 'center' }}>
         <input placeholder="Search title or artist" value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, maxWidth: 260 }} />
+        {query.trim() !== '' && (
+          <span style={{ ...pillStyle(colors.accentWash, colors.accentHover), display: 'flex', alignItems: 'center', gap: 6 }}>
+            Filtro activo: "{query}"
+            <button onClick={() => setQuery('')} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'flex' }}>
+              <X size={11} />
+            </button>
+          </span>
+        )}
+        <button style={checkState === 'checking' ? buttonDisabled : smallBtn} disabled={checkState === 'checking'} onClick={() => void runCheckAnalyzed()}>
+          Actualizar estados
+        </button>
+        {checkState === 'checking' && <LoadingIndicator label="Actualizando estados…" />}
+        {checkState === 'rekordbox_open' && (
+          <span style={{ fontSize: 11.5, color: colors.warn }}>Rekordbox está abierto - cerralo para poder chequear si hay temas recién analizados.</span>
+        )}
+        {checkState === 'error' && <LoadingErrorNotice message={checkMessage} />}
         <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
           {selectMode ? 'Cancel selection' : 'Select tracks'}
         </button>
@@ -282,9 +463,69 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
             >
               Move {selectedKeys.size || ''}
             </button>
+            {(() => {
+              const n = eligibleSelectedIds().length
+              // sendPhase !== 'idle' (2026-10-07): while a dry-run/apply is already showing, a second click here
+              // would race startSendDryRun() against whatever is in flight - disabled the same way every other
+              // trigger button in this file is, not just when there's nothing eligible selected.
+              const busy = sendPhase !== 'idle'
+              const disabled = !n || busy
+              return (
+                <button
+                  style={disabled ? buttonDisabled : buttonPrimary}
+                  disabled={disabled}
+                  onClick={() => void startSendDryRun()}
+                  title={!n ? 'Seleccioná al menos un tema con estado "Importado"' : ''}
+                >
+                  Enviar a Rekordbox {n || ''}
+                </button>
+              )
+            })()}
           </>
         )}
       </div>
+
+      {sendPhase !== 'idle' && (
+        <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16 }}>
+          <div style={{ fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
+            Enviar a Rekordbox
+            {sendPhase === 'dry_run' && sendPlan.length === 0 && <LoadingIndicator label="Generando vista previa…" />}
+          </div>
+          {sendPhase === 'error' && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={sendError} /></div>}
+          {(sendPhase === 'dry_run' || sendPhase === 'applying') && sendPlan.length > 0 && (
+            <div style={{ fontSize: 12, lineHeight: 1.7 }}>
+              <div style={{ marginBottom: 6, color: colors.textFaint }}>Vista previa - nada se escribió todavía:</div>
+              {sendPlan.map((a) => (
+                <div key={a.registry_track_id} style={{ padding: '6px 0', borderBottom: `1px solid ${colors.rowDivider}` }}>
+                  <div style={{ fontWeight: 600 }}>{a.title}</div>
+                  <div style={{ color: colors.textFaint, fontSize: 11, wordBreak: 'break-all' }}>{a.audio_path}</div>
+                  <div style={{ color: colors.textDim, fontSize: 11 }}>
+                    rating {a.rating} · color {a.color} · playlist "{a.playlist_name}" {a.folder_name ? `(en "${a.folder_name}")` : '(raíz)'}
+                  </div>
+                </div>
+              ))}
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <button style={sendPhase === 'applying' ? buttonDisabled : buttonPrimary} disabled={sendPhase === 'applying'} onClick={() => void confirmSend()}>
+                  Confirmar y aplicar
+                </button>
+                <button style={smallBtn} disabled={sendPhase === 'applying'} onClick={cancelSend}>
+                  Cancelar
+                </button>
+                {sendPhase === 'applying' && <LoadingIndicator label="Escribiendo en Rekordbox…" />}
+              </div>
+            </div>
+          )}
+          {sendPhase === 'done' && sendReport && (
+            <div style={{ fontSize: 12 }}>
+              <div style={{ color: colors.good, marginBottom: 6 }}>Enviado. {(sendReport.registry_update_errors as unknown[] | undefined)?.length ? 'Atención: el registro no se pudo actualizar para algunos temas (ver abajo) - en Rekordbox ya quedaron escritos.' : ''}</div>
+              <pre style={{ fontSize: 10.5, color: colors.textFaint, whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: 200, overflowY: 'auto' }}>{JSON.stringify(sendReport, null, 2)}</pre>
+              <button style={smallBtn} onClick={cancelSend}>
+                Cerrar
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div ref={tableWrapRef} style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 14, maxHeight: tableMaxHeight, overflowY: 'auto', background: colors.bg }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, tableLayout: 'fixed' }}>
@@ -327,21 +568,62 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
                     <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
                       <StatusPill entry={e} />
                       <WriteMarkPill entry={e} />
-                      <RekordboxStatusChip status={rekordboxStatusByPath.get(normalizePath(e.path)) ?? null} />
+                      <RekordboxStatusChip status={discoverInfoByPath.get(normalizePath(e.path))?.rekordboxStatus ?? null} />
                     </span>
                   </td>
                   <td style={{ ...tdSecondary, textAlign: 'right', color: libId ? colors.textDim : colors.textFaint }}>{libName}</td>
                 </LibraryRow>
               )
             })}
-            {entries.length === 0 && review.loading && (
+            {filteredUnanalyzedImports.map((t) => {
+              const key = registryKey(t.registryTrackId)
+              const libId = libraries.assignments[key]
+              const libName = libId ? (libraries.libraries.find((l) => l.id === libId)?.name ?? '—') : '—'
+              const name = t.title || t.artist || 'Untitled'
+              // 'analyzed' (2026-10-07, Joggen's case) is already a real Rekordbox track - never selectable for
+              // "Enviar a Rekordbox" (resolveEligibleRegistryIds already refuses it too; disabling the checkbox
+              // here makes that visible instead of a silent no-op), and its legend says PHA's OWN pipeline is
+              // what's missing, not Rekordbox - the "Sin analizar" wording is reserved for imported/sent rows.
+              const alreadyInRekordbox = t.rekordboxStatus === 'analyzed'
+              const legend = unanalyzedLegend(t.rekordboxStatus)
+              return (
+                <LibraryRow key={key}>
+                  {selectMode && (
+                    <td style={td}>
+                      <input
+                        type="checkbox"
+                        checked={selectedKeys.has(key)}
+                        disabled={alreadyInRekordbox}
+                        onChange={() => toggleSelected(key)}
+                        title={alreadyInRekordbox ? 'Ya está en Rekordbox - no se puede volver a enviar' : undefined}
+                      />
+                    </td>
+                  )}
+                  <td style={{ ...td, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={name}>
+                    {t.title || '—'}
+                  </td>
+                  <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.artist || '—'}</td>
+                  <td style={{ ...tdSecondary, fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={legend}>
+                    {legend}
+                  </td>
+                  <td style={td}>
+                    <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <RekordboxStatusChip status={t.rekordboxStatus} />
+                      <RatingColorBadge rating={t.rating} color={t.color} />
+                    </span>
+                  </td>
+                  <td style={{ ...tdSecondary, textAlign: 'right', color: libId ? colors.textDim : colors.textFaint }}>{libName}</td>
+                </LibraryRow>
+              )
+            })}
+            {entries.length === 0 && filteredUnanalyzedImports.length === 0 && review.loading && (
               <tr>
                 <td colSpan={selectMode ? 6 : 5} style={{ padding: 12 }}>
                   <SkeletonRows rows={6} height={32} gap={6} />
                 </td>
               </tr>
             )}
-            {entries.length === 0 && !review.loading && (
+            {entries.length === 0 && filteredUnanalyzedImports.length === 0 && !review.loading && (
               <tr>
                 <td colSpan={selectMode ? 6 : 5} style={{ padding: 24, textAlign: 'center', color: colors.textFaint }}>
                   No tracks match this filter.

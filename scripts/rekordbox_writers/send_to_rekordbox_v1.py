@@ -1,0 +1,342 @@
+"""Discover "Fase 2" (2026-10-07): "Enviar a Rekordbox" - sends Discover-imported tracks (Registry entries whose
+discover_classification.rekordbox_status == "imported") to the real Rekordbox library: one new DjmdContent per
+track (Rating + ColorID from discover_classification), reusing or creating the target playlist inside the
+Settings-configured folder (frontend/.local/pha-config.json), reading back and confirming the whole batch before
+ever committing. On a passed commit, each sent track's discover_classification.rekordbox_status becomes
+"sent_pending_analysis" and its rekordbox.content_id/imported_status are stamped (the SAME fields R5's Rekordbox
+sync already uses - never a second, duplicate place to store a content_id).
+
+Calcado de apply_track_adjustments_v1.py / the Fase-2 diagnostic send_test_track_to_rekordbox_v1.py: dry-run by
+default (prints the plan, writes nothing); --apply requires Rekordbox AND its Agent closed, backs up master.db +
+masterPlaylists6.xml with a verified hash, does ONE commit for the whole batch (all-or-nothing - any single
+track's pre-commit readback failing aborts the whole batch, nothing partially written), reads back with a NEW
+connection after commit, runs PRAGMA integrity_check + wal_checkpoint(TRUNCATE), and writes report.json +
+RESTORE.txt under output/send_to_rekordbox_v1/<timestamp>/.
+
+ColorID is written as a STRING ("5", not 5) - confirmed the hard way against the real DjmdColor table (2026-10-07,
+see docs/... the controlled test). Duplicate-by-path uses review_decisions.normalize_path (slash+case-insensitive),
+never just pyrekordbox's own add_content() ValueError (which compares the raw string) - checked against every
+existing DjmdContent row before any write is attempted.
+
+The Rekordbox write and the Registry status update are two separate steps on purpose: if the write passes but the
+Registry update then fails (e.g. a lock timeout), this is reported loudly (exit code 2, registry_update_errors in
+the report) - Rekordbox itself is never left half-written (that part already passed-or-rolled-back atomically),
+but the Registry's own "did this get sent" bookkeeping might lag and needs a human to check output/.../report.json.
+
+Usage:
+    .venv-rekordbox-audit/Scripts/python.exe send_to_rekordbox_v1.py --registry-track-ids ID1 [ID2 ...] [--apply]
+        [--db-path P] [--registry-path P] [--config-path P]
+
+    .venv-rekordbox-audit/Scripts/python.exe send_to_rekordbox_v1.py --check-analyzed [--registry-path P] [--db-path P]
+        Read-only: for every entry with rekordbox_status == "sent_pending_analysis", checks whether Rekordbox has
+        since analyzed it (AnalysisDataPath/BPM/a readable grid) and, if so, advances it to "analyzed" (this is a
+        Registry-only write; master.db is only ever read here, never backed up or modified).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+
+import rekordbox_sync as sync  # noqa: E402
+import review_decisions as rd  # noqa: E402
+import wav_info_tags as wit  # noqa: E402
+from src.track_registry import DEFAULT_REGISTRY_PATH, TrackRegistry, strip_artist_prefix  # noqa: E402
+
+OUT_ROOT = ROOT / "output" / "send_to_rekordbox_v1"
+CONFIG_PATH = ROOT / "frontend" / ".local" / "pha-config.json"
+# DjmdColor.ID (string) <-> color name - matches the real DjmdColor table (verified 2026-10-07) and the frontend's
+# own RekordboxColor order ('pink'|'red'|'orange'|'yellow'|'green'|'aqua'|'blue'|'purple').
+COLOR_NAME_TO_DJMD_COLOR_ID = {"pink": "1", "red": "2", "orange": "3", "yellow": "4", "green": "5", "aqua": "6", "blue": "7", "purple": "8"}
+
+
+class SendError(RuntimeError):
+    pass
+
+
+def _local_config(config_path: Path) -> dict:
+    if not config_path.is_file():
+        return {}
+    try:
+        return json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def resolve(session, tables, registry: TrackRegistry, registry_track_ids: list[str], config: dict) -> tuple[list[dict], str | None]:
+    """Read-only validation against master.db AND the Registry; returns (one action dict per track, folder_id or
+    None for root). Raises SendError - nothing written - the moment anything doesn't check out."""
+    default_playlist = str(config.get("rekordboxTargetPlaylistName") or "").strip()
+    folder_name = str(config.get("rekordboxTargetFolderName") or "").strip() or None
+
+    folder_id = None
+    if folder_name:
+        folder = session.query(tables.DjmdPlaylist).filter_by(Name=folder_name, Attribute=1).one_or_none()
+        if folder is None:
+            raise SendError(f"la carpeta {folder_name!r} configurada en Settings no existe en Rekordbox - nada se envía")
+        folder_id = str(folder.ID)
+
+    actions: list[dict] = []
+    seen_paths: set[str] = set()
+    for rid in registry_track_ids:
+        entry = registry.get_track(rid)
+        if entry is None:
+            raise SendError(f"registryTrackId {rid!r} no existe en el Registro - nada se envía")
+        dc = entry.discover_classification
+        if dc.rekordbox_status != "imported":
+            raise SendError(f"{rid}: estado actual es {dc.rekordbox_status.value!r}, no 'imported' - rehusado, nada se envía")
+        if dc.rating is None or not isinstance(dc.rating, int) or not 0 <= dc.rating <= 5:
+            raise SendError(f"{rid}: sin rating válido (0-5) - nada se envía")
+        color_id = COLOR_NAME_TO_DJMD_COLOR_ID.get(dc.color or "")
+        if color_id is None:
+            raise SendError(f"{rid}: color {dc.color!r} inválido o ausente - nada se envía")
+        playlist_name = (dc.playlist_name or default_playlist or "").strip()
+        if not playlist_name:
+            raise SendError(f"{rid}: sin playlist destino (ni guardada al importar, ni configurada en Settings) - nada se envía")
+        audio_path = Path(entry.path.current_audio_path)
+        if not audio_path.is_file():
+            raise SendError(f"{rid}: el archivo no existe en disco: {audio_path} - nada se envía")
+        norm = rd.normalize_path(str(audio_path))
+        if norm in seen_paths:
+            raise SendError(f"{rid}: ruta duplicada dentro de este mismo lote: {audio_path} - nada se envía")
+        seen_paths.add(norm)
+        # Duplicate-by-path against the REAL database, normalized - never relies only on pyrekordbox's own
+        # add_content() ValueError (which compares the raw string, case/slash-sensitive).
+        existing = [c for c in session.query(tables.DjmdContent).all() if rd.normalize_path(str(c.FolderPath or "")) == norm]
+        if existing:
+            raise SendError(f"{rid}: ya existe en Rekordbox (ContentID {existing[0].ID}, {existing[0].FolderPath!r}) - no se inserta de nuevo")
+        # 2026-10-07 (Joggen title fix): Title/Artist come from the WAV's own RIFF INFO tags (IART/INAM) when
+        # present - that's what actually ends up on disk, independent of whatever the registry's metadata.title
+        # happened to capture at import time (which can predate a title-cleanup fix, as Joggen's did). Only when
+        # a tag is missing/unreadable does this fall back to the registry's own title/artist, with
+        # strip_artist_prefix applied so a pre-existing "<artist> - <title>" registry title is never sent as-is.
+        wav_tags = wit.read_wav_info_tags(audio_path)
+        title = wav_tags.get("INAM") or strip_artist_prefix(entry.metadata.title, entry.metadata.artist) or "Untitled"
+        artist = wav_tags.get("IART") or entry.metadata.artist or None
+        actions.append({
+            "registry_track_id": rid, "title": title, "artist": artist,
+            "title_source": "wav_tag" if wav_tags.get("INAM") else "registry", "audio_path": str(audio_path),
+            "rating": dc.rating, "color": dc.color, "color_id": color_id,
+            "playlist_name": playlist_name, "folder_name": folder_name,
+        })
+    return actions, folder_id
+
+
+def _find_or_create_playlist(db, tables, name: str, folder_id: str | None):
+    parent_filter = {"ParentID": folder_id} if folder_id else {"ParentID": "root"}
+    existing = db.session.query(tables.DjmdPlaylist).filter_by(Name=name, Attribute=0, **parent_filter).one_or_none()
+    if existing is not None:
+        return existing
+    return db.create_playlist(name, parent=folder_id)
+
+
+def _get_or_create_artist(db, tables, name: str):
+    existing = db.get_artist(Name=name).one_or_none()
+    if existing is not None:
+        return existing
+    return db.add_artist(name=name)
+
+
+def _readback_one(session, tables, db, content_id: str, playlist_id: str, action: dict) -> bool:
+    c = session.query(tables.DjmdContent).filter_by(ID=content_id).one()
+    songs = db.get_playlist_songs(PlaylistID=playlist_id).all()
+    artist_ok = True
+    if action.get("artist"):
+        artist_row = session.query(tables.DjmdArtist).filter_by(ID=c.ArtistID).one_or_none() if c.ArtistID else None
+        artist_ok = artist_row is not None and artist_row.Name == action["artist"]
+    return (c.Title == action["title"] and c.Rating == action["rating"] and c.ColorID == action["color_id"]
+            and artist_ok and any(s.ContentID == content_id for s in songs))
+
+
+def cmd_check_analyzed(registry_path: Path, db_path: Path) -> dict:
+    """Read-only on BOTH master.db and the Registry's own query path; the only WRITE is the Registry status flip
+    itself (never touches master.db). Same "needs Rekordbox closed" gate as every other bulk DjmdContent/
+    DjmdPlaylist read in this app (review_api.py's cmd_unanalyzed_tracks/cmd_playlists) - if Rekordbox is open,
+    reports that back (``rekordboxOpen: True, available: False``) without ever opening master.db, instead of
+    attempting the read and risking it against a file Rekordbox itself has open."""
+    Rekordbox6Database, tables, rekordbox_pid = sync._db_modules()
+    if rekordbox_pid():
+        return {"ok": True, "rekordboxOpen": True, "available": False, "checked": 0, "advanced_to_analyzed": [], "still_pending": []}
+    registry = TrackRegistry.load(registry_path)
+    pending = [e for e in registry.list_tracks() if e.discover_classification.rekordbox_status == "sent_pending_analysis"]
+    db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
+    advanced, still_pending = [], []
+    try:
+        for entry in pending:
+            cid = entry.rekordbox.content_id
+            if not cid:
+                still_pending.append({"registry_track_id": entry.registry_track_id, "reason": "no content_id recorded"})
+                continue
+            content = db.session.query(tables.DjmdContent).filter_by(ID=cid).one_or_none()
+            if content is None:
+                still_pending.append({"registry_track_id": entry.registry_track_id, "reason": f"ContentID {cid} not found"})
+                continue
+            grid, grid_err = sync.load_grid(content)
+            ready = bool(content.AnalysisDataPath) and content.BPM is not None and bool(grid)
+            if ready:
+                advanced.append({"registry_track_id": entry.registry_track_id, "content_id": cid, "bpm": content.BPM,
+                                  "analysis_data_path": content.AnalysisDataPath, "beats": len(grid) if grid else 0})
+            else:
+                still_pending.append({"registry_track_id": entry.registry_track_id, "content_id": cid,
+                                      "reason": f"not analyzed yet (bpm={content.BPM}, analysisDataPath={content.AnalysisDataPath}, grid_err={grid_err})"})
+    finally:
+        sync._release_db(db)
+    for a in advanced:
+        registry.set_discover_rekordbox_status(a["registry_track_id"], "analyzed")
+        registry.update_rekordbox_identity(a["registry_track_id"], imported_status="IMPORTED", anlz_available=True, waveform_usable=True)
+    return {"ok": True, "rekordboxOpen": False, "available": True, "checked": len(pending), "advanced_to_analyzed": advanced, "still_pending": still_pending}
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--registry-track-ids", nargs="+", default=None)
+    parser.add_argument("--check-analyzed", action="store_true")
+    parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--db-path", type=Path, default=None, help="default: the real Rekordbox master.db")
+    parser.add_argument("--registry-path", type=Path, default=DEFAULT_REGISTRY_PATH)
+    parser.add_argument("--config-path", type=Path, default=CONFIG_PATH)
+    args = parser.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
+    db_path = sync.db_path_or_default(args.db_path)
+
+    if args.check_analyzed:
+        print(json.dumps(cmd_check_analyzed(args.registry_path, db_path), ensure_ascii=False, indent=2))
+        return 0
+
+    if not args.registry_track_ids:
+        raise SendError("--registry-track-ids (o --check-analyzed) es requerido")
+
+    config = _local_config(args.config_path)
+    Rekordbox6Database, tables, rekordbox_pid = sync._db_modules()
+    if rekordbox_pid():
+        raise SendError("BLOCKED_REKORDBOX_OPEN: cerrá Rekordbox (y su Agent) primero - nada se escribió")
+
+    registry = TrackRegistry.load(args.registry_path)
+    db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
+    try:
+        actions, folder_id = resolve(db.session, tables, registry, args.registry_track_ids, config)
+    finally:
+        sync._release_db(db)
+
+    report = {"mode": "apply" if args.apply else "dry-run", "db_path": str(db_path), "actions": actions}
+    if not args.apply:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    sha_before = sync.sha256(db_path)
+    backup = db_path.with_name(f"master.db.pha_send_{stamp}.bak")
+    shutil.copy2(db_path, backup)
+    if sync.sha256(backup) != sha_before:
+        raise SendError("BACKUP_HASH_MISMATCH - nada se escribió")
+    xml = db_path.with_name("masterPlaylists6.xml")
+    xml_backup = None
+    xml_sha_before = None
+    if xml.is_file():
+        xml_sha_before = sync.sha256(xml)
+        xml_backup = xml.with_name(f"masterPlaylists6.xml.pha_send_{stamp}.bak")
+        shutil.copy2(xml, xml_backup)
+        if sync.sha256(xml_backup) != xml_sha_before:
+            raise SendError("XML_BACKUP_HASH_MISMATCH - nada se escribió")
+
+    db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
+    results = []
+    try:
+        playlist_cache: dict[tuple[str, str | None], object] = {}
+        for a in actions:
+            key = (a["playlist_name"], a["folder_name"])
+            if key not in playlist_cache:
+                playlist_cache[key] = _find_or_create_playlist(db, tables, a["playlist_name"], folder_id)
+            pl = playlist_cache[key]
+            content = db.add_content(a["audio_path"], Title=a["title"], Rating=a["rating"], ColorID=a["color_id"])
+            db.session.flush()
+            if a.get("artist"):
+                content.ArtistID = _get_or_create_artist(db, tables, a["artist"]).ID
+                db.session.flush()
+            db.add_to_playlist(pl, content)
+            db.session.flush()
+            results.append({"registry_track_id": a["registry_track_id"], "content_id": str(content.ID), "playlist_id": str(pl.ID)})
+
+        for r, a in zip(results, actions):
+            if not _readback_one(db.session, tables, db, r["content_id"], r["playlist_id"], a):
+                raise SendError(f"ABORT_PRE_COMMIT_READBACK_FAILED para {a['registry_track_id']} - todo el lote se revierte")
+        if rekordbox_pid():
+            raise SendError("BLOCKED_REKORDBOX_OPEN_BEFORE_COMMIT - todo el lote se revierte")
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+    finally:
+        sync._release_db(db)
+
+    db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
+    try:
+        post = []
+        for r, a in zip(results, actions):
+            c = db.session.query(tables.DjmdContent).filter_by(ID=r["content_id"]).one()
+            songs = db.get_playlist_songs(PlaylistID=r["playlist_id"]).all()
+            artist_row = db.session.query(tables.DjmdArtist).filter_by(ID=c.ArtistID).one_or_none() if c.ArtistID else None
+            post.append({"registry_track_id": r["registry_track_id"], "content_id": r["content_id"],
+                        "title": c.Title, "artist": artist_row.Name if artist_row else None,
+                        "rating": c.Rating, "color_id": c.ColorID, "in_playlist": any(s.ContentID == r["content_id"] for s in songs),
+                        "folder_path": c.FolderPath, "analysis_data_path": c.AnalysisDataPath, "bpm": c.BPM, "length": c.Length,
+                        "_expect_rating": a["rating"], "_expect_color_id": a["color_id"], "_expect_title": a["title"], "_expect_artist": a.get("artist")})
+        sql = __import__("sqlalchemy").text
+        integrity = db.session.execute(sql("PRAGMA integrity_check")).scalar()
+        row = db.session.execute(sql("PRAGMA wal_checkpoint(TRUNCATE)")).fetchone()
+        checkpoint = [int(v) for v in row] if row is not None else None
+    finally:
+        sync._release_db(db)
+
+    sha_after = sync.sha256(db_path)
+    wal = Path(str(db_path) + "-wal")
+    all_rows_ok = all(p["rating"] == p["_expect_rating"] and p["color_id"] == p["_expect_color_id"] and p["in_playlist"]
+                       and p["title"] == p["_expect_title"] and p["artist"] == p["_expect_artist"] for p in post)
+    passed = all_rows_ok and integrity == "ok" and sha_after != sha_before and (not wal.exists() or wal.stat().st_size == 0)
+    for p in post:
+        del p["_expect_rating"], p["_expect_color_id"], p["_expect_title"], p["_expect_artist"]
+
+    out_dir = OUT_ROOT / stamp
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report.update({"backup": str(backup), "backup_sha256": sha_before, "xml_backup": str(xml_backup) if xml_backup else None,
+                   "xml_backup_sha256": xml_sha_before, "db_sha256_before": sha_before, "db_sha256_after": sha_after,
+                   "readback_after_commit": post, "integrity": integrity, "wal_checkpoint": checkpoint, "passed": passed})
+    (out_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    restore = [f'Copy-Item -LiteralPath "{backup}" -Destination "{db_path}" -Force']
+    if xml_backup:
+        restore.append(f'Copy-Item -LiteralPath "{xml_backup}" -Destination "{xml}" -Force')
+    (out_dir / "RESTORE.txt").write_text("Close Rekordbox first, then in PowerShell:\n" + "\n".join(restore) + "\n", encoding="utf-8")
+
+    if not passed:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 1
+
+    # ---- Registry update: only after the Rekordbox write is confirmed passed. If THIS fails, the Rekordbox
+    # write already succeeded and is never undone - reported loudly instead, never silently half-done. ----
+    registry_update_errors = []
+    for r in results:
+        try:
+            registry.set_discover_rekordbox_status(r["registry_track_id"], "sent_pending_analysis")
+            registry.update_rekordbox_identity(r["registry_track_id"], imported_status="IMPORTED", content_id=r["content_id"])
+        except Exception as exc:  # noqa: BLE001 - reported, never swallowed
+            registry_update_errors.append({"registry_track_id": r["registry_track_id"], "content_id": r["content_id"], "error": str(exc)})
+    report["registry_update_errors"] = registry_update_errors
+    (out_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if registry_update_errors:
+        print("ADVERTENCIA: el envío a Rekordbox se confirmó bien (los temas YA están en tu Rekordbox real), pero no se pudo "
+              "actualizar el estado en el Registro para: " + ", ".join(f"{e['registry_track_id']} (ContentID {e['content_id']})" for e in registry_update_errors),
+              file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -224,20 +224,43 @@ interface PlaylistFolder {
   name: string
 }
 
+const NEW_PLAYLIST_OPTION = '__new__'
+
+interface RealPlaylist {
+  id: string
+  name: string
+  folderId: string | null
+  folderName: string | null
+}
+
+// 2026-10-07 (Discover "Fase 2" point 1): ONE playlist picker, the real Rekordbox one - no more separate
+// "Download Playlist" (.m3u8) section on screen (the files themselves are untouched, see downloadPlaylists.ts;
+// nothing here deletes them). Lists real playlists/folders from master.db (read-only - works whether Rekordbox
+// is open or closed, same as every other read in this file; `available`/`rekordboxOpen` below just reflect what
+// the bulk scan itself reports) plus a free-text option for a brand-new name. An explicit "Guardar" button -
+// never autosave - matches the rest of this screen.
 function RekordboxTargetPlaylistSection() {
-  const [playlistName, setPlaylistName] = useState('')
   const [folderName, setFolderName] = useState<string>('') // '' = root
+  const [playlistChoice, setPlaylistChoice] = useState<string>(NEW_PLAYLIST_OPTION)
+  const [newPlaylistName, setNewPlaylistName] = useState('')
   const [folders, setFolders] = useState<PlaylistFolder[] | null>(null)
+  const [playlists, setPlaylists] = useState<RealPlaylist[] | null>(null)
   const [rekordboxOpen, setRekordboxOpen] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     fetch('/api/bandcamp-proxy/config')
       .then((r) => r.json())
       .then((cfg) => {
-        setPlaylistName(cfg.rekordboxTargetPlaylistName || '')
-        setFolderName(cfg.rekordboxTargetFolderName || '')
+        const savedFolder = cfg.rekordboxTargetFolderName || ''
+        const savedPlaylist = cfg.rekordboxTargetPlaylistName || ''
+        setFolderName(savedFolder)
+        if (savedPlaylist) {
+          setPlaylistChoice(savedPlaylist)
+          setNewPlaylistName(savedPlaylist)
+        }
       })
       .catch(() => {})
     fetch('/api/rekordbox-review/playlist-folders')
@@ -247,45 +270,43 @@ function RekordboxTargetPlaylistSection() {
         setFolders(body.available ? body.folders : null)
       })
       .catch(() => setLoadError(true))
+    fetch('/api/rekordbox-review/playlists')
+      .then((r) => r.json())
+      .then((body: { ok: boolean; available: boolean; playlists: RealPlaylist[] }) => {
+        setPlaylists(body.available ? body.playlists : null)
+      })
+      .catch(() => setLoadError(true))
   }, [])
 
-  async function save(patch: { rekordboxTargetPlaylistName?: string; rekordboxTargetFolderName?: string | null }) {
+  const playlistsInFolder = (playlists ?? []).filter((p) => (folderName ? p.folderName === folderName : p.folderId === null))
+
+  async function handleSave() {
+    const name = playlistChoice === NEW_PLAYLIST_OPTION ? newPlaylistName.trim() : playlistChoice
+    setSaving(true)
     setSaved(false)
     await fetch('/api/bandcamp-proxy/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
+      body: JSON.stringify({ rekordboxTargetPlaylistName: name, rekordboxTargetFolderName: folderName || null }),
     }).catch(() => {})
+    setSaving(false)
     setSaved(true)
   }
 
   return (
     <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden', marginTop: 20 }}>
-      <div style={{ padding: '14px 18px', borderBottom: `1px solid ${colors.divider}`, fontSize: 15, fontWeight: 700 }}>Rekordbox target playlist</div>
+      <div style={{ padding: '14px 18px', borderBottom: `1px solid ${colors.divider}`, fontSize: 15, fontWeight: 700 }}>Rekordbox playlist</div>
 
-      <div style={rowStyle}>
-        <div style={labelStyle}>Playlist name</div>
-        <input
-          value={playlistName}
-          onChange={(e) => setPlaylistName(e.target.value)}
-          onBlur={() => void save({ rekordboxTargetPlaylistName: playlistName })}
-          placeholder="e.g. PHA Nuevos"
-          style={inputStyle}
-        />
-        <div style={hintStyle}>
-          Where an "Enviar a Rekordbox" batch would put your Discover imports - escribí el nombre de una playlist existente o uno nuevo (se crearía recién cuando esa función exista). Nada se crea en Rekordbox guardando esto.
-        </div>
-      </div>
+      {rekordboxOpen && <div style={{ margin: '12px 18px 0', fontSize: 12, color: colors.textDim }}>Rekordbox está abierto - igual se puede leer la lista de playlists/carpetas.</div>}
+      {loadError && <div style={{ margin: '12px 18px 0', fontSize: 12, color: colors.danger }}>No pude leer las playlists/carpetas de Rekordbox.</div>}
 
       <div style={rowStyle}>
         <div style={labelStyle}>Folder</div>
-        {rekordboxOpen && <div style={{ fontSize: 12, color: colors.warn, marginBottom: 8 }}>Cerrá Rekordbox para ver las carpetas existentes.</div>}
-        {loadError && <div style={{ fontSize: 12, color: colors.danger, marginBottom: 8 }}>No pude leer las carpetas de Rekordbox.</div>}
         <select
           value={folderName}
           onChange={(e) => {
             setFolderName(e.target.value)
-            void save({ rekordboxTargetFolderName: e.target.value || null })
+            setPlaylistChoice(NEW_PLAYLIST_OPTION)
           }}
           style={inputStyle}
         >
@@ -296,10 +317,38 @@ function RekordboxTargetPlaylistSection() {
             </option>
           ))}
         </select>
-        <div style={hintStyle}>Carpeta existente de Rekordbox (ej. "Todo") dentro de la cual iría la playlist, o la raíz.</div>
+        <div style={hintStyle}>Carpeta existente de Rekordbox (ej. "Todo") - la playlist destino vive adentro, o en la raíz.</div>
       </div>
 
-      {saved && <div style={{ padding: '0 18px 14px', fontSize: 12, color: colors.good }}>Saved.</div>}
+      <div style={rowStyle}>
+        <div style={labelStyle}>Playlist</div>
+        <select value={playlistChoice} onChange={(e) => setPlaylistChoice(e.target.value)} style={inputStyle}>
+          <option value={NEW_PLAYLIST_OPTION}>— Escribir un nombre nuevo —</option>
+          {playlistsInFolder.map((p) => (
+            <option key={p.id} value={p.name}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        {playlistChoice === NEW_PLAYLIST_OPTION && (
+          <input
+            value={newPlaylistName}
+            onChange={(e) => setNewPlaylistName(e.target.value)}
+            placeholder="e.g. PHA Nuevos"
+            style={{ ...inputStyle, marginTop: 8 }}
+          />
+        )}
+        <div style={hintStyle}>
+          Esta es la playlist donde Discover guarda cada import, y donde "Enviar a Rekordbox" la reusa o la crea. Nada se crea en Rekordbox guardando esto - recién al enviar un tema.
+        </div>
+      </div>
+
+      <div style={{ padding: '0 18px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
+        <button onClick={() => void handleSave()} style={buttonPrimary} disabled={saving}>
+          {saving ? 'Guardando…' : 'Guardar'}
+        </button>
+        {saved && <span style={{ fontSize: 12, color: colors.good }}>Saved.</span>}
+      </div>
     </div>
   )
 }
@@ -378,7 +427,9 @@ export default function SettingsView() {
         </div>
       </div>
 
-      <DownloadPlaylistSection />
+      {/* 2026-10-07 (Discover "Fase 2" point 1): DownloadPlaylistSection (.m3u8 "tandas") removed from the
+          screen - one playlist now, the real Rekordbox one, below. The component and its .m3u8 files are
+          untouched (playlists_readonly.py still reads them as a fallback - see assign_groups). */}
       <RekordboxTargetPlaylistSection />
       <LibraryBackfillPanel />
       <HealthCheckPanel />

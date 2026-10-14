@@ -31,6 +31,7 @@ import InlineAudioPlayer from './InlineAudioPlayer'
 import { getCachedRecommendations, loadRecommendations as loadRecommendationsCache } from './recommendationsCache'
 import { SkeletonCards } from '../app/LoadingSkeleton'
 import { openInBandcampLabel } from './discoverViewLogic'
+import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 
 const provider = new BandcampDiscoveryProvider()
 const collectionProvider = new BandcampSubsonicCollectionProvider()
@@ -134,7 +135,14 @@ interface ClassifyState {
 }
 
 
-export default function DiscoverView() {
+interface ImportResult {
+  kind: 'success' | 'error'
+  artist: string
+  title: string
+  message?: string
+}
+
+export default function DiscoverView({ onImported }: { onImported?: (result: ImportResult) => void } = {}) {
   const [query, setQuery] = useState('')
   const [genre, setGenre] = useState('all')
   // Only Free/NYP $0 is a live, client-side filter over `allResults` -
@@ -408,9 +416,13 @@ export default function DiscoverView() {
       const paths: string[] = (body.files ?? []).map((f: { audioPath: string }) => f.audioPath)
       setImportedPaths((prev) => ({ ...prev, [result.id]: paths }))
       setImportState((prev) => ({ ...prev, [result.id]: 'done' }))
+      const title = paths.length > 1 ? `${result.title} (${paths.length} archivos)` : result.title
+      onImported?.({ kind: 'success', artist: result.artist, title })
     } catch (err) {
-      setImportError((prev) => ({ ...prev, [result.id]: err instanceof Error ? err.message : String(err) }))
+      const message = err instanceof Error ? err.message : String(err)
+      setImportError((prev) => ({ ...prev, [result.id]: message }))
       setImportState((prev) => ({ ...prev, [result.id]: 'error' }))
+      onImported?.({ kind: 'error', artist: result.artist, title: result.title, message })
     }
   }
 
@@ -657,7 +669,8 @@ export default function DiscoverView() {
               {missingClassification && impState !== 'importing' && (
                 <div style={{ fontSize: 10.5, color: colors.warn }}>Elegí un rating y un color antes de importar.</div>
               )}
-              {impState === 'error' && <div style={{ fontSize: 10.5, color: colors.danger }}>{importError[r.id]}</div>}
+              {impState === 'importing' && <LoadingIndicator label="Importando…" />}
+              {impState === 'error' && <LoadingErrorNotice message={importError[r.id]} />}
             </div>
           )
         })()}

@@ -18,7 +18,7 @@ import { HelpCircle, LoaderCircle, RotateCcw, Volume2 } from 'lucide-react'
 import { colors, buttonPrimary, buttonDisabled, buttonSecondary, buttonSmall } from '../app/theme'
 import { reviewApi } from './reviewApi'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
-import type { PlaylistGroup, ReviewEntry } from './reviewLogic'
+import { questionContentId, type PlaylistGroup, type ReviewEntry } from './reviewLogic'
 import type { ReviewState } from './ReviewSection'
 import { AudioExclusivityContext } from './audioExclusivity'
 import { SkeletonRows } from '../app/LoadingSkeleton'
@@ -27,7 +27,7 @@ import {
   absoluteMsInClip, adjacentPendingIndex, adjustGroupPending,
   answerStatusLabel, applyLocalAnswer, chartModel, clipDurationForPad, clipUrl, kindOf, questionFactsLine,
   firstVocalHitOffsetSeconds, jumpTargetInClip, isPending, nextPendingIndex,
-  progressOf, progressText, removeTrackQuestions,
+  progressOf, progressText, removeTrackQuestions, withLocalAnswer,
   type QuestionKind, type VocalQuestion, type VocalResponse,
 } from './vocalLogic'
 
@@ -51,6 +51,12 @@ export function useVocalState(kind: QuestionKind = 'vocal') {
   const [staged, setStaged] = useState<Map<string, VocalResponse>>(new Map())
   /** Where a staged id goes when it is not a question of the list (see stageQuadrature). */
   const [stagedTargets, setStagedTargets] = useState<Map<string, { contentId: string; quadrature: number }>>(new Map())
+  // 2026-10-12: ids the user picked ANY colour for this session, even one that left the bit at the automatic
+  // guess (so nothing landed in `staged` for it - see editModeLogic.colorPickSteps). Survives applyStaged() (unlike
+  // staged/stagedTargets, which are consumed by it) - a confirmed-but-unchanged id has nothing to send, so nothing
+  // about it ever becomes true server-side; this is the only record that the user already reviewed it. Reset only
+  // when its track's questions are removed entirely (removeTrack below).
+  const [confirmed, setConfirmed] = useState<Set<string>>(new Set())
   const [applying, setApplying] = useState(false)
   const [applyProgress, setApplyProgress] = useState<{ done: number; total: number } | null>(null)
 
@@ -147,6 +153,12 @@ export function useVocalState(kind: QuestionKind = 'vocal') {
       for (const [id, target] of stagedTargets) if (target.contentId === contentId) next.delete(id)
       return next
     })
+    setConfirmed((prev) => {
+      const next = new Set(prev)
+      for (const q of questions) if (q.contentId === contentId) next.delete(q.id)
+      for (const [id, target] of stagedTargets) if (target.contentId === contentId) next.delete(id)
+      return next
+    })
   }, [questions, stagedTargets])
 
   const stageAnswer = useCallback((question: VocalQuestion, respuesta: VocalResponse) => {
@@ -158,10 +170,14 @@ export function useVocalState(kind: QuestionKind = 'vocal') {
     })
   }, [])
 
-  // "Editar cuadraturas" (Review): a colour picked for ANY quadrature marks answers here too, under the same id its
-  // question has (or would have) in this list - so it is one and the same draft as an answer marked in "Preguntas".
-  // A quadrature without a doubt has no question to look up at apply time, so where it goes is kept in stagedTargets.
-  const stageQuadrature = useCallback((id: string, contentId: string, quadrature: number, respuesta: VocalResponse | null) => {
+  // "Editar cuadraturas" (Review) / "Dudas": a colour picked for ANY quadrature marks answers here too, under the
+  // same id its question has (or would have) in this list - so it is one and the same draft as an answer marked
+  // in "Preguntas". A quadrature without a doubt has no question to look up at apply time, so where it goes is
+  // kept in stagedTargets. `confirmed` (2026-10-12) is separate from `respuesta`: it is true on EVERY call coming
+  // from a real colour pick (editModeLogic.colorPickSteps always sets it), including the `respuesta: null` case
+  // where the picked bit already matched the automatic guess - that still means the user looked at this doubt and
+  // decided it, so it counts as resolved (see vocalLogic.isPending/withLocalAnswer) even though nothing is staged.
+  const stageQuadrature = useCallback((id: string, contentId: string, quadrature: number, respuesta: VocalResponse | null, confirmed: boolean) => {
     setStaged((prev) => {
       if (respuesta === null ? !prev.has(id) : prev.get(id) === respuesta) return prev
       const next = new Map(prev)
@@ -176,12 +192,21 @@ export function useVocalState(kind: QuestionKind = 'vocal') {
       else next.set(id, { contentId, quadrature })
       return next
     })
+    if (confirmed) setConfirmed((prev) => (prev.has(id) ? prev : new Set(prev).add(id)))
   }, [])
 
   const unstage = useCallback((questionId: string) => {
     setStaged((prev) => {
       if (!prev.has(questionId)) return prev
       const next = new Map(prev)
+      next.delete(questionId)
+      return next
+    })
+    // A real "undo": the doubt goes fully back to unresolved, not just un-staged - otherwise it would keep
+    // counting as resolved via `confirmed` alone with nothing backing that up.
+    setConfirmed((prev) => {
+      if (!prev.has(questionId)) return prev
+      const next = new Set(prev)
       next.delete(questionId)
       return next
     })
@@ -218,7 +243,7 @@ export function useVocalState(kind: QuestionKind = 'vocal') {
 
   return {
     kind, questions, groups, playlistsAvailable, loading, error, notice, saving, refresh, answer, undo, batchAnswer, batchUndo, removeTrack,
-    staged, stageAnswer, stageQuadrature, unstage, applying, applyProgress, applyStaged,
+    staged, confirmed, stageAnswer, stageQuadrature, unstage, applying, applyProgress, applyStaged,
   }
 }
 
@@ -470,19 +495,29 @@ function QuestionCard({ question, draftAnswer, onSelectDraft, onSave, stagedAnsw
  * DIFFERENT track's own Vocales tab (a fresh VocalTab instance) - answer several tracks' worth of doubts, then
  * hit the ONE global "Aplicar" button in ReviewSection.tsx's toolbar to send everything, across every track, in
  * one batch. Nothing here ever triggers that send by itself. */
-export default function VocalTab({ vocal, melody, rhythm, review, entry }: {
+export default function VocalTab({ vocal, melody, rhythm, review, entry, jumpTarget, onJumpConsumed }: {
   vocal: VocalState
   melody?: VocalState
   rhythm?: VocalState
   review: ReviewState
   entry: ReviewEntry
+  /** Set by a "Responder" button on a cue flag's clickable time (ReviewSection.tsx) - jumps straight to that
+   * question instead of wherever KindTab's own index already was. Consumed once (onJumpConsumed), so it never
+   * re-fires on an unrelated re-render. */
+  jumpTarget?: { kind: QuestionKind; quadrature: number } | null
+  onJumpConsumed?: () => void
 }) {
   // "Preguntas" (2026-10-02): the same tab for the three bits. Each kind has its own VocalState (AppShell), and the
   // card/audio/buttons/staging below are shared unchanged; only the selected kind's questions are shown.
   const states: Record<QuestionKind, VocalState | undefined> = { vocal, melody, rhythm }
   const [kind, setKind] = useState<QuestionKind>('vocal')
-  const pendingFor = (k: QuestionKind) => (states[k]?.questions ?? []).filter((q) => q.contentId === entry.contentId && isPending(q)).length
-  const totalFor = (k: QuestionKind) => (states[k]?.questions ?? []).filter((q) => q.contentId === entry.contentId).length
+  useEffect(() => {
+    if (jumpTarget && states[jumpTarget.kind]) setKind(jumpTarget.kind)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpTarget])
+  const qcid = questionContentId(entry)
+  const pendingFor = (k: QuestionKind) => (states[k]?.questions ?? []).filter((q) => q.contentId === qcid && isPending(q)).length
+  const totalFor = (k: QuestionKind) => (states[k]?.questions ?? []).filter((q) => q.contentId === qcid).length
   const active = states[kind] ?? vocal
   return (
     <div>
@@ -496,7 +531,15 @@ export default function VocalTab({ vocal, melody, rhythm, review, entry }: {
           )
         })}
       </div>
-      <KindTab key={kind} kind={kind} vocal={active} review={review} entry={entry} />
+      <KindTab
+        key={kind}
+        kind={kind}
+        vocal={active}
+        review={review}
+        entry={entry}
+        jumpQuadrature={jumpTarget && jumpTarget.kind === kind ? jumpTarget.quadrature : null}
+        onJumpConsumed={onJumpConsumed}
+      />
     </div>
   )
 }
@@ -507,15 +550,36 @@ const NO_DOUBTS_TEXT: Record<QuestionKind, string> = {
   rhythm: 'Este track no tiene cambios de ritmo dudosos.',
 }
 
-function KindTab({ kind, vocal, review, entry }: { kind: QuestionKind; vocal: VocalState; review: ReviewState; entry: ReviewEntry }) {
-  const trackQuestions = useMemo(() => vocal.questions.filter((q) => q.contentId === entry.contentId), [vocal.questions, entry.contentId])
+function KindTab({ kind, vocal, review, entry, jumpQuadrature, onJumpConsumed }: {
+  kind: QuestionKind
+  vocal: VocalState
+  review: ReviewState
+  entry: ReviewEntry
+  /** A specific quadrature to jump straight to (see VocalTab's own jumpTarget) - null/undefined means "no jump
+   * pending", the normal case. */
+  jumpQuadrature?: number | null
+  onJumpConsumed?: () => void
+}) {
+  const qcid = useMemo(() => questionContentId(entry), [entry])
+  const trackQuestions = useMemo(() => vocal.questions.filter((q) => q.contentId === qcid), [vocal.questions, qcid])
   const [index, setIndex] = useState(0)
   const [draftAnswer, setDraftAnswer] = useState<VocalResponse | null>(null)
   const [undoingId, setUndoingId] = useState<string | null>(null)
 
-  // A staged-but-not-yet-sent answer counts as "resolved" for navigation/progress purposes, same as a real saved
-  // one - purely local math, never touches vocal.questions itself.
-  const displayQuestions = useMemo(() => trackQuestions.map((q) => (vocal.staged.has(q.id) ? { ...q, answer: vocal.staged.get(q.id)! } : q)), [trackQuestions, vocal.staged])
+  useEffect(() => {
+    if (jumpQuadrature == null) return
+    const i = trackQuestions.findIndex((q) => q.quadrature === jumpQuadrature)
+    if (i >= 0) setIndex(i)
+    onJumpConsumed?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpQuadrature, trackQuestions])
+
+  // A staged-but-not-yet-sent answer, or a plain confirm (colour picked, bit unchanged), counts as "resolved" for
+  // navigation/progress purposes, same as a real saved one - purely local math, never touches vocal.questions itself.
+  const displayQuestions = useMemo(
+    () => trackQuestions.map((q) => withLocalAnswer(q, vocal.staged.get(q.id), vocal.confirmed.has(q.id))),
+    [trackQuestions, vocal.staged, vocal.confirmed],
+  )
 
   const progress = progressOf(displayQuestions)
   const safeIndex = trackQuestions.length ? Math.min(index, trackQuestions.length - 1) : 0
@@ -552,7 +616,7 @@ function KindTab({ kind, vocal, review, entry }: { kind: QuestionKind; vocal: Vo
     setDraftAnswer(null)
 
     // Auto-advance to the next unresolved question immediately - staging is instant, nothing to wait on.
-    const virtual = trackQuestions.map((q) => (q.id === target.id ? { ...q, answer: respuesta } : vocal.staged.has(q.id) ? { ...q, answer: vocal.staged.get(q.id)! } : q))
+    const virtual = trackQuestions.map((q) => (q.id === target.id ? withLocalAnswer(q, respuesta, true) : withLocalAnswer(q, vocal.staged.get(q.id), vocal.confirmed.has(q.id))))
     const nextIdx = nextPendingIndex(virtual, safeIndex)
     if (nextIdx !== -1) setIndex(nextIdx)
   }
@@ -599,7 +663,7 @@ function KindTab({ kind, vocal, review, entry }: { kind: QuestionKind; vocal: Vo
                   went through. */}
               <div style={{ display: 'flex', gap: 4, marginLeft: 4 }}>
                 {trackQuestions.map((q, i) => {
-                  const done = vocal.staged.has(q.id) || q.answer !== null
+                  const done = vocal.staged.has(q.id) || vocal.confirmed.has(q.id) || q.answer !== null
                   return (
                     <button
                       key={q.id}

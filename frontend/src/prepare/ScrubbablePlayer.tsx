@@ -7,6 +7,7 @@ import { colors, buttonPrimary, FONT_MONO } from '../app/theme'
 import { formatTime, isValidDuration, seekBarToTime, seekBarValue, SEEK_BAR_MAX } from './audioPlayerLogic'
 import { applyPlaybackRate, cyclePlaybackRate, playbackRateLabel } from '../app/playbackRate'
 import { usePlaybackRate } from '../app/usePlaybackRate'
+import LoadingIndicator from '../app/LoadingIndicator'
 
 export interface ScrubbablePlayerHandle {
   /** Jumps to ``seconds`` into the clip and starts playing - e.g. "Ir a donde detectó voz". */
@@ -38,6 +39,9 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState(0)
   const [browserDuration, setBrowserDuration] = useState(0)
+  // Reactive twin of wantsPlayRef (2026-10-07) - only for the "Preparando audio…" indicator below; the ref itself
+  // stays the source of truth play()/toggle() actually act on, untouched.
+  const [preparing, setPreparing] = useState(false)
   const duration = isValidDuration(knownDuration ?? NaN) ? (knownDuration as number) : browserDuration
 
   const playPromiseRef = useRef<Promise<void> | null>(null)
@@ -56,6 +60,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
     setBrowserDuration(0)
     playPromiseRef.current = null
     wantsPlayRef.current = false
+    setPreparing(false)
   }, [src])
 
   // "Escuchar completo" (the full track) takes several seconds to transcode server-side before ANY data arrives -
@@ -69,6 +74,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   // the browser's own `canplay` event when it isn't ready yet is what avoided the failure in testing.
   const safePlay = (a: HTMLAudioElement) => {
     wantsPlayRef.current = false
+    setPreparing(false)
     const p = a.play()
     playPromiseRef.current = p
     p.catch(() => {}).finally(() => {
@@ -83,7 +89,10 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   /** play(), but deferred to `canplay` (see the <audio onCanPlay> below) if the element isn't there yet. */
   const requestPlay = (a: HTMLAudioElement) => {
     if (a.readyState >= 3) safePlay(a)
-    else wantsPlayRef.current = true
+    else {
+      wantsPlayRef.current = true
+      setPreparing(true)
+    }
   }
 
   useImperativeHandle(handleRef, () => ({
@@ -115,6 +124,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
     if (playPromiseRef.current) return // a play() is already settling - ignore extra taps rather than racing a pause() against it
     if (wantsPlayRef.current) {
       wantsPlayRef.current = false // still waiting on canplay - a second tap cancels the pending intent
+      setPreparing(false)
       return
     }
     if (a.paused) requestPlay(a)
@@ -145,6 +155,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO, flex: 'none' }}>
         {formatTime(current)} / {formatTime(duration)}
       </span>
+      {preparing && <LoadingIndicator label="Preparando audio…" />}
       <button
         onClick={() => cyclePlaybackRate()}
         aria-label={`Velocidad de reproducción ${playbackRateLabel(rate)}`}

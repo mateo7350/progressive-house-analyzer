@@ -299,6 +299,61 @@ export function findEntryByContentId(entries: ReviewEntry[], contentId: string |
   return contentId ? entries.find((e) => e.contentId === contentId) : undefined
 }
 
+/** The key vocal/melody/rhythm questions actually use for this entry - mirrors the Python pipeline's own
+ * vocal_questions.context_key() (ctx["content_id"] or f"pha_{track_id}"): a New Official Library track's questions
+ * are always keyed by its pipeline trackId (pha_<trackId>), even after the track gets imported into Rekordbox -
+ * unlike entry.contentId itself, which DOES switch from null to the real Rekordbox content_id once imported (see
+ * review_api.py's entry()). Matching vocal/melody/rhythm questions against entry.contentId directly silently found
+ * nothing for any already-imported "new" track (2026-10-08 bug: "Preguntas" looked empty/muted even with real
+ * unanswered questions - e.g. 3 real melody questions on an imported track, invisible because of this). 'old' and
+ * 'dev' tracks are unaffected either way: their own context_id already equals entry.contentId from the start. */
+export function questionContentId(entry: Pick<ReviewEntry, 'source' | 'trackId' | 'contentId'>): string | null {
+  if (entry.source === 'new') return entry.trackId ? `pha_${entry.trackId}` : null
+  return entry.contentId
+}
+
+/** One doubt window a review flag carries in its `data.windows` (MELODY_CONFUSION, MELODY_BRIEF,
+ * KICK_FILTER_POSSIBLE, RHYTHM_EDGE - see review_flags.py) - always {start_seconds, end_seconds, quadratures[]} in
+ * the raw Python data, camelCased here. Any flag without a `windows` array (most of them) yields []. */
+export interface FlagWindow {
+  startSeconds: number
+  endSeconds: number | null
+  quadratures: number[]
+}
+
+export function flagWindows(flag: Pick<ReviewFlag, 'data'>): FlagWindow[] {
+  const raw = flag.data?.windows
+  if (!Array.isArray(raw)) return []
+  const out: FlagWindow[] = []
+  for (const w of raw) {
+    if (!w || typeof w !== 'object') continue
+    const start = Number((w as Record<string, unknown>).start_seconds)
+    if (!Number.isFinite(start)) continue
+    const endRaw = (w as Record<string, unknown>).end_seconds
+    const end = endRaw === undefined || endRaw === null ? null : Number(endRaw)
+    const quadsRaw = (w as Record<string, unknown>).quadratures
+    const quadratures = Array.isArray(quadsRaw) ? quadsRaw.map(Number).filter(Number.isFinite) : []
+    out.push({ startSeconds: start, endSeconds: Number.isFinite(end as number) ? end : null, quadratures })
+  }
+  return out
+}
+
+/** Which "Preguntas" kind a flag's windows belong to - so a clickable time can offer a "Responder" button straight
+ * to the right kind. Flags without windows (most of REASON_ORDER) simply never ask. */
+export function flagQuestionKind(code: string): 'melody' | 'rhythm' | null {
+  if (code === 'MELODY_CONFUSION' || code === 'MELODY_BRIEF') return 'melody'
+  if (code === 'KICK_FILTER_POSSIBLE' || code === 'RHYTHM_EDGE') return 'rhythm'
+  return null
+}
+
+/** m:ss, truncated to whole seconds - mirrors review_flags.py's own `_mm_ss` exactly, so a clickable time button
+ * reads the same as the flag's own Spanish text ("en 1:18, 6:49, 7:04"). */
+export function mmSs(seconds: number): string {
+  const s = Math.floor(seconds)
+  const m = Math.floor(s / 60)
+  return `${m}:${String(s % 60).padStart(2, '0')}`
+}
+
 /** DOM id of ReviewSection's root - "Vocales" scrolls to it after selecting a track, since both sections share the same Prepare page. */
 export const REVIEW_SECTION_ANCHOR_ID = 'prepare-review-section'
 
@@ -708,6 +763,31 @@ export function cueMarkers(cues: Array<{ ms: number | null; index: number | null
   return cues
     .filter((c) => c.ms !== null)
     .map((c) => ({ timeSeconds: (c.ms as number) / 1000, label: '', color: colorForCue(c.color_label), style: 'solid' as const, glow: c.index === selectedIndex ? 12 : 6 }))
+}
+
+/** Same as cueMarkers, but a cue whose index is in `trimCandidates` (the "+10 cues" suggestion, point 6 of the
+ * 2026-10-09 redesign) gets this app's own existing "less emphasis" convention - dashed, low glow, exactly how
+ * gridMarkers already dims an off-beat pulse - instead of its normal solid/bright marker, so the suggestion
+ * shows directly on the waveform without a separate list/box. `flickerBright` briefly forces the normal bright
+ * look back on for a candidate cue (the few alternating frames right when a track first goes over the limit);
+ * ReviewSection.tsx drives that timing - this function only ever renders whichever single state it's told. */
+export function cueMarkersWithTrimDimming(
+  cues: Array<{ ms: number | null; index: number | null; color_label: string | null }>,
+  colorForCue: (label: string | null) => string,
+  selectedIndex: number | null,
+  trimCandidates: Set<number>,
+  flickerBright: boolean,
+): WaveformMarker[] {
+  return cues
+    .filter((c) => c.ms !== null)
+    .map((c) => {
+      const dim = c.index !== null && trimCandidates.has(c.index) && !flickerBright
+      return {
+        timeSeconds: (c.ms as number) / 1000, label: '', color: colorForCue(c.color_label),
+        style: dim ? ('dashed' as const) : ('solid' as const),
+        glow: dim ? 2 : (c.index === selectedIndex ? 12 : 6),
+      }
+    })
 }
 
 /** One translucent block per proposed cue's section - from the cue to the next cue (the last one to the end of the

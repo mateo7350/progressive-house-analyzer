@@ -8,8 +8,9 @@ import assert from 'node:assert/strict'
 import {
   ANSWER_LABEL, adjacentPendingIndex, adjustGroupPending, answerStatusLabel, applyLocalAnswer, chartModel, CLIP_CONTEXT_PAD_SECONDS,
   EXTENDED_CLIP_CONTEXT_PAD_SECONDS, absoluteMsInClip, clipDuration, clipDurationForPad, clipUrl, coveragePercentLabel,
-  firstVocalHitOffsetSeconds, isPending, jumpTargetInClip, PROFILE_CONTEXT_PAD_SECONDS, nextPendingIndex, othersToPause, pendingCountByContentId,
-  progressOf, progressText, kindOf, questionFactsLine, QUESTION_TEXT,
+  findQuestionForQuadratures,
+  firstVocalHitOffsetSeconds, isPending, jumpTargetInClip, mixedDoubts, PROFILE_CONTEXT_PAD_SECONDS, nextPendingIndex, othersToPause, pendingCountByContentId,
+  progressOf, progressText, kindOf, questionFactsLine, QUESTION_TEXT, withLocalAnswer,
   type VocalProfile, type VocalQuestion,
 } from '../../src/prepare/vocalLogic'
 import type { PlaylistGroup } from '../../src/prepare/reviewLogic'
@@ -42,6 +43,77 @@ test('isPending: unanswered or stale counts as pending; a fresh answer does not'
   assert.equal(isPending(question({ answer: 'si' })), false)
   assert.equal(isPending(question({ answer: 'no', answerStale: true })), true)
   assert.equal(isPending(question({ answer: 'no_se' })), false)
+})
+
+// 2026-10-12: the "10 de 17" diagnosis - picking the colour the system already had (confirming it, not changing
+// it) used to leave `answer: null` and count as pending forever. `confirmed` is the product fix: looking at a
+// doubt and deciding "the automatic guess is right" is a real resolution, same as picking a different value.
+test('isPending: confirmed-with-no-change counts as resolved, but a STALE confirmed one still needs a fresh look', () => {
+  assert.equal(isPending(question({ answer: null, confirmed: true })), false)
+  assert.equal(isPending(question({ answer: null, confirmed: false })), true)
+  assert.equal(isPending(question({ answer: 'si', confirmed: true, answerStale: true })), true)
+})
+
+test('withLocalAnswer: a staged value, or a plain confirm with none, both resolve AND clear answerStale; neither touches an untouched question', () => {
+  const q = question({ answer: 'no', answerStale: true })
+  assert.equal(withLocalAnswer(q, undefined, false), q) // untouched - same reference back, nothing to overlay
+  assert.deepEqual(withLocalAnswer(q, 'si', false), { ...q, answer: 'si', confirmed: true, answerStale: false })
+  // confirmed with no staged value: answer is whatever it already was (here 'no', a real server-side answer that
+  // just needed re-confirming after the analysis changed) - only `confirmed`/`answerStale` move.
+  assert.deepEqual(withLocalAnswer(q, undefined, true), { ...q, answer: 'no', confirmed: true, answerStale: false })
+})
+
+test('the real "17 dudas, 7 con el bit ya coincidente" case: progressOf reaches 17 de 17 once every one is either staged or confirmed', () => {
+  const qs = [
+    ...Array.from({ length: 10 }, (_, i) => question({ id: `q${i}` })),
+    ...Array.from({ length: 7 }, (_, i) => question({ id: `q${i + 10}`, answer: 'si', answerStale: true })), // previously stale
+  ]
+  // Every one of the 17 gets touched this session: the first 10 with a real staged answer, the 7 previously-stale
+  // ones confirmed with no change (exactly what picking the matching colour now does - see ReviewSection.tsx's
+  // mixedDisplay/focoPickColor and VocalSection.tsx's displayQuestions/stageQuadrature).
+  const resolved = qs.map((q, i) => (i < 10 ? withLocalAnswer(q, 'si', true) : withLocalAnswer(q, undefined, true)))
+  assert.deepEqual(progressOf(resolved), { answered: 17, total: 17 })
+})
+
+test('findQuestionForQuadratures: matches by contentId AND one of the given quadratures, regardless of answered status', () => {
+  const qs = [question({ id: 'a', contentId: 'pha_97ffc68119e3f1ee', quadrature: 6 }), question({ id: 'b', contentId: 'pha_97ffc68119e3f1ee', quadrature: 27, answer: 'si' }), question({ id: 'c', contentId: 'other', quadrature: 6 })]
+  assert.equal(findQuestionForQuadratures(qs, 'pha_97ffc68119e3f1ee', [6])?.id, 'a')
+  assert.equal(findQuestionForQuadratures(qs, 'pha_97ffc68119e3f1ee', [27])?.id, 'b') // finds it even though already answered
+  assert.equal(findQuestionForQuadratures(qs, 'pha_97ffc68119e3f1ee', [99]), undefined) // no question at that quadrature
+  assert.equal(findQuestionForQuadratures(qs, 'nope', [6]), undefined) // wrong contentId never matches another track's question
+  assert.equal(findQuestionForQuadratures(qs, null, [6]), undefined)
+  assert.equal(findQuestionForQuadratures(qs, 'pha_97ffc68119e3f1ee', []), undefined) // a window with no quadratures never matches
+})
+
+test('mixedDoubts: voice/melody/rhythm questions of one track merged by position in the track, not grouped by kind', () => {
+  const cid = 'pha_386baa50495edcc6'
+  const voiceQs = [question({ id: 'v1', contentId: cid, kind: 'vocal', startMs: 30000 })]
+  const melodyQs = [question({ id: 'm1', contentId: cid, kind: 'melody', startMs: 10000 }), question({ id: 'm2', contentId: cid, kind: 'melody', startMs: 50000 })]
+  const rhythmQs = [question({ id: 'r1', contentId: cid, kind: 'rhythm', startMs: 20000 })]
+  const mixed = mixedDoubts(voiceQs, melodyQs, rhythmQs, cid)
+  assert.deepEqual(mixed.map((q) => q.id), ['m1', 'r1', 'v1', 'm2']) // sorted purely by startMs, ignoring which array it came from
+  assert.deepEqual(mixed.map((q) => kindOf(q)), ['melody', 'rhythm', 'vocal', 'melody'])
+})
+
+test('mixedDoubts: only this track\'s own contentId, melody/rhythm are optional (no melody on an H-V-R track, no rhythm doubts at all)', () => {
+  const cid = 'pha_abc'
+  const voiceQs = [question({ id: 'v1', contentId: cid, startMs: 1000 }), question({ id: 'other', contentId: 'pha_xyz', startMs: 500 })]
+  assert.deepEqual(mixedDoubts(voiceQs, undefined, undefined, cid).map((q) => q.id), ['v1']) // no melody/rhythm state at all (H-V-R track) - just voice, other track excluded
+  assert.deepEqual(mixedDoubts(voiceQs, [], [], cid).map((q) => q.id), ['v1']) // melody/rhythm state exists but empty (no melody calculated) - same result
+})
+
+test('mixedDoubts: no contentId (track not resolvable yet) is always an empty list, never a crash', () => {
+  assert.deepEqual(mixedDoubts([question()], [question()], [question()], null), [])
+})
+
+test('mixedDoubts + isPending: an existing (already-answered) voice answer shows as answered in the merged list too - "Foco" never hides it', () => {
+  const cid = 'pha_old123'
+  const answered = question({ id: 'v1', contentId: cid, answer: 'si', answeredAt: '2026-09-28T23:44:25Z' })
+  const pending = question({ id: 'v2', contentId: cid })
+  const mixed = mixedDoubts([answered, pending], undefined, undefined, cid)
+  assert.equal(isPending(mixed[0]), false) // the existing answer survives the merge untouched
+  assert.equal(isPending(mixed[1]), true)
+  assert.deepEqual(progressOf(mixed), { answered: 1, total: 2 })
 })
 
 test('progressOf / progressText: "N de M respondidas"', () => {

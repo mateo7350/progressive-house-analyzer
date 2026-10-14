@@ -9,8 +9,8 @@ import assert from 'node:assert/strict'
 import {
   NO_CHANGE_MESSAGE, REASON_ORDER, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
   failureLines, libraryCounts, splitBatchTargets, ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, cueSectionSpans, succeededKeys, toggleKeySelection, unassignedCount,
-  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
-  draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, resetCue,
+  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueMarkersWithTrimDimming, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
+  draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, flagQuestionKind, flagWindows, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, mmSs, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, questionContentId, resetCue,
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
@@ -40,6 +40,44 @@ function preview(e: ReviewEntry, over: Partial<ReviewPreview> = {}): ReviewPrevi
 }
 
 const approved = { status: 'approved' as const, phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} }
+
+test('questionContentId: a "new" track always uses pha_<trackId>, even once entry.contentId becomes the real Rekordbox id after import (2026-10-08 bug fix - vocal/melody/rhythm questions never migrate off their pipeline key)', () => {
+  assert.equal(questionContentId(entry({ source: 'new', trackId: 'abc123', contentId: null })), 'pha_abc123') // not yet imported
+  assert.equal(questionContentId(entry({ source: 'new', trackId: 'abc123', contentId: '248938279' })), 'pha_abc123') // imported: contentId switched, questions did not
+  assert.equal(questionContentId(entry({ source: 'new', trackId: null, contentId: null })), null)
+  assert.equal(questionContentId(entry({ source: 'old', trackId: null, contentId: '58573656' })), '58573656') // old tracks: always the real id, unaffected
+  assert.equal(questionContentId(entry({ source: 'dev', trackId: null, contentId: 'dev1' })), 'dev1')
+})
+
+test('flagWindows: extracts {startSeconds, endSeconds, quadratures} from a flag\'s raw data.windows, ignoring flags without one', () => {
+  const withWindows = flag('MELODY_CONFUSION')
+  withWindows.data = { windows: [{ start_seconds: 78.7, end_seconds: 94.4, quadratures: [6], reasons: ['nota_fija'] }, { start_seconds: 409.2, end_seconds: 424.9, quadratures: [27] }] }
+  assert.deepEqual(flagWindows(withWindows), [
+    { startSeconds: 78.7, endSeconds: 94.4, quadratures: [6] },
+    { startSeconds: 409.2, endSeconds: 424.9, quadratures: [27] },
+  ])
+  assert.deepEqual(flagWindows(flag('FEW_CUES')), []) // no data.windows at all
+  const malformed = flag('MELODY_BRIEF')
+  malformed.data = { windows: [{ quadratures: [1] }, { start_seconds: 'nope' }, null, { start_seconds: 10 }] } // no usable start_seconds -> dropped; a missing end/quadratures -> null/[]
+  assert.deepEqual(flagWindows(malformed), [{ startSeconds: 10, endSeconds: null, quadratures: [] }])
+})
+
+test('flagQuestionKind: only the flag codes that actually carry quadrature windows map to a Preguntas kind', () => {
+  assert.equal(flagQuestionKind('MELODY_CONFUSION'), 'melody')
+  assert.equal(flagQuestionKind('MELODY_BRIEF'), 'melody')
+  assert.equal(flagQuestionKind('KICK_FILTER_POSSIBLE'), 'rhythm')
+  assert.equal(flagQuestionKind('RHYTHM_EDGE'), 'rhythm')
+  assert.equal(flagQuestionKind('LARGE_OFFSET'), null)
+  assert.equal(flagQuestionKind('VOCAL_QUESTIONS_PENDING'), null) // real vocal doubts, but not window-shaped - no clickable time to attach a kind to
+})
+
+test('mmSs: matches review_flags.py\'s own _mm_ss exactly (truncated whole seconds, not rounded)', () => {
+  assert.equal(mmSs(78.7), '1:18')
+  assert.equal(mmSs(409.99), '6:49')
+  assert.equal(mmSs(59.9), '0:59')
+  assert.equal(mmSs(60), '1:00')
+  assert.equal(mmSs(5), '0:05')
+})
 
 test('chips are plain-language, blockers and doubts keep their severity, ordered by relevance', () => {
   const e = entry({ flags: [flag('LARGE_OFFSET'), flag('NOT_IN_REKORDBOX', 'blocker'), flag('PHASE_DISAGREEMENT')] })
@@ -295,6 +333,35 @@ test('cueMarkers: one marker per cue, using its own canonical color; the selecte
 test('cueMarkers skips a cue with no resolved ms instead of drawing a marker at a fake time', () => {
   const marks = cueMarkers([{ ms: null, index: 0, color_label: 'BLUE' }], () => '#000')
   assert.deepEqual(marks, [])
+})
+
+test('cueMarkersWithTrimDimming: a trim-candidate cue is dashed/low-glow instead of solid/bright; a non-candidate is unaffected', () => {
+  const cues = [{ ms: 1000, index: 0, color_label: 'BLUE' }, { ms: 2000, index: 1, color_label: 'ORANGE' }]
+  const marks = cueMarkersWithTrimDimming(cues, () => '#000', null, new Set([1]), false)
+  assert.equal(marks[0].style, 'solid')
+  assert.equal(marks[1].style, 'dashed')
+  assert.ok((marks[1].glow ?? 0) < (marks[0].glow ?? 0))
+})
+
+test('cueMarkersWithTrimDimming: flickerBright=true forces even a trim candidate back to the normal bright/solid look', () => {
+  const cues = [{ ms: 1000, index: 0, color_label: 'BLUE' }]
+  const marks = cueMarkersWithTrimDimming(cues, () => '#000', null, new Set([0]), true)
+  assert.equal(marks[0].style, 'solid')
+  assert.equal(marks[0].glow, 6)
+})
+
+test('cueMarkersWithTrimDimming: selectedIndex still gets extra glow when it is NOT a trim candidate', () => {
+  const cues = [{ ms: 1000, index: 0, color_label: 'BLUE' }, { ms: 2000, index: 1, color_label: 'ORANGE' }]
+  const marks = cueMarkersWithTrimDimming(cues, () => '#000', 1, new Set([0]), false)
+  assert.equal(marks[1].glow, 12)
+  assert.equal(marks[0].style, 'dashed') // index 0 is the trim candidate, dimmed regardless of selection
+})
+
+test('cueMarkersWithTrimDimming: an empty trimCandidates set behaves exactly like plain cueMarkers', () => {
+  const cues = [{ ms: 1000, index: 0, color_label: 'BLUE' }]
+  const a = cueMarkers(cues, () => '#000', null)
+  const b = cueMarkersWithTrimDimming(cues, () => '#000', null, new Set(), false)
+  assert.deepEqual(a, b)
 })
 
 test('audibleMarker: a dashed marker at the first audible sound, or none when there is no audible-sound data', () => {

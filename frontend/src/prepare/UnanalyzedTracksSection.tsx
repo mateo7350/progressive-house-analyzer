@@ -1,13 +1,15 @@
 // "Tracks sin analizar" - detecta tracks de Rekordbox que todavía no pasaron por ningún pipeline de análisis
 // de PHA (ni la biblioteca vieja congelada, ni los fixtures de dev, ni la biblioteca nueva - ver
-// scripts/rekordbox_writers/unanalyzed_tracks.py), y deja correr el análisis real (el mismo pipeline por-track
-// que ya usa el botón "Analyze" de New Official Library, vía phaAnalysis.runPhaAnalysis) desde acá, sin que
-// haga falta correr nada a mano. Se corre en cola, uno por vez: no hay ningún lock del lado del servidor que
-// evite dos análisis en paralelo, y todo el pipeline corre 100% CPU en esta máquina (sin GPU disponible), así
-// que lanzar varios a la vez competiría por el mismo recurso.
+// scripts/rekordbox_writers/unanalyzed_tracks.py).
+//
+// 2026-10-07 (server-side ANALYZE queue): "Analizar todos" now POSTs the whole batch to the shared server-side
+// queue (analysisQueueWorker.ts) in one call and stops - it no longer loops client-side calling runPhaAnalysis
+// per track (that loop ran with no server-side lock at all; the same queue now also serves the lone "Analyze"
+// button, so the two can never race each other into running Melody/Vocal twice at once, which alone uses ~4GB).
+// Progress is shown by the shared AnalysisRunsBar.tsx (bottom of the app, visible from any section) - not here.
 import { useCallback, useState } from 'react'
 import { colors, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
-import { runPhaAnalysis } from './phaAnalysis'
+import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 
 const smallBtn = buttonSmall
 
@@ -26,24 +28,20 @@ interface UnanalyzedResponse {
   message?: string
 }
 
-interface QueueResult {
-  title: string
-  ok: boolean
-  error?: string
-}
-
 function trackLabel(t: UnanalyzedTrack): string {
   return t.artist ? `${t.artist} — ${t.title}` : t.title
 }
 
-export default function UnanalyzedTracksSection({ onAnalyzed }: { onAnalyzed?: () => void }) {
+export default function UnanalyzedTracksSection() {
   const [tracks, setTracks] = useState<UnanalyzedTrack[] | null>(null)
   const [rekordboxOpen, setRekordboxOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Queue state while "Analizar todos" is running - null when idle.
-  const [queue, setQueue] = useState<{ current: number; total: number; title: string; stage: string | null } | null>(null)
-  const [results, setResults] = useState<QueueResult[]>([])
+  const [enqueuing, setEnqueuing] = useState(false)
+  const [enqueuedCount, setEnqueuedCount] = useState<number | null>(null)
+  // "Analizar UN tema o los que yo elija" (2026-10-08): a checkbox per row, independent of "Analizar todos" -
+  // both end up calling the same /queue/add with whichever subset of `tracks` is relevant, never a separate code path.
+  const [selected, setSelected] = useState<Set<string>>(new Set())
 
   const search = useCallback(async () => {
     setLoading(true)
@@ -57,6 +55,7 @@ export default function UnanalyzedTracksSection({ onAnalyzed }: { onAnalyzed?: (
       } else {
         setRekordboxOpen(body.rekordboxOpen)
         setTracks(body.available ? body.tracks : null)
+        setSelected(new Set())
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -65,65 +64,83 @@ export default function UnanalyzedTracksSection({ onAnalyzed }: { onAnalyzed?: (
     }
   }, [])
 
-  const analyzeAll = async () => {
-    if (!tracks || tracks.length === 0) return
-    setResults([])
-    const collected: QueueResult[] = []
-    for (let i = 0; i < tracks.length; i++) {
-      const t = tracks[i]
-      const label = trackLabel(t)
-      setQueue({ current: i + 1, total: tracks.length, title: label, stage: 'starting' })
-      try {
-        const summary = await runPhaAnalysis({ audioPath: t.path, label }, (stage) => setQueue((q) => (q ? { ...q, stage } : q)))
-        collected.push({ title: label, ok: summary.final_status !== 'FAILED', error: summary.final_status === 'FAILED' ? summary.error : undefined })
-      } catch (err) {
-        collected.push({ title: label, ok: false, error: err instanceof Error ? err.message : String(err) })
-      }
-      setResults([...collected])
-      onAnalyzed?.()
-    }
-    setQueue(null)
-    void search() // re-buscar: los que salieron bien ya no deberían figurar
+  const toggleSelected = (contentId: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(contentId)) next.delete(contentId)
+      else next.add(contentId)
+      return next
+    })
   }
+
+  const enqueue = async (toEnqueue: UnanalyzedTrack[]) => {
+    if (toEnqueue.length === 0) return
+    setEnqueuing(true)
+    setError(null)
+    setEnqueuedCount(null)
+    try {
+      const items = toEnqueue.map((t) => ({ audioPath: t.path, label: trackLabel(t) }))
+      const res = await fetch('/api/pha-analysis/queue/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      })
+      const body = await res.json()
+      if (res.status !== 202) throw new Error(body.error || `HTTP ${res.status}`)
+      setEnqueuedCount(items.length)
+      setSelected(new Set())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setEnqueuing(false)
+    }
+  }
+  const enqueueAll = () => void enqueue(tracks ?? [])
+  const enqueueSelected = () => void enqueue((tracks ?? []).filter((t) => selected.has(t.content_id)))
 
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>Tracks sin analizar{tracks ? ` (${tracks.length})` : ''}</div>
-        <button style={smallBtn} onClick={() => void search()} disabled={loading}>
-          {loading ? 'Buscando…' : 'Buscar tracks nuevos'}
+        <button style={loading ? buttonDisabled : smallBtn} onClick={() => void search()} disabled={loading}>
+          Buscar tracks nuevos
         </button>
+        {loading && <LoadingIndicator label="Buscando tracks sin analizar…" />}
         {tracks && tracks.length > 0 && (
-          <button style={queue ? buttonDisabled : { ...buttonPrimary, padding: '3px 10px', fontSize: 11 }} disabled={!!queue} onClick={() => void analyzeAll()}>
+          <button style={enqueuing ? buttonDisabled : { ...buttonPrimary, padding: '3px 10px', fontSize: 11 }} disabled={enqueuing} onClick={enqueueAll}>
             Analizar todos ({tracks.length})
           </button>
         )}
+        {tracks && tracks.length > 0 && selected.size > 0 && (
+          <button style={enqueuing ? buttonDisabled : { ...smallBtn, fontWeight: 700 }} disabled={enqueuing} onClick={enqueueSelected}>
+            Analizar seleccionados ({selected.size})
+          </button>
+        )}
+        {enqueuing && <LoadingIndicator label="Encolando…" />}
       </div>
       <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>
-        Compara tu biblioteca real de Rekordbox contra lo que PHA ya analizó, y deja correr el análisis real (el mismo de "Analyze") sobre lo que falte.
+        Compara tu biblioteca real de Rekordbox contra lo que PHA ya analizó, y encola el análisis real (el mismo de "Analyze", en la cola compartida del servidor - ver el progreso abajo) sobre lo que falte.
       </div>
-      {error && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{error}</div>}
+      {error && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={error} /></div>}
+      {enqueuedCount !== null && (
+        <div style={{ fontSize: 11.5, color: colors.good, marginBottom: 8 }}>
+          {enqueuedCount} track{enqueuedCount === 1 ? '' : 's'} encolado{enqueuedCount === 1 ? '' : 's'} - mirá el progreso abajo.
+        </div>
+      )}
       {tracks === null && !loading && !error && rekordboxOpen && (
         <div style={{ fontSize: 11.5, color: colors.textFaint }}>Cerrá Rekordbox para buscar tracks nuevos.</div>
       )}
-      {tracks !== null && tracks.length === 0 && !queue && (
+      {tracks !== null && tracks.length === 0 && (
         <div style={{ fontSize: 11.5, color: colors.good }}>Todos tus tracks de Rekordbox ya pasaron por PHA.</div>
       )}
-      {tracks !== null && tracks.length > 0 && !queue && (
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, lineHeight: 1.7, color: colors.textDim }}>
-          {tracks.map((t) => <li key={t.content_id}>{trackLabel(t)}</li>)}
-        </ul>
-      )}
-      {queue && (
-        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 8 }}>
-          Analizando {queue.current} de {queue.total}: <b>{queue.title}</b> ({queue.stage ?? 'starting'})
-        </div>
-      )}
-      {results.length > 0 && (
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 11.5, lineHeight: 1.7 }}>
-          {results.map((r, i) => (
-            <li key={i} style={{ color: r.ok ? colors.good : colors.danger }}>
-              {r.title}: {r.ok ? 'listo' : `error${r.error ? ` (${r.error})` : ''}`}
+      {tracks !== null && tracks.length > 0 && (
+        <ul style={{ margin: 0, paddingLeft: 0, fontSize: 12, lineHeight: 1.7, color: colors.textDim, listStyle: 'none' }}>
+          {tracks.map((t) => (
+            <li key={t.content_id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                <input type="checkbox" checked={selected.has(t.content_id)} onChange={() => toggleSelected(t.content_id)} />
+                {trackLabel(t)}
+              </label>
             </li>
           ))}
         </ul>

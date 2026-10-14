@@ -9,7 +9,7 @@ Public API re-exported here is the whole intended surface for this module;
 avoid importing from the submodules directly outside this package.
 """
 
-from .api import TrackRegistry, load_registry
+from .api import TrackRegistry, load_registry, strip_artist_prefix
 from .errors import (
     RegistryConflictError,
     RegistryCorruptionError,
@@ -46,6 +46,7 @@ from .schema import (
 __all__ = [
     "TrackRegistry",
     "load_registry",
+    "strip_artist_prefix",
     "RegistryError",
     "RegistryValidationError",
     "RegistryCorruptionError",

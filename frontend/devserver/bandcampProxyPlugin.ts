@@ -29,7 +29,7 @@ import { pipeline } from 'node:stream/promises'
 import * as subsonic from './subsonicClient'
 import type { SubsonicCredentials } from './subsonicClient'
 import { readLocalConfig, writeLocalConfig, DEFAULT_CONFIG_DIR } from './localConfig'
-import { listPlaylists, getActivePlaylist, createPlaylist, setActivePlaylist, recordDownload, playlistsDir, PlaylistError } from './downloadPlaylists'
+import { listPlaylists, getActivePlaylist, createPlaylist, setActivePlaylist, playlistsDir, PlaylistError } from './downloadPlaylists'
 import { cleanTag, stripArtistPrefix, tagDownloadedFile, finalizeDownload, validateRatingAndColor } from './downloadFinalize'
 import { registerImportedTrack, ImportRegistrationConflictError } from './registryWriter'
 import { REPO_ROOT } from './paths'
@@ -669,12 +669,16 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
           return
         }
 
+        // 2026-10-07 (Discover "Fase 2" point 2): the .m3u8 Download Playlist is no longer touched here - the
+        // target Rekordbox playlist for this import is whatever Settings has saved (rekordboxTargetPlaylistName),
+        // already passed into registerOne() below as discover_classification.playlist_name. Old .m3u8 files are
+        // left exactly as they are (never deleted); playlists_readonly.py's grouping falls back to reading them
+        // for any track that predates this change, so nothing already tracked there disappears.
         const results: Array<{
           audioPath: string
           sidecarPath: string
           registry: { registryTrackId: string; created: boolean } | { error: string }
           metadata: ReturnType<typeof tagDownloadedFile>
-          playlist: ReturnType<typeof recordDownload>
         }> = []
 
         // R4: register-on-import. Called only after the audio file AND
@@ -732,7 +736,7 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
             // names are not a source), so only the release artist is
             // written for those.
             const metadata = tagDownloadedFile(destPath, { artist: tagArtist, title: multi ? '' : tagTitle })
-            results.push({ audioPath: destPath, sidecarPath, metadata, registry: await registerOne(destPath), playlist: recordDownload(DEFAULT_CONFIG_DIR, destPath, `${meta.artist} - ${meta.title}`) })
+            results.push({ audioPath: destPath, sidecarPath, metadata, registry: await registerOne(destPath) })
           }
         } else {
           const filename = safeFilename(meta.artist, meta.title, ext)
@@ -740,7 +744,7 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
           copyFileSync(stagedPath, destPath)
           const sidecarPath = writeSidecar(destPath, meta)
           const metadata = tagDownloadedFile(destPath, { artist: tagArtist, title: tagTitle })
-          results.push({ audioPath: destPath, sidecarPath, metadata, registry: await registerOne(destPath), playlist: recordDownload(DEFAULT_CONFIG_DIR, destPath, `${meta.artist} - ${meta.title}`) })
+          results.push({ audioPath: destPath, sidecarPath, metadata, registry: await registerOne(destPath) })
         }
 
         sendJson(200, { files: results, acquisition: 'MANUAL_BANDCAMP_DOWNLOAD', workflowStatus: 'READY_FOR_PREPARE' })

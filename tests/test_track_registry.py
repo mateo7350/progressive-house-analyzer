@@ -16,6 +16,7 @@ from src.track_registry import (
     RekordboxImportedStatus,
     SCHEMA_VERSION,
     TrackRegistry,
+    strip_artist_prefix,
 )
 
 
@@ -76,6 +77,31 @@ class TrackRegistryTestCase(unittest.TestCase):
             current_audio_path=audio_path,
             source_url=source_url,
         )
+
+
+class StripArtistPrefixTests(unittest.TestCase):
+    """Pure function, no registry involved - the Python-side twin of
+    frontend/devserver/downloadFinalize.ts's stripArtistPrefix (same cases covered there)."""
+
+    def test_strips_one_leading_artist_prefix(self):
+        self.assertEqual(strip_artist_prefix("Agustin Buttini - Joggen", "Agustin Buttini"), "Joggen")
+
+    def test_title_with_no_artist_prefix_is_unchanged(self):
+        self.assertEqual(strip_artist_prefix("Joggen", "Agustin Buttini"), "Joggen")
+
+    def test_a_dash_elsewhere_in_the_title_is_never_touched(self):
+        self.assertEqual(strip_artist_prefix("Joggen - Dub Mix", "Agustin Buttini"), "Joggen - Dub Mix")
+
+    def test_case_insensitive_match(self):
+        self.assertEqual(strip_artist_prefix("agustin buttini - Joggen", "Agustin Buttini"), "Joggen")
+
+    def test_empty_artist_or_title_is_unchanged(self):
+        self.assertEqual(strip_artist_prefix("Agustin Buttini - Joggen", ""), "Agustin Buttini - Joggen")
+        self.assertEqual(strip_artist_prefix("", "Agustin Buttini"), "")
+        self.assertIsNone(strip_artist_prefix(None, "Agustin Buttini"))
+
+    def test_only_one_prefix_is_stripped_even_if_doubled(self):
+        self.assertEqual(strip_artist_prefix("Agustin Buttini - Agustin Buttini - Joggen", "Agustin Buttini"), "Agustin Buttini - Joggen")
 
 
 class EmptyRegistryTests(TrackRegistryTestCase):
@@ -240,6 +266,18 @@ class UpdateOperationTests(TrackRegistryTestCase):
         registry = self._fresh_registry()
         with self.assertRaises(RegistryConflictError):
             registry.update_analysis_state("nonexistent-id", status="READY")
+
+    def test_set_metadata_title_touches_only_the_title(self):
+        """2026-10-07 (Joggen fix): the one-off corrector used by fix_joggen_title_v1.py."""
+        registry = self._fresh_registry()
+        entry = registry.register_track(source_platform="bandcamp", ingest_method="bandcamp_import",
+                                         current_audio_path="C:/DJ Library/a.wav", source_url="u")
+        registry.set_notes(entry.registry_track_id, "pre-existing, must survive")
+        updated = registry.set_metadata_title(entry.registry_track_id, "Joggen")
+        self.assertEqual(updated.metadata.title, "Joggen")
+        self.assertEqual(updated.notes, "pre-existing, must survive")
+        reloaded = TrackRegistry.load(self.registry_path)
+        self.assertEqual(reloaded.get_track(entry.registry_track_id).metadata.title, "Joggen")
 
     def test_update_rekordbox_identity_only_touches_registry_fields(self):
         registry = self._fresh_registry()

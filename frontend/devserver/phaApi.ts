@@ -52,6 +52,12 @@ export function chainMiddlewares(handlers: Middleware[]): Middleware {
 
 export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
   const review = createReviewApi({ pythonWorkers: options.pythonWorkers })
+  // 2026-10-07: the server-side ANALYZE queue (analysisQueueWorker.ts) starts here, once per createPhaApi() call -
+  // same lifetime as the review Python worker, shared by every route below that touches it ("Analyze" and
+  // "Analizar todos" alike). .start() reconciles any orphaned lock from a previous crash and always leaves the
+  // queue paused, waiting for an explicit resume/add.
+  const analysis = createAnalysisProxyApi()
+  analysis.worker.start()
   const handle = chainMiddlewares([
     createRequestGuard(), // first: /api/* only from the PHA page or a local program (see requestGuard.ts)
     (req, res, next) => {
@@ -61,14 +67,21 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
       res.end(JSON.stringify({ app: 'pha', mode: options.mode ?? 'vite', pid: process.pid }))
     },
     createBandcampProxyApi(options.subsonicCreds),
-    createAnalysisProxyApi(),
+    analysis.handle,
     createTrackRegistryProxyApi(),
     createDiscoverRecommendationsApi(),
     review.handle,
     createLibraryBackfillApi(),
   ])
   let closing: Promise<void> | null = null
-  return { handle, close: () => (closing ??= review.close()) }
+  return {
+    handle,
+    close: () =>
+      (closing ??= (async () => {
+        analysis.worker.stopTicking()
+        await review.close()
+      })()),
+  }
 }
 
 /** The Vite dev server's way in: one plugin that mounts createPhaApi() and closes it with the server (including the

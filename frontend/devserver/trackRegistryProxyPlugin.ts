@@ -17,7 +17,7 @@
 // facts, happens inside that Python process.
 import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import {
@@ -33,9 +33,27 @@ import { REPO_ROOT } from './paths'
 
 const ROOT = REPO_ROOT
 const REGISTRY_PATH = join(ROOT, 'data', 'track_registry.json')
+// Read directly (never through Python) - same plain-JSON file forgotten_tracks.py itself reads/writes; this route
+// is read-only either way, so there is no write-path duplication to worry about (see listTrackSummaries's own
+// isForgotten docstring for why this is needed at all).
+const FORGOTTEN_PATH = join(ROOT, 'data', 'review_decisions', '_forgotten.json')
+function readForgottenKeys(): Set<string> {
+  try {
+    if (!existsSync(FORGOTTEN_PATH)) return new Set()
+    const parsed = JSON.parse(readFileSync(FORGOTTEN_PATH, 'utf-8'))
+    return new Set(Object.keys(parsed))
+  } catch {
+    return new Set() // a corrupt/missing archive just means "nothing known to be forgotten", never a hard error
+  }
+}
 const REKORDBOX_AUDIT_PYTHON = join(ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
 const REKORDBOX_SYNC_SCRIPT = join(ROOT, 'scripts', 'rekordbox_readers', 'sync_track_registry_rekordbox_facts_v1.py')
 const REKORDBOX_SYNC_TIMEOUT_MS = 2 * 60 * 1000
+// 2026-10-07 (Discover "Fase 2"): "Enviar a Rekordbox" - spawns scripts/rekordbox_writers/send_to_rekordbox_v1.py,
+// the ONLY place that writes master.db for this feature (dry-run by default; `apply:true` is the real write,
+// requires Rekordbox closed, backs up before writing - see that script's own docstring for the full protocol).
+const SEND_TO_REKORDBOX_SCRIPT = join(ROOT, 'scripts', 'rekordbox_writers', 'send_to_rekordbox_v1.py')
+const SEND_TO_REKORDBOX_TIMEOUT_MS = 5 * 60 * 1000
 
 const TRACKS_ITEM_RE = /^\/api\/tracks\/([^/]+)\/(prepare|ground-truth-sync)$/
 
@@ -54,7 +72,7 @@ export function createTrackRegistryProxyApi(): Middleware {
     if (reqUrl.pathname === '/api/tracks' && req.method === 'GET') {
       try {
         const doc = readRegistry(REGISTRY_PATH)
-        sendJson(200, { tracks: listTrackSummaries(doc) })
+        sendJson(200, { tracks: listTrackSummaries(doc, readForgottenKeys()) })
       } catch (err) {
         sendJson(500, { error: `registry_read_failed: ${String(err)}` })
       }
@@ -128,6 +146,79 @@ export function createTrackRegistryProxyApi(): Middleware {
           sendJson(200, { results: JSON.parse(stdout) })
         } catch {
           sendJson(500, { error: 'rekordbox_sync_output_unparseable', detail: stdout })
+        }
+      })
+      return
+    }
+
+    // 2026-10-07 (Discover "Fase 2"): "Enviar a Rekordbox" - dry-run by default (apply:true is the real write).
+    // This route only ever spawns send_to_rekordbox_v1.py under .venv-rekordbox-audit and relays its JSON output
+    // or its SendError message verbatim; it never opens master.db from Node, same discipline as rekordbox-sync
+    // above. registryTrackIds is the exact, explicit set the UI selected - never "everything imported".
+    if (reqUrl.pathname === '/api/tracks/send-to-rekordbox' && req.method === 'POST') {
+      let body: Record<string, unknown> = {}
+      try {
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        body = raw ? JSON.parse(raw) : {}
+      } catch {
+        sendJson(400, { error: 'invalid_json_body' })
+        return
+      }
+      if (!existsSync(REKORDBOX_AUDIT_PYTHON)) {
+        sendJson(500, { error: 'rekordbox_audit_venv_not_found', detail: REKORDBOX_AUDIT_PYTHON })
+        return
+      }
+      const ids = Array.isArray(body.registryTrackIds) ? body.registryTrackIds.filter((v): v is string => typeof v === 'string') : []
+      if (ids.length === 0) {
+        sendJson(400, { error: 'missing_registry_track_ids' })
+        return
+      }
+      const args = [SEND_TO_REKORDBOX_SCRIPT, '--registry-track-ids', ...ids]
+      if (body.apply === true) args.push('--apply')
+      execFile(REKORDBOX_AUDIT_PYTHON, args, { cwd: ROOT, timeout: SEND_TO_REKORDBOX_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+        // Exit 0: dry-run or a fully passed apply. Exit 2: the Rekordbox write itself passed, but updating the
+        // Registry's own status afterwards failed - still a printed report (registry_update_errors inside it),
+        // never silently swallowed. Exit 1 covers two different shapes: a validation refusal raised BEFORE any
+        // write was attempted (SendError, nothing on stdout - the real error is the last stderr line) vs. a
+        // write that completed but whose own readback/integrity check failed (report.json IS on stdout, with
+        // "passed": false) - stdout is tried first since it is the more specific, structured answer.
+        if (stdout && stdout.trim()) {
+          try {
+            const parsed = JSON.parse(stdout)
+            sendJson(!err ? 200 : err.code === 2 ? 207 : 500, parsed)
+            return
+          } catch {
+            // fall through to the stderr-based report below
+          }
+        }
+        if (err) {
+          const lastLine = (stderr || '').trim().split('\n').pop() || String(err)
+          sendJson(400, { error: 'send_to_rekordbox_refused', message: lastLine })
+          return
+        }
+        sendJson(500, { error: 'send_to_rekordbox_output_unparseable', detail: stdout })
+      })
+      return
+    }
+
+    // Read-only on master.db (never backs up, never writes it) - advances the Registry's OWN
+    // discover_classification.rekordbox_status from "sent_pending_analysis" to "analyzed" once Rekordbox itself
+    // has filled in BPM/AnalysisDataPath/a readable grid for that track.
+    if (reqUrl.pathname === '/api/tracks/check-analyzed' && req.method === 'POST') {
+      if (!existsSync(REKORDBOX_AUDIT_PYTHON)) {
+        sendJson(500, { error: 'rekordbox_audit_venv_not_found', detail: REKORDBOX_AUDIT_PYTHON })
+        return
+      }
+      execFile(REKORDBOX_AUDIT_PYTHON, [SEND_TO_REKORDBOX_SCRIPT, '--check-analyzed'], { cwd: ROOT, timeout: SEND_TO_REKORDBOX_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+        if (err) {
+          sendJson(500, { error: 'check_analyzed_failed', detail: stderr || String(err) })
+          return
+        }
+        try {
+          sendJson(200, JSON.parse(stdout))
+        } catch {
+          sendJson(500, { error: 'check_analyzed_output_unparseable', detail: stdout })
         }
       })
       return

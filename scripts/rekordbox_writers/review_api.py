@@ -327,10 +327,12 @@ def _group_tracks(entries: list[dict]) -> list[dict]:
 
 
 def _read_groups(db, tables, pid, tracks: list[dict]):
-    """Playlist groups (read-only). Rekordbox playlists need Rekordbox closed; otherwise only .m3u8 / 'Sin playlist' groups."""
+    """Playlist groups (read-only). Rekordbox playlists need Rekordbox closed; otherwise only Registry/.m3u8 /
+    'Sin playlist' groups."""
     available = not pid()
     rb = pl.read_rekordbox_playlists(db.session, tables) if available else []
-    return (*pl.assign_groups(tracks, rb, pl.read_m3u8_playlists(), pl.active_download_playlist()), available)
+    return (*pl.assign_groups(tracks, rb, pl.read_m3u8_playlists(), pl.active_download_playlist(),
+                              pl.read_registry_playlist_names()), available)
 
 
 def cmd_review_list(req: dict) -> dict:
@@ -345,6 +347,7 @@ def cmd_review_list(req: dict) -> dict:
             d = sync.inspect_track(db.session, tables, plan)
             if d.get("in_rekordbox") and plan.get("track_id") and not plan.get("content_id"):
                 rd.migrate_to_content_id(plan, d["content_id"])
+                tl.migrate_to_content_id(plan["track_id"], str(d["content_id"]))
             out.append(entry(plan, d))
         groups, membership, available = _read_groups(db, tables, pid, _group_tracks(out))
     finally:
@@ -1226,8 +1229,12 @@ def cmd_waveform_3band(req: dict) -> dict:
 # Purely organizational (custom name, created/renamed/deleted/assigned freely by the user) - NOT the old/new/dev
 # `source` tag used everywhere above, which is a technical pipeline-provenance marker and is never touched here.
 # See track_libraries.py's own module docstring. Every track key here is the same decision_key() scheme used
-# throughout this file (Rekordbox ContentID, else `pha_<track_id>`), so a library assignment survives a track
-# migrating from track_id to content_id exactly like review_decisions/vocal_answers already do.
+# throughout this file (Rekordbox ContentID, else `pha_<track_id>`). A library assignment survives a track
+# migrating from track_id to content_id via the explicit tl.migrate_to_content_id(...) call in cmd_review_list
+# below (mirroring rd.migrate_to_content_id); an assignment made before the track was even analyzed survives via
+# track_registry_cli.py's own tl.migrate_registry_key(...) call once "Analizar" gives it a track_id. Neither step
+# is automatic just because the key *scheme* matches - both migrations are real calls, not a side effect of this
+# comment (2026-10-14: this comment used to claim the parity existed when no caller actually did it).
 def cmd_library_list(req: dict) -> dict:
     doc = tl.list_libraries()
     return {"ok": True, "libraries": doc["libraries"], "assignments": doc["assignments"]}
@@ -1288,6 +1295,27 @@ def cmd_playlist_folders(req: dict) -> dict:
     return {"ok": True, "rekordboxOpen": bool(pid()), "available": True, "folders": folders}
 
 
+def cmd_playlists(req: dict) -> dict:
+    """Existing Rekordbox PLAYLISTS (DjmdPlaylist with Attribute==0, i.e. not a folder), read-only, for the
+    Settings target-playlist picker (2026-10-07, Discover "Fase 2" point 1) - never creates or writes anything.
+    Same "needs Rekordbox closed" gate as cmd_playlist_folders above."""
+    db, tables, pid = _open_db()
+    try:
+        available = not pid()
+        if not available:
+            return {"ok": True, "rekordboxOpen": True, "available": False, "playlists": []}
+        folders_by_id = {str(r.ID): r.Name for r in db.session.query(tables.DjmdPlaylist).filter_by(Attribute=1).all()}
+        rows = db.session.query(tables.DjmdPlaylist).filter_by(Attribute=0).all()
+        playlists = sorted(
+            ({"id": str(r.ID), "name": r.Name, "folderId": str(r.ParentID) if r.ParentID != "root" else None,
+              "folderName": folders_by_id.get(str(r.ParentID))} for r in rows),
+            key=lambda p: ((p["folderName"] or "").lower(), p["name"].lower()),
+        )
+    finally:
+        _close(db)
+    return {"ok": True, "rekordboxOpen": bool(pid()), "available": True, "playlists": playlists}
+
+
 COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "vocal-undo": cmd_vocal_undo, "vocal-audio-info": cmd_vocal_audio_info,
             "vocal-siblings": cmd_vocal_siblings, "vocal-batch-answer": cmd_vocal_batch_answer, "vocal-batch-undo": cmd_vocal_batch_undo,
             "vocal-policy": cmd_vocal_policy, "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
@@ -1296,7 +1324,8 @@ COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "voc
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
             "waveform-3band": cmd_waveform_3band, "unanalyzed-tracks": cmd_unanalyzed_tracks,
             "question-list": cmd_question_list, "library-list": cmd_library_list, "library-create": cmd_library_create, "library-rename": cmd_library_rename,
-            "library-delete": cmd_library_delete, "library-assign": cmd_library_assign, "playlist-folders": cmd_playlist_folders}
+            "library-delete": cmd_library_delete, "library-assign": cmd_library_assign, "playlist-folders": cmd_playlist_folders,
+            "playlists": cmd_playlists}
 
 
 def main(argv=None) -> int:

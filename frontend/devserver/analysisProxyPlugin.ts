@@ -11,34 +11,13 @@
 // docstring for the full scope contract.
 import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
-import { execFile } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { attachAnalysisRun } from './registryWriter'
+import { AnalysisQueueWorker } from './analysisQueueWorker'
 import { REPO_ROOT } from './paths'
 
 const ROOT = REPO_ROOT
-const PYTHON_MAIN = join(ROOT, '.venv', 'Scripts', 'python.exe')
-const ANALYZE_SCRIPT = join(ROOT, 'scripts', 'product', 'analyze_new_library_track_v1.py')
 const NEW_LIBRARY_ANALYSIS_DIR = join(ROOT, 'data', 'new_library_analysis')
-// Anchor V2 alone allows up to 1800s; the vocal specialist subprocess is
-// bounded the same way; the chained Melody worker (melody_segnet_v1, 2026-10-05)
-// is bounded at 900s; HPSS/DSP stages are fast. 35 minutes is a generous
-// ceiling, not an expected duration - a real run on one track took ~3 min
-// before chaining Melody (~3.5-4 min more, typically).
-const ANALYZE_TIMEOUT_MS = 35 * 60 * 1000
-
-interface RunState {
-  runId: string
-  statusPath: string
-  summaryPath: string
-  workDir: string
-  audioPath: string
-}
-
-const activeRuns = new Map<string, RunState>()
 
 function readJsonSafe(path: string): unknown | null {
   try {
@@ -50,9 +29,15 @@ function readJsonSafe(path: string): unknown | null {
 }
 
 /** This plugin's request handler, independent of Vite: devserver/phaApi.ts chains it with the others, for the
- * Vite dev server and for PHA's own server alike. */
-export function createAnalysisProxyApi(): Middleware {
-  return async (req, res, next) => {
+ * Vite dev server and for PHA's own server alike. Returns the queue worker too, so phaApi.ts can start it once
+ * at server boot (reconciling any orphaned lock) and stop its tick loop on a graceful shutdown.
+ *
+ * 2026-10-07 (server-side ANALYZE queue): the lone "Analyze" button and "Analizar todos" (UnanalyzedTracksSection
+ * .tsx) now both go through analysisQueueWorker.ts's one shared queue/lock instead of this file spawning its own
+ * execFile per request - two tabs or two clicks can no longer start two analyses at once (Melody alone uses
+ * ~4GB). See analysisQueueStore.ts's own header for the full design. */
+export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new AnalysisQueueWorker()): { handle: Middleware; worker: AnalysisQueueWorker } {
+  const handle: Middleware = async (req, res, next) => {
     if (!req.url) return next()
     const reqUrl = new URL(req.url, 'http://localhost')
     const sendJson = (status: number, body: unknown) => {
@@ -61,6 +46,12 @@ export function createAnalysisProxyApi(): Middleware {
       res.end(JSON.stringify(body))
     }
 
+    // ---- Compat shim: the lone "Analyze" button (PrepareView.tsx), "Analizar seleccionados"
+    // (BatchAnalyzeDialog.tsx) and "Reanalizar" (ReviewSection.tsx) all still call phaAnalysis.ts's
+    // runPhaAnalysis(), which POSTs here and polls /status - unchanged on the CLIENT side. What changed is that
+    // this now enqueues one item into the SAME shared queue/lock as "Analizar todos" (point 6), instead of
+    // spawning its own execFile per request - so none of those three call sites can race "Analizar todos" (or
+    // each other) into running Melody/Vocal twice at once.
     if (reqUrl.pathname === '/api/pha-analysis/run' && req.method === 'POST') {
       let body: Record<string, unknown>
       try {
@@ -72,98 +63,127 @@ export function createAnalysisProxyApi(): Middleware {
         return
       }
       const audioPath = String(body.audioPath ?? '')
-      const sourceUrl = body.sourceUrl ? String(body.sourceUrl) : ''
+      const sourceUrl = body.sourceUrl ? String(body.sourceUrl) : null
       const force = body.force === true
       if (!audioPath) {
         sendJson(400, { error: 'missing_audioPath' })
         return
       }
-      if (!existsSync(PYTHON_MAIN)) {
-        sendJson(500, { error: 'main_venv_not_found', detail: PYTHON_MAIN })
-        return
-      }
-
-      const runId = randomUUID()
-      const workDir = mkdtempSync(join(tmpdir(), 'pha-analyze-'))
-      const statusPath = join(workDir, 'status.json')
-      const summaryPath = join(workDir, 'summary.json')
-      activeRuns.set(runId, { runId, statusPath, summaryPath, workDir, audioPath })
-      sendJson(202, { runId })
-
-      // R4: attach RUNNING to the Registry entry for this audioPath, if
-      // one exists (a track analyzed without ever going through the R4
-      // import flow - e.g. R2's one-time backfill case - simply has no
-      // match, and attachAnalysisRun returns null; that's expected, not
-      // an error, and never creates a new entry here).
-      try {
-        await attachAnalysisRun(audioPath, { status: 'RUNNING' })
-      } catch (err) {
-        console.warn('[registry] could not record RUNNING for', audioPath, String(err))
-        // Non-fatal: a Registry write hiccup must never block Analyze
-        // itself, which has already been kicked off below.
-      }
-
-      const args = [ANALYZE_SCRIPT, '--audio', audioPath, '--status-out', statusPath, '--summary-out', summaryPath]
-      if (sourceUrl) args.push('--source-url', sourceUrl)
-      // For a track that already has SOME analysis (e.g. an old-library track re-analyzed after it came back
-      // with 0 cues - every stage's own JSON is otherwise reused, per analyze_new_library_track_v1.py's own
-      // "incremental unless --force" contract) - never set for the plain "never analyzed" case, which has
-      // nothing to force past anyway.
-      if (force) args.push('--force')
-      execFile(PYTHON_MAIN, args, { cwd: ROOT, timeout: ANALYZE_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 }, () => {
-        // Completion (success or failure) is observed by the client via
-        // /status - summary.json (written by the script itself on every
-        // path, including caught failures) is the source of truth, not
-        // this callback's exit code.
-      })
+      const { addedIds } = worker.enqueue([{ audioPath, sourceUrl, force, label: audioPath.split(/[\\/]/).pop() || audioPath }])
+      sendJson(202, { runId: addedIds[0] })
       return
     }
 
     if (reqUrl.pathname === '/api/pha-analysis/status' && req.method === 'GET') {
       const runId = reqUrl.searchParams.get('runId') || ''
-      const state = activeRuns.get(runId)
-      if (!state) {
+      const current = worker.status()
+      const item = current.items.find((i) => i.id === runId)
+      if (!item) {
         sendJson(404, { error: 'unknown_runId' })
         return
       }
-      const summary = readJsonSafe(state.summaryPath) as
-        | { final_status?: string; track_id?: string; output_dir?: string; finished_at?: string }
-        | null
-      const status = readJsonSafe(state.statusPath)
-      sendJson(200, { status, summary })
-      if (summary) {
-        // R4: attach the terminal analysis state to the SAME Registry
-        // entry attached to RUNNING above (same audioPath, so
-        // attachAnalysisRun resolves the same entry - never a new one).
-        // The Registry schema's analysis.status enum (NOT_ANALYZED/
-        // RUNNING/READY/FAILED/STALE, docs/TRACK_REGISTRY_V1_DESIGN.md
-        // section 6) has no MANUAL_REVIEW bucket - a summary.json
-        // final_status of anything other than READY is recorded as
-        // FAILED here rather than inventing a new enum value outside an
-        // approved schema change.
-        try {
-          await attachAnalysisRun(state.audioPath, {
-            status: summary.final_status === 'READY' ? 'READY' : 'FAILED',
-            trackId: summary.track_id ?? null,
-            artifactDir: summary.output_dir ? `data/new_library_analysis/${summary.track_id}` : null,
-            analyzedAt: summary.finished_at ?? null,
-          })
-        } catch (err) {
-          console.warn('[registry] could not record the final analysis state for', state.audioPath, String(err))
-          // Non-fatal - the real analysis artifacts already exist and
-          // are the source of truth regardless of this index update.
-        }
-
-        // Run finished (success or failure) - the temp dir has served
-        // its purpose, the real per-track artifacts already live under
-        // data/new_library_analysis/<track_id>/.
-        try {
-          rmSync(state.workDir, { recursive: true, force: true })
-        } catch {
-          // best-effort cleanup only
-        }
-        activeRuns.delete(runId)
+      if (item.status === 'queued' || item.status === 'running') {
+        sendJson(200, { status: { stage: item.status === 'running' ? current.currentStage : null }, summary: null })
+        return
       }
+      const summary =
+        item.status === 'done'
+          ? { final_status: 'READY', track_id: item.trackId, output_dir: item.outputDir, finished_at: item.finishedAt }
+          : { final_status: 'FAILED', error: item.error }
+      sendJson(200, { status: null, summary })
+      return
+    }
+
+    if (reqUrl.pathname === '/api/pha-analysis/queue' && req.method === 'GET') {
+      sendJson(200, worker.status())
+      return
+    }
+
+    if (reqUrl.pathname === '/api/pha-analysis/queue/add' && req.method === 'POST') {
+      let body: Record<string, unknown>
+      try {
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        body = raw ? JSON.parse(raw) : {}
+      } catch {
+        sendJson(400, { error: 'invalid_json_body' })
+        return
+      }
+      const items = Array.isArray(body.items) ? body.items : []
+      const normalized = items
+        .map((i) => ({
+          audioPath: String((i as Record<string, unknown>)?.audioPath ?? ''),
+          sourceUrl: (i as Record<string, unknown>)?.sourceUrl ? String((i as Record<string, unknown>).sourceUrl) : null,
+          label: String((i as Record<string, unknown>)?.label ?? (i as Record<string, unknown>)?.audioPath ?? ''),
+        }))
+        .filter((i) => i.audioPath)
+      if (normalized.length === 0) {
+        sendJson(400, { error: 'missing_items' })
+        return
+      }
+      const { doc, addedIds } = worker.enqueue(normalized)
+      sendJson(202, { ...doc, addedIds })
+      return
+    }
+
+    if (reqUrl.pathname === '/api/pha-analysis/queue/pause' && req.method === 'POST') {
+      sendJson(200, worker.pause())
+      return
+    }
+
+    if (reqUrl.pathname === '/api/pha-analysis/queue/resume' && req.method === 'POST') {
+      sendJson(200, worker.resume())
+      return
+    }
+
+    if (reqUrl.pathname === '/api/pha-analysis/queue/retry' && req.method === 'POST') {
+      let body: Record<string, unknown>
+      try {
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        body = raw ? JSON.parse(raw) : {}
+      } catch {
+        sendJson(400, { error: 'invalid_json_body' })
+        return
+      }
+      const id = String(body.id ?? '')
+      if (!id) {
+        sendJson(400, { error: 'missing_id' })
+        return
+      }
+      sendJson(200, worker.retry(id))
+      return
+    }
+
+    // "Quitar un tema de la cola" (2026-10-08): only a 'queued' or finished item - pure data removal, no process
+    // involved. Refuses (ok:false) for the item currently 'running' - that one only ever goes through /queue/stop.
+    if (reqUrl.pathname === '/api/pha-analysis/queue/remove' && req.method === 'POST') {
+      let body: Record<string, unknown>
+      try {
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        body = raw ? JSON.parse(raw) : {}
+      } catch {
+        sendJson(400, { error: 'invalid_json_body' })
+        return
+      }
+      const id = String(body.id ?? '')
+      if (!id) {
+        sendJson(400, { error: 'missing_id' })
+        return
+      }
+      const { doc, removed } = worker.remove(id)
+      sendJson(200, { ...doc, removed })
+      return
+    }
+
+    // "Detener el que corre" (2026-10-08): kills the real analyze process (and its whole tree - Melody/Vocal GPU
+    // workers included), verified by command line first, never by name. See analysisQueueWorker.ts's stop() for
+    // the full safety reasoning. The item goes back to 'queued' (same as any other external interruption) and
+    // the queue is paused right after, so it needs an explicit "Reanudar" rather than silently restarting itself.
+    if (reqUrl.pathname === '/api/pha-analysis/queue/stop' && req.method === 'POST') {
+      const { doc, ok, message } = await worker.stop()
+      sendJson(200, { ...doc, ok, message: message ?? null })
       return
     }
 
@@ -262,13 +282,17 @@ export function createAnalysisProxyApi(): Middleware {
 
     next()
   }
+  return { handle, worker }
 }
 
 export function analysisProxyPlugin(): Plugin {
   return {
     name: 'pha-analysis-dev-proxy',
     configureServer(server) {
-      server.middlewares.use(createAnalysisProxyApi())
+      const { handle, worker } = createAnalysisProxyApi()
+      worker.start()
+      server.httpServer?.once('close', () => worker.stopTicking())
+      server.middlewares.use(handle)
     },
   }
 }

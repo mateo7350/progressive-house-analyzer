@@ -9,7 +9,9 @@ import type { TrackLibrary } from '../prepare/reviewLogic'
 export function useLibraryState() {
   const [libraries, setLibraries] = useState<TrackLibrary[]>([])
   const [assignments, setAssignments] = useState<Record<string, string>>({})
-  const [loading, setLoading] = useState(false)
+  // 2026-10-07: same reasoning as useReviewState's own `loading` - starts true, never false, so there is no render
+  // where libraries=[] reads as "confirmed no libraries yet" before the real fetch has even started.
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {

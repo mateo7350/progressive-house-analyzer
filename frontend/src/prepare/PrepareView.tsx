@@ -264,7 +264,11 @@ export default function PrepareView({ review, vocal, melody, rhythm, libraries }
           </div>
           {scanError && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{scanError}</div>}
           <div ref={finderBoxRef} style={{ maxHeight: finderBoxHeight, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.bg, padding: 16 }}>
-            <UnanalyzedTracksSection onAnalyzed={() => void review.refresh()} />
+            {/* 2026-10-07: "Analizar todos" now just enqueues on the shared server-side queue and returns
+                immediately - there is no longer a single "this one track just finished" moment in THIS
+                component to trigger review.refresh() from (tracks can finish long after the user has navigated
+                away). Use the "Actualizar" button once a track shows "done" in the shared AnalysisRunsBar. */}
+            <UnanalyzedTracksSection />
             {scanInfo && scanInfo.invalid.length > 0 && (
               <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.6 }}>
                 {scanInfo.invalid.map((e) => (

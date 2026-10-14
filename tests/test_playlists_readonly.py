@@ -81,6 +81,34 @@ class AssignGroupsTests(unittest.TestCase):
         self.assertIn(pl.UNIMPORTED_LABEL, groups[0]["label"])
         self.assertEqual(membership["pha_x"], [groups[0]["id"]])
 
+    # ---- 2026-10-07 (Discover "Fase 2" point 3): Registry playlist_name first, .m3u8 fallback ----
+    def test_unimported_track_with_a_registry_playlist_name_is_grouped_by_it_not_m3u8(self):
+        m3u8 = {"Old Tanda": ["c:/dj library/bandcamp/villa.wav"]}  # also listed here - must NOT win
+        registry_names = {"c:/dj library/bandcamp/villa.wav": "PHA Nuevos"}
+        tracks = [{"key": "pha_x", "content_id": None, "path": "C:\\DJ Library\\BandCamp\\Villa.wav", "in_rekordbox": False}]
+        groups, membership = pl.assign_groups(tracks, [], m3u8, registry_playlist_names=registry_names)
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0]["kind"], "registry")
+        self.assertEqual(groups[0]["name"], "PHA Nuevos")
+        self.assertIn(pl.UNIMPORTED_LABEL, groups[0]["label"])
+        self.assertEqual(membership["pha_x"], [groups[0]["id"]])
+
+    def test_unimported_track_with_no_registry_playlist_name_still_falls_back_to_m3u8(self):
+        """The exact non-disappearing guarantee: a track the Registry doesn't know about (or knows with no
+        playlist_name) is grouped exactly as it always was, via the old .m3u8 lookup."""
+        m3u8 = {"Progressive": ["c:/dj library/bandcamp/villa.wav"]}
+        tracks = [{"key": "pha_x", "content_id": None, "path": "C:\\DJ Library\\BandCamp\\Villa.wav", "in_rekordbox": False}]
+        groups, membership = pl.assign_groups(tracks, [], m3u8, registry_playlist_names={})
+        self.assertEqual(groups[0]["kind"], "m3u8")
+        self.assertEqual(groups[0]["name"], "Progressive")
+        self.assertEqual(membership["pha_x"], [groups[0]["id"]])
+
+    def test_registry_playlist_names_defaults_to_none_without_breaking_old_callers(self):
+        m3u8 = {"Progressive": ["a.wav"]}
+        tracks = [{"key": "x", "content_id": None, "path": "a.wav", "in_rekordbox": False}]
+        groups, _ = pl.assign_groups(tracks, [], m3u8)  # no registry_playlist_names kwarg at all
+        self.assertEqual(groups[0]["kind"], "m3u8")
+
     def test_track_in_no_playlist_falls_into_sin_playlist(self):
         tracks = [{"key": "1", "content_id": "1", "path": "a.wav", "in_rekordbox": True}]
         groups, membership = pl.assign_groups(tracks, [], {})
@@ -132,6 +160,39 @@ class M3u8ReadingTests(unittest.TestCase):
             cfg.write_text('{"activeDownloadPlaylist": "Progressive"}', encoding="utf-8")
             self.assertEqual(pl.active_download_playlist(cfg), "Progressive")
             self.assertEqual(pl.active_download_playlist(Path(tmp) / "missing.json"), "")
+
+
+class RegistryPlaylistNamesReadingTests(unittest.TestCase):
+    """read_registry_playlist_names() - the Registry-side input to the Fase 2 point 3 fallback rule."""
+
+    def _write(self, tmp, tracks):
+        import json
+        p = Path(tmp) / "track_registry.json"
+        p.write_text(json.dumps({"schemaVersion": 1, "tracks": tracks}), encoding="utf-8")
+        return p
+
+    def test_reads_playlist_name_keyed_by_normalized_audio_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, {
+                "a": {"path": {"current_audio_path": "C:\\DJ Library\\BandCamp\\Villa.wav"},
+                      "discover_classification": {"playlist_name": "PHA Nuevos"}},
+            })
+            self.assertEqual(pl.read_registry_playlist_names(p), {"c:/dj library/bandcamp/villa.wav": "PHA Nuevos"})
+
+    def test_entries_with_no_playlist_name_are_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write(tmp, {
+                "a": {"path": {"current_audio_path": "a.wav"}, "discover_classification": {"playlist_name": None}},
+                "b": {"path": {"current_audio_path": "b.wav"}},  # no discover_classification section at all
+            })
+            self.assertEqual(pl.read_registry_playlist_names(p), {})
+
+    def test_missing_or_unreadable_file_returns_empty_never_raises(self):
+        self.assertEqual(pl.read_registry_playlist_names(Path("/does/not/exist/track_registry.json")), {})
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "track_registry.json"
+            p.write_text("not json", encoding="utf-8")
+            self.assertEqual(pl.read_registry_playlist_names(p), {})
 
 
 class RealRekordboxReadOnlyTests(unittest.TestCase):

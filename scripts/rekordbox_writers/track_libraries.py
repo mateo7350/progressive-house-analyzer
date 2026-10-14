@@ -109,6 +109,39 @@ def delete_library(library_id: str, path: Path | None = None) -> None:
     _save(doc, path)
 
 
+def migrate_registry_key(registry_track_id: str, new_key: str, path: Path | None = None) -> bool:
+    """Moves an assignment made on a "sin analizar todavía" row (key ``registry_<registryTrackId>``, see
+    frontend/src/library/libraryUnanalyzedLogic.ts's registryKey()) onto the real decision_key() the track gets
+    the moment analysis assigns it a track_id - otherwise a library picked before "Analizar" ran is orphaned under
+    the old key and the newly-analyzed row looks unassigned (2026-10-14 bug). Never overwrites an assignment
+    already made under ``new_key`` (a newer/manual choice always wins); returns True only if it actually moved
+    something."""
+    path = store_path(path)
+    old_key = f"registry_{registry_track_id}"
+    doc = load(path)
+    if old_key not in doc["assignments"] or new_key in doc["assignments"]:
+        return False
+    doc["assignments"][new_key] = doc["assignments"].pop(old_key)
+    _save(doc, path)
+    return True
+
+
+def migrate_to_content_id(track_id: str, content_id: str, path: Path | None = None) -> bool:
+    """Same idea as review_decisions.migrate_to_content_id: once a track matches a real Rekordbox ContentID, its
+    library assignment (made under ``pha_<track_id>``, either straight from "Analizar" or from
+    migrate_registry_key above) moves onto the stable ContentID key, same as review_decisions/vocal_answers already
+    do - the module docstring's claim of that parity used to be aspirational (no caller actually did it); this is
+    the caller. Never overwrites an assignment already made under the ContentID key."""
+    path = store_path(path)
+    old_key = f"pha_{track_id}"
+    doc = load(path)
+    if old_key not in doc["assignments"] or content_id in doc["assignments"]:
+        return False
+    doc["assignments"][content_id] = doc["assignments"].pop(old_key)
+    _save(doc, path)
+    return True
+
+
 def assign(keys: list[str], library_id: str | None, path: Path | None = None) -> int:
     """Moves every track in ``keys`` into ``library_id`` (None = unassign), all at once - a
     single track and a bulk move are the exact same call with a list of 1 or many. Returns how

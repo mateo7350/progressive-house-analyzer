@@ -42,3 +42,6 @@ como si fueran las actuales.
 - **Melodía para temas fuera de «Prueba Melodía»:** `docs/MELODY_V1.md`.
 - **Límites conocidos de «Editar cuadraturas»** (bloques poco visibles en el carril con zoom, borrador de corrimiento
   que se pierde al aplicar respuestas en un tema ya aprobado): `docs/EDIT_MODE_V1.md`.
+- **Melodía: transiciones a mitad de cuadratura sin bandera** (≈3,5 % de las cuadraturas sin duda hoy, caso real:
+  Adana Twins & Ocean Flor — Keep On Coming 0:31–1:18; correlación parcial del 22 % con caída de agudos/brillo —
+  limitación conocida, sin acción inmediata): `docs/MELODY_MID_QUADRATURE_TRANSITION_GAP_2026-10-09.md`.

@@ -3,7 +3,7 @@
 // Trainer internals: MixTrainerApp is imported and rendered as it exists in
 // mix-trainer/ (visual chrome per the design system; games/CDJ untouched).
 // Visual language: design-export-v1 "Visual System.dc.html".
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import LibraryView from '../library/LibraryView'
 import { useLibraryState } from '../library/libraryState'
@@ -13,10 +13,11 @@ import SettingsView from '../settings/SettingsView'
 import MixTrainerApp from '../mix-trainer/MixTrainerApp'
 import { useReviewState } from '../prepare/ReviewSection'
 import { useVocalState } from '../prepare/VocalSection'
-import { resumeInFlightRuns } from '../prepare/phaAnalysis'
 import { prefetchRecommendations } from '../discover/recommendationsCache'
 import { colors, pageStyle, FONT_UI, motion } from './theme'
-import AnalysisRunsBar from './AnalysisRunsBar'
+import AnalysisRunsBar, { type QueueStatus } from './AnalysisRunsBar'
+import ImportNoticesBar from './ImportNoticesBar'
+import { addImportSuccessNotice, addImportErrorNotice } from './importNoticesStore'
 
 type Section = 'library' | 'discover' | 'prepare' | 'trainer' | 'settings'
 
@@ -105,13 +106,42 @@ export default function AppShell() {
   useEffect(() => {
     prefetchRecommendations()
   }, [])
-  // Resumes watching any real ANALYZE run that was still going when the page was last open (analysisRunsStore.ts
-  // persists in-flight runIds to localStorage) - the Python subprocess itself never stopped on a refresh, only
-  // the UI lost track of it. AnalysisRunsBar (mounted below, outside the per-section <main>) is what actually
-  // shows progress, and stays visible across every section/tab since this component never unmounts.
-  useEffect(() => {
-    resumeInFlightRuns()
-  }, [])
+  // 2026-10-07: ANALYZE progress now lives server-side (the shared analysis queue, see analysisQueueWorker.ts) -
+  // AnalysisRunsBar (mounted below, outside the per-section <main>, stays visible across every section/tab since
+  // this component never unmounts) polls that queue directly, so a page refresh never loses track of anything;
+  // nothing needs to be "resumed" from this component anymore.
+
+  // Discover's import feedback (2026-10-07): lives here, not inside DiscoverView, because the notice (and the
+  // Library refresh it triggers) must survive switching away from Discover - same reasoning as `review` itself
+  // being lifted to this level (see the long comment above). The import's own request/logic is untouched; this
+  // only reacts to its already-existing success/error outcome.
+  // 2026-10-14: the shared ANALYZE queue (AnalysisRunsBar, polled every 2s) is the only place that knows when a
+  // track finishes analyzing from Finder/"Analizar todos" - unlike Discover's import, that path never went through
+  // handleImported below, so vocal/melody/rhythm's own question lists (loaded once at mount, see useVocalState's
+  // refresh()) never learned about a track that became ready while the tab was already open ("Deacon Cross" bug:
+  // its melody doubt existed server-side the whole time, just never fetched). seenDoneIds tracks ids this tab
+  // already reacted to, so a `done` item already refreshed once does not trigger it again on every 2s poll.
+  const seenDoneIds = useRef<Set<string>>(new Set())
+  function handleQueueChanged(queue: QueueStatus) {
+    const newlyDone = queue.items.filter((i) => i.status === 'done' && !seenDoneIds.current.has(i.id))
+    if (newlyDone.length === 0) return
+    for (const i of newlyDone) seenDoneIds.current.add(i.id)
+    void review.refresh()
+    void vocal.refresh()
+    void melodyQuestions.refresh()
+    void rhythmQuestions.refresh()
+  }
+
+  function handleImported(result: { kind: 'success' | 'error'; artist: string; title: string; message?: string }) {
+    if (result.kind === 'success') {
+      addImportSuccessNotice(result.artist, result.title)
+      void review.refresh() // background: Library/Prepare pick up the new track without a page reload
+    } else {
+      addImportErrorNotice(result.artist, result.title, result.message ?? 'Error desconocido')
+    }
+  }
+
+  const sidebarWidth = section === 'trainer' && inTrainerSession ? 0 : collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH
 
   return (
     <div style={{ ...pageStyle, minHeight: '100vh', display: 'flex' }}>
@@ -168,13 +198,14 @@ export default function AppShell() {
             constrained, so it doesn't fight Trainer's own unconstrained-width requirement. */}
         <div key={section} className="pha-enter" style={{ width: '100%', height: '100%' }}>
           {section === 'library' && <LibraryView review={review} libraries={libraries} />}
-          {section === 'discover' && <DiscoverView />}
+          {section === 'discover' && <DiscoverView onImported={handleImported} />}
           {section === 'prepare' && <PrepareView review={review} vocal={vocal} melody={melodyQuestions} rhythm={rhythmQuestions} libraries={libraries} />}
           {section === 'settings' && <SettingsView />}
           {section === 'trainer' && <MixTrainerApp onSessionChange={setInTrainerSession} />}
         </div>
       </main>
-      <AnalysisRunsBar sidebarWidth={section === 'trainer' && inTrainerSession ? 0 : collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH} />
+      <AnalysisRunsBar sidebarWidth={sidebarWidth} onQueueChanged={handleQueueChanged} />
+      <ImportNoticesBar sidebarWidth={sidebarWidth} onViewLibrary={() => setSection('library')} />
     </div>
   )
 }

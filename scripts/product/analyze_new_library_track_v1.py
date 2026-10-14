@@ -107,8 +107,15 @@ def track_id_for(source_url: str | None, audio_path: Path) -> str:
 
 
 def write_json(path: Path, data: object) -> None:
+    """Atomic (2026-10-07, analysis queue hardening): writes to a sibling .tmp file first, then os.replace() -
+    a power cut or killed process mid-write leaves only the .tmp half-written (never touched by read_json, which
+    only ever looks at `path`), so `path` itself is always either the complete previous version or the complete
+    new one, never a truncated one a later read could mistake for a finished stage. Same pattern stage_melody
+    already used for its own cache file, now applied to every stage's write_json call."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
 
 
 def read_json(path: Path) -> dict | None:

@@ -42,6 +42,7 @@ from .schema import (
     PathStatus,
     RekordboxImportedStatus,
     RekordboxInfo,
+    RekordboxSendStatus,
     SourceInfo,
     SourcePlatform,
     Timestamps,
@@ -54,6 +55,25 @@ T = TypeVar("T")
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def strip_artist_prefix(title: Optional[str], artist: Optional[str]) -> Optional[str]:
+    """Some Bandcamp releases store a track's own title as "<artist> - <real title>" (the artist typed it that
+    way on Bandcamp). Strips exactly one leading "<artist> - " (case-insensitive), and ONLY that - a " - "
+    elsewhere in the title (e.g. "Title - Dub Mix") is never touched, since it doesn't match the artist at the
+    start. Mirrors frontend/devserver/downloadFinalize.ts's stripArtistPrefix (Node already applies it before a
+    Discover import reaches the registry) - this is the Python-side twin, applied defensively in
+    register_import() so metadata.title is clean regardless of caller. None/empty title or artist -> unchanged."""
+    if not title or not artist:
+        return title
+    t = title.strip()
+    a = artist.strip()
+    if not t or not a:
+        return t
+    prefix = f"{a} - "
+    if t[: len(prefix)].lower() == prefix.lower():
+        return t[len(prefix):].strip()
+    return t
 
 
 # Sentinel distinguishing "caller didn't pass this argument, leave the
@@ -401,6 +421,38 @@ class TrackRegistry:
 
         return self._mutate(apply)
 
+    def set_metadata_title(self, registry_track_id: str, title: Optional[str]) -> TrackRegistryEntry:
+        """2026-10-07 (Joggen title fix): a one-off correction for an entry whose metadata.title was captured
+        BEFORE register_import()'s own strip_artist_prefix existed (so it still has the artist prefixed, e.g.
+        "Agustin Buttini - Joggen" instead of "Joggen") - touches ONLY metadata.title, same minimal pattern as
+        set_notes/set_discover_rekordbox_status. Not applied automatically to every legacy entry; used
+        explicitly, one entry at a time, with an approved before/after shown first."""
+        def apply(entries: dict[str, TrackRegistryEntry]) -> TrackRegistryEntry:
+            entry = _require_entry(entries, registry_track_id)
+            entry.metadata.title = title
+            entry.timestamps.updated_at = _now_iso()
+            return entry
+
+        return self._mutate(apply)
+
+    def set_discover_rekordbox_status(
+        self, registry_track_id: str, status: Union[RekordboxSendStatus, str],
+    ) -> TrackRegistryEntry:
+        """2026-10-07 (Discover "Fase 2"): advances discover_classification.rekordbox_status - "imported" ->
+        "sent_pending_analysis" (set by send_to_rekordbox_v1.py right after a confirmed, passed batch write) ->
+        "analyzed" (set by a separate, read-only check once Rekordbox's own analysis fills in BPM/AnalysisDataPath/
+        grid). Touches ONLY this one field - rating/color/playlist_name are never altered here, matching the rule
+        that importing/sending again never changes what the user originally chose."""
+        status = _coerce_enum(RekordboxSendStatus, status, "status")
+
+        def apply(entries: dict[str, TrackRegistryEntry]) -> TrackRegistryEntry:
+            entry = _require_entry(entries, registry_track_id)
+            entry.discover_classification.rekordbox_status = status
+            entry.timestamps.updated_at = _now_iso()
+            return entry
+
+        return self._mutate(apply)
+
     def register_import(
         self,
         *,
@@ -425,23 +477,41 @@ class TrackRegistry:
           unchanged.
         - Otherwise a new entry: path status OK (the file was just written), Rekordbox NOT_IMPORTED, not analyzed.
 
-        ``rating``/``color``/``playlist_name`` (2026-10-07, Discover "Fase 1") are stored on ``discover_classification``
-        ONLY for a brand-new entry - an entry reused via source_url/audio-path match is returned exactly as it was
-        (same rule every other field already follows here: a track already registered never changes just because
-        it's "imported" again)."""
+        ``rating``/``color``/``playlist_name`` (2026-10-07, Discover "Fase 1"/"Fase 1 fix") are stored on
+        ``discover_classification`` for a brand-new entry, and ALSO for an entry reused via source_url/audio-path
+        match - but only when that entry's discover_classification is still completely empty (rating, color AND
+        playlist_name all None, e.g. a track whose first import predates this feature, or whose rating/color never
+        got attached for any other reason). An entry that already has any one of the three is returned exactly as
+        it was - reimporting never overwrites a real choice already made."""
         if not current_audio_path or not isinstance(current_audio_path, str):
             raise RegistryValidationError("current_audio_path is required and must be a non-empty string")
         if rating is not None and (not isinstance(rating, int) or isinstance(rating, bool) or not 0 <= rating <= 5):
             raise RegistryValidationError(f"rating must be an int 0-5 or null, got {rating!r}")
+        title = strip_artist_prefix(title, artist)
         source_platform = _coerce_enum(SourcePlatform, source_platform, "source_platform")
         ingest_method = _coerce_enum(IngestMethod, ingest_method, "ingest_method")
         changed = []
+
+        def _fill_classification_if_empty(entry: TrackRegistryEntry) -> None:
+            """2026-10-07: a reimport of an EXISTING entry fills discover_classification only if it is still
+            completely empty (rating, color AND playlist_name all None - i.e. it was never set by any earlier
+            import) - an entry that already has any one of the three keeps it exactly as it was; this never
+            overwrites a real choice, it only fills in a gap a pre-Fase-1 (or classification-less) import left
+            behind."""
+            dc = entry.discover_classification
+            if dc.rating is None and dc.color is None and dc.playlist_name is None and (rating is not None or color is not None or playlist_name is not None):
+                dc.rating = rating
+                dc.color = color
+                dc.playlist_name = playlist_name
+                entry.timestamps.updated_at = _now_iso()
+                changed.append(True)
 
         def apply(entries: dict[str, TrackRegistryEntry]) -> tuple[TrackRegistryEntry, bool]:
             now = _now_iso()
             by_url = next((e for e in entries.values() if source_url and e.source.source_url == source_url), None)
             if by_url is not None:
                 if normalize_audio_path(by_url.path.current_audio_path) == normalize_audio_path(current_audio_path):
+                    _fill_classification_if_empty(by_url)
                     return by_url, False
                 if path_exists(by_url.path.current_audio_path):
                     raise RegistrySourceConflictError(
@@ -460,9 +530,11 @@ class TrackRegistry:
                 by_url.path.last_verified_at = now
                 by_url.timestamps.updated_at = now
                 changed.append(True)
+                _fill_classification_if_empty(by_url)
                 return by_url, False
             same_audio = _find_by_audio_path(entries, current_audio_path)
             if same_audio is not None:
+                _fill_classification_if_empty(same_audio)
                 return same_audio, False
             registry_track_id = _generate_unused_id(entries)
             entry = TrackRegistryEntry(

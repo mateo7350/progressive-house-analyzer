@@ -260,6 +260,20 @@ export function quadratureSpans(quadratures: PreviewQuadrature[], grid: Grid, co
     .filter((s) => s.endSeconds > s.startSeconds)
 }
 
+/** "Foco" view (2026-10-08): one bright span over the current doubt's own window, the rest of the track dimmed -
+ * entirely via spans/opacity (CDJWaveform/CDJOverview already draw spans BEHIND every marker and the position
+ * line, so this can never compete with either - no dj-ui change needed). Up to 3 spans: dim-before, the focus
+ * itself, dim-after - either dim span is omitted when the focus already touches that edge of the track. */
+export function focusSpans(focusStartMs: number, focusEndMs: number, durationMs: number, focusColor: string, dimColor: string, focusOpacity = 0.4, dimOpacity = 0.45): EditSpan[] {
+  const start = Math.max(0, Math.min(focusStartMs, durationMs)) / 1000
+  const end = Math.max(start * 1000, Math.min(focusEndMs, durationMs)) / 1000
+  const spans: EditSpan[] = []
+  if (start > 0) spans.push({ startSeconds: 0, endSeconds: start, color: dimColor, opacity: dimOpacity })
+  if (end > start) spans.push({ startSeconds: start, endSeconds: end, color: focusColor, opacity: focusOpacity })
+  if (end * 1000 < durationMs) spans.push({ startSeconds: end, endSeconds: durationMs / 1000, color: dimColor, opacity: dimOpacity })
+  return spans
+}
+
 // ---------------------------------------------------------------- colour -> bits -> answers
 /** Id of a staged answer - the same id the question of that quadrature has in "Preguntas" (when there is one), so a
  * colour picked here and an answer marked there are one and the same draft. */
@@ -287,6 +301,12 @@ export interface StageStep {
   id: string
   /** null = take the mark off (the bit is back to what the analysis already says). */
   respuesta: 'si' | 'no' | null
+  /** 2026-10-12: always true - picking ANY colour is the user looking at and deciding this bit, even when the
+   * picked value happens to already match the automatic guess (`respuesta: null` above). Product decision: that
+   * still counts as a resolved doubt - the goal is "the user reviewed it by ear", not "the user changed something".
+   * Kept as its own field (rather than inferred from `respuesta !== null` downstream) so the one place that knows
+   * "a colour was picked for this bit" says so explicitly, instead of every caller re-deriving it. */
+  confirmed: true
 }
 
 /** What picking ``bits`` for a quadrature marks: one answer per bit that differs from the current state, and no mark
@@ -297,7 +317,7 @@ export function colorPickSteps(q: PreviewQuadrature, info: QuadratureInfo, bits:
   const steps: StageStep[] = []
   info.kinds.forEach((kind, i) => {
     if (!kind) return
-    steps.push({ kind, id: stagedId(kind, info.contentId, q.quadrature), respuesta: bits[i] === q.stateBits[i] ? null : bits[i] === '1' ? 'si' : 'no' })
+    steps.push({ kind, id: stagedId(kind, info.contentId, q.quadrature), respuesta: bits[i] === q.stateBits[i] ? null : bits[i] === '1' ? 'si' : 'no', confirmed: true })
   })
   const melody = steps.find((s) => s.kind === 'melody')
   if (melody && melody.respuesta === null && steps.some((s) => s.kind !== 'melody' && s.respuesta !== null)) melody.respuesta = bits[0] === '1' ? 'si' : 'no'

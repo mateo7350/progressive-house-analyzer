@@ -24,12 +24,14 @@ class TrackRegistryCliTests(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         self.registry = self.dir / "track_registry.json"
         self.new_library = self.dir / "new_library_analysis"
+        self.libraries = self.dir / "track_libraries.json"
         self.audio = self.dir / "Villa - One.wav"
         self.audio.write_bytes(b"audio")
 
     def cli(self, command, payload):
         proc = subprocess.run(
-            [sys.executable, str(CLI), command, "--registry-path", str(self.registry), "--new-library-dir", str(self.new_library)],
+            [sys.executable, str(CLI), command, "--registry-path", str(self.registry), "--new-library-dir", str(self.new_library),
+             "--libraries-path", str(self.libraries)],
             input=json.dumps(payload).encode("utf-8"), capture_output=True, timeout=120)
         return proc.returncode, json.loads(proc.stdout.decode("utf-8"))
 
@@ -128,6 +130,25 @@ class TrackRegistryCliTests(unittest.TestCase):
         self.assertEqual(cleared["entry"]["registry_track_id"], imported["entry"]["registry_track_id"])
         self.assertEqual(len(self.tracks()), 1)
 
+    def test_attach_analysis_ready_migrates_a_pending_library_assignment(self):
+        """2026-10-14 bug: a library picked for a "sin analizar" row (registry_<registryTrackId>, see
+        frontend/src/library/libraryUnanalyzedLogic.ts) must survive "Analizar" giving the track a real track_id,
+        landing on pha_<trackId> instead of being orphaned under the old key."""
+        sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+        import track_libraries as tl
+        _, imported = self.import_()
+        rid = imported["entry"]["registry_track_id"]
+        lib = tl.create_library("Música actual", self.libraries)
+        tl.assign([f"registry_{rid}"], lib["id"], self.libraries)
+        self.cli("attach-analysis", {"audioPath": str(self.audio), "status": "READY", "trackId": "754bff2c192b1136"})
+        doc = tl.list_libraries(self.libraries)
+        self.assertEqual(doc["assignments"], {"pha_754bff2c192b1136": lib["id"]})
+
+    def test_attach_analysis_without_a_prior_assignment_writes_no_libraries_file(self):
+        _, imported = self.import_()
+        self.cli("attach-analysis", {"audioPath": str(self.audio), "status": "READY", "trackId": "754bff2c192b1136"})
+        self.assertFalse(self.libraries.exists())
+
     def test_attach_for_an_unregistered_file_returns_null_and_writes_nothing(self):
         self.import_()
         before = self.registry.read_bytes()
@@ -182,6 +203,21 @@ class TrackRegistryCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)  # unexpected failure - nothing half-written, per the CLI's own contract
         self.assertFalse(self.registry.exists())
 
+    # --- title stripping (2026-10-07: register_import()'s own strip_artist_prefix, the Python-side twin of
+    # frontend/devserver/downloadFinalize.ts's stripArtistPrefix - defense in depth so metadata.title is clean
+    # regardless of caller, even though Discover's Node import path already applies the same strip before this)
+    def test_a_title_prefixed_with_the_artist_is_stored_clean(self):
+        _, out = self.import_(title="Villa - One")  # artist is "Villa" (the import_ helper's default)
+        self.assertEqual(out["entry"]["metadata"]["title"], "One")
+
+    def test_a_title_with_no_artist_prefix_is_stored_unchanged(self):
+        _, out = self.import_(title="One")
+        self.assertEqual(out["entry"]["metadata"]["title"], "One")
+
+    def test_a_title_with_a_dash_that_is_not_the_artist_is_stored_unchanged(self):
+        _, out = self.import_(title="One - Dub Mix")
+        self.assertEqual(out["entry"]["metadata"]["title"], "One - Dub Mix")
+
     def test_reusing_an_existing_entry_by_source_url_never_changes_its_classification(self):
         _, first = self.import_(rating=2, color="red", playlist_name="Old List")
         other_spelling = str(self.audio).replace("\\", "/").upper()
@@ -191,6 +227,43 @@ class TrackRegistryCliTests(unittest.TestCase):
         self.assertEqual(second["entry"]["registry_track_id"], first["entry"]["registry_track_id"])
         # The reused entry keeps its ORIGINAL classification - "importing again" never changes it.
         self.assertEqual(second["entry"]["discover_classification"], first["entry"]["discover_classification"])
+
+    def test_reimporting_an_entry_with_no_classification_yet_fills_it_in(self):
+        """2026-10-07 ("Fase 1 fix", the real Joggen case): a track whose first import never attached a
+        classification (no rating/color/playlist supplied, or imported before this feature existed) gets it
+        filled in by a LATER reimport - same source_url, same path (the simplest reuse branch)."""
+        _, first = self.import_()  # no rating/color/playlist at all
+        self.assertEqual(first["entry"]["discover_classification"], {"rating": None, "color": None, "playlist_name": None, "rekordbox_status": "imported"})
+        code, second = self.import_(rating=5, color="orange", playlist_name="PHA Nuevos")
+        self.assertEqual(code, 0)
+        self.assertFalse(second["created"])
+        self.assertEqual(second["entry"]["registry_track_id"], first["entry"]["registry_track_id"])
+        self.assertEqual(second["entry"]["discover_classification"],
+                         {"rating": 5, "color": "orange", "playlist_name": "PHA Nuevos", "rekordbox_status": "imported"})
+        self.assertEqual(len(self.tracks()), 1)  # still one entry, never a duplicate
+
+    def test_reimporting_with_no_classification_offered_leaves_an_empty_one_still_empty(self):
+        _, first = self.import_()
+        code, second = self.import_()  # reimport again, still nothing to fill with
+        self.assertEqual(code, 0)
+        self.assertEqual(second["entry"]["discover_classification"], first["entry"]["discover_classification"])
+        self.assertEqual(second["entry"]["discover_classification"],
+                         {"rating": None, "color": None, "playlist_name": None, "rekordbox_status": "imported"})
+
+    def test_repointing_a_moved_file_also_fills_an_empty_classification(self):
+        """Same fill rule, but through the OTHER reuse branch: same source_url, old file gone from disk, path
+        repointed to the new one (same registry_track_id)."""
+        _, first = self.import_()
+        self.audio.unlink()  # the old file is gone - triggers the repoint branch, not the simple same-path reuse
+        new_audio = self.dir / "Villa - One (moved).wav"
+        new_audio.write_bytes(b"audio")
+        code, second = self.import_(path=new_audio, rating=4, color="aqua", playlist_name="Moved List")
+        self.assertEqual(code, 0)
+        self.assertFalse(second["created"])
+        self.assertEqual(second["entry"]["registry_track_id"], first["entry"]["registry_track_id"])
+        self.assertEqual(second["entry"]["path"]["current_audio_path"], str(new_audio))
+        self.assertEqual(second["entry"]["discover_classification"],
+                         {"rating": 4, "color": "aqua", "playlist_name": "Moved List", "rekordbox_status": "imported"})
 
     def test_an_entry_registered_before_this_feature_existed_reads_back_with_defaults(self):
         """A hand-crafted entry with no discover_classification section at all (every real entry before today) must

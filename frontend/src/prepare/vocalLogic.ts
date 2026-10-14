@@ -53,6 +53,11 @@ export interface VocalQuestion {
   answer: VocalResponse | null
   answerStale: boolean
   answeredAt: string | null
+  /** 2026-10-12: session-local only (never sent by the server) - true once the user picked ANY colour touching
+   * this bit this session, even one that left it at the automatic guess (editModeLogic.StageStep.confirmed). Lets
+   * "I looked at this and the automatic guess was right" count as resolved, same as an explicit answer - see
+   * isPending below and withLocalAnswer, which is how this field actually gets set on a question. */
+  confirmed?: boolean
   impact: { si: VocalImpact; no: VocalImpact }
   profile: VocalProfile
   groups: string[]
@@ -104,11 +109,49 @@ export function questionFactsLine(q: VocalQuestion): string {
 }
 
 export function isPending(q: VocalQuestion): boolean {
-  return q.answer === null || q.answerStale
+  return (q.answer === null && !q.confirmed) || q.answerStale
+}
+
+/** The one place that applies this session's local overlay (a staged answer, or a plain "confirmed" with no
+ * staged value) on top of a question's own server fields - shared by every caller that needs "is this resolved
+ * RIGHT NOW, without waiting for Aplicar" (mixedDisplay in ReviewSection.tsx, displayQuestions in VocalSection.tsx,
+ * and the "virtual" projections both use right after a pick, before React has re-rendered the real staged/confirmed
+ * state). A staged answer or a confirm both resolve the question AND clear `answerStale` - once the user has looked
+ * at it this session, the "the analysis changed under your old answer" warning no longer applies to this question
+ * (it still applies to every question neither staged nor confirmed yet, which is why isPending above still checks
+ * `answerStale` on its own - see 2026-10-11 diagnosis). Returns `q` itself (no new object) when neither applies, so
+ * a `.map()` over mostly-untouched questions doesn't needlessly break reference equality on every item. */
+export function withLocalAnswer(q: VocalQuestion, staged: VocalResponse | undefined, confirmed: boolean): VocalQuestion {
+  if (staged === undefined && !confirmed) return q
+  return { ...q, answer: staged ?? q.answer, confirmed: true, answerStale: false }
+}
+
+/** The first question of this track (by contentId) whose quadrature is one of `quadratures` - used by a cue flag's
+ * clickable time ("Responder") to find whether a real doubt question backs that window, regardless of answered
+ * status (point: "si hay una pregunta para esa cuadratura" - not "si está sin responder"). `contentId` must already
+ * be the question-matching key (reviewLogic.questionContentId(entry)), never entry.contentId directly for a "new"
+ * track - see that function's own header for why those two differ once a track is imported into Rekordbox. */
+export function findQuestionForQuadratures(questions: VocalQuestion[], contentId: string | null, quadratures: number[]): VocalQuestion | undefined {
+  if (!contentId || quadratures.length === 0) return undefined
+  return questions.find((q) => q.contentId === contentId && quadratures.includes(q.quadrature))
 }
 
 export function progressOf(questions: VocalQuestion[]): { answered: number; total: number } {
   return { answered: questions.filter((q) => !isPending(q)).length, total: questions.length }
+}
+
+/** Voice/Melody/Rhythm doubts of ONE track, mixed into a single sequence ordered by position in the track (not
+ * grouped by kind) - the "Foco" view (2026-10-08) recorrs them all as one list, each question's own `kind`
+ * (defaults to 'vocal' via kindOf) is its type label. Every existing per-kind helper (isPending, nextPendingIndex,
+ * adjacentPendingIndex, progressOf, answerStatusLabel...) already operates on a plain VocalQuestion[], so this is
+ * the only new function the merge needed - navigation, progress and "already answered" are all reused unchanged.
+ * `contentId` must be reviewLogic.questionContentId(entry), never entry.contentId directly - same reasoning as
+ * findQuestionForQuadratures above. A track with no melody (H-V-R scheme) simply never has melody-kind questions
+ * to begin with (build_bit_questions returns [] when has_melody(ctx) is false) - no special-casing needed here. */
+export function mixedDoubts(vocal: VocalQuestion[], melody: VocalQuestion[] | undefined, rhythm: VocalQuestion[] | undefined, contentId: string | null): VocalQuestion[] {
+  if (!contentId) return []
+  const of = (qs: VocalQuestion[] | undefined) => (qs ?? []).filter((q) => q.contentId === contentId)
+  return [...of(vocal), ...of(melody), ...of(rhythm)].sort((a, b) => a.startMs - b.startMs)
 }
 
 /** How many PENDING vocal questions each track (by contentId) has - the "Preguntas de voz sin responder" chip in

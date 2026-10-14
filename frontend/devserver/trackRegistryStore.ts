@@ -99,6 +99,17 @@ export interface TrackSummary {
   /** 2026-10-07 (Discover "Fase 1" point 4): null for any entry that never went through a Discover import (no
    * discover_classification section at all) - never confused with a real "imported" status. */
   rekordboxStatus: 'imported' | 'sent_pending_analysis' | 'analyzed' | null
+  /** 2026-10-07 (Library "sin analizar todavía" fix): rating/color chosen at import time, same null-means-no-
+   * classification rule as rekordboxStatus above. Used to show these on a Library row that has no review.entries
+   * match yet (so no StatusPill/cues to show instead). */
+  rating: number | null
+  color: string | null
+  /** 2026-10-14 (Secret Love/Joggen bug): true once the track's decision_key (Rekordbox ContentID, else
+   * `pha_<analysis track_id>`) is in data/review_decisions/_forgotten.json - i.e. "Olvidar track" already ran for
+   * it. Library's "sin analizar todavía" virtual row (libraryUnanalyzedLogic.ts) must exclude these: forgetting a
+   * track removes its review.entries row on purpose, and without this flag that row reappearing with no
+   * review.entries match looked exactly like "needs analysis", even though the track is deliberately gone. */
+  isForgotten: boolean
 }
 
 export interface TrainerEligibleTrack {
@@ -139,7 +150,7 @@ export function getTrainerEligibleTracks(doc: RegistryDocument): TrainerEligible
   return eligible
 }
 
-export function listTrackSummaries(doc: RegistryDocument): TrackSummary[] {
+export function listTrackSummaries(doc: RegistryDocument, forgottenKeys: ReadonlySet<string> = new Set()): TrackSummary[] {
   return Object.values(doc.tracks).map((entry) => ({
     registryTrackId: entry.registry_track_id,
     artist: entry.metadata.artist,
@@ -148,6 +159,11 @@ export function listTrackSummaries(doc: RegistryDocument): TrackSummary[] {
     groundTruthStatus: entry.ground_truth.status,
     audioPath: entry.path.current_audio_path,
     rekordboxStatus: entry.discover_classification?.rekordbox_status ?? null,
+    rating: entry.discover_classification?.rating ?? null,
+    color: entry.discover_classification?.color ?? null,
+    isForgotten:
+      (entry.rekordbox.content_id !== null && forgottenKeys.has(entry.rekordbox.content_id)) ||
+      (entry.analysis.track_id !== null && forgottenKeys.has(`pha_${entry.analysis.track_id}`)),
   }))
 }
 

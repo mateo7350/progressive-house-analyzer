@@ -8,7 +8,7 @@
 //   node <tmpdir>/devserver/__tests__/editModeLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  barPulseAt, bitsText, bitsWithStaged, canPickBits, colorPickSteps, gridIndexAtMs, moveLabel, movableCues, placeWithDecision, pulsesForDrag, pulsesLabel,
+  barPulseAt, bitsText, bitsWithStaged, canPickBits, colorPickSteps, focusSpans, gridIndexAtMs, moveLabel, movableCues, placeWithDecision, pulsesForDrag, pulsesLabel,
   quadratureAtMs, quadratureSpans, shiftGridDraft, stagedId, type Grid, type PreviewQuadrature, type QuadratureInfo,
 } from '../../src/prepare/editModeLogic'
 import type { DecisionData, PreviewCue } from '../../src/prepare/reviewLogic'
@@ -144,6 +144,37 @@ test('quadratures: the one under a time, and one block each (moved N pulses whil
   assert.equal(quadratureSpans(qs, grid, (q) => q.stateBits, 0.3, -500).length, 0) // pushed off the grid: nothing to draw
 })
 
+test('focusSpans ("Foco", 2026-10-08): a bright focus span plus a dim span before and after it, never competing with markers/playhead (those are drawn on top, by CDJWaveform/CDJOverview itself)', () => {
+  const s = focusSpans(10000, 20000, 60000, '#ff0000', '#000000', 0.4, 0.45)
+  assert.deepEqual(s, [
+    { startSeconds: 0, endSeconds: 10, color: '#000000', opacity: 0.45 },
+    { startSeconds: 10, endSeconds: 20, color: '#ff0000', opacity: 0.4 },
+    { startSeconds: 20, endSeconds: 60, color: '#000000', opacity: 0.45 },
+  ])
+})
+
+test('focusSpans: the focus touching either edge of the track omits that side\'s dim span instead of a zero-width one', () => {
+  assert.deepEqual(focusSpans(0, 10000, 60000, '#f00', '#000'), [
+    { startSeconds: 0, endSeconds: 10, color: '#f00', opacity: 0.4 },
+    { startSeconds: 10, endSeconds: 60, color: '#000', opacity: 0.45 },
+  ])
+  assert.deepEqual(focusSpans(50000, 60000, 60000, '#f00', '#000'), [
+    { startSeconds: 0, endSeconds: 50, color: '#000', opacity: 0.45 },
+    { startSeconds: 50, endSeconds: 60, color: '#f00', opacity: 0.4 },
+  ])
+})
+
+test('focusSpans: clamps a focus window that runs past either end of the track instead of drawing outside it', () => {
+  assert.deepEqual(focusSpans(-5000, 20000, 60000, '#f00', '#000'), [
+    { startSeconds: 0, endSeconds: 20, color: '#f00', opacity: 0.4 },
+    { startSeconds: 20, endSeconds: 60, color: '#000', opacity: 0.45 },
+  ])
+  assert.deepEqual(focusSpans(50000, 90000, 60000, '#f00', '#000'), [
+    { startSeconds: 0, endSeconds: 50, color: '#000', opacity: 0.45 },
+    { startSeconds: 50, endSeconds: 60, color: '#f00', opacity: 0.4 },
+  ])
+})
+
 test('stagedId is the id the question of that quadrature has in "Preguntas"', () => {
   assert.equal(stagedId('vocal', '123', 7), '123:7')
   assert.equal(stagedId('melody', '123', 7), '123:melody:7')
@@ -153,7 +184,7 @@ test('stagedId is the id the question of that quadrature has in "Preguntas"', ()
 test('a picked colour becomes one answer per bit that changes; matching bits lose their mark', () => {
   const q = quad(7, 34, '101')
   assert.deepEqual(colorPickSteps(q, MVR, '001'), [
-    { kind: 'melody', id: '123:melody:7', respuesta: 'no' }, { kind: 'vocal', id: '123:7', respuesta: null }, { kind: 'rhythm', id: '123:rhythm:7', respuesta: null }])
+    { kind: 'melody', id: '123:melody:7', respuesta: 'no', confirmed: true }, { kind: 'vocal', id: '123:7', respuesta: null, confirmed: true }, { kind: 'rhythm', id: '123:rhythm:7', respuesta: null, confirmed: true }])
   // the very colour it has: every mark comes off
   assert.deepEqual(colorPickSteps(q, MVR, '101')!.map((s) => s.respuesta), [null, null, null])
   // voice or rhythm change on a Melody track: the melody bit is pinned to the picked colour too
@@ -167,7 +198,7 @@ test('without melody the first bit (Harmony) cannot be changed by hand', () => {
   assert.equal(canPickBits(q, HVR, '111'), true)
   assert.equal(canPickBits(q, HVR, '011'), false)
   assert.equal(colorPickSteps(q, HVR, '011'), null)
-  assert.deepEqual(colorPickSteps(q, HVR, '110'), [{ kind: 'vocal', id: '123:7', respuesta: 'si' }, { kind: 'rhythm', id: '123:rhythm:7', respuesta: 'no' }])
+  assert.deepEqual(colorPickSteps(q, HVR, '110'), [{ kind: 'vocal', id: '123:7', respuesta: 'si', confirmed: true }, { kind: 'rhythm', id: '123:rhythm:7', respuesta: 'no', confirmed: true }])
   assert.equal(canPickBits(q, MVR, '011'), true)
 })
 

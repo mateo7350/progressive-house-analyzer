@@ -3,8 +3,12 @@
 * Rekordbox playlists come from master.db (DjmdPlaylist + DjmdSongPlaylist, through a pyrekordbox session that is only
   ever queried, never flushed or committed). Folders give the path ("Carpeta > Playlist"); smart lists (no stored links)
   and folders themselves are not groups. This module NEVER writes playlists (or anything) to Rekordbox.
-* Tracks not imported into Rekordbox yet are grouped by the name of their PHA download .m3u8
-  (frontend/.local/playlists) with the label "Sin importar a Rekordbox".
+* Tracks not imported into Rekordbox yet are grouped by name, label "Sin importar a Rekordbox": first by the
+  Registry's own discover_classification.playlist_name (2026-10-07, Discover "Fase 2" point 3 - the playlist
+  chosen in Settings at import time, the one "Enviar a Rekordbox" would actually use); a track with no
+  playlist_name there falls back to the OLD lookup (which PHA download .m3u8, under frontend/.local/playlists,
+  it is listed in) - so a track registered before this feature existed, or imported with no playlist chosen,
+  keeps showing up exactly as before. Never both at once for the same track.
 * Everything else -> "Sin playlist". A track can be in several groups.
 * The active download playlist (activeDownloadPlaylist in frontend/.local/pha-config.json) goes first.
 """
@@ -15,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL_DIR = ROOT / "frontend" / ".local"
+REGISTRY_PATH = ROOT / "data" / "track_registry.json"
 NO_PLAYLIST = {"id": "none", "name": "Sin playlist", "kind": "none", "label": "Sin playlist"}
 UNIMPORTED_LABEL = "Sin importar a Rekordbox"
 PLAYLIST_ATTRIBUTE, FOLDER_ATTRIBUTE = 0, 1
@@ -57,6 +62,23 @@ def read_m3u8_playlists(directory: Path | None = None) -> dict[str, list[str]]:
     return out
 
 
+def read_registry_playlist_names(registry_path: Path | None = None) -> dict[str, str]:
+    """{normalized audio path: discover_classification.playlist_name} for every Registry entry that has one -
+    read-only, tolerant of a missing/unreadable/pre-Fase-1 file (returns {}, never raises)."""
+    p = Path(registry_path) if registry_path else REGISTRY_PATH
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for entry in doc.get("tracks", {}).values():
+        name = (entry.get("discover_classification") or {}).get("playlist_name")
+        path = (entry.get("path") or {}).get("current_audio_path")
+        if name and path:
+            out[normalize_path(path)] = name
+    return out
+
+
 def active_download_playlist(config_path: Path | None = None) -> str:
     p = Path(config_path) if config_path else LOCAL_DIR / "pha-config.json"
     try:
@@ -65,11 +87,17 @@ def active_download_playlist(config_path: Path | None = None) -> str:
         return ""
 
 
-def assign_groups(tracks: list[dict], rb_playlists: list[dict], m3u8: dict[str, list[str]], active: str = "") -> tuple[list[dict], dict[str, list[str]]]:
+def assign_groups(tracks: list[dict], rb_playlists: list[dict], m3u8: dict[str, list[str]], active: str = "",
+                  registry_playlist_names: dict[str, str] | None = None) -> tuple[list[dict], dict[str, list[str]]]:
     """tracks: [{key, content_id, path, in_rekordbox}] -> (groups, {track key: [group ids]}).
 
-    Group = {id, name, kind: rekordbox|m3u8|none, label, active, total}. Order: the active download playlist first, then
-    Rekordbox playlists by path, then not-yet-imported .m3u8 groups, then "Sin playlist" last.
+    Group = {id, name, kind: rekordbox|registry|m3u8|none, label, active, total}. Order: the active download
+    playlist first, then Rekordbox playlists by path, then not-yet-imported groups (Registry playlist_name, or
+    the old .m3u8 fallback), then "Sin playlist" last.
+
+    ``registry_playlist_names``: {normalized audio path: playlist_name} (see read_registry_playlist_names) -
+    checked BEFORE the .m3u8 lookup for a not-yet-imported track; a track with no entry there (or none at all)
+    falls through to .m3u8 exactly as before 2026-10-07, so nothing already grouped there ever disappears.
     """
     active_l = active.strip().lower()
     by_content: dict[str, list[dict]] = {}
@@ -92,16 +120,21 @@ def assign_groups(tracks: list[dict], rb_playlists: list[dict], m3u8: dict[str, 
                 placed = True
         else:
             p = normalize_path(t.get("path"))
-            for name, paths in m3u8.items():
-                if p in paths:
-                    add(t["key"], {"id": f"m3u8:{name}", "name": name, "kind": "m3u8", "label": f"{name} · {UNIMPORTED_LABEL}"})
-                    placed = True
+            registry_name = (registry_playlist_names or {}).get(p)
+            if registry_name:
+                add(t["key"], {"id": f"registry:{registry_name}", "name": registry_name, "kind": "registry", "label": f"{registry_name} · {UNIMPORTED_LABEL}"})
+                placed = True
+            else:
+                for name, paths in m3u8.items():
+                    if p in paths:
+                        add(t["key"], {"id": f"m3u8:{name}", "name": name, "kind": "m3u8", "label": f"{name} · {UNIMPORTED_LABEL}"})
+                        placed = True
         if not placed:
             add(t["key"], dict(NO_PLAYLIST))
     for g in groups.values():
         last = g["name"].split(" > ")[-1].strip().lower()
-        g["active"] = bool(active_l) and g["kind"] in ("rekordbox", "m3u8") and (last == active_l or g["name"].strip().lower() == active_l)
-    rank = {"rekordbox": 1, "m3u8": 2, "none": 3}
+        g["active"] = bool(active_l) and g["kind"] in ("rekordbox", "registry", "m3u8") and (last == active_l or g["name"].strip().lower() == active_l)
+    rank = {"rekordbox": 1, "registry": 2, "m3u8": 2, "none": 3}
     ordered = sorted(groups.values(), key=lambda g: (0 if g["active"] else 1, rank[g["kind"]], g["name"].lower()))
     # an active Rekordbox playlist beats an active m3u8 of the same name
     if sum(g["active"] for g in ordered) > 1:
