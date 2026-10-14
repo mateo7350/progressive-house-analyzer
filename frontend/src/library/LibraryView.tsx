@@ -18,6 +18,7 @@ import type { ReviewState } from '../prepare/ReviewSection'
 import WriteMarkPill from '../prepare/WriteMarkPill'
 import type { LibraryState } from './libraryState'
 import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend } from './libraryUnanalyzedLogic'
+import { readLocalAudioTags } from './localWavTags'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { SkeletonRows } from '../app/LoadingSkeleton'
 
@@ -478,6 +479,96 @@ export default function LibraryView({
     setRemoveResults([])
   }
 
+  // ---- "Agregar archivos" (2026-10-14) - the user's own WAV/AIFF files, without going through Discover/Bandcamp
+  // at all. One form per file, never a shared batch form (point B.2 of the approved design) - title/artist come
+  // pre-filled from the WAV's own RIFF INFO tags when present (readLocalAudioTags, client-side, AIFF always comes
+  // back empty - no reader exists for that format), rating/color are always asked, same as Discover. ----
+  interface PendingLocalFile {
+    file: File
+    title: string
+    artist: string
+  }
+  const [localQueue, setLocalQueue] = useState<PendingLocalFile[]>([])
+  const [localIndex, setLocalIndex] = useState(0)
+  const [localTitle, setLocalTitle] = useState('')
+  const [localArtist, setLocalArtist] = useState('')
+  const [localRating, setLocalRating] = useState<number | null>(null)
+  const [localColor, setLocalColor] = useState<string | null>(null)
+  const [localPhase, setLocalPhase] = useState<'idle' | 'editing' | 'uploading' | 'error'>('idle')
+  const [localError, setLocalError] = useState('')
+
+  const openLocalFileAt = (queue: PendingLocalFile[], index: number) => {
+    setLocalIndex(index)
+    setLocalTitle(queue[index].title)
+    setLocalArtist(queue[index].artist)
+    setLocalRating(null)
+    setLocalColor(null)
+    setLocalPhase('editing')
+    setLocalError('')
+  }
+
+  const pickLocalFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return
+    const files = Array.from(fileList)
+    const withTags = await Promise.all(
+      files.map(async (file) => {
+        const tags = await readLocalAudioTags(file)
+        return { file, title: tags.title ?? '', artist: tags.artist ?? '' }
+      }),
+    )
+    setLocalQueue(withTags)
+    openLocalFileAt(withTags, 0)
+  }
+
+  const cancelLocalQueue = () => {
+    setLocalQueue([])
+    setLocalIndex(0)
+    setLocalPhase('idle')
+    setLocalError('')
+  }
+
+  const confirmLocalFile = async () => {
+    if (localRating === null || !localColor) return
+    const current = localQueue[localIndex]
+    setLocalPhase('uploading')
+    setLocalError('')
+    try {
+      const res = await fetch('/api/library/add-local-files', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-PHA-Filename': encodeURIComponent(current.file.name),
+          'X-PHA-Title': encodeURIComponent(localTitle),
+          'X-PHA-Artist': encodeURIComponent(localArtist),
+          'X-PHA-Rating': encodeURIComponent(String(localRating)),
+          'X-PHA-Color': encodeURIComponent(localColor),
+        },
+        body: current.file,
+      })
+      const body = await res.json()
+      if (!res.ok) throw new Error(body.message || body.error || `HTTP ${res.status}`)
+      // Same auto-enqueue "Enviar a Rekordbox" a Discover import already gets (AppShell.tsx's handleImported) -
+      // "Agregar archivos" is just another way a track enters PHA, point B.5 of the approved design.
+      const registryTrackId = body.registry && 'registryTrackId' in body.registry ? (body.registry.registryTrackId as string) : null
+      if (registryTrackId) {
+        const label = `${localArtist || 'Unknown Artist'} — ${localTitle || 'Untitled'}`
+        void fetch('/api/tracks/send-queue/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: [{ registryTrackId, label }] }),
+        }).catch(() => {})
+      }
+      void review.refresh()
+      refreshDiscoverInfo()
+      const next = localIndex + 1
+      if (next >= localQueue.length) cancelLocalQueue()
+      else openLocalFileAt(localQueue, next)
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : String(err))
+      setLocalPhase('error')
+    }
+  }
+
   // 2026-10-14 (tab-badge bug fix): badges must count the SAME universe the table actually renders - real
   // review.entries AND "sin analizar todavía" virtual rows alike (registryKey(...)-keyed, same key the table body
   // below already uses for them) - never review.entries alone, which is what silently made "Unassigned" read
@@ -579,6 +670,23 @@ export default function LibraryView({
             New library
           </button>
         )}
+        {/* "Agregar archivos" (2026-10-14): the user's own WAV/AIFF files, no Discover/Bandcamp round trip at
+            all - a plain hidden file input, triggered by a styled label (same pattern DiscoverView.tsx's own
+            "Import Downloaded File" input already uses). */}
+        <label style={{ ...smallBtn, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+          <Plus size={12} style={{ marginRight: 4, verticalAlign: -1 }} />
+          Agregar archivos
+          <input
+            type="file"
+            multiple
+            accept=".wav,.aiff,.aif"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              void pickLocalFiles(e.target.files)
+              e.target.value = ''
+            }}
+          />
+        </label>
       </div>
       {libraries.error && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{libraries.error}</div>}
 
@@ -650,6 +758,65 @@ export default function LibraryView({
           </>
         )}
       </div>
+
+      {localPhase !== 'idle' && localQueue[localIndex] && (
+        <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16 }}>
+          <div style={{ fontWeight: 700, marginBottom: 8 }}>
+            Agregar archivo {localIndex + 1} de {localQueue.length}: {localQueue[localIndex].file.name}
+          </div>
+          {localPhase === 'error' && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={localError} /></div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 420, fontSize: 12 }}>
+            <input placeholder="Título" value={localTitle} onChange={(e) => setLocalTitle(e.target.value)} style={inputStyle} />
+            <input placeholder="Artista" value={localArtist} onChange={(e) => setLocalArtist(e.target.value)} style={inputStyle} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 1 }}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => setLocalRating(n)}
+                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontSize: 16, color: (localRating ?? 0) >= n ? colors.warn : colors.inputBorder }}
+                  >
+                    ★
+                  </button>
+                ))}
+              </div>
+              <div style={{ width: 1, height: 14, background: colors.cardBorder, flex: 'none' }} />
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {Object.keys(REKORDBOX_COLOR_HEX).map((col) => (
+                  <button
+                    key={col}
+                    onClick={() => setLocalColor(localColor === col ? null : col)}
+                    title={col}
+                    style={{
+                      width: 14,
+                      height: 14,
+                      borderRadius: '50%',
+                      background: REKORDBOX_COLOR_HEX[col],
+                      border: localColor === col ? '1.5px solid #fff' : '1.5px solid transparent',
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+            {(localRating === null || !localColor) && <div style={{ fontSize: 10.5, color: colors.warn }}>Elegí un rating y un color antes de continuar.</div>}
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <button
+                style={localRating !== null && localColor && localPhase !== 'uploading' ? buttonPrimary : buttonDisabled}
+                disabled={localRating === null || !localColor || localPhase === 'uploading'}
+                onClick={() => void confirmLocalFile()}
+              >
+                {localIndex + 1 < localQueue.length ? 'Confirmar y seguir' : 'Confirmar'}
+              </button>
+              <button style={smallBtn} disabled={localPhase === 'uploading'} onClick={cancelLocalQueue}>
+                Cancelar
+              </button>
+              {localPhase === 'uploading' && <LoadingIndicator label="Agregando…" />}
+            </div>
+          </div>
+        </div>
+      )}
 
       {removePhase !== 'idle' && (
         <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16, border: `1px solid ${colors.danger}` }}>

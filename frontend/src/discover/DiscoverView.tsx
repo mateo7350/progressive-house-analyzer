@@ -418,7 +418,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         body: file,
       })
       const body = await res.json()
-      if (!res.ok) throw new Error(body.error || `import failed (${res.status})`)
+      if (!res.ok) throw new Error(body.message || body.error || `import failed (${res.status})`)
       const files: Array<{ audioPath: string; registry?: { registryTrackId: string } | { error: string } }> = body.files ?? []
       const paths: string[] = files.map((f) => f.audioPath)
       setImportedPaths((prev) => ({ ...prev, [result.id]: paths }))
@@ -669,7 +669,11 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 {impState === 'importing' ? 'Importing…' : 'Import Downloaded File'}
                 <input
                   type="file"
-                  accept=".mp3,.wav,.flac,.aac,.m4a,.ogg,.oga,.aiff,.aif,.alac,.wma,.zip,audio/*,application/zip"
+                  // 2026-10-14: wav/aiff only (same IMPORTABLE_AUDIO_EXTS the server mirrors in
+                  // bandcampProxyPlugin.ts) - a .zip used to be accepted here too (a multi-track-release
+                  // extraction branch that was never actually exercised by a real import, per this round's own
+                  // diagnostic) and so was every other common audio codec; both are gone now, not just narrowed.
+                  accept=".wav,.aiff,.aif"
                   disabled={importDisabled}
                   style={{ display: 'none' }}
                   onChange={(e) => {

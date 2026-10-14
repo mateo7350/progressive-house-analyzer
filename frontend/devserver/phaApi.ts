@@ -8,10 +8,13 @@ import { createAnalysisProxyApi } from './analysisProxyPlugin'
 import { createBandcampProxyApi } from './bandcampProxyPlugin'
 import { createDiscoverRecommendationsApi } from './discoverRecommendationsPlugin'
 import { createLibraryBackfillApi } from './libraryBackfillPlugin'
+import { createLocalFileImportApi } from './localFileImportPlugin'
 import { createReviewApi, type ReviewApiOptions } from './rekordboxReviewPlugin'
 import { createRequestGuard } from './requestGuard'
 import type { SubsonicCredentials } from './subsonicClient'
 import { createTrackRegistryProxyApi } from './trackRegistryProxyPlugin'
+import { SendToRekordboxQueueWorker } from './sendToRekordboxQueueWorker'
+import { RekordboxAnalyzedPoller } from './rekordboxAnalyzedPoller'
 
 export interface PhaApiOptions {
   /** Server-side only (read from frontend/.env.local); never sent to the browser. */
@@ -19,6 +22,18 @@ export interface PhaApiOptions {
   pythonWorkers?: ReviewApiOptions['pythonWorkers']
   /** Who is serving: reported by the identity endpoint. */
   mode?: 'vite' | 'server'
+  /** 2026-10-14 (added after a real incident: a live verification of the "Enviar a Rekordbox" queue wrote a test
+   * track into the REAL master.db, because "pausar la cola" was the only protection and a tick won the race
+   * before the pause landed - see sendToRekordboxQueueWorker.stop()'s own docstring for the fix to that specific
+   * race). STRUCTURAL rule from here on: any future live test of this queue (or of the analyzed-poller) MUST set
+   * these three from frontend/.env.local (PHA_SEND_TO_REKORDBOX_DB_PATH / _REGISTRY_PATH / _CONFIG_PATH, read in
+   * vite.config.ts/server/phaServer.ts, same pattern as PHA_PYTHON_WORKERS) so the WHOLE running app - every
+   * click, not just a one-off Node script - operates against a synthetic Rekordbox-schema SQLite db + registry
+   * copy, never the real master.db, with no "pause in time" step required at all. Unset (the default) means real
+   * production behavior, unchanged. */
+  sendToRekordboxDbPath?: string
+  sendToRekordboxRegistryPath?: string
+  sendToRekordboxConfigPath?: string
 }
 
 /** GET here answers {"app":"pha",...}: how a second start recognises an already running PHA on its port. */
@@ -61,7 +76,12 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
   // 2026-10-14: the "Enviar a Rekordbox" queue + its analyzed-poller start here too, same lifetime as everything
   // else createPhaApi() owns (point 1/5 of the import-automation design) - .start() reconciles an orphaned lock
   // from a previous crash and always leaves the send queue paused (the next Discover import resumes it).
-  const trackRegistry = createTrackRegistryProxyApi()
+  const trackRegistry = createTrackRegistryProxyApi(
+    new SendToRekordboxQueueWorker({
+      dbPath: options.sendToRekordboxDbPath, registryPath: options.sendToRekordboxRegistryPath, configPath: options.sendToRekordboxConfigPath,
+    }),
+    new RekordboxAnalyzedPoller({ dbPath: options.sendToRekordboxDbPath, registryPath: options.sendToRekordboxRegistryPath }),
+  )
   trackRegistry.sendQueueWorker.start()
   trackRegistry.analyzedPoller.start()
   const handle = chainMiddlewares([
@@ -73,6 +93,7 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
       res.end(JSON.stringify({ app: 'pha', mode: options.mode ?? 'vite', pid: process.pid }))
     },
     createBandcampProxyApi(options.subsonicCreds),
+    createLocalFileImportApi(),
     analysis.handle,
     trackRegistry.handle,
     createDiscoverRecommendationsApi(),

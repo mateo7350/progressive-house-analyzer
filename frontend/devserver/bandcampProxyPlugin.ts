@@ -18,11 +18,9 @@
 // only runs inside Vite's own dev server process.
 import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
-import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, copyFileSync, statSync, writeFileSync, readFileSync } from 'node:fs'
-import { join, extname, basename } from 'node:path'
+import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, copyFileSync, readFileSync } from 'node:fs'
+import { join, extname } from 'node:path'
 import { tmpdir } from 'node:os'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -32,12 +30,11 @@ import { readLocalConfig, writeLocalConfig, DEFAULT_CONFIG_DIR } from './localCo
 import { listPlaylists, getActivePlaylist, createPlaylist, setActivePlaylist, playlistsDir, PlaylistError } from './downloadPlaylists'
 import { cleanTag, stripArtistPrefix, tagDownloadedFile, finalizeDownload, validateRatingAndColor } from './downloadFinalize'
 import { registerImportedTrack, ImportRegistrationConflictError } from './registryWriter'
+import { safeFilename, resolveNonCollidingPath, readRawBody, writeSidecar } from './localFileHelpers'
 import { REPO_ROOT } from './paths'
 
 const ROOT = REPO_ROOT
 export const TRACK_REGISTRY_PATH = join(ROOT, 'data', 'track_registry.json')
-
-const execFileAsync = promisify(execFile)
 
 export const BANDCAMP_ORIGIN = 'https://bandcamp.com'
 export const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -112,33 +109,6 @@ function readJsonBody(req: import('node:http').IncomingMessage): Promise<Record<
   })
 }
 
-// Filesystem-safe filename - strips characters invalid on Windows/most
-// filesystems, collapses whitespace, caps length. Never overwrites: if the
-// resolved name already exists in the target directory, a " (2)", " (3)",
-// ... suffix is appended until a free name is found.
-function safeFilename(artist: string, title: string, ext: string): string {
-  const clean = (s: string) =>
-    s
-      .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
-      .trim()
-      .replace(/\s+/g, ' ')
-      .slice(0, 120)
-  return `${clean(artist)} - ${clean(title)}.${ext.replace(/^\./, '')}`
-}
-
-function resolveNonCollidingPath(dir: string, filename: string): string {
-  const dot = filename.lastIndexOf('.')
-  const base = dot > 0 ? filename.slice(0, dot) : filename
-  const ext = dot > 0 ? filename.slice(dot) : ''
-  let candidate = join(dir, filename)
-  let n = 2
-  while (existsSync(candidate)) {
-    candidate = join(dir, `${base} (${n})${ext}`)
-    n += 1
-  }
-  return candidate
-}
-
 function decodeHtmlEntities(s: string): string {
   return s
     .replace(/&quot;/g, '"')
@@ -196,35 +166,18 @@ export function extractDiscographyUrls(html: string, origin: string): string[] {
 // already downloaded from Bandcamp by hand - it never touches Bandcamp
 // itself.
 //
-// Real Bandcamp free-download format (documented Bandcamp behavior, not
-// re-verified live this session since that would require completing a
-// real $0 checkout): a single-track download delivers one audio file in
-// the format the user picked (MP3 V0/320, FLAC, AAC, Ogg Vorbis, ALAC,
-// WAV, AIFF); a multi-track release (EP/album) delivers a ZIP containing
-// one audio file per track plus cover art and sometimes a text file. This
-// route handles both: a direct audio file is validated and moved as-is; a
-// .zip is extracted (via Windows' built-in bsdtar, confirmed on this
-// machine at C:\Windows\System32\tar.exe - GNU tar from Git does NOT
-// understand .zip, so the full path is used deliberately rather than
-// relying on PATH order) and only files with a recognized audio extension
-// are kept - artwork/text/anything else inside the zip is ignored, not
-// imported.
+// AUDIO_EXTS (broad) is for RECOGNIZING files already sitting in the library folder (scanNewOfficialLibrary
+// below) - tracks imported before 2026-10-14 under the old, wider format list must keep showing up in that scan;
+// narrowing this one too would silently hide them. IMPORTABLE_AUDIO_EXTS (narrow) is the actual upload gate for
+// BOTH import routes (this file's /import and localFileImportPlugin.ts's /add-local-files) - PHA's own pipeline
+// only ever worked with WAV/AIFF in practice (tagging, waveform export, Rekordbox analysis assumptions), so
+// 2026-10-14 restricted NEW imports to exactly that, after a non-audio .zip slipped through the old, much wider
+// allowlist (mp3/flac/aac/m4a/ogg/oga/alac/wma were all previously accepted, and so was a .zip container - that
+// whole branch, extraction included, is removed, not just narrowed: see this file's git history for the old
+// multi-track-zip code if it's ever needed again, it was never exercised by a real import in this registry's
+// history).
 const AUDIO_EXTS = new Set(['mp3', 'wav', 'flac', 'aac', 'm4a', 'ogg', 'oga', 'aiff', 'aif', 'alac', 'wma'])
-const BSDTAR = 'C:\\Windows\\System32\\tar.exe'
-
-function readRawBody(req: import('node:http').IncomingMessage, destPath: string): Promise<number> {
-  return pipeline(req, createWriteStream(destPath)).then(() => statSync(destPath).size)
-}
-
-function listFilesRecursive(dir: string): string[] {
-  const out: string[] = []
-  for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true } as never) as unknown as Array<{ name: string; parentPath?: string; path?: string; isFile: () => boolean }>) {
-    if (!entry.isFile()) continue
-    const parent = entry.parentPath ?? entry.path ?? dir
-    out.push(join(parent, entry.name))
-  }
-  return out
-}
+export const IMPORTABLE_AUDIO_EXTS = new Set(['wav', 'aiff', 'aif'])
 
 interface ImportMetadata {
   sourceUrl: string
@@ -237,23 +190,8 @@ interface ImportMetadata {
   comment: string
 }
 
-function writeSidecar(audioPath: string, meta: ImportMetadata) {
-  const sidecarPath = `${audioPath}.pha.json`
-  writeFileSync(
-    sidecarPath,
-    JSON.stringify(
-      {
-        ...meta,
-        acquisition: 'MANUAL_BANDCAMP_DOWNLOAD',
-        workflowStatus: 'READY_FOR_PREPARE',
-        importedAt: new Date().toISOString(),
-      },
-      null,
-      2,
-    ),
-    'utf-8',
-  )
-  return sidecarPath
+function writeBandcampSidecar(audioPath: string, meta: ImportMetadata) {
+  return writeSidecar(audioPath, meta, 'MANUAL_BANDCAMP_DOWNLOAD')
 }
 
 // ---- New Official Library scan (PREPARE ingestion) ----
@@ -628,9 +566,11 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
         comment: decode(req.headers['x-pha-comment']),
       }
       const ext = extname(originalFilename).slice(1).toLowerCase()
-      const isZip = ext === 'zip'
-      if (!isZip && !AUDIO_EXTS.has(ext)) {
-        sendJson(400, { error: 'unsupported_file_type', ext })
+      // 2026-10-14: only wav/aiff - PHA's own pipeline only ever worked with those; everything else (mp3/flac/
+      // aac/m4a/ogg/alac/wma, and .zip releases) used to be accepted here too, which is how a .zip slipped
+      // through in practice. See IMPORTABLE_AUDIO_EXTS's own comment above for the full reasoning.
+      if (!IMPORTABLE_AUDIO_EXTS.has(ext)) {
+        sendJson(400, { error: 'unsupported_file_type', ext, message: `Formato no soportado (.${ext || '?'}) - solo se aceptan archivos .wav y .aiff/.aif.` })
         return
       }
       // Rating and color are mandatory for every Discover import (2026-10-07, Fase 1 point 1): the client already
@@ -709,43 +649,12 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
           }
         }
 
-        if (isZip) {
-          const extractDir = join(stagingDir, 'extracted')
-          mkdirSync(extractDir, { recursive: true })
-          try {
-            await execFileAsync(BSDTAR, ['-xf', stagedPath, '-C', extractDir])
-          } catch (err) {
-            sendJson(500, { error: `zip_extract_failed: ${String(err)}` })
-            return
-          }
-          const audioFiles = listFilesRecursive(extractDir).filter((p) => AUDIO_EXTS.has(extname(p).slice(1).toLowerCase()))
-          if (audioFiles.length === 0) {
-            sendJson(400, { error: 'zip_contained_no_audio_files' })
-            return
-          }
-          const multi = audioFiles.length > 1
-          for (const src of audioFiles) {
-            const srcExt = extname(src).slice(1).toLowerCase()
-            const trackLabel = multi ? `${meta.title} - ${basename(src, extname(src))}` : meta.title
-            const filename = safeFilename(meta.artist, trackLabel, srcExt)
-            const destPath = resolveNonCollidingPath(newOfficialLibraryPath, filename)
-            copyFileSync(src, destPath)
-            const sidecarPath = writeSidecar(destPath, meta)
-            // Tag BEFORE registering, so the Registry sees the final file.
-            // A multi-track zip has no per-track Bandcamp title here (file
-            // names are not a source), so only the release artist is
-            // written for those.
-            const metadata = tagDownloadedFile(destPath, { artist: tagArtist, title: multi ? '' : tagTitle })
-            results.push({ audioPath: destPath, sidecarPath, metadata, registry: await registerOne(destPath) })
-          }
-        } else {
-          const filename = safeFilename(meta.artist, meta.title, ext)
-          const destPath = resolveNonCollidingPath(newOfficialLibraryPath, filename)
-          copyFileSync(stagedPath, destPath)
-          const sidecarPath = writeSidecar(destPath, meta)
-          const metadata = tagDownloadedFile(destPath, { artist: tagArtist, title: tagTitle })
-          results.push({ audioPath: destPath, sidecarPath, metadata, registry: await registerOne(destPath) })
-        }
+        const filename = safeFilename(meta.artist, meta.title, ext)
+        const destPath = resolveNonCollidingPath(newOfficialLibraryPath, filename)
+        copyFileSync(stagedPath, destPath)
+        const sidecarPath = writeBandcampSidecar(destPath, meta)
+        const metadata = tagDownloadedFile(destPath, { artist: tagArtist, title: tagTitle })
+        results.push({ audioPath: destPath, sidecarPath, metadata, registry: await registerOne(destPath) })
 
         sendJson(200, { files: results, acquisition: 'MANUAL_BANDCAMP_DOWNLOAD', workflowStatus: 'READY_FOR_PREPARE' })
       } finally {

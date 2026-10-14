@@ -423,6 +423,15 @@ export function createTrackRegistryProxyApi(
       return
     }
 
+    // "Detener" (2026-10-14, added after a real incident - see sendToRekordboxQueueWorker.stop()'s own docstring
+    // for the full honesty-about-timing reasoning): kills the one process THIS worker itself spawned, verified by
+    // its real command line first, never by name/PID alone.
+    if (reqUrl.pathname === '/api/tracks/send-queue/stop' && req.method === 'POST') {
+      const { doc, ok, message } = await sendQueueWorker.stop()
+      sendJson(200, { ...doc, ok, message: message ?? null })
+      return
+    }
+
     // Point 5: the automatic --check-analyzed poller's own status, so the frontend (UnanalyzedTracksSection.tsx)
     // can notice "something just got analyzed" live, without needing to poll master.db itself - it only reads
     // this cumulative counter (see rekordboxAnalyzedPoller.ts's own docstring on why it's a counter, not a list).

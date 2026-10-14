@@ -3,7 +3,7 @@
 // (same lifetime - started once from phaApi.ts - same PID-checked lock/reconcile discipline), but each run is one
 // short execFile of the already-tested scripts/rekordbox_writers/send_to_rekordbox_v1.py --apply, never a
 // long-lived spawn()ed child to poll a status file from.
-import { execFile } from 'node:child_process'
+import { execFile, type ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { REPO_ROOT } from './paths'
@@ -56,6 +56,14 @@ export class SendToRekordboxQueueWorker {
   private running = false
   private ticking = false
   private timer: ReturnType<typeof setInterval> | null = null
+  // 2026-10-14 (real incident: a test send completed against the real master.db between "pausar" and the next
+  // tick, because pausing the QUEUE never touches a run already in flight - see stop() below, the actual fix:
+  // a real kill, same mechanism analysisQueueWorker.ts's own stop() already uses for the analyze pipeline, never
+  // just a UI-level "looks cancelled"). Only ever the ONE process this worker itself spawned - never a PID read
+  // back from a file, so there is no way to ever point this at the wrong process.
+  private currentChild: ChildProcess | null = null
+  private currentItemId: string | null = null
+  private stoppedByUser = false
 
   constructor(options: SendToRekordboxQueueWorkerOptions = {}) {
     this.queuePath = options.queuePath ?? DEFAULT_QUEUE_PATH
@@ -126,12 +134,58 @@ export class SendToRekordboxQueueWorker {
   }
 
   /** "Cancelar" (point 3): only a 'queued', 'blocked_rekordbox_open', 'done' or 'failed' item - never the one
-   * currently 'running' (see sendToRekordboxQueueStore.removeItem's own docstring for why there is no "stop"
-   * here at all). */
+   * currently 'running' (see sendToRekordboxQueueStore.removeItem's own docstring - removal is pure data surgery,
+   * never a process kill; stop() below is the only thing that ever touches a live send). */
   remove(id: string): { doc: SendQueueDocument; removed: boolean } {
     const { doc, removed } = removeItem(loadQueueDoc(this.queuePath), id)
     if (removed) saveQueueDocAtomic(this.queuePath, doc)
     return { doc, removed }
+  }
+
+  /** "Detener" (2026-10-14, added after a real incident: a test send completed for real against master.db in the
+   * window between "pausar la cola" and the next 1s tick - pausing the QUEUE was never going to stop a run
+   * already in flight). Only ever acts on `this.currentChild` - the exact process THIS worker spawned - verified
+   * by its real OS command line first (same two-layer guard analysisQueueWorker.ts's own stop() uses), never
+   * trusted by PID alone and never by name.
+   *
+   * HONEST LIMIT, not glossed over: `send_to_rekordbox_v1.py --apply` does its own backup -> write -> readback ->
+   * `db.commit()` inside ONE process, with no mid-run checkpoint this worker can see. A kill BEFORE commit() ever
+   * runs leaves the SQLite transaction unwritten (same crash-safety every other writer script in this codebase
+   * already relies on - "nothing written" until commit() returns, confirmed by delete_track_v1.py's own design).
+   * A kill AFTER commit() already returned is too late - the write already happened, exactly as if "Detener" had
+   * never been clicked. There is no way to tell, from here, which one just occurred; the queue entry simply goes
+   * back to 'failed' (never a silent retry) with a message that says so plainly, and "Reintentar" on a real
+   * duplicate is itself safe - resolve()'s own existing duplicate-by-path check (already tested:
+   * test_rejects_a_path_already_present_in_master_db_normalized) refuses a second write to the same path rather
+   * than creating a second DjmdContent row, so a retry after an unknown-outcome stop can never double-send. */
+  async stop(): Promise<{ doc: SendQueueDocument; ok: boolean; message?: string }> {
+    const pid = this.currentChild?.pid
+    if (!pid) return { doc: loadQueueDoc(this.queuePath), ok: false, message: 'No hay ningún envío corriendo ahora mismo.' }
+    const verified = await this.verifyPidIsSendProcess(pid)
+    if (!verified) {
+      console.warn('[send-to-rekordbox-queue] stop() refused: pid', pid, 'no longer looks like a send process - not touched')
+      return { doc: loadQueueDoc(this.queuePath), ok: false, message: `El PID ${pid} ya no corresponde a un proceso de envío - no se tocó nada.` }
+    }
+    this.stoppedByUser = true
+    await this.killProcessTree(pid)
+    // runItem()'s own child-exit handler (below) sees stoppedByUser and marks the item accordingly - this call
+    // doesn't itself know the item's terminal state yet, only that the kill signal was sent.
+    return { doc: loadQueueDoc(this.queuePath), ok: true }
+  }
+
+  private verifyPidIsSendProcess(pid: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      execFile('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`], (err, stdout) => {
+        if (err) return resolve(false)
+        resolve(stdout.includes(this.sendScript))
+      })
+    })
+  }
+
+  private killProcessTree(pid: number): Promise<void> {
+    return new Promise((resolve) => {
+      execFile('taskkill', ['/PID', String(pid), '/T', '/F'], () => resolve())
+    })
   }
 
   private async tick(): Promise<void> {
@@ -160,10 +214,12 @@ export class SendToRekordboxQueueWorker {
   private async runItem(item: SendQueueItem): Promise<void> {
     saveQueueDocAtomic(this.queuePath, markRunning(loadQueueDoc(this.queuePath), item.id))
     this.running = true
+    this.currentItemId = item.id
+    this.stoppedByUser = false
     writeLockAtomic(this.lockPath, { pid: process.pid, itemId: item.id, acquiredAt: this.now() })
 
     const { code, stdout, stderr } = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
-      execFile(
+      this.currentChild = execFile(
         this.pythonPath,
         this.args(item.registryTrackId),
         { cwd: REPO_ROOT, timeout: this.timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true },
@@ -171,7 +227,20 @@ export class SendToRekordboxQueueWorker {
       )
     })
     this.running = false
+    this.currentChild = null
+    this.currentItemId = null
     removeLock(this.lockPath)
+
+    if (this.stoppedByUser) {
+      // Honest, not-a-silent-retry outcome - see stop()'s own docstring for why "failed" (never an auto-retried
+      // state) is the correct landing spot regardless of whether the kill actually beat commit() or not.
+      let doc = markFailed(
+        loadQueueDoc(this.queuePath), item.id,
+        'Detenido por el usuario - no se sabe con certeza si llegó a escribirse en Rekordbox antes de pararse. Reintentar es seguro: si ya se había escrito, el chequeo de duplicados lo va a rechazar en vez de escribir una segunda vez.',
+      )
+      saveQueueDocAtomic(this.queuePath, doc)
+      return
+    }
 
     let doc = loadQueueDoc(this.queuePath)
     let report: Record<string, unknown> | null = null

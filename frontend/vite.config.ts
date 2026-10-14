@@ -15,9 +15,20 @@ export default defineConfig(({ mode }) => {
 
   // PHA_PYTHON_WORKERS (frontend/.env.local): "on" = one long-lived Python process for Review's read-only
   // queries (see devserver/pythonWorker.ts); anything else or missing = one Python process per request.
+  //
+  // PHA_SEND_TO_REKORDBOX_DB_PATH / _REGISTRY_PATH / _CONFIG_PATH (frontend/.env.local, unset by default - real
+  // production behavior): see phaApi.ts's own PhaApiOptions docstring (2026-10-14, added after a real incident) -
+  // the ONLY sanctioned way to point a live, fully-clickable copy of the app at a synthetic Rekordbox db for
+  // testing the "Enviar a Rekordbox" queue/poller, instead of "pause in time" against the real master.db.
   return {
     // PHA's whole local API (devserver/phaApi.ts): the same handlers PHA's own server uses.
-    plugins: [react(), phaApiPlugin({ subsonicCreds: subsonicConfig, pythonWorkers: env.PHA_PYTHON_WORKERS })],
+    plugins: [react(), phaApiPlugin({
+      subsonicCreds: subsonicConfig,
+      pythonWorkers: env.PHA_PYTHON_WORKERS,
+      sendToRekordboxDbPath: env.PHA_SEND_TO_REKORDBOX_DB_PATH || undefined,
+      sendToRekordboxRegistryPath: env.PHA_SEND_TO_REKORDBOX_REGISTRY_PATH || undefined,
+      sendToRekordboxConfigPath: env.PHA_SEND_TO_REKORDBOX_CONFIG_PATH || undefined,
+    })],
     server: { port: 5173 },
     build: {
       // The app's only page is app.html (there is no index.html). public/ (~777 MB of Rekordbox data and audio) is NOT

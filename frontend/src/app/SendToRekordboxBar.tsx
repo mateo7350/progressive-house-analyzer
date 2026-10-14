@@ -26,6 +26,7 @@ const POLL_MS = 2000
 export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: number }) {
   const [queue, setQueue] = useState<SendQueueStatus | null>(null)
   const [clearing, setClearing] = useState(false)
+  const [stopMessage, setStopMessage] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -66,6 +67,19 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
     void fetch('/api/tracks/send-queue/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
       .then((r) => r.json()).then(setQueue).catch(() => {})
   }
+  // "Detener" (2026-10-14, added after a real incident - see sendToRekordboxQueueWorker.stop()'s own docstring):
+  // only shown while something is actually 'running'. A kill this late is a race against send_to_rekordbox_v1.py's
+  // own commit() - the server reports back honestly (stopMessage) rather than pretending the outcome is certain.
+  const stopRunning = () => {
+    setStopMessage(null)
+    void fetch('/api/tracks/send-queue/stop', { method: 'POST' })
+      .then((r) => r.json())
+      .then((body: SendQueueStatus & { ok: boolean; message: string | null }) => {
+        setQueue(body)
+        if (!body.ok && body.message) setStopMessage(body.message)
+      })
+      .catch(() => {})
+  }
   const clearDone = async () => {
     setClearing(true)
     try {
@@ -100,6 +114,15 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
             {completed ? `Enviado a Rekordbox (${done})` : `Enviando a Rekordbox: ${done} de ${total}`}
           </span>
           {running && <span style={{ color: colors.textFaint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}>{running.label}</span>}
+          {running && (
+            <button
+              onClick={stopRunning}
+              title="Mata el proceso de envío si todavía no confirmó en Rekordbox - si ya había escrito, esto llega tarde y no deshace nada"
+              style={{ marginLeft: 'auto', background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.danger, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
+            >
+              Detener
+            </button>
+          )}
           {completed && (
             <button
               onClick={() => void clearDone()}
@@ -110,6 +133,7 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
             </button>
           )}
         </div>
+        {stopMessage && <div style={{ fontSize: 10.5, color: colors.danger, marginTop: 4 }}>{stopMessage}</div>}
       </div>
       {queue.items.filter((i) => i.status === 'queued').map((item) => (
         <div key={item.id} style={{ padding: '6px 16px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
