@@ -7,7 +7,7 @@
 // per track (that loop ran with no server-side lock at all; the same queue now also serves the lone "Analyze"
 // button, so the two can never race each other into running Melody/Vocal twice at once, which alone uses ~4GB).
 // Progress is shown by the shared AnalysisRunsBar.tsx (bottom of the app, visible from any section) - not here.
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { colors, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 
@@ -97,6 +97,41 @@ export default function UnanalyzedTracksSection() {
   }
   const enqueueAll = () => void enqueue(tracks ?? [])
   const enqueueSelected = () => void enqueue((tracks ?? []).filter((t) => selected.has(t.content_id)))
+
+  // 2026-10-14 (import-automation, point 7: "aparece solo en Finder, sin acción manual"): previously this list
+  // only ever (re)loaded on an explicit "Buscar tracks nuevos" click - correct for a track Rekordbox already had,
+  // but a track that just went through the automatic "Enviar a Rekordbox" + poll-until-analyzed flow needs this
+  // list to notice it ON ITS OWN. Two triggers, neither one requires the user to do anything: (a) load once right
+  // when this section mounts (most of the time the user opens Prepare well after the track became ready), and
+  // (b) a light poll of the analyzed-poller's own cumulative counter (rekordboxAnalyzedPoller.ts) while mounted -
+  // re-searches only when that counter actually grows, never on a fixed timer regardless of anything changing.
+  useEffect(() => {
+    void search()
+  }, [search])
+
+  const seenAdvancedCount = useRef<number | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    const poll = () => {
+      fetch('/api/tracks/analyzed-poll-status')
+        .then((r) => r.json())
+        .then((body: { advancedCount: number }) => {
+          if (cancelled) return
+          if (seenAdvancedCount.current === null) {
+            seenAdvancedCount.current = body.advancedCount // baseline on first read - never re-search for history
+            return
+          }
+          if (body.advancedCount > seenAdvancedCount.current) {
+            seenAdvancedCount.current = body.advancedCount
+            void search()
+          }
+        })
+        .catch(() => {})
+    }
+    poll()
+    const id = setInterval(poll, 20000)
+    return () => { cancelled = true; clearInterval(id) }
+  }, [search])
 
   return (
     <div>

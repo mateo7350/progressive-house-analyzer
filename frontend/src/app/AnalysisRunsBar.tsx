@@ -146,11 +146,6 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
     <div
       className="pha-enter"
       style={{
-        position: 'fixed',
-        left: sidebarWidth,
-        right: 0,
-        bottom: 0,
-        zIndex: 900,
         display: 'flex',
         flexDirection: 'column',
         gap: 1,

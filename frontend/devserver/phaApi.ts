@@ -58,6 +58,12 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
   // queue paused, waiting for an explicit resume/add.
   const analysis = createAnalysisProxyApi()
   analysis.worker.start()
+  // 2026-10-14: the "Enviar a Rekordbox" queue + its analyzed-poller start here too, same lifetime as everything
+  // else createPhaApi() owns (point 1/5 of the import-automation design) - .start() reconciles an orphaned lock
+  // from a previous crash and always leaves the send queue paused (the next Discover import resumes it).
+  const trackRegistry = createTrackRegistryProxyApi()
+  trackRegistry.sendQueueWorker.start()
+  trackRegistry.analyzedPoller.start()
   const handle = chainMiddlewares([
     createRequestGuard(), // first: /api/* only from the PHA page or a local program (see requestGuard.ts)
     (req, res, next) => {
@@ -68,7 +74,7 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
     },
     createBandcampProxyApi(options.subsonicCreds),
     analysis.handle,
-    createTrackRegistryProxyApi(),
+    trackRegistry.handle,
     createDiscoverRecommendationsApi(),
     review.handle,
     createLibraryBackfillApi(),
@@ -79,6 +85,8 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
     close: () =>
       (closing ??= (async () => {
         analysis.worker.stopTicking()
+        trackRegistry.sendQueueWorker.stopTicking()
+        trackRegistry.analyzedPoller.stop()
         await review.close()
       })()),
   }

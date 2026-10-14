@@ -30,6 +30,8 @@ import {
 } from './trackRegistryStore'
 import { syncGroundTruth } from './registryWriter'
 import { REPO_ROOT } from './paths'
+import { SendToRekordboxQueueWorker } from './sendToRekordboxQueueWorker'
+import { RekordboxAnalyzedPoller } from './rekordboxAnalyzedPoller'
 
 const ROOT = REPO_ROOT
 const REGISTRY_PATH = join(ROOT, 'data', 'track_registry.json')
@@ -58,9 +60,14 @@ const SEND_TO_REKORDBOX_TIMEOUT_MS = 5 * 60 * 1000
 const TRACKS_ITEM_RE = /^\/api\/tracks\/([^/]+)\/(prepare|ground-truth-sync)$/
 
 /** This plugin's request handler, independent of Vite: devserver/phaApi.ts chains it with the others, for the
- * Vite dev server and for PHA's own server alike. */
-export function createTrackRegistryProxyApi(): Middleware {
-  return async (req, res, next) => {
+ * Vite dev server and for PHA's own server alike. Also returns the "Enviar a Rekordbox" queue worker and the
+ * analyzed-poller (2026-10-14, point 1/5 of the import-automation design) so phaApi.ts can start/stop them with
+ * the same lifetime as every other long-lived piece it owns (the analyze queue, the review Python worker). */
+export function createTrackRegistryProxyApi(
+  sendQueueWorker: SendToRekordboxQueueWorker = new SendToRekordboxQueueWorker(),
+  analyzedPoller: RekordboxAnalyzedPoller = new RekordboxAnalyzedPoller(),
+): { handle: Middleware; sendQueueWorker: SendToRekordboxQueueWorker; analyzedPoller: RekordboxAnalyzedPoller } {
+  const handle: Middleware = async (req, res, next) => {
     if (!req.url) return next()
     const reqUrl = new URL(req.url, 'http://localhost')
     const sendJson = (status: number, body: unknown) => {
@@ -270,15 +277,114 @@ export function createTrackRegistryProxyApi(): Middleware {
       }
     }
 
+    // ---- "Enviar a Rekordbox" automático (2026-10-14, point 1-4 of the import-automation design): persistent
+    // queue, one registryTrackId at a time, mirrors analysisQueueWorker.ts's own HTTP surface (queue/add/pause/
+    // resume/retry/remove below) almost one to one. The Discover import flow (AppShell.tsx) is the ONLY caller
+    // that auto-enqueues; the manual "Enviar a Rekordbox" button above (send-to-rekordbox) is untouched and keeps
+    // working standalone - resolve()'s own "status must be 'imported'" check (send_to_rekordbox_v1.py) is what
+    // keeps the two from ever double-sending the same track (see test_send_to_rekordbox_v1.py's own coverage).
+    if (reqUrl.pathname === '/api/tracks/send-queue' && req.method === 'GET') {
+      sendJson(200, sendQueueWorker.status())
+      return
+    }
+    if (reqUrl.pathname === '/api/tracks/send-queue/add' && req.method === 'POST') {
+      let body: Record<string, unknown> = {}
+      try {
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        body = raw ? JSON.parse(raw) : {}
+      } catch {
+        sendJson(400, { error: 'invalid_json_body' })
+        return
+      }
+      const items = Array.isArray(body.items) ? body.items : []
+      const normalized = items
+        .map((i) => ({
+          registryTrackId: String((i as Record<string, unknown>)?.registryTrackId ?? ''),
+          label: String((i as Record<string, unknown>)?.label ?? (i as Record<string, unknown>)?.registryTrackId ?? ''),
+        }))
+        .filter((i) => i.registryTrackId)
+      if (normalized.length === 0) {
+        sendJson(400, { error: 'missing_items' })
+        return
+      }
+      const { doc, addedIds } = sendQueueWorker.enqueue(normalized)
+      sendJson(202, { ...doc, addedIds })
+      return
+    }
+    if (reqUrl.pathname === '/api/tracks/send-queue/pause' && req.method === 'POST') {
+      sendJson(200, sendQueueWorker.pause())
+      return
+    }
+    if (reqUrl.pathname === '/api/tracks/send-queue/resume' && req.method === 'POST') {
+      sendJson(200, sendQueueWorker.resume())
+      return
+    }
+    if (reqUrl.pathname === '/api/tracks/send-queue/retry' && req.method === 'POST') {
+      let body: Record<string, unknown> = {}
+      try {
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        body = raw ? JSON.parse(raw) : {}
+      } catch {
+        sendJson(400, { error: 'invalid_json_body' })
+        return
+      }
+      const id = String(body.id ?? '')
+      if (!id) {
+        sendJson(400, { error: 'missing_id' })
+        return
+      }
+      sendJson(200, sendQueueWorker.retry(id))
+      return
+    }
+    // "Cancelar" (point 3): only a queued/blocked/finished item - see sendToRekordboxQueueStore.removeItem's own
+    // docstring for why a 'running' item is always refused here (no "stop" exists for this queue).
+    if (reqUrl.pathname === '/api/tracks/send-queue/remove' && req.method === 'POST') {
+      let body: Record<string, unknown> = {}
+      try {
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        body = raw ? JSON.parse(raw) : {}
+      } catch {
+        sendJson(400, { error: 'invalid_json_body' })
+        return
+      }
+      const id = String(body.id ?? '')
+      if (!id) {
+        sendJson(400, { error: 'missing_id' })
+        return
+      }
+      const { doc, removed } = sendQueueWorker.remove(id)
+      sendJson(200, { ...doc, removed })
+      return
+    }
+
+    // Point 5: the automatic --check-analyzed poller's own status, so the frontend (UnanalyzedTracksSection.tsx)
+    // can notice "something just got analyzed" live, without needing to poll master.db itself - it only reads
+    // this cumulative counter (see rekordboxAnalyzedPoller.ts's own docstring on why it's a counter, not a list).
+    if (reqUrl.pathname === '/api/tracks/analyzed-poll-status' && req.method === 'GET') {
+      sendJson(200, analyzedPoller.status())
+      return
+    }
+
     next()
   }
+  return { handle, sendQueueWorker, analyzedPoller }
 }
 
 export function trackRegistryProxyPlugin(): Plugin {
   return {
     name: 'track-registry-dev-proxy',
     configureServer(server) {
-      server.middlewares.use(createTrackRegistryProxyApi())
+      const { handle, sendQueueWorker, analyzedPoller } = createTrackRegistryProxyApi()
+      sendQueueWorker.start()
+      analyzedPoller.start()
+      server.httpServer?.once('close', () => {
+        sendQueueWorker.stopTicking()
+        analyzedPoller.stop()
+      })
+      server.middlewares.use(handle)
     },
   }
 }

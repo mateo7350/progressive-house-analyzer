@@ -16,6 +16,7 @@ import { useVocalState } from '../prepare/VocalSection'
 import { prefetchRecommendations } from '../discover/recommendationsCache'
 import { colors, pageStyle, FONT_UI, motion } from './theme'
 import AnalysisRunsBar, { type QueueStatus } from './AnalysisRunsBar'
+import SendToRekordboxBar from './SendToRekordboxBar'
 import ImportNoticesBar from './ImportNoticesBar'
 import { addImportSuccessNotice, addImportErrorNotice } from './importNoticesStore'
 
@@ -132,10 +133,23 @@ export default function AppShell() {
     void rhythmQuestions.refresh()
   }
 
-  function handleImported(result: { kind: 'success' | 'error'; artist: string; title: string; message?: string }) {
+  function handleImported(result: { kind: 'success' | 'error'; artist: string; title: string; message?: string; registryTrackId?: string }) {
     if (result.kind === 'success') {
       addImportSuccessNotice(result.artist, result.title)
       void review.refresh() // background: Library/Prepare pick up the new track without a page reload
+      // 2026-10-14 (import-automation, point 2): rating+color are already mandatory before Discover even allows
+      // "Importar" (DiscoverView.tsx's own missingClassification gate), so there is nothing left for the user to
+      // confirm here - auto-enqueue "Enviar a Rekordbox" straight away, no extra click. Fire-and-forget: the send
+      // queue bar (SendToRekordboxBar.tsx) is what actually shows progress/errors, never this call site.
+      if (result.registryTrackId) {
+        const label = `${result.artist} — ${result.title}`
+        void fetch('/api/tracks/send-queue/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: [{ registryTrackId: result.registryTrackId, label }] }),
+        }).catch(() => {}) // best-effort - a transient fetch failure here just means the user falls back to the
+        // existing manual "Enviar a Rekordbox" button in Library, never a silently lost track
+      }
     } else {
       addImportErrorNotice(result.artist, result.title, result.message ?? 'Error desconocido')
     }
@@ -204,7 +218,14 @@ export default function AppShell() {
           {section === 'trainer' && <MixTrainerApp onSessionChange={setInTrainerSession} />}
         </div>
       </main>
-      <AnalysisRunsBar sidebarWidth={sidebarWidth} onQueueChanged={handleQueueChanged} />
+      {/* Both bars stack in normal flow inside ONE fixed-position wrapper (2026-10-14) - each bar used to be its
+          own position:fixed/bottom:0 element, which overlapped instead of stacking the moment both had something
+          to show (an import mid-send while an analysis also runs). SendToRekordboxBar first, AnalysisRunsBar last,
+          so Analyze keeps sitting at the very bottom edge exactly where it always did when alone. */}
+      <div style={{ position: 'fixed', left: sidebarWidth, right: 0, bottom: 0, zIndex: 900, display: 'flex', flexDirection: 'column', transition: `left ${motion.base} ${motion.ease}` }}>
+        <SendToRekordboxBar sidebarWidth={sidebarWidth} />
+        <AnalysisRunsBar sidebarWidth={sidebarWidth} onQueueChanged={handleQueueChanged} />
+      </div>
       <ImportNoticesBar sidebarWidth={sidebarWidth} onViewLibrary={() => setSection('library')} />
     </div>
   )

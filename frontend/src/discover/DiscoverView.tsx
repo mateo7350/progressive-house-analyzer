@@ -140,6 +140,12 @@ interface ImportResult {
   artist: string
   title: string
   message?: string
+  /** 2026-10-14 (import-automation): the Registry entry id for a successful single-file import, so the caller
+   * (AppShell.tsx) can auto-enqueue "Enviar a Rekordbox" without the user clicking anything - bandcampProxyPlugin.ts
+   * already returns this per file (`files[i].registry.registryTrackId`), it just never left this component before.
+   * Left undefined for a multi-file import (a .zip release) or when the Registry write itself failed - the
+   * automatic send only ever applies to the one-file, cleanly-registered case. */
+  registryTrackId?: string
 }
 
 export default function DiscoverView({ onImported }: { onImported?: (result: ImportResult) => void } = {}) {
@@ -413,11 +419,18 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
       })
       const body = await res.json()
       if (!res.ok) throw new Error(body.error || `import failed (${res.status})`)
-      const paths: string[] = (body.files ?? []).map((f: { audioPath: string }) => f.audioPath)
+      const files: Array<{ audioPath: string; registry?: { registryTrackId: string } | { error: string } }> = body.files ?? []
+      const paths: string[] = files.map((f) => f.audioPath)
       setImportedPaths((prev) => ({ ...prev, [result.id]: paths }))
       setImportState((prev) => ({ ...prev, [result.id]: 'done' }))
       const title = paths.length > 1 ? `${result.title} (${paths.length} archivos)` : result.title
-      onImported?.({ kind: 'success', artist: result.artist, title })
+      // Only a clean single-file import with a real Registry entry is eligible for the automatic "Enviar a
+      // Rekordbox" (AppShell.tsx) - a multi-file release has no one track to send, and a registry error (rare:
+      // see registerOne's own try/except in bandcampProxyPlugin.ts) must never be silently auto-sent anyway.
+      const registryTrackId = files.length === 1 && files[0].registry && 'registryTrackId' in files[0].registry
+        ? (files[0].registry as { registryTrackId: string }).registryTrackId
+        : undefined
+      onImported?.({ kind: 'success', artist: result.artist, title, registryTrackId })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       setImportError((prev) => ({ ...prev, [result.id]: message }))
