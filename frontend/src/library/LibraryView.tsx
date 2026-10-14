@@ -9,7 +9,7 @@
 // pipeline produced this track's proposed cues) - that tag is never shown here at all, on purpose: it's plumbing,
 // not something the user organizes by. Libraries are the opposite: entirely user-owned, starting empty (every
 // track "Unassigned" until the user sorts them). See track_libraries.py and libraryState.ts.
-import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { useEffect, useState, type ReactNode, type CSSProperties } from 'react'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, pageContentStyle, segmentedItem, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
@@ -17,13 +17,12 @@ import { decisionLabel, libraryCounts, normalizePath, splitArtistTitle, unassign
 import type { ReviewState } from '../prepare/ReviewSection'
 import WriteMarkPill from '../prepare/WriteMarkPill'
 import type { LibraryState } from './libraryState'
-import { useAvailableListHeight } from '../app/useAvailableListHeight'
 import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend } from './libraryUnanalyzedLogic'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { SkeletonRows } from '../app/LoadingSkeleton'
 
 /** null = "All", 'unassigned' = no library, otherwise a library id. */
-type LibraryFilter = null | 'unassigned' | string
+export type LibraryFilter = null | 'unassigned' | string
 
 const smallBtn = buttonSmall
 
@@ -33,8 +32,39 @@ const tdSecondary: CSSProperties = { ...td, color: colors.textFaint, fontSize: 1
 
 // Hover highlight is a global CSS rule (motion.css's `tbody tr:hover`, matching colors.card) rather than
 // useState/onMouseEnter/onMouseLeave - real :hover animates on its own, no JS needed.
-function LibraryRow({ children }: { children: ReactNode }) {
-  return <tr style={{ borderBottom: `1px solid ${colors.rowDivider}` }}>{children}</tr>
+// 2026-10-14 (row-click redesign): `onClick`/`clickable`/`title` let a row open in Prepare/Review (real entries) or
+// show why it can't (virtual "sin analizar todavía" rows - point 4: cursor default + tooltip, never a dead click
+// that looks clickable). The library `<select>` cell stops its own click from bubbling here (see LibraryPicker),
+// so picking a library never also fires the row's own onClick.
+function LibraryRow({ children, onClick, clickable, title }: { children: ReactNode; onClick?: () => void; clickable: boolean; title?: string }) {
+  return (
+    <tr onClick={onClick} title={title} style={{ borderBottom: `1px solid ${colors.rowDivider}`, cursor: clickable ? 'pointer' : 'default' }}>
+      {children}
+    </tr>
+  )
+}
+
+/** Inline per-row library picker (2026-10-14, replaces the old "Select tracks" -> checkbox -> separate "Move to…"
+ * select -> "Move" button flow for the single-track case: one change IS the action, no intermediate steps). Stops
+ * its own click from bubbling to the row's onClick (LibraryRow above) - otherwise opening the dropdown (a native
+ * click on the <select>) would also trigger row navigation/selection the instant it opens. */
+function LibraryPicker({ value, libraries, onChange }: { value: string | null; libraries: Array<{ id: string; name: string }>; onChange: (libraryId: string | null) => void }) {
+  return (
+    <td style={{ ...td, textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+      <select
+        value={value ?? 'unassigned'}
+        onChange={(ev) => onChange(ev.target.value === 'unassigned' ? null : ev.target.value)}
+        style={{ ...inputStyle, width: '100%', maxWidth: 160, padding: '3px 6px', fontSize: 11 }}
+      >
+        <option value="unassigned">Unassigned</option>
+        {libraries.map((lib) => (
+          <option key={lib.id} value={lib.id}>
+            {lib.name}
+          </option>
+        ))}
+      </select>
+    </td>
+  )
 }
 
 /** Reuses decisionLabel (reviewLogic.ts, already covers "Decisión vieja"/pending/approved/corrected) rather than
@@ -162,9 +192,29 @@ function LibraryTab({ id, name, count, active, onSelect, onRename, onDelete }: {
   )
 }
 
-export default function LibraryView({ review, libraries }: { review: ReviewState; libraries: LibraryState }) {
-  const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>(null)
-  const [query, setQuery] = useState('')
+export default function LibraryView({
+  review,
+  libraries,
+  onOpenTrack,
+  libraryFilter,
+  setLibraryFilter,
+  query,
+  setQuery,
+}: {
+  review: ReviewState
+  libraries: LibraryState
+  onOpenTrack?: (key: string) => void
+  // 2026-10-14 (row-click redesign, real bug found in the Edge verification of this round): lifted to AppShell.tsx
+  // (same pattern as `review`/`vocal`/`libraries` above it) - LibraryView fully unmounts/remounts on every section
+  // switch (no router, see AppShell.tsx's own comment on this), so a plain local useState here reset to "All"/""
+  // every time the user came back from opening a track in Prepare. Lifting just these two keeps the rest of
+  // LibraryView's state (selectMode, selectedKeys, creating, the send-to-Rekordbox dialog) local and disposable,
+  // which is correct - only the FILTER the user was looking at needs to survive the round trip.
+  libraryFilter: LibraryFilter
+  setLibraryFilter: (f: LibraryFilter) => void
+  query: string
+  setQuery: (q: string) => void
+}) {
   const [creating, setCreating] = useState(false)
   const [selectMode, setSelectMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
@@ -319,14 +369,15 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
     setSendError('')
     setSendReport(null)
   }
-  // Same fixed-height, own-scrollbar treatment as Prepare's Finder/Review/Pipeline lists (useAvailableListHeight),
-  // so Library reads as roughly the same height at a glance instead of growing to fit all ~249 rows.
-  const sectionRef = useRef<HTMLDivElement>(null)
-  const tableWrapRef = useRef<HTMLDivElement>(null)
-  const tableMaxHeight = useAvailableListHeight(sectionRef, tableWrapRef)
 
-  const counts = libraryCounts(review.entries, libraries.assignments)
-  const unassigned = unassignedCount(review.entries, libraries.assignments)
+  // 2026-10-14 (tab-badge bug fix): badges must count the SAME universe the table actually renders - real
+  // review.entries AND "sin analizar todavía" virtual rows alike (registryKey(...)-keyed, same key the table body
+  // below already uses for them) - never review.entries alone, which is what silently made "Unassigned" read
+  // "(12)" while rendering 16 rows. A plain {key} shape is enough; libraryCounts/unassignedCount are generic over
+  // it (reviewLogic.ts).
+  const allAssignableKeys = [...review.entries.map((e) => ({ key: e.key })), ...unanalyzedImports.map((t) => ({ key: registryKey(t.registryTrackId) }))]
+  const counts = libraryCounts(allAssignableKeys, libraries.assignments)
+  const unassigned = unassignedCount(allAssignableKeys, libraries.assignments)
 
   const entries = review.entries.filter((e) => {
     if (query && !e.name.toLowerCase().includes(query.toLowerCase())) return false
@@ -371,7 +422,7 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
   }
 
   return (
-    <div ref={sectionRef} style={pageContentStyle}>
+    <div style={pageContentStyle}>
       <SectionHeader
         title="Library"
         subtitle={
@@ -527,15 +578,19 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
         </div>
       )}
 
-      <div ref={tableWrapRef} style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 14, maxHeight: tableMaxHeight, overflowY: 'auto', background: colors.bg }}>
+      {/* 2026-10-14: no more maxHeight/overflowY here - the table now grows/shrinks with its real content (a
+          1-row search result is a 1-row-tall box, not an empty 1000px one) and the PAGE's own scroll (AppShell's
+          <main style={{overflow:'auto'}}>) is what moves through a long list - Ctrl+F and normal scroll both work
+          again, same as any other page. */}
+      <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 14, background: colors.bg }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, tableLayout: 'fixed' }}>
           <colgroup>
             {selectMode && <col style={{ width: '4%' }} />}
-            <col style={{ width: '32%' }} />
-            <col style={{ width: '22%' }} />
-            <col style={{ width: '9%' }} />
-            <col style={{ width: '17%' }} />
-            <col style={{ width: '16%' }} />
+            <col style={{ width: '30%' }} />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '8%' }} />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: '20%' }} />
           </colgroup>
           <thead>
             <tr style={{ textAlign: 'left', color: colors.textFaint, borderBottom: `1px solid ${colors.divider}`, fontSize: 11, background: colors.bg, position: 'sticky', top: 0, zIndex: 1 }}>
@@ -550,12 +605,16 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
           <tbody>
             {entries.map((e) => {
               const { artist, title } = splitArtistTitle(e.name)
-              const libId = libraries.assignments[e.key]
-              const libName = libId ? (libraries.libraries.find((l) => l.id === libId)?.name ?? '—') : '—'
+              const libId = libraries.assignments[e.key] ?? null
+              // 2026-10-14 (row-click redesign, point b/e): outside Select mode, the row opens this track in
+              // Prepare/Review (review.select(key) + switching section, both done by AppShell's onOpenTrack -
+              // reuses the SAME selectedKey ReviewSection.tsx already reads, no second "which track is focused"
+              // state). In Select mode the row instead toggles its own checkbox - never both at once.
+              const rowClick = () => (selectMode ? toggleSelected(e.key) : onOpenTrack?.(e.key))
               return (
-                <LibraryRow key={e.key}>
+                <LibraryRow key={e.key} onClick={rowClick} clickable={selectMode || Boolean(onOpenTrack)}>
                   {selectMode && (
-                    <td style={td}>
+                    <td style={td} onClick={(ev) => ev.stopPropagation()}>
                       <input type="checkbox" checked={selectedKeys.has(e.key)} onChange={() => toggleSelected(e.key)} />
                     </td>
                   )}
@@ -571,14 +630,13 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
                       <RekordboxStatusChip status={discoverInfoByPath.get(normalizePath(e.path))?.rekordboxStatus ?? null} />
                     </span>
                   </td>
-                  <td style={{ ...tdSecondary, textAlign: 'right', color: libId ? colors.textDim : colors.textFaint }}>{libName}</td>
+                  <LibraryPicker value={libId} libraries={libraries.libraries} onChange={(id) => void libraries.assign([e.key], id)} />
                 </LibraryRow>
               )
             })}
             {filteredUnanalyzedImports.map((t) => {
               const key = registryKey(t.registryTrackId)
-              const libId = libraries.assignments[key]
-              const libName = libId ? (libraries.libraries.find((l) => l.id === libId)?.name ?? '—') : '—'
+              const libId = libraries.assignments[key] ?? null
               const name = t.title || t.artist || 'Untitled'
               // 'analyzed' (2026-10-07, Joggen's case) is already a real Rekordbox track - never selectable for
               // "Enviar a Rekordbox" (resolveEligibleRegistryIds already refuses it too; disabling the checkbox
@@ -586,10 +644,14 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
               // what's missing, not Rekordbox - the "Sin analizar" wording is reserved for imported/sent rows.
               const alreadyInRekordbox = t.rekordboxStatus === 'analyzed'
               const legend = unanalyzedLegend(t.rekordboxStatus)
+              // 2026-10-14 (point 4): a virtual row has no review.entries counterpart at all - nothing in
+              // Prepare/Review to open yet (PHA's own pipeline never ran on it). Never navigable: cursor stays
+              // default and a tooltip explains why, instead of looking clickable and doing nothing.
+              const rowClick = () => (selectMode ? (alreadyInRekordbox ? undefined : toggleSelected(key)) : undefined)
               return (
-                <LibraryRow key={key}>
+                <LibraryRow key={key} onClick={rowClick} clickable={selectMode && !alreadyInRekordbox} title={selectMode ? undefined : 'Todavía no analizado por PHA'}>
                   {selectMode && (
-                    <td style={td}>
+                    <td style={td} onClick={(ev) => ev.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={selectedKeys.has(key)}
@@ -612,7 +674,7 @@ export default function LibraryView({ review, libraries }: { review: ReviewState
                       <RatingColorBadge rating={t.rating} color={t.color} />
                     </span>
                   </td>
-                  <td style={{ ...tdSecondary, textAlign: 'right', color: libId ? colors.textDim : colors.textFaint }}>{libName}</td>
+                  <LibraryPicker value={libId} libraries={libraries.libraries} onChange={(id) => void libraries.assign([key], id)} />
                 </LibraryRow>
               )
             })}

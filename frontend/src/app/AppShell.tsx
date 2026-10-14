@@ -5,7 +5,7 @@
 // Visual language: design-export-v1 "Visual System.dc.html".
 import { useEffect, useRef, useState } from 'react'
 import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import LibraryView from '../library/LibraryView'
+import LibraryView, { type LibraryFilter } from '../library/LibraryView'
 import { useLibraryState } from '../library/libraryState'
 import DiscoverView from '../discover/DiscoverView'
 import PrepareView from '../prepare/PrepareView'
@@ -96,6 +96,13 @@ export default function AppShell() {
   // hidden bug) - PrepareView still fully unmounts/remounts, only the data itself survives, one level up.
   const review = useReviewState()
   const vocal = useVocalState()
+  // 2026-10-14 (Library row-click redesign, bug found in this round's own Edge verification): lifted here for the
+  // same reason `review`/`vocal` are - LibraryView fully unmounts/remounts on every section switch, so its own
+  // local useState for these reset to "All"/"" every time the user opened a track in Prepare and came back. Only
+  // the filter/search survive the round trip; everything else in LibraryView (selectMode, the send-to-Rekordbox
+  // dialog, etc.) stays local and disposable on purpose.
+  const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>(null)
+  const [libraryQuery, setLibraryQuery] = useState('')
   // "Preguntas" (2026-10-02): the same question state for the Melody and Rhythm bits.
   const melodyQuestions = useVocalState('melody')
   const rhythmQuestions = useVocalState('rhythm')
@@ -131,6 +138,17 @@ export default function AppShell() {
     void vocal.refresh()
     void melodyQuestions.refresh()
     void rhythmQuestions.refresh()
+  }
+
+  // 2026-10-14 (Library row-click redesign, point b): opens a specific track straight in Prepare/Review, from a
+  // Library row click. Reuses `review.select` (useReviewState's own ReviewState, already the thing
+  // ReviewSection.tsx reads as `state.selectedKey` to decide which row's detail panel is open) instead of a new,
+  // second "which track is focused" state - PrepareView always mounts fresh on a section switch (fully
+  // unmounts/remounts, see the comment above `review`) with its own `prepTab` defaulting to 'review', so this
+  // never needs to also force that tab - it's already where a fresh PrepareView lands.
+  function openTrackInPrepare(key: string) {
+    review.select(key)
+    setSection('prepare')
   }
 
   function handleImported(result: { kind: 'success' | 'error'; artist: string; title: string; message?: string; registryTrackId?: string }) {
@@ -211,7 +229,17 @@ export default function AppShell() {
             comment above), which replays the pha-enter fade-in (motion.css) every time. A plain wrapper div, not
             constrained, so it doesn't fight Trainer's own unconstrained-width requirement. */}
         <div key={section} className="pha-enter" style={{ width: '100%', height: '100%' }}>
-          {section === 'library' && <LibraryView review={review} libraries={libraries} />}
+          {section === 'library' && (
+            <LibraryView
+              review={review}
+              libraries={libraries}
+              onOpenTrack={openTrackInPrepare}
+              libraryFilter={libraryFilter}
+              setLibraryFilter={setLibraryFilter}
+              query={libraryQuery}
+              setQuery={setLibraryQuery}
+            />
+          )}
           {section === 'discover' && <DiscoverView onImported={handleImported} />}
           {section === 'prepare' && <PrepareView review={review} vocal={vocal} melody={melodyQuestions} rhythm={rhythmQuestions} libraries={libraries} />}
           {section === 'settings' && <SettingsView />}

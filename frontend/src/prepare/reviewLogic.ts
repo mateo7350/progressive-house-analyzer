@@ -88,7 +88,12 @@ export interface TrackLibrary {
   createdAt: string
 }
 
-export function libraryCounts(entries: ReviewEntry[], assignments: Record<string, string>): Map<string, number> {
+// 2026-10-14 (Library tab-badge bug): generic over `{key}`, same convention as filterByLibrary below, so a caller
+// can pass REAL review.entries AND Library's own "sin analizar todavía" virtual rows (registryKey(...)-keyed, see
+// libraryUnanalyzedLogic.ts) in ONE combined list - these badges must count the exact same universe LibraryView.tsx
+// actually renders, or they silently drift the moment anything virtual gets assigned a library (confirmed: the
+// Unassigned tab already read "(12)" while rendering 16 rows, because only review.entries was ever counted here).
+export function libraryCounts<T extends { key: string }>(entries: T[], assignments: Record<string, string>): Map<string, number> {
   const counts = new Map<string, number>()
   for (const e of entries) {
     const id = assignments[e.key]
@@ -97,7 +102,7 @@ export function libraryCounts(entries: ReviewEntry[], assignments: Record<string
   return counts
 }
 
-export function unassignedCount(entries: ReviewEntry[], assignments: Record<string, string>): number {
+export function unassignedCount<T extends { key: string }>(entries: T[], assignments: Record<string, string>): number {
   return entries.filter((e) => !assignments[e.key]).length
 }
 

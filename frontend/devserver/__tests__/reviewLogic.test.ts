@@ -926,6 +926,33 @@ test('unassignedCount: only entries with no assignment key at all', () => {
   assert.equal(unassignedCount(es, { a: 'lib1', b: 'lib1', c: 'lib2' }), 0)
 })
 
+// 2026-10-14 (Library tab-badge bug, real case: "Unassigned (12)" vs 16 rendered rows): both functions are generic
+// over `{key}` precisely so a caller (LibraryView.tsx) can pass a list that MIXES real review.entries with
+// Library's own "sin analizar todavía" virtual rows (registryKey(...)-keyed plain objects, never a ReviewEntry) -
+// the bug was that only review.entries was ever counted, while the table rendered both. These tests use plain
+// {key} objects (no `entry()` helper) to prove the generic bound actually accepts a non-ReviewEntry shape, not
+// just ReviewEntry coincidentally satisfying it.
+test('libraryCounts counts a mixed list of real AND virtual {key} rows together', () => {
+  const mixed = [{ key: 'real-1' }, { key: 'real-2' }, { key: 'registry_virtual-1' }, { key: 'registry_virtual-2' }]
+  const counts = libraryCounts(mixed, { 'real-1': 'lib1', 'registry_virtual-1': 'lib1', 'real-2': 'lib2' })
+  assert.deepEqual([...counts.entries()].sort(), [['lib1', 2], ['lib2', 1]])
+})
+
+test('libraryCounts: a virtual row assigned to a NAMED library is counted in that library\'s badge, not just Unassigned', () => {
+  // The exact scenario asked for: assign one virtual ("sin analizar todavía") track to a named library and
+  // confirm the badge for THAT library includes it - not only the Unassigned tab's own count.
+  const mixed = [{ key: 'real-1' }, { key: 'registry_virtual-1' }, { key: 'registry_virtual-2' }]
+  const counts = libraryCounts(mixed, { 'registry_virtual-1': 'musica-actual' })
+  assert.equal(counts.get('musica-actual'), 1)
+  assert.equal(unassignedCount(mixed, { 'registry_virtual-1': 'musica-actual' }), 2) // real-1 + registry_virtual-2
+})
+
+test('unassignedCount on a mixed list matches the real Unassigned-tab bug (12 real + 4 virtual = 16, none assigned)', () => {
+  const real = Array.from({ length: 12 }, (_, i) => ({ key: `real-${i}` }))
+  const virtual = Array.from({ length: 4 }, (_, i) => ({ key: `registry_virtual-${i}` }))
+  assert.equal(unassignedCount([...real, ...virtual], {}), 16) // not 12 - the bug's own old, wrong answer
+})
+
 const vc = (ms: number, bits: string, color: string): PreviewCue => ({ index: null, cue: 'PHA ' + bits, state_bits: bits, color_label: color, color: null,
   analyzer_ms: ms, ms, simple_ms: ms, beat_in_bar: 1, shift_beats: 0, offset_ms: 0, bar: Math.round(ms / 2000) + 1, pulse: 1, absolutePulse: Math.round(ms / 500) + 1 })
 
