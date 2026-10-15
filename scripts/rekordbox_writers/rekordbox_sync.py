@@ -166,6 +166,57 @@ def source_color_mismatch(cue: dict) -> bool:
            (num is not None and int(num) != int(canon))
 
 
+def onset_adjusted_plan(plan: dict, grid: list[dict] | None) -> dict:
+    """``plan`` with its is_first_section cue (if any) moved from the raw analyzer position to a later grid beat
+    at/after a strong onset (audio_probe.first_strong_onset_ms) - skips a faint noise/breath intro that the looser
+    first_audible_ms rule still catches (that rule is untouched, used only as the phrase-rule phase anchor
+    elsewhere). Never earlier than the onset, every other cue untouched.
+
+    The new beat is NOT just the nearest one >= onset: ``snap_cues_to_downbeat`` requires every cue in the track to
+    land on the SAME ``shift_beats`` (bar-phase) to reach beat_in_bar==1, so the candidate must keep the exact
+    ``shift_beats`` the cue's OLD position already had (whatever that was) - otherwise this cue alone could demand a
+    different shift than the rest of the track and turn a phase-consistent track into PHASE_INCONSISTENT. If no
+    later beat shares that shift (rare - would need a non-constant bar length), this is a no-op.
+
+    Returns ``plan`` unchanged if there's no first-section cue, no grid/path, no onset found, the onset is at/before
+    the cue's current position, or the grid can't be snapped at all (fail closed - never guess)."""
+    cues = plan.get("cues") or []
+    path = plan.get("path")
+    if not cues or not grid or not path:
+        return plan
+    idx = next((i for i, c in enumerate(cues) if c.get("is_first_section")), None)
+    if idx is None:
+        return plan
+    import audio_probe
+    onset_ms = audio_probe.first_strong_onset_ms(path)
+    if onset_ms is None:
+        return plan
+    old_ms = float(cues[idx]["start_seconds"]) * 1000.0
+    if onset_ms <= old_ms:
+        return plan
+    try:
+        target_shift = snap_cues_to_downbeat([old_ms], grid)["cues"][0]["shift_beats"]
+    except ValueError:
+        return plan
+    new_ms = None
+    for b in sorted(grid, key=lambda b: b["time_ms"]):
+        bt = float(b["time_ms"])
+        if bt < onset_ms:
+            continue
+        try:
+            shift = snap_cues_to_downbeat([bt], grid)["cues"][0]["shift_beats"]
+        except ValueError:
+            continue
+        if shift == target_shift:
+            new_ms = bt
+            break
+    if new_ms is None or new_ms <= old_ms:
+        return plan
+    new_cues = list(cues)
+    new_cues[idx] = {**new_cues[idx], "start_seconds": new_ms / 1000.0}
+    return {**plan, "cues": new_cues}
+
+
 def decide_track(plan: dict, grid: list[dict] | None, n_manual_cues: int = 0, decision: dict | None = None, audible_ms: float | None = None,
                  force_manual: bool = False) -> dict:
     """Snap + guards for one track. ``status`` is OK or BLOCKED; never raises.
@@ -469,6 +520,8 @@ def inspect_track(session, tables, plan, decisions_dir=None, probe=True, decisio
     memory = [c for c in allc if int(c.Kind) == 0]
     manual = [c for c in memory if not c.Comment or not PHA_RE.fullmatch(c.Comment)]
     grid, gerr = load_grid(track)
+    if probe:
+        plan = onset_adjusted_plan(plan, grid)
     key, dec = _find_decision(plan, track.ID, decisions_dir)
     fp = rd.fingerprint(plan, grid)
     if decision_override is not None:  # unsaved draft from the UI: evaluate as if it were saved now

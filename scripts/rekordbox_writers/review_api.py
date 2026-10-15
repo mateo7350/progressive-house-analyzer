@@ -453,7 +453,8 @@ def cmd_preview(req: dict) -> dict:
             except ValueError as exc:
                 raise ApiError("BAD_DECISION", str(exc))
         d = sync.inspect_track(db.session, tables, plan, decision_override=override)
-        auto = sync.decide_track(plan, d["grid"], 0, audible_ms=d.get("first_audible_ms")) if d.get("grid") else None
+        auto_plan = sync.onset_adjusted_plan(plan, d["grid"]) if d.get("grid") else plan
+        auto = sync.decide_track(auto_plan, d["grid"], 0, audible_ms=d.get("first_audible_ms")) if d.get("grid") else None
         grid = d.get("grid") or []
         loc = Locator(grid)
         base = override if override is not None else (d["decision"] if rd.usable(d["decision"], d["fingerprint"]) else None) or {}

@@ -17,6 +17,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 WRITERS = ROOT / "scripts" / "rekordbox_writers"
@@ -26,6 +27,7 @@ sys.path.insert(0, str(WRITERS))
 import review_decisions as rd  # noqa: E402
 import review_flags as rf  # noqa: E402
 import rekordbox_sync as sync  # noqa: E402
+import audio_probe  # noqa: E402
 from src.memory_cue_projection import project_state_runs  # noqa: E402
 
 # review_api.py imports pyrekordbox (via export_rekordbox_waveform_for_trainer_v1) at module level - only installed
@@ -214,6 +216,62 @@ class LimitStaysTenEverywhereTests(unittest.TestCase):
         plan = plan_with_cues(cues)
         flags = rf.compute_flags(plan, grid=None, in_rekordbox=False)
         self.assertFalse(any(f["code"] == "OVER_LIMIT" for f in flags))
+
+
+class OnsetAdjustedPlanTests(unittest.TestCase):
+    """2026-10-15: the first-section cue is moved past a faint noise/breath intro (audio_probe.first_strong_onset_ms,
+    its own -15dB rule, never AUDIBLE_REL/first_audible_ms_from_samples - those stay exactly as they were and keep
+    anchoring the phrase rule elsewhere) to the first grid beat at/after that onset. Never before the onset, never
+    off the grid, every other cue untouched."""
+
+    def test_no_first_section_cue_is_a_no_op(self):
+        grid = make_grid(beats=40)
+        plan = plan_with_cues([content_cue(8.0), content_cue(16.0)])
+        with patch.object(audio_probe, "first_strong_onset_ms", return_value=3000.0):
+            self.assertIs(sync.onset_adjusted_plan(plan, grid), plan)
+
+    def test_onset_well_after_the_grid_start_moves_the_cue_to_the_matching_downbeat(self):
+        # old cue0 sits exactly on beat_in_bar==1 (shift_beats 0, start_ms=100.0, i=0). The nearest grid beat >=
+        # 600ms is i=2 (~1067.7ms, beat_in_bar 3) - a DIFFERENT shift than 0, so it must be skipped: only i=4
+        # (~2035.5ms) is both >= 600ms and beat_in_bar==1 (shift 0), matching the cue's own current phase.
+        grid = make_grid(beats=40, start_ms=100.0, bpm=124.0)  # beats every ~483.87ms, 4 per bar
+        plan = plan_with_cues([first_section_cue(start_seconds=0.1), content_cue(8.0)])
+        with patch.object(audio_probe, "first_strong_onset_ms", return_value=600.0):
+            out = sync.onset_adjusted_plan(plan, grid)
+        nearest_beat_ms = next(g["time_ms"] for g in grid if g["time_ms"] >= 600.0)
+        expected_beat_ms = next(g["time_ms"] for g in grid if g["time_ms"] >= 600.0 and g["beat_in_bar"] == 1)
+        self.assertNotEqual(nearest_beat_ms, expected_beat_ms)  # the naive "nearest beat" would be wrong
+        self.assertAlmostEqual(out["cues"][0]["start_seconds"] * 1000.0, expected_beat_ms)
+        self.assertGreaterEqual(out["cues"][0]["start_seconds"] * 1000.0, 600.0)  # never before the onset
+        self.assertEqual(out["cues"][1]["start_seconds"], 8.0)  # every other cue untouched
+
+    def test_no_onset_found_is_a_no_op(self):
+        grid = make_grid(beats=40)
+        plan = plan_with_cues([first_section_cue(start_seconds=0.1), content_cue(8.0)])
+        with patch.object(audio_probe, "first_strong_onset_ms", return_value=None):
+            self.assertIs(sync.onset_adjusted_plan(plan, grid), plan)
+
+    def test_onset_at_or_before_the_current_cue_is_a_no_op(self):
+        # the first grid beat is 100ms; an onset found at 50ms resolves to that same 100ms beat, already where the
+        # cue sits today - nothing to correct, and it must never move the cue EARLIER either.
+        grid = make_grid(beats=40, start_ms=100.0)
+        plan = plan_with_cues([first_section_cue(start_seconds=0.1), content_cue(8.0)])
+        with patch.object(audio_probe, "first_strong_onset_ms", return_value=50.0):
+            self.assertIs(sync.onset_adjusted_plan(plan, grid), plan)
+
+    def test_no_grid_or_no_path_is_a_no_op(self):
+        plan = plan_with_cues([first_section_cue(), content_cue(8.0)])
+        grid = make_grid(beats=40)
+        with patch.object(audio_probe, "first_strong_onset_ms", return_value=2000.0):
+            self.assertIs(sync.onset_adjusted_plan(plan, None), plan)
+            no_path = {**plan, "path": None}
+            self.assertIs(sync.onset_adjusted_plan(no_path, grid), no_path)
+
+    def test_onset_past_the_last_grid_beat_is_a_no_op(self):
+        grid = make_grid(beats=10, bpm=124.0, start_ms=100.0)  # grid ends well before 60s
+        plan = plan_with_cues([first_section_cue(start_seconds=0.1), content_cue(8.0)])
+        with patch.object(audio_probe, "first_strong_onset_ms", return_value=60000.0):
+            self.assertIs(sync.onset_adjusted_plan(plan, grid), plan)
 
 
 if __name__ == "__main__":
