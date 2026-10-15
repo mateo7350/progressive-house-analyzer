@@ -46,6 +46,7 @@ import {
   RecentlyShown,
 } from './discoverRecommendationLimits'
 import { pickPublicStream, pickPublicStreamForTrack, buildStreamPath, isAllowedBandcampReleaseUrl, isAllowedStreamHost } from './discoverStream'
+import { load as loadDiscarded, loadDiscardedUrls, discard as discardRelease, undiscard as undiscardRelease } from './discoverDiscarded'
 import { Readable } from 'node:stream'
 import { computeRelevance, DEFAULT_TRUSTED_SEEDS } from '../src/discover/relevanceEngine'
 import { resolvePricing } from '../src/discover/bandcampDiscoveryProvider'
@@ -271,7 +272,12 @@ async function buildOnce(excludeShown: boolean): Promise<{ recommendations: Reco
   }
 
   const rawPool = interleaveRoundRobin(sourceLists, (u) => u).map((u) => dedup.get(u)!)
-  const freshPool = excludeShown ? rawPool.filter((c) => !recentlyShown.has(c.url)) : rawPool
+  // "No me interesa" (2026-10-14): same filtering point/pattern as excludeShown right below - exact-URL exclusion
+  // only, never fed into tagWeights/scoreCandidate (that scoring is already validated against real data; this
+  // round's own design explicitly ruled out influencing it). A discarded release simply never re-enters the pool.
+  const discardedUrls = loadDiscardedUrls()
+  const notDiscarded = rawPool.filter((c) => !discardedUrls.has(c.url))
+  const freshPool = excludeShown ? notDiscarded.filter((c) => !recentlyShown.has(c.url)) : notDiscarded
   const toEnrich = freshPool.slice(0, ENRICH_BUDGET)
 
   // 6: enrich candidate tags/pricing
@@ -414,6 +420,52 @@ export function createDiscoverRecommendationsApi(): Middleware {
     if (reqUrl.pathname === '/api/discover/stream-audio' && req.method === 'GET') {
       return handleStreamAudio(req, res, reqUrl.searchParams.get('url'), reqUrl.searchParams.get('track'))
     }
+
+    const sendJson = (status: number, body: unknown) => {
+      res.statusCode = status
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify(body))
+    }
+    const readJsonBody = async (): Promise<Record<string, unknown>> => {
+      let raw = ''
+      for await (const chunk of req) raw += chunk
+      return raw ? JSON.parse(raw) : {}
+    }
+
+    // "No me interesa" (2026-10-14): GET lists the "Descartados" panel's own entries; POST adds one (the card's
+    // own title/artist, so the list reads sensibly even without re-fetching recommendations); DELETE ("Deshacer")
+    // removes one, a no-op (never an error) if it wasn't there. None of these three ever touch Rekordbox or the
+    // recommendation scoring itself - see discoverDiscarded.ts's own header comment.
+    if (reqUrl.pathname === '/api/discover/discarded' && req.method === 'GET') {
+      const store = loadDiscarded()
+      return sendJson(200, { discarded: Object.entries(store.discarded).map(([url, e]) => ({ url, ...e })) })
+    }
+    if (reqUrl.pathname === '/api/discover/discard' && req.method === 'POST') {
+      let body: Record<string, unknown>
+      try {
+        body = await readJsonBody()
+      } catch {
+        return sendJson(400, { error: 'invalid_json_body' })
+      }
+      const url = String(body.url ?? '')
+      if (!url) return sendJson(400, { error: 'missing_url' })
+      discardRelease(url, String(body.title ?? ''), String(body.artist ?? ''))
+      recentlyShown.add([url]) // a discarded card also stops being offered by the very next refresh's own de-dup
+      return sendJson(200, { ok: true })
+    }
+    if (reqUrl.pathname === '/api/discover/undiscard' && req.method === 'DELETE') {
+      let body: Record<string, unknown>
+      try {
+        body = await readJsonBody()
+      } catch {
+        return sendJson(400, { error: 'invalid_json_body' })
+      }
+      const url = String(body.url ?? '')
+      if (!url) return sendJson(400, { error: 'missing_url' })
+      undiscardRelease(url)
+      return sendJson(200, { ok: true })
+    }
+
     if (reqUrl.pathname !== '/api/discover/recommendations' || req.method !== 'GET') return next()
     try {
       const result = await buildRecommendationsForCurrentTaste()

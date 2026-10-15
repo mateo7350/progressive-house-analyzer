@@ -179,6 +179,52 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
   const [showSearch, setShowSearch] = useState(false)
   const [recommendationsPartial, setRecommendationsPartial] = useState(false)
 
+  // "No me interesa" (2026-10-14): exact-URL exclusion only, never fed into the taste-memory scoring itself (see
+  // discoverDiscarded.ts's own header comment). `discardingIds` is just per-button loading state; the actual
+  // source of truth is the server's own data/discover_discarded.json, re-fetched after every discard/undiscard
+  // rather than guessed at client-side.
+  interface DiscardedItem { url: string; title: string; artist: string; discardedAt: string }
+  const [discardedList, setDiscardedList] = useState<DiscardedItem[]>([])
+  const [discardedOpen, setDiscardedOpen] = useState(false)
+  const [discardingIds, setDiscardingIds] = useState<Set<string>>(new Set())
+
+  const refreshDiscarded = () => {
+    fetch('/api/discover/discarded')
+      .then((r) => r.json())
+      .then((body: { discarded?: DiscardedItem[] }) => setDiscardedList(body.discarded ?? []))
+      .catch(() => { /* additive - the panel just stays at whatever it last had */ })
+  }
+  useEffect(() => {
+    refreshDiscarded()
+  }, [])
+
+  async function handleDiscard(r: DiscoveryResult) {
+    setDiscardingIds((prev) => new Set(prev).add(r.id))
+    try {
+      await fetch('/api/discover/discard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: r.sourceUrl, title: r.title, artist: r.artist }),
+      })
+      // Drops it from the list on screen right away - "no aparece en el próximo refresh" is the server-side
+      // guarantee (buildOnce's own discardedUrls filter), but making the user wait for a refresh to see THIS
+      // card disappear would feel broken even though it worked.
+      setAllResults((prev) => (prev ? prev.filter((x) => x.id !== r.id) : prev))
+      refreshDiscarded()
+    } finally {
+      setDiscardingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(r.id)
+        return next
+      })
+    }
+  }
+
+  async function handleUndiscard(url: string) {
+    await fetch('/api/discover/undiscard', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }).catch(() => {})
+    refreshDiscarded()
+  }
+
   // Classification lives here, outside of `results` - it survives a new
   // search or opening Bandcamp in another tab, for as long as this page
   // stays mounted (Shell V1: no persistence beyond that yet).
@@ -688,6 +734,25 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
               )}
               {impState === 'importing' && <LoadingIndicator label="Importando…" />}
               {impState === 'error' && <LoadingErrorNotice message={importError[r.id]} />}
+              {/* "No me interesa" (2026-10-14): muted on purpose, same visual weight as "Open in Bandcamp" - this
+                  is a rare, one-way-feeling action (reversible from "Descartados" below, but the card itself
+                  disappears immediately), never styled like the primary Import button. */}
+              <button
+                onClick={() => void handleDiscard(r)}
+                disabled={discardingIds.has(r.id)}
+                style={{
+                  ...buttonPrimary,
+                  background: 'transparent',
+                  border: `1px solid ${colors.inputBorder}`,
+                  color: colors.textFaint,
+                  fontSize: 11,
+                  padding: '4px 10px',
+                  cursor: discardingIds.has(r.id) ? 'default' : 'pointer',
+                  opacity: discardingIds.has(r.id) ? 0.6 : 1,
+                }}
+              >
+                {discardingIds.has(r.id) ? 'Descartando…' : 'No me interesa'}
+              </button>
             </div>
           )
         })()}
@@ -716,6 +781,34 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           Search
         </button>
       </div>
+
+      {/* "Descartados" (2026-10-14): collapsed by default, same reasoning as Library's own "Filtros ▾" - a rarely-
+          used list should never take up permanent space above the thing people actually came here for. */}
+      {discardedList.length > 0 && (
+        <div style={{ marginBottom: 10 }}>
+          <button
+            onClick={() => setDiscardedOpen((v) => !v)}
+            style={{ ...buttonSecondary, fontSize: 11.5, padding: '4px 10px' }}
+          >
+            Descartados ({discardedList.length}) {discardedOpen ? '▴' : '▾'}
+          </button>
+          {discardedOpen && (
+            <div style={{ marginTop: 6, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '6px 10px', maxHeight: 220, overflowY: 'auto' }}>
+              {discardedList.map((d) => (
+                <div key={d.url} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', borderBottom: `1px solid ${colors.rowDivider}`, fontSize: 12 }}>
+                  <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontWeight: 600 }}>{d.title}</span>
+                    <span style={{ color: colors.textFaint }}> — {d.artist}</span>
+                  </div>
+                  <button onClick={() => void handleUndiscard(d.url)} style={{ ...buttonSecondary, fontSize: 11, padding: '3px 8px' }}>
+                    Deshacer
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: 10, marginBottom: releaseError ? 6 : 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <input
