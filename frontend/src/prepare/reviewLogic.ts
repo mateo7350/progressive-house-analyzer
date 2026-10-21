@@ -450,6 +450,37 @@ export function draftFromEntry(e: Pick<ReviewEntry, 'decision'>): DecisionData {
   }
 }
 
+/** The draft the editor should actually start from (2026-10-21 fix). A `stale` decision was taken against cues
+ * that no longer exist (the analysis or grid changed since) - its phase/corrimiento/cue_overrides are index-based
+ * and can point at entirely different cues now (confirmed real cases: a "move -8 compases" valid for an old,
+ * longer cue list lands out of the grid entirely against today's shorter one, SNAP_GUARD; or the same override
+ * count now exceeds CUE_LIMIT). Pre-loading it as the live draft made the editor fail with a confusing technical
+ * error the instant it opened, before the user touched anything. A stale decision is still shown (never erased -
+ * see decisionLabel/staleDecisionSummary), just not reused as if it still applied: the draft starts clean so the
+ * user decides again against the CURRENT cues. A non-stale decision is unaffected - still pre-loaded as always. */
+export function initialDraftFor(e: Pick<ReviewEntry, 'decision' | 'stale'>): DecisionData {
+  return e.stale ? defaultDraft() : draftFromEntry(e)
+}
+
+/** Short reference text for a stale decision's old corrections, so the user can see what they had decided before
+ * without it being silently discarded or reapplied. Empty string when the old decision had no corrections at all
+ * (a plain approval - nothing to show beyond "Decisión vieja" itself). */
+export function staleDecisionSummary(d: DecisionData): string {
+  const parts: string[] = []
+  if (d.phase_offset_beats) parts.push(`fase ${barBeatInBar(d.phase_offset_beats)}`)
+  if (d.global_shift.bars || d.global_shift.beats) parts.push(`corrimiento global ${globalShiftText(d.global_shift)}`)
+  const overrides = Object.values(d.cue_overrides)
+  if (overrides.length) {
+    const moved = overrides.filter((o) => o.action === 'move').length
+    const deleted = overrides.filter((o) => o.action === 'delete').length
+    const bits = []
+    if (moved) bits.push(`${moved} ${moved === 1 ? 'cue movido' : 'cues movidos'}`)
+    if (deleted) bits.push(`${deleted} ${deleted === 1 ? 'cue quitado' : 'cues quitados'}`)
+    parts.push(bits.join(', '))
+  }
+  return parts.join(' · ')
+}
+
 export function hasCorrections(d: DecisionData): boolean {
   return d.phase_offset_beats !== 0 || d.global_shift.bars !== 0 || d.global_shift.beats !== 0 || Object.keys(d.cue_overrides).length > 0
 }

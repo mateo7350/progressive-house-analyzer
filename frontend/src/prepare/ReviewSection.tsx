@@ -31,7 +31,7 @@ import {
 import { runPhaAnalysis } from './phaAnalysis'
 import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
-  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry,
+  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry, initialDraftFor, staleDecisionSummary,
   draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, hasDoubts, needsReview, overviewMsAtFrac, withPendingApprovals, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
   setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
@@ -921,7 +921,7 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
       setReanalyzeStage(null)
     }
   }
-  const [draft, setDraft] = useState<DecisionData>(() => draftFromEntry(entry))
+  const [draft, setDraft] = useState<DecisionData>(() => initialDraftFor(entry))
   const [selected, setSelected] = useState<number | null>(null)
   // 2026-10-09 (rediseño de Review, paso 3): "¿Está bien así?"/Aprobar now ALWAYS shows (no more two mutually
   // exclusive blocks) - `adjustPanelOpen` only opens a side panel ("⋯") with the rarely-needed raw controls
@@ -936,7 +936,7 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
   const [trimOpen, setTrimOpen] = useState(false)
   const preview = state.previews[entry.key] ?? null
   const previewError = state.previewErrors[entry.key] ?? null
-  const saved = useMemo(() => draftFromEntry(entry), [entry])
+  const saved = useMemo(() => initialDraftFor(entry), [entry])
   const dirty = isDirty(draft, saved)
   const { loadPreview } = state
 
@@ -1003,7 +1003,7 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
 
   useEffect(() => {
     setTab('cues') // instant default while the vocal fetch (below) is still deciding
-    setDraft(draftFromEntry(entry))
+    setDraft(initialDraftFor(entry))
     setAdjustPanelOpen(false)
     setCueTableOpen(false)
     setVocalChangesOpen(false)
@@ -1422,7 +1422,12 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
       {entry.stale && (
         <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, marginBottom: 10 }}>
           <AlertTriangle size={14} style={{ flex: 'none', marginTop: 2 }} />
-          <span>Tu decisión quedó vieja porque cambió el análisis o la grilla de Rekordbox. No se borró: revisala y aprobala de nuevo para poder escribir.</span>
+          <div>
+            <div>Tu decisión quedó vieja porque cambió el análisis o la grilla de Rekordbox. No se aplica sola: decidí de nuevo contra los cues actuales.</div>
+            {staleDecisionSummary(draftFromEntry(entry)) && (
+              <div style={{ marginTop: 2, color: colors.textDim }}>Tu decisión anterior (solo de referencia, ya no vigente): {staleDecisionSummary(draftFromEntry(entry))}</div>
+            )}
+          </div>
         </div>
       )}
 

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import {
   NO_CHANGE_MESSAGE, REASON_ORDER, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
   failureLines, libraryCounts, splitBatchTargets, ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, cueSectionSpans, succeededKeys, toggleKeySelection, unassignedCount,
-  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueMarkersWithTrimDimming, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry,
+  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueMarkersWithTrimDimming, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry, initialDraftFor, staleDecisionSummary,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, flagQuestionKind, flagWindows, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, mmSs, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, questionContentId, resetCue,
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
@@ -982,6 +982,24 @@ test('startHereDraft ("Empieza acá"): the same decision as pressing ±1 compás
   assert.equal(startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * 8][0])?.deltaBars, 0, 'a whole phrase away = already aligned')
   assert.equal(startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * 5][0])?.deltaBars, -3, 'the nearest equivalent (-3, not +5)')
   assert.equal(startHereDraft(base, { after: [], grid }, 1000), null)
+})
+
+test('initialDraftFor: a stale decision is never pre-loaded as the live draft (2026-10-21 fix - a real SNAP_GUARD/CUE_LIMIT bug: an old decision\'s index-based cue_overrides/phase/shift pointed at cues that no longer exist after a scheme/analysis change, e.g. Iovino\'s saved "move cue 0 by -8 compases" against a 4-cue HARM list landed out of the grid the instant the track opened, before any edit)', () => {
+  const oldDecision = { status: 'corrected' as const, phase_offset_beats: 2, global_shift: { bars: 1, beats: 0 }, cue_overrides: { '0': { action: 'move' as const, bars: -8 } } }
+  const stale = entry({ decision: oldDecision, stale: true })
+  assert.deepEqual(initialDraftFor(stale), defaultDraft(), 'stale: starts clean, never reapplies the old overrides/phase/shift')
+  const fresh = entry({ decision: oldDecision, stale: false })
+  assert.deepEqual(initialDraftFor(fresh), draftFromEntry(fresh), 'not stale: unaffected, pre-loaded exactly as before')
+})
+
+test('staleDecisionSummary: a short reference line for the old (no-longer-applied) decision, empty when it had no corrections', () => {
+  assert.equal(staleDecisionSummary(draftFromEntry(entry({ decision: { status: 'approved', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} } }))), '', 'a plain approval has nothing to show beyond "Decisión vieja" itself')
+  const withOverrides = draftFromEntry(entry({ decision: { status: 'corrected', phase_offset_beats: 2, global_shift: { bars: 1, beats: 0 }, cue_overrides: { '0': { action: 'move', bars: -8 }, '1': { action: 'delete' } } } }))
+  const summary = staleDecisionSummary(withOverrides)
+  assert.match(summary, /fase/)
+  assert.match(summary, /corrimiento global/)
+  assert.match(summary, /1 cue movido/)
+  assert.match(summary, /1 cue quitado/)
 })
 
 console.log(`\n${passed} tests passed`)
