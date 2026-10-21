@@ -73,8 +73,10 @@ class FlagTests(unittest.TestCase):
         self.assertEqual(codes(compute_flags(plan([3000 + 70, 5000 + 70, 9000 + 70]), GRID)), ["LARGE_OFFSET"])
 
     def test_cue_count_flags(self):
-        self.assertEqual(codes(compute_flags(plan([3010]), GRID)), ["FEW_CUES"])
-        self.assertEqual(codes(compute_flags(plan([3010, 5010]), GRID)), ["FEW_CUES"])
+        # FEW_CUES removed entirely (2026-10-21): a track with 1-2 cues shows no flag at all any more - only
+        # OVER_LIMIT (too many) still reports on cue count.
+        self.assertEqual(codes(compute_flags(plan([3010]), GRID)), [])
+        self.assertEqual(codes(compute_flags(plan([3010, 5010]), GRID)), [])
         f = compute_flags(plan([]), GRID)
         self.assertEqual(codes(f), ["NO_CUES"])
         self.assertEqual(f[0]["severity"], "blocker")

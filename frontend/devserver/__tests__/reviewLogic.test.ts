@@ -88,12 +88,12 @@ test('chips are plain-language, blockers and doubts keep their severity, ordered
 })
 
 test('chipLabel: appends a live count only to the VOCAL_QUESTIONS_PENDING chip - the flag itself never carries a number, that only comes from VocalState.questions, joined by contentId elsewhere', () => {
-  const e = entry({ flags: [flag('VOCAL_QUESTIONS_PENDING'), flag('FEW_CUES')] })
-  const [vocalChip, cuesChip] = chipsFor(e)
+  const e = entry({ flags: [flag('VOCAL_QUESTIONS_PENDING'), flag('LARGE_OFFSET')] })
+  const [vocalChip, offsetChip] = chipsFor(e)
   assert.equal(chipLabel(vocalChip, 3), 'Preguntas de voz sin responder (3)')
   assert.equal(chipLabel(vocalChip, undefined), 'Preguntas de voz sin responder') // no count known yet - static label, no "(undefined)"
   assert.equal(chipLabel(vocalChip, 0), 'Preguntas de voz sin responder') // 0 pending - never happens in practice (the flag itself implies >=1), but must not render "(0)"
-  assert.equal(chipLabel(cuesChip, 5), 'Pocos cues') // any other chip code ignores the count entirely
+  assert.equal(chipLabel(offsetChip, 5), 'Desfase grande') // any other chip code ignores the count entirely
 })
 
 test('hasCueDoubts: VOCAL_QUESTIONS_PENDING alone means nothing wrong with the cues themselves - the "Corregir cues" tab has nothing to do', () => {
@@ -179,8 +179,8 @@ test('"Pendientes de escribir" lists exactly what "Escribir los N pendientes" wr
 })
 
 test('countByReason counts each flag once per track', () => {
-  const list = [entry({ flags: [flag('FEW_CUES'), flag('LARGE_OFFSET')] }), entry({ flags: [flag('FEW_CUES')] })]
-  assert.deepEqual(countByReason(list), [{ code: 'LARGE_OFFSET', count: 1 }, { code: 'FEW_CUES', count: 2 }])
+  const list = [entry({ flags: [flag('LARGE_OFFSET'), flag('EMPTY_INTRO')] }), entry({ flags: [flag('LARGE_OFFSET')] })]
+  assert.deepEqual(countByReason(list), [{ code: 'EMPTY_INTRO', count: 1 }, { code: 'LARGE_OFFSET', count: 2 }])
 })
 
 test('findEntryByPath ignores slash direction and case', () => {

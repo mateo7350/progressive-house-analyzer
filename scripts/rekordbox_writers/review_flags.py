@@ -30,14 +30,16 @@ from src.rekordbox_pqtz import snap_cues_to_downbeat, snap_cues_to_pqtz
 from bar_positions import Locator, bar_pulse_label
 
 LARGE_OFFSET_MS = 50.0
-FEW_CUES_MAX = 2
 CUE_LIMIT = 10
 TIE_MS = 20.0  # two downbeats equally near (difference below this) = ambiguous
 EMPTY_INTRO_MIN_BEATS = 1.0
 
 BLOCKER, REVIEW = "blocker", "review"
 BLOCKER_CODES = ("NOT_IN_REKORDBOX", "NO_GRID", "NO_CUES", "SNAP_FAILED", "STATE_BITS_INVALID")
-REVIEW_CODES = ("PHASE_DISAGREEMENT", "SHIFT_AMBIGUOUS", "EMPTY_INTRO", "LARGE_OFFSET", "FEW_CUES", "OVER_LIMIT", "PHRASE_UNCERTAIN", "PHRASE_NO_ANCHOR", "VOCAL_ANSWER_CHANGED", "VOCAL_QUESTIONS_PENDING",
+# FEW_CUES removed entirely (2026-10-21, user decision - see compute_flags()): it only ever duplicated `n`
+# (already available for OVER_LIMIT and anything else that needs a cue count) behind a flag object nothing read
+# once it stopped blocking approval. No dead branch kept around for a hypothetical future use.
+REVIEW_CODES = ("PHASE_DISAGREEMENT", "SHIFT_AMBIGUOUS", "EMPTY_INTRO", "LARGE_OFFSET", "OVER_LIMIT", "PHRASE_UNCERTAIN", "PHRASE_NO_ANCHOR", "VOCAL_ANSWER_CHANGED", "VOCAL_QUESTIONS_PENDING",
                 "MELODY_CONFUSION", "MELODY_BRIEF", "QUESTION_ANSWER_CHANGED", "KICK_FILTER_POSSIBLE", "RHYTHM_EDGE", "CONTEXT_UNREADABLE", "MELODY_PENDING", "RHYTHM_BANDS_PENDING")
 ANSWER_KIND_ES = {"melody": "melodía", "rhythm": "ritmo"}
 MELODY_REASON_ES = {"grave": "grave", "nota_fija": "nota fija", "debil": "débil"}
@@ -153,8 +155,6 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
         flags.append(_flag("STATE_BITS_INVALID", BLOCKER, "Hay cues con un estado inválido: hay que re-analizar el track."))
     if n > CUE_LIMIT:
         flags.append(_flag("OVER_LIMIT", REVIEW, f"Se proponen {n} cues y Rekordbox admite {CUE_LIMIT}: elegí cuáles quitar.", cues=n))
-    elif 0 < n <= FEW_CUES_MAX:
-        flags.append(_flag("FEW_CUES", REVIEW, f"Solo se {_plural(n, 'propone 1 cue', f'proponen {n} cues')}: revisá que no falte ninguno.", cues=n))
     if plan.get("vocal_changed") and plan.get("answer_kinds"):  # melody/rhythm answers took part (Preguntas)
         kinds = " y ".join(ANSWER_KIND_ES.get(k, k) for k in plan["answer_kinds"])
         flags.append(_flag("QUESTION_ANSWER_CHANGED", REVIEW, f"Cambió por tus respuestas de {kinds}: mirá la vista previa (antes y después) y aprobalo de nuevo.",
