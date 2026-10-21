@@ -48,24 +48,24 @@ class FlagTests(unittest.TestCase):
         self.assertEqual(f, [])
         self.assertTrue(summarize(f)["auto_eligible"])
 
-    def test_constant_phase_is_phase_disagreement_with_shift(self):
+    def test_constant_phase_no_longer_flags_without_a_precomputed_unified_phase_decision(self):
+        # FRENTE 2 (2026-10-21): PHASE_DISAGREEMENT/PHRASE_NO_ANCHOR are gone from compute_flags() - that doubt is
+        # now UNIFIED_PHASE, which only fires from a precomputed plan["unified_phase"] (real kick/inicio anchors,
+        # computed offline - see scripts/product/unified_phase_v1.py). A synthetic plan with none reports nothing.
         f = compute_flags(plan([2500 + 15, 4500 + 15, 6500 + 15]), GRID)  # 4th pulse -> next bar (+1)
-        self.assertEqual(codes(f), ["PHASE_DISAGREEMENT", "PHRASE_NO_ANCHOR"])  # no audio given -> the phrase rule cannot help
-        self.assertEqual(f[0]["data"]["constant_shift"], 1)
-        self.assertEqual(f[0]["severity"], "review")
-        self.assertIn("pulso", f[0]["reason_es"])
+        self.assertEqual(codes(f), [])
 
     def test_plus_minus_two_is_ambiguous(self):
         f = compute_flags(plan([2000 + 20, 4000 + 20, 6000 + 20]), GRID)  # 3rd pulse
-        self.assertEqual(codes(f), ["PHASE_DISAGREEMENT", "PHRASE_NO_ANCHOR", "SHIFT_AMBIGUOUS"])
+        self.assertEqual(codes(f), ["SHIFT_AMBIGUOUS"])  # SHIFT_AMBIGUOUS is untouched by FRENTE 2
 
     def test_mixed_phase_is_ambiguous(self):
         self.assertIn("SHIFT_AMBIGUOUS", codes(compute_flags(plan([1500 + 10, 2500 + 10, 5000]), GRID)))
 
-    def test_empty_intro_two_beats(self):
-        f = compute_flags(plan(BAR_STARTS), GRID, first_audible_ms=1000 + 2 * 500)
-        self.assertEqual(codes(f), ["EMPTY_INTRO"])
-        self.assertIn("2 pulsos", f[0]["reason_es"])
+    def test_empty_intro_no_longer_flags_without_a_precomputed_unified_phase_decision(self):
+        # EMPTY_INTRO is gone from compute_flags() (FRENTE 2, 2026-10-21) - folded into UNIFIED_PHASE, which needs
+        # a precomputed plan["unified_phase"] to ever fire (see test_constant_phase_... above).
+        self.assertEqual(compute_flags(plan(BAR_STARTS), GRID, first_audible_ms=1000 + 2 * 500), [])
         self.assertEqual(compute_flags(plan(BAR_STARTS), GRID, first_audible_ms=1000 + 100), [])
         self.assertEqual(compute_flags(plan(BAR_STARTS), GRID, first_audible_ms=None), [])
 
@@ -531,8 +531,14 @@ class WritePolicyTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("cue", why)
 
+    # FRENTE 2 (2026-10-21): compute_flags() no longer derives a review-level doubt from cue/grid timing alone
+    # (that mechanism is gone - see test_phrase_rule.py/test_review_system.py's FlagTests) - these two tests care
+    # about eligibility()'s own behavior given SOME review flag, not about how that flag was produced, so they
+    # supply one explicitly instead of relying on grid timing to trigger it.
+    SOME_REVIEW_FLAG = [{"code": "SHIFT_AMBIGUOUS", "severity": "review", "reason_es": "x", "data": {}}]
+
     def test_review_flag_needs_current_approval(self):
-        flags, d = self.info([2515, 4515, 6515])
+        flags, d = self.info([2515, 4515, 6515], flags=self.SOME_REVIEW_FLAG)
         self.assertTrue(flags)
         self.assertFalse(sync.eligibility(flags, None, "fp", d)[0])
         self.assertFalse(sync.eligibility(flags, {"status": "pending", "fingerprint": "fp"}, "fp", d)[0])
@@ -540,7 +546,7 @@ class WritePolicyTests(unittest.TestCase):
         self.assertTrue(ok)
 
     def test_stale_approval_does_not_write(self):
-        flags, d = self.info([2515, 4515, 6515])
+        flags, d = self.info([2515, 4515, 6515], flags=self.SOME_REVIEW_FLAG)
         ok, why = sync.eligibility(flags, {"status": "approved", "fingerprint": "OLD"}, "fp", d)
         self.assertFalse(ok)
         self.assertIn("vieja", why)

@@ -80,9 +80,9 @@ test('mmSs: matches review_flags.py\'s own _mm_ss exactly (truncated whole secon
 })
 
 test('chips are plain-language, blockers and doubts keep their severity, ordered by relevance', () => {
-  const e = entry({ flags: [flag('LARGE_OFFSET'), flag('NOT_IN_REKORDBOX', 'blocker'), flag('PHASE_DISAGREEMENT')] })
+  const e = entry({ flags: [flag('LARGE_OFFSET'), flag('NOT_IN_REKORDBOX', 'blocker'), flag('UNIFIED_PHASE')] })
   const chips = chipsFor(e)
-  assert.deepEqual(chips.map((c) => c.label), ['No está en Rekordbox', 'Compás corrido', 'Desfase grande'])
+  assert.deepEqual(chips.map((c) => c.label), ['No está en Rekordbox', 'Compás/frase', 'Desfase grande'])
   assert.equal(chips[0].severity, 'blocker')
   assert.match(chips[1].title, /motivo/)
 })
@@ -179,8 +179,8 @@ test('"Pendientes de escribir" lists exactly what "Escribir los N pendientes" wr
 })
 
 test('countByReason counts each flag once per track', () => {
-  const list = [entry({ flags: [flag('LARGE_OFFSET'), flag('EMPTY_INTRO')] }), entry({ flags: [flag('LARGE_OFFSET')] })]
-  assert.deepEqual(countByReason(list), [{ code: 'EMPTY_INTRO', count: 1 }, { code: 'LARGE_OFFSET', count: 2 }])
+  const list = [entry({ flags: [flag('LARGE_OFFSET'), flag('UNIFIED_PHASE')] }), entry({ flags: [flag('LARGE_OFFSET')] })]
+  assert.deepEqual(countByReason(list), [{ code: 'UNIFIED_PHASE', count: 1 }, { code: 'LARGE_OFFSET', count: 2 }])
 })
 
 test('findEntryByPath ignores slash direction and case', () => {
@@ -568,8 +568,7 @@ test('phrase rule is visible in plain Spanish', () => {
   assert.match(phraseLabel({ phrase: { status: 'NO_ANCHOR', reason: 'No pude leer el audio.', anchorBar: null, shiftBeats: null, confidence: null } })!, /no aplicada/)
   assert.equal(phraseLabel({ phrase: { status: 'NO_DATA', reason: '', anchorBar: null, shiftBeats: null, confidence: null } }), null)
   assert.equal(phraseLabel({}), null)
-  assert.equal(reasonLabel('PHRASE_UNCERTAIN'), 'Frase incierta')
-  assert.equal(reasonLabel('PHRASE_NO_ANCHOR'), 'Sin ancla de frase')
+  assert.equal(reasonLabel('UNIFIED_PHASE'), 'Compás/frase')
 })
 
 // ---- "human ear" rhythm flags (docs/REVIEW_FLAGS_HUMAN_EAR_V1.md) --------------------------------------------

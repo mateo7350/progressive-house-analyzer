@@ -205,17 +205,17 @@ export interface ReviewPreview extends ReviewEntry {
 
 // ---------------------------------------------------------------- labels / chips
 export const REASON_LABEL: Record<string, string> = {
-  PHASE_DISAGREEMENT: 'Compás corrido',
+  // UNIFIED_PHASE (2026-10-21, FRENTE 2) replaces PHASE_DISAGREEMENT, PHRASE_NO_ANCHOR, EMPTY_INTRO and
+  // PHRASE_UNCERTAIN with one decision (scripts/product/unified_phase_v1.py) - compás (mod 4) then frase
+  // (mod 16), only ever moved when >=2 independent anchors agree.
+  UNIFIED_PHASE: 'Compás/frase',
   SHIFT_AMBIGUOUS: 'Compás ambiguo',
-  EMPTY_INTRO: 'Intro vacío',
   LARGE_OFFSET: 'Desfase grande',
   NO_CUES: 'Sin cues',
   OVER_LIMIT: 'Más de 10 cues',
   NO_GRID: 'Sin grilla',
   NOT_IN_REKORDBOX: 'No está en Rekordbox',
   SNAP_FAILED: 'No alinea',
-  PHRASE_UNCERTAIN: 'Frase incierta',
-  PHRASE_NO_ANCHOR: 'Sin ancla de frase',
   STATE_BITS_INVALID: 'Estado inválido',
   VOCAL_ANSWER_CHANGED: 'Cambió por tu respuesta de voz',
   VOCAL_QUESTIONS_PENDING: 'Preguntas de voz sin responder',
@@ -232,7 +232,7 @@ export const REASON_LABEL: Record<string, string> = {
   RHYTHM_BANDS_PENDING: 'Bandas de percusión pendientes (falló el análisis automático)',
 }
 
-export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'NO_CUES', 'SNAP_FAILED', 'STATE_BITS_INVALID', 'CONTEXT_UNREADABLE', 'MELODY_PENDING', 'RHYTHM_BANDS_PENDING', 'VOCAL_ANSWER_CHANGED', 'QUESTION_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'PHRASE_UNCERTAIN', 'SHIFT_AMBIGUOUS', 'PHASE_DISAGREEMENT', 'PHRASE_NO_ANCHOR', 'MELODY_CONFUSION', 'MELODY_BRIEF', 'KICK_FILTER_POSSIBLE', 'RHYTHM_EDGE', 'EMPTY_INTRO', 'LARGE_OFFSET']
+export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'NO_CUES', 'SNAP_FAILED', 'STATE_BITS_INVALID', 'CONTEXT_UNREADABLE', 'MELODY_PENDING', 'RHYTHM_BANDS_PENDING', 'VOCAL_ANSWER_CHANGED', 'QUESTION_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'UNIFIED_PHASE', 'SHIFT_AMBIGUOUS', 'MELODY_CONFUSION', 'MELODY_BRIEF', 'KICK_FILTER_POSSIBLE', 'RHYTHM_EDGE', 'LARGE_OFFSET']
 
 export function reasonLabel(code: string): string {
   return REASON_LABEL[code] ?? code
@@ -848,7 +848,7 @@ export function audibleMarker(firstAudibleMs: number | null, color: string): Wav
 /** The first proposed cue (the player's own default reference point, "centerMs") as a distinct marker - shown only
  * while listening to the WHOLE track ("Escuchar completo"), where that reference is otherwise lost as the playhead
  * moves through the rest of the track; redundant in clip mode, where the player is already centered there. Not
- * "the cue that caused the doubt" - several review flags (e.g. PHRASE_UNCERTAIN) aren't tied to any one cue, so
+ * "the cue that caused the doubt" - several review flags (e.g. UNIFIED_PHASE) aren't tied to any one cue, so
  * this only ever claims to be the reference point, never a cause. */
 export function triggerMarker(centerMs: number | null, color: string): WaveformMarker[] {
   return centerMs === null ? [] : [{ timeSeconds: centerMs / 1000, label: '', color, style: 'dashed', glow: 16 }]

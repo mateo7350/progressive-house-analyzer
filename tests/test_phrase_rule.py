@@ -89,15 +89,20 @@ class PhraseRuleTests(unittest.TestCase):
             self.assertEqual(by_index[i]["color"], want)
             self.assertEqual(by_index[i]["comment"], f"PHA {p['cues'][i]['state_bits']}")
 
-    def test_no_audio_means_no_rule_and_a_flag_when_there_is_phase_doubt(self):
+    def test_no_audio_means_no_rule(self):
         r = evaluate_phrase_rule(self.cues, self.grid, None)
         self.assertEqual(r["status"], "NO_ANCHOR")
         self.assertIn("audio", r["reason"])
         d = sync.decide_track(plan(self.cues), self.grid, audible_ms=None)
         self.assertFalse(d.get("phrase_aligned"))
+        # FRENTE 2 (2026-10-21): PHASE_DISAGREEMENT/PHRASE_NO_ANCHOR are gone from compute_flags() - the doubt they
+        # raised is now UNIFIED_PHASE, which needs real kick/inicio anchors precomputed offline
+        # (scripts/product/unified_phase_v1.resolve(), see tests/test_unified_phase_v1.py) and passed through
+        # plan["unified_phase"] - compute_flags() cannot detect this from grid+cues alone any more, by design (it
+        # is pure/audio-free). Without that precomputed field (as here, a synthetic plan), no flag fires.
         codes = {f["code"] for f in compute_flags(plan(self.cues), self.grid, first_audible_ms=None)}
-        self.assertIn("PHRASE_NO_ANCHOR", codes)
-        self.assertIn("PHASE_DISAGREEMENT", codes)  # the doubt is NOT hidden when the rule cannot help
+        self.assertNotIn("PHRASE_NO_ANCHOR", codes)
+        self.assertNotIn("PHASE_DISAGREEMENT", codes)
 
     def test_first_sound_off_a_bar_start_disables_the_rule(self):
         for audible in (ms_of(self.grid, 4, 0), ms_of(self.grid, 3, 0)):  # pulse 3 / pulse 2 of bar 1
@@ -118,7 +123,9 @@ class PhraseRuleTests(unittest.TestCase):
         self.assertEqual(r["cues"], [])
         d = sync.decide_track(plan(mixed), self.grid, audible_ms=AUDIBLE)
         self.assertFalse(d.get("phrase_aligned"))  # falls back to the plain rule, nothing invented
-        self.assertIn("PHRASE_UNCERTAIN", {f["code"] for f in compute_flags(plan(mixed), self.grid, first_audible_ms=AUDIBLE)})
+        # PHRASE_UNCERTAIN is gone from compute_flags() (FRENTE 2, 2026-10-21) - see the comment in
+        # test_no_audio_means_no_rule above.
+        self.assertNotIn("PHRASE_UNCERTAIN", {f["code"] for f in compute_flags(plan(mixed), self.grid, first_audible_ms=AUDIBLE)})
 
     def test_never_more_than_three_pulses(self):
         # cues on 24.1 (a bar start, but bar 24 is not a phrase start): the nearest phrase start is 4 pulses away -> uncertain
@@ -135,16 +142,22 @@ class PhraseRuleTests(unittest.TestCase):
         self.assertFalse(d.get("phrase_aligned"))
         self.assertEqual([pos(self.grid, c["pqtz_ms"]) for c in sorted(d["cues"], key=lambda c: c["pqtz_ms"])], ["24.3", "32.3", "40.3", "72.3"])
 
-    def test_aligned_rule_replaces_the_phase_doubt_flags(self):
+    def test_no_phase_doubt_flags_without_a_precomputed_unified_phase_decision(self):
+        # FRENTE 2 (2026-10-21): compute_flags() no longer derives phase/phrase doubts from grid+cues itself (that
+        # was PHASE_DISAGREEMENT/SHIFT_AMBIGUOUS's old interaction with evaluate_phrase_rule) - UNIFIED_PHASE only
+        # ever fires from a precomputed plan["unified_phase"] (real kick/inicio anchors, computed offline). A
+        # synthetic plan with none behaves as "nothing to report" on that front, aligned or not.
         codes = {f["code"] for f in compute_flags(plan(self.cues), self.grid, first_audible_ms=AUDIBLE)}
         self.assertNotIn("PHASE_DISAGREEMENT", codes)
-        self.assertNotIn("SHIFT_AMBIGUOUS", codes)
         self.assertNotIn("PHRASE_UNCERTAIN", codes)
+        self.assertNotIn("UNIFIED_PHASE", codes)
 
     def test_no_extra_flag_when_the_track_has_no_phase_doubt(self):
         clean = plan([ms_of(self.grid, 98), ms_of(self.grid, 130), ms_of(self.grid, 162)])  # already 25.1 / 33.1 / 41.1
         self.assertEqual(compute_flags(clean, self.grid, first_audible_ms=None), [])
-        self.assertEqual({f["code"] for f in compute_flags(clean, self.grid, first_audible_ms=AUDIBLE)}, {"EMPTY_INTRO"})  # only the empty intro, nothing about phase/phrase
+        # EMPTY_INTRO is gone from compute_flags() (FRENTE 2, 2026-10-21) - folded into UNIFIED_PHASE, which needs
+        # a precomputed plan["unified_phase"] to ever fire (see test_no_phase_doubt_flags_... above).
+        self.assertEqual(compute_flags(clean, self.grid, first_audible_ms=AUDIBLE), [])
 
     def test_already_correct_cues_are_not_moved(self):
         r = evaluate_phrase_rule([ms_of(self.grid, 98), ms_of(self.grid, 130)], self.grid, AUDIBLE)

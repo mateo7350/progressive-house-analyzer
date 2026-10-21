@@ -32,15 +32,18 @@ from bar_positions import Locator, bar_pulse_label
 LARGE_OFFSET_MS = 50.0
 CUE_LIMIT = 10
 TIE_MS = 20.0  # two downbeats equally near (difference below this) = ambiguous
-EMPTY_INTRO_MIN_BEATS = 1.0
 
-BLOCKER, REVIEW = "blocker", "review"
+BLOCKER, REVIEW, INFO = "blocker", "review", "info"
 BLOCKER_CODES = ("NOT_IN_REKORDBOX", "NO_GRID", "NO_CUES", "SNAP_FAILED", "STATE_BITS_INVALID")
 # FEW_CUES removed entirely (2026-10-21, user decision - see compute_flags()): it only ever duplicated `n`
 # (already available for OVER_LIMIT and anything else that needs a cue count) behind a flag object nothing read
-# once it stopped blocking approval. No dead branch kept around for a hypothetical future use.
-REVIEW_CODES = ("PHASE_DISAGREEMENT", "SHIFT_AMBIGUOUS", "EMPTY_INTRO", "LARGE_OFFSET", "OVER_LIMIT", "PHRASE_UNCERTAIN", "PHRASE_NO_ANCHOR", "VOCAL_ANSWER_CHANGED", "VOCAL_QUESTIONS_PENDING",
+# once it stopped blocking approval. No dead branch kept around for a hypothetical future use. PHASE_DISAGREEMENT,
+# PHRASE_NO_ANCHOR, EMPTY_INTRO and PHRASE_UNCERTAIN (2026-10-21, FRENTE 2) are replaced entirely by UNIFIED_PHASE
+# - see scripts/product/unified_phase_v1.py and compute_flags()'s own comment at the call site.
+REVIEW_CODES = ("SHIFT_AMBIGUOUS", "LARGE_OFFSET", "OVER_LIMIT", "UNIFIED_PHASE", "VOCAL_ANSWER_CHANGED", "VOCAL_QUESTIONS_PENDING",
                 "MELODY_CONFUSION", "MELODY_BRIEF", "QUESTION_ANSWER_CHANGED", "KICK_FILTER_POSSIBLE", "RHYTHM_EDGE", "CONTEXT_UNREADABLE", "MELODY_PENDING", "RHYTHM_BANDS_PENDING")
+# INFO severity remains possible (UNIFIED_PHASE downgrades to it for a visible-but-non-blocking autocorrection -
+# see compute_flags()) - there is just no flag code whose severity is ALWAYS info any more.
 ANSWER_KIND_ES = {"melody": "melodía", "rhythm": "ritmo"}
 MELODY_REASON_ES = {"grave": "grave", "nota_fija": "nota fija", "debil": "débil"}
 
@@ -112,10 +115,6 @@ def _flag(code: str, severity: str, reason: str, **data) -> dict:
 def _mm_ss(seconds: float) -> str:
     s = int(seconds)
     return f"{s // 60}:{s % 60:02d}"
-
-
-def _plural(n: int, one: str, many: str) -> str:
-    return one if abs(n) == 1 else many
 
 
 def _tie(cue_ms_list: list[float], grid: list[dict]) -> bool:
@@ -198,41 +197,28 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
         flags.append(_flag("LARGE_OFFSET", REVIEW,
                            f"Los cues quedan a {abs(offset):.0f} ms del beat de Rekordbox (más de {LARGE_OFFSET_MS:.0f} ms).",
                            median_offset_ms=round(offset, 1)))
-    if any(c["beat_in_bar_simple"] != 1 for c in res["cues"]):
-        common = sorted(set(shifts))
-        flags.append(_flag("PHASE_DISAGREEMENT", REVIEW,
-                           "El análisis y Rekordbox no coinciden en cuál es el pulso 1 del compás: "
-                           + (f"los cues caen {abs(common[0])} {_plural(common[0], 'pulso', 'pulsos')} "
-                              f"{'después' if common[0] < 0 else 'antes'} del inicio de compás."
-                              if len(common) == 1 else "cada cue cae en un pulso distinto del compás."),
-                           shifts=shifts, constant_shift=res["constant_shift"]))
     if any(abs(s) == 2 for s in shifts) or not res["phase_consistent"] or _tie(cue_ms, grid):
         flags.append(_flag("SHIFT_AMBIGUOUS", REVIEW,
                            "No está claro a qué compás pertenece el cue (queda a 2 pulsos de dos inicios de compás, o los cues no coinciden entre sí).",
                            shifts=shifts))
-    if first_audible_ms is not None and len(grid) >= 2:
-        g = sorted(int(b["time_ms"]) for b in grid)
-        interval = g[1] - g[0]
-        empty = (first_audible_ms - g[0]) / interval if interval > 0 else 0.0
-        if empty >= EMPTY_INTRO_MIN_BEATS:
-            k = round(empty)
-            flags.append(_flag("EMPTY_INTRO", REVIEW,
-                               f"El audio empieza unos {k} {_plural(k, 'pulso', 'pulsos')} después del primer beat de la grilla: el compás 1 puede estar corrido.",
-                               empty_beats=round(empty, 2)))
-    phrase = evaluate_phrase_rule(cue_ms, grid, first_audible_ms)
-    phase_doubts = {"PHASE_DISAGREEMENT", "SHIFT_AMBIGUOUS"}
-    if phrase["status"] == "ALIGNED":  # the phrase anchor resolves phase and ties with high confidence
-        flags = [f for f in flags if f["code"] not in phase_doubts]
-    elif phrase["status"] == "UNCERTAIN":
-        flags.append(_flag("PHRASE_UNCERTAIN", REVIEW, "No pude alinear los cues a la frase: " + phrase["reason"] + " Revisá dónde empieza el compás.", anchor_bar=phrase["anchor_bar"]))
-    elif phrase["status"] == "NO_ANCHOR" and any(f["code"] in phase_doubts for f in flags):
-        flags.append(_flag("PHRASE_NO_ANCHOR", REVIEW, "No pude usar la regla de frase: " + phrase["reason"]))
+    # UNIFIED_PHASE (2026-10-21, FRENTE 2): replaces PHASE_DISAGREEMENT, PHRASE_NO_ANCHOR, EMPTY_INTRO and
+    # PHRASE_UNCERTAIN with ONE decision from scripts/product/unified_phase_v1.resolve() - two strict levels
+    # (compás mod 4, then frase mod 16, only once compás is resolved), >=2 independent anchors required to ever
+    # move anything, every correction visible (never silent). compute_flags() is pure/audio-free, so the Decision
+    # itself (never raw anchors) is precomputed offline and passed through plan["unified_phase"] - same pattern
+    # harm_review_flags/phrase_kick_support already use for anything that needs real audio.
+    up = plan.get("unified_phase")
+    if up and up["severity"] != "ninguna":
+        flags.append(_flag("UNIFIED_PHASE", REVIEW if up["severity"] == "bloqueante" else INFO, up["message"],
+                           bar_status=up["bar_status"], phrase_status=up["phrase_status"]))
     return flags
 
 
 def summarize(flags: list[dict]) -> dict:
-    """Blockers / review reasons, auto-eligibility and a 'how doubtful' score for sorting."""
+    """Blockers / review reasons, auto-eligibility and a 'how doubtful' score for sorting. An INFO-severity flag
+    (e.g. UNIFIED_PHASE for a visible but non-blocking autocorrection) is shown like any other chip but never
+    counts as a doubt - it doesn't block auto_eligible and doesn't add to doubt_score."""
     blockers = [f["code"] for f in flags if f["severity"] == BLOCKER]
     reviews = [f["code"] for f in flags if f["severity"] == REVIEW]
-    return {"blockers": blockers, "reviews": reviews, "auto_eligible": not flags,
+    return {"blockers": blockers, "reviews": reviews, "auto_eligible": not (blockers or reviews),
             "doubt_score": 100 * len(blockers) + 10 * len(reviews)}
