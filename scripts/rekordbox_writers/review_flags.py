@@ -24,10 +24,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts" / "product"))
 
 from src.rekordbox_memorycue_colors import PRODUCT_STATE_COLOR_BY_BITS
 from src.rekordbox_pqtz import snap_cues_to_downbeat, snap_cues_to_pqtz
 from bar_positions import Locator, bar_pulse_label
+from cue_times_v1 import derive_cue_times  # noqa: E402
 
 LARGE_OFFSET_MS = 50.0
 CUE_LIMIT = 10
@@ -186,6 +188,25 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
     if not (in_rekordbox and grid and n) or any(f["code"] == "STATE_BITS_INVALID" for f in flags):
         return flags
     cue_ms = [float(c["start_seconds"]) * 1000.0 for c in cues]
+    # Negative-origin guard (2026-10-21): quadrature 1's start_seconds comes from Anchor V2's own raw beat_times[0],
+    # which can be a negative extrapolated leading beat (confirmed on Franky Wah & Hernan Cattaneo - Groovejet) -
+    # pure time arithmetic on the analyzer's own clock, never validated against Rekordbox's real grid. This never
+    # touches build_quadratures()/the analyzer clock (frozen, "no tunees Beat-1"): it only replaces the HANDFUL of
+    # already-negative cue_ms values, here at the snap site, by deriving them from the Rekordbox grid directly
+    # (grid[origin + quadrature*CUADRATURA], scripts/product/cue_times_v1.derive_cue_times - index-based, so it
+    # cannot produce a negative/off-grid time). Gated on bar_status in ("confirmado", "autocorregido") so a track
+    # with no real confirming anchor (e.g. Sadra - Sumatra, zero anchors, bar_status "sin_verificar") is NEVER
+    # silently patched this way - it still falls through to the ordinary SNAP_FAILED block below.
+    up_for_origin = plan.get("unified_phase")
+    if up_for_origin and up_for_origin.get("bar_status") in ("confirmado", "autocorregido") and any(ms < 0 for ms in cue_ms):
+        grid_seconds = [float(r["time_ms"]) / 1000.0 for r in sorted(grid, key=lambda r: r["time_ms"])]
+        section_starts = [c.get("quadrature") - 1 if c.get("quadrature") else None for c in cues]
+        if all(s is not None for s in section_starts):
+            try:
+                derived = derive_cue_times(grid_seconds, up_for_origin["origin"], section_starts)
+                cue_ms = [t * 1000.0 if cue_ms[i] < 0 else cue_ms[i] for i, (_, t) in enumerate(derived)]
+            except IndexError:
+                pass  # leave cue_ms as-is; the ordinary SNAP_FAILED path below still catches it
     try:
         res = snap_cues_to_downbeat(cue_ms, grid)
     except ValueError as exc:
