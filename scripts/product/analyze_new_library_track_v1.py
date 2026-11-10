@@ -178,6 +178,35 @@ def stage_quadratures(out_dir: Path, beat_clock: dict, force: bool) -> list[dict
     return quadratures
 
 
+QUADRATURE_RETRY_ATTEMPTS = 3  # 1 try + 2 retries
+QUADRATURE_RETRY_DELAY_SECONDS = 2.0
+
+
+def _beat_anchor_and_quadratures_with_retry(out_dir: Path, audio_path: Path, force: bool) -> tuple[dict, list[dict], list[dict]]:
+    """Retries stage_beat_anchor()+stage_quadratures() on a genuine exception (e.g. Anchor V2's out-of-process
+    call crashing or timing out transiently - librosa.load()/that subprocess are the only I/O in this pair, both
+    plausibly flaky) - NEVER on a clean "no quadratures" conclusion (the track is too short for one full 32-beat
+    quadrature, raised as StageFailed by the caller): that is deterministic given the same audio, so retrying it
+    would just reproduce the identical result every attempt and waste the user's wait. Returns
+    (beat_clock, quadratures, retry_log) - retry_log is empty on a first-try success, recorded into summary.json
+    either way (2026-10-21: NO_CUES removed from Review entirely - any failure here is a technical record in this
+    per-track JSON, which Review never reads, never a flag the DJ sees)."""
+    retry_log = []
+    last_exc: Exception | None = None
+    for attempt in range(1, QUADRATURE_RETRY_ATTEMPTS + 1):
+        try:
+            beat_clock = stage_beat_anchor(out_dir, audio_path, force or attempt > 1)
+            quadratures = stage_quadratures(out_dir, beat_clock, force or attempt > 1)
+            return beat_clock, quadratures, retry_log
+        except Exception as exc:  # noqa: BLE001 - deliberately broad: anything other than a clean StageFailed
+            last_exc = exc
+            retry_log.append({"attempt": attempt, "error": f"{type(exc).__name__}: {exc}"})
+            if attempt < QUADRATURE_RETRY_ATTEMPTS:
+                time.sleep(QUADRATURE_RETRY_DELAY_SECONDS)
+    raise StageFailed("beat_anchor_or_quadratures",
+                      f"failed after {QUADRATURE_RETRY_ATTEMPTS} attempts (last: {type(last_exc).__name__}: {last_exc})")
+
+
 def _hpss(master: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     stft = librosa.stft(master, n_fft=N_FFT, hop_length=HOP)
     harmonic_spec, percussive_spec = librosa.decompose.hpss(stft)
@@ -422,11 +451,11 @@ def run(audio_path: Path, source_url: str | None, output_root: Path, force: bool
 
     summary: dict = {"track_id": tid, "audio_path": str(audio_path), "source_url": source_url, "output_dir": str(out_dir), "started_at": now_iso()}
     try:
-        beat_clock = stage_beat_anchor(out_dir, audio_path, force)
+        beat_clock, quadratures, quadrature_retry_log = _beat_anchor_and_quadratures_with_retry(out_dir, audio_path, force)
         summary["beat_anchor"] = {"status": "OK", "anchor_method": beat_clock["anchor_method"], "bpm": beat_clock["bpm"], "beat_count": beat_clock["beat_count"]}
-
-        quadratures = stage_quadratures(out_dir, beat_clock, force)
         summary["quadratures"] = {"status": "OK" if quadratures else "FAILED", "count": len(quadratures)}
+        if quadrature_retry_log:  # 2026-10-21: technical record only - Review never reads this file
+            summary["quadrature_retry_log"] = quadrature_retry_log
         if not quadratures:
             raise StageFailed("quadratures", "track too short for a single complete 32-beat quadrature")
 

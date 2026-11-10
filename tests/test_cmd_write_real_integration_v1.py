@@ -1,0 +1,162 @@
+"""Point 4 (safeguards round, 2026-11-10): the integration test that would have caught the original
+problem - that cmd_write() never actually called a real writer at all. Proves cmd_write() in real mode,
+against a COPY of the real master.db, genuinely changes the file on disk (not just that a write plan was
+computed correctly - tests/test_harm_write_v1.py and test_harm_write_real_run_v1.py already cover the
+plan/primitive in isolation; this is the one level up, through review_api.cmd_write() itself, with its own
+confirm/safeguard gates for real)."""
+import hashlib
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "product"))
+sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+try:
+    import pyrekordbox  # noqa: F401
+    import psutil  # noqa: F401
+    import review_api as api  # noqa: E402
+    import harm_write_v1 as hw  # noqa: E402
+    import harm_plan_store_v1 as hps  # noqa: E402
+    import rekordbox_sync as rs  # noqa: E402
+    _MISSING_DEP = None
+except ImportError as e:
+    _MISSING_DEP = str(e)
+
+from venv_guard import skip_module_if_missing  # noqa: E402
+import _real_master_db_copy as dbcopy  # noqa: E402
+
+
+def setUpModule():
+    skip_module_if_missing(_MISSING_DEP, ".venv-rekordbox-audit (not .venv)")
+    copy_path, cleanup = dbcopy.make_copy()
+    if copy_path is None:
+        raise unittest.SkipTest("real master.db not safely copyable right now (missing, or Rekordbox is open)")
+    cleanup()
+
+
+def tearDownModule():
+    import shutil
+    for d in Path(tempfile.gettempdir()).glob("pha_f17_contract_*"):
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+VALID_PLAN = {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+             "projected_cues": [{"start_seconds": 1.0, "state_bits": "100"}],
+             "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
+
+
+class CmdWriteRealIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        self.db_path, cleanup = dbcopy.make_copy()
+        self.addCleanup(cleanup)
+        self.store_dir = Path(tempfile.mkdtemp(prefix="pha_f17_store_"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.store_dir, ignore_errors=True))
+        self.snapshot_dir = Path(tempfile.mkdtemp(prefix="pha_f17_snap_"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.snapshot_dir, ignore_errors=True))
+        self.addCleanup(hw._clear_intent_log)
+        self.addCleanup(lambda: api.FIRST_WRITE_REVIEWED_FLAG.unlink(missing_ok=True))
+
+        Rekordbox6Database, tables, _ = rs._db_modules()
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.db_path.parent)
+        try:
+            row = db.session.query(tables.DjmdContent.ID).first()
+        finally:
+            rs._release_db(db)
+        if row is None:
+            self.skipTest("real library has no tracks at all - cannot run this contract test")
+        self.content_id = row[0]
+        hps.save_plan(self.content_id, VALID_PLAN, {"audio_sha256": "x"}, self.store_dir)
+
+        # cmd_write()'s own key resolution (_resolve -> harm_review_v1.known_tracks()) depends on PHA's
+        # plan-source files, unrelated to what this test checks - shortcut it directly to our real
+        # content_id, the same mocking pattern test_review_system.py's own BatchDeleteForgetTests uses.
+        patcher_resolve = mock.patch.object(api, "_resolve", return_value={"content_id": self.content_id})
+        patcher_resolve.start()
+        self.addCleanup(patcher_resolve.stop)
+        self._orig_open_db, self._orig_close = api._open_db, api._close
+        api._open_db = lambda: (None, None, (lambda: 0))
+        api._close = lambda db: None
+        self.addCleanup(setattr, api, "_open_db", self._orig_open_db)
+        self.addCleanup(setattr, api, "_close", self._orig_close)
+
+        self._patches = [mock.patch.object(rs, "DB", self.db_path),
+                         mock.patch.object(hw, "LOCK_PATH", self.store_dir / "lock.json"),
+                         mock.patch.object(hw, "INTENT_LOG_PATH", self.store_dir / "intent.json")]
+        for p in self._patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+        real_real_run, real_preview = hw.real_run, hw.preview_real_write  # captured BEFORE patching, so
+
+        def fake_real_run(content_ids, **kwargs):          # the fakes never recurse into themselves
+            return real_real_run(content_ids, store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
+                                 db_path=self.db_path)
+
+        def fake_preview(content_ids, **kwargs):
+            return real_preview(content_ids, store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
+                                db_path=self.db_path)
+
+        self._patches2 = [mock.patch.object(api.hw, "real_run", side_effect=fake_real_run),
+                          mock.patch.object(api.hw, "preview_real_write", side_effect=fake_preview)]
+        for p in self._patches2:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_preview_without_confirm_never_changes_the_file(self):
+        before = _sha256(self.db_path)
+        result = api.cmd_write({"keys": [self.content_id]})
+        self.assertTrue(result["confirmRequired"])
+        self.assertEqual(_sha256(self.db_path), before)
+
+    def test_confirmed_write_genuinely_changes_the_file_on_disk(self):
+        before = _sha256(self.db_path)
+        result = api.cmd_write({"keys": [self.content_id], "confirm": True, "literalConfirmation": "escribir",
+                                "confirmedRekordboxBackup": True})
+        self.assertEqual(result["writtenCount"], 1)
+        after = _sha256(self.db_path)
+        self.assertNotEqual(before, after)  # THE test: the file itself changed, not just a computed plan
+
+    def test_confirm_without_the_literal_word_is_refused_and_writes_nothing(self):
+        before = _sha256(self.db_path)
+        with self.assertRaises(api.ApiError) as cm:
+            api.cmd_write({"keys": [self.content_id], "confirm": True, "confirmedRekordboxBackup": True})
+        self.assertEqual(cm.exception.code, "LITERAL_CONFIRMATION_REQUIRED")
+        self.assertEqual(_sha256(self.db_path), before)
+
+    def test_confirm_without_rekordbox_backup_ack_is_refused(self):
+        before = _sha256(self.db_path)
+        with self.assertRaises(api.ApiError) as cm:
+            api.cmd_write({"keys": [self.content_id], "confirm": True, "literalConfirmation": "escribir"})
+        self.assertEqual(cm.exception.code, "REKORDBOX_BACKUP_REQUIRED")
+        self.assertEqual(_sha256(self.db_path), before)
+
+    def test_single_track_limit_before_first_review_confirmation(self):
+        second_id = "nonexistent-second-track"
+        with mock.patch.object(api, "_resolve",
+                              side_effect=lambda db, tables, key: {"content_id": key}):
+            with self.assertRaises(api.ApiError) as cm:
+                api.cmd_write({"keys": [self.content_id, second_id], "confirm": True,
+                              "literalConfirmation": "escribir", "confirmedRekordboxBackup": True})
+        self.assertEqual(cm.exception.code, "SINGLE_TRACK_LIMIT")
+
+    def test_after_confirm_write_reviewed_the_limits_are_lifted(self):
+        api.cmd_confirm_write_reviewed({})
+        before = _sha256(self.db_path)
+        # no literalConfirmation, no confirmedRekordboxBackup - must still work, since the one-time gate
+        # already passed
+        result = api.cmd_write({"keys": [self.content_id], "confirm": True})
+        self.assertEqual(result["writtenCount"], 1)
+        self.assertNotEqual(_sha256(self.db_path), before)
+
+
+if __name__ == "__main__":
+    unittest.main()

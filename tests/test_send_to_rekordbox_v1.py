@@ -24,14 +24,25 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pyrekordbox.db6 import tables  # noqa: E402
-from pyrekordbox.db6.database import Rekordbox6Database  # noqa: E402
-from pyrekordbox.db6.tables import DateTime as _PyrekordboxDateTime  # noqa: E402
+try:
+    from pyrekordbox.db6 import tables  # noqa: E402
+    from pyrekordbox.db6.database import Rekordbox6Database  # noqa: E402
+    from pyrekordbox.db6.tables import DateTime as _PyrekordboxDateTime  # noqa: E402
 
-import send_to_rekordbox_v1 as s2r  # noqa: E402
-import rekordbox_sync as sync  # noqa: E402
-from src.track_registry import TrackRegistry  # noqa: E402
+    import send_to_rekordbox_v1 as s2r  # noqa: E402
+    import rekordbox_sync as sync  # noqa: E402
+    from src.track_registry import TrackRegistry  # noqa: E402
+    _MISSING_DEP = None
+except ImportError as e:
+    _MISSING_DEP = str(e)
+
+from venv_guard import skip_module_if_missing  # noqa: E402
+
+
+def setUpModule():
+    skip_module_if_missing(_MISSING_DEP, ".venv-rekordbox-audit (not .venv)")
 
 
 def _default_for(col):

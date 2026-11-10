@@ -11,6 +11,7 @@ import { colors, FONT_MONO } from '../app/theme'
 import { claimPlayback, releasePlayback } from './audioPlaybackRegistry'
 import { applyPlaybackRate, cyclePlaybackRate, getPlaybackRate, playbackRateLabel } from '../app/playbackRate'
 import { usePlaybackRate } from '../app/usePlaybackRate'
+import PreviewWaveform from './PreviewWaveform'
 
 function fmt(sec: number): string {
   if (!isFinite(sec) || sec < 0) sec = 0
@@ -19,10 +20,15 @@ function fmt(sec: number): string {
 
 export default function InlineAudioPlayer({
   src,
+  waveformSrc,
   registerToggle,
   onPlayingChange,
 }: {
   src: string
+  /** Stable server path for the mini waveform sparkline (buildWaveformPath) - undefined means no preview waveform
+   * for this card (same presence rule as `src` itself). Fetched once, the first time the user presses play - never
+   * eagerly on render (same "nothing until play" policy `src` already follows via preload='none'). */
+  waveformSrc?: string
   /** Lets the card's large artwork Play button drive this same player. */
   registerToggle?: (toggle: (() => void) | null) => void
   onPlayingChange?: (playing: boolean) => void
@@ -34,6 +40,26 @@ export default function InlineAudioPlayer({
   const [failed, setFailed] = useState(false)
   const [current, setCurrent] = useState(0)
   const [duration, setDuration] = useState(0)
+  const [waveformEnvelope, setWaveformEnvelope] = useState<number[] | null>(null)
+  const [waveformDurationSeconds, setWaveformDurationSeconds] = useState(0)
+  const waveformRequestedRef = useRef(false)
+
+  function loadWaveformOnce() {
+    if (!waveformSrc || waveformRequestedRef.current) return
+    waveformRequestedRef.current = true
+    fetch(waveformSrc)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { ok?: boolean; envelope?: number[]; durationMs?: number } | null) => {
+        if (data?.ok && Array.isArray(data.envelope)) {
+          setWaveformEnvelope(data.envelope)
+          if (typeof data.durationMs === 'number') setWaveformDurationSeconds(data.durationMs / 1000)
+        }
+      })
+      .catch(() => {
+        // Best-effort only - a failed waveform fetch never affects playback itself, so the player stays usable
+        // with just no sparkline shown.
+      })
+  }
   // Playback speed (x1 / x1.5 / x2), shared with every other player of the app and kept outside this component.
   const rate = usePlaybackRate()
   useEffect(() => applyPlaybackRate(audioRef.current, rate), [rate])
@@ -45,6 +71,7 @@ export default function InlineAudioPlayer({
     audio.addEventListener('play', () => {
       setPlaying(true)
       onPlayingChange?.(true)
+      loadWaveformOnce()
     })
     audio.addEventListener('pause', () => {
       setPlaying(false)
@@ -137,7 +164,9 @@ export default function InlineAudioPlayer({
   }
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {waveformEnvelope && <PreviewWaveform envelope={waveformEnvelope} height={28} durationSeconds={waveformDurationSeconds} />}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <button
         onClick={togglePlay}
         aria-label={playing ? 'Pause preview' : 'Play preview'}
@@ -170,6 +199,7 @@ export default function InlineAudioPlayer({
       >
         {playbackRateLabel(rate)}
       </button>
+      </div>
     </div>
   )
 }

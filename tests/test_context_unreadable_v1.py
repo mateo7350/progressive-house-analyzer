@@ -98,10 +98,11 @@ class ReviewFlagWiringTests(unittest.TestCase):
 
     def test_coexists_with_every_other_flag_the_track_would_otherwise_get(self):
         """An unreadable context is still NOT_IN_REKORDBOX if it isn't in Rekordbox either - both show."""
+        # NO_CUES removed entirely (2026-10-21, FRENTE 2) - this plan's empty cues no longer add a third code.
         plan = {"cues": [], "context_unreadable": "No se encuentra el archivo de voz (x)."}
         flags = rf.compute_flags(plan, grid=None, in_rekordbox=False)
         codes = {f["code"] for f in flags}
-        self.assertEqual(codes, {"CONTEXT_UNREADABLE", "NOT_IN_REKORDBOX", "NO_CUES"})
+        self.assertEqual(codes, {"CONTEXT_UNREADABLE", "NOT_IN_REKORDBOX"})
 
 
 if __name__ == "__main__":

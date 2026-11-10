@@ -15,6 +15,7 @@ interface RecommendationApiResult {
   pricing: DiscoveryResult['pricing']
   discoveredBy: string[]
   streamPath?: string
+  waveformPath?: string
 }
 
 function toDiscoveryResult(r: RecommendationApiResult): DiscoveryResult {
@@ -28,6 +29,7 @@ function toDiscoveryResult(r: RecommendationApiResult): DiscoveryResult {
     pricing: r.pricing,
     discoveredBy: r.discoveredBy,
     streamPath: r.streamPath,
+    waveformPath: r.waveformPath,
     relevanceStatus: 'MATCH', // already passed relevanceEngine server-side; badge is not shown in normal UI
     relevanceReasons: [],
   }

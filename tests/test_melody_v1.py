@@ -159,22 +159,6 @@ class FallbackTests(unittest.TestCase):
         legacy = hashlib.sha256(json.dumps({"cues": [[1.0, "011"]], "grid": []}, separators=(",", ":")).encode()).hexdigest()
         self.assertEqual(rd.fingerprint(hvr, None), legacy)
 
-    def test_sync_colour_follows_scheme(self):
-        import rekordbox_sync as sync
-        self.assertEqual(sync.canonical_label("110"), "PURPLE")
-        self.assertEqual(sync.canonical_label("110", "MVR"), "ORANGE")
-        self.assertEqual(sync.state_errors([{"state_bits": "110", "state_scheme": "MVR"}]), [])
-
-    def test_review_flags_surface_melody_windows(self):
-        import review_flags as rf
-        plan = {"cues": [{"start_seconds": 1.0, "state_bits": "101", "state_scheme": "MVR"}],
-                "melody_flags": {"confusion": [{"start_seconds": 63.0, "end_seconds": 78.0, "quadratures": [5], "reasons": ["grave"]}],
-                                 "brief": [{"start_seconds": 32.0, "end_seconds": 64.0, "quadratures": [3, 4]}]}}
-        flags = {f["code"]: f for f in rf.compute_flags(plan, None, in_rekordbox=True)}
-        self.assertIn("1:03 (grave)", flags["MELODY_CONFUSION"]["reason_es"])
-        self.assertIn("0:32–1:04", flags["MELODY_BRIEF"]["reason_es"])
-        self.assertEqual(flags["MELODY_BRIEF"]["severity"], rf.REVIEW)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,6 +12,12 @@ sys.path.insert(0, str(WRITERS))
 
 import health_check as hc  # noqa: E402
 
+try:
+    import review_api  # noqa: F401
+    _HAVE_REVIEW_API = True
+except ImportError:
+    _HAVE_REVIEW_API = False
+
 GB = 1024 ** 3
 
 
@@ -113,6 +119,8 @@ class HealthCheckTests(unittest.TestCase):
         for forbidden in (".unlink(", "rmtree", "os.remove", "shutil.move", "os.rename", ".write_text(", ".write_bytes(", "pip install"):
             self.assertNotIn(forbidden, text)
 
+    @unittest.skipUnless(_HAVE_REVIEW_API, "review_api needs pyrekordbox - run under .venv-rekordbox-audit"
+                         " (not .venv)")
     def test_api_exposes_the_check_as_a_read_only_command(self):
         import review_api
 

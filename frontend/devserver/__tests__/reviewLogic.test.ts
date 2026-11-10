@@ -891,6 +891,43 @@ test('suggestedCueTrim: the last cue in time order (no known section length) is 
   assert.deepEqual(result.map((s) => s.index), [1])
 })
 
+test('suggestedCueTrim: Harmonic Compatibility (HARM) cues cut Neutro first, then low-confidence color, voice/confident color as last resort', () => {
+  const harm = (index: number, bits: string, ms: number, quadrature: number): PreviewCue => ({ ...mkCue(index, bits, ms), state_scheme: 'HARM', quadrature })
+  const lowConf = new Set([2, 3]) // ARC_LOW_CONFIDENCE flagged quadratures 2 and 3
+  // Mirrors the proven HVR "falls through to tier 2, then tier 1" test's exact shape/lengths below, swapping bits
+  // for HARM equivalents: '000' stays Neutro (tier3); a colored cue is tier2 only when its OWN quadrature is in
+  // lowConf, tier1 (confident) otherwise; '010' stays voice (tier1) - the literal bit string is the same one HVR
+  // uses for "Vocal only", by construction (digit forced to 0 when Voice=1).
+  const cues = [
+    harm(0, '000', 0, 1), // tier3, only one - 1000ms
+    harm(1, '300', 1000, 2), // tier2 (q2 flagged low-confidence), 800ms - shorter tier2, cut before the other tier2
+    harm(2, '400', 1800, 3), // tier2 (q3 flagged low-confidence), 1500ms
+    harm(3, '010', 3300, 4), // tier1 (voice)
+    harm(4, '600', 4300, 5), // tier1 (q5 NOT flagged - confident), 700ms - shortest tier1
+    harm(5, '010', 5000, 6), // tier1
+    harm(6, '600', 6000, 7), // tier1 (confident)
+    harm(7, '010', 6500, 8),
+    harm(8, '600', 7000, 9), // tier1 (confident)
+    harm(9, '010', 7500, 10),
+    harm(10, '600', 8000, 11), // tier1 (confident)
+    harm(11, '010', 8500, 12), // 12 cues, excess 2 - should NOT need the shortest tier-1
+  ]
+  const result = suggestedCueTrim(cues, 10, lowConf)
+  assert.deepEqual(result.map((s) => s.index), [0, 1]) // the Neutro cue, then the shorter low-confidence color
+  assert.equal(result[0].tier, 3)
+  assert.equal(result[1].tier, 2)
+  assert.match(result[0].reasonEs, /sección Neutra/)
+  assert.match(result[1].reasonEs, /confianza baja en el color/)
+  assert.doesNotMatch(result[0].reasonEs + result[1].reasonEs, /armonía|melodía/)
+
+  // Force tier 1 as a true last resort: everything is voice or a confidently-colored section.
+  const allLastResort = Array.from({ length: 11 }, (_, i) => harm(i, i % 2 === 0 ? '010' : '600', i * 1000, i + 100))
+  const forced = suggestedCueTrim(allLastResort, 10, lowConf)
+  assert.equal(forced.length, 1)
+  assert.equal(forced[0].tier, 1)
+  assert.match(forced[0].reasonEs, /último recurso/)
+})
+
 test('suggestedCueTrim: falls back to analyzer_ms when ms/simple_ms are both null (same fallback firstCueMs uses)', () => {
   const withNullMs: PreviewCue = { ...mkCue(0, '000', null), analyzer_ms: 0 } // ms/simple_ms null, only analyzer_ms resolvable
   const cues = [withNullMs, ...Array.from({ length: 10 }, (_, i) => mkCue(i + 1, '010', (i + 1) * 1000))]

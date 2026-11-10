@@ -46,6 +46,10 @@ export interface DiscoveryResult {
    * audio preview - present only when a real public Bandcamp stream exists
    * (never a signed URL). Purchase-only releases leave it undefined. */
   streamPath?: string
+  /** Stable server proxy path for the mini preview-waveform sparkline (2026-10-15) - same presence rule as
+   * streamPath (only when a real public stream exists). Never a signed URL, never the audio itself - the route
+   * returns cached [min,max] peaks only. */
+  waveformPath?: string
   /** Which discovery source(s) surfaced this result, e.g.
    * ["artist:Simon Vuarambon", "electronic:new"] - a result found by
    * multiple sources keeps all of them after deduplication. */

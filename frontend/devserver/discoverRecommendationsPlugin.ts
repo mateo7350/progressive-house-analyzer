@@ -45,15 +45,18 @@ import {
   interleaveRoundRobin,
   RecentlyShown,
 } from './discoverRecommendationLimits'
-import { pickPublicStream, pickPublicStreamForTrack, buildStreamPath, isAllowedBandcampReleaseUrl, isAllowedStreamHost } from './discoverStream'
+import { pickPublicStream, pickPublicStreamForTrack, buildStreamPath, buildWaveformPath, isAllowedBandcampReleaseUrl, isAllowedStreamHost } from './discoverStream'
 import { load as loadDiscarded, loadDiscardedUrls, discard as discardRelease, undiscard as undiscardRelease } from './discoverDiscarded'
 import { Readable } from 'node:stream'
 import { computeRelevance, DEFAULT_TRUSTED_SEEDS } from '../src/discover/relevanceEngine'
 import { resolvePricing } from '../src/discover/bandcampDiscoveryProvider'
-import { REPO_ROOT } from './paths'
+import { REPO_ROOT, FRONTEND_DIR } from './paths'
+import { findFfmpeg } from './rekordboxReviewPlugin'
+import { waveformForRelease, decodePcmFromUrl } from './discoverWaveformCache'
 
 const ROOT = REPO_ROOT
 const TASTE_CACHE_PATH = join(ROOT, 'data', 'discover_taste_memory_cache.json')
+const WAVEFORM_CACHE_DIR = join(FRONTEND_DIR, '.local', 'discover-preview-waveform-cache')
 
 // Request budget / result size: see discoverRecommendationLimits.ts.
 // Recommendations already shown in earlier refreshes (this dev-server run), so
@@ -207,6 +210,9 @@ export interface RecommendationResult {
    * has a real public stream (purchase-only releases omit it). Never a
    * signed Bandcamp URL. */
   streamPath?: string
+  /** Stable proxy path for the mini preview-waveform sparkline (2026-10-15) - same presence rule as streamPath
+   * (only when a real public stream exists). Never a signed Bandcamp URL. */
+  waveformPath?: string
 }
 
 /** One recommendation build (called only through buildRecommendationsForCurrentTaste,
@@ -294,6 +300,7 @@ async function buildOnce(excludeShown: boolean): Promise<{ recommendations: Reco
         discoveredBy: [...c.discoveredByPaths],
         pricing: resolvePricing(fetched.tralbum as Parameters<typeof resolvePricing>[0]),
         streamPath: pickPublicStream(fetched.tralbum) ? buildStreamPath(c.url) : undefined,
+        waveformPath: pickPublicStream(fetched.tralbum) ? buildWaveformPath(c.url) : undefined,
       }
     })
   ).filter((c): c is NonNullable<typeof c> => c !== null)
@@ -323,6 +330,7 @@ async function buildOnce(excludeShown: boolean): Promise<{ recommendations: Reco
     pricing: c.pricing,
     discoveredBy: c.discoveredBy,
     streamPath: c.streamPath,
+    waveformPath: c.waveformPath,
   }))
 
   return {
@@ -358,7 +366,7 @@ export async function buildRecommendationsForCurrentTaste(): Promise<{ recommend
  * request time. `forceFresh` bypasses the shared 10-minute cache so an
  * expired/rejected signed URL is re-derived from a fresh page fetch. Never
  * persisted anywhere. */
-async function resolveStreamUrl(releaseUrl: string, forceFresh: boolean, trackNum?: number): Promise<string | null> {
+export async function resolveStreamUrl(releaseUrl: string, forceFresh: boolean, trackNum?: number): Promise<string | null> {
   // `trackNum` (album pages): that track's own stream; without it, the
   // release's first public stream (single tracks, recommendation cards).
   const pick = (tralbum: unknown) => (trackNum ? pickPublicStreamForTrack(tralbum, trackNum) : pickPublicStream(tralbum))
@@ -411,6 +419,47 @@ async function handleStreamAudio(req: import('node:http').IncomingMessage, res: 
   }
 }
 
+/** GET /api/discover/preview-waveform?url=<releaseUrl>&track=N (2026-10-15): the mini waveform sparkline shown in
+ * a Discover card. Same input contract/security posture as handleStreamAudio - ONLY a Bandcamp release URL is ever
+ * accepted from the client (isAllowedBandcampReleaseUrl), never a raw stream URL; the signed bcbits.com URL is
+ * resolved server-side (resolveStreamUrl) exactly like the audio-streaming route does, and is never sent to the
+ * browser or persisted - only the small computed peaks are. No audio bytes are ever written to disk (see
+ * discoverWaveformCache.ts's own header comment). */
+async function handlePreviewWaveform(res: import('node:http').ServerResponse, releaseUrl: string | null, trackParam: string | null = null) {
+  const fail = (status: number, error: string) => {
+    res.statusCode = status
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ ok: false, error }))
+  }
+  if (!releaseUrl || !isAllowedBandcampReleaseUrl(releaseUrl)) return fail(400, 'invalid_release_url')
+  const trackNum = trackParam == null ? undefined : Number(trackParam)
+  if (trackNum !== undefined && (!Number.isInteger(trackNum) || trackNum < 1)) return fail(400, 'invalid_track')
+  const ffmpeg = await findFfmpeg()
+  if (!ffmpeg) return fail(500, 'no_ffmpeg')
+  try {
+    const result = await waveformForRelease(
+      WAVEFORM_CACHE_DIR,
+      releaseUrl,
+      trackNum,
+      async () => {
+        const fresh = await resolveStreamUrl(releaseUrl, false, trackNum)
+        if (fresh && isAllowedStreamHost(fresh)) return fresh
+        // No public stream yet resolvable from the (possibly stale) cached tralbum - one fresh-page retry, same
+        // recovery the audio-streaming route does for an expired signed URL.
+        const retried = await resolveStreamUrl(releaseUrl, true, trackNum)
+        return retried && isAllowedStreamHost(retried) ? retried : null
+      },
+      (url) => decodePcmFromUrl(ffmpeg, url, USER_AGENT),
+    )
+    if (!result) return fail(404, 'no_public_stream')
+    res.statusCode = 200
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ ok: true, ...result }))
+  } catch (err) {
+    fail(502, `waveform_failed: ${String(err)}`)
+  }
+}
+
 /** This plugin's request handler, independent of Vite: devserver/phaApi.ts chains it with the others, for the
  * Vite dev server and for PHA's own server alike. */
 export function createDiscoverRecommendationsApi(): Middleware {
@@ -419,6 +468,9 @@ export function createDiscoverRecommendationsApi(): Middleware {
     const reqUrl = new URL(req.url, 'http://localhost')
     if (reqUrl.pathname === '/api/discover/stream-audio' && req.method === 'GET') {
       return handleStreamAudio(req, res, reqUrl.searchParams.get('url'), reqUrl.searchParams.get('track'))
+    }
+    if (reqUrl.pathname === '/api/discover/preview-waveform' && req.method === 'GET') {
+      return handlePreviewWaveform(res, reqUrl.searchParams.get('url'), reqUrl.searchParams.get('track'))
     }
 
     const sendJson = (status: number, body: unknown) => {

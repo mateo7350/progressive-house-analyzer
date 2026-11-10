@@ -7,7 +7,26 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pytest
+
+try:
+    import pytest
+    _MISSING_DEP = None
+except ImportError as e:
+    # 2026-11-10 (E15): pytest isn't installed in .venv-rekordbox-audit. Nothing this module actually
+    # tests needs pytest itself (cue_times_v1/phase_anchors_v1 have no rekordbox/librosa dependency) - only
+    # @pytest.mark.parametrize below does, so a no-op stand-in keeps this file importable there; the
+    # discoverable wrapper is what decides whether to skip (see test_cue_times_v1_discoverable.py).
+    _MISSING_DEP = str(e)
+
+    class _NoOpMark:
+        @staticmethod
+        def parametrize(*_args, **_kwargs):
+            def _decorator(fn):
+                return fn
+            return _decorator
+
+    class pytest:  # noqa: N801 - deliberate stand-in for the missing module
+        mark = _NoOpMark()
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))

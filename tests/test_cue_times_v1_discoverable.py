@@ -7,6 +7,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_cue_times_v1 as spec  # noqa: E402
+from venv_guard import skip_module_if_missing  # noqa: E402
+
+
+def setUpModule():
+    skip_module_if_missing(spec._MISSING_DEP, ".venv (has pytest; not .venv-rekordbox-audit)")
 
 
 class CueTimesSpecTests(unittest.TestCase):

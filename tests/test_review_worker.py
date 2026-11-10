@@ -27,7 +27,7 @@ import review_worker as rw  # noqa: E402
 
 WRITE_COMMANDS = {"write", "delete", "delete-batch", "decision", "vocal-answer", "vocal-undo", "vocal-batch-answer",
                   "vocal-batch-undo", "vocal-mark-beat", "forget-track", "forget-batch", "library-create",
-                  "library-rename", "library-delete", "library-assign"}
+                  "library-rename", "library-delete", "library-assign", "confirm-write-reviewed"}
 RB_PYTHON = ROOT / ".venv-rekordbox-audit" / "Scripts" / "python.exe"
 try:
     import psutil  # noqa: F401  (the worker's parent watchdog needs it; present in .venv-rekordbox-audit)
@@ -94,55 +94,6 @@ class WhitelistTests(unittest.TestCase):
         api = FakeApi()
         self.assertEqual(rw.handle(api, {"control": "invalidate"}), {"ok": True})
         self.assertEqual(api.resets, 1)
-
-
-@unittest.skipUnless(HAS_PYREKORDBOX, "review_api needs pyrekordbox (.venv-rekordbox-audit)")
-class PlansCacheSignatureTests(unittest.TestCase):
-    """In a long-lived worker, all_plans() must reuse its cache only while none of its input files changed."""
-
-    def setUp(self):
-        from unittest import mock
-        import review_api as api
-        self.api = api
-        tmp = Path(tempfile.mkdtemp())
-        self.answers, self.library, self.new_library = tmp / "vocal_answers", tmp / "library", tmp / "new_library_analysis"
-        for d in (self.answers, self.library / "vocal", self.new_library / "track1"):
-            d.mkdir(parents=True)
-        self.forgotten = tmp / "review_decisions" / "_forgotten.json"
-        self.builds = 0
-
-        def fake_base_plans():
-            self.builds += 1
-            return []
-
-        patches = [mock.patch.object(api.vq, "ANSWERS_DIR", self.answers), mock.patch.object(api.vq, "LIBRARY", self.library),
-                   mock.patch.object(api.vq, "NEW_LIBRARY", self.new_library), mock.patch.object(api.sync, "NEW_LIBRARY", self.new_library),
-                   mock.patch.object(api.sync, "OLD_LIBRARY", tmp / "old_summary.json"),
-                   mock.patch.object(api.sync, "DEV_PROJECTION", tmp / "dev_summary.json"),
-                   mock.patch.object(api.sync, "DEV_WRITE_PLAN", tmp / "dev_plan.json"),
-                   mock.patch.object(api.ft, "FORGOTTEN_PATH", self.forgotten),
-                   mock.patch.object(api, "_base_plans", fake_base_plans),
-                   mock.patch.object(api, "_vocal_contexts", lambda: ({}, {}))]
-        for p in patches:
-            p.start()
-            self.addCleanup(p.stop)
-        api._reset_plans_cache()
-        self.addCleanup(api._reset_plans_cache)
-
-    def test_reused_while_unchanged_rebuilt_when_another_process_changes_an_input(self):
-        self.api.all_plans(); self.api.all_plans()
-        self.assertEqual(self.builds, 1)  # cached
-        steps = [lambda: (self.answers / "123.json").write_text("{}"),                     # a new vocal answer
-                 lambda: (self.answers / "123.json").write_text('{"answers": []}'),        # an edited one
-                 lambda: (self.answers / "_policy.json").write_text('{"old_library_auto_rule": "v2"}'),
-                 lambda: (self.forgotten.parent.mkdir(exist_ok=True), self.forgotten.write_text("{}")),  # forget
-                 lambda: (self.new_library / "track1" / "summary.json").write_text("{}"),  # a new analysis
-                 lambda: (self.library / "vocal" / "abc.json").write_text("[]"),
-                 lambda: (self.answers / "123.json").unlink()]                             # an answer removed
-        for i, change in enumerate(steps, start=2):
-            change()
-            self.api.all_plans(); self.api.all_plans()
-            self.assertEqual(self.builds, i, f"step {i - 1} was not detected")
 
 
 @unittest.skipUnless(RB_PYTHON.is_file(), ".venv-rekordbox-audit not available")

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pickPublicStream, buildStreamPath, isAllowedBandcampReleaseUrl, isAllowedStreamHost } from '../discoverStream'
+import { pickPublicStream, buildStreamPath, buildWaveformPath, isAllowedBandcampReleaseUrl, isAllowedStreamHost } from '../discoverStream'
 
 let passed = 0
 function test(name: string, fn: () => void) {
@@ -61,6 +61,19 @@ test('the client-facing stream path carries the release URL only - never the sig
   assert.ok(!p.includes('bcbits'))
   assert.ok(!p.includes('token'))
   assert.ok(!p.includes('ts='))
+})
+
+test('the waveform path carries the release URL only - never the signed URL or token, same contract as buildStreamPath', () => {
+  const p = buildWaveformPath('https://simonvuarambon.bandcamp.com/album/mars-dec')
+  assert.ok(p.startsWith('/api/discover/preview-waveform?url='))
+  assert.ok(!p.includes('bcbits'))
+  assert.ok(!p.includes('token'))
+})
+
+test('buildWaveformPath carries a track number the same way buildStreamPath does', () => {
+  const release = 'https://simonvuarambon.bandcamp.com/album/mars-dec'
+  assert.equal(buildWaveformPath(release), `/api/discover/preview-waveform?url=${encodeURIComponent(release)}`)
+  assert.equal(buildWaveformPath(release, 3), `/api/discover/preview-waveform?url=${encodeURIComponent(release)}&track=3`)
 })
 
 test('stream resolution never mutates the Track Registry (source scan of the plugin)', () => {

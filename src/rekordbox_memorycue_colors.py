@@ -54,8 +54,35 @@ MELODY_STATE_COLOR_BY_BITS = MappingProxyType({
     "111": MEMORY_CUE_COLOR_BY_LABEL["RED"],
 })
 
+# Harmonic Compatibility (2026-10-16 user decision): replaces Rhythm/Harmonic(or Melody)/Vocal entirely. Not a
+# product of 3 independent bits like HVR/MVR - it is "Voice overrides everything to PINK" + a 7-way category
+# (Neutral + 6 circle-of-fifths arcs) when Voice is off. Still exactly 3 ASCII digits (position 1 stays the
+# Vocal flag, '0'/'1', so src/memory_cue_projection.py's vocal_transition() - which hard-codes checking
+# state_bits[1] - keeps working completely unmodified) because PHA_RE in rekordbox_sync.py only recognizes 3-digit
+# comments; position 0 is widened from a single bit to a digit '0'-'6' (Neutral=0, arcs=1-6) to fit the 7-way
+# category - see scripts/product/harmonic_compat_color_v1.py for the real calculation and its own header comment
+# for why bit[1] stays a clean, untouched Vocal flag. Position 2 is unused padding, always '0'.
+HARMONIC_COMPAT_STATE_COLOR_BY_BITS = MappingProxyType({
+    # Note pairs below are PHASE_B (2026-10-19, the active phase - see scripts/product/harmonic_compat_color_v1.py's
+    # own header for why it was picked over the originally-proposed phase, which had these same colors on
+    # different note pairs - e.g. Rojo was Do/Sol there, Fa/Do here). The digit-to-color assignment itself
+    # (100=RED, 200=ORANGE, ...) is unchanged by which phase is active; only which notes land on which digit moved.
+    "000": MEMORY_CUE_COLOR_BY_LABEL["GREEN"],       # Neutral, Voice=0
+    "010": MEMORY_CUE_COLOR_BY_LABEL["PINK"],        # Voice=1 (color digit forced to 0 - Voice overrides the arc)
+    "100": MEMORY_CUE_COLOR_BY_LABEL["RED"],         # Rojo (Fa/Do), Voice=0
+    "200": MEMORY_CUE_COLOR_BY_LABEL["ORANGE"],      # Naranja (Sol/Re), Voice=0
+    "300": MEMORY_CUE_COLOR_BY_LABEL["YELLOW"],      # Amarillo (La/Mi), Voice=0
+    "400": MEMORY_CUE_COLOR_BY_LABEL["AQUAMARINE"],  # Celeste (Si/Fa#), Voice=0
+    "500": MEMORY_CUE_COLOR_BY_LABEL["BLUE"],        # Azul (Reb/Lab), Voice=0
+    "600": MEMORY_CUE_COLOR_BY_LABEL["PURPLE"],      # Morado (Mib/Sib), Voice=0
+})
+
 # state_scheme -> table. "HVR" is the default for every cue that does not say otherwise.
-STATE_COLOR_TABLES = MappingProxyType({"HVR": PRODUCT_STATE_COLOR_BY_BITS, "MVR": MELODY_STATE_COLOR_BY_BITS})
+STATE_COLOR_TABLES = MappingProxyType({
+    "HVR": PRODUCT_STATE_COLOR_BY_BITS,
+    "MVR": MELODY_STATE_COLOR_BY_BITS,
+    "HARM": HARMONIC_COMPAT_STATE_COLOR_BY_BITS,
+})
 
 
 def state_color(bits, scheme: str | None = None) -> int | None:

@@ -73,3 +73,11 @@ export function buildStreamPath(releaseUrl: string, trackNum?: number): string {
   const base = `/api/discover/stream-audio?url=${encodeURIComponent(releaseUrl)}`
   return trackNum ? `${base}&track=${trackNum}` : base
 }
+
+/** Stable path for the mini waveform preview (2026-10-15) - same contract as buildStreamPath: carries only the
+ * release URL, never a signed stream URL/token. The route re-resolves the public stream itself and serves cached
+ * peaks, never the audio bytes. */
+export function buildWaveformPath(releaseUrl: string, trackNum?: number): string {
+  const base = `/api/discover/preview-waveform?url=${encodeURIComponent(releaseUrl)}`
+  return trackNum ? `${base}&track=${trackNum}` : base
+}

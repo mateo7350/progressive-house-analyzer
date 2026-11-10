@@ -12,14 +12,23 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in (ROOT, ROOT / "scripts" / "product", ROOT / "scripts" / "rekordbox_writers"):
+for p in (ROOT, ROOT / "scripts" / "product", ROOT / "scripts" / "rekordbox_writers", Path(__file__).resolve().parent):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import analyze_new_library_track_v1 as anv1  # noqa: E402
-import melody_rule_v1 as mrv1  # noqa: E402
-import review_flags as rf  # noqa: E402
-import vocal_questions as vq  # noqa: E402
+try:
+    import analyze_new_library_track_v1 as anv1  # noqa: E402
+    import melody_rule_v1 as mrv1  # noqa: E402
+    import vocal_questions as vq  # noqa: E402
+    _MISSING_DEP = None
+except ImportError as e:
+    _MISSING_DEP = str(e)
+
+from venv_guard import skip_module_if_missing  # noqa: E402
+
+
+def setUpModule():
+    skip_module_if_missing(_MISSING_DEP, ".venv (not .venv-rekordbox-audit)")
 
 
 def quadratures(n: int) -> list[dict]:
@@ -215,24 +224,60 @@ class VocalQuestionsEvidenceStatusTests(unittest.TestCase):
         self.assertIsNone(ctxs["t3"]["other_bands_status"])
 
 
-class ReviewFlagsPendingTests(unittest.TestCase):
-    """MELODY_PENDING / RHYTHM_BANDS_PENDING - never a blocker, never set unless the plan says so explicitly."""
+class QuadratureRetryTests(unittest.TestCase):
+    """2026-10-21 (FRENTE 2): empty quadratures no longer surface as NO_CUES in Review at all - the batch
+    pipeline retries a genuine exception around beat_anchor/quadratures before giving up, and any failure (first
+    try or after every retry) is a technical record in this per-track JSON, never a flag the DJ sees."""
 
-    def test_melody_pending_flag(self):
-        flags = rf.compute_flags({"cues": [{"start_seconds": 0.0, "state_bits": "000"}], "melody_pending": True}, grid=None, in_rekordbox=False)
-        codes = {f["code"] for f in flags}
-        self.assertIn("MELODY_PENDING", codes)
-        self.assertEqual(next(f for f in flags if f["code"] == "MELODY_PENDING")["severity"], rf.REVIEW)
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.out_dir = Path(self._tmp.name)
 
-    def test_rhythm_bands_pending_flag(self):
-        flags = rf.compute_flags({"cues": [{"start_seconds": 0.0, "state_bits": "000"}], "rhythm_bands_pending": True}, grid=None, in_rekordbox=False)
-        self.assertIn("RHYTHM_BANDS_PENDING", {f["code"] for f in flags})
+    def tearDown(self):
+        self._tmp.cleanup()
 
-    def test_absent_by_default(self):
-        flags = rf.compute_flags({"cues": [{"start_seconds": 0.0, "state_bits": "000"}]}, grid=None, in_rekordbox=False)
-        codes = {f["code"] for f in flags}
-        self.assertNotIn("MELODY_PENDING", codes)
-        self.assertNotIn("RHYTHM_BANDS_PENDING", codes)
+    def test_transient_exception_is_retried_and_can_succeed(self):
+        calls = {"n": 0}
+
+        def flaky_beat_anchor(out_dir, audio_path, force):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise OSError("transient: could not spawn Anchor V2 subprocess")
+            return {"anchor_method": "v1", "bpm": 120.0, "beat_count": 400, "beat_times": list(range(400)), "duration_seconds": 200.0}
+
+        with patch.object(anv1, "stage_beat_anchor", side_effect=flaky_beat_anchor), \
+             patch.object(anv1, "stage_quadratures", return_value=quadratures(10)), \
+             patch.object(anv1, "time"):
+            beat_clock, qs, retry_log = anv1._beat_anchor_and_quadratures_with_retry(self.out_dir, Path("fake.wav"), force=False)
+        self.assertEqual(calls["n"], 2)  # failed once, succeeded on the retry
+        self.assertEqual(len(qs), 10)
+        self.assertEqual(len(retry_log), 1)
+        self.assertIn("OSError", retry_log[0]["error"])
+
+    def test_clean_empty_quadratures_is_never_retried(self):
+        # the deterministic "track too short" case: no exception, just an empty list - retrying would reproduce
+        # the identical result every time, so this must return on the FIRST attempt, not loop.
+        calls = {"n": 0}
+
+        def count_calls(out_dir, beat_clock, force):
+            calls["n"] += 1
+            return []
+
+        with patch.object(anv1, "stage_beat_anchor", return_value={"anchor_method": "v1", "bpm": 120.0, "beat_count": 10, "beat_times": list(range(10)), "duration_seconds": 5.0}), \
+             patch.object(anv1, "stage_quadratures", side_effect=count_calls):
+            beat_clock, qs, retry_log = anv1._beat_anchor_and_quadratures_with_retry(self.out_dir, Path("fake.wav"), force=False)
+        self.assertEqual(calls["n"], 1)
+        self.assertEqual(qs, [])
+        self.assertEqual(retry_log, [])
+
+    def test_persistent_exception_raises_stage_failed_with_the_full_retry_log(self):
+        with patch.object(anv1, "stage_beat_anchor", side_effect=OSError("disk busy")), \
+             patch.object(anv1, "time") as mock_time:
+            with self.assertRaises(anv1.StageFailed) as ctx:
+                anv1._beat_anchor_and_quadratures_with_retry(self.out_dir, Path("fake.wav"), force=False)
+        self.assertEqual(ctx.exception.stage, "beat_anchor_or_quadratures")
+        self.assertIn("3 attempts", ctx.exception.reason)
+        self.assertEqual(mock_time.sleep.call_count, anv1.QUADRATURE_RETRY_ATTEMPTS - 1)  # no sleep after the last attempt
 
 
 if __name__ == "__main__":

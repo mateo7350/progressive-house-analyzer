@@ -682,22 +682,6 @@ def effective_state(ctx: dict, directory: Path | None = None, policy: dict | Non
             "cues": cues_from_bits(ctx, bits, rhythm=rhythm, melody_answers=melody_applied)}
 
 
-def apply_to_plan(plan: dict, ctx: dict, directory: Path | None = None, policy: dict | None = None) -> dict:
-    """Same plan, but with the cues recomputed from the user's answers / policy. Untouched when nothing changes them, so
-    tracks without answers keep exactly the cues (and decision fingerprints) they had."""
-    directory = answers_dir(directory)
-    st = effective_state(ctx, directory, policy)
-    original = [(round(float(c["start_seconds"]), 3), c["state_bits"], c.get("state_scheme")) for c in plan["cues"]]
-    new = [(round(float(c["start_seconds"]), 3), c["state_bits"], c.get("state_scheme")) for c in st["cues"]]
-    if original == new:
-        return plan
-    cues = [plan_cue(c) for c in st["cues"]]
-    out = {**plan, "cues": cues, "vocal_changed": True, "vocal_base_cues": plan["cues"]}
-    kinds = [k for k, a in (("melody", st["melody_applied"]), ("rhythm", st["rhythm_applied"])) if a]
-    if kinds:  # only present when melody/rhythm answers took part: a voice-only change keeps the exact old plan shape
-        out["answer_kinds"] = kinds
-    return out
-
 
 def build_questions(ctx: dict, *, grid: list[dict] | None = None, directory: Path | None = None, policy: dict | None = None, pad: float = 3.0) -> list[dict]:
     """All doubtful quadratures of a track as ready-to-show questions (answered ones included, flagged)."""

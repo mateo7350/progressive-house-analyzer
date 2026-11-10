@@ -16,12 +16,16 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 
 import rekordbox_sync as sync  # noqa: E402
-from src.rekordbox_memorycue_colors import MELODY_STATE_COLOR_BY_BITS, MEMORY_CUE_COLOR_BY_LABEL, PRODUCT_STATE_COLOR_BY_BITS  # noqa: E402
+from src.rekordbox_memorycue_colors import HARMONIC_COMPAT_STATE_COLOR_BY_BITS, MELODY_STATE_COLOR_BY_BITS, MEMORY_CUE_COLOR_BY_LABEL, PRODUCT_STATE_COLOR_BY_BITS  # noqa: E402
 
 LABEL_BY_INT = {v: k for k, v in MEMORY_CUE_COLOR_BY_LABEL.items()}
 OFFICIAL = {bits: LABEL_BY_INT[value] for bits, value in PRODUCT_STATE_COLOR_BY_BITS.items()}
 # Mix Trainer games 5/6 (shared/colorSystem.ts) teach Melody V1's M/V/R scheme, not H/V/R - see docs/MELODY_V1.md.
 OFFICIAL_MVR = {bits: LABEL_BY_INT[value] for bits, value in MELODY_STATE_COLOR_BY_BITS.items()}
+# Harmonic Compatibility (2026-10-16): some HARM bit-strings ("100", "010", ...) coincide byte-for-byte with H/V/R
+# ones but mean something different (digit 0-6 arc, not an H bit) - a cue must be checked against ITS OWN scheme's
+# table, never the default, exactly like OFFICIAL_MVR above.
+OFFICIAL_HARM = {bits: LABEL_BY_INT[value] for bits, value in HARMONIC_COMPAT_STATE_COLOR_BY_BITS.items()}
 # The older table the two historical builders still use (copied here only to prove the app ignores it).
 OLD_TABLE = {"000": "GREEN", "001": "AQUAMARINE", "100": "BLUE", "101": "PINK", "010": "RED", "011": "PURPLE", "110": "YELLOW", "111": "ORANGE"}
 
@@ -44,8 +48,9 @@ class CueColorsSingleSourceTests(unittest.TestCase):
                 continue
             for plan in load():
                 for cue in plan["cues"]:
-                    if cue.get("state_bits") in OFFICIAL:
-                        self.assertEqual(cue["color_label"], OFFICIAL[cue["state_bits"]], (plan.get("track"), cue))
+                    table = OFFICIAL_HARM if cue.get("state_scheme") == "HARM" else OFFICIAL
+                    if cue.get("state_bits") in table:
+                        self.assertEqual(cue["color_label"], table[cue["state_bits"]], (plan.get("track"), cue))
                         checked += 1
         if checked == 0:
             self.skipTest("frozen outputs not present on this machine")

@@ -1,0 +1,87 @@
+"""track_fingerprint_v1 (2026-11-02, plan B5): four independent fingerprints - audio, grid, code,
+decisiones - that together say whether a previously-computed HARM plan for a track is still valid or
+needs recomputing. Replaces any manual "re-analyze" button: if none of the four changed, the plan is
+current; if any did, it is stale and must be recomputed before being trusted for Review or a write.
+
+Identity (2026-11-02, explicit rule): a track's identity is (audio_sha256, rekordbox_content_id) -
+NEVER the file path. A path rename/move must never look like "a different track", and two different
+files at the same path must never look like "the same track" - both real failure modes this project has
+already hit once (34 tracks hidden by a path-based identity scheme earlier this session).
+"""
+from __future__ import annotations
+
+import hashlib
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+sys.path.insert(0, str(ROOT / "scripts" / "product"))
+
+from rekordbox_sync import sha256 as _file_sha256  # noqa: E402
+import human_decisions_v1 as hd  # noqa: E402
+
+# The source files whose content actually changes what build_harm_plan() computes for a track - adding a
+# new one here is the ONLY maintenance this needs when the real algorithm grows another module.
+HARM_CODE_FILES = (
+    "scripts/product/build_harm_plan_v1.py",
+    "scripts/product/unified_phase_v1.py",
+    "scripts/product/phase_anchors_v1.py",
+    "scripts/product/harmonic_compat_color_v1.py",
+    "scripts/product/post_vocal_v2.py",
+    "scripts/product/cue_times_v1.py",
+    "scripts/product/local_marker_v1.py",
+    "scripts/product/kick_anchor_review_v1.py",
+)
+
+
+def track_identity(content_id: str, audio_path: str | Path) -> dict:
+    """(audio_sha256, content_id) - never the path itself. The path is only ever used to COMPUTE the
+    audio hash, never stored or compared as part of identity."""
+    return {"content_id": str(content_id), "audio_sha256": _file_sha256(Path(audio_path))}
+
+
+def grid_fingerprint(grid: list[dict]) -> str:
+    """Delegates to human_decisions_v1's own grid_fingerprint() - one implementation, not two."""
+    return hd.grid_fingerprint(grid)
+
+
+def code_fingerprint(root: Path | None = None) -> str:
+    """Hash of every file in HARM_CODE_FILES, in a fixed order - changes the instant any of them does,
+    regardless of which one or how."""
+    base = root or ROOT
+    h = hashlib.sha256()
+    for rel in HARM_CODE_FILES:
+        path = base / rel
+        h.update(rel.encode("utf-8"))
+        h.update(path.read_bytes() if path.is_file() else b"<missing>")
+    return h.hexdigest()
+
+
+def decisions_fingerprint(content_id: str, directory: Path | None = None) -> str:
+    """Hash of every CLOSED decision's (decision_id, kind, grid_beat_index, seconds, answer) for this
+    track, in stored order - a new answer, or any change to an existing closed one, changes this. Pending
+    ("no_se_por_ahora") decisions are excluded on purpose: they do not change what gets COMPUTED yet, only
+    closed ones do."""
+    rows = [(d["decision_id"], d["kind"], d["grid_beat_index"], d["seconds"], d["answer"])
+            for d in hd.load(content_id, directory) if d["closes"]]
+    return hashlib.sha256(repr(rows).encode("utf-8")).hexdigest()
+
+
+def compute_fingerprints(content_id: str, audio_path: str | Path, grid: list[dict],
+                         decisions_dir: Path | None = None, code_root: Path | None = None) -> dict:
+    """The full set, computed fresh - what a caller stores alongside a plan right after computing it, and
+    recomputes later to check staleness (is_stale())."""
+    identity = track_identity(content_id, audio_path)
+    return {"content_id": identity["content_id"], "audio_sha256": identity["audio_sha256"],
+            "grid_fingerprint": grid_fingerprint(grid), "code_fingerprint": code_fingerprint(code_root),
+            "decisions_fingerprint": decisions_fingerprint(content_id, decisions_dir)}
+
+
+def is_stale(stored: dict, current: dict) -> dict:
+    """Compares a stored fingerprint set (saved alongside a plan) against a freshly computed one. Returns
+    {"stale": bool, "changed": [...]} - which of audio/grid/code/decisions changed, never just a bare
+    True/False, so the caller can explain WHY a plan needs recomputing instead of just that it does."""
+    changed = [k for k in ("audio_sha256", "grid_fingerprint", "code_fingerprint", "decisions_fingerprint")
+              if stored.get(k) != current.get(k)]
+    return {"stale": bool(changed), "changed": changed}

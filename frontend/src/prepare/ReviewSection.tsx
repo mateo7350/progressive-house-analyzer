@@ -28,7 +28,6 @@ import {
   adjacentPendingIndex, answerStatusLabel, findQuestionForQuadratures, isPending, KIND_LABEL, kindOf, mixedDoubts, nextPendingIndex, pendingCountByContentId, progressOf, questionFactsLine, withLocalAnswer,
   type QuestionKind, type VocalQuestion, type VocalResponse,
 } from './vocalLogic'
-import { runPhaAnalysis } from './phaAnalysis'
 import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry, initialDraftFor, staleDecisionSummary,
@@ -36,7 +35,8 @@ import {
   setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
   ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, libraryCounts, unassignedCount,
-  flagQuestionKind, questionContentId,
+  flagQuestionKind, questionContentId, flagWindows,
+  type Severity,
 } from './reviewLogic'
 import type { LibraryState } from '../library/libraryState'
 
@@ -259,9 +259,17 @@ export function useReviewState(): ReviewState {
 }
 
 // ------------------------------------------------------------------ small pieces
-const chipColors = { blocker: { bg: colors.dangerWash, fg: colors.danger }, review: { bg: colors.warnWash, fg: colors.warn } }
+const chipColors = {
+  blocker: { bg: colors.dangerWash, fg: colors.danger },
+  review: { bg: colors.warnWash, fg: colors.warn },
+  info: { bg: colors.neutralWash, fg: colors.textDim },
+  // 2026-10-26: distinct from 'blocker' - an internal error the user cannot act on, not something asking for
+  // their decision. Same neutral/dim family as 'info' (nothing to click, nothing to fix here) but visually its
+  // own tone so "Retenido" doesn't read as just another informational note.
+  retained: { bg: colors.neutralWash, fg: colors.textDim },
+}
 
-function Chip({ code, severity, title, label }: { code: string; severity: 'blocker' | 'review'; title: string; label?: string }) {
+function Chip({ code, severity, title, label }: { code: string; severity: Severity; title: string; label?: string }) {
   const c = chipColors[severity]
   return (
     <span title={title} style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: c.bg, color: c.fg, whiteSpace: 'nowrap' }}>
@@ -901,26 +909,6 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
   // merely "no flags right now": a track with 0 open questions and 0 cue flags but still decision.status==='pending'
   // still has one real action left (approve it), so "Corregir cues" stays the right place to be, not a dead end.
   const taskComplete = !cueHasDoubts && questionsPendingCount === 0 && !entry.stale && entry.decision.status !== 'pending'
-  // "Reanalizar" (NO_CUES): the real per-track pipeline, --force so it doesn't just replay the same cached (empty)
-  // result. Re-fetches the whole review list on success so the new plan (source:'new', with real cues, per the
-  // backend dedupe in review_api.py's _base_plans) replaces the stale old one instead of appearing alongside it.
-  const [reanalyzing, setReanalyzing] = useState(false)
-  const [reanalyzeStage, setReanalyzeStage] = useState<string | null>(null)
-  const [reanalyzeError, setReanalyzeError] = useState<string | null>(null)
-  const handleReanalyze = async () => {
-    setReanalyzing(true)
-    setReanalyzeStage('starting')
-    setReanalyzeError(null)
-    try {
-      await runPhaAnalysis({ audioPath: entry.path, force: true, label: entry.name }, setReanalyzeStage)
-      await state.refresh()
-    } catch (err) {
-      setReanalyzeError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setReanalyzing(false)
-      setReanalyzeStage(null)
-    }
-  }
   const [draft, setDraft] = useState<DecisionData>(() => initialDraftFor(entry))
   const [selected, setSelected] = useState<number | null>(null)
   // 2026-10-09 (rediseño de Review, paso 3): "¿Está bien así?"/Aprobar now ALWAYS shows (no more two mutually
@@ -1203,9 +1191,15 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
   }, [tab, focoCurrent?.id])
 
   const rows = preview ? cueComparison(preview) : []
+  // HARM-scheme trim priority (2026-10-16) needs to know which quadratures ARC_LOW_CONFIDENCE already flagged -
+  // a no-op Set for every other scheme (cueTier only reads it when state_scheme === 'HARM').
+  const lowConfidenceQuadratures = useMemo(() => {
+    const flag = entry.flags.find((f) => f.code === 'ARC_LOW_CONFIDENCE')
+    return new Set(flag ? flagWindows(flag).flatMap((w) => w.quadratures) : [])
+  }, [entry.flags])
   // OVER_LIMIT trim suggestion (never auto-applied) - recomputed from preview.after every render, so it shrinks
   // on its own as the user accepts a suggestion or removes a cue by hand, with no extra sync logic.
-  const trimSuggestions = preview ? suggestedCueTrim(preview.after) : []
+  const trimSuggestions = preview ? suggestedCueTrim(preview.after, 10, lowConfidenceQuadratures) : []
   const trimIndices = useMemo(() => new Set(trimSuggestions.map((s) => s.index)), [trimSuggestions])
   // 2026-10-09 (paso 6 del rediseño): a few alternating bright/dim frames the MOMENT this track first goes over
   // the cue limit - a brief flicker, not a loop - then it settles on the permanent dim/tenue marker style above.
@@ -1440,16 +1434,6 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
           {chipsFor(entry).filter((c) => flagQuestionKind(c.code) === null).map((c) => (
             <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, vocalPendingCount)} />
           ))}
-        </div>
-      )}
-
-      {entry.flags.some((f) => f.code === 'NO_CUES') && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-          <button disabled={reanalyzing} style={reanalyzing ? buttonDisabled : { ...buttonPrimary, padding: '4px 12px', fontSize: 11.5 }} onClick={() => void handleReanalyze()}>
-            {reanalyzing ? `Reanalizando… (${reanalyzeStage ?? 'starting'})` : 'Reanalizar este track'}
-          </button>
-          <span style={{ fontSize: 10.5, color: colors.textFaint }}>El análisis no encontró ninguna transición en todo el track - correr el análisis moderno de nuevo puede dar un resultado distinto.</span>
-          {reanalyzeError && <div style={{ fontSize: 10.5, color: colors.danger, width: '100%' }}>{reanalyzeError}</div>}
         </div>
       )}
 

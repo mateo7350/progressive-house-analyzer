@@ -1,14 +1,27 @@
 import struct
+import sys
 import unittest
 from pathlib import Path
 
 import numpy as np
 
-from src.audio_loader import load_audio
-from src.loudness import loudness_normalize_for_analysis
-from src.beatgrid_validation import match_beat_grids, parse_pqtz_section, summarize_matches
-from src.beat_anchor import refine_anchor, select_frozen_shift
-from src.phrase_analysis import BEATS_PER_BAR, BEATS_PER_PHRASE, build_phrase_grid, infer_downbeat_phase
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+try:
+    from src.audio_loader import load_audio
+    from src.loudness import loudness_normalize_for_analysis
+    from src.beatgrid_validation import match_beat_grids, parse_pqtz_section, summarize_matches
+    from src.beat_anchor import refine_anchor, select_frozen_shift
+    from src.phrase_analysis import BEATS_PER_BAR, BEATS_PER_PHRASE, build_phrase_grid, infer_downbeat_phase
+    _MISSING_DEP = None
+except ImportError as e:
+    _MISSING_DEP = str(e)
+
+from venv_guard import skip_module_if_missing  # noqa: E402
+
+
+def setUpModule():
+    skip_module_if_missing(_MISSING_DEP, ".venv (not .venv-rekordbox-audit)")
 
 
 class AnalysisFunctionsTest(unittest.TestCase):

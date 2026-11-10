@@ -46,6 +46,20 @@ do not self-assign one.
 - Do not retune/reopen PAD, harmonic numeric/PAD/Chords/Lead role detection,
   CLAP semantic prompts, AudioSep-Hive PAD, AudioSep→YourMT3, transition-FX
   master presence, or the Kick+Bass presence composite.
+  **Explicit, scoped exception (user authorization, 2026-10-16):** "Sistema A
+  — Compatibilidad armónica" (a per-quadrature aggregate-chroma color: HPSS →
+  low/mid-high band split → `chroma_cqt` + `estimate_tuning` per band →
+  fit against 12 diatonic-scale templates → 6 circle-of-fifths arcs + Voice +
+  Neutral) is explicitly authorized to reopen this closed area, because it is
+  conceptually different from what's closed: it is an AGGREGATE "what notes
+  sound together" summary, never a claim about which instrument/role plays
+  them. **Still closed, unchanged by this exception:** any per-instrument or
+  per-role claim (Chords, Lead, PAD, "what is playing this note"), CLAP
+  prompts, AudioSep/YourMT3, transition-FX master presence, Kick+Bass
+  presence. Design/simulation work for Sistema A lives in
+  `scripts/research_archive/` like Ritmo/Melodía's own design phase; nothing
+  is wired into the real memory-cue color pipeline without a separate,
+  explicit "implementá" approval after the simulation is reviewed.
 - Do not invent ON/OFF thresholds, feature fusion, functional roles, or layer
   combinations without a frozen protocol and independent validation.
 - **LOW_END_QUALITY_RESEARCH: CLOSED (2026-09-15).** Bass-swap low-end
@@ -67,6 +81,74 @@ do not self-assign one.
   preserved under `output/bass_quality_diagnostic_v1/` (including
   `correction_test_v1/` and `coaster_stereo_test_v1/`); see
   `docs/CLAUDE_CODE_MIGRATION_2026-09-15.md` for the full record.
+- **HARM_CONTEXT_RESOLVE_HMM: BLIND TEST INCONCLUSO (2026-10-17).** Within the
+  Sistema A exception above, a forward-backward HMM context resolver
+  (`scripts/product/hmm_resolve_v1.py`, 12 tests, an external "Opus" spec used
+  verbatim) resolved 15/23 real Type-B (non-adjacent circle-of-fifths tie)
+  quadratures of "Test Armonía"; a separate loop-repetition grouping step was
+  investigated and found NOT worth building (ceiling check: only 1 more case
+  possibly recoverable, `techo_seguro=1`, in the "close with HMM + Neutro"
+  range). A real 26-trial blind listening test (`scripts/product/
+  blind_test_v1.py`, 12 tests, same provenance; session + audio under
+  `output/blind_test_session_v1/`) gave **INCONCLUSO**: controls discriminated
+  fine (6/6 decisive correct, p=0.016) but hidden-repeat consistency failed
+  (1/3, needs ≥2/3) — the test did not pass its own reliability check, so it
+  judges the HMM in neither direction. See
+  `docs/HMM_CONTEXT_RESOLVE_BLIND_TEST_2026-10-17.md` for the full record.
+  No production caller invokes `hmm_resolve_v1.resolve()`/`apply()` on real
+  cues (`harmonic_compat_color_v1.py` does not import this module); no real
+  cue was ever written with an HMM-resolved color, confirmed 2026-10-17. The
+  `HARM_ENABLE_CONTEXT_RESOLVE` env-var flag that used to gate this is gone
+  (2026-11-10, E14 cleanup — it had no reader anywhere, so it gated nothing);
+  the module stays implemented and tested but wired to nothing. Do not wire
+  it to a real caller, retune τ/max_gap/max_dist, or build the
+  loop-repetition grouping without a new, independently-validated blind test
+  (more controls and/or better repeat consistency), per the same "no frozen
+  protocol, no reopening" rule as everything else in this section.
+- **ARC_LOW_CONFIDENCE unification (2026-10-21, implemented, applied to the
+  real 51 "Test Armonía" tracks).** `scripts/product/harmonic_compat_color_v1.
+  py`'s `confidence_tier()` is now the ONLY place that classifies a band score
+  as `"confident"` (colors the quadrature), `"low"` ("Tipo A", 0.05 ≤ score <
+  0.10 — now forced to Neutral, same as `"none"`) or `"none"`. Before this fix,
+  the real color decision only floored at 0.05 with no ceiling while a
+  separate script flagged the same 0.05–0.10 range as `ARC_LOW_CONFIDENCE`
+  without ever forcing it to Neutral — confirmed with real data that all 22
+  affected quadratures (7 tracks) always came out colored, never Neutral, a
+  genuine two-paths bug, not redundant flagging. `decide_color()` is the one
+  combinator both the live pipeline and any validation/apply script must call
+  — do not re-copy the if/elif/else or the 0.05/0.10 constants anywhere else
+  (a same-day audit found and fixed exactly that duplication in a scratch
+  apply script). Cue-count impact was measured, not assumed: 3 of the 7 tracks
+  gained cues (a Tipo-A quadrature mid-run splits X X X → X Neutral X), one
+  left `OVER_LIMIT` as a side effect; 0 tracks newly crossed `OVER_LIMIT`. Do
+  not retune 0.05/0.10 without a new real-data measurement.
+- **PHRASE_UNCERTAIN kick-anchor severity (2026-10-21, implemented, applied).**
+  `scripts/product/kick_anchor_review_v1.phrase_uncertain_severity()` can
+  downgrade a `PHRASE_UNCERTAIN` flag from REVIEW to INFO severity (never
+  moves a cue — it only reads `evaluate_phrase_rule()`'s already-computed
+  UNCERTAIN status and real kick anchors) when ≥2 real kick anchors land
+  EXACTLY (zero tolerance) on a multiple of 16 pulses (4 compases) from the
+  quadrature origin. Real-data validation across the 47 phrase-aligned tracks:
+  93.8% of real kick anchors land exactly on this subdivision once the origin
+  itself is computed correctly (see next point) — only 4/64 anchors remain
+  unexplained, 3 of them already-known cases (Deepmind's tonal pickup hit,
+  Gai Barone "Anzoo"'s track-wide phase disagreement) and one open, unresolved
+  indicio: **Solee — "Loslassen" (beat 644, t=306.9s)** scored just below the
+  (already-discarded) P2d spectral-correlation threshold, suggestive of the
+  same "ornamental hit, not a real kick" pattern as Deepmind, but NOT
+  confirmed by ear — no action taken, listen before treating it as resolved.
+  The 4 real `PHRASE_UNCERTAIN` tracks (Julian Millán, Maze 28, London
+  Grammar, Redspace/NIQLA) all remain REVIEW severity — none has ≥2 exactly-
+  aligned anchors. Do not lower the tolerance or the ≥2-anchor minimum without
+  a new real-data measurement, same rule as everything else in this section.
+  **Same-day bug, found and fixed by audit before being trusted further**: the
+  quadrature origin must be the REAL, already shift-corrected q1 cue position
+  (what the real cue pipeline actually writes), never the raw
+  `quadratures[0]["start_seconds"]` — for 12/51 real tracks those two differ
+  by 1–5 pulses (confirmed: the real written cue already carries a nonzero
+  `shift_beats` the raw lookup ignores). `compute_phrase_kick_support()` now
+  takes this corrected value as a required parameter instead of re-deriving
+  it; do not revert to a self-computed origin inside that function.
 
 ## Key facts
 

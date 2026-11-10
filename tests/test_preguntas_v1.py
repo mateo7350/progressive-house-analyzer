@@ -139,15 +139,6 @@ class OrderOfApplicationTests(TempAnswers):
         self.assertEqual([(c["quadrature"], c["state_bits"]) for c in st["cues"]], [(1, "101"), (5, "100")])
         self.assertTrue(all("state_scheme" not in c for c in st["cues"]))
 
-    def test_plan_marks_the_kinds_that_changed_it(self):
-        ctx = make_ctx(melody_bars=[ON] * 5)
-        base = {"content_id": "999", "source": "old", "cues": vq.base_cues(ctx)}
-        self.assertIs(vq.apply_to_plan(base, ctx), base)  # nothing answered: the same plan object
-        vq.save_answer(ctx, 3, "no", kind="melody")
-        plan = vq.apply_to_plan(base, ctx)
-        self.assertTrue(plan["vocal_changed"])
-        self.assertEqual(plan["answer_kinds"], ["melody"])
-
 
 class DoubtSelectionTests(TempAnswers):
     def test_rhythm_edges_follow_the_documented_margin(self):

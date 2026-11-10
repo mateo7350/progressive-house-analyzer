@@ -1,10 +1,27 @@
 from __future__ import annotations
 
+import sys
 import unittest
+from pathlib import Path
 
 import numpy as np
 
 from src.track_energy_poc_v1 import frame_candidates, quadrature_features, summarize_quadratures
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from venv_guard import skip_module_if_missing  # noqa: E402
+
+try:
+    import librosa  # noqa: F401
+    _MISSING_DEP = None
+except ImportError as e:
+    # frame_candidates() only imports librosa lazily inside itself (src/track_energy_poc_v1.py:47), so the
+    # module-level import above succeeds even here - this file checks directly instead.
+    _MISSING_DEP = str(e)
+
+
+def setUpModule():
+    skip_module_if_missing(_MISSING_DEP, ".venv (not .venv-rekordbox-audit)")
 
 
 class TrackEnergyPocV1Tests(unittest.TestCase):

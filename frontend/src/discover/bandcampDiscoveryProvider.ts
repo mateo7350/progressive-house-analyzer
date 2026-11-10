@@ -329,6 +329,7 @@ export function buildReleaseTracks(releaseUrl: string, tralbum: TralbumBlob | nu
       // never offered per track. A track without a public stream has no preview.
       previewEmbedUrl: undefined,
       streamPath: hasStream ? `/api/discover/stream-audio?url=${encodeURIComponent(releaseUrl)}&track=${trackNum}` : undefined,
+      waveformPath: hasStream ? `/api/discover/preview-waveform?url=${encodeURIComponent(releaseUrl)}&track=${trackNum}` : undefined,
     }
   })
 }

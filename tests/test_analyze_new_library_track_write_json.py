@@ -12,11 +12,21 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in (str(ROOT), str(ROOT / "scripts" / "product")):
+for p in (str(ROOT), str(ROOT / "scripts" / "product"), str(Path(__file__).resolve().parent)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import analyze_new_library_track_v1 as analyze  # noqa: E402
+try:
+    import analyze_new_library_track_v1 as analyze  # noqa: E402
+    _MISSING_DEP = None
+except ImportError as e:
+    _MISSING_DEP = str(e)
+
+from venv_guard import skip_module_if_missing  # noqa: E402
+
+
+def setUpModule():
+    skip_module_if_missing(_MISSING_DEP, ".venv (not .venv-rekordbox-audit)")
 
 
 class WriteJsonAtomicityTests(unittest.TestCase):

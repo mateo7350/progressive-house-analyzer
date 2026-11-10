@@ -45,6 +45,19 @@ class Locator:
         cand = [k for k in (j - 1, j) if 0 <= k < len(self.times)]
         return min(cand, key=lambda k: (abs(self.times[k] - ms), k))
 
+    def nearest_downbeat_index(self, ms: float) -> int | None:
+        """Nearest-in-time index among ONLY the beats with beat_in_bar == 1 - unlike nearest_index(), which
+        picks the closest beat of any phase and can land 1-3 pulses off a true downbeat. Any caller deriving an
+        absolute bar-1 origin (e.g. track_plan_v1.resolve_cue_positions()) must use this, not nearest_index()."""
+        downs = [i for i, b in enumerate(self.bib) if b == 1]
+        if not downs:
+            return None
+        down_times = [self.times[i] for i in downs]
+        j = bisect.bisect_left(down_times, ms)
+        cand = [k for k in (j - 1, j) if 0 <= k < len(downs)]
+        k = min(cand, key=lambda q: (abs(down_times[q] - ms), q))
+        return downs[k]
+
     def locate(self, ms: float | None) -> dict | None:
         if ms is None:
             return None

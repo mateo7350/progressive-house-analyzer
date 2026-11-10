@@ -17,6 +17,7 @@
     "src/discover/discoveryProvider.ts",
     "src/discover/discoverViewLogic.ts",
     "src/discover/styleSearch.ts",
+    "src/discover/energyChangeDetector.ts",
     "src/prepare/reviewLogic.ts",
     "src/prepare/editModeLogic.ts",
     "src/app/playbackRate.ts",

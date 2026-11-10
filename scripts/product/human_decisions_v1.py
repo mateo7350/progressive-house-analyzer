@@ -1,0 +1,187 @@
+"""human_decisions_v1 (2026-10-30, extended 2026-11-02 - plan block A1/A2): ONE store, one reader, one
+writer for every human decision the Review command collects - the format build_harm_plan() reads in place
+of re-deriving "did the human answer this" from ad-hoc per-feature files.
+
+Why a new store instead of extending vocal_answers/review_decisions: both of those record decisions as
+relative to a PLAN THAT NO LONGER EXISTS once the track is recomputed - vocal_answers by quadrature NUMBER,
+review_decisions.global_shift as a +N bars offset relative to an old mechanism. Translating a RELATIVE
+decision into a new coordinate system is exactly where the global_shift bug came from (2026-10-30: comparing
+at the wrong granularity made a real correction look like a no-op). This store records every decision in
+ABSOLUTE terms instead - a real grid beat index and a real second, the grid's own fingerprint (so a change in
+the grid itself is detectable, never silently assumed unchanged), which plan/origin it was asked against,
+the specific "tipo" within its level, and when - so there is nothing to "translate" except locating that same
+absolute position in a new plan (always possible, never ambiguous, never silently wrong).
+
+Fields (2026-11-02, plan A1):
+  kind: nivel - one of KINDS (voz, frase, compas, cue).
+  tipo: the specific decision within that level - free text, kind-specific (e.g. "respuesta" for voz,
+    "confirmacion" for compas/frase, "eliminado"/"movido"/"fijado" for cue). Never validated against a fixed
+    set here - this module stores decisions, it does not own the vocabulary of every feature that writes
+    them; a consumer that cares about a specific tipo filters for it itself.
+  grid_beat_index / seconds / end_seconds: absolute position(s), never relative.
+  grid_fingerprint: hash of the grid this decision was asked against (see grid_fingerprint() below) - a
+    consumer comparing this against today's grid's own fingerprint can tell whether the grid changed since
+    the question was asked, without re-deriving anything about WHAT changed.
+  asked_against_origin: the plan's resolved origin at ask time - informational, same role as before.
+  decision_id: unique id for this entry, used by A2's consumption tracking (mark_consumption()/
+    unconsumed_decisions()) - a decision nobody marks as used is a system error, not a review flag.
+  consumed_status: "unconsumed" (default) | "respetada" | "conflicto" - set by mark_consumption(), never by
+    record() itself (the writer does not know yet who, if anyone, will use this decision).
+
+Two closing answers, explicitly different:
+  - "no_se_puede" ("no se puede saber"): a real, final answer - the conservative default is adopted and the
+    question never needs asking again (never re-opened unless there is a real contradiction later).
+  - "no_se_por_ahora" ("no sé por ahora"): explicitly NOT an answer - stays pending, stays in the listening
+    list, is asked again next time the command runs.
+
+Never writes to Rekordbox. Writes only this module's own JSON store, atomically (tmp file + os.replace) with
+a timestamped backup of whatever was there before.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_STORE_DIR = ROOT / "data" / "human_decisions"
+
+KINDS = ("voz", "frase", "compas", "cue")
+CLOSING_ANSWERS = ("no_se_puede",)  # closes the question, adopts the conservative default, leaves Review
+PENDING_ANSWERS = ("no_se_por_ahora",)  # explicitly not an answer - stays pending, stays in the list
+CONSUMED_STATUSES = ("unconsumed", "respetada", "conflicto")
+
+
+def store_dir(override: Path | None = None) -> Path:
+    d = override or DEFAULT_STORE_DIR
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _path(content_id: str, directory: Path | None = None) -> Path:
+    return store_dir(directory) / f"{content_id}.json"
+
+
+def grid_fingerprint(grid: list[dict]) -> str:
+    """Hash of the grid's own (time_ms, beat_in_bar) sequence, sorted by time - two grids with this same
+    fingerprint are, for every purpose a decision cares about, the same grid. Used so a stored decision
+    can be checked against today's grid without re-deriving what changed, only whether anything did."""
+    rows = sorted((int(b["time_ms"]), int(b["beat_in_bar"])) for b in grid)
+    return hashlib.sha256(json.dumps(rows).encode("utf-8")).hexdigest()
+
+
+def _write(content_id: str, decisions: list[dict], directory: Path | None) -> None:
+    path = _path(content_id, directory)
+    if path.is_file():
+        backup = path.with_name(f"{path.stem}.{datetime.now():%Y%m%d_%H%M%S}.bak{path.suffix}")
+        shutil.copy2(path, backup)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps({"content_id": content_id, "decisions": decisions}, indent=2, ensure_ascii=False),
+                    encoding="utf-8")
+    tmp.replace(path)
+
+
+def load(content_id: str, directory: Path | None = None) -> list[dict]:
+    """All decisions ever recorded for this track, oldest first. Never discarded on recompute - callers
+    locate the ones that still apply by TIME against whatever plan they are looking at now."""
+    path = _path(content_id, directory)
+    if not path.is_file():
+        return []
+    return json.loads(path.read_text(encoding="utf-8")).get("decisions", [])
+
+
+def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, plan_origin: int,
+          question: str, answer: str, conservative_default=None, directory: Path | None = None,
+          end_seconds: float | None = None, tipo: str = "respuesta",
+          grid_fingerprint_value: str | None = None, source: str | None = None) -> dict:
+    """Appends one decision in absolute terms. Never overwrites a previous decision - a track's full
+    history is kept, oldest first; the caller (the Review command) is the one that decides whether a new
+    answer at the same position supersedes an old one, this module just stores what happened and when.
+    ``source`` (optional): where this decision originally came from (e.g. "vocal_answers_migration_v1",
+    "review_decisions_migration_v1") - set by the one-time migration (plan A1), left None for anything
+    recorded directly through this module's own writer going forward.
+    Atomic write: build the new content fully in memory, back up whatever file exists, then os.replace()
+    the real path from a temp file in the same directory (same filesystem, so the replace is atomic)."""
+    if kind not in KINDS:
+        raise ValueError(f"unknown decision kind: {kind!r} (expected one of {KINDS})")
+    if answer not in CLOSING_ANSWERS and answer not in PENDING_ANSWERS and answer not in ("si", "no"):
+        raise ValueError(f"unknown answer: {answer!r}")
+    decisions = load(content_id, directory)
+    entry = {"decision_id": uuid.uuid4().hex, "kind": kind, "tipo": tipo,
+              "grid_beat_index": int(grid_beat_index), "seconds": float(seconds),
+              "end_seconds": float(end_seconds) if end_seconds is not None else None,
+              "grid_fingerprint": grid_fingerprint_value,
+              "asked_against_origin": int(plan_origin), "question": question, "answer": answer,
+              "closes": answer in CLOSING_ANSWERS or answer in ("si", "no"),
+              "conservative_default": conservative_default, "consumed_status": "unconsumed",
+              "source": source, "answered_at": datetime.now().isoformat(timespec="seconds")}
+    decisions.append(entry)
+    _write(content_id, decisions, directory)
+    return entry
+
+
+def mark_consumption(content_id: str, decision_id: str, status: str, directory: Path | None = None) -> dict:
+    """A2: whoever USES a decision in a real calculation marks it 'respetada' (the computed result matches
+    what the decision implied) or 'conflicto' (it doesn't - the new evidence disagrees with a closed human
+    decision, which is itself something that must surface, never be silently overridden). A decision nobody
+    ever marks stays 'unconsumed' - see unconsumed_decisions(), the system-error alarm this status feeds."""
+    if status not in ("respetada", "conflicto"):
+        raise ValueError(f"unknown consumption status: {status!r} (expected 'respetada' or 'conflicto')")
+    decisions = load(content_id, directory)
+    for d in decisions:
+        if d["decision_id"] == decision_id:
+            d["consumed_status"] = status
+            _write(content_id, decisions, directory)
+            return d
+    raise KeyError(f"no decision {decision_id!r} for content_id {content_id!r}")
+
+
+def unconsumed_decisions(content_id: str, directory: Path | None = None, min_age_seconds: float = 0.0) -> list[dict]:
+    """A2's system-error alarm: closed decisions ('closes'=True) nobody has marked as consumed, older than
+    min_age_seconds (so a decision recorded moments ago in the same session, before its consumer has had a
+    chance to run, is not falsely flagged). Never returns pending ('no_se_por_ahora') decisions - those are
+    SUPPOSED to sit unconsumed until answered; only a closed decision with no consumer is an error."""
+    now = datetime.now()
+    out = []
+    for d in load(content_id, directory):
+        if not d["closes"] or d["consumed_status"] != "unconsumed":
+            continue
+        age = (now - datetime.fromisoformat(d["answered_at"])).total_seconds()
+        if age >= min_age_seconds:
+            out.append(d)
+    return out
+
+
+def pending(content_id: str, directory: Path | None = None) -> list[dict]:
+    """Decisions still open ("no_se_por_ahora") - the Review command re-asks these."""
+    return [d for d in load(content_id, directory) if not d["closes"]]
+
+
+def _overlap(a_start: float, a_end: float, b_start: float, b_end: float) -> float:
+    return max(0.0, min(a_end, b_end) - max(a_start, b_start))
+
+
+def resolved_voice_for_window(content_id: str, window: dict, directory: Path | None = None,
+                              tol: float = 0.05):
+    """Locates closed 'voz' decisions covering this window's time span, by TIME - union-of-consecutive-
+    answers rule: the window inherits a verdict when the FULL span is covered by consistent (same-answer)
+    'voz' decisions, one or several together - never when only one decision is required to cover it alone.
+    'si'/'no' answers only; 'no_se_puede' records its own conservative default separately and is not itself
+    a vocal verdict here."""
+    start, end = float(window["start_seconds"]), float(window["end_seconds"])
+    duration = end - start
+    if duration <= 0:
+        return None
+    touching = [d for d in load(content_id, directory)
+                if d["kind"] == "voz" and d["closes"] and d["answer"] in ("si", "no")
+                and d["end_seconds"] is not None and _overlap(start, end, d["seconds"], d["end_seconds"]) > 0]
+    if not touching:
+        return None
+    covered = sum(_overlap(start, end, d["seconds"], d["end_seconds"]) for d in touching)
+    verdicts = {d["answer"] for d in touching}
+    if len(verdicts) == 1 and covered >= duration - tol:
+        return 1 if touching[0]["answer"] == "si" else 0
+    return None

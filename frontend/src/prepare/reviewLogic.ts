@@ -9,7 +9,7 @@
 
 import type { PreviewQuadrature, QuadratureInfo } from './editModeLogic'
 
-export type Severity = 'blocker' | 'review'
+export type Severity = 'blocker' | 'review' | 'info' | 'retained'
 export type DecisionStatus = 'pending' | 'approved' | 'corrected'
 
 export interface ReviewFlag {
@@ -211,7 +211,6 @@ export const REASON_LABEL: Record<string, string> = {
   UNIFIED_PHASE: 'Compás/frase',
   SHIFT_AMBIGUOUS: 'Compás ambiguo',
   LARGE_OFFSET: 'Desfase grande',
-  NO_CUES: 'Sin cues',
   OVER_LIMIT: 'Más de 10 cues',
   NO_GRID: 'Sin grilla',
   NOT_IN_REKORDBOX: 'No está en Rekordbox',
@@ -230,9 +229,16 @@ export const REASON_LABEL: Record<string, string> = {
   // 2026-10-05: the chained Melody/other-bands auto-pipeline stages failed for this track - never confused with "sin melodía" (no flag at all).
   MELODY_PENDING: 'Melodía pendiente (falló el análisis automático)',
   RHYTHM_BANDS_PENDING: 'Bandas de percusión pendientes (falló el análisis automático)',
+  // Harmonic Compatibility's own doubts (2026-10-16) - only on HARM-scheme tracks (Melody/Rhythm flags above are
+  // suppressed for those instead, see review_flags.py's is_harm guard).
+  ARC_LOW_CONFIDENCE: 'Confianza baja en el color',
+  ARC_NONADJACENT_TIE: 'Empate entre arcos no vecinos',
+  ARC_COMPRESSED: 'Cues comprimidos',
+  ARC_LOW_BAND_FALLBACK: 'Color por banda grave',
+  // KICK_ANCHOR_UNCONFIRMED removed entirely (2026-10-24, proven subset of UNIFIED_PHASE - see review_flags.py).
 }
 
-export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'NO_CUES', 'SNAP_FAILED', 'STATE_BITS_INVALID', 'CONTEXT_UNREADABLE', 'MELODY_PENDING', 'RHYTHM_BANDS_PENDING', 'VOCAL_ANSWER_CHANGED', 'QUESTION_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'UNIFIED_PHASE', 'SHIFT_AMBIGUOUS', 'MELODY_CONFUSION', 'MELODY_BRIEF', 'KICK_FILTER_POSSIBLE', 'RHYTHM_EDGE', 'LARGE_OFFSET']
+export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'SNAP_FAILED', 'STATE_BITS_INVALID', 'CONTEXT_UNREADABLE', 'MELODY_PENDING', 'RHYTHM_BANDS_PENDING', 'VOCAL_ANSWER_CHANGED', 'QUESTION_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'UNIFIED_PHASE', 'SHIFT_AMBIGUOUS', 'MELODY_CONFUSION', 'MELODY_BRIEF', 'KICK_FILTER_POSSIBLE', 'RHYTHM_EDGE', 'ARC_LOW_CONFIDENCE', 'ARC_NONADJACENT_TIE', 'ARC_COMPRESSED', 'ARC_LOW_BAND_FALLBACK', 'LARGE_OFFSET']
 
 export function reasonLabel(code: string): string {
   return REASON_LABEL[code] ?? code
@@ -361,15 +367,22 @@ export function mmSs(seconds: number): string {
 /** DOM id of ReviewSection's root - "Vocales" scrolls to it after selecting a track, since both sections share the same Prepare page. */
 export const REVIEW_SECTION_ANCHOR_ID = 'prepare-review-section'
 
-/** The analysis has doubts about this track (any flag) or its decision went stale - whether or not it was approved. */
+/** A flag severity that actually counts as a doubt - 'info' (e.g. UNIFIED_PHASE for a visible but non-blocking
+ * autocorrection) is shown as a chip like any other but never makes a track "con dudas" on its own. */
+function isDoubtfulFlag(f: Pick<ReviewFlag, 'severity'>): boolean {
+  return f.severity !== 'info'
+}
+
+/** The analysis has doubts about this track (any blocker/review flag) or its decision went stale - whether or
+ * not it was approved. */
 export function hasDoubts(e: ReviewEntry): boolean {
-  return e.flags.length > 0 || e.stale
+  return e.flags.some(isDoubtfulFlag) || e.stale
 }
 
 /** «Con dudas» / «Para revisar»: still waiting for YOUR review - doubts and no current approval. An approved (or
  * corrected) track leaves this list even if its flags remain; a stale decision brings it back. */
 export function needsReview(e: ReviewEntry): boolean {
-  return e.stale || (e.flags.length > 0 && e.decision.status === 'pending')
+  return e.stale || (e.flags.some(isDoubtfulFlag) && e.decision.status === 'pending')
 }
 
 /** The list as it will be once the approvals being saved land: shown right away (the list does not wait for the
@@ -1059,7 +1072,10 @@ export function firstCueMs(preview: Pick<ReviewPreview, 'after'>): number | null
  * Matches src/rekordbox_memorycue_colors.py's real bits->color table exactly: state_bits is "HVR"
  * (Harmonic, Vocal, Rhythm), and the color is decided by the state the cue ENTERS, not the one it leaves.
  * Melody V1 tracks (state_scheme 'MVR') use the same tiers with Melody in Harmony's place: tier 2 = melody without
- * voice, tier 3 = neither voice nor melody. */
+ * voice, tier 3 = neither voice nor melody.
+ * Harmonic Compatibility tracks (state_scheme 'HARM', 2026-10-16) have no separate harmony/melody axis - only Voz
+ * and an arc color with its own confidence: tier 3 = Neutro, tier 2 = a colored section ARC_LOW_CONFIDENCE already
+ * flagged as shaky, tier 1 = voice OR a confidently-colored section (last resort either way). */
 export type CueTrimTier = 1 | 2 | 3
 
 export const CUE_TRIM_REASON: Record<CueTrimTier, string> = {
@@ -1074,7 +1090,16 @@ export const CUE_TRIM_REASON_MELODY: Record<CueTrimTier, string> = {
   1: 'Se sugiere sacar este cue como último recurso: da entrada a una sección con voz.',
 }
 
+/** Harmonic Compatibility (2026-10-16): there is no separate "harmony/melody" concept here, only Voz and an arc
+ * color with its own confidence - tier 2 is "colored but ARC_LOW_CONFIDENCE already flagged it", not "has harmony". */
+export const CUE_TRIM_REASON_HARM: Record<CueTrimTier, string> = {
+  3: 'Se sugiere sacar este cue: da entrada a una sección Neutra (sin color).',
+  2: 'Se sugiere sacar este cue: da entrada a una sección con confianza baja en el color.',
+  1: 'Se sugiere sacar este cue como último recurso: da entrada a una sección con voz o con color de confianza alta.',
+}
+
 function trimReason(tier: CueTrimTier, scheme: string | undefined): string {
+  if (scheme === 'HARM') return CUE_TRIM_REASON_HARM[tier]
   return (scheme === 'MVR' ? CUE_TRIM_REASON_MELODY : CUE_TRIM_REASON)[tier]
 }
 
@@ -1084,10 +1109,17 @@ export interface CueTrimSuggestion {
   reasonEs: string
 }
 
-function cueTier(stateBits: string): CueTrimTier {
+function cueTier(stateBits: string, scheme: string | undefined, quadrature: number | null | undefined, lowConfidenceQuadratures: ReadonlySet<number>): CueTrimTier {
   const vocal = stateBits[1] === '1'
-  const harmonic = stateBits[0] === '1'
   if (vocal) return 1
+  if (scheme === 'HARM') {
+    // digit '0' = Neutro (cut first); otherwise a colored arc - ARC_LOW_CONFIDENCE already marks which quadratures
+    // had a shaky fit, so THAT (not "has harmony/melody", which doesn't exist in this scheme) decides tier 2 vs 1.
+    if (stateBits[0] === '0') return 3
+    if (quadrature != null && lowConfidenceQuadratures.has(quadrature)) return 2
+    return 1
+  }
+  const harmonic = stateBits[0] === '1'
   if (harmonic) return 2
   return 3
 }
@@ -1104,7 +1136,7 @@ function cueEffectiveMs(c: PreviewCue): number | null {
  * without a track-duration field this data doesn't carry - treated as `Infinity` (never cut first within its
  * tier) rather than guessed. Pure and read-only: the caller decides whether to actually apply each suggestion via
  * toggleDeleteCue - this never mutates a draft or writes anything. */
-export function suggestedCueTrim(cues: PreviewCue[], limit = 10): CueTrimSuggestion[] {
+export function suggestedCueTrim(cues: PreviewCue[], limit = 10, lowConfidenceQuadratures: ReadonlySet<number> = new Set()): CueTrimSuggestion[] {
   if (cues.length <= limit) return []
   const byTime = [...cues]
     .map((c) => ({ cue: c, ms: cueEffectiveMs(c) }))
@@ -1113,7 +1145,7 @@ export function suggestedCueTrim(cues: PreviewCue[], limit = 10): CueTrimSuggest
 
   const withLength = byTime.map((x, i) => ({
     index: x.cue.index,
-    tier: cueTier(x.cue.state_bits),
+    tier: cueTier(x.cue.state_bits, x.cue.state_scheme, x.cue.quadrature, lowConfidenceQuadratures),
     scheme: x.cue.state_scheme,
     lengthMs: i + 1 < byTime.length ? byTime[i + 1].ms - x.ms : Infinity,
   }))

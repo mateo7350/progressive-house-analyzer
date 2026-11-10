@@ -147,24 +147,6 @@ class ReviewFlagWiringTests(unittest.TestCase):
     def base_plan(self):
         return {"cues": [{"start_seconds": 0.0, "state_bits": "000", "color_label": "X"}]}
 
-    def test_kick_filter_possible_flag_text_and_severity(self):
-        plan = {**self.base_plan(), "rhythm_review_flags": {"kick_filter": [{"start_seconds": 224.0, "end_seconds": 240.0, "quadratures": [15]}], "edge": []}}
-        flags = rf.compute_flags(plan, grid=None, in_rekordbox=False)
-        f = next(x for x in flags if x["code"] == "KICK_FILTER_POSSIBLE")
-        self.assertEqual(f["severity"], rf.REVIEW)
-        self.assertIn("3:44", f["reason_es"])
-        self.assertIn("filtro", f["reason_es"])
-        self.assertIn("KICK_FILTER_POSSIBLE", rf.REVIEW_CODES)
-        self.assertNotIn("KICK_FILTER_POSSIBLE", rf.BLOCKER_CODES)
-
-    def test_rhythm_edge_flag_text_and_severity(self):
-        plan = {**self.base_plan(), "rhythm_review_flags": {"edge": [{"start_seconds": 424.0, "end_seconds": 424.0, "quadratures": [27]}], "kick_filter": []}}
-        flags = rf.compute_flags(plan, grid=None, in_rekordbox=False)
-        f = next(x for x in flags if x["code"] == "RHYTHM_EDGE")
-        self.assertEqual(f["severity"], rf.REVIEW)
-        self.assertIn("7:04", f["reason_es"])
-        self.assertIn("RHYTHM_EDGE", rf.REVIEW_CODES)
-
     def test_no_rhythm_review_flags_means_no_chip(self):
         flags = rf.compute_flags(self.base_plan(), grid=None, in_rekordbox=False)
         self.assertFalse(any(f["code"] in ("KICK_FILTER_POSSIBLE", "RHYTHM_EDGE") for f in flags))

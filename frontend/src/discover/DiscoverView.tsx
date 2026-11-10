@@ -563,6 +563,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           <InlineAudioPlayer
             key={r.id}
             src={r.streamPath}
+            waveformSrc={r.waveformPath}
             registerToggle={(fn) => {
               if (fn) streamToggles.current[r.id] = fn
               else delete streamToggles.current[r.id]
@@ -910,7 +911,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         {inspectError && <div style={{ color: colors.danger, fontSize: 12.5, marginBottom: 12 }}>{inspectError}</div>}
         {inspectedResults.length > 0 && (
           <div style={{ marginTop: 12 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>{inspectedResults.map(renderCard)}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 12 }}>{inspectedResults.map(renderCard)}</div>
           </div>
         )}
       </details>
@@ -967,7 +968,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
             {resultMode === 'recommended' ? 'Recommended for you' : resultMode === 'release' ? `${releaseInfo?.title ?? 'Release'} · ${releaseInfo?.artist ?? ''} — ${allResults?.length ?? 0} tracks` : 'Search results'}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 16 }}>
             {visibleResults.map(renderCard)}
             {visibleResults.length === 0 && <div style={{ color: colors.textFaint, fontSize: 13 }}>No results.</div>}
           </div>

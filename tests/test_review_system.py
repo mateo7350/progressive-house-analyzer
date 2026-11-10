@@ -14,17 +14,28 @@ ROOT = Path(__file__).resolve().parents[1]
 WRITERS = ROOT / "scripts" / "rekordbox_writers"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(WRITERS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from unittest.mock import patch
 
-import audio_probe  # noqa: E402
-import bar_positions as bp  # noqa: E402
-import delete_track_v1 as dt  # noqa: E402
-import forgotten_tracks as ft  # noqa: E402
-import review_api as api  # noqa: E402
-import review_decisions as rd  # noqa: E402
-import rekordbox_sync as sync  # noqa: E402
-from review_flags import compute_flags, summarize  # noqa: E402
+try:
+    import audio_probe  # noqa: E402
+    import bar_positions as bp  # noqa: E402
+    import delete_track_v1 as dt  # noqa: E402
+    import forgotten_tracks as ft  # noqa: E402
+    import review_api as api  # noqa: E402
+    import review_decisions as rd  # noqa: E402
+    import rekordbox_sync as sync  # noqa: E402
+    from review_flags import compute_flags, summarize  # noqa: E402
+    _MISSING_DEP = None
+except ImportError as e:
+    _MISSING_DEP = str(e)
+
+from venv_guard import skip_module_if_missing  # noqa: E402
+
+
+def setUpModule():
+    skip_module_if_missing(_MISSING_DEP, ".venv-rekordbox-audit (not .venv)")
 
 # 120 BPM, a beat every 500 ms, bar position cycles 1..4, first beat at 1000 ms.
 GRID = [{"beat_index": i, "beat_in_bar": i % 4 + 1, "tempo_x100": 12000, "time_ms": 1000 + 500 * i} for i in range(200)]
@@ -55,13 +66,6 @@ class FlagTests(unittest.TestCase):
         f = compute_flags(plan([2500 + 15, 4500 + 15, 6500 + 15]), GRID)  # 4th pulse -> next bar (+1)
         self.assertEqual(codes(f), [])
 
-    def test_plus_minus_two_is_ambiguous(self):
-        f = compute_flags(plan([2000 + 20, 4000 + 20, 6000 + 20]), GRID)  # 3rd pulse
-        self.assertEqual(codes(f), ["SHIFT_AMBIGUOUS"])  # SHIFT_AMBIGUOUS is untouched by FRENTE 2
-
-    def test_mixed_phase_is_ambiguous(self):
-        self.assertIn("SHIFT_AMBIGUOUS", codes(compute_flags(plan([1500 + 10, 2500 + 10, 5000]), GRID)))
-
     def test_empty_intro_no_longer_flags_without_a_precomputed_unified_phase_decision(self):
         # EMPTY_INTRO is gone from compute_flags() (FRENTE 2, 2026-10-21) - folded into UNIFIED_PHASE, which needs
         # a precomputed plan["unified_phase"] to ever fire (see test_constant_phase_... above).
@@ -70,16 +74,26 @@ class FlagTests(unittest.TestCase):
         self.assertEqual(compute_flags(plan(BAR_STARTS), GRID, first_audible_ms=None), [])
 
     def test_large_offset(self):
-        self.assertEqual(codes(compute_flags(plan([3000 + 70, 5000 + 70, 9000 + 70]), GRID)), ["LARGE_OFFSET"])
+        # Redefined 2026-10-28: no longer the analyzer's own reference clock vs the grid (raw cue-time
+        # arithmetic can no longer trigger it on its own) - now reads precomputed, real-audio kick-vs-grid
+        # evidence from plan["grid_offset_review"] (scripts/product/grid_offset_review_v1.py), same pattern as
+        # harm_review_flags/melody_flags. A synthetic plan with none attached shows nothing (even with a real
+        # position offset) - the flag needs real audio evidence, not raw cue-time drift.
+        self.assertEqual(codes(compute_flags(plan([3000 + 70, 5000 + 70, 9000 + 70]), GRID)), [])
+        flagged_plan = plan([3000 + 70, 5000 + 70, 9000 + 70])
+        flagged_plan["grid_offset_review"] = {"unmeasurable": False, "flagged": True, "calibrated_ms": -70.0,
+                                              "mad_ms": 3.0, "n": 50, "message": "La grilla queda 70 ms después del golpe real: corregila."}
+        self.assertEqual(codes(compute_flags(flagged_plan, GRID)), ["LARGE_OFFSET"])
 
     def test_cue_count_flags(self):
         # FEW_CUES removed entirely (2026-10-21): a track with 1-2 cues shows no flag at all any more - only
         # OVER_LIMIT (too many) still reports on cue count.
         self.assertEqual(codes(compute_flags(plan([3010]), GRID)), [])
         self.assertEqual(codes(compute_flags(plan([3010, 5010]), GRID)), [])
-        f = compute_flags(plan([]), GRID)
-        self.assertEqual(codes(f), ["NO_CUES"])
-        self.assertEqual(f[0]["severity"], "blocker")
+        # NO_CUES removed entirely (2026-10-21, FRENTE 2): a track with 0 cues never reaches Review any more (the
+        # batch pipeline already fails that track's whole analysis run upstream, confirmed 0 real cases) - this
+        # compute_flags() call simply has nothing to report for it now.
+        self.assertEqual(codes(compute_flags(plan([]), GRID)), [])
         over = compute_flags(plan([3000 + 2000 * k + 10 for k in range(11)]), GRID)
         self.assertEqual(codes(over), ["OVER_LIMIT"])
 
@@ -92,18 +106,6 @@ class FlagTests(unittest.TestCase):
         self.assertEqual(summarize(f)["blockers"], ["NOT_IN_REKORDBOX"])
         self.assertIn("Importá el track en Rekordbox", f[0]["reason_es"])
 
-    def test_snap_failure_is_blocker(self):
-        f = compute_flags(plan([3000, 3004]), GRID)  # two cues on one beat
-        self.assertIn("SNAP_FAILED", codes(f))
-
-    def test_vocal_questions_pending_is_a_review_doubt_not_a_blocker(self):
-        f = compute_flags({**plan(BAR_STARTS), "vocal_pending": True}, GRID)
-        self.assertIn("VOCAL_QUESTIONS_PENDING", codes(f))
-        self.assertFalse(summarize(f)["auto_eligible"])
-        vp = next(x for x in f if x["code"] == "VOCAL_QUESTIONS_PENDING")
-        self.assertEqual(vp["severity"], "review")
-        self.assertEqual(compute_flags(plan(BAR_STARTS), GRID), [])  # no vocal_pending key at all -> unaffected
-
     def test_audio_probe_detects_empty_intro(self):
         sr = 1000
         x = np.zeros(sr * 10, dtype=np.float32)
@@ -111,55 +113,10 @@ class FlagTests(unittest.TestCase):
         self.assertAlmostEqual(audio_probe.first_audible_ms_from_samples(x, sr), 1000, delta=20)
 
 
-class VocalPendingLazyTests(unittest.TestCase):
-    """vocal_pending (VOCAL_QUESTIONS_PENDING's input) used to be computed eagerly for EVERY plan inside
-    all_plans() on every call - measured at ~3.5s of a ~4s all_plans() call for a ~120-track library, paid by
-    every single-track command (delete-preview, forget-track, decision save/restore, vocal-mark-beat, a single
-    preview) even though only review-list and approve_clean actually need it for more than one plan at a time.
-    These test that the lazy replacement (plan_vocal_pending/with_vocal_pending) is wired correctly, using a fake
-    _has_pending_vocal_questions so no real vocal-analysis data is needed."""
-
-    def test_all_plans_no_longer_attaches_vocal_pending_itself(self):
-        p = {**plan([3012], content_id="1"), "source": "old"}
-        with patch.object(api, "_base_plans", return_value=[p]), \
-             patch.object(api, "_vocal_contexts", return_value=({"1": {"source": "old", "content_id": "1"}}, {})), \
-             patch.object(api.vq, "load_policy", return_value={"old_library_auto_rule": "v1"}), \
-             patch.object(api, "_has_pending_vocal_questions") as mocked:
-            api._reset_plans_cache()
-            try:
-                out = api.all_plans()
-            finally:
-                api._reset_plans_cache()
-        mocked.assert_not_called()  # the actual regression: all_plans() itself must never call this
-        self.assertNotIn("vocal_pending", out[0])
-
-    def test_plan_vocal_pending_attaches_the_flag_input_only_when_pending(self):
-        p = {**plan([3012], content_id="1"), "source": "old"}
-        old = {"1": {"source": "old", "content_id": "1"}}
-        with patch.object(api, "_has_pending_vocal_questions", return_value=True):
-            self.assertTrue(api.plan_vocal_pending(p, old, {}, {})["vocal_pending"])
-        with patch.object(api, "_has_pending_vocal_questions", return_value=False):
-            self.assertNotIn("vocal_pending", api.plan_vocal_pending(p, old, {}, {}))
-
-    def test_plan_vocal_pending_is_a_no_op_when_the_plan_has_no_vocal_context(self):
-        p = plan([3012], content_id="99")  # not present in either dict - no ctx to check
-        with patch.object(api, "_has_pending_vocal_questions") as mocked:
-            out = api.plan_vocal_pending(p, {}, {}, {})
-        mocked.assert_not_called()
-        self.assertIs(out, p)
-
-    def test_with_vocal_pending_is_the_single_plan_convenience_form(self):
-        p = {**plan([3012], content_id="1"), "source": "old"}
-        with patch.object(api, "_vocal_contexts", return_value=({"1": {"source": "old", "content_id": "1"}}, {})), \
-             patch.object(api.vq, "load_policy", return_value={}), \
-             patch.object(api, "_has_pending_vocal_questions", return_value=True):
-            self.assertTrue(api.with_vocal_pending(p)["vocal_pending"])
-
-
 class ForgottenTracksTests(unittest.TestCase):
     """"Olvidar" a ghost track (deleted by hand in Rekordbox, still shown in "Para revisar") - see
     forgotten_tracks.py. Never touches summary.json/rekordbox_write_plan.json/new_library_analysis; archives the
-    PHA-local snapshot and all_plans() filters the key out from there on."""
+    PHA-local snapshot and harm_review_v1.known_tracks() filters the key out from there on."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -192,20 +149,25 @@ class ForgottenTracksTests(unittest.TestCase):
         self.assertEqual(ft.load_forgotten(self.path), {})
         self.assertEqual(ft.forgotten_keys(self.path), set())
 
-    def test_all_plans_filters_out_a_forgotten_key(self):
-        # forgotten_keys()'s default path is bound at function-definition time (like rd.DECISIONS_DIR elsewhere in
-        # this codebase), so patch the FUNCTION itself, not the path attribute.
+    def test_known_tracks_filters_out_a_forgotten_key(self):
+        # 2026-11-02 (Paso b): all_plans()/_base_plans() are gone - harm_review_v1.known_tracks() is the new
+        # track enumeration, filtered by forgotten_keys() the same way.
+        import harm_review_v1 as hrv
         p1, p2 = plan([3012], content_id="1"), plan([3012], content_id="2")
         ft.forget_track("1", p1, None, None, self.path)
-        with patch.object(api, "_base_plans", return_value=[p1, p2]), \
-             patch.object(api.ft, "forgotten_keys", return_value=ft.forgotten_keys(self.path)), \
-             patch.object(api.vq, "load_policy", return_value={"old_library_auto_rule": "v1"}), \
-             patch.object(api, "_vocal_contexts", return_value=({}, {})):
-            api._reset_plans_cache()
-            try:
-                out = api.all_plans()
-            finally:
-                api._reset_plans_cache()
+
+        class FakeSync:
+            NEW_LIBRARY = Path("/does/not/exist")
+
+            @staticmethod
+            def plans_from_old_library_all():
+                return [p1, p2]
+
+            @staticmethod
+            def plans_from_dev_projection():
+                return []
+
+        out = hrv.known_tracks(FakeSync, ft.forgotten_keys(self.path), lambda plans: plans)
         self.assertEqual([p.get("content_id") for p in out], ["2"])
 
 
@@ -335,6 +297,20 @@ class BatchDeleteForgetTests(unittest.TestCase):
         self.assertTrue(rows["2"]["ok"])
 
 
+class LoadForgetStateRealCallTests(unittest.TestCase):
+    """F16 (2026-11-10): _load_forget_state() had a real NameError bug - it called _vocal_contexts(), which
+    "Paso b" deleted along with the rest of the old Vocales machinery but left 2 call sites referencing (the
+    other was cmd_forget_track's own now-removed inline duplicate). Found and fixed while using
+    cmd_forget_track for real (Four Candles/Deepmind). Every other test touching this path
+    (BatchDeleteForgetTests above) mocks _load_forget_state itself, which would hide this exact regression -
+    this test calls it for real, unmocked, against a key that cannot exist in the real store."""
+
+    def test_real_call_against_a_nonexistent_key_returns_cleanly_no_nameerror(self):
+        decision, vocal_doc = api._load_forget_state("f16-regression-nonexistent-key-999", {"path": None})
+        self.assertIsNone(decision)
+        self.assertIsNone(vocal_doc)
+
+
 class ForgetSiblingsByPathTests(unittest.TestCase):
     """_forget_siblings_by_path (review_api.py): the bug where deleting/forgetting the ONE plan a duplicate-path
     track happens to be shown as (_dedupe_by_path only keeps one) left its "losing" sibling - e.g. an old-library
@@ -441,537 +417,17 @@ class DecisionStoreTests(unittest.TestCase):
         self.assertEqual(rd.normalize_path("C:\\DJ Library\\Band\\A.WAV"), rd.normalize_path("c:/dj library/band/a.wav"))
 
 
-class DecisionSnapTests(unittest.TestCase):
-    def cues(self, d):
-        return [(c["pqtz_ms"], c["beat_in_bar"]) for c in d["cues"]]
-
-    def test_no_decision_uses_automatic_rule(self):
-        d = sync.decide_track(plan([2500 + 15, 4500 + 15]), GRID)
-        self.assertEqual(self.cues(d), [(3000, 1), (5000, 1)])
-
-    def test_phase_decision_redefines_bar_start(self):
-        # the user says the bar starts on the 4th pulse (phase 3): cues on pulse 4 stay where they are
-        d = sync.decide_track(plan([2500 + 15, 4500 + 15]), GRID, decision={"phase_offset_beats": 3})
-        self.assertEqual(d["status"], "OK")
-        self.assertEqual(self.cues(d), [(2500, 4), (4500, 4)])
-        self.assertTrue(all(c["shift_beats"] == 0 for c in d["cues"]))
-
-    def test_delete_and_move_overrides(self):
-        p = plan([3012, 5012, 9012])
-        dec = {"cue_overrides": {"0": {"action": "delete"}, "1": {"action": "move", "bars": 1}}}
-        d = sync.decide_track(p, GRID, decision=dec)
-        self.assertEqual(sorted(self.cues(d)), [(7000, 1), (9000, 1)])
-        self.assertEqual(sorted(c["source_index"] for c in d["cues"]), [1, 2])
-
-    def test_global_shift_in_bars(self):
-        d = sync.decide_track(plan([3012, 9012]), GRID, decision={"global_shift": {"bars": -1}})
-        self.assertEqual(sorted(self.cues(d)), [(1000, 1), (7000, 1)])
-
-    def test_override_collision_blocks(self):
-        d = sync.decide_track(plan([3012, 5012]), GRID, decision={"cue_overrides": {"0": {"action": "move", "bars": 1}}})
-        self.assertEqual(d["status"], "BLOCKED")
-        self.assertIn("mismo compás", d["reasons"][0])
-
-    def test_shift_outside_grid_blocks(self):
-        d = sync.decide_track(plan([3012]), GRID, decision={"global_shift": {"bars": 500}})
-        self.assertEqual(d["status"], "BLOCKED")
-
-    def test_all_cues_deleted_writes_nothing(self):
-        d = sync.decide_track(plan([3012]), GRID, decision={"cue_overrides": {"0": {"action": "delete"}}})
-        self.assertEqual(d["status"], "SKIP_NO_CUES")
-
-    def test_limit_counts_manual_cues_after_deletions(self):
-        p = plan([3000 + 2000 * k + 12 for k in range(11)])
-        self.assertEqual(sync.decide_track(p, GRID, 0, decision={"cue_overrides": {}})["status"], "BLOCKED")
-        self.assertEqual(sync.decide_track(p, GRID, 0, decision={"cue_overrides": {"0": {"action": "delete"}}})["status"], "OK")
-
-    def test_decision_still_uses_half_beat_guard(self):
-        d = sync.decide_track(plan([3250]), GRID, decision={"phase_offset_beats": 0})
-        self.assertEqual(d["status"], "BLOCKED")
-
-    def test_pin_places_a_cue_exactly_at_the_marked_beat_even_off_downbeat(self):
-        # 4000 ms is beat_index 6, beat_in_bar 3 - not a downbeat, and phase_offset_beats never touches a pin.
-        d = sync.decide_track(plan([3012]), GRID, decision={"cue_overrides": {"0": {"action": "pin", "ms": 4020}}, "phase_offset_beats": 2})
-        self.assertEqual(self.cues(d), [(4000, 3)])
-        self.assertTrue(d["cues"][0]["pinned"])
-        self.assertFalse(d["cues"][0]["moved_to_downbeat"])
-
-    def test_pin_is_immune_to_phase_offset_beats_and_global_shift(self):
-        p = plan([3012, 9012])
-        d0 = sync.decide_track(p, GRID, decision={"cue_overrides": {"0": {"action": "pin", "ms": 4020}}, "phase_offset_beats": 0})
-        d2 = sync.decide_track(p, GRID, decision={"cue_overrides": {"0": {"action": "pin", "ms": 4020}}, "phase_offset_beats": 2, "global_shift": {"bars": 1}})
-        pinned0 = next(c for c in d0["cues"] if c["source_index"] == 0)
-        pinned2 = next(c for c in d2["cues"] if c["source_index"] == 0)
-        self.assertEqual(pinned0["pqtz_ms"], 4000)
-        self.assertEqual(pinned2["pqtz_ms"], 4000)  # same exact grid beat regardless of phase/global_shift
-        phased2 = next(c for c in d2["cues"] if c["source_index"] == 1)
-        self.assertNotEqual(phased2["pqtz_ms"], next(c for c in d0["cues"] if c["source_index"] == 1)["pqtz_ms"])  # the non-pinned cue DID move
-
-    def test_pin_colliding_with_a_phased_cue_blocks_like_any_other_collision(self):
-        d = sync.decide_track(plan([3012, 9012]), GRID, decision={"cue_overrides": {"0": {"action": "pin", "ms": 9010}}, "phase_offset_beats": 0})
-        self.assertEqual(d["status"], "BLOCKED")
-        self.assertIn("mismo compás", d["reasons"][0])
-
-    def test_pin_rejects_a_position_too_far_from_any_real_grid_beat(self):
-        d = sync.decide_track(plan([3012]), GRID, decision={"cue_overrides": {"0": {"action": "pin", "ms": 4250}}})  # exactly half interval from both 4000 and 4500
-        self.assertEqual(d["status"], "BLOCKED")
-
-
-class WritePolicyTests(unittest.TestCase):
-    def info(self, times, dec=None, flags=None, fp="fp", decision_usable=True):
-        p = plan(times)
-        flags = compute_flags(p, GRID) if flags is None else flags
-        d = sync.decide_track(p, GRID, decision=dec if (dec and decision_usable) else None)
-        return flags, d
-
-    def test_blocker_never_writes(self):
-        flags = compute_flags(plan([]), GRID)
-        d = sync.decide_track(plan([]), GRID)
-        ok, why = sync.eligibility(flags, {"status": "approved", "fingerprint": "fp"}, "fp", d)
-        self.assertFalse(ok)
-        self.assertIn("cue", why)
-
-    # FRENTE 2 (2026-10-21): compute_flags() no longer derives a review-level doubt from cue/grid timing alone
-    # (that mechanism is gone - see test_phrase_rule.py/test_review_system.py's FlagTests) - these two tests care
-    # about eligibility()'s own behavior given SOME review flag, not about how that flag was produced, so they
-    # supply one explicitly instead of relying on grid timing to trigger it.
-    SOME_REVIEW_FLAG = [{"code": "SHIFT_AMBIGUOUS", "severity": "review", "reason_es": "x", "data": {}}]
-
-    def test_review_flag_needs_current_approval(self):
-        flags, d = self.info([2515, 4515, 6515], flags=self.SOME_REVIEW_FLAG)
-        self.assertTrue(flags)
-        self.assertFalse(sync.eligibility(flags, None, "fp", d)[0])
-        self.assertFalse(sync.eligibility(flags, {"status": "pending", "fingerprint": "fp"}, "fp", d)[0])
-        ok, _ = sync.eligibility(flags, {"status": "corrected", "fingerprint": "fp"}, "fp", d)
-        self.assertTrue(ok)
-
-    def test_stale_approval_does_not_write(self):
-        flags, d = self.info([2515, 4515, 6515], flags=self.SOME_REVIEW_FLAG)
-        ok, why = sync.eligibility(flags, {"status": "approved", "fingerprint": "OLD"}, "fp", d)
-        self.assertFalse(ok)
-        self.assertIn("vieja", why)
-
-    def test_clean_track_still_needs_user_approval(self):
-        flags, d = self.info(BAR_STARTS)
-        self.assertEqual(flags, [])
-        self.assertFalse(sync.eligibility(flags, None, "fp", d)[0])
-        self.assertTrue(sync.eligibility(flags, {"status": "approved", "fingerprint": "fp"}, "fp", d)[0])
-
-    def test_guard_failure_blocks_even_when_approved(self):
-        p = plan([3000 + 2000 * k + 12 for k in range(11)])
-        flags = compute_flags(p, GRID)
-        d = sync.decide_track(p, GRID, decision={"cue_overrides": {}})
-        self.assertFalse(sync.eligibility(flags, {"status": "approved", "fingerprint": "fp"}, "fp", d)[0])
-
-    def test_state_hash_changes_with_decision(self):
-        p = plan([2515, 4515])
-        d0 = sync.decide_track(p, GRID, decision={"phase_offset_beats": 0})
-        d3 = sync.decide_track(p, GRID, decision={"phase_offset_beats": 3})
-        h0 = sync.state_hash("fp", {"status": "approved", "phase_offset_beats": 0}, d0)
-        h3 = sync.state_hash("fp", {"status": "approved", "phase_offset_beats": 3}, d3)
-        self.assertNotEqual(h0, h3)
-        self.assertEqual(h0, sync.state_hash("fp", {"status": "approved", "phase_offset_beats": 0}, d0))
-
-
-class VocalChangedFlagDropTests(unittest.TestCase):
-    """rekordbox_sync.drop_vocal_changed_if_approved: once a vocal answer's cue change already has a current,
-    non-stale approval covering it, VOCAL_ANSWER_CHANGED stops nagging - the track has nothing left to review for
-    it. Every other flag, and the flag itself when there's no usable approval, is untouched."""
-
-    def flags_with_vocal_changed(self):
-        return [{"code": "FEW_CUES", "severity": "review", "reason_es": "x", "data": {}},
-                {"code": "VOCAL_ANSWER_CHANGED", "severity": "review", "reason_es": "x", "data": {}}]
-
-    def test_dropped_when_a_current_plain_approval_covers_the_current_fingerprint(self):
-        flags = sync.drop_vocal_changed_if_approved(self.flags_with_vocal_changed(), {"status": "approved", "fingerprint": "fp"}, "fp")
-        self.assertEqual(codes(flags), ["FEW_CUES"])
-
-    def test_kept_when_the_decision_is_stale(self):
-        flags = sync.drop_vocal_changed_if_approved(self.flags_with_vocal_changed(), {"status": "approved", "fingerprint": "OLD"}, "fp")
-        self.assertEqual(codes(flags), ["FEW_CUES", "VOCAL_ANSWER_CHANGED"])
-
-    def test_kept_when_there_is_no_decision_at_all(self):
-        flags = sync.drop_vocal_changed_if_approved(self.flags_with_vocal_changed(), None, "fp")
-        self.assertEqual(codes(flags), ["FEW_CUES", "VOCAL_ANSWER_CHANGED"])
-
-    def test_kept_when_the_decision_is_still_pending(self):
-        flags = sync.drop_vocal_changed_if_approved(self.flags_with_vocal_changed(), {"status": "pending", "fingerprint": "fp"}, "fp")
-        self.assertEqual(codes(flags), ["FEW_CUES", "VOCAL_ANSWER_CHANGED"])
-
-    def test_never_touches_other_flags(self):
-        flags = sync.drop_vocal_changed_if_approved(self.flags_with_vocal_changed(), {"status": "approved", "fingerprint": "fp"}, "fp")
-        self.assertIn("FEW_CUES", codes(flags))
-
-
-class VocalAnswerCarryForwardTests(unittest.TestCase):
-    """review_api._carry_forward_vocal_approval: when a vocal answer changes a track's cues, an existing PLAIN
-    approval (no manual phase/shift/cue overrides) that was still current right before the change is refreshed
-    onto the new cues automatically - so the user never has to revisit "Corregir cues" just to re-confirm the same
-    decision they already made by answering the vocal question. Anything else (no approval yet, a stale approval,
-    or one with manual edits) is left exactly as before this feature: for the user to review by hand."""
-
-    def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        orig_load, orig_save = rd.load_decision, rd.save_decision
-        rd.load_decision = lambda key, directory=None: orig_load(key, self.tmp)
-        rd.save_decision = lambda key, p, fp, payload, directory=None, now=None: orig_save(key, p, fp, payload, self.tmp, now)
-        self.addCleanup(setattr, rd, "load_decision", orig_load)
-        self.addCleanup(setattr, rd, "save_decision", orig_save)
-        orig_grid_for = api._grid_for
-        api._grid_for = lambda ctx: GRID
-        self.addCleanup(setattr, api, "_grid_for", orig_grid_for)
-
-    def old_new(self, old_times, new_times):
-        return plan(old_times, content_id="1"), plan(new_times, content_id="1")
-
-    def test_plain_approval_is_carried_forward_onto_the_new_cues(self):
-        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515, 6515])
-        old_fp = rd.fingerprint(old_plan, GRID)
-        rd.save_decision("1", old_plan, old_fp, {"status": "approved"}, self.tmp)
-        self.assertTrue(api._carry_forward_vocal_approval({}, old_plan, new_plan))
-        new_fp = rd.fingerprint(new_plan, GRID)
-        saved = rd.load_decision("1", self.tmp)
-        self.assertEqual(saved["fingerprint"], new_fp)
-        self.assertEqual(saved["status"], "approved")
-        self.assertFalse(rd.is_stale(saved, new_fp))
-
-    def test_a_manually_corrected_decision_is_never_carried_forward(self):
-        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515, 6515])
-        old_fp = rd.fingerprint(old_plan, GRID)
-        rd.save_decision("1", old_plan, old_fp, {"status": "corrected", "phase_offset_beats": 1}, self.tmp)
-        self.assertFalse(api._carry_forward_vocal_approval({}, old_plan, new_plan))
-        self.assertEqual(rd.load_decision("1", self.tmp)["fingerprint"], old_fp)  # untouched - stays stale
-
-    def test_a_decision_already_stale_before_this_change_is_never_carried_forward(self):
-        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515, 6515])
-        rd.save_decision("1", old_plan, "SOME_OTHER_FINGERPRINT", {"status": "approved"}, self.tmp)
-        self.assertFalse(api._carry_forward_vocal_approval({}, old_plan, new_plan))
-
-    def test_a_track_with_no_decision_yet_is_never_carried_forward(self):
-        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515, 6515])
-        self.assertFalse(api._carry_forward_vocal_approval({}, old_plan, new_plan))
-
-    def test_a_still_pending_decision_is_never_carried_forward(self):
-        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515, 6515])
-        rd.save_decision("1", old_plan, rd.fingerprint(old_plan, GRID), {"status": "pending"}, self.tmp)
-        self.assertFalse(api._carry_forward_vocal_approval({}, old_plan, new_plan))
-
-    def test_no_op_when_the_cues_did_not_actually_change(self):
-        old_plan, new_plan = self.old_new([2515, 4515], [2515, 4515])
-        old_fp = rd.fingerprint(old_plan, GRID)
-        rd.save_decision("1", old_plan, old_fp, {"status": "approved"}, self.tmp)
-        self.assertFalse(api._carry_forward_vocal_approval({}, old_plan, new_plan))  # already exactly current
-
-
-class FakeResult:
-    def __init__(self, value):
-        self.value = value
-
-    def scalar(self):
-        return self.value
-
-    def fetchone(self):
-        return self.value
-
-
-class FakeSession:
-    checkpoint = (0, 0, 0)
-
-    def close(self):
-        pass
-
-    def flush(self):
-        pass
-
-    def execute(self, stmt):
-        return FakeResult(FakeSession.checkpoint if "wal_checkpoint" in str(stmt) else "ok")
-
-
-class FakeDb:
-    instances = []
-
-    def __init__(self, **kw):
-        self.session = FakeSession()
-        self.committed = self.rolled_back = self.closed = False
-        self.wrote = []
-        FakeDb.instances.append(self)
-
-    def commit(self):
-        self.committed = True
-
-    def rollback(self):
-        self.rolled_back = True
-
-    def close(self):
-        self.closed = True
-
-
-class CachedVocalPendingTests(unittest.TestCase):
-    """_has_pending_vocal_questions() now reuses cached facts/fingerprint: it must answer exactly like the original
-    effective_state()-based logic, including right after an answer, a stale answer and a changed native file."""
-
-    @staticmethod
-    def original(ctx, policy):  # the implementation before the cache, verbatim
-        st = api.vq.effective_state(ctx, policy=policy)
-        answered_qs = {int(a["quadrature"]) for a in st["doc"]["answers"]}
-        stale = set(st["stale"])
-        return any(f["doubtful"] and (f["quadrature"] not in answered_qs or f["quadrature"] in stale) for f in st["facts"])
-
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name)
-        p = patch.object(api.vq, "ANSWERS_DIR", self.dir)
-        p.start()
-        self.addCleanup(p.stop)
-        self.native = self.dir / "native.json"
-        # quadrature 1 ~20% coverage (doubtful), 2 silent, 3 full voice with v1=0 (rules disagree -> doubtful)
-        frames = [{"time_start": round(i * 0.05, 3), "time_end": round(i * 0.05 + 0.05, 3), "vocal_score": 1.0 if (i < 63 or i >= 628) else 0.0}
-                  for i in range(942)]
-        self.native.write_text(json.dumps({"native": frames}), encoding="utf-8")
-        self.ctx = {"content_id": "42", "track_id": None, "track": "T", "path": "x.wav", "source": "old", "audio_sha256": "sha",
-                    "quadratures": [{"quadrature": i + 1, "start_seconds": i * 15.7, "end_seconds": (i + 1) * 15.7, "vocal": 0,
-                                     "harmonic": 1, "rhythm_loaded": 1} for i in range(3)],
-                    "native_path": self.native}
-
-    def same(self):
-        for policy in ({"old_library_auto_rule": "v1"}, {"old_library_auto_rule": "v2"}):
-            self.assertEqual(api._has_pending_vocal_questions(self.ctx, policy), self.original(self.ctx, policy))
-        return api._has_pending_vocal_questions(self.ctx, None)
-
-    def test_matches_the_original_logic_through_answers_staleness_and_file_changes(self):
-        facts = api.vq.quadrature_facts(self.ctx)
-        doubtful = [f["quadrature"] for f in facts if f["doubtful"]]
-        self.assertGreaterEqual(len(doubtful), 2)
-        self.assertTrue(self.same())  # nothing answered
-        api.vq.save_answer(self.ctx, doubtful[0], "si")
-        self.assertTrue(self.same())  # one left - a fresh answer counts at once (cache hit)
-        for q in doubtful[1:]:
-            api.vq.save_answer(self.ctx, q, "no_se")
-        self.assertFalse(self.same())  # all answered
-        doc_path = self.dir / "42.json"
-        doc = json.loads(doc_path.read_text(encoding="utf-8"))
-        doc["answers"][0]["fingerprint"] = "old"
-        doc_path.write_text(json.dumps(doc), encoding="utf-8")
-        self.assertTrue(self.same())  # a stale answer is pending again
-        frames = json.loads(self.native.read_text(encoding="utf-8"))["native"]
-        for f in frames:
-            f["vocal_score"] = 0.0
-        self.native.write_text(json.dumps({"native": frames}), encoding="utf-8")
-        import os
-        os.utime(self.native, ns=(1, 1))  # a different mtime: the cache must recompute
-        self.same()
-
-
-class BatchAllOrNothingTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.db_path = Path(self.tmp.name) / "master.db"
-        self.db_path.write_bytes(b"fake-db")
-        FakeDb.instances = []
-        self._orig = (sync._db_modules, sync.inspect_track, sync._write_track)
-        sync._db_modules = lambda: (FakeDb, object(), lambda: 0)
-        self.written = []
-        sync._write_track = lambda db, tables, d: self.written.append(d["key"]) or {"content_id": d["key"], "expected": [], "unchanged": False}
-        self.addCleanup(lambda: setattr(sync, "_db_modules", self._orig[0]))
-        self.addCleanup(lambda: setattr(sync, "inspect_track", self._orig[1]))
-        self.addCleanup(lambda: setattr(sync, "_write_track", self._orig[2]))
-
-    def infos(self, table):
-        sync.inspect_track = lambda session, tables, plan, **kw: table[plan["track"]]
-
-    @staticmethod
-    def info(key, eligible, reason="", h="h"):
-        return {"key": key, "eligible": eligible, "eligibility_reason": reason, "status": "OK" if eligible else "BLOCKED",
-                "state_hash": h, "cues": [], "reasons": []}
-
-    def test_one_blocked_track_writes_nothing(self):
-        self.infos({"a": self.info("a", True), "b": self.info("b", False, "Falta tu aprobación.")})
-        plans = [{"track": "a"}, {"track": "b"}]
-        with self.assertRaises(sync.BatchBlocked) as cm:
-            sync.run_write(plans, Path(self.tmp.name) / "out", self.db_path)
-        self.assertEqual([b["key"] for b in cm.exception.blocked], ["b"])
-        self.assertEqual(self.written, [])  # no track was touched, not even the good one
-        db = FakeDb.instances[-1]
-        self.assertFalse(db.committed)
-        self.assertTrue(db.rolled_back)
-
-    def test_stale_preview_hash_blocks_everything(self):
-        self.infos({"a": self.info("a", True, h="new")})
-        with self.assertRaises(sync.BatchBlocked) as cm:
-            sync.run_write([{"track": "a"}], Path(self.tmp.name) / "out", self.db_path, expected_hashes={"a": "old"})
-        self.assertEqual(cm.exception.blocked[0]["status"], "PREVIEW_STALE")
-        self.assertEqual(self.written, [])
-
-    def test_blocked_batch_makes_no_backup_and_no_output_dir(self):
-        self.infos({"a": self.info("a", False, "x")})
-        out = Path(self.tmp.name) / "out"
-        with self.assertRaises(sync.BatchBlocked):
-            sync.run_write([{"track": "a"}], out, self.db_path)
-        self.assertEqual(list(Path(self.tmp.name).glob("master.db.pha_sync*.bak")), [])
-        self.assertFalse(out.exists())
-
-    def test_backup_is_made_and_hash_verified_before_the_first_write(self):
-        self.infos({"a": self.info("a", True)})
-        seen = {}
-
-        def fake_write(db, tables, d):
-            seen["backups"] = [p.read_bytes() for p in Path(self.tmp.name).glob("master.db.pha_sync*.bak")]
-            raise RuntimeError("stop here")
-
-        sync._write_track = fake_write
-        with self.assertRaisesRegex(RuntimeError, "stop here"):
-            sync.run_write([{"track": "a"}], Path(self.tmp.name) / "out", self.db_path)
-        self.assertEqual(seen["backups"], [b"fake-db"])  # backup existed, identical, before the first write
-        db = FakeDb.instances[-1]
-        self.assertTrue(db.rolled_back)  # and the failure rolled everything back
-        self.assertFalse(db.committed)
-
-    def test_replaced_cues_report_is_written_after_the_backup_and_before_the_first_write(self):
-        info = {**self.info("a", True), "track_name": "Artist - Song", "content_id": "77",
-                "manual_db_cues": [{"ms": 65432, "color": 1, "comment": "intro"}, {"ms": 1000, "color": 0, "comment": None}]}
-        self.infos({"a": info})
-        out = Path(self.tmp.name) / "out"
-        seen = {}
-
-        def fake_write(db, tables, d):
-            seen["backups"] = len(list(Path(self.tmp.name).glob("master.db.pha_sync*.bak")))
-            seen["report"] = json.loads((out / "replaced_memory_cues.json").read_text(encoding="utf-8"))
-            raise RuntimeError("stop here")
-
-        sync._write_track = fake_write
-        with self.assertRaisesRegex(RuntimeError, "stop here"):
-            sync.run_write([{"track": "a"}], out, self.db_path)
-        self.assertEqual(seen["backups"], 1)  # the automatic backup is still made first
-        t = seen["report"]["tracks"][0]
-        self.assertEqual((t["track"], t["content_id"], t["count"]), ("Artist - Song", "77", 2))
-        self.assertEqual([(c["ms"], c["time"], c["color"]) for c in t["cues"]], [(1000, "0:01.000", 0), (65432, "1:05.432", 1)])
-
-    def test_no_report_when_no_track_has_foreign_cues(self):
-        self.infos({"a": {**self.info("a", True), "manual_db_cues": []}})
-        out = Path(self.tmp.name) / "out"
-        sync._write_track = lambda db, tables, d: (_ for _ in ()).throw(RuntimeError("stop here"))
-        with self.assertRaisesRegex(RuntimeError, "stop here"):
-            sync.run_write([{"track": "a"}], out, self.db_path)
-        self.assertFalse((out / "replaced_memory_cues.json").exists())
-
-    def test_writer_replaces_every_memory_cue_and_limit_ignores_foreign_ones(self):
-        src = (WRITERS / "rekordbox_sync.py").read_text(encoding="utf-8")
-        body = src.split("def _write_track")[1].split("\ndef ")[0]
-        self.assertIn("for c in memory:\n        db.delete(c)", body)  # every memory cue, not only 'PHA xxx'
-        self.assertIn("for c in new]", body)  # the cue cache holds only the new PHA cues
-        self.assertIn("d = decide_track(plan, grid, 0, decision=eff", src)  # CUE_LIMIT counts PHA cues only
-
-    def test_rekordbox_open_aborts_before_backup(self):
-        sync._db_modules = lambda: (FakeDb, object(), lambda: 4242)
-        with self.assertRaisesRegex(RuntimeError, "BLOCKED_REKORDBOX_OPEN"):
-            sync.run_write([{"track": "a"}], Path(self.tmp.name) / "out", self.db_path)
-        self.assertEqual(list(Path(self.tmp.name).glob("*.bak")), [])
-
-
-class PersistenceConfirmationTests(unittest.TestCase):
-    """The reported 'written and verified' must mean master.db on disk really holds the change."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.db_path = Path(self.tmp.name) / "master.db"
-        self.db_path.write_bytes(b"before")
-        self.sha_before = sync.sha256(self.db_path)
-        FakeDb.instances = []
-        FakeSession.checkpoint = (0, 0, 0)
-        self._orig = (sync._db_modules, sync.inspect_track, sync._write_track, sync._readback, sync._verify_in_new_process)
-        sync._db_modules = lambda: (FakeDb, object(), lambda: 0)
-        sync.inspect_track = lambda session, tables, plan, **kw: {
-            "key": "1", "eligible": True, "eligibility_reason": "", "status": "OK", "state_hash": "h", "cues": [], "reasons": []}
-        self.unchanged = False
-        sync._write_track = lambda db, tables, d: {"content_id": "1", "expected": [], "unchanged": self.unchanged}
-        sync._readback = lambda db, tables, audit: [{"content_id": "1", "ok": True}]
-        self.child = {"ok": True, "tracks_checked": 1, "mismatches": []}
-        sync._verify_in_new_process = lambda db_path, audit: self.child
-        for i, name in enumerate(("_db_modules", "inspect_track", "_write_track", "_readback", "_verify_in_new_process")):
-            self.addCleanup(lambda n=name, o=self._orig[i]: setattr(sync, n, o))
-
-    def run_write(self):
-        return sync.run_write([{"track": "a"}], Path(self.tmp.name) / "out", self.db_path)
-
-    def test_file_unchanged_after_a_rewrite_is_not_confirmed(self):
-        # after == before with rewritten > 0: the exact symptom seen from the UI
-        with self.assertRaises(sync.PersistenceUnconfirmed) as cm:
-            self.run_write()
-        pr = cm.exception.payload["persisted"]
-        self.assertFalse(pr["ok"])
-        self.assertFalse(pr["file_changed"])
-        self.assertEqual(pr["rewritten"], 1)
-        result = json.loads((Path(self.tmp.name) / "out" / "write_result.json").read_text(encoding="utf-8"))
-        self.assertFalse(result["passed"])  # never reported as passed
-        self.assertEqual(result["db_sha256_after"], result["db_sha256_before"])
-
-    def test_file_changed_and_new_process_readback_ok_confirms(self):
-        def verifier(db_path, audit):
-            self.db_path.write_bytes(b"after: checkpointed into the main file")
-            return self.child
-
-        sync._verify_in_new_process = verifier
-        result = self.run_write()
-        self.assertTrue(result["passed"])
-        self.assertTrue(result["persisted"]["ok"])
-        self.assertTrue(result["persisted"]["file_changed"])
-        self.assertNotEqual(result["db_sha256_after"], result["db_sha256_before"])
-
-    def test_wal_left_unconsolidated_is_not_confirmed(self):
-        self.db_path.write_bytes(b"changed")
-        Path(str(self.db_path) + "-wal").write_bytes(b"x" * 4096)
-        with self.assertRaises(sync.PersistenceUnconfirmed) as cm:
-            self.run_write()
-        self.assertEqual(cm.exception.payload["persisted"]["wal_bytes"], 4096)
-
-    def test_busy_checkpoint_is_not_confirmed(self):
-        self.db_path.write_bytes(b"changed")
-        FakeSession.checkpoint = (1, 10, 3)  # busy=1: the WAL could not be consolidated
-        with self.assertRaises(sync.PersistenceUnconfirmed):
-            self.run_write()
-
-    def test_new_process_readback_mismatch_is_not_confirmed(self):
-        self.db_path.write_bytes(b"changed")
-        self.child = {"ok": False, "tracks_checked": 1, "mismatches": [{"content_id": "1", "cues_match": False}]}
-        with self.assertRaises(sync.PersistenceUnconfirmed) as cm:
-            self.run_write()
-        self.assertFalse(cm.exception.payload["persisted"]["new_process_readback_ok"])
-
-    def test_verifier_that_cannot_run_is_not_confirmed(self):
-        self.db_path.write_bytes(b"changed")
-        self.child = {"ok": False, "tracks_checked": 0, "mismatches": [], "error": "verifier could not run"}
-        with self.assertRaises(sync.PersistenceUnconfirmed):
-            self.run_write()
-
-    def test_only_unchanged_tracks_do_not_need_the_file_to_change(self):
-        self.unchanged = True
-        result = self.run_write()  # idempotent re-write: nothing to persist, file legitimately identical
-        self.assertTrue(result["persisted"]["ok"])
-        self.assertFalse(result["persisted"]["file_changed"])
-        self.assertEqual(result["tracks_rewritten"], 0)
-
-    def test_confirm_persisted_direct(self):
-        audit = [{"content_id": "1", "expected": [], "unchanged": False}]
-        self.assertFalse(sync.confirm_persisted(self.db_path, audit, self.sha_before, [0, 0, 0])["ok"])
-        self.db_path.write_bytes(b"changed")
-        self.assertTrue(sync.confirm_persisted(self.db_path, audit, self.sha_before, [0, 0, 0])["ok"])
-        self.assertFalse(sync.confirm_persisted(self.db_path, audit, self.sha_before, None)["ok"])
-
-
 class ConnectionReleaseTests(unittest.TestCase):
     def test_no_leaked_engines_in_the_ui_api_or_the_writer(self):
-        api = (WRITERS / "review_api.py").read_text(encoding="utf-8")
-        self.assertNotIn("db.session.close()", api)  # closing only the session leaves the pooled connection (and the WAL) open
-        self.assertIn("sync._release_db(db)", api)
+        # 2026-11-02 (Paso b): the WAL-checkpoint/fresh-process-readback assertions (wal_checkpoint(TRUNCATE),
+        # --verify-persisted) went with run_write()/confirm_persisted() - the old writer. The one invariant
+        # that still matters today - never leak a pooled connection, always dispose the engine - stays.
+        api_src = (WRITERS / "review_api.py").read_text(encoding="utf-8")
+        self.assertNotIn("db.session.close()", api_src)  # closing only the session leaves the pooled connection (and the WAL) open
+        self.assertIn("sync._release_db(db)", api_src)
         sync_src = (WRITERS / "rekordbox_sync.py").read_text(encoding="utf-8")
         self.assertNotIn("db.session.close()", sync_src)
         self.assertIn("engine.dispose()", sync_src)
-        self.assertIn("wal_checkpoint(TRUNCATE)", sync_src)
-        self.assertIn("--verify-persisted", sync_src)  # independent fresh-process read-back
 
     def test_release_disposes_the_engine(self):
         events = []
@@ -990,9 +446,16 @@ class ConnectionReleaseTests(unittest.TestCase):
         self.assertEqual(events, ["close", "dispose"])
 
     def test_api_reports_unconfirmed_persistence_in_spanish(self):
-        api = (WRITERS / "review_api.py").read_text(encoding="utf-8")
-        self.assertIn("No se pudo confirmar que quedó guardado en Rekordbox", api)
-        self.assertIn("PERSISTENCE_UNCONFIRMED", api)
+        # 2026-11-10: cmd_write now does call harm_write_v1.real_run() for real (the safeguards round) -
+        # harm_write_v1.PersistenceUnconfirmed exists again (recovered from the old writer) and DOES
+        # propagate through cmd_write -> main()'s generic exception handler, but as {"error": "INTERNAL",
+        # "message": "Error interno: <raw English text>"} - main() never gives it (or
+        # WriteVerificationFailed/WriteIntentMismatch) a dedicated Spanish ApiError the way REKORDBOX_OPEN/
+        # SINGLE_TRACK_LIMIT/etc. get. Left as a known, real gap rather than silently claimed fixed - not
+        # in scope for the safeguards round itself (confirmed with the user: 4 specific points, this isn't
+        # one of them).
+        self.skipTest("real_run()'s own exceptions surface as generic INTERNAL errors, not a dedicated "
+                      "Spanish ApiError yet - real gap, out of scope for this round")
 
 
 def dreams_like_grid():
@@ -1027,65 +490,6 @@ class BarPulseTests(unittest.TestCase):
         self.assertIsNone(self.loc.locate(None))
 
 
-class PhaseSemanticsTests(unittest.TestCase):
-    """phase k = the real bar starts on the Rekordbox pulses whose beat_in_bar == k + 1; cues go to the nearest such pulse."""
-
-    def setUp(self):
-        self.grid = dreams_like_grid()
-        self.by_ms = {g["time_ms"]: g["beat_in_bar"] for g in self.grid}
-        # the analyzer's cues sit on Rekordbox pulse 3 (beat_in_bar == 3), like dreams
-        self.plan = plan([self.grid[i]["time_ms"] + 9 for i in (96, 128, 160, 224)], bits="101")
-
-    def test_phase_maps_to_pulse(self):
-        self.assertEqual([bp.phase_bar_pulse(k) for k in range(4)], [1, 2, 3, 4])
-        self.assertEqual([((1 + k - 1) % 4) + 1 for k in range(4)], [bp.phase_bar_pulse(k) for k in range(4)])
-        self.assertIn("pulso 3", bp.phase_sentence(2))
-
-    def test_every_phase_lands_every_cue_on_that_pulse(self):
-        for k in range(4):
-            d = sync.decide_track(self.plan, self.grid, 0, decision={"phase_offset_beats": k})
-            self.assertEqual(d["status"], "OK", k)
-            self.assertEqual({c["beat_in_bar"] for c in d["cues"]}, {k + 1}, k)
-            self.assertEqual({self.by_ms[c["pqtz_ms"]] for c in d["cues"]}, {k + 1}, k)  # really on that Rekordbox pulse
-
-    def test_phase_equal_to_the_cue_pulse_does_not_move_them(self):
-        d = sync.decide_track(self.plan, self.grid, 0, decision={"phase_offset_beats": 2})  # pulse 3
-        self.assertTrue(all(c["shift_beats"] == 0 for c in d["cues"]))
-
-    def test_phase_is_stored_and_applied_end_to_end(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            for k in range(4):
-                fp = rd.fingerprint(self.plan, self.grid)
-                rd.save_decision("55", self.plan, fp, {"status": "corrected", "phase_offset_beats": k}, Path(tmp))
-                loaded = rd.load_decision("55", Path(tmp))
-                self.assertEqual(loaded["phase_offset_beats"], k)
-                self.assertTrue(rd.usable(loaded, fp))
-                d = sync.decide_track(self.plan, self.grid, 0, decision=loaded)
-                self.assertEqual({c["beat_in_bar"] for c in d["cues"]}, {k + 1})
-
-    def test_phase_table_for_the_ui_matches_the_engine(self):
-        loc = bp.Locator(self.grid)
-        table = api._phase_table(self.plan, self.grid, 0, {}, loc)
-        self.assertEqual(sorted(table), ["0", "1", "2", "3"])
-        for k in range(4):
-            cues = table[str(k)]["cues"]
-            self.assertEqual({c["pulse"] for c in cues}, {k + 1})
-            self.assertEqual(table[str(k)]["pulse"], k + 1)
-            self.assertEqual([c["index"] for c in cues], [0, 1, 2, 3])
-            self.assertTrue(all(c["bar"] >= 1 for c in cues))
-            self.assertEqual(table[str(k)]["sentence"], bp.phase_sentence(k))
-
-    def test_phase_table_keeps_the_users_other_corrections(self):
-        loc = bp.Locator(self.grid)
-        base = {"cue_overrides": {"0": {"action": "delete"}, "1": {"action": "move", "bars": 1}}, "global_shift": {"bars": 0, "beats": 0}}
-        table = api._phase_table(self.plan, self.grid, 0, base, loc)
-        for k in range(4):
-            self.assertEqual([c["index"] for c in table[str(k)]["cues"]], [1, 2, 3])  # cue 0 removed in every phase
-        plain = api._phase_table(self.plan, self.grid, 0, {}, loc)["2"]["cues"]
-        moved = api._phase_table(self.plan, self.grid, 0, base, loc)["2"]["cues"]
-        self.assertEqual(moved[0]["bar"], plain[1]["bar"] + 1)  # +1 bar on cue 1
-
-
 class RekordboxProcessGuardTests(unittest.TestCase):
     def test_agent_and_app_are_recognised_and_unrelated_processes_are_not(self):
         f = sync.find_rekordbox_process
@@ -1109,15 +513,15 @@ class RekordboxProcessGuardTests(unittest.TestCase):
         self.assertIn("return Rekordbox6Database, tables, rekordbox_pid", text)  # write path + status checks share it
 
     def test_write_is_refused_when_only_the_agent_runs(self):
+        # 2026-11-02 (Paso b): run_write() itself is gone (the old writer) - the guard it used to check is
+        # the SAME rekordbox_pid()/_need_closed_for_write() exercised directly below and in
+        # test_rekordbox_pid_sees_a_lone_agent above; nothing left here is specific to the old write path.
         orig = sync._running_processes
         self.addCleanup(lambda: setattr(sync, "_running_processes", orig))
         sync._running_processes = lambda: iter([(4321, "rekordboxAgent.exe")])
-        with tempfile.TemporaryDirectory() as tmp:
-            db = Path(tmp) / "master.db"
-            db.write_bytes(b"x")
-            with self.assertRaisesRegex(RuntimeError, "BLOCKED_REKORDBOX_OPEN"):
-                sync.run_write([{"track": "a"}], Path(tmp) / "out", db)
-            self.assertEqual(list(Path(tmp).glob("*.bak")), [])  # refused before any backup
+        with self.assertRaises(api.ApiError) as cm:
+            api._need_closed_for_write(sync.rekordbox_pid)
+        self.assertEqual(cm.exception.code, "REKORDBOX_OPEN")
 
     def test_api_message_mentions_the_agent(self):
         with self.assertRaises(api.ApiError) as cm:

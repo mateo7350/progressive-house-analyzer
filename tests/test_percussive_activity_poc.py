@@ -4,7 +4,20 @@ import unittest
 from pathlib import Path
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'/'research_archive'))
-from percussive_activity_poc import features,summarize_native,acf_at,HOP
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+try:
+    from percussive_activity_poc import features,summarize_native,acf_at,HOP
+    _MISSING_DEP = None
+except ImportError as e:
+    _MISSING_DEP = str(e)
+
+from venv_guard import skip_module_if_missing  # noqa: E402
+
+
+def setUpModule():
+    skip_module_if_missing(_MISSING_DEP, ".venv (not .venv-rekordbox-audit)")
+
 
 class PercussiveActivityTest(unittest.TestCase):
     @classmethod

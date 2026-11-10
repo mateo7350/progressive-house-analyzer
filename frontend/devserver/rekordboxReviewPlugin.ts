@@ -70,8 +70,9 @@ export function createReviewRunner(env: NodeJS.ProcessEnv = process.env): Review
 
 let ffmpegPathPromise: Promise<string | null> | null = null
 
-/** Resolves the ffmpeg already on PATH once (nothing is installed or downloaded here). */
-function findFfmpeg(): Promise<string | null> {
+/** Resolves the ffmpeg already on PATH once (nothing is installed or downloaded here). Exported: discoverWaveformCache.ts
+ * (the Discover preview-waveform route) reuses this instead of re-implementing its own PATH lookup/cache. */
+export function findFfmpeg(): Promise<string | null> {
   if (!ffmpegPathPromise) {
     ffmpegPathPromise = new Promise((resolve) => {
       const finder = process.platform === 'win32' ? 'where' : 'which'

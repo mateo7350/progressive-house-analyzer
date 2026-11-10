@@ -21,6 +21,7 @@ import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, u
 import { readLocalAudioTags } from './localWavTags'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { SkeletonRows } from '../app/LoadingSkeleton'
+import PreviewWaveform from '../discover/PreviewWaveform'
 
 /** null = "All", 'unassigned' = no library, otherwise a library id. */
 export type LibraryFilter = null | 'unassigned' | string
@@ -496,6 +497,31 @@ export default function LibraryView({
   const [localColor, setLocalColor] = useState<string | null>(null)
   const [localPhase, setLocalPhase] = useState<'idle' | 'editing' | 'uploading' | 'error'>('idle')
   const [localError, setLocalError] = useState('')
+  // Waveform preview (2026-10-15): fetched automatically as soon as the edit form opens, not on a play press like
+  // Discover's own preview - there is no streaming cost to protect here (the file is already local, decode is
+  // under a couple of seconds), so showing it eagerly is strictly more useful before the user commits to
+  // importing/analyzing. Best-effort only: a failed preview never blocks adding the file.
+  const [localWaveform, setLocalWaveform] = useState<{ envelope: number[]; durationMs: number } | null>(null)
+  const [localWaveformLoading, setLocalWaveformLoading] = useState(false)
+
+  const loadLocalWaveformPreview = async (file: File) => {
+    setLocalWaveformLoading(true)
+    try {
+      const res = await fetch('/api/library/preview-waveform', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream', 'X-PHA-Filename': encodeURIComponent(file.name) },
+        body: file,
+      })
+      const data: { ok?: boolean; envelope?: number[]; durationMs?: number } | null = res.ok ? await res.json() : null
+      if (data?.ok && Array.isArray(data.envelope) && typeof data.durationMs === 'number') {
+        setLocalWaveform({ envelope: data.envelope, durationMs: data.durationMs })
+      }
+    } catch {
+      // best-effort only - see the comment on localWaveform above
+    } finally {
+      setLocalWaveformLoading(false)
+    }
+  }
 
   const openLocalFileAt = (queue: PendingLocalFile[], index: number) => {
     setLocalIndex(index)
@@ -505,6 +531,8 @@ export default function LibraryView({
     setLocalColor(null)
     setLocalPhase('editing')
     setLocalError('')
+    setLocalWaveform(null)
+    void loadLocalWaveformPreview(queue[index].file)
   }
 
   const pickLocalFiles = async (fileList: FileList | null) => {
@@ -525,6 +553,7 @@ export default function LibraryView({
     setLocalIndex(0)
     setLocalPhase('idle')
     setLocalError('')
+    setLocalWaveform(null)
   }
 
   const confirmLocalFile = async () => {
@@ -765,6 +794,12 @@ export default function LibraryView({
             Agregar archivo {localIndex + 1} de {localQueue.length}: {localQueue[localIndex].file.name}
           </div>
           {localPhase === 'error' && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={localError} /></div>}
+          {localWaveformLoading && <div style={{ fontSize: 10.5, color: colors.textFaint, marginBottom: 8 }}>Generando forma de onda…</div>}
+          {localWaveform && (
+            <div style={{ maxWidth: 560, marginBottom: 10 }}>
+              <PreviewWaveform envelope={localWaveform.envelope} durationSeconds={localWaveform.durationMs / 1000} height={32} />
+            </div>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 420, fontSize: 12 }}>
             <input placeholder="Título" value={localTitle} onChange={(e) => setLocalTitle(e.target.value)} style={inputStyle} />
             <input placeholder="Artista" value={localArtist} onChange={(e) => setLocalArtist(e.target.value)} style={inputStyle} />

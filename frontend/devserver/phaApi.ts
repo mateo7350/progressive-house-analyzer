@@ -9,6 +9,7 @@ import { createBandcampProxyApi } from './bandcampProxyPlugin'
 import { createDiscoverRecommendationsApi } from './discoverRecommendationsPlugin'
 import { createLibraryBackfillApi } from './libraryBackfillPlugin'
 import { createLocalFileImportApi } from './localFileImportPlugin'
+import { createLibraryWaveformPreviewApi } from './localAudioPreview'
 import { createReviewApi, type ReviewApiOptions } from './rekordboxReviewPlugin'
 import { createRequestGuard } from './requestGuard'
 import type { SubsonicCredentials } from './subsonicClient'
@@ -94,6 +95,7 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
     },
     createBandcampProxyApi(options.subsonicCreds),
     createLocalFileImportApi(),
+    createLibraryWaveformPreviewApi(),
     analysis.handle,
     trackRegistry.handle,
     createDiscoverRecommendationsApi(),
