@@ -27,12 +27,12 @@ export type RunPython = (command: string, payload: Record<string, unknown>) => P
 
 /** Same list as ALLOWED_COMMANDS in scripts/rekordbox_writers/review_worker.py (a test keeps them equal). */
 export const WORKER_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
-  'status', 'health', 'library-list', 'vocal-policy', 'vocal-list', 'vocal-siblings', 'vocal-audio-info',
+  'status', 'health', 'library-list', 'vocal-audio-info',
   'preview', 'delete-preview', 'delete-preview-batch', 'waveform-3band', 'unanalyzed-tracks', 'review-list',
-  'question-list',
+  'question-list', 'playlist-folders', 'playlists',
 ])
 
-export const LONG_COMMANDS: ReadonlySet<string> = new Set(['review-list', 'unanalyzed-tracks', 'vocal-list', 'question-list'])
+export const LONG_COMMANDS: ReadonlySet<string> = new Set(['review-list', 'unanalyzed-tracks', 'question-list'])
 
 // Measured on the real library (259 tracks, 466 read-only requests): ~67 MB at start, ~881 MB after the first
 // review-list, plateau ~985 MB, no growth over repeated review-lists. 2 GB leaves room for the library to roughly
@@ -49,7 +49,6 @@ export function pythonWorkersEnabled(env: NodeJS.ProcessEnv = process.env): bool
 /** Whether this request may be sent to the worker at all (mirrors review_worker.check_allowed). */
 export function workerCommandAllowed(command: string, payload: Record<string, unknown>): boolean {
   if (!WORKER_ALLOWED_COMMANDS.has(command)) return false
-  if (command === 'vocal-policy' && payload && payload.rule) return false // saving the vocal policy is a write
   return true
 }
 
@@ -187,7 +186,7 @@ export function defaultMeasureMemoryMb(pid: number): Promise<number | null> {
       execFile('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true }, (err, stdout) => {
         // "python.exe","1234","Console","1","881.234 K"  (thousands separator depends on the locale)
         const fields = err ? null : String(stdout).trim().match(/"([^"]*)"/g)
-        const kb = fields && fields.length >= 5 ? Number(fields[4].replace(/[^0-9]/g, '')) : NaN
+        const kb = fields && fields.length >= 5 ? Number((fields[4] ?? '').replace(/[^0-9]/g, '')) : NaN
         resolve(Number.isFinite(kb) && kb > 0 ? kb / 1024 : null)
       })
     } else {
@@ -483,7 +482,7 @@ export class PythonWorkerManager {
 
   private track(p: Promise<void>): void {
     this.stopping.add(p)
-    p.finally(() => this.stopping.delete(p))
+    void p.finally(() => this.stopping.delete(p))
   }
 
   /** Node is exiting: nothing async can run any more, so kill the tree synchronously. */

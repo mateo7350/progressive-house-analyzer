@@ -12,6 +12,8 @@ import { claimPlayback, releasePlayback } from './audioPlaybackRegistry'
 import { applyPlaybackRate, cyclePlaybackRate, getPlaybackRate, playbackRateLabel } from '../app/playbackRate'
 import { usePlaybackRate } from '../app/usePlaybackRate'
 import PreviewWaveform from './PreviewWaveform'
+import { apiGetOptional } from '../api/client'
+import { WaveformEnvelopeSchema } from '../api/phaSchemas'
 
 function fmt(sec: number): string {
   if (!isFinite(sec) || sec < 0) sec = 0
@@ -47,10 +49,9 @@ export default function InlineAudioPlayer({
   function loadWaveformOnce() {
     if (!waveformSrc || waveformRequestedRef.current) return
     waveformRequestedRef.current = true
-    fetch(waveformSrc)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { ok?: boolean; envelope?: number[]; durationMs?: number } | null) => {
-        if (data?.ok && Array.isArray(data.envelope)) {
+    apiGetOptional(waveformSrc, WaveformEnvelopeSchema)
+      .then((data) => {
+        if (data?.ok && data.envelope) {
           setWaveformEnvelope(data.envelope)
           if (typeof data.durationMs === 'number') setWaveformDurationSeconds(data.durationMs / 1000)
         }

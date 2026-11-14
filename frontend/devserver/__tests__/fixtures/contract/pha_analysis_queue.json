@@ -1,0 +1,16 @@
+{
+ "name": "pha-analysis-queue",
+ "state": "analysis queue (idle)",
+ "method": "GET",
+ "url": "/api/pha-analysis/queue",
+ "request": null,
+ "schema": "AnalysisQueue",
+ "httpStatus": 200,
+ "body": {
+  "schemaVersion": 1,
+  "paused": true,
+  "items": [],
+  "currentStage": null
+ },
+ "note": null
+}

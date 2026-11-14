@@ -1,0 +1,29 @@
+{
+ "name": "remove-preview--analyzed",
+ "state": "registry track, analysis READY",
+ "method": "GET",
+ "url": "/api/tracks/0195787e-e23b-43ca-8d5b-b24819aa40b6/remove-preview",
+ "request": null,
+ "schema": "RemovePreview",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "registryTrackId": "0195787e-e23b-43ca-8d5b-b24819aa40b6",
+  "title": "Tribalism (Original Mix)",
+  "artist": "Kebin Van Reeken",
+  "audioPath": "C:/DJ_Ingestion/tribalism__original_mix_.mp3",
+  "contentId": "994643736",
+  "trackId": "994643736",
+  "rekordboxStatus": "imported",
+  "stillInRekordbox": true,
+  "hasDecision": true,
+  "hasVocalAnswers": true,
+  "hasMelodyAnswers": false,
+  "hasRhythmAnswers": false,
+  "hasAnalysisFolder": false,
+  "audioFileExists": true,
+  "phaJsonExists": false,
+  "libraryName": "Test Armonía"
+ },
+ "note": null
+}

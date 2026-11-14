@@ -10,47 +10,61 @@
 // pssi-boundaries/<id>.json simply has EASY/MEDIUM unavailable for it) and
 // making sure frontend/public/rekordbox-data/<id>.json (waveform) exists.
 
+import { z } from 'zod'
+import { apiGet, apiGetOptional } from '../../api/client'
+import { TrainerEligibleSchema } from '../../api/phaSchemas'
 import type { PssiBoundaries, QuadratureGrid } from './types'
+
+const RawQuadratureGridSchema = z.object({
+  track_id: z.string(),
+  n: z.number(),
+  quadratures: z.array(z.object({ index: z.number(), start_seconds: z.number(), end_seconds: z.number(), broadband_dbfs: z.number().nullish() })),
+})
+const RawPssiSchema = z.object({
+  track_id: z.string(),
+  mood_bank: z.string(),
+  valid_boundaries: z.array(z.object({ quadrature_index: z.number(), snapped_time_seconds: z.number(), kind: z.number(), label: z.string() })),
+})
 
 const quadratureCache = new Map<string, Promise<QuadratureGrid | null>>()
 const pssiCache = new Map<string, Promise<PssiBoundaries | null>>()
 
 async function fetchQuadratureGridOnce(trackId: string): Promise<QuadratureGrid | null> {
   try {
-    const res = await fetch(`/quadrature-grid/${trackId}.json`)
-    if (!res.ok) return null
-    const raw = await res.json()
+    const raw = await apiGetOptional(`/quadrature-grid/${trackId}.json`, RawQuadratureGridSchema)
+    if (!raw) return null
     return {
       trackId: raw.track_id,
       n: raw.n,
-      quadratures: raw.quadratures.map((q: { index: number; start_seconds: number; end_seconds: number; broadband_dbfs?: number | null }) => ({
+      quadratures: raw.quadratures.map((q) => ({
         index: q.index,
         startSeconds: q.start_seconds,
         endSeconds: q.end_seconds,
         broadbandDbfs: q.broadband_dbfs ?? undefined,
       })),
     }
-  } catch {
+  } catch (err) {
+    console.error('[gameData]', err)
     return null
   }
 }
 
 async function fetchPssiBoundariesOnce(trackId: string): Promise<PssiBoundaries | null> {
   try {
-    const res = await fetch(`/pssi-boundaries/${trackId}.json`)
-    if (!res.ok) return null
-    const raw = await res.json()
+    const raw = await apiGetOptional(`/pssi-boundaries/${trackId}.json`, RawPssiSchema)
+    if (!raw) return null
     return {
       trackId: raw.track_id,
       moodBank: raw.mood_bank,
-      boundaries: raw.valid_boundaries.map((b: { quadrature_index: number; snapped_time_seconds: number; kind: number; label: string }) => ({
+      boundaries: raw.valid_boundaries.map((b) => ({
         quadratureIndex: b.quadrature_index,
         timeSeconds: b.snapped_time_seconds,
         kind: b.kind,
         label: b.label,
       })),
     }
-  } catch {
+  } catch (err) {
+    console.error('[gameData]', err)
     return null
   }
 }
@@ -82,24 +96,11 @@ export interface EligibleTrack {
   bpm: number
 }
 
-interface TrainerEligibleTrackResponse {
-  registryTrackId: string
-  analysisTrackId: string
-  artist: string | null
-  title: string | null
-  bpm: number | null
-  durationSeconds: number | null
-  rekordboxContentId: string | null
-}
-
 let eligibleCache: Promise<EligibleTrack[]> | null = null
 
 async function fetchTrainerEligibleTracks(): Promise<EligibleTrack[]> {
   try {
-    const res = await fetch('/api/tracks/trainer-eligible')
-    if (!res.ok) return []
-    const body = await res.json()
-    const tracks: TrainerEligibleTrackResponse[] = Array.isArray(body.tracks) ? body.tracks : []
+    const { tracks } = await apiGet('/api/tracks/trainer-eligible', TrainerEligibleSchema)
     // id = analysisTrackId, never registryTrackId - every real Trainer
     // loader (loadQuadratureGrid/loadPssiBoundaries/loadHalfQuadratureGrid/
     // loadBeatGrid/loadRealTrackWaveform) fetches static JSON keyed by that
@@ -110,7 +111,8 @@ async function fetchTrainerEligibleTracks(): Promise<EligibleTrack[]> {
       artist: t.artist || 'Unknown artist',
       bpm: t.bpm ?? 0,
     }))
-  } catch {
+  } catch (err) {
+    console.error('[gameData]', err)
     return []
   }
 }
@@ -131,7 +133,7 @@ export function loadEligibleTracks(): Promise<EligibleTrack[]> {
  * isn't always the same array index (previously always TRAINER_TRACKS[0]).
  * Players can still change the selection via the existing dropdowns. */
 export function pickRandom<T>(items: T[]): T {
-  return items[Math.floor(Math.random() * items.length)]
+  return items[Math.floor(Math.random() * items.length)] as T
 }
 
 /** Picks two distinct random items from `items` (falls back to the same

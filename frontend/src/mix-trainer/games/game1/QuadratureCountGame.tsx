@@ -48,7 +48,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
   const [menuError, setMenuError] = useState<string | null>(null)
 
   useEffect(() => {
-    loadEligibleTracks().then((tracks) => {
+    void loadEligibleTracks().then((tracks) => {
       setEligibleTracks(tracks)
       if (tracks.length > 0) setTrackId((current) => current || pickRandom(tracks).id)
     })

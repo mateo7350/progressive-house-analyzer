@@ -10,23 +10,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { colors, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
+import { apiFetchJson, apiGet, apiTry } from '../api/client'
+import { AnalyzedPollSchema, QueueAddResultSchema, UnanalyzedSchema, type UnanalyzedTrackData } from '../api/settingsSchemas'
 
 const smallBtn = buttonSmall
 
-interface UnanalyzedTrack {
-  content_id: string
-  path: string
-  title: string
-  artist: string | null
-}
-
-interface UnanalyzedResponse {
-  ok: boolean
-  rekordboxOpen: boolean
-  available: boolean
-  tracks: UnanalyzedTrack[]
-  message?: string
-}
+type UnanalyzedTrack = UnanalyzedTrackData
 
 function trackLabel(t: UnanalyzedTrack): string {
   return t.artist ? `${t.artist} — ${t.title}` : t.title
@@ -47,8 +36,7 @@ export default function UnanalyzedTracksSection() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch('/api/rekordbox-review/unanalyzed-tracks')
-      const body = (await res.json()) as UnanalyzedResponse
+      const body = await apiGet('/api/rekordbox-review/unanalyzed-tracks', UnanalyzedSchema, { acceptHttpError: true })
       if (!body.ok) {
         setError(body.message ?? 'No pude buscar tracks sin analizar.')
         setTracks(null)
@@ -80,13 +68,8 @@ export default function UnanalyzedTracksSection() {
     setEnqueuedCount(null)
     try {
       const items = toEnqueue.map((t) => ({ audioPath: t.path, label: trackLabel(t) }))
-      const res = await fetch('/api/pha-analysis/queue/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items }),
-      })
-      const body = await res.json()
-      if (res.status !== 202) throw new Error(body.error || `HTTP ${res.status}`)
+      const res = await apiFetchJson('/api/pha-analysis/queue/add', { method: 'POST', body: { items } })
+      if (res.status !== 202) throw new Error(QueueAddResultSchema.parse(res.json ?? {}).error || `HTTP ${res.status}`)
       setEnqueuedCount(items.length)
       setSelected(new Set())
     } catch (err) {
@@ -113,20 +96,18 @@ export default function UnanalyzedTracksSection() {
   useEffect(() => {
     let cancelled = false
     const poll = () => {
-      fetch('/api/tracks/analyzed-poll-status')
-        .then((r) => r.json())
-        .then((body: { advancedCount: number }) => {
-          if (cancelled) return
-          if (seenAdvancedCount.current === null) {
-            seenAdvancedCount.current = body.advancedCount // baseline on first read - never re-search for history
-            return
-          }
-          if (body.advancedCount > seenAdvancedCount.current) {
-            seenAdvancedCount.current = body.advancedCount
-            void search()
-          }
-        })
-        .catch(() => {})
+      void apiTry('/api/tracks/analyzed-poll-status', AnalyzedPollSchema).then((r) => {
+        if (cancelled || !r.ok) return
+        const body = r.data
+        if (seenAdvancedCount.current === null) {
+          seenAdvancedCount.current = body.advancedCount // baseline on first read - never re-search for history
+          return
+        }
+        if (body.advancedCount > seenAdvancedCount.current) {
+          seenAdvancedCount.current = body.advancedCount
+          void search()
+        }
+      })
     }
     poll()
     const id = setInterval(poll, 20000)

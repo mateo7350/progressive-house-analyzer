@@ -8,15 +8,20 @@
     "build": "tsc -b && vite build && npm run build:server",
     "build:server": "tsc -p tsconfig.server.json && node server/mark-commonjs.cjs",
     "start": "node dist-server/server/phaServer.js",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint": "npm --prefix tools/lint exec -- eslint --config tools/lint/eslint.config.js --max-warnings 0 --no-warn-ignored src devserver server",
+    "test": "node tools/run-tests.cjs",
+    "check": "tsc -b && npm run lint && npm test"
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.1.1",
     "lucide-react": "1.38.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
     "@types/node": "22.20.3",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.5",

@@ -13,6 +13,13 @@ rest-of-DB untouched proof - see that module's own docstring). Responses are alw
 see cmd_write()'s own docstring and cmd_confirm_write_reviewed()."""
 from __future__ import annotations
 
+import os
+
+# 2026-11-10 (safeguards round, point 4): this is one of the two real entry points allowed to touch the
+# real data/ directories (the other is review_cli_v1.py) - set BEFORE any import that reads
+# pha_data_paths_v1's defaults, so this process never falls back to the no-real-access temp guard.
+os.environ["PHA_REAL_DATA_ACCESS"] = "1"
+
 import json
 import sys
 from datetime import datetime
@@ -39,6 +46,7 @@ import harm_write_v1 as hw  # noqa: E402
 import review_questions_v1 as rqv  # noqa: E402
 import rekordbox_adapter_v1 as radapt  # noqa: E402
 import harm_grid_export_v1 as hgx  # noqa: E402
+import harm_preview_panel_v1 as hpp  # noqa: E402
 
 # Real 3-band waveform (PWV6/PWV7 from ANLZ .2EX) - reuses the SAME extraction Mix Trainer's own data export
 # already uses (never reimplemented here), see cmd_waveform_3band below.
@@ -158,8 +166,18 @@ def log_dedupe_choice(path: str, chosen: dict, discarded: list[dict]) -> None:
                        "mtime": _analysis_mtime(d)} for d in discarded],
     }
     DEDUPE_LOG.append(entry)
+    # 2026-11-13 (real root cause found running the app for real, confirmed with a direct CLI invocation):
+    # this module's own stdout IS the command protocol - main() prints exactly one JSON line there, and
+    # both the persistent worker (pythonWorker.ts) and the execFile fallback (rekordboxReviewPlugin.ts's
+    # JSON.parse(stdout)) depend on that being the ONLY thing stdout ever carries. A real multi-candidate
+    # path (every real review-list/preview call against mate's real library hits several) printed straight
+    # to stdout here since 2026-10-24, pre-dating today's round - silently tolerated by the worker's own
+    # leniency most of the time, but a GUARANTEED JSON.parse SyntaxError (-> 500) the moment anything falls
+    # back to a direct spawn (worker busy/recycling, or PHA_PYTHON_WORKERS off). stderr is captured and
+    # logged exactly the same way, never dropped - only the channel changes.
     print(f"[dedupe] {path}: kept {entry['chosen']['source']}/{'HARM' if entry['chosen']['is_harm'] else 'other'} "
-          f"({chosen.get('track')!r}), discarded {[(d['source'], d['track']) for d in entry['discarded']]}")
+          f"({chosen.get('track')!r}), discarded {[(d['source'], d['track']) for d in entry['discarded']]}",
+          file=sys.stderr)
 
 
 def _better_candidate(a: dict, b: dict) -> dict:
@@ -288,9 +306,23 @@ def cmd_review_list(req: dict) -> dict:
                 # 2026-11-04 (Bloque D point 1b): NOT pendiente_de_reanalisis - there is nothing to
                 # (re)analyze yet, the track has never been imported into Rekordbox. A distinct status so
                 # the screen/the user never confuses this with the normal reanalysis backlog.
-                e = {"contentId": None, "name": t.get("track"), "path": t.get("path"), "hasGrid": False,
+                #
+                # 2026-11-13 (real crash found running the app for real, same round as the track_entry()
+                # fix): this dict builds itself instead of going through hrv.track_entry() - confirmed real
+                # bug, a second place missing decision/proposedCues/stale/dbMatchesDecision/stateHash/
+                # trackId, the exact fields LibraryView.tsx's StatusPill reads unconditionally
+                # (entry.decision.status). A not-yet-imported track has no real content_id to key a
+                # review_decisions.py entry by (there is nothing to analyze or decide yet) - a plain,
+                # static "nothing decided" shape is the honest answer, never review_decisions.empty_decision
+                # (which needs a real key).
+                e = {"contentId": None, "trackId": None, "name": t.get("track"), "path": t.get("path"), "hasGrid": False,
                      "status": hps.NO_IMPORTADO, "statusDetail": "no está importado a Rekordbox", "flags": [],
-                     "eligible": False, "eligibilityReason": "Importá y analizá el track en Rekordbox.", "manualEdit": False}
+                     "eligible": False, "eligibilityReason": "Importá y analizá el track en Rekordbox.", "manualEdit": False,
+                     "proposedCues": 0, "stale": False, "dbMatchesDecision": None, "stateHash": None,
+                     "phrase": None, "vocalChanged": False, "manualCues": 0, "blockedInfo": None,
+                     "decision": {"status": "pending", "phase_offset_beats": 0, "global_shift": {"bars": 0, "beats": 0},
+                                 "cue_overrides": {}, "decided_at": None},
+                     "summary": {"blockers": [], "reviews": [], "auto_eligible": False, "doubt_score": 0}}
             e["key"] = _harm_key(content_id, t.get("path"))
             e["source"] = t.get("source")
             e["inRekordbox"] = in_rekordbox
@@ -300,13 +332,25 @@ def cmd_review_list(req: dict) -> dict:
         _close(db)
     for e in out:
         e["groups"] = membership.get(e["key"], ["none"])
+    for g in groups:  # the per-playlist question counters belonged to the retired Vocales screen: explicit null, never absent
+        g.setdefault("questions", None)
+        g.setdefault("pending", None)
     out.sort(key=lambda e: (0 if e["status"] == hps.VIGENTE else 1, e.get("name") or ""))
     status_counts = {}
     for e in out:
         status_counts[e["status"]] = status_counts.get(e["status"], 0) + 1
+    def _flagged(code: str) -> int:
+        return sum(1 for e in out if any(f.get("code") == code for f in (e.get("flags") or [])))
+
+    # Quality gate 2026-11-13: these three banner counters are READ by the frontend (ReviewSection's global notices)
+    # and used to be missing from the response altogether - undefined > 0 is false, so the banners silently never
+    # showed. Every field the frontend reads is always present now (0 when nothing is flagged, never absent).
     return {"ok": True, "rekordboxOpen": bool(pid()), "generatedAt": datetime.now().isoformat(), "tracks": out,
             "groups": groups, "playlistsAvailable": available, "masterDbUnchanged": sync.sha256(DB) == sha_before,
-            "statusCounts": status_counts}
+            "statusCounts": status_counts,
+            "unreadableContextsCount": _flagged("CONTEXT_UNREADABLE"),
+            "melodyPendingCount": _flagged("MELODY_PENDING"),
+            "rhythmBandsPendingCount": _flagged("RHYTHM_BANDS_PENDING")}
 
 
 def cmd_unanalyzed_tracks(req: dict) -> dict:
@@ -381,7 +425,11 @@ def cmd_preview(req: dict) -> dict:
                 e = (hrv.track_entry(str(content_id), t.get("track"), t.get("path"), grid, adapter) if content_id
                      else {"status": hps.PENDIENTE, "eligible": False, "eligibilityReason": "No está en Rekordbox.", "manualEdit": False})
                 rows.append({"key": key, "name": t.get("track"), "status": e["status"], "eligible": e["eligible"],
-                            "eligibilityReason": e["eligibilityReason"], "manualEdit": e["manualEdit"]})
+                            "eligibilityReason": e["eligibilityReason"], "manualEdit": e["manualEdit"],
+                            # 2026-11-13 (contract fix): BatchPreviewRow.stateHash was never actually sent -
+                            # every batch write silently failed its own `!t.stateHash` guard before this.
+                            "stateHash": e.get("stateHash"), "dbMatchesDecision": e.get("dbMatchesDecision"),
+                            "manualCues": e.get("manualCues") or 0})
             return {"ok": True, "tracks": rows, "rekordboxOpen": bool(pid())}
         finally:
             _close(db)
@@ -399,33 +447,124 @@ def cmd_preview(req: dict) -> dict:
         adapter = radapt.RealRekordboxAdapter(DB)
         e = hrv.preview(str(content_id), t.get("track"), t.get("path"), grid, adapter)
         e["key"] = key
+        e["source"] = t.get("source")
+        e["inRekordbox"] = tr is not None
         e["rekordboxOpen"] = bool(pid())
+        # Quality gate 2026-11-13: ONE translation of the HARM plan into what "Corregir cues" draws (see
+        # harm_preview_panel_v1). afterStatus is a relabeling of the write dry-run, never a second opinion.
+        plan = (hps.load(str(content_id)) or {}).get("plan") if e["status"] == hps.VIGENTE else None
+        e.update(hpp.build_panel(content_id=str(content_id), plan=plan, grid=grid,
+                                 live_cues=adapter.get_memory_cues(str(content_id)), write_report=e.get("writePreview"),
+                                 include_quadratures=bool(req.get("quadratures"))))
         return {"ok": True, **e}
     finally:
         _close(db)
 
 
+def _cue_edit_context(key: str) -> tuple[dict, str | None]:
+    """2026-11-13 (contrato único, point 4 - "Borrar un cue: tiene consumidor real, se mantiene"): the
+    REAL consumer is build_harm_plan_v1.load_human_cue_decision()/human_cue_decision_conflicts() reading
+    review_decisions.py's cue_overrides - never a new mechanism. Resolves ``key`` to this track's real
+    content_id/grid (same as cmd_preview/cmd_fix_grid) and returns (mini_plan, fingerprint) exactly as
+    harm_review_v1.track_entry() computes its own stateHash - so saving a decision here and re-listing the
+    track right after never shows "stale" for a plan that has not actually changed."""
+    db, tables, pid = _open_db()
+    try:
+        t = _resolve(db, tables, key)
+        content_id = t.get("content_id")
+        if not content_id:
+            raise ApiError("NOT_IN_REKORDBOX", "Este track no está en Rekordbox.")
+        doc = hps.load(str(content_id))
+        if not doc or not doc.get("plan"):
+            raise ApiError("NOT_VIGENTE", "Este track no tiene un plan HARM vigente - no hay cues para editar.")
+        plan = doc["plan"]
+        tr, _err = sync._find_track(db.session, tables, t)
+        grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
+    finally:
+        _close(db)
+    mini_plan = {"content_id": str(content_id), "path": t.get("path"), "cues": plan["projected_cues"]}
+    return mini_plan, rd.fingerprint(mini_plan, grid)
+
+
 def cmd_decision(req: dict) -> dict:
     """2026-11-10 (Bloque C8): thin layer over review_questions_v1.answer_compas_question() - the ONE
-    writer (human_decisions_v1.record()), never its own decision logic. Only "compas" exists today -
-    frase stays pasa_a_bloque_c (no real decision has ever been recorded/consumed for it anywhere in
-    this codebase, see review_questions_v1's own module docstring); voz/cue are not Review's job yet."""
-    if req.get("kind") != "compas":
-        return _pasa_a_bloque_c("decision")
-    content_id = str(req.get("contentId") or "")
-    bar_residue = req.get("barResidue")
-    if not content_id or bar_residue is None:
-        raise ApiError("BAD_REQUEST", "Falta contentId o barResidue.")
-    doc = hps.load(content_id)
-    if not doc or not doc.get("blocked_info"):
-        raise ApiError("NOT_BLOCKED", "Este track no tiene una pregunta de compás abierta.")
-    candidates = rqv.candidates_for_blocked(doc["blocked_info"], content_id)
-    try:
-        entry = rqv.answer_compas_question(content_id, int(bar_residue), candidates)
-    except ValueError as exc:
-        raise ApiError("BAD_CANDIDATE", str(exc))
-    return {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-           "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."}
+    writer (human_decisions_v1.record()), never its own decision logic.
+
+    2026-11-11 (Opus checkpoint point 1/6): "frase" reactivated the same way, thin layer over
+    answer_frase_question() - voz/cue are still not Review's job here."""
+    kind = req.get("kind")
+    if kind == "compas":
+        content_id = str(req.get("contentId") or "")
+        bar_residue = req.get("barResidue")
+        if not content_id or bar_residue is None:
+            raise ApiError("BAD_REQUEST", "Falta contentId o barResidue.")
+        doc = hps.load(content_id)
+        if not doc or not doc.get("blocked_info"):
+            raise ApiError("NOT_BLOCKED", "Este track no tiene una pregunta de compás abierta.")
+        candidates = rqv.candidates_for_blocked(doc["blocked_info"], content_id)
+        try:
+            entry = rqv.answer_compas_question(content_id, int(bar_residue), candidates)
+        except ValueError as exc:
+            raise ApiError("BAD_CANDIDATE", str(exc))
+        return {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."}
+    if kind == "frase":
+        content_id = str(req.get("contentId") or "")
+        phrase_residue = req.get("phraseResidue")
+        if not content_id or phrase_residue is None:
+            raise ApiError("BAD_REQUEST", "Falta contentId o phraseResidue.")
+        doc = hps.load(content_id)
+        unified_phase = ((doc or {}).get("plan") or {}).get("unified_phase") or {}
+        if unified_phase.get("phrase_status") != "conflicto":
+            raise ApiError("NOT_BLOCKED", "Este track no tiene una pregunta de frase abierta.")
+        candidates = rqv.candidates_for_phrase_conflict(unified_phase, content_id)
+        try:
+            entry = rqv.answer_frase_question(content_id, int(phrase_residue), candidates)
+        except ValueError as exc:
+            raise ApiError("BAD_CANDIDATE", str(exc))
+        return {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."}
+    if kind == "voz":
+        content_id = str(req.get("contentId") or "")
+        start_seconds, end_seconds, answer = req.get("startSeconds"), req.get("endSeconds"), req.get("answer")
+        if not content_id or start_seconds is None or end_seconds is None or answer not in ("si", "no"):
+            raise ApiError("BAD_REQUEST", "Falta contentId, startSeconds, endSeconds o answer ('si'/'no').")
+        try:
+            entry = rqv.answer_vocal_question(content_id, float(start_seconds), float(end_seconds), answer)
+        except ValueError as exc:
+            raise ApiError("BAD_REQUEST", str(exc))
+        return {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."}
+    if kind in ("cue", "cue_restore"):
+        key = str(req.get("key") or "")
+        if not key:
+            raise ApiError("BAD_REQUEST", "Falta key.")
+        mini_plan, fp = _cue_edit_context(key)
+        if kind == "cue_restore":
+            saved = rd.restore_proposal(key, mini_plan, fp)
+            message = "Volviste a la propuesta original."
+        else:
+            try:
+                saved = rd.save_decision(key, mini_plan, fp, req.get("decision") or {})
+            except ValueError as exc:
+                raise ApiError("BAD_REQUEST", str(exc))
+            message = "Decisión guardada."
+        return {"ok": True, "decision": saved, "key": key, "message": message}
+    if kind == "seccion":
+        content_id = str(req.get("contentId") or "")
+        tipo, answer = req.get("tipo"), req.get("answer")
+        seconds = req.get("seconds")
+        if not content_id or tipo not in rqv.hd.SECCION_TIPOS or answer not in rqv.hd.SECCION_ANSWERS:
+            raise ApiError("BAD_REQUEST", "Falta contentId, tipo (uno de los 4 límites reales) o answer "
+                           "('marcado'/'no_existe').")
+        try:
+            entry = rqv.answer_section_question(content_id, tipo, answer,
+                                                seconds=float(seconds) if seconds is not None else None)
+        except ValueError as exc:
+            raise ApiError("BAD_REQUEST", str(exc))
+        return {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."}
+    return _pasa_a_bloque_c("decision")
 
 
 def cmd_fix_grid(req: dict) -> dict:
@@ -468,13 +607,6 @@ def cmd_fix_grid(req: dict) -> dict:
            "message": f"Grilla re-exportada y tema recalculado - ahora está: {entry['status']}."}
 
 
-def cmd_vocal_mark_beat(req: dict) -> dict:
-    """2026-11-02 (Paso b): discontinued permanently - confirmed 0 real uses ever (0 "pin" cue_overrides
-    across the whole library's data/review_decisions/*.json) and the user confirmed never using the
-    "Marcar acento aquí" button. NOT reconstructed in Bloque C, unlike the rest of this file's
-    _pasa_a_bloque_c() routes."""
-    raise ApiError("DISCONTINUED", "'Marcar acento aquí' se dio de baja - nunca tuvo uso real y no se "
-                   "reconstruye.")
 
 
 def _first_real_write_reviewed() -> bool:
@@ -491,6 +623,23 @@ def cmd_confirm_write_reviewed(req: dict) -> dict:
         json.dumps({"confirmed_at": datetime.now().isoformat(timespec="seconds"),
                    "note": req.get("note") or ""}, ensure_ascii=False), encoding="utf-8")
     return {"ok": True}
+
+
+def _check_plan_fingerprint(db, tables, adapter, key: str, t: dict, shown: str) -> None:
+    """Refuses when the plan's CURRENT stateHash is not the one the preview showed (recompute, new decision, new grid)."""
+    tr, _err = sync._find_track(db.session, tables, t)
+    grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
+    now = hrv.track_entry(str(t["content_id"]), t.get("track"), t.get("path"), grid, adapter).get("stateHash")
+    if now != shown:
+        raise ApiError("PLAN_CHANGED", f"El plan de «{t.get('track') or key}» cambió desde la vista previa. "
+                       "Volvé a abrir «Corregir cues», revisalo y escribí de nuevo (nada se escribió).")
+
+
+def _require_fingerprints(keys: list[str], fingerprints: dict) -> None:
+    missing = [k for k in keys if not fingerprints.get(k)]
+    if missing:
+        raise ApiError("FINGERPRINT_REQUIRED", "Falta la huella del plan mostrado: abrí la vista previa del track "
+                       "y volvé a intentar (nada se escribió).")
 
 
 def cmd_write(req: dict) -> dict:
@@ -510,14 +659,21 @@ def cmd_write(req: dict) -> dict:
     keys = [str(k) for k in req.get("keys") or []]
     if not keys:
         raise ApiError("NOTHING_TO_WRITE", "No hay tracks para escribir.")
+    # Quality gate 2026-11-13 (what you SEE is what gets WRITTEN): ``planFingerprints`` = the stateHash of each plan
+    # as the preview showed it. Both phases refuse when the plan changed since (a recompute, a new decision, a grid
+    # change), and the real write (confirm) refuses outright without them.
+    fingerprints = {str(k): v for k, v in (req.get("planFingerprints") or {}).items()}
     db, tables, pid = _open_db()
     try:
         _need_closed_for_write(pid)
         content_ids = []
+        adapter = radapt.RealRekordboxAdapter(DB) if fingerprints else None
         for k in keys:
             t = _resolve(db, tables, k)
             if t.get("content_id"):
                 content_ids.append(str(t["content_id"]))
+                if fingerprints.get(k):
+                    _check_plan_fingerprint(db, tables, adapter, k, t, fingerprints[k])
     finally:
         _close(db)
     first_time = not _first_real_write_reviewed()
@@ -525,10 +681,13 @@ def cmd_write(req: dict) -> dict:
         preview = hw.preview_real_write(content_ids)
         would_write = {k: v for k, v in preview.items() if v["status"] == "WOULD_WRITE"}
         skipped = {k: v for k, v in preview.items() if v["status"] != "WOULD_WRITE"}
+        # point 5's 3 explicit groups: cues de PHA reemplazados, cues nuevos insertados, cues conservados
+        # porque no se reconocen (never deleted, ever - see rekordbox_adapter_v1.classify_live_cues()).
         summary = [{"key": k, "status": v["status"],
                    "deleteCount": len(v["write_plan"]["delete"]) if "write_plan" in v else None,
                    "insertCount": len(v["write_plan"]["insert"]) if "write_plan" in v else None,
-                   "reasons": v["reasons"]} for k, v in preview.items()]
+                   "keptUnrecognizedCount": len(v["kept_unrecognized"]) if "kept_unrecognized" in v else None,
+                   "reasons": v.get("reasons", [])} for k, v in preview.items()]
         return {"ok": True, "confirmRequired": True, "dryRun": True, "results": preview, "summary": summary,
                 "wouldWriteCount": len(would_write), "skippedCount": len(skipped),
                 "firstRealWriteEver": first_time,
@@ -550,6 +709,7 @@ def cmd_write(req: dict) -> dict:
             raise ApiError("SINGLE_TRACK_LIMIT",
                            "Hasta confirmar que revisaste el resultado en Rekordbox (cmd_confirm_write_reviewed), "
                            "solo se puede escribir UN tema por corrida.")
+    _require_fingerprints(keys, fingerprints)  # the real write only ever runs for plans the user was shown
     results = hw.real_run(content_ids)
     written = {k: v for k, v in results.items() if v["status"] == "WRITTEN"}
     pendientes = {k: v for k, v in results.items() if v["status"] != "WRITTEN"}
@@ -565,56 +725,55 @@ def cmd_health(req: dict) -> dict:
     return {"ok": True, "health": health_check.run_checks()}
 
 
-def cmd_vocal_list(req: dict) -> dict:
-    """2026-11-02 (Paso b): disabled - the whole Vocales screen (every cmd_vocal_* route) depended on
-    vq.apply_to_plan()/the H-V-R/M-V-R reconstruction machinery, deleted this round. Verified first (same
-    round): no vocal_answers/*.json file has an answer dated after A1's migration (2026-11-02T09:54:57) -
-    nothing saved here since has been silently lost. Rebuilt in Bloque C on human_decisions_v1 - see
-    _pasa_a_bloque_c()."""
-    return _pasa_a_bloque_c("vocal-list")
+
+
+_RETIRED_QUESTION_KINDS = ("vocal", "melody", "rhythm")  # the old H/V/R "Preguntas" scheme - CLOSED
 
 
 def cmd_question_list(req: dict) -> dict:
-    """2026-11-10 (Bloque C8): the real open-questions list - every track whose stored HARM plan is
-    currently BLOQUEADO (compás "insuficiente"/"conflicto"). Compás only - frase is deliberately not
-    generated yet, see review_questions_v1's own module docstring for why; voz/cue questions are not
-    Review's job here."""
-    return {"ok": True, "questions": rqv.open_compas_questions()}
+    """2026-11-13 (contrato único, "Dudas"): ONE schema (review_questions_v1.open_dudas_questions() +
+    validate_dudas_question()) for compás/frase/voz/conflictos de cues, mixed by (contentId, seconds) real
+    position - never a cuadratura index. Every real response is validated against the same schema a test
+    checks, right here, before it ever reaches the frontend - a field rename/removal breaks loudly, never
+    silently.
+
+    ``kind`` (optional, req): filters to one of QUESTION_KINDS. A STALE or RETIRED value
+    ('vocal'/'melody'/'rhythm' - the old H/V/R "Preguntas" scheme, confirmed closed this round: the
+    screen's only real caller, useVocalState('melody'/'rhythm') at AppShell mount, was silently getting a
+    shape mismatch, never a crash and never real data either) is REJECTED outright with a clear error -
+    never silently ignored or treated as "no filter", which is exactly what let the mismatch go unnoticed."""
+    requested_kind = req.get("kind")
+    if requested_kind in _RETIRED_QUESTION_KINDS:
+        raise ApiError("RETIRED_KIND", f"'{requested_kind}' ya no existe - el esquema de voz/melodía/ritmo "
+                       "(H/V/R) está cerrado. Dudas ahora es compás/frase/voz/conflictos de cues, mezclados "
+                       "por tiempo, sin pedir un kind.")
+    try:
+        questions = rqv.open_dudas_questions(kind=requested_kind)
+    except ValueError as exc:
+        raise ApiError("BAD_REQUEST", str(exc))
+    for q in questions:
+        rqv.validate_dudas_question(q)
+    return {"ok": True, "questions": questions}
 
 
-def cmd_vocal_answer(req: dict) -> dict:
-    """2026-11-02 (Paso b): disabled - see cmd_vocal_list()."""
-    return _pasa_a_bloque_c("vocal-answer")
 
 
-def cmd_vocal_undo(req: dict) -> dict:
-    """2026-11-02 (Paso b): disabled - see cmd_vocal_list()."""
-    return _pasa_a_bloque_c("vocal-undo")
 
 
-def cmd_vocal_siblings(req: dict) -> dict:
-    """2026-11-02 (Paso b): disabled - see cmd_vocal_list()."""
-    return _pasa_a_bloque_c("vocal-siblings")
 
 
-def cmd_vocal_batch_answer(req: dict) -> dict:
-    """2026-11-02 (Paso b): disabled - see cmd_vocal_list()."""
-    return _pasa_a_bloque_c("vocal-batch-answer")
 
 
-def cmd_vocal_batch_undo(req: dict) -> dict:
-    """2026-11-02 (Paso b): disabled - see cmd_vocal_list()."""
-    return _pasa_a_bloque_c("vocal-batch-undo")
 
 
 def cmd_vocal_audio_info(req: dict) -> dict:
-    """2026-11-02 (Paso b): disabled - see cmd_vocal_list()."""
+    """2026-11-02 (Paso b): disabled (the old Vocales scheme this resolved clip paths for is gone). Kept ONLY
+    because the Node route GET /vocal-audio (rekordboxReviewPlugin.ts) still asks for it - that route feeds the
+    cuadratura mini-player in "Editar cuadraturas", which therefore cannot play audio until this is rebuilt on
+    the new decisions store. Every other vocal-* command was deleted in the 2026-11-13 quality gate."""
     return _pasa_a_bloque_c("vocal-audio-info")
 
 
-def cmd_vocal_policy(req: dict) -> dict:
-    """2026-11-02 (Paso b): disabled - see cmd_vocal_list()."""
-    return _pasa_a_bloque_c("vocal-policy")
 
 
 
@@ -992,10 +1151,9 @@ def cmd_playlists(req: dict) -> dict:
     return {"ok": True, "rekordboxOpen": bool(pid()), "available": True, "playlists": playlists}
 
 
-COMMANDS = {"vocal-list": cmd_vocal_list, "vocal-answer": cmd_vocal_answer, "vocal-undo": cmd_vocal_undo, "vocal-audio-info": cmd_vocal_audio_info,
-            "vocal-siblings": cmd_vocal_siblings, "vocal-batch-answer": cmd_vocal_batch_answer, "vocal-batch-undo": cmd_vocal_batch_undo,
-            "vocal-policy": cmd_vocal_policy, "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
-            "decision": cmd_decision, "vocal-mark-beat": cmd_vocal_mark_beat, "write": cmd_write,
+COMMANDS = {"vocal-audio-info": cmd_vocal_audio_info,
+            "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
+            "decision": cmd_decision, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
             "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,

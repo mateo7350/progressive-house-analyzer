@@ -1,0 +1,41 @@
+{
+ "name": "unanalyzed-tracks",
+ "state": "tracks in Rekordbox PHA has not analyzed",
+ "method": "GET",
+ "url": "/api/rekordbox-review/unanalyzed-tracks",
+ "request": null,
+ "schema": "Unanalyzed",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "rekordboxOpen": false,
+  "available": true,
+  "tracks": [
+   {
+    "content_id": "255478813",
+    "path": "C:/Users/mateh/Downloads/Ezequiel Arias - Eterno.mp3",
+    "title": "Ezequiel Arias - Eterno",
+    "artist": null
+   },
+   {
+    "content_id": "106372369",
+    "path": "C:/Users/mateh/Desktop/Golan Zocher, Ojeni, NETAAA - Magma (COQUEIT Extended Mix).mp3",
+    "title": "Golan Zocher, Ojeni, NETAAA - Magma (COQUEIT Extended Mix)",
+    "artist": null
+   },
+   {
+    "content_id": "95433704",
+    "path": "C:/MediaHuman/Segunda tanda/Braian Perello - Deepmind.wav",
+    "title": "Deepmind",
+    "artist": "Braian Perello"
+   },
+   {
+    "content_id": "127128717",
+    "path": "C:/DJ_Ingestion/sparkling__dub_mix_.mp3",
+    "title": "Sparkling (Dub Mix)",
+    "artist": "Four Candles"
+   }
+  ]
+ },
+ "note": null
+}

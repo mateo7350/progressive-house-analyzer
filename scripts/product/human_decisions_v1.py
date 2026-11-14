@@ -42,17 +42,27 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import sys
 import uuid
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_STORE_DIR = ROOT / "data" / "human_decisions"
+sys.path.insert(0, str(ROOT / "scripts" / "product"))
+from pha_data_paths_v1 import HUMAN_DECISIONS_DIR as DEFAULT_STORE_DIR  # noqa: E402
 
-KINDS = ("voz", "frase", "compas", "cue")
+KINDS = ("voz", "frase", "compas", "cue", "seccion")
 CLOSING_ANSWERS = ("no_se_puede",)  # closes the question, adopts the conservative default, leaves Review
 PENDING_ANSWERS = ("no_se_por_ahora",)  # explicitly not an answer - stays pending, stays in the list
 CONSUMED_STATUSES = ("unconsumed", "respetada", "conflicto")
+
+# 2026-11-11 (Secciones de energía, Fase 1): the 4 transitions between mate's 5 fixed energy sections
+# (Intro -> Build Up -> Main -> Build Down -> Outro, no repetition, no separate "start of Intro" marker -
+# that is the track's own start). Each tipo's answer is "marcado" (a real absolute position, same fields as
+# every other kind) or "no_existe" (this track has no such transition, e.g. no clear Build Up) - both close
+# the question, same as "si"/"no" elsewhere; "no_se_por_ahora" still stays pending.
+SECCION_TIPOS = ("intro_buildup", "buildup_main", "main_builddown", "builddown_outro")
+SECCION_ANSWERS = ("marcado", "no_existe")
 
 
 def store_dir(override: Path | None = None) -> Path:
@@ -107,7 +117,8 @@ def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, pla
     the real path from a temp file in the same directory (same filesystem, so the replace is atomic)."""
     if kind not in KINDS:
         raise ValueError(f"unknown decision kind: {kind!r} (expected one of {KINDS})")
-    if answer not in CLOSING_ANSWERS and answer not in PENDING_ANSWERS and answer not in ("si", "no"):
+    if (answer not in CLOSING_ANSWERS and answer not in PENDING_ANSWERS
+            and answer not in ("si", "no") and answer not in SECCION_ANSWERS):
         raise ValueError(f"unknown answer: {answer!r}")
     decisions = load(content_id, directory)
     entry = {"decision_id": uuid.uuid4().hex, "kind": kind, "tipo": tipo,
@@ -115,7 +126,7 @@ def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, pla
               "end_seconds": float(end_seconds) if end_seconds is not None else None,
               "grid_fingerprint": grid_fingerprint_value,
               "asked_against_origin": int(plan_origin), "question": question, "answer": answer,
-              "closes": answer in CLOSING_ANSWERS or answer in ("si", "no"),
+              "closes": answer in CLOSING_ANSWERS or answer in ("si", "no") or answer in SECCION_ANSWERS,
               "conservative_default": conservative_default, "consumed_status": "unconsumed",
               "source": source, "answered_at": datetime.now().isoformat(timespec="seconds")}
     decisions.append(entry)
@@ -162,6 +173,20 @@ def pending(content_id: str, directory: Path | None = None) -> list[dict]:
 
 def _overlap(a_start: float, a_end: float, b_start: float, b_end: float) -> float:
     return max(0.0, min(a_end, b_end) - max(a_start, b_start))
+
+
+def section_decisions(content_id: str, directory: Path | None = None) -> dict:
+    """2026-11-11 (Secciones de energía, Fase 1): the latest closed 'seccion' decision per SECCION_TIPOS
+    tipo (or None) - "latest closed wins" is the same rule harm_library_batch_v1._latest_closed() already
+    uses for compas/frase, so a fresher real answer naturally supersedes an older one just by being later
+    in the oldest-first list. Never filters by answer value - a caller distinguishes "marcado" from
+    "no_existe" itself (see build_harm_plan_v1.map_section_boundaries/section_phrase_bonus_residue)."""
+    decisions = [d for d in load(content_id, directory) if d["kind"] == "seccion" and d["closes"]]
+    out = {}
+    for tipo in SECCION_TIPOS:
+        matching = [d for d in decisions if d["tipo"] == tipo]
+        out[tipo] = matching[-1] if matching else None
+    return out
 
 
 def resolved_voice_for_window(content_id: str, window: dict, directory: Path | None = None,

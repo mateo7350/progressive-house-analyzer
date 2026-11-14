@@ -83,17 +83,17 @@ test('chips are plain-language, blockers and doubts keep their severity, ordered
   const e = entry({ flags: [flag('LARGE_OFFSET'), flag('NOT_IN_REKORDBOX', 'blocker'), flag('UNIFIED_PHASE')] })
   const chips = chipsFor(e)
   assert.deepEqual(chips.map((c) => c.label), ['No está en Rekordbox', 'Compás/frase', 'Desfase grande'])
-  assert.equal(chips[0].severity, 'blocker')
-  assert.match(chips[1].title, /motivo/)
+  assert.equal(chips[0]!.severity, 'blocker')
+  assert.match(chips[1]!.title, /motivo/)
 })
 
 test('chipLabel: appends a live count only to the VOCAL_QUESTIONS_PENDING chip - the flag itself never carries a number, that only comes from VocalState.questions, joined by contentId elsewhere', () => {
   const e = entry({ flags: [flag('VOCAL_QUESTIONS_PENDING'), flag('LARGE_OFFSET')] })
   const [vocalChip, offsetChip] = chipsFor(e)
-  assert.equal(chipLabel(vocalChip, 3), 'Preguntas de voz sin responder (3)')
-  assert.equal(chipLabel(vocalChip, undefined), 'Preguntas de voz sin responder') // no count known yet - static label, no "(undefined)"
-  assert.equal(chipLabel(vocalChip, 0), 'Preguntas de voz sin responder') // 0 pending - never happens in practice (the flag itself implies >=1), but must not render "(0)"
-  assert.equal(chipLabel(offsetChip, 5), 'Desfase grande') // any other chip code ignores the count entirely
+  assert.equal(chipLabel(vocalChip!, 3), 'Preguntas de voz sin responder (3)')
+  assert.equal(chipLabel(vocalChip!, undefined), 'Preguntas de voz sin responder') // no count known yet - static label, no "(undefined)"
+  assert.equal(chipLabel(vocalChip!, 0), 'Preguntas de voz sin responder') // 0 pending - never happens in practice (the flag itself implies >=1), but must not render "(0)"
+  assert.equal(chipLabel(offsetChip!, 5), 'Desfase grande') // any other chip code ignores the count entirely
 })
 
 test('hasCueDoubts: VOCAL_QUESTIONS_PENDING alone means nothing wrong with the cues themselves - the "Corregir cues" tab has nothing to do', () => {
@@ -227,9 +227,9 @@ test('draft editing: phase, global shift, per-cue move/delete/reset', () => {
   assert.equal(shiftAll(defaultDraft(), 'bars', 500).global_shift.bars, 64)
 })
 
-test('payload: approved as-is vs corrected; dirty only when corrections differ from the saved decision', () => {
+test('payload: no corrections is pending (Aprobar retired) vs corrected; dirty only when corrections differ from the saved decision', () => {
   const saved = defaultDraft()
-  assert.equal(draftToPayload(saved).status, 'approved')
+  assert.equal(draftToPayload(saved).status, 'pending')
   const edited = setPhase(saved, 3)
   assert.equal(draftToPayload(edited).status, 'corrected')
   assert.equal(isDirty(saved, saved), false)
@@ -252,9 +252,9 @@ test('writeState: every condition disables the button with a visible Spanish rea
   assert.equal(writeState({ ...ok, entry: blocked, preview: preview(blocked) }).reason, 'motivo NO_GRID')
   assert.match(writeState({ ...ok, dirty: true }).reason!, /cambios sin guardar/)
   const pending = entry({ eligible: false })
-  assert.match(writeState({ ...ok, entry: pending, preview: preview(pending) }).reason!, /Aprobá el track/)
+  assert.match(writeState({ ...ok, entry: pending, preview: preview(pending) }).reason!, /todavía no se puede escribir/)
   const pendingDoubt = entry({ flags: [flag('FEW_CUES')] })
-  assert.match(writeState({ ...ok, entry: pendingDoubt, preview: preview(pendingDoubt) }).reason!, /tiene dudas/)
+  assert.match(writeState({ ...ok, entry: pendingDoubt, preview: preview(pendingDoubt) }).reason!, /todavía no se puede escribir/)
   const stale = entry({ decision: { ...approved }, stale: true })
   assert.match(writeState({ ...ok, entry: stale, preview: preview(stale) }).reason!, /vieja/)
   assert.match(writeState({ ...ok, preview: null }).reason!, /vista previa/)
@@ -327,7 +327,7 @@ test('cueMarkers: one marker per cue, using its own canonical color; the selecte
   const colorFor = (label: string | null) => (label === 'BLUE' ? '#0000ff' : '#ff8c00')
   const marks = cueMarkers(cues, colorFor, 1)
   assert.deepEqual(marks.map((m) => [m.timeSeconds, m.color]), [[1, '#0000ff'], [2, '#ff8c00']])
-  assert.ok((marks[1].glow ?? 0) > (marks[0].glow ?? 0)) // index 1 is selected
+  assert.ok((marks[1]!.glow ?? 0) > (marks[0]!.glow ?? 0)) // index 1 is selected
 })
 
 test('cueMarkers skips a cue with no resolved ms instead of drawing a marker at a fake time', () => {
@@ -338,23 +338,23 @@ test('cueMarkers skips a cue with no resolved ms instead of drawing a marker at 
 test('cueMarkersWithTrimDimming: a trim-candidate cue is dashed/low-glow instead of solid/bright; a non-candidate is unaffected', () => {
   const cues = [{ ms: 1000, index: 0, color_label: 'BLUE' }, { ms: 2000, index: 1, color_label: 'ORANGE' }]
   const marks = cueMarkersWithTrimDimming(cues, () => '#000', null, new Set([1]), false)
-  assert.equal(marks[0].style, 'solid')
-  assert.equal(marks[1].style, 'dashed')
-  assert.ok((marks[1].glow ?? 0) < (marks[0].glow ?? 0))
+  assert.equal(marks[0]!.style, 'solid')
+  assert.equal(marks[1]!.style, 'dashed')
+  assert.ok((marks[1]!.glow ?? 0) < (marks[0]!.glow ?? 0))
 })
 
 test('cueMarkersWithTrimDimming: flickerBright=true forces even a trim candidate back to the normal bright/solid look', () => {
   const cues = [{ ms: 1000, index: 0, color_label: 'BLUE' }]
   const marks = cueMarkersWithTrimDimming(cues, () => '#000', null, new Set([0]), true)
-  assert.equal(marks[0].style, 'solid')
-  assert.equal(marks[0].glow, 6)
+  assert.equal(marks[0]!.style, 'solid')
+  assert.equal(marks[0]!.glow, 6)
 })
 
 test('cueMarkersWithTrimDimming: selectedIndex still gets extra glow when it is NOT a trim candidate', () => {
   const cues = [{ ms: 1000, index: 0, color_label: 'BLUE' }, { ms: 2000, index: 1, color_label: 'ORANGE' }]
   const marks = cueMarkersWithTrimDimming(cues, () => '#000', 1, new Set([0]), false)
-  assert.equal(marks[1].glow, 12)
-  assert.equal(marks[0].style, 'dashed') // index 0 is the trim candidate, dimmed regardless of selection
+  assert.equal(marks[1]!.glow, 12)
+  assert.equal(marks[0]!.style, 'dashed') // index 0 is the trim candidate, dimmed regardless of selection
 })
 
 test('cueMarkersWithTrimDimming: an empty trimCandidates set behaves exactly like plain cueMarkers', () => {
@@ -374,7 +374,7 @@ test('triggerMarker: a dashed, taller-glow marker at the reference cue - or none
   assert.deepEqual(triggerMarker(null, '#7c5cff'), [])
   // taller glow than any cue marker (6/12) or the audible-sound marker (5), so it visually outranks both
   const [trigger] = triggerMarker(0, '#7c5cff')
-  assert.ok(trigger.glow! > 12)
+  assert.ok(trigger!.glow! > 12)
 })
 
 test('cdjDetailMsAtX is the MIRROR of CDJWaveform.tsx\'s own x<->time mapping - tape-under-a-fixed-playhead, not a plain seek bar: left of the playhead advances, right rewinds', () => {
@@ -440,7 +440,7 @@ test('phase semantics: phase k = the real bar starts on Rekordbox pulse k+1', ()
     const d = setPhase(defaultDraft(), k)
     const payload = draftToPayload(d)
     assert.equal(payload.phase_offset_beats, k) // what the control saves is exactly k
-    assert.equal(payload.status, k === 0 ? 'approved' : 'corrected')
+    assert.equal(payload.status, k === 0 ? 'pending' : 'corrected')
     assert.equal(draftFromEntry({ decision: { ...payload } }).phase_offset_beats, k) // and what is loaded back
   }
   assert.equal(setPhase(defaultDraft(), 4).phase_offset_beats, 0) // invalid values are ignored
@@ -474,13 +474,13 @@ test('cueComparison: today in Rekordbox, analyzer position, decision result and 
   })
   const rows = cueComparison(p)
   assert.equal(rows.length, 2)
-  assert.equal(rows[0].current, 'Compás 24 · pulso 3') // matched by nearest ms, not by order
-  assert.equal(rows[1].current, 'Compás 40 · pulso 3')
-  assert.equal(rows[0].analyzer, 'Compás 24 · pulso 3')
-  assert.equal(rows[0].after, 'Compás 24 · pulso 3')
-  assert.equal(rows[1].after, null) // removed
-  assert.deepEqual(rows[0].byPhase, ['24 · 1', '24 · 2', '24 · 3', '24 · 4'])
-  assert.equal(cueComparison(preview(e, { proposal: [prop(0, 1000, 1)] }))[0].current, 'No está en Rekordbox')
+  assert.equal(rows[0]!.current, 'Compás 24 · pulso 3') // matched by nearest ms, not by order
+  assert.equal(rows[1]!.current, 'Compás 40 · pulso 3')
+  assert.equal(rows[0]!.analyzer, 'Compás 24 · pulso 3')
+  assert.equal(rows[0]!.after, 'Compás 24 · pulso 3')
+  assert.equal(rows[1]!.after, null) // removed
+  assert.deepEqual(rows[0]!.byPhase, ['24 · 1', '24 · 2', '24 · 3', '24 · 4'])
+  assert.equal(cueComparison(preview(e, { proposal: [prop(0, 1000, 1)] }))[0]!.current, 'No está en Rekordbox')
 })
 
 // Redesign: the "Compás · pulso de cada cue según la fase" table was removed from the UI (redundant with the
@@ -503,7 +503,7 @@ test('removing the phase table from the UI does not touch setPhase / cueComparis
   for (const k of [0, 1, 2, 3]) {
     draft = setPhase(draft, k)
     assert.equal(draft.phase_offset_beats, k)
-    assert.equal(cueComparison(p)[0].byPhase[k], `24 · ${k + 1}`)
+    assert.equal(cueComparison(p)[0]!.byPhase[k], `24 · ${k + 1}`)
   }
 })
 
@@ -590,14 +590,14 @@ const DREAMS_IN_REKORDBOX = [43684, 72775, 87321, 101866, 118230, 130957, 145503
 const DREAMS_PHASE2_ONLY = DREAMS_IN_REKORDBOX.map((ms, i) => (i === 4 ? 116412 : ms))
 
 function dreamsCue(i: number, ms: number): PreviewCue {
-  const bits = DREAMS_STATES[i]
-  return { index: i, cue: `PHA ${bits}`, state_bits: bits, color_label: null, color: STATE_COLOR[bits], analyzer_ms: DREAMS_IN_REKORDBOX[i], ms, simple_ms: ms, beat_in_bar: 3, shift_beats: 0, offset_ms: 0, bar: 24, pulse: 3 }
+  const bits = DREAMS_STATES[i]!
+  return { index: i, cue: `PHA ${bits}`, state_bits: bits, color_label: null, color: STATE_COLOR[bits!] ?? null, analyzer_ms: DREAMS_IN_REKORDBOX[i]!, ms, simple_ms: ms, beat_in_bar: 3, shift_beats: 0, offset_ms: 0, bar: 24, pulse: 3 }
 }
 
 function dreamsPreview(afterMs: number[], over: Partial<ReviewPreview> = {}): ReviewPreview {
   return preview(entry({ name: 'dreams', decision: { ...approved } }), {
     after: afterMs.map((ms, i) => dreamsCue(i, ms)),
-    currentInRekordbox: DREAMS_IN_REKORDBOX.map((ms, i) => ({ ms, color: STATE_COLOR[DREAMS_STATES[i]], comment: `PHA ${DREAMS_STATES[i]}`, bar: 24, pulse: 3 })),
+    currentInRekordbox: DREAMS_IN_REKORDBOX.map((ms, i) => ({ ms, color: STATE_COLOR[DREAMS_STATES[i]!] ?? 0, comment: `PHA ${DREAMS_STATES[i]}`, bar: 24, pulse: 3 })),
     ...over,
   })
 }
@@ -620,7 +620,7 @@ test('no-change guard: a real change is not flagged and is counted as "N cues mo
 
 test('no-change guard: a different colour or state is a change; fewer cues means some would disappear', () => {
   const recolored = dreamsPreview(DREAMS_IN_REKORDBOX)
-  recolored.after[0] = { ...recolored.after[0], color: 0 } // Rekordbox has BLUE, the option would write PINK
+  recolored.after[0] = { ...recolored.after[0]!, color: 0 } // Rekordbox has BLUE, the option would write PINK
   assert.equal(changeSummary(recolored)!.moved, 1)
   const fewer = changeSummary(dreamsPreview(DREAMS_IN_REKORDBOX.slice(0, 8)))! // user removed 2 cues
   assert.equal(fewer.noChange, false)
@@ -770,7 +770,7 @@ test('deleteConsequences lists cue count, playlists, and which saved app data wo
 test('deleteConsequences omits lines for whatever the track does NOT have (no fabricated bullets)', () => {
   const lines = deleteConsequences(deletePreview({ cueCount: 0, playlists: [], hasDecision: false, hasVocalAnswers: false, inTrackRegistry: false }))
   assert.equal(lines.length, 1) // only the "sin cues" line
-  assert.match(lines[0], /Sin cues/)
+  assert.match(lines[0]!, /Sin cues/)
 })
 
 // ---------------------------------------------------------------- cueSectionSpans (translucent blocks on the waveform)
@@ -828,8 +828,8 @@ test('suggestedCueTrim: cuts tier-3 (no voice, no harmony) cues first, shortest 
   ]
   const one = suggestedCueTrim(cues, 10)
   assert.deepEqual(one.map((s) => s.index), [1])
-  assert.equal(one[0].tier, 3)
-  assert.match(one[0].reasonEs, /sin voz ni armonía/)
+  assert.equal(one[0]!.tier, 3)
+  assert.match(one[0]!.reasonEs, /sin voz ni armonía/)
 
   const twelve = [...cues, mkCue(11, '100', 7500)] // add a tier-2 cue -> 12 total, excess 2
   const two = suggestedCueTrim(twelve, 10)
@@ -841,9 +841,9 @@ test('suggestedCueTrim: Melody V1 cues (MVR) use the same tiers but name melody 
   const cues = [mvr(0, '000', 0), mvr(1, '100', 500), ...Array.from({ length: 10 }, (_, i) => mvr(i + 2, '010', 1000 + i * 1000))]
   const result = suggestedCueTrim(cues, 10)
   assert.deepEqual(result.map((s) => s.index), [0, 1])
-  assert.match(result[0].reasonEs, /sin voz ni melodía/)
-  assert.match(result[1].reasonEs, /con melodía pero sin voz/)
-  assert.match(suggestedCueTrim([mkCue(0, '000', 0), ...cues.slice(2), mvr(12, '010', 20000)], 10)[0].reasonEs, /sin voz ni armonía/)
+  assert.match(result[0]!.reasonEs, /sin voz ni melodía/)
+  assert.match(result[1]!.reasonEs, /con melodía pero sin voz/)
+  assert.match(suggestedCueTrim([mkCue(0, '000', 0), ...cues.slice(2), mvr(12, '010', 20000)], 10)[0]!.reasonEs, /sin voz ni armonía/)
 })
 
 test('suggestedCueTrim: falls through to tier 2, then tier 1 only once tier 3 is exhausted', () => {
@@ -863,14 +863,14 @@ test('suggestedCueTrim: falls through to tier 2, then tier 1 only once tier 3 is
   ]
   const result = suggestedCueTrim(cues, 10)
   assert.deepEqual(result.map((s) => s.index), [0, 1]) // the tier-3 cue, then the shorter tier-2 cue
-  assert.equal(result[1].tier, 2)
+  assert.equal(result[1]!.tier, 2)
 
   // Force tier 1 as a last resort: everything is voice (tier 1) except nothing to cut from 2/3.
   const allVoice = Array.from({ length: 11 }, (_, i) => mkCue(i, i % 2 === 0 ? '010' : '110', i * 1000))
   const forced = suggestedCueTrim(allVoice, 10)
   assert.equal(forced.length, 1)
-  assert.equal(forced[0].tier, 1)
-  assert.match(forced[0].reasonEs, /último recurso/)
+  assert.equal(forced[0]!.tier, 1)
+  assert.match(forced[0]!.reasonEs, /último recurso/)
 })
 
 test('suggestedCueTrim: the last cue in time order (no known section length) is never cut first within its tier', () => {
@@ -914,18 +914,18 @@ test('suggestedCueTrim: Harmonic Compatibility (HARM) cues cut Neutro first, the
   ]
   const result = suggestedCueTrim(cues, 10, lowConf)
   assert.deepEqual(result.map((s) => s.index), [0, 1]) // the Neutro cue, then the shorter low-confidence color
-  assert.equal(result[0].tier, 3)
-  assert.equal(result[1].tier, 2)
-  assert.match(result[0].reasonEs, /sección Neutra/)
-  assert.match(result[1].reasonEs, /confianza baja en el color/)
-  assert.doesNotMatch(result[0].reasonEs + result[1].reasonEs, /armonía|melodía/)
+  assert.equal(result[0]!.tier, 3)
+  assert.equal(result[1]!.tier, 2)
+  assert.match(result[0]!.reasonEs, /sección Neutra/)
+  assert.match(result[1]!.reasonEs, /confianza baja en el color/)
+  assert.doesNotMatch(result[0]!.reasonEs + result[1]!.reasonEs, /armonía|melodía/)
 
   // Force tier 1 as a true last resort: everything is voice or a confidently-colored section.
   const allLastResort = Array.from({ length: 11 }, (_, i) => harm(i, i % 2 === 0 ? '010' : '600', i * 1000, i + 100))
   const forced = suggestedCueTrim(allLastResort, 10, lowConf)
   assert.equal(forced.length, 1)
-  assert.equal(forced[0].tier, 1)
-  assert.match(forced[0].reasonEs, /último recurso/)
+  assert.equal(forced[0]!.tier, 1)
+  assert.match(forced[0]!.reasonEs, /último recurso/)
 })
 
 test('suggestedCueTrim: falls back to analyzer_ms when ms/simple_ms are both null (same fallback firstCueMs uses)', () => {
@@ -1011,12 +1011,12 @@ test('startHereDraft ("Empieza acá"): the same decision as pressing ±1 compás
   const cue = { ...vc(8000, '100', 'YELLOW'), absolutePulse: 17 } // pulse 17 = bar 5
   const base = { status: 'approved', phase_offset_beats: 0, global_shift: { bars: 0, beats: 1 }, cue_overrides: {} } as unknown as Parameters<typeof startHereDraft>[0]
   for (let k = -3; k <= 4; k++) {
-    const r = startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * k][0] + 120) // a bit off the pulse: still that bar
+    const r = startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * k]![0] + 120) // a bit off the pulse: still that bar
     assert.equal(r?.deltaBars, k)
     assert.deepEqual(r?.draft, shiftAll(base, 'bars', k))
   }
-  assert.equal(startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * 8][0])?.deltaBars, 0, 'a whole phrase away = already aligned')
-  assert.equal(startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * 5][0])?.deltaBars, -3, 'the nearest equivalent (-3, not +5)')
+  assert.equal(startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * 8]![0])?.deltaBars, 0, 'a whole phrase away = already aligned')
+  assert.equal(startHereDraft(base, { after: [cue], grid }, grid[16 + 4 * 5]![0])?.deltaBars, -3, 'the nearest equivalent (-3, not +5)')
   assert.equal(startHereDraft(base, { after: [], grid }, 1000), null)
 })
 

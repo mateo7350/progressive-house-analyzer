@@ -89,8 +89,8 @@ interface TasteCacheFile { schemaVersion: 'discover_taste_memory_cache_v1'; entr
 function loadTasteCache(): TasteCacheFile {
   if (!existsSync(TASTE_CACHE_PATH)) return { schemaVersion: 'discover_taste_memory_cache_v1', entries: {} }
   try {
-    const parsed = JSON.parse(readFileSync(TASTE_CACHE_PATH, 'utf-8'))
-    if (parsed && parsed.entries) return parsed
+    const parsed = JSON.parse(readFileSync(TASTE_CACHE_PATH, 'utf-8')) as Partial<TasteCacheFile> | null
+    if (parsed && parsed.entries) return parsed as TasteCacheFile
   } catch {
     // corrupt/unreadable cache - rebuildable, so just start fresh rather than failing the request
   }
@@ -104,7 +104,7 @@ function saveTasteCache(cache: TasteCacheFile) {
 
 function accountFromUrl(url: string): string {
   try {
-    return new URL(url).hostname.split('.')[0]
+    return new URL(url).hostname.split('.')[0] ?? ''
   } catch {
     return 'unknown'
   }
@@ -140,7 +140,7 @@ async function fetchDiscography(accountSlug: string): Promise<string[]> {
   const musicUrl = `https://${accountSlug}.bandcamp.com/music`
   const cached = getCached(musicUrl)
   if (cached) {
-    return JSON.parse(cached.body).releaseUrls
+    return (JSON.parse(cached.body) as { releaseUrls: string[] }).releaseUrls
   }
   const res = await fetchWithOneRetry(musicUrl, { headers: { 'User-Agent': USER_AGENT } })
   if (res.status !== 200) {
@@ -186,12 +186,12 @@ async function fetchBroadPage(genre: string, sort: 'new' | 'top', page: number):
 }
 
 async function mapConcurrent<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length)
+  const results: R[] = new Array<R>(items.length)
   let i = 0
   async function worker() {
     while (i < items.length) {
       const idx = i++
-      results[idx] = await fn(items[idx])
+      results[idx] = await fn(items[idx] as T)
     }
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
@@ -481,7 +481,7 @@ export function createDiscoverRecommendationsApi(): Middleware {
     const readJsonBody = async (): Promise<Record<string, unknown>> => {
       let raw = ''
       for await (const chunk of req) raw += chunk
-      return raw ? JSON.parse(raw) : {}
+      return raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
     }
 
     // "No me interesa" (2026-10-14): GET lists the "Descartados" panel's own entries; POST adds one (the card's

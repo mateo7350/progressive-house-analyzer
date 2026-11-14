@@ -56,7 +56,7 @@ test('undiscard on a url that was never discarded is a safe no-op, never throws'
 })
 
 test('load treats a corrupt file as an empty store, never throws', () => {
-  require('node:fs').writeFileSync(storePath, '{not json')
+  ;(require('node:fs') as typeof import('node:fs')).writeFileSync(storePath, '{not json')
   assert.deepEqual(load(storePath), { schemaVersion: 1, discarded: {} })
 })
 

@@ -1,0 +1,15 @@
+{
+ "name": "send-queue",
+ "state": "send-to-Rekordbox queue (idle)",
+ "method": "GET",
+ "url": "/api/tracks/send-queue",
+ "request": null,
+ "schema": "SendQueue",
+ "httpStatus": 200,
+ "body": {
+  "schemaVersion": 1,
+  "paused": true,
+  "items": []
+ },
+ "note": null
+}

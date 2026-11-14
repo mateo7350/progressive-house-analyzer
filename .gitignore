@@ -30,3 +30,9 @@ node-v*-win-x64.zip
 frontend/design-export/
 frontend/public/
 /human_harmony_reviewed*.json
+
+# Quality-gate tooling
+/frontend/tools/lint/node_modules/
+/frontend/e2e/report.json
+/frontend/test-results/
+/frontend/.qg/

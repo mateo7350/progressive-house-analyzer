@@ -25,7 +25,7 @@ function findFfmpegSync(): string | null {
   try {
     const finder = process.platform === 'win32' ? 'where' : 'which'
     const out = execFileSync(finder, ['ffmpeg'], { encoding: 'utf-8' })
-    return out.split(/\r?\n/)[0].trim() || null
+    return out.split(/\r?\n/)[0]!.trim() || null
   } catch {
     return null
   }
@@ -49,7 +49,7 @@ function buildWav(samples: Int16Array, sampleRate: number): Buffer {
   buf.writeUInt16LE(16, 34) // bits per sample
   buf.write('data', 36, 'ascii')
   buf.writeUInt32LE(dataSize, 40)
-  for (let i = 0; i < samples.length; i++) buf.writeInt16LE(samples[i], 44 + i * 2)
+  for (let i = 0; i < samples.length; i++) buf.writeInt16LE(samples[i]!, 44 + i * 2)
   return buf
 }
 
@@ -72,7 +72,7 @@ async function main() {
     // Same sample rate in and out (no resampling needed) -> count and values should match closely.
     assert.ok(Math.abs(samples.length - n) <= 4, `expected ~${n} samples, got ${samples.length}`)
     const mid = samples[Math.floor(samples.length / 2)]
-    assert.ok(Math.abs(mid - 10000) < 50, `expected ~10000, got ${mid}`)
+    assert.ok(Math.abs(mid! - 10000) < 50, `expected ~10000, got ${mid}`)
   })
 
   await test('decodePcmFromStdin rejects (does not hang/crash) on bytes ffmpeg cannot decode as audio at all', async () => {

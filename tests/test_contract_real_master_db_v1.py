@@ -15,6 +15,7 @@ write == preview_real_write()'s own predicted write plan). review_api.cmd_write(
 too (behind the safeguards round's confirm/literal-confirmation/single-track-limit gates) -
 tests/test_cmd_write_real_integration_v1.py covers that integration specifically."""
 import hashlib
+import shutil
 import sys
 import tempfile
 import unittest
@@ -40,6 +41,7 @@ except ImportError as e:
 
 from venv_guard import skip_module_if_missing  # noqa: E402
 import _real_master_db_copy as dbcopy  # noqa: E402
+from _protect_production_paths import ProductionPathsMustStayUntouched  # noqa: E402
 
 
 def setUpModule():
@@ -68,12 +70,17 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-class RealDbContractTestBase(unittest.TestCase):
+class RealDbContractTestBase(ProductionPathsMustStayUntouched, unittest.TestCase):
     def setUp(self):
+        super().setUp()
         # Each test gets its OWN fresh copy of the real master.db (never the original) so a mutating test
         # (replace_pha_cues) can never leak into another test's assertions.
         self.db_path, cleanup = dbcopy.make_copy()
         self.addCleanup(cleanup)
+        # 2026-11-10 (real bug found and fixed): RealUndoAdapter.replace_pha_cues() writes a post-write
+        # snapshot - without an isolated directory here, it landed in the REAL default snapshot store.
+        self.snapshot_dir = Path(tempfile.mkdtemp(prefix="pha_f17_snap_"))
+        self.addCleanup(lambda: shutil.rmtree(self.snapshot_dir, ignore_errors=True))
         Rekordbox6Database, tables, _ = rs._db_modules()
         self.tables = tables
         self.db = Rekordbox6Database(path=self.db_path, db_dir=self.db_path.parent)
@@ -103,7 +110,7 @@ class RealAdapterNeverTouchesHotCuesOrForeignMemoryCuesTests(RealDbContractTestB
         [content_id] = self._some_real_content_ids(1)
         before = [(int(c.ID), int(c.Kind), c.Comment) for c in self._all_cues(content_id)
                  if c.Kind != 0 or not rs.PHA_RE.fullmatch(c.Comment or "")]
-        adapter = hw.RealUndoAdapter(self.db_path)
+        adapter = hw.RealUndoAdapter(self.db_path, self.snapshot_dir)
         # replace with whatever PHA cues already exist for this track - a representative, non-destructive
         # real call (never invents cues that weren't already there)
         existing_pha = adapter.read_backup_pha_cues(self.db_path, content_id)
@@ -121,7 +128,7 @@ class RealAdapterOnlyTouchesTheGivenTrackTests(RealDbContractTestBase):
     def test_a_different_real_tracks_cues_are_fully_untouched(self):
         content_id, other_id = self._some_real_content_ids(2)
         before_other = [(int(c.ID), int(c.Kind), int(c.InMsec), c.Comment) for c in self._all_cues(other_id)]
-        adapter = hw.RealUndoAdapter(self.db_path)
+        adapter = hw.RealUndoAdapter(self.db_path, self.snapshot_dir)
         existing_pha = adapter.read_backup_pha_cues(self.db_path, content_id)
         adapter.replace_pha_cues(content_id, existing_pha)
         self.db.session.expire_all()

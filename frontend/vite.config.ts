@@ -35,6 +35,11 @@ export default defineConfig(({ mode }) => {
       // copied into the package: PHA's own server serves it from frontend/public/ in place.
       rolldownOptions: { input: { app: 'app.html' } },
       copyPublicDir: false,
+      // 2026-11-13: a real crash this round (console showed a minified "ir (app-HASH.js:9:70726)" with no
+      // way to map it back to a real file/line) took much longer to localize than it should have -
+      // sourcemaps cost nothing at runtime (the browser only fetches the .map file when devtools asks for
+      // it) and make the NEXT uncaught error immediately traceable to real source.
+      sourcemap: true,
     },
   }
 })

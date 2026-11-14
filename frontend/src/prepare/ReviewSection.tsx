@@ -4,7 +4,7 @@
 // this file only renders state and forwards the user's intent. Approvals are
 // persisted server-side (data/review_decisions), never only in React state.
 import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { AlertTriangle, Check, ChevronDown, ChevronRight, HelpCircle, LoaderCircle, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, LoaderCircle, RefreshCw } from 'lucide-react'
 import { colors, REKORDBOX_COLOR_HEX, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
 import WriteMarkPill from './WriteMarkPill'
 import { useAvailableListHeight } from '../app/useAvailableListHeight'
@@ -18,24 +18,19 @@ import CDJOverview from '../dj-ui/CDJOverview'
 import DeleteTrackDialog from './DeleteTrackDialog'
 import BatchDeleteDialog from './BatchDeleteDialog'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
-import { type VocalState } from './VocalSection'
 import QuadratureEditor from './QuadratureEditor'
 import {
-  bitsText, bitsWithStaged, canPickBits, colorPickSteps, COLOR_ES, focusSpans as computeFocusSpans, moveLabel, pulsesForDrag, pulsesLabel, quadratureAtMs, quadratureSpans, shiftGridDraft,
+  moveLabel, pulsesLabel, quadratureAtMs, quadratureSpans,
   type EditSpan, type GridShift, type PreviewQuadrature, type QuadratureInfo,
 } from './editModeLogic'
 import {
-  adjacentPendingIndex, answerStatusLabel, findQuestionForQuadratures, isPending, KIND_LABEL, kindOf, mixedDoubts, nextPendingIndex, pendingCountByContentId, progressOf, questionFactsLine, withLocalAnswer,
-  type QuestionKind, type VocalQuestion, type VocalResponse,
-} from './vocalLogic'
-import {
-  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, cleanPending, countByReason, hasCueDoubts,
+  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, countByReason, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry, initialDraftFor, staleDecisionSummary,
-  draftToPayload, filterEntries, firstCueMs, formatMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, moveCue, hasDoubts, needsReview, overviewMsAtFrac, withPendingApprovals, phaseSentence, phraseLabel, reasonLabel, resetCue, triggerMarker,
-  setPhase, shiftAll, shiftText, startHereDraft, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, suggestedCueTrim, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
-  type DecisionData, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
+  draftToPayload, filterEntries, firstCueMs, formatMs, gridMarkers, hasCorrections, isDirty, jumpByPulses, hasDoubts, needsReview, overviewMsAtFrac, withPendingApprovals, phraseLabel, reasonLabel, resetCue, triggerMarker,
+  shiftText, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
+  type DecisionData, type DudaQuestion, DUDA_KIND_LABEL, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
   ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, libraryCounts, unassignedCount,
-  flagQuestionKind, questionContentId, flagWindows,
+  flagQuestionKind, flagWindows,
   type Severity,
 } from './reviewLogic'
 import type { LibraryState } from '../library/libraryState'
@@ -78,7 +73,6 @@ export interface ReviewState {
   /** key -> name of approvals confirmed by the server in the last few seconds (brief "✓ Guardado"). */
   justSaved: Record<string, string>
   restore: (key: string) => Promise<boolean>
-  approveClean: () => Promise<void>
   writeKeys: (keys: string[]) => Promise<void>
   writing: boolean
   lastWrite: (WriteResponse & { keys: string[] }) | null
@@ -207,12 +201,6 @@ export function useReviewState(): ReviewState {
     return res.ok
   }, [refresh, loadPreview])
 
-  const approveClean = useCallback(async () => {
-    const res = await reviewApi.approveClean()
-    setNotice(res.ok ? `Aprobaste ${res.data.approved} tracks sin dudas.` : res.message)
-    await refresh()
-  }, [refresh])
-
   const writeKeys = useCallback(async (keys: string[]) => {
     // Last line of defence, whatever button called this: never write while an approval is saving or failed to save.
     const blocked = saveBlockReason(savesRef.current)
@@ -221,7 +209,9 @@ export function useReviewState(): ReviewState {
     setNotice(null)
     try {
       let hashes: Record<string, string> = {}
-      if (keys.length === 1 && previews[keys[0]]?.stateHash) hashes[keys[0]] = previews[keys[0]].stateHash as string
+      const onlyKey = keys.length === 1 ? keys[0] : undefined
+      const onlyHash = onlyKey !== undefined ? previews[onlyKey]?.stateHash : undefined
+      if (onlyKey !== undefined && onlyHash) hashes[onlyKey] = onlyHash
       else {
         const batch = await reviewApi.previewBatch(keys)
         if (!batch.ok) return setNotice(batch.message)
@@ -229,6 +219,15 @@ export function useReviewState(): ReviewState {
         if (bad) return setNotice(`No se escribió nada: ${bad.name}: ${bad.eligibilityReason || 'no se puede escribir'}`)
         hashes = Object.fromEntries(batch.data.tracks.map((t) => [t.key, t.stateHash as string]))
       }
+      // Phase 1: the plan summary (nothing written). Refuses if a plan changed since the preview the user saw.
+      const plan = await reviewApi.writePlan(keys, hashes)
+      if (!plan.ok) return setNotice(plan.message)
+      if (plan.data.firstRealWriteEver) return setNotice('Esta sería la primera escritura real: confirmala primero desde la terminal (confirm-write-reviewed) y volvé a intentar.')
+      if (plan.data.wouldWriteCount === 0) {
+        const why = plan.data.summary.flatMap((r) => r.reasons).filter(Boolean).join('; ')
+        return setNotice(why ? `No se escribió nada: ${why}` : 'No se escribió nada: ningún track tiene cambios para escribir (ya está al día).')
+      }
+      // Phase 2: the real write (harm_write_v1.real_run), with the same fingerprints.
       const res = await reviewApi.write(keys, hashes)
       if (!res.ok) return setNotice(res.message)
       setLastWrite({ ...res.data, keys })
@@ -255,7 +254,60 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, unreadableContextsCount, melodyPendingCount, rhythmBandsPendingCount, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, approveClean, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, unreadableContextsCount, melodyPendingCount, rhythmBandsPendingCount, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+}
+
+// ------------------------------------------------------------------ "Dudas" (2026-11-13, contrato único)
+// ONE instance, created once at AppShell.tsx (same lifetime rule as `review`/`vocal` above - PrepareView
+// fully unmounts/remounts, this does not). Fetches compás/frase/voz/conflictos de cues from the ONE new
+// endpoint (reviewApi.dudasList() -> review_questions_v1.open_dudas_questions(), schema-validated
+// server-side before it is ever sent) - never melody/rhythm, which the backend now rejects outright.
+export interface DudasState {
+  questions: DudaQuestion[]
+  loading: boolean
+  error: string | null
+  answering: string | null
+  refresh: () => Promise<void>
+  answerCompas: (q: DudaQuestion, c: { bar_residue: number }) => Promise<void>
+  answerFrase: (q: DudaQuestion, c: { phrase_residue: number }) => Promise<void>
+  answerVoz: (q: DudaQuestion, answer: 'si' | 'no') => Promise<void>
+}
+
+export function useDudasState(): DudasState {
+  const [questions, setQuestions] = useState<DudaQuestion[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [answering, setAnswering] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    const res = await reviewApi.dudasList()
+    if (res.ok) setQuestions(res.data.questions)
+    else setError(res.message)
+    setLoading(false)
+  }, [])
+
+  useEffect(() => { void refresh() }, [refresh])
+
+  // Every answer removes the question locally right away (optimistic - the real recompute happens
+  // offline, next Bloque D run) and re-fetches once it settles, so a stale list never lingers.
+  const settle = async (id: string, call: Promise<{ ok: boolean; message?: string }>) => {
+    setAnswering(id)
+    const res = await call
+    setAnswering(null)
+    if (!res.ok) { setError(res.message ?? 'No se pudo guardar.'); return }
+    setQuestions((qs) => qs.filter((q) => q.id !== id))
+  }
+
+  const answerCompas = useCallback(async (q: DudaQuestion, c: { bar_residue: number }) =>
+    settle(q.id, reviewApi.answerCompas(q.contentId, c.bar_residue)), [])
+  const answerFrase = useCallback(async (q: DudaQuestion, c: { phrase_residue: number }) =>
+    settle(q.id, reviewApi.answerFrase(q.contentId, c.phrase_residue)), [])
+  const answerVoz = useCallback(async (q: DudaQuestion, answer: 'si' | 'no') =>
+    settle(q.id, reviewApi.answerVoz(q.contentId, q.seconds ?? 0, q.endSeconds ?? (q.seconds ?? 0) + 16, answer)), [])
+
+  return { questions, loading, error, answering, refresh, answerCompas, answerFrase, answerVoz }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -435,16 +487,16 @@ export function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefin
 }
 
 function WriteResult({ result }: { result: NonNullable<ReviewState['lastWrite']> }) {
-  const allOk = result.readback.every((r) => r.ok) && result.integrity === 'ok' && result.othersUnchanged && result.persisted?.ok === true
+  const rows = Object.entries(result.results)
+  const allOk = result.writtenCount > 0 && result.pendingCount === 0
   return (
     <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: allOk ? colors.goodWash : colors.dangerWash, fontSize: 11, lineHeight: 1.6, color: colors.text }}>
-      <div style={{ fontWeight: 700, color: allOk ? colors.good : colors.danger }}>{allOk ? 'Escrito y verificado' : 'Verificación fallida'}</div>
-      <div>
-        {result.tracksWritten} escritos · {result.tracksUnchanged} sin cambios · {result.cuesVerified} cues verificados
-      </div>
-      <div>Lectura posterior: cada cue en un beat de Rekordbox y en el compás decidido · integridad de la base: {result.integrity} · el resto de la base: {result.othersUnchanged ? 'sin cambios' : 'CAMBIÓ'}</div>
-      <div>Guardado en disco: {result.persisted?.ok ? `confirmado (leído desde un proceso nuevo, archivo ${result.persisted.file_changed ? 'modificado' : 'sin cambios: nada que reescribir'})` : 'NO confirmado'}</div>
-      <div style={{ color: colors.textFaint, wordBreak: 'break-all' }}>Copia de seguridad: {result.backup}</div>
+      <div style={{ fontWeight: 700, color: allOk ? colors.good : colors.warn }}>{allOk ? 'Escrito en Rekordbox' : 'Revisá el resultado'}</div>
+      <div>{result.writtenCount} escritos · {result.pendingCount} sin escribir</div>
+      <div>{result.message}</div>
+      {rows.filter(([, r]) => r.status !== 'WRITTEN').map(([id, r]) => (
+        <div key={id} style={{ color: colors.textFaint }}>{id}: {r.status}{r.reasons && r.reasons.length ? ` - ${r.reasons.join('; ')}` : ''}</div>
+      ))}
     </div>
   )
 }
@@ -467,8 +519,6 @@ interface TimelineEdit {
   bitsOf: (q: PreviewQuadrature) => string
   /** The grid being dragged (``dropped`` false) or just dropped and waiting for the real preview; null = at rest. */
   shift: { n: number; quadrature: number; result: GridShift | null; dropped: boolean } | null
-  onDrag: (n: number, q: PreviewQuadrature) => void
-  onDrop: () => void
   onPick: (q: PreviewQuadrature) => void
 }
 // Block opacity per rail: at rest, the originals while dragging (dim), and the blocks at their new place.
@@ -614,18 +664,13 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
     const d = editDragRef.current
     if (!d || !edit) return
     d.moved = true
-    const n = pulsesForDrag(preview.grid, d.ms, deltaSeconds)
-    if (n !== d.n) {
-      d.n = n
-      edit.onDrag(n, d.quad)
-    }
+    void deltaSeconds // dragging a quadrature no longer moves anything: a drag is simply not a click
   }
   const editRelease = () => {
     const d = editDragRef.current
     editDragRef.current = null
     if (!d || !edit) return
-    if (d.moved) edit.onDrop()
-    else edit.onPick(d.quad)
+    if (!d.moved) edit.onPick(d.quad)
   }
   const handleEditDetailDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!edit) return
@@ -686,7 +731,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
     <div style={{ marginBottom: 12 }}>
       {edit ? (
         <div data-edit-help style={{ ...grey, marginBottom: 4, color: colors.text }}>
-          <b>Editando cuadraturas.</b> Cada bloque es una cuadratura con su color. Tocá un bloque para cambiarle el color; mantené apretado y arrastrá para correr TODA la grilla del tema, de a pulsos. Para moverte por el audio usá la barra del reproductor.
+          <b>Editando cuadraturas.</b> Cada bloque es una cuadratura con su color. Tocá un bloque para ver su color y escucharlo. Para moverte por el audio usá la barra del reproductor.
         </div>
       ) : (
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
@@ -705,7 +750,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
               {editLabel.text}
             </div>
           ) : (
-            <div style={{ ...grey, padding: '5px 0' }}>Al arrastrar, acá se ve cuántos pulsos se corre la grilla.</div>
+            <div style={{ ...grey, padding: '5px 0' }}>Tocá un bloque para ver su color y escucharlo.</div>
           )}
         </div>
       )}
@@ -861,7 +906,7 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
           {showEditToggle && (
           <button
             data-edit-toggle
-            title={editMode ? 'Salir del modo edición: los carriles vuelven a mover el reproductor' : 'Ver cada cuadratura con su color, cambiarle el color con un toque y correr toda la grilla arrastrando'}
+            title={editMode ? 'Salir del modo edición: los carriles vuelven a mover el reproductor' : 'Ver cada cuadratura con su color y escucharla'}
             style={editMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
             onClick={() => onEditModeChange(!editMode)}
           >
@@ -890,20 +935,15 @@ function NoChangeGuard({ entry, noChangeConfirmed, onConfirm }: { entry: ReviewE
 }
 
 // ------------------------------------------------------------------ detail panel
-function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: ReviewEntry; state: ReviewState; vocal: VocalState; melody?: VocalState; rhythm?: VocalState; onNext?: () => void }) {
+function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; state: ReviewState; dudas: DudasState; onNext?: () => void }) {
   // Two tabs: this track's cue corrections (unchanged, everything below), and its "Preguntas" (voice, melody and
   // rhythm doubts - VocalTab) - previously a whole separate, standalone, cross-track section; now scoped to this track.
   const [tab, setTab] = useState<'cues' | 'foco'>('cues')
-  // questionContentId(entry), never entry.contentId directly - see that function's own header: a "new" track's
-  // vocal/melody/rhythm questions stay keyed by its pipeline trackId even after Rekordbox import, while
-  // entry.contentId itself switches to the real Rekordbox id at that point (2026-10-08 bug fix).
-  const qcid = useMemo(() => questionContentId(entry), [entry])
-  const vocalPendingCount = useMemo(() => (qcid ? pendingCountByContentId(vocal.questions).get(qcid) ?? 0 : 0), [vocal.questions, qcid])
-  const otherPendingCount = useMemo(() => {
-    if (!qcid) return 0
-    return [melody, rhythm].reduce((n, s) => n + (s ? pendingCountByContentId(s.questions).get(qcid) ?? 0 : 0), 0)
-  }, [melody, rhythm, qcid])
-  const questionsPendingCount = vocalPendingCount + otherPendingCount
+  // "Dudas" nuevo (2026-11-13): compás/frase/voz/conflictos de cues de ESTE track, por su contentId real
+  // (nunca qcid - esas preguntas solo existen para un plan HARM vigente/bloqueado, que ya está en
+  // Rekordbox con un contentId real).
+  const trackDudas = useMemo(() => dudas.questions.filter((q) => q.contentId === entry.contentId), [dudas.questions, entry.contentId])
+  const questionsPendingCount = trackDudas.length
   const cueHasDoubts = hasCueDoubts(entry)
   // The track is genuinely done - nothing left in either tab - only once it's actually been approved/written, not
   // merely "no flags right now": a track with 0 open questions and 0 cue flags but still decision.status==='pending'
@@ -921,7 +961,6 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
   const [vocalChangesOpen, setVocalChangesOpen] = useState(false)
   // The +10-cues trim suggestions list: same pattern - the warning + count always show (it explains why writing is
   // blocked), only the per-cue rows collapse behind "Ver sugerencias (N)".
-  const [trimOpen, setTrimOpen] = useState(false)
   const preview = state.previews[entry.key] ?? null
   const previewError = state.previewErrors[entry.key] ?? null
   const saved = useMemo(() => initialDraftFor(entry), [entry])
@@ -990,28 +1029,24 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
   }, [cuePlaying])
 
   useEffect(() => {
-    setTab('cues') // instant default while the vocal fetch (below) is still deciding
+    setTab('cues') // instant default while the tab choice (below) is still deciding
     setDraft(initialDraftFor(entry))
     setAdjustPanelOpen(false)
     setCueTableOpen(false)
     setVocalChangesOpen(false)
-    setTrimOpen(false)
     setPlayheadSeconds(0)
     setCuePlaying(false)
     setAudioMode('clip')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.key, entry.decision.decided_at, entry.stale])
 
-  // Picks whichever tab actually has something to do, but ONLY ONCE per track (when VocalState's fetch has
-  // settled) - not a live recomputation. Answering the track's last vocal question used to yank the view straight
-  // to "Corregir cues" the instant vocalPendingCount hit 0, mid-answer, before the user asked for it; this only
-  // runs again when entry.key changes (a different track) or vocal.loading flips false->true->false (a fresh
-  // fetch), never merely because the count changed underneath an already-open tab.
+  // Picks whichever tab actually has something to do, but ONLY ONCE per track - not a live recomputation.
+  // Answering the track's last question used to yank the view straight to "Corregir cues" the instant the count
+  // hit 0, mid-answer, before the user asked for it; this only runs again when entry.key changes (a different track).
   useEffect(() => {
-    if (vocal.loading) return
     setTab(!cueHasDoubts && questionsPendingCount > 0 ? 'foco' : 'cues')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entry.key, vocal.loading])
+  }, [entry.key])
 
   // Cleared only when the TRACK changes (same deps as this fetch): clearing it in the reset effect above, which also
   // runs when the decision changes, emptied the waveform on every approval with nothing to fetch it again.
@@ -1038,110 +1073,23 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
     const t = setTimeout(() => setGridShift(null), 6000)
     return () => clearTimeout(t)
   }, [gridShift])
-  // After the global "Aplicar" sends the marked colours, the cues of this track may have changed: fetch them again.
-  const questionStates: Partial<Record<QuestionKind, VocalState>> = { vocal, melody, rhythm }
-  const applyingAnswers = [vocal, melody, rhythm].some((s) => s?.applying)
-  const wasApplying = useRef(false)
-  useEffect(() => {
-    if (wasApplying.current && !applyingAnswers && (editMode || tab === 'foco')) {
-      void state.refresh().then(() => loadPreview(entry.key, draft))
-    }
-    wasApplying.current = applyingAnswers
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [applyingAnswers])
   const quadInfo = preview?.quadratureInfo ?? null
   const quadratures = preview?.quadratures ?? []
-  const stagedOf = (kind: QuestionKind, id: string) => questionStates[kind]?.staged.get(id)
   const timelineEdit = editMode && preview && quadInfo ? {
     quadratures,
     info: quadInfo,
-    bitsOf: (q: PreviewQuadrature) => bitsWithStaged(q, quadInfo, stagedOf),
+    bitsOf: (q: PreviewQuadrature) => q.stateBits,
     shift: gridShift,
-    onDrag: (n: number, q: PreviewQuadrature) => setGridShift({ n, quadrature: q.quadrature, result: shiftGridDraft(draft, preview, n), dropped: false }),
-    onDrop: () => {
-      if (!gridShift || gridShift.n === 0 || !gridShift.result) return setGridShift(null)
-      setDraft(gridShift.result.draft)
-      setGridShift({ ...gridShift, dropped: true })
-    },
     onPick: (q: PreviewQuadrature) => setEditing(q.quadrature),
   } : undefined
   const editingQuad = editMode && quadInfo && editing !== null ? quadratures.find((q) => q.quadrature === editing) ?? null : null
-  // 2026-10-09 (paso 2): which kind(s) have a real open doubt on the exact quadrature being edited, named
-  // explicitly - shown inline in QuadratureEditor so picking a colour here is never a guess about which doubt
-  // (Voz/Melodía/Ritmo) it actually answers.
-  const editingQuadQuestions = useMemo(() => {
-    if (!editingQuad) return []
-    const out: { kind: QuestionKind; question: VocalQuestion }[] = []
-    for (const [kind, state] of [['vocal', vocal], ['melody', melody], ['rhythm', rhythm]] as [QuestionKind, VocalState | undefined][]) {
-      const q = findQuestionForQuadratures(state?.questions ?? [], qcid, [editingQuad.quadrature])
-      if (q) out.push({ kind, question: q })
-    }
-    return out
-  }, [editingQuad, vocal, melody, rhythm, qcid])
-  const pickColor = (q: PreviewQuadrature, bits: string) => {
-    if (!quadInfo) return
-    for (const step of colorPickSteps(q, quadInfo, bits) ?? []) questionStates[step.kind]?.stageQuadrature(step.id, quadInfo.contentId, q.quadrature, step.respuesta, step.confirmed)
-  }
 
-  // ---- "Dudas" (2026-10-09, fusión de "Preguntas"+"Foco", paso 1 del rediseño): voice/melody/rhythm doubts mixed
-  // by time, one at a time, waveform-focused, with the same 8-colour palette "Editar cuadraturas" already has.
-  // Reuses colorPickSteps/pickColor above unchanged - a colour picked here stages the exact same draft, in the
-  // exact same files/format "Preguntas" (removed) used. The kind (Voz/Melodía/Ritmo) is always shown explicitly
-  // next to the doubt, never ambiguous (see the KIND_LABEL pill rendered below).
-  const mixed = useMemo(() => mixedDoubts(vocal.questions, melody?.questions, rhythm?.questions, qcid), [vocal.questions, melody?.questions, rhythm?.questions, qcid])
-  // A staged-but-not-yet-applied pick, OR a plain confirm (colour picked, bit left as the automatic guess), counts
-  // as answered here too - withLocalAnswer is the one place that knows this rule (2026-10-12: see the "10 de 17"
-  // diagnosis - picking the colour the system already had used to stage NOTHING, so the doubt never resolved).
-  const mixedDisplay = useMemo(
-    () => mixed.map((q) => { const vs = questionStates[kindOf(q)]; return withLocalAnswer(q, vs?.staged.get(q.id), vs?.confirmed.has(q.id) ?? false) }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mixed, vocal.staged, vocal.confirmed, melody?.staged, melody?.confirmed, rhythm?.staged, rhythm?.confirmed],
-  )
-  const [focoIndex, setFocoIndex] = useState(0)
-  useEffect(() => setFocoIndex(0), [entry.key])
-  const focoSafeIndex = mixedDisplay.length ? Math.min(focoIndex, mixedDisplay.length - 1) : 0
-  // focoCurrent (raw, from `mixed`) is what's actually sent to stageAnswer/pickColor - the same object identity
-  // KindTab's own saveDraft() uses (never the staged-overlaid display copy). focoDisplay is display-only (answer
-  // status text), same index, same doubt.
-  const focoCurrent = mixed[focoSafeIndex] as VocalQuestion | undefined
-  const focoDisplay = mixedDisplay[focoSafeIndex] as VocalQuestion | undefined
-  const focoProgress = progressOf(mixedDisplay)
-  const focoComplete = focoProgress.total > 0 && focoProgress.answered === focoProgress.total
-  // "Anterior/Siguiente pendiente" (2026-10-12, traído de vuelta): salta derecho a la próxima duda sin resolver en
-  // esa dirección, saltando las que ya están resueltas - en un track con 17 dudas, clickear "Siguiente" 17 veces
-  // una por una (lo que había hasta ahora) es justo lo que hacía invisible cuáles seguían pendientes. Para volver a
-  // mirar una ya resuelta están los puntos de abajo (click directo a cualquier índice).
-  const focoPrevIdx = adjacentPendingIndex(mixedDisplay, focoSafeIndex, -1)
-  const focoNextIdx = adjacentPendingIndex(mixedDisplay, focoSafeIndex, 1)
-  const focoQuad = focoCurrent && quadratures.length ? quadratures.find((q) => q.quadrature === focoCurrent.quadrature) ?? null : null
-  const focoBits = focoQuad && quadInfo ? bitsWithStaged(focoQuad, quadInfo, stagedOf) : null
-  const focoDurationMs = (threeBand?.durationSeconds ?? 0) * 1000
-  const focoSpans = focoCurrent && focoDurationMs > 0 ? computeFocusSpans(focoCurrent.startMs, focoCurrent.endMs, focoDurationMs, colors.accent, colors.sidebar) : undefined
-  // Auto-advances to the next still-pending doubt, same as KindTab's own saveDraft() - a "virtual" projection of
-  // the pick (colorPickSteps can touch up to 3 different kinds' staged maps, none of which have re-rendered yet
-  // at this point in the same tick) rather than trusting the not-yet-updated staged maps above.
-  const focoPickColor = (bits: string) => {
-    if (!focoQuad || !quadInfo) return
-    const steps = colorPickSteps(focoQuad, quadInfo, bits) ?? []
-    for (const step of steps) questionStates[step.kind]?.stageQuadrature(step.id, quadInfo.contentId, focoQuad.quadrature, step.respuesta, step.confirmed)
-    // Every step confirms its id (even respuesta:null ones - "the colour matched, nothing to stage, but seen").
-    const touched = new Map(steps.map((s) => [s.id, s.respuesta ?? undefined]))
-    const virtual = mixedDisplay.map((q) => (touched.has(q.id) ? withLocalAnswer(q, touched.get(q.id), true) : q))
-    const next = nextPendingIndex(virtual, focoSafeIndex)
-    if (next !== -1) setFocoIndex(next)
-  }
-  // "Automático" = stage 'no_se' for THIS doubt's own kind only (never the other two bits a colour pick could also
-  // touch) - exactly what "No sé" already means elsewhere ("se usa el resultado automático de siempre").
-  const focoAutomatic = () => {
-    if (!focoCurrent) return
-    const state = questionStates[kindOf(focoCurrent)]
-    if (!state) return
-    state.stageAnswer(focoCurrent, 'no_se')
-    const virtual = mixedDisplay.map((q) => (q.id === focoCurrent.id ? withLocalAnswer(q, 'no_se', true) : q))
-    const next = nextPendingIndex(virtual, focoSafeIndex)
-    if (next !== -1) setFocoIndex(next)
-  }
-  const focoGoto = (i: number) => { if (i >= 0) setFocoIndex(i) }
+  // ---- "Dudas" (2026-11-13, contrato único - reemplaza por completo la versión mixedDoubts/melody/rhythm,
+  // que dependía de endpoints ya retirados server-side). Lista simple de compás/frase/voz/conflictos de
+  // cues de ESTE track (trackDudas, calculado más arriba), ordenada por tiempo real - sin color-picking,
+  // sin índice de cuadratura: cada ítem ya trae su segundos + "Compás N · pulso M" reales
+  // (review_questions_v1.open_dudas_questions()), y "Escuchar" salta ahí de verdad (seekToFlagTime, abajo).
+  const dudasAnswering = dudas.answering
 
   const centerMs = preview ? firstCueMs(preview) : null
   const playheadMs = centerMs !== null ? cueClipStartSeconds(centerMs, REVIEW_CLIP_PAD_SECONDS, audioMode === 'full') * 1000 + playheadSeconds * 1000 : null
@@ -1181,47 +1129,10 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
     setPendingFlagSeek(absoluteSeconds)
   }
 
-  // "Dudas" (2026-10-09): moving to a different doubt (Anterior/Siguiente, or a "Responder" jump from a cue flag)
-  // now actually seeks the player there, same as "Preguntas" always playing the right clip used to guarantee -
-  // without it, the merged tab would only highlight the doubt's span on the waveform without ever sounding it.
-  useEffect(() => {
-    if (tab !== 'foco' || !focoCurrent) return
-    seekToFlagTime(focoCurrent.startMs / 1000)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, focoCurrent?.id])
-
   const rows = preview ? cueComparison(preview) : []
-  // HARM-scheme trim priority (2026-10-16) needs to know which quadratures ARC_LOW_CONFIDENCE already flagged -
-  // a no-op Set for every other scheme (cueTier only reads it when state_scheme === 'HARM').
-  const lowConfidenceQuadratures = useMemo(() => {
-    const flag = entry.flags.find((f) => f.code === 'ARC_LOW_CONFIDENCE')
-    return new Set(flag ? flagWindows(flag).flatMap((w) => w.quadratures) : [])
-  }, [entry.flags])
-  // OVER_LIMIT trim suggestion (never auto-applied) - recomputed from preview.after every render, so it shrinks
-  // on its own as the user accepts a suggestion or removes a cue by hand, with no extra sync logic.
-  const trimSuggestions = preview ? suggestedCueTrim(preview.after, 10, lowConfidenceQuadratures) : []
-  const trimIndices = useMemo(() => new Set(trimSuggestions.map((s) => s.index)), [trimSuggestions])
-  // 2026-10-09 (paso 6 del rediseño): a few alternating bright/dim frames the MOMENT this track first goes over
-  // the cue limit - a brief flicker, not a loop - then it settles on the permanent dim/tenue marker style above.
-  // Tracked per track (entry.key) so re-selecting an already-over-limit track doesn't flicker again every time.
-  const [trimFlickerBright, setTrimFlickerBright] = useState(false)
-  const trimFlickerSeenRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (trimSuggestions.length === 0) { trimFlickerSeenRef.current = null; return }
-    if (trimFlickerSeenRef.current === entry.key) return
-    trimFlickerSeenRef.current = entry.key
-    let n = 0
-    setTrimFlickerBright(true)
-    const id = setInterval(() => {
-      n += 1
-      setTrimFlickerBright((b) => !b)
-      if (n >= 4) { clearInterval(id); setTrimFlickerBright(false) }
-    }, 90)
-    return () => clearInterval(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entry.key, trimSuggestions.length > 0])
-  const phase = draft.phase_offset_beats
-  const approveLabel = hasCorrections(draft) ? 'Guardar corrección y aprobar' : 'Aprobar'
+  // 2026-11-13 (contrato único, point 4): "Aprobar" ya no existe como concepto separado - este es el
+  // ÚNICO botón de guardar, y lo que guarda siempre son los cue_overrides reales (hoy solo "Quitar").
+  const approveLabel = 'Guardar cambios'
   const summary = changeSummary(preview)
   const noChangeConfirmed = !!preview && state.noChangeOk[entry.key] === preview.stateHash
   const blockedByNoChange = !!summary?.noChange && !noChangeConfirmed
@@ -1260,7 +1171,6 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
           entryKey={entry.key}
           onDeleted={(key) => {
             state.removeEntry(key)
-            if (qcid) vocal.removeTrack(qcid)
           }}
         />
       </div>
@@ -1306,106 +1216,63 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
                 </div>
               )}
               <CueAudioPlayer ref={cuePlayerRef} entryKey={entry.key} preview={preview} onTimeUpdate={setPlayheadSeconds} onPlayingChange={setCuePlaying} mode={audioMode} onModeChange={setAudioMode} editMode={false} onEditModeChange={() => {}} showEditToggle={false} />
-              <Timeline
-                entryKey={entry.key}
-                trackName={entry.name}
-                preview={preview ?? ({ ...entry, after: [], proposal: [], grid: [], firstAudibleMs: null } as unknown as ReviewPreview)}
-                draft={draft}
-                selectedIndex={null}
-                waveform={null}
-                threeBand={threeBand}
-                currentTimeSeconds={currentTimeSeconds}
-                triggerCenterMs={null}
-                onSeek={centerMs !== null ? (ms) => seekPreservingPlayState(audioMode === 'full' ? ms / 1000 : ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
-                onJumpPulses={handleJumpPulses}
-                focusSpans={focoSpans}
-              />
 
-              {mixedDisplay.length === 0 ? (
-                <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Este track no tiene dudas de voz, melodía ni ritmo.</div>
-              ) : focoComplete ? (
-                <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderRadius: 8, background: colors.goodWash, color: colors.good, fontSize: 12.5, fontWeight: 600, marginBottom: 10 }}>
-                  <Check size={14} style={{ flex: 'none', marginTop: 1 }} />
-                  Las {focoProgress.total} {focoProgress.total === 1 ? 'duda' : 'dudas'} de este track están resueltas.
+              {/* 2026-11-13 (contrato único): "Dudas" nuevo - compás/frase/voz/conflictos de cues, en
+                  lista simple ordenada por tiempo real (nunca índice de cuadratura). "Escuchar" salta el
+                  reproductor de arriba a la posición real de cada una. Reemplaza por completo la versión
+                  anterior (voz/melodía/ritmo mezclados con selector de color) - esos dos endpoints están
+                  retirados server-side. */}
+              {dudas.error ? (
+                <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12, marginBottom: 10 }}>
+                  <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
+                  <span>No se pudieron leer las preguntas: {dudas.error}</span>
                 </div>
+              ) : dudas.loading ? (
+                <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Cargando preguntas…</div>
+              ) : trackDudas.length === 0 ? (
+                <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Este track no tiene dudas de compás, frase, voz ni conflictos de cues.</div>
               ) : (
-                <div style={{ fontSize: 11.5, color: colors.textFaint, marginBottom: 10 }}>{focoProgress.answered} de {focoProgress.total} resueltas</div>
-              )}
-
-              {focoCurrent && focoDisplay && (
-                <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 14, background: colors.card }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-                    <button style={smallBtn} disabled={focoPrevIdx === -1} onClick={() => focoGoto(focoPrevIdx)} title="Salta a la duda pendiente anterior">◀ Anterior pendiente</button>
-                    <button style={smallBtn} disabled={focoNextIdx === -1} onClick={() => focoGoto(focoNextIdx)} title="Salta a la próxima duda pendiente">Siguiente pendiente ▶</button>
-                    <span style={{ fontSize: 11, color: colors.textFaint }}>Duda {focoSafeIndex + 1} de {mixedDisplay.length}</span>
-                    <span style={{ ...smallBtn, cursor: 'default', background: colors.accentWash, color: colors.text, pointerEvents: 'none' }}>{KIND_LABEL[kindOf(focoCurrent)]}</span>
-                  </div>
-                  {/* 2026-10-12 (traído de vuelta, mismo patrón que "Vocales" tenía antes de la fusión en "Dudas"):
-                      un punto por duda - relleno = resuelta (respondida, confirmada o ya guardada), hueco =
-                      pendiente, anillo en la que está abierta ahora. Click directo a cualquiera para revisarla de
-                      nuevo sin tener que ir pasando una por una. */}
-                  {mixedDisplay.length > 1 && (
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 10 }}>
-                      {mixedDisplay.map((q, i) => {
-                        const done = !isPending(q)
-                        return (
-                          <button
-                            key={q.id}
-                            title={`Duda ${i + 1} (${KIND_LABEL[kindOf(q)]})${done ? ' - resuelta' : ' - pendiente'}`}
-                            onClick={() => focoGoto(i)}
-                            style={{
-                              width: 9, height: 9, padding: 0, borderRadius: '50%', flex: 'none',
-                              border: `1px solid ${i === focoSafeIndex ? colors.text : done ? colors.accent : colors.cardBorder}`,
-                              background: done ? colors.accent : 'transparent',
-                              cursor: 'pointer',
-                            }}
-                          />
-                        )
-                      })}
-                    </div>
-                  )}
-                  <div style={{ fontSize: 12.5, color: colors.textDim, marginBottom: 4 }}>
-                    {focoCurrent.startLabel} → {focoCurrent.endLabel} · {questionFactsLine(focoCurrent)}
-                  </div>
-                  {focoCurrent.reasons.length > 0 && <div style={{ fontSize: 12, color: colors.text, fontWeight: 600, marginBottom: 8 }}>{focoCurrent.reasons.join(' ')}</div>}
-                  <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>Estado: {answerStatusLabel(focoDisplay)}</div>
-
-                  {quadInfo && focoQuad ? (
-                    <>
-                      <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>¿De qué color es?</div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, marginBottom: 10 }}>
-                        {quadInfo.palette.map((p) => {
-                          const allowed = canPickBits(focoQuad, quadInfo, p.bits)
-                          const picked = focoBits !== null && p.bits === focoBits
-                          return (
-                            <button
-                              key={p.bits}
-                              data-pick-bits={p.bits}
-                              aria-pressed={picked}
-                              disabled={applyingAnswers || !allowed}
-                              title={allowed ? COLOR_ES[p.colorLabel] : 'Este tema no tiene melodía calculada: la armonía no se puede cambiar a mano, solo la voz y el ritmo.'}
-                              onClick={() => focoPickColor(p.bits)}
-                              style={{
-                                display: 'flex', alignItems: 'center', gap: 6, textAlign: 'left', padding: '6px 8px', borderRadius: 8, fontFamily: 'inherit', fontSize: 11,
-                                cursor: applyingAnswers || !allowed ? 'default' : 'pointer', opacity: allowed ? 1 : 0.35, color: colors.text,
-                                background: picked ? colors.raised : 'transparent', border: `${picked ? 2 : 1}px solid ${picked ? colors.accent : colors.inputBorder}`,
-                              }}
-                            >
-                              <span style={{ width: 14, height: 14, borderRadius: 4, flex: 'none', background: swatch(p.colorLabel) }} />
-                              {COLOR_ES[p.colorLabel]}
-                            </button>
-                          )
-                        })}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {trackDudas.map((q) => {
+                    const busy = dudasAnswering === q.id
+                    return (
+                      <div key={q.id} style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 14, background: colors.card }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                          <span style={{ ...smallBtn, cursor: 'default', background: colors.accentWash, color: colors.text, pointerEvents: 'none' }}>{DUDA_KIND_LABEL[q.kind]}</span>
+                          <span style={{ fontSize: 11, color: colors.textFaint }}>{q.barLabel}</span>
+                          {q.seconds !== null && (
+                            <button style={smallBtn} onClick={() => seekToFlagTime(q.seconds as number)}>Escuchar</button>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 12.5, color: colors.textDim, marginBottom: 10 }}>{q.message}</div>
+                        {(q.kind === 'compas' || q.kind === 'frase') && (
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {(q.candidates ?? []).map((c, i) => (
+                              <button
+                                key={i}
+                                disabled={busy}
+                                style={busy ? buttonDisabled : smallBtn}
+                                onClick={() => void (q.kind === 'compas'
+                                  ? dudas.answerCompas(q, { bar_residue: c.bar_residue as number })
+                                  : dudas.answerFrase(q, { phrase_residue: c.phrase_residue as number }))}
+                              >
+                                {c.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {q.kind === 'voz' && (
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void dudas.answerVoz(q, 'si')}>Sí hay voz</button>
+                            <button disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void dudas.answerVoz(q, 'no')}>No hay voz</button>
+                          </div>
+                        )}
+                        {q.kind === 'cue_conflict' && (
+                          <div style={{ fontSize: 11, color: colors.textFaint }}>Sin acción acá - escuchá y, si no estás de acuerdo con el plan nuevo, corregí el cue directamente en Rekordbox.</div>
+                        )}
                       </div>
-                      <div style={{ fontSize: 10.5, color: colors.textFaint, marginBottom: 10 }}>{bitsText(focoBits ?? focoQuad.stateBits, quadInfo.scheme)}</div>
-                    </>
-                  ) : (
-                    <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>Cargando la paleta de colores…</div>
-                  )}
-
-                  <button disabled={applyingAnswers} style={applyingAnswers ? buttonDisabled : smallBtn} onClick={focoAutomatic}>
-                    Automático (valor del sistema)
-                  </button>
+                    )
+                  })}
                 </div>
               )}
             </>
@@ -1432,7 +1299,7 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
       {chipsFor(entry).filter((c) => flagQuestionKind(c.code) === null).length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
           {chipsFor(entry).filter((c) => flagQuestionKind(c.code) === null).map((c) => (
-            <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, vocalPendingCount)} />
+            <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, undefined)} />
           ))}
         </div>
       )}
@@ -1466,21 +1333,15 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
             onSeek={centerMs !== null ? (ms) => seekPreservingPlayState(audioMode === 'full' ? ms / 1000 : ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
             onJumpPulses={handleJumpPulses}
             edit={timelineEdit}
-            trimCandidates={trimIndices}
-            trimFlickerBright={trimFlickerBright}
           />
           {editingQuad && quadInfo && preview && (
             <QuadratureEditor
               inline
               quadrature={editingQuad}
               info={quadInfo}
-              bits={bitsWithStaged(editingQuad, quadInfo, stagedOf)}
               positionLabel={moveLabel(preview.grid, editingQuad.absolutePulse - 1, editingQuad.endPulse - editingQuad.absolutePulse)}
               colorHex={swatch}
-              locked={applyingAnswers}
-              onPick={(bits) => pickColor(editingQuad, bits)}
               onClose={() => setEditing(null)}
-              pendingQuestions={editingQuadQuestions}
             />
           )}
 
@@ -1523,66 +1384,13 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
             )
           })()}
 
-          {preview && trimSuggestions.length > 0 && (
-            <div style={{ marginBottom: 10, padding: '10px 12px', background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <button style={{ ...smallBtn, display: 'flex', alignItems: 'center', gap: 4 }} onClick={() => setTrimOpen((v) => !v)}>
-                  {trimOpen ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />}
-                  {preview.after.length} cues, Rekordbox admite 10 — Ver sugerencias ({trimSuggestions.length})
-                </button>
-                <HelpIcon label="Por qué se sugieren estos cues" align="left">
-                  Se sugiere sacar primero las secciones sin voz ni armonía/melodía, después las que tienen armonía/melodía pero no voz, y recién como último recurso una con voz - dentro de cada nivel, la sección más corta primero. Nada se quita hasta que lo confirmes.
-                </HelpIcon>
-              </div>
-              {trimOpen && (
-              <div style={{ marginTop: 6 }}>
-              {trimSuggestions.map((s) => {
-                const c = preview.after.find((x) => x.index === s.index)
-                // "Compás N" is already counted from bar 1 of the track; pairing it with the cyclic 1..4 pulse
-                // (barPulseLabel's usual meaning elsewhere) would print "pulso 1" for nearly every cue here, since
-                // Memory Cues are always snapped to a downbeat - not useful for telling suggestions apart. Uses
-                // absolutePulse instead: the pulse counted from the very first pulse of the track, never resetting.
-                const cueLabel = [
-                  c?.quadrature != null ? `Cuadratura ${c.quadrature}` : null,
-                  c?.bar != null ? `Compás ${c.bar}` : null,
-                  c?.absolutePulse != null ? `pulso ${c.absolutePulse}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-                // Short form: the per-row reason text repeats "Se sugiere sacar este cue[...]" on every row, which
-                // the compact header + the (?) above already cover - only the specific clause after ":" is useful here.
-                const reasonShort = s.reasonEs.replace(/^Se sugiere sacar este cue(?: como último recurso)?: /, '')
-                return (
-                  <div key={s.index} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', fontSize: 11.5 }}>
-                    <span style={{ width: 9, height: 9, borderRadius: '50%', flex: 'none', background: swatch(c?.color_label ?? null) }} />
-                    <span>
-                      <b style={{ color: colors.text }}>{cueLabel || '—'}</b>
-                      <span style={{ color: colors.textDim }}> — {reasonShort}</span>
-                    </span>
-                    <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => setDraft(toggleDeleteCue(draft, s.index))}>
-                      Quitar
-                    </button>
-                  </div>
-                )
-              })}
-              <button
-                style={{ ...smallBtn, marginTop: 6 }}
-                onClick={() => setDraft(trimSuggestions.reduce((d, s) => toggleDeleteCue(d, s.index), draft))}
-              >
-                Aceptar todas las sugerencias ({trimSuggestions.length})
-              </button>
-              </div>
-              )}
-            </div>
-          )}
-
           <div style={{ marginBottom: 4 }}>
             {summary && summary.noChange && <NoChangeGuard entry={entry} noChangeConfirmed={noChangeConfirmed} onConfirm={confirmNoChange} />}
             {summary && !summary.noChange && <div style={{ ...grey, marginBottom: 8 }}>Con esta opción: {changeText(summary)}.</div>}
             <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>¿Está bien así?</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
               {approveButton(approveLabel)}
-              <button style={smallBtn} onClick={() => setAdjustPanelOpen(true)} title="Fase/pulso 1, corrimiento fino y ajustar un cue en particular">⋯ Ajustar</button>
+              <button style={smallBtn} onClick={() => setAdjustPanelOpen(true)} title="Ver y quitar cues de este track, o volver a la propuesta">⋯ Cues</button>
             </div>
             {approveStatus}
           </div>
@@ -1590,7 +1398,7 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
           {adjustPanelOpen && (
             <div
               role="complementary"
-              aria-label="Ajustes del track"
+              aria-label="Cues del track"
               onClick={() => setAdjustPanelOpen(false)}
               style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 900, display: 'flex', justifyContent: 'flex-end' }}
             >
@@ -1599,7 +1407,7 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
                 style={{ width: 'min(440px, 94vw)', height: '100%', background: colors.card, borderLeft: `1px solid ${colors.cardBorder}`, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 4 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>Ajustes</div>
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>Cues del track</div>
                   <button style={smallBtn} onClick={() => setAdjustPanelOpen(false)}>✕ Cerrar</button>
                 </div>
 
@@ -1611,46 +1419,8 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
                     <div>En la grilla de Rekordbox, el <b>compás 1</b> empieza en {formatMs(preview.bar1Ms)}.</div>
                     {phraseLabel(preview) && <div style={{ color: preview.phrase?.status === 'ALIGNED' ? colors.good : colors.warn, fontWeight: 600 }}>{phraseLabel(preview)}</div>}
                     {preview.firstAudible && <div>Primer sonido: <b>{barPulseLabel(preview.firstAudible.bar, preview.firstAudible.pulse)}</b> <span style={grey}>({formatMs(preview.firstAudible.ms)})</span></div>}
-                    {preview.analyzerBeat1 && <div>El análisis cuenta su primer pulso en: <b>{barPulseLabel(preview.analyzerBeat1.bar, preview.analyzerBeat1.pulse)}</b> <span style={grey}>({formatMs(preview.analyzerBeat1.ms)})</span></div>}
                   </div>
                 )}
-
-                <div style={{ marginBottom: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>¿Dónde empieza el compás de verdad?</div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
-                    {[0, 1, 2, 3].map((k) => (
-                      <button key={k} title={phaseSentence(k)} style={{ ...smallBtn, ...(phase === k ? { background: colors.accent, color: colors.accentText } : {}) }} onClick={() => setDraft(setPhase(draft, k))}>
-                        Pulso {k + 1}
-                      </button>
-                    ))}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: colors.textDim }}>
-                    {phaseSentence(phase)} Cada cue SE MUEVE al pulso {phase + 1} más cercano de la grilla de Rekordbox - esto es lo que resuelve "cuál pulso es el compás real" cuando el análisis y Rekordbox no coinciden. La línea de tiempo de arriba muestra la vista previa al toque.
-                    {phase !== saved.phase_offset_beats && <span style={{ color: colors.warn }}> (Guardada: pulso {saved.phase_offset_beats + 1}. Tocá Aprobar para guardar el cambio.)</span>}
-                  </div>
-                </div>
-
-                <div style={{ marginBottom: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 2 }}>Ajuste fino adicional: correr todos los cues <span style={{ fontWeight: 400, color: colors.textDim }}>({globalShiftText(draft.global_shift)})</span></div>
-                  <div style={{ ...grey, marginBottom: 4 }}>
-                    Esto es DISTINTO del pulso de arriba: no elige cuál pulso es el compás real, sino que corre TODO el resultado ya resuelto por esa elección un poco más - por ejemplo, si el análisis cuenta los compases bien alineado en pulso pero desfasado un compás entero o medio compás de más. Usalo solo si, después de elegir el pulso correcto arriba, hace falta correr todo un poco más - no es otra forma de elegir la fase, es una corrección aparte que se suma encima.
-                  </div>
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    <button
-                      style={smallBtn}
-                      disabled={!preview || playheadMs === null}
-                      title="Llevá el reproductor a donde arranca de verdad la música y tocá acá: corre todos los cues los compases necesarios (lo mismo que ±1 compás, sin tantear)"
-                      onClick={() => { const r = preview && playheadMs !== null ? startHereDraft(draft, preview, playheadMs) : null; if (r) setDraft(r.draft) }}
-                    >Empieza acá (posición del reproductor)</button>
-                    <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'bars', -1))}>− 1 compás</button>
-                    <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'bars', 1))}>+ 1 compás</button>
-                    <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'beats', -2))}>− 2 pulsos</button>
-                    <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'beats', -1))}>− 1 pulso</button>
-                    <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'beats', 1))}>+ 1 pulso</button>
-                    <button style={smallBtn} onClick={() => setDraft(shiftAll(draft, 'beats', 2))}>+ 2 pulsos</button>
-                    <button style={smallBtn} disabled={!draft.global_shift.bars && !draft.global_shift.beats} onClick={() => setDraft({ ...draft, global_shift: { bars: 0, beats: 0 } })}>Sin corrimiento</button>
-                  </div>
-                </div>
 
                 <button style={{ ...smallBtn, marginBottom: 8 }} onClick={() => setCueTableOpen((v) => !v)}>
                   {cueTableOpen ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />} Ajustar un cue en particular
@@ -1677,8 +1447,6 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
                             </td>
                             <td style={td}>{removed ? '' : shiftText(r.shift)}</td>
                             <td style={{ ...td, whiteSpace: 'nowrap' }}>
-                              <button style={smallBtn} onClick={(e) => { e.stopPropagation(); setDraft(moveCue(draft, r.index, -1)) }}>◀ 1 compás</button>{' '}
-                              <button style={smallBtn} onClick={(e) => { e.stopPropagation(); setDraft(moveCue(draft, r.index, 1)) }}>1 compás ▶</button>{' '}
                               <button style={smallBtn} onClick={(e) => { e.stopPropagation(); setDraft(removed ? resetCue(draft, r.index) : toggleDeleteCue(draft, r.index)) }}>{removed ? 'Devolver' : 'Quitar'}</button>
                             </td>
                           </tr>
@@ -1707,7 +1475,7 @@ function ReviewDetail({ entry, state, vocal, melody, rhythm, onNext }: { entry: 
 }
 
 // ------------------------------------------------------------------ the section
-export default function ReviewSection({ state, vocal, melody, rhythm, libraries }: { state: ReviewState; vocal: VocalState; melody?: VocalState; rhythm?: VocalState; libraries?: LibraryState }) {
+export default function ReviewSection({ state, dudas, libraries }: { state: ReviewState; dudas: DudasState; libraries?: LibraryState }) {
   const sectionRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listMaxHeight = useAvailableListHeight(sectionRef, listRef)
@@ -1738,26 +1506,6 @@ export default function ReviewSection({ state, vocal, melody, rhythm, libraries 
     setSelectedKeys(new Set())
   }
   const { entries, groups } = state
-  const questionStates = [vocal, melody, rhythm].filter((s): s is VocalState => !!s)
-  const stagedTotal = questionStates.reduce((n, s) => n + s.staged.size, 0)
-  const applyingState = questionStates.find((s) => s.applying) ?? null
-  const anyApplying = applyingState !== null
-  const applyAllStaged = async () => {
-    for (const s of questionStates) if (s.staged.size > 0) await s.applyStaged()
-  }
-  const vocalPendingByContentId = useMemo(() => pendingCountByContentId(vocal.questions), [vocal.questions])
-  // How many of THIS track's vocal answers are marked (staged, not yet applied) - for the small "N marcadas"
-  // badge on each row in the list below, so you can tell which tracks you already went through without opening
-  // them, even after leaving and coming back. Purely additive to the existing row layout/chips.
-  const vocalStagedByContentId = useMemo(() => {
-    const map = new Map<string, number>()
-    if (vocal.staged.size === 0) return map
-    for (const q of vocal.questions) {
-      if (!vocal.staged.has(q.id)) continue
-      map.set(q.contentId, (map.get(q.contentId) ?? 0) + 1)
-    }
-    return map
-  }, [vocal.questions, vocal.staged])
   useEffect(() => setPlaylist(resolveInitialGroup(groups, loadPersistedPlaylistFilter())), [groups])
   const choosePlaylist = (id: string) => {
     setPlaylist(id)
@@ -1786,9 +1534,6 @@ export default function ReviewSection({ state, vocal, melody, rhythm, libraries 
   const saveBlock = saveBlockReason(state.saves)
   const failedSaves = Object.entries(state.saves).filter(([, sv]) => sv.status === 'failed')
   const reasons = countByReason(byPlaylist)
-  // The server's approve_clean approves every clean pending track of the WHOLE library (not only this tab): the
-  // button and its warning count exactly that set.
-  const clean = cleanPending(entries)
   const writable = batchWritable(byPlaylist)
   // Which tab the batch buttons act on: every count and action below is for the chosen playlist only.
   const scopeGroup = playlist === ALL_GROUP ? null : groups.find((g) => g.id === playlist) ?? null
@@ -1818,30 +1563,6 @@ export default function ReviewSection({ state, vocal, melody, rhythm, libraries 
         <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => void state.refresh()} disabled={state.loading}>
           <RefreshCw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />{state.loading ? 'Actualizando…' : 'Actualizar'}
         </button>
-        {/* GLOBAL across every track, not just the one currently open - respuestas de voz marcadas ("Guardar
-            respuesta" en la pestaña Vocales) de cualquier track se acumulan en vocal.staged (useVocalState, una
-            sola instancia para todo Prepare) hasta que se aplican todas juntas acá, de una sola vez. */}
-        {stagedTotal > 0 && (
-          // One global "Aplicar" for the answers marked in every kind (voice, melody, rhythm); voice-only keeps its
-          // exact old label. Kinds are sent one after another, each with its own sequential applyStaged().
-          <button style={anyApplying ? buttonDisabled : { ...smallBtn, background: colors.accent, color: colors.accentText }} disabled={anyApplying} onClick={() => void applyAllStaged()}>
-            {anyApplying ? <LoaderCircle size={11} className="pha-spin" style={{ marginRight: 4, verticalAlign: -1 }} /> : null}
-            {anyApplying && applyingState?.applyProgress
-              ? `Aplicando… (${applyingState.applyProgress.done}/${applyingState.applyProgress.total})`
-              : stagedTotal === vocal.staged.size
-                ? `Aplicar ${vocal.staged.size} ${vocal.staged.size === 1 ? 'respuesta de voz' : 'respuestas de voz'}`
-                : `Aplicar ${stagedTotal} ${stagedTotal === 1 ? 'respuesta' : 'respuestas'}`}
-          </button>
-        )}
-        <button
-          style={clean.length ? smallBtn : buttonDisabled}
-          disabled={!clean.length}
-          onClick={() => window.confirm(
-            `Vas a aprobar ${clean.length} tracks sin dudas de TODA la biblioteca (no solo de esta playlist).\n\n` +
-            'Esto puede incluir tracks que nunca abriste para revisar uno por uno. Aprobar no escribe nada en Rekordbox: ' +
-            'después vas a ver la lista con los nombres antes de escribir.\n\n¿Aprobarlos?',
-          ) && void state.approveClean()}
-        >Aprobar los {clean.length} sin dudas de toda la biblioteca</button>
         <button
           style={writable.length && !state.rekordboxOpen && !saveBlock ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
           disabled={!writable.length || state.rekordboxOpen || state.writing || !!saveBlock}
@@ -1996,17 +1717,9 @@ export default function ReviewSection({ state, vocal, melody, rhythm, libraries 
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
-                  {e.contentId && (vocalStagedByContentId.get(e.contentId) ?? 0) > 0 && (
-                    <span
-                      title="Respuestas de voz marcadas en este track, todavía sin aplicar"
-                      style={{ flex: 'none', fontSize: 9.5, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: colors.accent, color: colors.accentText }}
-                    >
-                      {vocalStagedByContentId.get(e.contentId)} marcada{(vocalStagedByContentId.get(e.contentId) ?? 0) === 1 ? '' : 's'}
-                    </span>
-                  )}
                 </div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
-                  {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, e.contentId ? vocalPendingByContentId.get(e.contentId) : undefined)} />)}
+                  {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, undefined)} />)}
                   <span style={{ fontSize: 10, color: e.stale ? colors.warn : colors.textFaint, marginLeft: 'auto' }}>{decisionLabel(e)} · {e.proposedCues} cues</span>
                   <WriteMarkPill entry={e} />
                 </div>
@@ -2018,7 +1731,7 @@ export default function ReviewSection({ state, vocal, melody, rhythm, libraries 
             window, from this row's own top) - a track with many flags/suggestions no longer stretches the whole
             PAGE taller; only this panel scrolls, same as the list beside it already did. */}
         <div style={{ flex: 1, minWidth: 0, maxHeight: listMaxHeight, overflowY: 'auto' }}>
-          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} vocal={vocal} melody={melody} rhythm={rhythm} onNext={nextKey ? () => state.select(nextKey) : undefined} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
+          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} dudas={dudas} onNext={nextKey ? () => state.select(nextKey) : undefined} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
         </div>
       </div>
 

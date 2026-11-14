@@ -20,8 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 import track_fingerprint_v1 as tf  # noqa: E402
-
-DEFAULT_STORE_DIR = ROOT / "data" / "harm_plans"
+from pha_data_paths_v1 import HARM_PLAN_STORE_DIR as DEFAULT_STORE_DIR  # noqa: E402
 
 VIGENTE = "vigente"
 DESACTUALIZADO = "desactualizado"

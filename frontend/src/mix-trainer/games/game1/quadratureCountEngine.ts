@@ -35,6 +35,7 @@ export function buildValidPairs(difficulty: Difficulty, grid: QuadratureGrid, ps
     for (let j = i + 1; j < endpoints.length; j += 1) {
       const a = endpoints[i]
       const b = endpoints[j]
+      if (!a || !b) continue
       if (a.quadratureIndex === b.quadratureIndex) continue
       const distance = Math.abs(b.quadratureIndex - a.quadratureIndex)
       if (maxDist != null && distance > maxDist) continue
@@ -65,7 +66,9 @@ export function generateQuestion(
     if (filtered.length > 0) candidates = filtered
   }
 
-  const [x, y] = candidates[Math.floor(Math.random() * candidates.length)]
+  const picked = candidates[Math.floor(Math.random() * candidates.length)]
+  if (!picked) return null
+  const [x, y] = picked
   const [a, b] = Math.random() < 0.5 ? [x, y] : [y, x]
   return {
     trackId,

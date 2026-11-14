@@ -1,0 +1,26 @@
+{
+ "name": "prepare--not-analyzed",
+ "state": "registry track not analyzed yet (pendiente de análisis)",
+ "method": "GET",
+ "url": "/api/tracks/c30ec859-6a2e-4d0a-9a43-85c7842fbb01/prepare",
+ "request": null,
+ "schema": "PrepareStatus",
+ "httpStatus": 200,
+ "body": {
+  "ready": true,
+  "registryTrackId": "c30ec859-6a2e-4d0a-9a43-85c7842fbb01",
+  "analysisTrackId": "cd9827cfdec5d5b9",
+  "artifactDir": "data/new_library_analysis/cd9827cfdec5d5b9",
+  "analysisStatus": "FAILED",
+  "groundTruth": {
+   "status": "NONE",
+   "path": "data/new_library_analysis/cd9827cfdec5d5b9/section_ground_truth.json",
+   "boundaryCount": null
+  },
+  "audioPath": "C:\\MediaHuman\\Segunda tanda\\Alex O'Rion - Lucida.wav",
+  "sourceUrl": null,
+  "title": "Lucida",
+  "artist": "Alex O'Rion"
+ },
+ "note": null
+}

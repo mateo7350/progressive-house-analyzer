@@ -1,0 +1,102 @@
+{
+ "name": "write-plan",
+ "state": "dry-run summary before writing (nothing written)",
+ "method": "POST",
+ "url": "/api/rekordbox-review/write",
+ "request": {
+  "keys": [
+   "76372739"
+  ],
+  "previewHashes": {
+   "76372739": "e4fbb1324f3268a4cc0ab488843d8f2ce279f6361f3f0f3e3d685bea971935ad"
+  }
+ },
+ "schema": "WritePlan",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "confirmRequired": true,
+  "dryRun": true,
+  "results": {
+   "76372739": {
+    "status": "WOULD_WRITE",
+    "reasons": [],
+    "write_plan": {
+     "content_id": "76372739",
+     "delete": [
+      {
+       "in_ms": 78086,
+       "color": 3,
+       "comment": "PHA 100"
+      },
+      {
+       "in_ms": 93696,
+       "color": 6,
+       "comment": "PHA 101"
+      },
+      {
+       "in_ms": 171744,
+       "color": 3,
+       "comment": "PHA 100"
+      },
+      {
+       "in_ms": 218574,
+       "color": 6,
+       "comment": "PHA 101"
+      }
+     ],
+     "insert": [
+      {
+       "in_ms": 37,
+       "color": 4,
+       "comment": "PHA 000"
+      },
+      {
+       "in_ms": 15647,
+       "color": 3,
+       "comment": "PHA 300"
+      },
+      {
+       "in_ms": 78086,
+       "color": 4,
+       "comment": "PHA 000"
+      },
+      {
+       "in_ms": 93696,
+       "color": 3,
+       "comment": "PHA 300"
+      },
+      {
+       "in_ms": 171744,
+       "color": 4,
+       "comment": "PHA 000"
+      },
+      {
+       "in_ms": 202964,
+       "color": 3,
+       "comment": "PHA 300"
+      }
+     ]
+    },
+    "kept_unrecognized": []
+   }
+  },
+  "summary": [
+   {
+    "key": "76372739",
+    "status": "WOULD_WRITE",
+    "deleteCount": 4,
+    "insertCount": 6,
+    "keptUnrecognizedCount": 0,
+    "reasons": []
+   }
+  ],
+  "wouldWriteCount": 1,
+  "skippedCount": 0,
+  "firstRealWriteEver": false,
+  "backupFolder": "C:\\phc\\gate\\appdata\\Pioneer\\rekordbox",
+  "backupNamePattern": "master.db.PHA-antes-de-escribir-<fecha>-<N temas>.bak",
+  "message": "Repasá el resumen antes de confirmar. Nada se escribió todavía."
+ },
+ "note": null
+}

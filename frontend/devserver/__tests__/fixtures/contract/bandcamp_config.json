@@ -1,0 +1,16 @@
+{
+ "name": "bandcamp-config",
+ "state": "local config (sandbox, fresh)",
+ "method": "GET",
+ "url": "/api/bandcamp-proxy/config",
+ "request": null,
+ "schema": "LocalConfig",
+ "httpStatus": 200,
+ "body": {
+  "newOfficialLibraryPath": "",
+  "activeDownloadPlaylist": "",
+  "rekordboxTargetPlaylistName": "",
+  "rekordboxTargetFolderName": null
+ },
+ "note": null
+}

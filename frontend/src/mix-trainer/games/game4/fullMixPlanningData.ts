@@ -33,6 +33,8 @@ import { loadEligibleTracks, type EligibleTrack } from '../../shared/gameData'
 import type { BeatGrid } from '../../shared/pivotMatchTypes'
 import type { SectionGroundTruth } from '../../../prepare/sectionGroundTruth'
 import { loadMemoryCueProjection, type MemoryCueProjection } from './memoryCueColors'
+import { apiGetOptional } from '../../../api/client'
+import { SectionGroundTruthGetSchema } from '../../../api/phaSchemas'
 
 export type FullMixTrackDef = EligibleTrack
 export { loadEligibleTracks }
@@ -56,11 +58,10 @@ export interface FullMixTrackData {
 
 async function fetchGroundTruth(trackId: string): Promise<SectionGroundTruth | null> {
   try {
-    const res = await fetch(`/api/pha-analysis/section-ground-truth?trackId=${encodeURIComponent(trackId)}`)
-    if (!res.ok) return null
-    const body = await res.json()
-    return body.exists ? body.groundTruth : null
-  } catch {
+    const body = await apiGetOptional(`/api/pha-analysis/section-ground-truth?trackId=${encodeURIComponent(trackId)}`, SectionGroundTruthGetSchema)
+    return body?.exists ? body.groundTruth ?? null : null
+  } catch (err) {
+    console.error('[fullMixPlanningData] ground truth', trackId, err)
     return null
   }
 }

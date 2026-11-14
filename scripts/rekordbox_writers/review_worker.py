@@ -35,7 +35,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 ALLOWED_COMMANDS = frozenset({
-    "status", "health", "library-list", "vocal-policy", "vocal-list", "vocal-siblings", "vocal-audio-info",
+    "status", "health", "library-list", "vocal-audio-info",
     "preview", "delete-preview", "delete-preview-batch", "waveform-3band", "unanalyzed-tracks", "review-list",
     "question-list", "playlist-folders", "playlists",
 })
@@ -50,8 +50,6 @@ def check_allowed(command, payload) -> dict | None:
     """None when the request may run here, else the refusal to send back (the command is never executed)."""
     if command not in ALLOWED_COMMANDS:
         return refusal(command, "comando fuera de la lista blanca")
-    if command == "vocal-policy" and isinstance(payload, dict) and payload.get("rule"):
-        return refusal(command, "guardar la política de voz es una escritura")
     return None
 
 

@@ -32,6 +32,8 @@ import { getCachedRecommendations, loadRecommendations as loadRecommendationsCac
 import { SkeletonCards } from '../app/LoadingSkeleton'
 import { openInBandcampLabel } from './discoverViewLogic'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
+import { apiFetchJson, apiTry } from '../api/client'
+import { DiscardedListSchema, DiscardResultSchema, ImportResultSchema, type DiscardedItem } from '../api/discoverSchemas'
 
 const provider = new BandcampDiscoveryProvider()
 const collectionProvider = new BandcampSubsonicCollectionProvider()
@@ -183,16 +185,13 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
   // discoverDiscarded.ts's own header comment). `discardingIds` is just per-button loading state; the actual
   // source of truth is the server's own data/discover_discarded.json, re-fetched after every discard/undiscard
   // rather than guessed at client-side.
-  interface DiscardedItem { url: string; title: string; artist: string; discardedAt: string }
   const [discardedList, setDiscardedList] = useState<DiscardedItem[]>([])
   const [discardedOpen, setDiscardedOpen] = useState(false)
   const [discardingIds, setDiscardingIds] = useState<Set<string>>(new Set())
 
   const refreshDiscarded = () => {
-    fetch('/api/discover/discarded')
-      .then((r) => r.json())
-      .then((body: { discarded?: DiscardedItem[] }) => setDiscardedList(body.discarded ?? []))
-      .catch(() => { /* additive - the panel just stays at whatever it last had */ })
+    // additive - the panel just stays at whatever it last had (a failure is recorded by the API client)
+    void apiTry('/api/discover/discarded', DiscardedListSchema).then((r) => { if (r.ok) setDiscardedList(r.data.discarded) })
   }
   useEffect(() => {
     refreshDiscarded()
@@ -201,11 +200,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
   async function handleDiscard(r: DiscoveryResult) {
     setDiscardingIds((prev) => new Set(prev).add(r.id))
     try {
-      await fetch('/api/discover/discard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: r.sourceUrl, title: r.title, artist: r.artist }),
-      })
+      await apiTry('/api/discover/discard', DiscardResultSchema, { method: 'POST', body: { url: r.sourceUrl, title: r.title, artist: r.artist } })
       // Drops it from the list on screen right away - "no aparece en el próximo refresh" is the server-side
       // guarantee (buildOnce's own discardedUrls filter), but making the user wait for a refresh to see THIS
       // card disappear would feel broken even though it worked.
@@ -221,7 +216,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
   }
 
   async function handleUndiscard(url: string) {
-    await fetch('/api/discover/undiscard', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }).catch(() => {})
+    await apiTry('/api/discover/undiscard', DiscardResultSchema, { method: 'DELETE', body: { url } })
     refreshDiscarded()
   }
 
@@ -347,7 +342,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
   function showRecommendations() {
     const cached = getCachedRecommendations()
     if (!cached) {
-      loadRecommendations()
+      void loadRecommendations()
       return
     }
     setResultMode('recommended')
@@ -405,7 +400,8 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
       setOwnedInfo((prev) => {
         const next = { ...prev }
         targets.forEach((r, i) => {
-          next[r.id] = matches[i]
+          const match = matches[i]
+          if (match) next[r.id] = match
         })
         return next
       })
@@ -447,7 +443,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
     setImportError((prev) => ({ ...prev, [result.id]: '' }))
     try {
       const c = classify[result.id] ?? { comment: '' }
-      const res = await fetch('/api/bandcamp-proxy/import', {
+      const res = await apiFetchJson('/api/bandcamp-proxy/import', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/octet-stream',
@@ -461,11 +457,11 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           'X-PHA-Color': encodeURIComponent(c.color ?? ''),
           'X-PHA-Comment': encodeURIComponent(c.comment ?? ''),
         },
-        body: file,
+        rawBody: file,
       })
-      const body = await res.json()
+      const body = ImportResultSchema.parse(res.json ?? {})
       if (!res.ok) throw new Error(body.message || body.error || `import failed (${res.status})`)
-      const files: Array<{ audioPath: string; registry?: { registryTrackId: string } | { error: string } }> = body.files ?? []
+      const files = body.files
       const paths: string[] = files.map((f) => f.audioPath)
       setImportedPaths((prev) => ({ ...prev, [result.id]: paths }))
       setImportState((prev) => ({ ...prev, [result.id]: 'done' }))
@@ -473,9 +469,8 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
       // Only a clean single-file import with a real Registry entry is eligible for the automatic "Enviar a
       // Rekordbox" (AppShell.tsx) - a multi-file release has no one track to send, and a registry error (rare:
       // see registerOne's own try/except in bandcampProxyPlugin.ts) must never be silently auto-sent anyway.
-      const registryTrackId = files.length === 1 && files[0].registry && 'registryTrackId' in files[0].registry
-        ? (files[0].registry as { registryTrackId: string }).registryTrackId
-        : undefined
+      const onlyFileRegistry = files.length === 1 ? files[0]?.registry : undefined
+      const registryTrackId = onlyFileRegistry?.registryTrackId
       onImported?.({ kind: 'success', artist: result.artist, title, registryTrackId })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
@@ -630,10 +625,10 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         />
 
         {ownedInfo[r.id] && (
-          <div style={{ fontSize: 10, color: ownedInfo[r.id].status === 'YES' ? colors.good : ownedInfo[r.id].status === 'NO' ? colors.textFaint : colors.warn }}>
-            {ownedInfo[r.id].status === 'YES' && '✓ ACQUIRED (in your collection)'}
-            {ownedInfo[r.id].status === 'NO' && 'NOT ACQUIRED'}
-            {ownedInfo[r.id].status === 'UNKNOWN' && 'OWNERSHIP UNKNOWN'}
+          <div style={{ fontSize: 10, color: ownedInfo[r.id]?.status === 'YES' ? colors.good : ownedInfo[r.id]?.status === 'NO' ? colors.textFaint : colors.warn }}>
+            {ownedInfo[r.id]?.status === 'YES' && '✓ ACQUIRED (in your collection)'}
+            {ownedInfo[r.id]?.status === 'NO' && 'NOT ACQUIRED'}
+            {ownedInfo[r.id]?.status === 'UNKNOWN' && 'OWNERSHIP UNKNOWN'}
           </div>
         )}
         {(() => {
@@ -726,7 +721,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                   onChange={(e) => {
                     const file = e.target.files?.[0]
                     e.target.value = ''
-                    if (file) handleImportFile(r, file)
+                    if (file) void handleImportFile(r, file)
                   }}
                 />
               </label>
@@ -734,7 +729,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 <div style={{ fontSize: 10.5, color: colors.warn }}>Elegí un rating y un color antes de importar.</div>
               )}
               {impState === 'importing' && <LoadingIndicator label="Importando…" />}
-              {impState === 'error' && <LoadingErrorNotice message={importError[r.id]} />}
+              {impState === 'error' && <LoadingErrorNotice message={importError[r.id] ?? 'Error desconocido'} />}
               {/* "No me interesa" (2026-10-14): muted on purpose, same visual weight as "Open in Bandcamp" - this
                   is a rare, one-way-feeling action (reversible from "Descartados" below, but the card itself
                   disappears immediately), never styled like the primary Import button. */}

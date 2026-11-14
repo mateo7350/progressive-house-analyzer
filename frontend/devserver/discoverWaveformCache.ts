@@ -55,7 +55,7 @@ export function rmsEnvelope(samples: ArrayLike<number>, sampleRate: number, perS
     const start = i * bucket
     const end = start + bucket
     for (let j = start; j < end; j++) {
-      const v = samples[j] / 32768
+      const v = (samples[j] ?? 0) / 32768
       sumSq += v * v
     }
     out[i] = Math.sqrt(sumSq / bucket)
@@ -71,7 +71,7 @@ export function normalizeToOwnRange(values: number[], percentile: number = SCALE
   if (values.length === 0) return values
   const sorted = [...values].sort((a, b) => a - b)
   const idx = Math.min(sorted.length - 1, Math.floor((percentile / 100) * sorted.length))
-  const ref = sorted[idx]
+  const ref = sorted[idx] ?? 0
   if (ref <= 1e-6) return values.map(() => 0)
   return values.map((v) => v / ref)
 }

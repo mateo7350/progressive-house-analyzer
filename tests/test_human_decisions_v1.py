@@ -79,6 +79,44 @@ class RecordAndLoadTests(unittest.TestCase):
             hd.record("999", "voz", 0, 0.0, 0, "q", "tal_vez", directory=self.directory)
 
 
+class SectionDecisionTests(unittest.TestCase):
+    """2026-11-11 (Secciones de energía, Fase 1): the 4 SECCION_TIPOS transitions - "marcado"/"no_existe"
+    both close the question, section_decisions() returns the latest closed one per tipo."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+
+    def test_marcado_closes_and_stores_the_real_position(self):
+        entry = hd.record("1", "seccion", grid_beat_index=320, seconds=160.0, plan_origin=0,
+                          tipo="buildup_main", question="q", answer="marcado", directory=self.directory)
+        self.assertTrue(entry["closes"])
+        self.assertEqual(entry["seconds"], 160.0)
+
+    def test_no_existe_closes_too(self):
+        entry = hd.record("1", "seccion", grid_beat_index=0, seconds=0.0, plan_origin=0,
+                          tipo="buildup_main", question="q", answer="no_existe", directory=self.directory)
+        self.assertTrue(entry["closes"])
+
+    def test_unknown_seccion_answer_rejected(self):
+        with self.assertRaises(ValueError):
+            hd.record("1", "seccion", 0, 0.0, 0, "q", "tal_vez", tipo="buildup_main", directory=self.directory)
+
+    def test_section_decisions_returns_latest_per_tipo_and_none_for_unanswered(self):
+        hd.record("1", "seccion", 0, 10.0, 0, "q", "marcado", tipo="intro_buildup", directory=self.directory)
+        hd.record("1", "seccion", 0, 11.0, 0, "q", "marcado", tipo="intro_buildup", directory=self.directory)
+        out = hd.section_decisions("1", self.directory)
+        self.assertEqual(set(out.keys()), set(hd.SECCION_TIPOS))
+        self.assertEqual(out["intro_buildup"]["seconds"], 11.0)  # the LATEST of the two
+        self.assertIsNone(out["buildup_main"])
+
+    def test_no_se_por_ahora_stays_pending_for_a_section_tipo(self):
+        hd.record("1", "seccion", 0, 0.0, 0, "q", "no_se_por_ahora", tipo="main_builddown", directory=self.directory)
+        self.assertIsNone(hd.section_decisions("1", self.directory)["main_builddown"])
+        self.assertEqual(len(hd.pending("1", self.directory)), 1)
+
+
 class GridFingerprintTests(unittest.TestCase):
     def test_same_grid_gives_the_same_fingerprint_regardless_of_order(self):
         grid = [{"time_ms": i * 500, "beat_in_bar": i % 4 + 1} for i in range(20)]

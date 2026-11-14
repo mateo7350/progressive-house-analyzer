@@ -67,7 +67,7 @@ function movingAverage(values: number[], window: number): number[] {
     let count = 0
     for (let j = i - half; j <= i + half; j++) {
       if (j >= 0 && j < values.length) {
-        sum += values[j]
+        sum += values[j] ?? 0
         count++
       }
     }
@@ -86,7 +86,7 @@ function layerPoints(amps: number[], stepX: number, height: number, top: number,
   const points: string[] = [`0,${height}`]
   for (let i = 0; i < amps.length; i++) {
     const x = i * stepX
-    const y = height - amps[i] * usable
+    const y = height - (amps[i] ?? 0) * usable
     points.push(`${x.toFixed(2)},${y.toFixed(2)}`)
     points.push(`${(x + stepX).toFixed(2)},${y.toFixed(2)}`)
   }

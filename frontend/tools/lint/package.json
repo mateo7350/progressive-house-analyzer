@@ -1,0 +1,12 @@
+{
+  "name": "pha-lint",
+  "private": true,
+  "description": "Lint-only toolchain. Isolated because typescript-eslint needs the TypeScript JS API (<6.1) while the app compiles with TypeScript 7 (native, no JS API).",
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2"
+  }
+}

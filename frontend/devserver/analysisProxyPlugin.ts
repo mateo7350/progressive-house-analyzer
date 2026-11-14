@@ -57,7 +57,7 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return
@@ -104,7 +104,7 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return
@@ -141,7 +141,7 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return
@@ -162,7 +162,7 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return
@@ -231,7 +231,7 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return
@@ -257,9 +257,12 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
         if (idx < 0 || idx >= Number(gridSnapshot.positionCount)) errors.push(`boundary index ${idx} out of range`)
       }
       for (let i = 0; i < sorted.length - 1; i++) {
-        const steps = Number(sorted[i + 1].halfQuadratureIndex) - Number(sorted[i].halfQuadratureIndex)
+        const cur = sorted[i]
+        const nxt = sorted[i + 1]
+        if (!cur || !nxt) continue
+        const steps = Number(nxt.halfQuadratureIndex) - Number(cur.halfQuadratureIndex)
         if (steps <= 0) errors.push('boundaries not strictly increasing')
-        else if (steps !== 1 && steps % 2 !== 0) errors.push(`invalid section duration between index ${sorted[i].halfQuadratureIndex} and ${sorted[i + 1].halfQuadratureIndex}`)
+        else if (steps !== 1 && steps % 2 !== 0) errors.push(`invalid section duration between index ${cur.halfQuadratureIndex} and ${nxt.halfQuadratureIndex}`)
       }
       if (errors.length > 0) {
         sendJson(400, { error: 'validation_failed', details: errors })

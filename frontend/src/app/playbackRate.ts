@@ -12,7 +12,7 @@ const listeners = new Set<() => void>()
 /** The speed after ``rate`` in the cycle; anything unknown goes back to x1. */
 export function nextPlaybackRate(rate: number): PlaybackRate {
   const i = PLAYBACK_RATES.indexOf(rate as PlaybackRate)
-  return PLAYBACK_RATES[i === -1 ? 0 : (i + 1) % PLAYBACK_RATES.length]
+  return PLAYBACK_RATES[i === -1 ? 0 : (i + 1) % PLAYBACK_RATES.length] ?? 1
 }
 
 export function playbackRateLabel(rate: number): string {

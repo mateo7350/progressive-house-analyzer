@@ -3,7 +3,7 @@
 // picked colour into answers of the "Preguntas" mechanism. No React, no fetch, no DOM - tested with plain node
 // (devserver/__tests__/editModeLogic.test.ts) and against the real backend (tests/test_edit_mode_v1.py).
 import type { DecisionData, PreviewCue } from './reviewLogic'
-import type { QuestionKind, VocalResponse } from './vocalLogic'
+import type { QuestionKind } from './vocalLogic'
 
 export type Grid = Array<[number, number]>
 
@@ -31,26 +31,34 @@ export interface QuadratureInfo {
 }
 
 // ---------------------------------------------------------------- grid helpers
+/** ms / beat_in_bar of a grid pulse - 0 when the index is outside the grid (never throws on a short grid). */
+function msOf(grid: Grid, i: number): number {
+  return grid[i]?.[0] ?? 0
+}
+function pulseOf(grid: Grid, i: number): number {
+  return grid[i]?.[1] ?? 0
+}
+
 /** Index of the grid pulse nearest to ``ms`` (a tie goes to the earlier one) - bar_positions.Locator.nearest_index. */
 export function gridIndexAtMs(grid: Grid, ms: number): number {
   let lo = 0
   let hi = grid.length
   while (lo < hi) {
     const mid = (lo + hi) >> 1
-    if (grid[mid][0] < ms) lo = mid + 1
+    if (msOf(grid, mid) < ms) lo = mid + 1
     else hi = mid
   }
   if (lo === 0) return 0
   if (lo >= grid.length) return grid.length - 1
-  return Math.abs(grid[lo - 1][0] - ms) <= Math.abs(grid[lo][0] - ms) ? lo - 1 : lo
+  return Math.abs(msOf(grid, lo - 1) - ms) <= Math.abs(msOf(grid, lo) - ms) ? lo - 1 : lo
 }
 
 /** Bar (counted from the first pulse with beat_in_bar 1; 0 before it) and pulse of a grid index - Locator's numbering. */
 export function barPulseAt(grid: Grid, index: number): { bar: number; pulse: number } | null {
   if (index < 0 || index >= grid.length) return null
   let bar = 0
-  for (let i = 0; i <= index; i++) if (grid[i][1] === 1) bar++
-  return { bar, pulse: grid[index][1] }
+  for (let i = 0; i <= index; i++) if (pulseOf(grid, i) === 1) bar++
+  return { bar, pulse: pulseOf(grid, index) }
 }
 
 // ---------------------------------------------------------------- the backend's placement rule, mirrored
@@ -69,32 +77,33 @@ type Corrections = Pick<DecisionData, 'phase_offset_beats' | 'global_shift' | 'c
 export function placeWithDecision(grid: Grid, cues: PhasedCue[], d: Corrections, fixed: number[] = []): Map<number, number> | null {
   const phase = d.phase_offset_beats
   const downs: number[] = []
-  for (let q = 0; q < grid.length; q++) if ((((grid[q][1] - 1) % 4) + 4) % 4 === phase) downs.push(q)
+  for (let q = 0; q < grid.length; q++) if ((((pulseOf(grid, q) - 1) % 4) + 4) % 4 === phase) downs.push(q)
   if (cues.length && downs.length === 0) return null
   const out = new Map<number, number>()
   const taken = new Set<number>(fixed)
   for (const c of cues) {
     const p = c.simpleIdx + d.global_shift.beats
     if (p < 0 || p >= grid.length) return null
-    const t = grid[p][0]
+    const t = msOf(grid, p)
     let j = 0
     let hi = downs.length
     while (j < hi) {
       const mid = (j + hi) >> 1
-      if (grid[downs[mid]][0] < t) j = mid + 1
+      if (msOf(grid, downs[mid] ?? 0) < t) j = mid + 1
       else hi = mid
     }
     let k = -1
     for (const cand of [j - 1, j]) {
       if (cand < 0 || cand >= downs.length) continue
-      if (k === -1 || Math.abs(grid[downs[cand]][0] - t) < Math.abs(grid[downs[k]][0] - t)) k = cand
+      if (k === -1 || Math.abs(msOf(grid, downs[cand] ?? 0) - t) < Math.abs(msOf(grid, downs[k] ?? 0) - t)) k = cand
     }
     const ov = d.cue_overrides[String(c.index)]
     k += d.global_shift.bars + (ov && ov.action === 'move' ? ov.bars : 0)
     if (k < 0 || k >= downs.length) return null
-    if (taken.has(downs[k])) return null
-    taken.add(downs[k])
-    out.set(c.index, downs[k])
+    const chosen = downs[k]
+    if (chosen === undefined || taken.has(chosen)) return null
+    taken.add(chosen)
+    out.set(c.index, chosen)
   }
   return out
 }
@@ -161,10 +170,12 @@ export function shiftGridDraft(draft: DecisionData, preview: { after: PreviewCue
   // every other combination: any phase, a shift of -4..4 pulses, and the bars that make the first cue land on target
   for (let phase = 0; phase < 4; phase++) {
     for (const beats of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
-      const base = placeWithDecision(preview.grid, [cues[0]], withFields(phase, beats, 0))
-      const at = base?.get(cues[0].index)
+      const first = cues[0]
+      if (!first) continue
+      const base = placeWithDecision(preview.grid, [first], withFields(phase, beats, 0))
+      const at = base?.get(first.index)
       if (at === undefined) continue
-      const diff = cues[0].nowIdx + n - at
+      const diff = first.nowIdx + n - at
       if (diff % 4 === 0) candidates.push(withFields(phase, beats, diff / 4))
     }
   }
@@ -225,7 +236,7 @@ export function moveLabel(grid: Grid, fromIndex: number, n: number): string {
 export function pulsesForDrag(grid: Grid, atMs: number, deltaSeconds: number): number {
   if (grid.length < 2) return 0
   const i = Math.min(grid.length - 2, gridIndexAtMs(grid, atMs))
-  const beatMs = grid[i + 1][0] - grid[i][0]
+  const beatMs = msOf(grid, i + 1) - msOf(grid, i)
   if (!(beatMs > 0)) return 0
   const n = Math.round((deltaSeconds * 1000) / beatMs)
   return n === 0 ? 0 : n // never -0
@@ -233,7 +244,7 @@ export function pulsesForDrag(grid: Grid, atMs: number, deltaSeconds: number): n
 
 /** ms of the pulse ``n`` pulses after grid index ``index`` (clamped to the grid). */
 export function msAtIndex(grid: Grid, index: number): number {
-  return grid[Math.max(0, Math.min(grid.length - 1, index))][0]
+  return msOf(grid, Math.max(0, Math.min(grid.length - 1, index)))
 }
 
 // ---------------------------------------------------------------- quadratures on screen
@@ -272,56 +283,6 @@ export function focusSpans(focusStartMs: number, focusEndMs: number, durationMs:
   if (end > start) spans.push({ startSeconds: start, endSeconds: end, color: focusColor, opacity: focusOpacity })
   if (end * 1000 < durationMs) spans.push({ startSeconds: end, endSeconds: durationMs / 1000, color: dimColor, opacity: dimOpacity })
   return spans
-}
-
-// ---------------------------------------------------------------- colour -> bits -> answers
-/** Id of a staged answer - the same id the question of that quadrature has in "Preguntas" (when there is one), so a
- * colour picked here and an answer marked there are one and the same draft. */
-export function stagedId(kind: QuestionKind, contentId: string, quadrature: number): string {
-  return kind === 'vocal' ? `${contentId}:${quadrature}` : `${contentId}:${kind}:${quadrature}`
-}
-
-/** The quadrature's bits with the answers still marked (not applied) on top: si -> 1, no -> 0, anything else keeps it. */
-export function bitsWithStaged(q: PreviewQuadrature, info: QuadratureInfo, stagedOf: (kind: QuestionKind, id: string) => VocalResponse | undefined): string {
-  return info.kinds
-    .map((kind, i) => {
-      const r = kind ? stagedOf(kind, stagedId(kind, info.contentId, q.quadrature)) : undefined
-      return r === 'si' ? '1' : r === 'no' ? '0' : q.stateBits[i]
-    })
-    .join('')
-}
-
-/** Whether ``bits`` can be reached from this quadrature: a bit with no answer kind (Harmony) must stay as it is. */
-export function canPickBits(q: PreviewQuadrature, info: QuadratureInfo, bits: string): boolean {
-  return info.kinds.every((kind, i) => kind !== null || bits[i] === q.stateBits[i])
-}
-
-export interface StageStep {
-  kind: QuestionKind
-  id: string
-  /** null = take the mark off (the bit is back to what the analysis already says). */
-  respuesta: 'si' | 'no' | null
-  /** 2026-10-12: always true - picking ANY colour is the user looking at and deciding this bit, even when the
-   * picked value happens to already match the automatic guess (`respuesta: null` above). Product decision: that
-   * still counts as a resolved doubt - the goal is "the user reviewed it by ear", not "the user changed something".
-   * Kept as its own field (rather than inferred from `respuesta !== null` downstream) so the one place that knows
-   * "a colour was picked for this bit" says so explicitly, instead of every caller re-deriving it. */
-  confirmed: true
-}
-
-/** What picking ``bits`` for a quadrature marks: one answer per bit that differs from the current state, and no mark
- * on the ones that already match. On a Melody track, when voice or rhythm change the melody bit is marked too (the
- * melody rule looks at voice and rhythm, so it is pinned to the picked colour). Null when the colour is not reachable. */
-export function colorPickSteps(q: PreviewQuadrature, info: QuadratureInfo, bits: string): StageStep[] | null {
-  if (!canPickBits(q, info, bits)) return null
-  const steps: StageStep[] = []
-  info.kinds.forEach((kind, i) => {
-    if (!kind) return
-    steps.push({ kind, id: stagedId(kind, info.contentId, q.quadrature), respuesta: bits[i] === q.stateBits[i] ? null : bits[i] === '1' ? 'si' : 'no', confirmed: true })
-  })
-  const melody = steps.find((s) => s.kind === 'melody')
-  if (melody && melody.respuesta === null && steps.some((s) => s.kind !== 'melody' && s.respuesta !== null)) melody.respuesta = bits[0] === '1' ? 'si' : 'no'
-  return steps
 }
 
 const BIT_NAME: Record<'HVR' | 'MVR', [string, string, string]> = { HVR: ['Armonía', 'Voz', 'Ritmo'], MVR: ['Melodía', 'Voz', 'Ritmo'] }

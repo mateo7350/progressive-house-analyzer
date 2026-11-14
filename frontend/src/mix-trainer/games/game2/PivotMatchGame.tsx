@@ -217,7 +217,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
     if (screen !== 'playing' || !s.question || !s.tracksData) return
     const trackA = s.tracksData.get(s.question.trackAId)
     if (!trackA) return
-    const durationA = trackA.grid.quadratures.length > 0 ? trackA.grid.quadratures[trackA.grid.quadratures.length - 1].endSeconds : 0
+    const durationA = trackA.grid.quadratures.length > 0 ? (trackA.grid.quadratures[trackA.grid.quadratures.length - 1]?.endSeconds ?? 0) : 0
     const rawTimeSeconds = frac * durationA
     const snapped = snapToNearestBeat(trackA.beatGrid, rawTimeSeconds)
     setSelectedBeatTimeSeconds(snapped)

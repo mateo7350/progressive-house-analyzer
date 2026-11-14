@@ -46,6 +46,7 @@ export default function BatchAnalyzeDialog({ keys, entries, onClose, onDone }: {
     const collected: QueueResult[] = []
     for (let i = 0; i < toRun.length; i++) {
       const e = toRun[i]
+      if (!e) continue
       setQueue({ current: i + 1, total: toRun.length, title: e.name, stage: 'starting' })
       try {
         const summary = await runPhaAnalysis({ audioPath: e.path, force, label: e.name }, (stage) => setQueue((q) => (q ? { ...q, stage } : q)))

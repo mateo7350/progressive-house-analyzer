@@ -155,6 +155,132 @@ class ProcessTrackRespectsDecisionsDirTests(unittest.TestCase):
         stored_in_default = hd.load("1")  # the real default store must be untouched
         self.assertEqual(stored_in_default, [])
 
+    def test_a_real_cue_conflict_is_persisted_onto_the_saved_plan(self):
+        """2026-11-11 (Opus checkpoint point 2): confirmed end to end against real data (Behind The
+        Wheel/108424102) - this is the isolated, no-real-audio equivalent."""
+        hd.record("1", "cue", grid_beat_index=10, seconds=5.0, plan_origin=10, question="q", answer="si",
+                 directory=self.decisions_dir)
+        self.old_rows["1"] = {"projected_cues": []}
+
+        def fake_build_harm_plan(*args, **kwargs):
+            return {"blocked": False, "unified_phase": {"bar_status": "confirmado", "origin": 10,
+                    "production_delta": 0}, "projected_cues": [{"start_seconds": 100.0}], "harm_review_flags": {},
+                    "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
+
+        entry = {"content_id": "1", "track": "T", "path": __file__, "source": "old"}
+        conflict = [{"kind": "delete_overridden", "human_time": 100.0, "new_cue_time": 100.0}]
+        with patch.object(hlb, "GRID_CACHE_DIR", self.grid_dir), \
+             patch.object(hlb, "_native_vocal", return_value=[{"time_start": 0, "time_end": 1, "vocal_score": 0.0}]), \
+             patch.object(hlb.ap, "first_audible_ms", return_value=None), \
+             patch.object(hlb.bhp, "build_harm_plan", side_effect=fake_build_harm_plan), \
+             patch.object(hlb.hfc, "get_or_compute", return_value=(object(), True)), \
+             patch.object(hlb.bhp, "load_human_cue_decision", return_value={"deleted_times": [100.0]}), \
+             patch.object(hlb.bhp, "human_cue_decision_conflicts", return_value=conflict):
+            hlb.process_track(entry, self.old_rows, self.store_dir, self.decisions_dir)
+        saved = hps.load("1", self.store_dir)
+        self.assertEqual(saved["plan"]["human_cue_decision_conflicts"], conflict)
+
+
+class CueConsumptionConflictsAreReturnedTests(unittest.TestCase):
+    """2026-11-11 (Opus checkpoint, point 2 - real gap found: a real conflict used to only ever flip a
+    decision's consumed_status to "conflicto", invisible bookkeeping nobody read - Behind The Wheel/
+    108424102 had 3 such conflicts, confirmed never surfaced anywhere). _cue_consumption() must return the
+    real conflicts list, never just the count, so process_track() can persist it onto the plan."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.hd_dir = Path(self._tmp.name)
+        hd.record("1", "cue", grid_beat_index=10, seconds=5.0, plan_origin=10, question="q", answer="si",
+                 directory=self.hd_dir)
+
+    def test_a_real_conflict_is_returned_not_just_counted(self):
+        plan = {"projected_cues": [{"start_seconds": 100.0}]}
+        with patch.object(hlb.bhp, "load_human_cue_decision", return_value={"deleted_times": [100.0]}), \
+             patch.object(hlb.bhp, "human_cue_decision_conflicts",
+                          return_value=[{"kind": "delete_overridden", "human_time": 100.0, "new_cue_time": 100.0}]):
+            result = hlb._cue_consumption("1", {"projected_cues": []}, plan, set(), hd_directory=self.hd_dir)
+        self.assertEqual(result["conflicts"],
+                         [{"kind": "delete_overridden", "human_time": 100.0, "new_cue_time": 100.0}])
+        self.assertEqual(hd.load("1", self.hd_dir)[0]["consumed_status"], "conflicto")
+
+    def test_no_conflict_returns_an_empty_list_not_none(self):
+        plan = {"projected_cues": []}
+        with patch.object(hlb.bhp, "load_human_cue_decision", return_value={"deleted_times": []}), \
+             patch.object(hlb.bhp, "human_cue_decision_conflicts", return_value=[]):
+            result = hlb._cue_consumption("1", {"projected_cues": []}, plan, set(), hd_directory=self.hd_dir)
+        self.assertEqual(result["conflicts"], [])
+        self.assertEqual(hd.load("1", self.hd_dir)[0]["consumed_status"], "respetada")
+
+
+class MarkSectionConsumptionTests(unittest.TestCase):
+    """2026-11-11 (Secciones de energía, Fase 1): each closed 'seccion' decision - "marcado" or "no_existe"
+    alike - is "respetada" unless the plan's own section_plan.order_conflict says none of this track's
+    marks were trusted this run."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.hd_dir = Path(self._tmp.name)
+
+    def test_marcado_and_no_existe_decisions_are_both_marked_respetada(self):
+        hd.record("1", "seccion", 0, 48.0, 0, "q", "marcado", tipo="buildup_main", directory=self.hd_dir)
+        hd.record("1", "seccion", 0, 0.0, 0, "q", "no_existe", tipo="main_builddown", directory=self.hd_dir)
+        decisions = hd.section_decisions("1", self.hd_dir)
+        plan = {"section_plan": {"order_conflict": False}}
+        report = hlb._mark_section_consumption("1", decisions, plan, self.hd_dir)
+        self.assertEqual(report, {"respetada": 2, "conflicto": 0})
+        statuses = {d["tipo"]: d["consumed_status"] for d in hd.load("1", self.hd_dir)}
+        self.assertEqual(statuses["buildup_main"], "respetada")
+        self.assertEqual(statuses["main_builddown"], "respetada")
+
+    def test_order_conflict_marks_every_closed_decision_as_conflicto(self):
+        hd.record("1", "seccion", 0, 80.0, 0, "q", "marcado", tipo="intro_buildup", directory=self.hd_dir)
+        hd.record("1", "seccion", 0, 16.0, 0, "q", "marcado", tipo="buildup_main", directory=self.hd_dir)
+        decisions = hd.section_decisions("1", self.hd_dir)
+        plan = {"section_plan": {"order_conflict": True}}
+        report = hlb._mark_section_consumption("1", decisions, plan, self.hd_dir)
+        self.assertEqual(report, {"respetada": 0, "conflicto": 2})
+
+    def test_an_unanswered_tipo_is_never_marked(self):
+        hd.record("1", "seccion", 0, 48.0, 0, "q", "marcado", tipo="buildup_main", directory=self.hd_dir)
+        decisions = hd.section_decisions("1", self.hd_dir)  # the other 3 tipos are None
+        plan = {"section_plan": {"order_conflict": False}}
+        report = hlb._mark_section_consumption("1", decisions, plan, self.hd_dir)
+        self.assertEqual(report, {"respetada": 1, "conflicto": 0})
+
+
+class SectionPhraseBonusFeedsFraseResiduesTests(unittest.TestCase):
+    """2026-11-11 (Secciones de energía, point 4 - "resolver frase gratis"): the bonus is only ever a
+    FALLBACK into the exact same residues["frase"] slot a real "frase" decision would occupy - never a
+    second, parallel path that bypasses reconcile_frase_with_bar()'s own bar-vs-frase guard (2026-11-10)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.hd_dir = Path(self._tmp.name)
+
+    def test_bonus_residue_is_computed_from_four_agreeing_marks(self):
+        for i, tipo in enumerate(hd.SECCION_TIPOS):
+            hd.record("1", "seccion", grid_beat_index=100 + i * 32, seconds=50.0 + i, plan_origin=0,
+                     question="q", answer="marcado", tipo=tipo, directory=self.hd_dir)
+        decisions = hd.section_decisions("1", self.hd_dir)
+        self.assertEqual(hlb.bhp.section_phrase_bonus_residue(decisions), 100 % hlb.bhp.PHRASE)
+
+    def test_a_real_frase_decision_is_never_overridden_by_the_bonus(self):
+        # Mirrors process_track()'s own guard: residues["frase"]["decision"] is not None here, so the
+        # bonus must never even be consulted - this is a property of process_track()'s own merge logic
+        # (the `if residues["frase"]["residue"] is None and residues["frase"]["decision"] is None` guard),
+        # proven here by checking that guard's two conditions directly rather than mocking the whole
+        # pipeline (process_track() is exercised end to end elsewhere in this file).
+        for tipo in hd.SECCION_TIPOS:
+            hd.record("1", "seccion", 0, 50.0, 0, "q", "marcado", tipo=tipo, directory=self.hd_dir)
+        frase_decision = hd.record("1", "frase", grid_beat_index=4, seconds=2.0, plan_origin=0,
+                                   question="q", answer="no", directory=self.hd_dir)
+        residues = hlb.human_residues("1", GRID, self.hd_dir)
+        self.assertIsNotNone(residues["frase"]["decision"])
+        self.assertEqual(residues["frase"]["decision"]["decision_id"], frase_decision["decision_id"])
+
 
 class ReconcileFraseWithBarTests(unittest.TestCase):
     """2026-11-10 (Bloque C8 point 3): a frase residue must never be trusted if its own mod-BAR component
@@ -196,6 +322,35 @@ class ReconcileFraseWithBarTests(unittest.TestCase):
         out = hlb.reconcile_frase_with_bar(residues, anchors_result)
         self.assertEqual(out["frase"]["residue"], 47)  # untouched - nothing to reconcile against yet
 
+    def test_a_frase_decision_never_changes_the_compas_residue_itself(self):
+        """2026-11-11 (Opus checkpoint, point 1): reconcile_frase_with_bar() may null out or flag the
+        FRASE residue, but must never touch residues["compas"] either way - the compás side is the thing
+        frase gets checked AGAINST, never a value it can feed back into."""
+        from phase_anchors_v1 import Anchor
+        residues = self._residues(compas_residue=3, frase_residue=47)  # consistent case
+        consistent = ([Anchor(7, "inicio"), Anchor(7, "kick")], 7, 0, [])
+        out = hlb.reconcile_frase_with_bar(residues, consistent)
+        self.assertEqual(out["compas"], residues["compas"])
+        inconsistent = ([Anchor(8, "inicio"), Anchor(8, "kick")], 8, 0, [])
+        out2 = hlb.reconcile_frase_with_bar(residues, inconsistent)
+        self.assertEqual(out2["compas"], residues["compas"])
+
+    def test_julian_millans_real_beat_47_reduces_to_the_same_compas_as_the_real_anchors(self):
+        """2026-11-11 (Opus checkpoint, point 1): Julian Millan - Cutting Grapes (content_id 107218331),
+        the real, migration-corrected frase decision (grid_beat_index=47, see fix_frase_migration_v1.py)
+        against this track's real recomputed anchors (origin=15, confirmed in data/harm_plans/
+        107218331.json after today's recompute). 47 and 15 are not the same beat, but both reduce to
+        residue 3 mod BAR (47 % 4 == 15 % 4 == 3) - the comparison that matters is mod BAR ("al compás"),
+        never the raw beat index, which is exactly what let this real decision stay CONSISTENT (kept, no
+        bar_conflict) rather than being wrongly dropped for comparing unreduced numbers."""
+        from phase_anchors_v1 import Anchor
+        self.assertEqual(47 % hlb.up.BAR, 15 % hlb.up.BAR)  # both reduce to compás residue 3
+        anchors_result = ([Anchor(15, "inicio"), Anchor(15, "kick")], 15, 0, [])
+        residues = self._residues(frase_residue=47)
+        out = hlb.reconcile_frase_with_bar(residues, anchors_result)
+        self.assertEqual(out["frase"]["residue"], 47)
+        self.assertNotIn("bar_conflict", out["frase"])
+
     def test_inconsistent_frase_decision_is_marked_conflicto_never_unconsumed(self):
         dir_ = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, dir_, ignore_errors=True)
@@ -209,6 +364,76 @@ class ReconcileFraseWithBarTests(unittest.TestCase):
         report = hlb._mark_bar_phrase_consumption("1", reconciled, dir_)
         self.assertEqual(report["frase"], "conflicto")
         self.assertEqual(hd.load("1", dir_)[0]["consumed_status"], "conflicto")
+
+
+class CanonicalIndexDedupesByAudioIdentityTests(unittest.TestCase):
+    """2026-11-11 (Opus checkpoint 2, point 2): the batch's own universe used to be every entry in
+    index.json verbatim - no dedupe at all, the real gap this round found (203 vs Review's 202)."""
+
+    def test_the_same_audio_at_two_paths_collapses_to_the_lowest_content_id(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path_a = Path(tmp.name) / "a.wav"
+        path_b = Path(tmp.name) / "copy_of_a.wav"
+        path_a.write_bytes(b"identical audio bytes")
+        path_b.write_bytes(b"identical audio bytes")
+        fake_index = [{"content_id": "2", "track": "Dup (copy)", "path": str(path_b), "source": "old"},
+                     {"content_id": "1", "track": "Dup (original)", "path": str(path_a), "source": "old"}]
+        with patch.object(hlb, "_load_grid_index", return_value=fake_index):
+            result = hlb._canonical_index()
+        self.assertEqual([r["content_id"] for r in result], ["1"])
+
+    def test_entries_with_no_cached_fingerprint_and_a_real_but_distinct_file_are_kept_both(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path_a = Path(tmp.name) / "a.wav"
+        path_b = Path(tmp.name) / "b.wav"
+        path_a.write_bytes(b"audio one")
+        path_b.write_bytes(b"audio two - genuinely different")
+        fake_index = [{"content_id": "1", "track": "A", "path": str(path_a), "source": "old"},
+                     {"content_id": "2", "track": "B", "path": str(path_b), "source": "old"}]
+        with patch.object(hlb, "_load_grid_index", return_value=fake_index):
+            result = hlb._canonical_index()
+        self.assertEqual(sorted(r["content_id"] for r in result), ["1", "2"])
+
+
+class RunBatchLockTests(unittest.TestCase):
+    """2026-11-11 (Opus checkpoint, point 7f - real gap found: this round's own concurrent-recompute
+    incident had no lock protecting it at all). run_batch() must refuse to start while another run holds
+    the same lock, and must always release it, even when nothing in the index needs processing."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.lock_path = Path(self._tmp.name) / "lock.json"
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.decisions_dir = Path(self._tmp.name) / "decisions"
+        self.log_dir = Path(self._tmp.name) / "logs"
+
+    def test_a_second_run_is_refused_while_the_lock_is_held(self):
+        import harm_write_v1 as hw
+        hw.acquire_lock(self.lock_path)
+        self.addCleanup(hw.release_lock, self.lock_path)
+        with patch.object(hlb, "_load_grid_index", return_value=[]):
+            with self.assertRaises(hw.AnotherRunInProgress):
+                hlb.run_batch(store_dir=self.store_dir, log_dir=self.log_dir,
+                             decisions_dir=self.decisions_dir, lock_path=self.lock_path)
+
+    def test_the_lock_is_released_even_with_an_empty_index(self):
+        import harm_write_v1 as hw
+        with patch.object(hlb, "_load_grid_index", return_value=[]):
+            hlb.run_batch(store_dir=self.store_dir, log_dir=self.log_dir,
+                         decisions_dir=self.decisions_dir, lock_path=self.lock_path)
+        self.assertFalse(self.lock_path.is_file())
+
+    def test_uses_its_own_lock_path_never_the_write_lock(self):
+        import harm_write_v1 as hw
+        fake_write_lock = Path(self._tmp.name) / "write_lock.json"
+        with patch.object(hw, "LOCK_PATH", fake_write_lock):
+            hw.acquire_lock()  # the write lock (patched to a sandbox path here), held throughout
+            with patch.object(hlb, "_load_grid_index", return_value=[]):
+                hlb.run_batch(store_dir=self.store_dir, log_dir=self.log_dir,  # must NOT raise
+                             decisions_dir=self.decisions_dir, lock_path=self.lock_path)
 
 
 class RunBatchAggregationAndUnconsumedAlarmTests(unittest.TestCase):

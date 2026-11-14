@@ -46,7 +46,7 @@ export function makePhraseSegments(durationSeconds: number, bpm: number): Phrase
   let index = 0
   while (t < durationSeconds) {
     const end = Math.min(durationSeconds, t + phraseSeconds)
-    segments.push({ startSeconds: t, endSeconds: end, color: PHRASE_PALETTE[index % PHRASE_PALETTE.length], label: '' })
+    segments.push({ startSeconds: t, endSeconds: end, color: PHRASE_PALETTE[index % PHRASE_PALETTE.length] ?? '', label: '' })
     t = end
     index += 1
   }
@@ -80,6 +80,7 @@ export function skinModeFromLabel(label: string): WaveformMode {
 
 export function makeDeckState(trackIndex: number, skin: WaveformMode, seedOffset: number): DeckState {
   const t = TRACKS[trackIndex]
+  if (!t) throw new Error(`mockData: no mock track at index ${trackIndex}`)
   return {
     trackIndex,
     trackName: t.name,

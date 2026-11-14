@@ -42,7 +42,7 @@ const FORGOTTEN_PATH = join(ROOT, 'data', 'review_decisions', '_forgotten.json')
 function readForgottenKeys(): Set<string> {
   try {
     if (!existsSync(FORGOTTEN_PATH)) return new Set()
-    const parsed = JSON.parse(readFileSync(FORGOTTEN_PATH, 'utf-8'))
+    const parsed = JSON.parse(readFileSync(FORGOTTEN_PATH, 'utf-8')) as Record<string, unknown>
     return new Set(Object.keys(parsed))
   } catch {
     return new Set() // a corrupt/missing archive just means "nothing known to be forgotten", never a hard error
@@ -139,7 +139,7 @@ export function createTrackRegistryProxyApi(
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return
@@ -156,7 +156,7 @@ export function createTrackRegistryProxyApi(
           return
         }
         try {
-          sendJson(200, { results: JSON.parse(stdout) })
+          sendJson(200, { results: JSON.parse(stdout) as unknown })
         } catch {
           sendJson(500, { error: 'rekordbox_sync_output_unparseable', detail: stdout })
         }
@@ -173,7 +173,7 @@ export function createTrackRegistryProxyApi(
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return
@@ -198,7 +198,7 @@ export function createTrackRegistryProxyApi(
         // "passed": false) - stdout is tried first since it is the more specific, structured answer.
         if (stdout && stdout.trim()) {
           try {
-            const parsed = JSON.parse(stdout)
+            const parsed = JSON.parse(stdout) as unknown
             sendJson(!err ? 200 : err.code === 2 ? 207 : 500, parsed)
             return
           } catch {
@@ -239,7 +239,7 @@ export function createTrackRegistryProxyApi(
 
     const match = reqUrl.pathname.match(TRACKS_ITEM_RE)
     if (match) {
-      const registryTrackId = decodeURIComponent(match[1])
+      const registryTrackId = decodeURIComponent(match[1] ?? '')
       const action = match[2]
 
       if (action === 'prepare' && req.method === 'GET') {
@@ -285,7 +285,7 @@ export function createTrackRegistryProxyApi(
         try {
           let raw = ''
           for await (const chunk of req) raw += chunk
-          body = raw ? JSON.parse(raw) : {}
+          body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
         } catch {
           sendJson(400, { error: 'invalid_json_body' })
           return
@@ -301,7 +301,7 @@ export function createTrackRegistryProxyApi(
         execFile(MAIN_PYTHON, [REMOVE_FROM_PHA_SCRIPT, '--registry-track-id', registryTrackId, '--confirm'], { cwd: ROOT, timeout: REMOVE_FROM_PHA_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
           if (stdout && stdout.trim()) {
             try {
-              const parsed = JSON.parse(stdout)
+              const parsed = JSON.parse(stdout) as { ok?: boolean }
               sendJson(parsed.ok ? 200 : 400, parsed)
               return
             } catch {
@@ -355,7 +355,7 @@ export function createTrackRegistryProxyApi(
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return
@@ -388,7 +388,7 @@ export function createTrackRegistryProxyApi(
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return
@@ -408,7 +408,7 @@ export function createTrackRegistryProxyApi(
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return

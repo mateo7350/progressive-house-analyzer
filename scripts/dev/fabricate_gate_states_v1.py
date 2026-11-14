@@ -1,0 +1,79 @@
+"""Fabricates track STATES on a quality-gate SANDBOX copy (never on real data) so the contract sample covers states the
+real library does not happen to contain. Refuses to run anywhere that is not a sandbox built by
+make_gate_sandbox_v1.py (it looks for the ``.gate_sandbox`` marker next to ``scripts/``).
+
+  python fabricate_gate_states_v1.py block   <contentId> <donorBlockedContentId>   # plan -> BLOQUEADO (compás sin resolver)
+  python fabricate_gate_states_v1.py unplan  <contentId>                           # plan removed -> pendiente de reanálisis
+  python fabricate_gate_states_v1.py nocues  <contentId>                           # vigente plan with 0 projected cues
+  python fabricate_gate_states_v1.py undo    <contentId>                           # undo the last write of that track
+
+Each operation prints one JSON object. Run it with APPDATA pointing at the sandbox (make_gate_sandbox_v1.sandbox_env)."""
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if not (ROOT / ".gate_sandbox").is_file():
+    print(json.dumps({"ok": False, "error": "NOT_A_SANDBOX", "message": f"{ROOT} is not a quality-gate sandbox; refusing to touch it."}))
+    sys.exit(3)
+if os.environ.get("PHA_REAL_DATA_ACCESS") == "1":
+    # pha_data_paths_v1 would point at ROOT/data (the sandbox's own) - fine - but never let a stray real-data flag leak in
+    pass
+os.environ["PHA_REAL_DATA_ACCESS"] = "1"  # = "use ROOT/data", and ROOT is the sandbox (checked above)
+for sub in ("scripts/product", "scripts/rekordbox_writers", "src"):
+    sys.path.insert(0, str(ROOT / sub))
+
+import harm_plan_store_v1 as hps  # noqa: E402
+import harm_write_v1 as hw  # noqa: E402
+import rekordbox_sync as rs  # noqa: E402
+
+
+def main(argv: list[str]) -> dict:
+    op, cid = argv[0], argv[1]
+    if op == "block":
+        donor = hps.load(argv[2])
+        info = (donor or {}).get("blocked_info")
+        mine = hps.load(cid)
+        if not info or not mine:
+            return {"ok": False, "error": "BAD_ARGS", "message": "donor has no blocked_info or the track has no plan"}
+        hps.save_blocked(cid, info, mine["fingerprints"])
+        return {"ok": True, "op": op, "contentId": cid, "status": hps.load(cid) and "blocked saved"}
+    if op == "unplan":
+        path = hps.store_dir() / f"{cid}.json" if hasattr(hps, "store_dir") else None
+        path = path or (ROOT / "data" / "harm_plans" / f"{cid}.json")
+        path.unlink()
+        return {"ok": True, "op": op, "contentId": cid}
+    if op == "nocues":
+        doc = hps.load(cid)
+        plan = doc["plan"]
+        plan["projected_cues"] = []
+        plan["rows"] = []
+        hps.save_plan(cid, plan, doc["fingerprints"])
+        return {"ok": True, "op": op, "contentId": cid}
+    if op == "usercue":
+        # a memory cue of the USER's own (not a "PHA xxx" comment) on the sandbox master.db copy - PHA must keep it
+        import uuid
+        Rekordbox6Database, tables, _pid = rs._db_modules()
+        db_path = rs.db_path_or_default(None)
+        db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
+        try:
+            track = db.session.query(tables.DjmdContent).filter_by(ID=str(cid)).one()
+            ms = 5000
+            db.session.add(tables.DjmdCue(ID=str(db.generate_unused_id(tables.DjmdCue, is_28_bit=False)), UUID=str(uuid.uuid4()),
+                                          ContentID=track.ID, ContentUUID=track.UUID, InMsec=ms, InFrame=rs.frame_from_ms(ms),
+                                          InMpegFrame=0, InMpegAbs=0, OutMsec=-1, OutFrame=0, OutMpegFrame=0, OutMpegAbs=0,
+                                          Kind=0, Color=9, ColorTableIndex=None, ActiveLoop=None, Comment="mi cue"))
+            db.session.flush()
+            db.commit()
+        finally:
+            rs._release_db(db)
+        return {"ok": True, "op": op, "contentId": cid}
+    if op == "undo":
+        result = hw.undo_last_write(rs.db_path_or_default(None), [cid], confirm=True, snapshot_dir=ROOT / "data" / "rekordbox_write_snapshots")
+        return {"ok": True, "op": op, "contentId": cid, "result": result}
+    return {"ok": False, "error": "BAD_OP", "message": op}
+
+
+if __name__ == "__main__":
+    print(json.dumps(main(sys.argv[1:]), default=str))

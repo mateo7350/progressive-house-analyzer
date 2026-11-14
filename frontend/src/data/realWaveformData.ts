@@ -8,6 +8,9 @@
 // high/mid/low). 3-band (low/mid/high) comes only from PWV6 (preview) and
 // PWV7 (detail), never from PWV5.
 
+import { z } from 'zod'
+import { apiGetOptional } from '../api/client'
+
 export interface RealTrackWaveform {
   trackId: string
   meta: {
@@ -60,17 +63,29 @@ const cache = new Map<string, Promise<RealTrackWaveform | null>>()
 
 export const REAL_DATA_TRACK_IDS = new Set(['running_in_circles', 'escape_velocity'])
 
+const nums = z.array(z.number())
+const rgbTriples = z.array(z.tuple([z.number(), z.number(), z.number()]))
+const RawWaveformSchema = z.object({
+  meta: z.object({ title: z.string(), artist: z.string(), bpm: z.number(), key: z.string(), duration_seconds: z.number() }),
+  provenance: z.object({ folder_path: z.string(), content_id: z.string(), analysis_data_path: z.string(), anlz_ext_file: z.string() }),
+  waveform_rgb_detail: z.object({ resolution_hz: z.number(), n: z.number(), height: nums, color_raw: rgbTriples }),
+  waveform_blue_detail: z.object({ resolution_hz: z.number(), n: z.number(), height_raw: nums, brightness_raw: nums }),
+  overview_preview: z.object({ n: z.number(), front_height_raw: nums, back_height_raw: nums, front_color_raw: rgbTriples }),
+  waveform_3band_detail: z.object({ resolution_hz: z.number(), n: z.number(), low: nums, mid: nums, high: nums }),
+  overview_3band_preview: z.object({ n: z.number(), low: nums, mid: nums, high: nums }),
+})
+
 async function fetchOnce(trackId: string): Promise<RealTrackWaveform | null> {
   try {
-    const res = await fetch(`/rekordbox-data/${trackId}.json`)
-    if (!res.ok) return null
-    const raw = await res.json()
+    const raw = await apiGetOptional(`/rekordbox-data/${trackId}.json`, RawWaveformSchema)
+    if (!raw) return null
 
     const colorFlat = new Int32Array(raw.waveform_rgb_detail.n * 3)
     for (let i = 0; i < raw.waveform_rgb_detail.n; i += 1) {
-      colorFlat[i * 3] = raw.waveform_rgb_detail.color_raw[i][0]
-      colorFlat[i * 3 + 1] = raw.waveform_rgb_detail.color_raw[i][1]
-      colorFlat[i * 3 + 2] = raw.waveform_rgb_detail.color_raw[i][2]
+      const c = raw.waveform_rgb_detail.color_raw[i] ?? [0, 0, 0]
+      colorFlat[i * 3] = c[0]
+      colorFlat[i * 3 + 1] = c[1]
+      colorFlat[i * 3 + 2] = c[2]
     }
 
     const result: RealTrackWaveform = {
@@ -108,9 +123,10 @@ async function fetchOnce(trackId: string): Promise<RealTrackWaveform | null> {
           const n = raw.overview_preview.n
           const flat = new Int32Array(n * 3)
           for (let i = 0; i < n; i += 1) {
-            flat[i * 3] = raw.overview_preview.front_color_raw[i][0]
-            flat[i * 3 + 1] = raw.overview_preview.front_color_raw[i][1]
-            flat[i * 3 + 2] = raw.overview_preview.front_color_raw[i][2]
+            const c = raw.overview_preview.front_color_raw[i] ?? [0, 0, 0]
+            flat[i * 3] = c[0]
+            flat[i * 3 + 1] = c[1]
+            flat[i * 3 + 2] = c[2]
           }
           return flat
         })(),
@@ -130,7 +146,8 @@ async function fetchOnce(trackId: string): Promise<RealTrackWaveform | null> {
       },
     }
     return result
-  } catch {
+  } catch (err) {
+    console.error('[realWaveformData]', trackId, err)
     return null
   }
 }

@@ -66,7 +66,7 @@ async function callSubsonic<T = unknown>(method: string, creds: SubsonicCredenti
     // for data methods (ping alone tolerates it) - not a clean error JSON.
     return { ok: false, error: 'auth_failed_or_server_error', status: res.status }
   }
-  const payload = await res.json().catch(() => null)
+  const payload = (await res.json().catch(() => null)) as unknown
   const sub = (payload as Record<string, unknown> | null)?.['subsonic-response'] as Record<string, unknown> | undefined
   if (!sub) return { ok: false, error: 'invalid_response' }
   if (sub.status !== 'ok') {
@@ -123,7 +123,7 @@ export async function downloadSong(creds: SubsonicCredentials, songId: string): 
       const text = await res.text().catch(() => '')
       let message = ''
       try {
-        message = (JSON.parse(text)?.['subsonic-response']?.error?.message as string | undefined) ?? ''
+        message = (JSON.parse(text) as { 'subsonic-response'?: { error?: { message?: string } } } | null)?.['subsonic-response']?.error?.message ?? ''
       } catch {
         message = /message="([^"]*)"/.exec(text)?.[1] ?? ''
       }

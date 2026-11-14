@@ -111,5 +111,39 @@ class IsStaleTests(unittest.TestCase):
         self.assertEqual(set(result["changed"]), {"audio_sha256", "code_fingerprint"})
 
 
+class DedupeByAudioIdentityTests(unittest.TestCase):
+    """2026-11-11 (Opus checkpoint 2, point 2): the one canonical grouping Review's known_tracks(), the
+    batch's run_batch(), and cmd_fix_grid (via known_tracks()) all build on - never a third, separate
+    notion of which tracks are really duplicates."""
+
+    def test_two_entries_sharing_an_audio_hash_collapse_to_the_lowest_content_id(self):
+        entries = [{"content_id": "2", "path": "/b.wav"}, {"content_id": "1", "path": "/a.wav"}]
+        canonical, duplicates = tf.dedupe_by_audio_identity(entries, lambda cid, path: "same-hash")
+        self.assertEqual([e["content_id"] for e in canonical], ["1"])
+        self.assertEqual(len(duplicates), 1)
+        self.assertEqual(duplicates[0]["kept"]["content_id"], "1")
+        self.assertEqual([e["content_id"] for e in duplicates[0]["discarded"]], ["2"])
+
+    def test_distinct_hashes_are_never_merged(self):
+        entries = [{"content_id": "1", "path": "/a.wav"}, {"content_id": "2", "path": "/b.wav"}]
+        canonical, duplicates = tf.dedupe_by_audio_identity(
+            entries, lambda cid, path: f"hash-of-{cid}")
+        self.assertEqual(sorted(e["content_id"] for e in canonical), ["1", "2"])
+        self.assertEqual(duplicates, [])
+
+    def test_an_uncomputable_hash_is_kept_as_is_never_dropped(self):
+        entries = [{"content_id": "1", "path": "/a.wav"}]
+        canonical, duplicates = tf.dedupe_by_audio_identity(entries, lambda cid, path: None)
+        self.assertEqual(canonical, entries)
+        self.assertEqual(duplicates, [])
+
+    def test_an_entry_with_no_path_or_content_id_is_kept_as_is(self):
+        entries = [{"content_id": None, "path": "/a.wav"}, {"content_id": "1", "path": None}]
+        canonical, duplicates = tf.dedupe_by_audio_identity(
+            entries, lambda cid, path: (_ for _ in ()).throw(AssertionError("must not be called")))
+        self.assertEqual(canonical, entries)
+        self.assertEqual(duplicates, [])
+
+
 if __name__ == "__main__":
     unittest.main()

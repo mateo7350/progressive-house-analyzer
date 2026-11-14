@@ -29,6 +29,7 @@
 import type { DiscoveryProvider, DiscoveryResult, DiscoverySearchFilters, InspectOutcome, ReleaseOutcome, PricingInfo, RelevanceStatus, SearchDiagnostics, SearchOutcome, StyleSearchDiagnostics, StyleSearchOutcome } from './discoveryProvider'
 import { computeRelevance, DEFAULT_TRUSTED_SEEDS } from './relevanceEngine'
 import { buildSeedProfile, rankStylePool, type StyleCandidateInput } from './styleSearch'
+import { ApiError, apiFetchJson } from '../api/client'
 
 // Confirmed, human-approved seed URLs (docs/BANDCAMP_INTEGRATION_RESEARCH_V1.md
 // + this session's Discovery Relevance research) - not an invented list.
@@ -168,21 +169,15 @@ export function resolvePricing(tralbum: TralbumBlob | null): PricingInfo {
 type FetchOutcome<T> = { ok: true; data: T } | { ok: false; kind: 'rate_limited' | 'network_error' | 'schema_error' | 'http_error' }
 
 async function fetchJson<T>(url: string, validate: (payload: unknown) => T | null): Promise<FetchOutcome<T>> {
-  let res: Response
+  let res: { status: number; ok: boolean; json: unknown }
   try {
-    res = await fetch(url)
-  } catch {
-    return { ok: false, kind: 'network_error' }
+    res = await apiFetchJson(url)
+  } catch (err) {
+    return { ok: false, kind: err instanceof ApiError && err.kind === 'json' ? 'schema_error' : 'network_error' }
   }
   if (res.status === 429) return { ok: false, kind: 'rate_limited' }
   if (!res.ok) return { ok: false, kind: 'http_error' }
-  let payload: unknown
-  try {
-    payload = await res.json()
-  } catch {
-    return { ok: false, kind: 'schema_error' }
-  }
-  const data = validate(payload)
+  const data = validate(res.json)
   if (data === null) return { ok: false, kind: 'schema_error' }
   return { ok: true, data }
 }
@@ -234,7 +229,7 @@ async function fetchSeedCandidates(releasesPerSeed: number): Promise<{ candidate
       noteOutcome(flags, r)
       return
     }
-    const label = i < ARTIST_SEEDS.length ? `artist:${ARTIST_SEEDS[i].name}` : `label:${LABEL_SEEDS[i - ARTIST_SEEDS.length].name}`
+    const label = i < ARTIST_SEEDS.length ? `artist:${ARTIST_SEEDS[i]?.name}` : `label:${LABEL_SEEDS[i - ARTIST_SEEDS.length]?.name}`
     r.data.slice(0, releasesPerSeed).forEach((url) => candidates.push({ sourceUrl: url, discoveredBy: new Set([label]) }))
   })
   return { candidates, ...flags }
@@ -553,7 +548,7 @@ export class BandcampDiscoveryProvider implements DiscoveryProvider {
     const tracks = buildReleaseTracks(trimmed, outcome.data.tralbum, outcome.data.tags)
     if (tracks.length === 0) return { ok: false, error: 'not_a_release' }
     const { tralbum } = outcome.data
-    return { ok: true, release: { title: tralbum?.current?.title || '(untitled)', artist: tralbum?.artist || tracks[0].artist, url: trimmed }, tracks }
+    return { ok: true, release: { title: tralbum?.current?.title || '(untitled)', artist: tralbum?.artist || tracks[0]?.artist || '', url: trimmed }, tracks }
   }
 
   acquire(result: DiscoveryResult): { checkoutUrl: string } {

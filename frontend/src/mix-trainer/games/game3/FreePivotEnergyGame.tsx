@@ -93,7 +93,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
   const [trackBId, setTrackBId] = useState('')
 
   useEffect(() => {
-    loadEligibleTracks().then((tracks) => {
+    void loadEligibleTracks().then((tracks) => {
       setEligibleTracks(tracks)
       if (tracks.length > 0) {
         const [defaultA, defaultB] = pickTwoDistinct(tracks)

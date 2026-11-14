@@ -86,14 +86,14 @@ test('listTrackSummaries exposes Villa by registryTrackId with minimal fields', 
   const doc = makeDoc([villa])
   const summaries = listTrackSummaries(doc)
   assert.equal(summaries.length, 1)
-  assert.equal(summaries[0].registryTrackId, 'f149d12b-6094-48bc-aa8c-a0a851ce99d4')
-  assert.equal(summaries[0].artist, 'Ivo Franza')
-  assert.equal(summaries[0].title, 'Villa La Angostura')
-  assert.equal(summaries[0].analysisStatus, 'READY')
-  assert.equal(summaries[0].groundTruthStatus, 'PRESENT')
-  assert.equal(summaries[0].rekordboxStatus, null) // no discover_classification at all - never confused with 'imported'
-  assert.equal(summaries[0].rating, null)
-  assert.equal(summaries[0].color, null)
+  assert.equal(summaries[0]!.registryTrackId, 'f149d12b-6094-48bc-aa8c-a0a851ce99d4')
+  assert.equal(summaries[0]!.artist, 'Ivo Franza')
+  assert.equal(summaries[0]!.title, 'Villa La Angostura')
+  assert.equal(summaries[0]!.analysisStatus, 'READY')
+  assert.equal(summaries[0]!.groundTruthStatus, 'PRESENT')
+  assert.equal(summaries[0]!.rekordboxStatus, null) // no discover_classification at all - never confused with 'imported'
+  assert.equal(summaries[0]!.rating, null)
+  assert.equal(summaries[0]!.color, null)
 })
 
 // 2026-10-07 (Discover "Fase 1" point 4): rekordboxStatus is read straight from discover_classification.
@@ -102,7 +102,7 @@ test('listTrackSummaries exposes rekordboxStatus when discover_classification is
     discover_classification: { rating: 4, color: 'green', playlist_name: 'PHA PRUEBA', rekordbox_status: 'imported' },
   })
   const summaries = listTrackSummaries(makeDoc([villa]))
-  assert.equal(summaries[0].rekordboxStatus, 'imported')
+  assert.equal(summaries[0]!.rekordboxStatus, 'imported')
 })
 
 // 2026-10-07 (Library "sin analizar todavía" fix): rating/color ride along with rekordboxStatus, for a Library
@@ -112,8 +112,8 @@ test('listTrackSummaries exposes rating and color alongside rekordboxStatus', ()
     discover_classification: { rating: 4, color: 'green', playlist_name: 'PHA PRUEBA', rekordbox_status: 'imported' },
   })
   const summaries = listTrackSummaries(makeDoc([villa]))
-  assert.equal(summaries[0].rating, 4)
-  assert.equal(summaries[0].color, 'green')
+  assert.equal(summaries[0]!.rating, 4)
+  assert.equal(summaries[0]!.color, 'green')
 })
 
 // 2026-10-14 (Secret Love/Joggen bug): isForgotten is derived from the caller-supplied forgotten-keys set, matched
@@ -122,19 +122,19 @@ test('listTrackSummaries exposes rating and color alongside rekordboxStatus', ()
 test('listTrackSummaries marks isForgotten true when the pha_<track_id> key is forgotten', () => {
   const villa = makeEntry() // analysis.track_id = '754bff2c192b1136', rekordbox.content_id = null
   const summaries = listTrackSummaries(makeDoc([villa]), new Set(['pha_754bff2c192b1136']))
-  assert.equal(summaries[0].isForgotten, true)
+  assert.equal(summaries[0]!.isForgotten, true)
 })
 
 test('listTrackSummaries marks isForgotten true when the real ContentID key is forgotten', () => {
   const villa = makeEntry({ rekordbox: { imported_status: 'IMPORTED', content_id: '998877', folder_path_at_verification: null, anlz_available: true, waveform_usable: true, last_verified_at: null } })
   const summaries = listTrackSummaries(makeDoc([villa]), new Set(['998877']))
-  assert.equal(summaries[0].isForgotten, true)
+  assert.equal(summaries[0]!.isForgotten, true)
 })
 
 test('listTrackSummaries defaults isForgotten to false with no forgotten-keys set at all', () => {
   const villa = makeEntry()
   const summaries = listTrackSummaries(makeDoc([villa]))
-  assert.equal(summaries[0].isForgotten, false)
+  assert.equal(summaries[0]!.isForgotten, false)
 })
 
 // 2 & 3. Prepare lookup by registryTrackId resolves correct analysisTrackId,

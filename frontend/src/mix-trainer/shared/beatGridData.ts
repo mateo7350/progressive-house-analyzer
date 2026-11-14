@@ -3,17 +3,21 @@
 // frontend/public/beatgrid/<track_id>.json. Used by GAME 2 (Pivot Match) to
 // snap a free-form overview click to the nearest real beat.
 
+import { z } from 'zod'
+import { apiGetOptional } from '../../api/client'
 import type { BeatGrid } from './pivotMatchTypes'
+
+const RawBeatGridSchema = z.object({ beat_times_seconds: z.array(z.number()) })
 
 const cache = new Map<string, Promise<BeatGrid | null>>()
 
 async function fetchOnce(trackId: string): Promise<BeatGrid | null> {
   try {
-    const res = await fetch(`/beatgrid/${trackId}.json`)
-    if (!res.ok) return null
-    const raw = await res.json()
+    const raw = await apiGetOptional(`/beatgrid/${trackId}.json`, RawBeatGridSchema)
+    if (!raw) return null
     return { trackId, beatTimesSeconds: raw.beat_times_seconds }
-  } catch {
+  } catch (err) {
+    console.error('[beatGrid]', trackId, err)
     return null
   }
 }

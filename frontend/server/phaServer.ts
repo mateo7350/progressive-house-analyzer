@@ -51,7 +51,7 @@ export async function probePort(port: number): Promise<{ inUse: boolean; pha: bo
         let body = ''
         res.setEncoding('utf8')
         res.on('data', (c) => (body += c))
-        res.on('end', () => { try { resolve(JSON.parse(body).app === 'pha') } catch { resolve(false) } })
+        res.on('end', () => { try { resolve((JSON.parse(body) as { app?: string }).app === 'pha') } catch { resolve(false) } })
       })
       req.on('timeout', () => { req.destroy(); resolve(false) })
       req.on('error', () => resolve(false))

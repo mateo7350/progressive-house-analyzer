@@ -1,0 +1,15 @@
+{
+ "name": "waveform-3band--not-imported",
+ "state": "not imported into Rekordbox",
+ "method": "GET",
+ "url": "/api/rekordbox-review/waveform-3band?key=C%3A%5CDJ%20Library%5CBandCamp%5CDeacon%20Cross%20-%20Fire%20in%20the%20Swamp%20feat.%20Sensi%20(Lemon8%20_Inner%20Sanctuary_%20Remix).wav",
+ "request": null,
+ "schema": "ThreeBandWaveform",
+ "httpStatus": 400,
+ "body": {
+  "ok": false,
+  "error": "BAD_KEY",
+  "message": "Identificador de track inválido."
+ },
+ "note": null
+}

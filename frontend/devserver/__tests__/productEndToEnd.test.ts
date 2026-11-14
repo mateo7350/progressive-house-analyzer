@@ -138,8 +138,8 @@ const circuit = test('full circuit: import -> registry -> analyze -> prepare -> 
 
   const eligible = getTrainerEligibleTracks(docBeforeRekordbox)
   assert.equal(eligible.length, 1)
-  assert.equal(eligible[0].registryTrackId, rid)
-  assert.equal(eligible[0].analysisTrackId, analysisTrackId)
+  assert.equal(eligible[0]!.registryTrackId, rid)
+  assert.equal(eligible[0]!.analysisTrackId, analysisTrackId)
 
   // Flip back to NOT_IMPORTED -> excluded again, live.
   entryForRekordbox.rekordbox.imported_status = 'NOT_IMPORTED'

@@ -38,36 +38,50 @@ def _state_bits_of(label) -> str:
     return f"{ARC_DIGIT_BY_INDEX[label]}00"
 
 
-def _group_runs(rows: list[dict]) -> list[dict]:
-    """Same grouping project_state_runs() expects: consecutive same-state_bits quadratures into one run."""
+def _group_runs(rows: list[dict], forced_cuts: tuple = ()) -> list[dict]:
+    """Same grouping project_state_runs() expects: consecutive same-state_bits quadratures into one run.
+
+    forced_cuts (2026-11-11, Secciones de energía): real quadrature NUMBERS (rows[i]["quadrature"], 1-based
+    - never a list index, so this never assumes rows has no gaps) where a human-marked section boundary
+    must start a new run, even when the color on both sides is identical - that run is marked "protected"
+    so project_state_runs()'s own single-quadrature excursion removal (over-cap compression) can never
+    delete it silently (2026-11-11: "un límite de sección marcado NUNCA se descarta en silencio")."""
+    forced = set(forced_cuts)
     runs, i = [], 0
     while i < len(rows):
         j = i + 1
-        while j < len(rows) and rows[j]["state_bits"] == rows[i]["state_bits"]:
+        while j < len(rows) and rows[j]["state_bits"] == rows[i]["state_bits"] and rows[j]["quadrature"] not in forced:
             j += 1
         runs.append({"run": len(runs) + 1, "start_quadrature": rows[i]["quadrature"], "end_quadrature": rows[j - 1]["quadrature"],
                      "start_seconds": rows[i]["start_seconds"], "end_seconds": rows[j - 1]["end_seconds"],
-                     "state_bits": rows[i]["state_bits"], "color": None, "quadrature_count": j - i})
+                     "state_bits": rows[i]["state_bits"], "color": None, "quadrature_count": j - i,
+                     "protected": rows[i]["quadrature"] in forced})
         i = j
     return runs
 
 
 def compress_harm_quadratures(rows: list[dict], cap: int = K_DEFAULT, weights: list[float] | None = None,
-                               protect_vocal_transitions: bool = True) -> dict:
+                               protect_vocal_transitions: bool = True, forced_cuts: tuple = ()) -> dict:
     """rows: one dict per quadrature, in order: {"quadrature", "start_seconds", "end_seconds", "state_bits"}.
+
+    forced_cuts (2026-11-11, Secciones de energía): real quadrature NUMBERS (matching rows[i]["quadrature"])
+    where a human-marked section boundary must become its own cue. Passed straight into _group_runs() for
+    the plain (under-cap) path, and translated into cue_plan_v1's own 0-based row-INDEX space (the only
+    place that conversion happens) when the DP compression path runs.
 
     Returns {"status": "bajo_limite" | "comprimido" | "irresoluble", "cues": [...] | None (None only for
     "irresoluble", where the caller keeps the plain project_state_runs() cues and surfaces plan/message for
     review), "removed": project_state_runs()'s own removed-excursions report, "plan": the raw cue_plan_v1
     result (only set when cue_plan_v1 actually ran, i.e. "comprimido" or "irresoluble")}.
     """
-    runs = _group_runs(rows)
+    runs = _group_runs(rows, forced_cuts)
     removed, plain_cues = project_state_runs(runs, protect_vocal_transitions=protect_vocal_transitions)
     if len(plain_cues) <= cap:
         return {"status": "bajo_limite", "cues": plain_cues, "removed": removed, "plan": None}
 
     seq = [_label_of(r["state_bits"]) for r in rows]
-    plan = plan_cues(seq, cap, weights)
+    forced_indices = {i for i, r in enumerate(rows) if r["quadrature"] in set(forced_cuts)}
+    plan = plan_cues(seq, cap, weights, forced_cuts=forced_indices)
     if plan["status"] == "irresoluble":
         return {"status": "irresoluble", "cues": None, "removed": removed, "plan": plan}
 

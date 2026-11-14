@@ -70,9 +70,9 @@ test('a successful Bandcamp import entry becomes a taste-memory item', () => {
   const entry = entryFor(BANDCAMP_FACTS, '11111111-1111-4111-8111-111111111111')
   const taste = listBandcampImportTasteEntries(withEntry(emptyDoc(), entry))
   assert.equal(taste.length, 1)
-  assert.equal(taste[0].sourceUrl, BANDCAMP_FACTS.sourceUrl)
-  assert.equal(taste[0].artist, 'Ivo Franza')
-  assert.equal(taste[0].registryTrackId, entry.registry_track_id)
+  assert.equal(taste[0]!.sourceUrl, BANDCAMP_FACTS.sourceUrl)
+  assert.equal(taste[0]!.artist, 'Ivo Franza')
+  assert.equal(taste[0]!.registryTrackId, entry.registry_track_id)
 })
 
 test('a failed import never creates a Registry entry, so it is absent from taste memory by construction', () => {
@@ -106,7 +106,7 @@ test('mixed Registry (Bandcamp + manual + rekordbox_scan) only surfaces the Band
 
   const taste = listBandcampImportTasteEntries(doc)
   assert.equal(taste.length, 1)
-  assert.equal(taste[0].sourceUrl, BANDCAMP_FACTS.sourceUrl)
+  assert.equal(taste[0]!.sourceUrl, BANDCAMP_FACTS.sourceUrl)
 })
 
 console.log(`\n${passed} passed, 0 failed`)

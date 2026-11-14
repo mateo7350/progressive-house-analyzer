@@ -1,0 +1,59 @@
+{
+ "name": "playlists",
+ "state": "Rekordbox closed -> readable",
+ "method": "GET",
+ "url": "/api/rekordbox-review/playlists",
+ "request": null,
+ "schema": "RealPlaylists",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "rekordboxOpen": false,
+  "available": true,
+  "playlists": [
+   {
+    "id": "200000",
+    "name": "Lista de reproducción de análisis CUE",
+    "folderId": null,
+    "folderName": null
+   },
+   {
+    "id": "145161709",
+    "name": "Nuevos",
+    "folderId": null,
+    "folderName": null
+   },
+   {
+    "id": "6623570",
+    "name": "Test Armonía",
+    "folderId": null,
+    "folderName": null
+   },
+   {
+    "id": "2507341152",
+    "name": "Closing",
+    "folderId": "2435141683",
+    "folderName": "Todo"
+   },
+   {
+    "id": "1762552478",
+    "name": "Groove",
+    "folderId": "2435141683",
+    "folderName": "Todo"
+   },
+   {
+    "id": "101613225",
+    "name": "Peak",
+    "folderId": "2435141683",
+    "folderName": "Todo"
+   },
+   {
+    "id": "2872838642",
+    "name": "Warm",
+    "folderId": "2435141683",
+    "folderName": "Todo"
+   }
+  ]
+ },
+ "note": null
+}

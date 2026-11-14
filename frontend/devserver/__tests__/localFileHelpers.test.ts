@@ -25,8 +25,8 @@ test('safeFilename strips Windows-invalid characters and collapses whitespace', 
 test('safeFilename caps each side at 120 characters', () => {
   const name = safeFilename('A'.repeat(200), 'B'.repeat(200), 'wav')
   const [artistPart, rest] = name.split(' - ')
-  assert.equal(artistPart.length, 120)
-  assert.equal(rest.replace('.wav', '').length, 120)
+  assert.equal(artistPart!.length, 120)
+  assert.equal(rest!.replace('.wav', '').length, 120)
 })
 
 test('safeFilename falls back to "Untitled" when both artist and title are empty', () => {
@@ -75,7 +75,7 @@ test('writeSidecar writes the given acquisition and merges the rest of meta verb
     const sidecarPath = writeSidecar(audioPath, { title: 'Title', artist: 'Artist' }, 'MANUAL_LOCAL_FILE')
     assert.equal(sidecarPath, `${audioPath}.pha.json`)
     assert.ok(existsSync(sidecarPath))
-    const parsed = JSON.parse(readFileSync(sidecarPath, 'utf-8'))
+    const parsed = JSON.parse(readFileSync(sidecarPath, 'utf-8')) as Record<string, unknown>
     assert.equal(parsed.acquisition, 'MANUAL_LOCAL_FILE')
     assert.equal(parsed.title, 'Title')
     assert.equal(parsed.artist, 'Artist')

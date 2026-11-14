@@ -32,7 +32,7 @@ const TICK_MS = 1000
 function readJsonSafe(path: string): Record<string, unknown> | null {
   try {
     if (!existsSync(path)) return null
-    return JSON.parse(readFileSync(path, 'utf-8'))
+    return JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown> | null
   } catch {
     return null
   }

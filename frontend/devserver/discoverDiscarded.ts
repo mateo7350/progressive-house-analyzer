@@ -38,8 +38,8 @@ export function load(path?: string): DiscardedStore {
   const p = storePath(path)
   if (!existsSync(p)) return emptyStore()
   try {
-    const parsed = JSON.parse(readFileSync(p, 'utf-8'))
-    if (parsed && typeof parsed === 'object' && parsed.discarded) return parsed as DiscardedStore
+    const parsed = JSON.parse(readFileSync(p, 'utf-8')) as Record<string, unknown> | null
+    if (parsed && typeof parsed === 'object' && parsed.discarded) return parsed as unknown as DiscardedStore
   } catch {
     // corrupt/truncated - treated the same as "nothing discarded yet", never thrown further
   }

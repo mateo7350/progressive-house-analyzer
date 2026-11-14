@@ -1,0 +1,13 @@
+{
+ "name": "by-path--not-analyzed",
+ "state": "registry track not analyzed yet (pendiente de análisis)",
+ "method": "GET",
+ "url": "/api/tracks/by-path?path=C%3A%5CMediaHuman%5CSegunda%20tanda%5CAlex%20O'Rion%20-%20Lucida.wav",
+ "request": null,
+ "schema": "ByPath",
+ "httpStatus": 200,
+ "body": {
+  "registryTrackId": "c30ec859-6a2e-4d0a-9a43-85c7842fbb01"
+ },
+ "note": null
+}

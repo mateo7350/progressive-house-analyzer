@@ -85,7 +85,7 @@ async function main() {
     writeFileSync(audio, 'x')
     const cacheDir = join(dir, 'cache')
     await waveformFor(cacheDir, audio, async () => fakePcm()) // populate the cache once
-    const file = join(cacheDir, readdirSync(cacheDir)[0])
+    const file = join(cacheDir, readdirSync(cacheDir)[0]!)
     writeFileSync(file, '{not valid json')
     let calls = 0
     const result = await waveformFor(cacheDir, audio, async () => {

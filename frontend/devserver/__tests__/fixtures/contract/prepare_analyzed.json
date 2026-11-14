@@ -1,0 +1,26 @@
+{
+ "name": "prepare--analyzed",
+ "state": "registry track, analysis READY",
+ "method": "GET",
+ "url": "/api/tracks/0195787e-e23b-43ca-8d5b-b24819aa40b6/prepare",
+ "request": null,
+ "schema": "PrepareStatus",
+ "httpStatus": 200,
+ "body": {
+  "ready": true,
+  "registryTrackId": "0195787e-e23b-43ca-8d5b-b24819aa40b6",
+  "analysisTrackId": "994643736",
+  "artifactDir": null,
+  "analysisStatus": "READY",
+  "groundTruth": {
+   "status": "NONE",
+   "path": null,
+   "boundaryCount": null
+  },
+  "audioPath": "C:/DJ_Ingestion/tribalism__original_mix_.mp3",
+  "sourceUrl": null,
+  "title": "Tribalism (Original Mix)",
+  "artist": "Kebin Van Reeken"
+ },
+ "note": null
+}

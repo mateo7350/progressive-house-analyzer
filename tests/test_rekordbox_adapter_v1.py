@@ -1,14 +1,53 @@
 """rekordbox_adapter_v1 (2026-11-02, plan B6): fake adapter, PHA-cue tagging, write snapshot, manual-edit
 detection. No real master.db is touched anywhere in this file."""
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 
 import rekordbox_adapter_v1 as ra  # noqa: E402
+
+
+class ExpectedCuesFromOldLibraryTests(unittest.TestCase):
+    """2026-11-10 (protection round): the live path reads ONLY the extracted, read-only history file -
+    never a real backup - confirmed here with a fake file standing in for OLD_LIBRARY_HISTORY_PATH."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.history_path = Path(self._tmp.name) / "old_library_history_v1.json"
+        patcher = mock.patch.object(ra, "OLD_LIBRARY_HISTORY_PATH", self.history_path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        ra._HISTORY_CACHE.clear()
+        self.addCleanup(ra._HISTORY_CACHE.clear)
+
+    def _write_history(self, tracks: dict) -> None:
+        self.history_path.write_text(json.dumps({"extracted_at": "2026-11-10T00:00:00Z", "tracks": tracks}),
+                                     encoding="utf-8")
+
+    def test_a_track_present_in_the_extracted_file_returns_its_real_cues(self):
+        self._write_history({"1": {"cues": [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}],
+                                   "source_backup": "x.bak", "source_backup_sha256": "abc"}})
+        self.assertEqual(ra.expected_cues_from_old_library("1"),
+                         [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}])
+
+    def test_a_track_absent_from_the_extracted_file_returns_none(self):
+        self._write_history({"999": {"cues": [], "source_backup": "x.bak", "source_backup_sha256": "abc"}})
+        self.assertIsNone(ra.expected_cues_from_old_library("1"))
+
+    def test_no_extraction_file_at_all_returns_none(self):
+        self.assertIsNone(ra.expected_cues_from_old_library("1"))
+
+    def test_history_override_bypasses_the_file_entirely(self):
+        self._write_history({"1": {"cues": [{"in_ms": 1, "color": 1, "comment": "PHA 100"}],
+                                   "source_backup": "x.bak", "source_backup_sha256": "abc"}})
+        self.assertEqual(ra.expected_cues_from_old_library("1", history_override=[]), [])
 
 
 class IsPhaCueTests(unittest.TestCase):
@@ -84,6 +123,22 @@ class DetectManualEditTests(unittest.TestCase):
         result = ra.detect_manual_edit("1", self.adapter, self.directory)
         self.assertFalse(result["manual_edit"])
 
+    def test_a_snapshot_recorded_against_a_different_db_is_never_silently_trusted(self):
+        """A snapshot's own recorded db identity must match the db being compared against now - with a
+        FakeRekordboxAdapter's own get_db_identity() override (never the always-None default, which would
+        skip this check entirely)."""
+        adapter_a = ra.FakeRekordboxAdapter()
+        adapter_a._db_identity = {"path": "C:/a/master.db", "internal_id": "1:aaa"}
+        adapter_b = ra.FakeRekordboxAdapter()
+        adapter_b._db_identity = {"path": "C:/b/master.db", "internal_id": "2:bbb"}
+        cues = [{"in_ms": 1000, "color": 1, "comment": "PHA 100"}]
+        adapter_a.seed_cues("1", cues)
+        ra.save_write_snapshot("1", cues, self.directory, adapter_a.get_db_identity())
+        adapter_b.seed_cues("1", cues)  # live cues identical - only the db identity differs
+        result = ra.detect_manual_edit("1", adapter_b, self.directory)
+        self.assertTrue(result["manual_edit"])
+        self.assertEqual(result["reason"], "snapshot_db_mismatch")
+
     def test_a_recolored_cue_is_detected_as_a_manual_edit(self):
         ra.save_write_snapshot("1", [{"in_ms": 1000, "color": 1, "comment": "PHA 100"}], self.directory)
         self.adapter.seed_cues("1", [{"in_ms": 1000, "color": 5, "comment": "PHA 100"}])  # color changed by hand
@@ -105,6 +160,60 @@ class DetectManualEditTests(unittest.TestCase):
         self.assertFalse(result["manual_edit"])
 
 
+class RealDbIdentityTests(unittest.TestCase):
+    """Point 1 (follow-up safeguards round, real issue found): Rekordbox rewrites master.db on every
+    save, even just opening a track - size/mtime would make every snapshot look stale the moment the
+    user next opens Rekordbox, right when "deshacer" most needs a trustworthy one. Identity must be WHICH
+    library, not WHICH VERSION of the file: the resolved path + DjmdProperty's own DBID/DeviceID (a real
+    per-library identifier pyrekordbox exposes, confirmed against the real library). Built against a
+    REAL (unencrypted, schema-only) pyrekordbox db, never a fake - this is exactly the real mechanism."""
+
+    def setUp(self):
+        try:
+            import pyrekordbox  # noqa: F401
+        except ImportError as exc:
+            self.skipTest(f"pyrekordbox not importable here - run under .venv-rekordbox-audit: {exc}")
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.db_path = Path(self._tmp.name) / "master.db"
+        self.db_path.touch()
+        sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+        import rekordbox_sync as rs
+        self.rs = rs
+        Rekordbox6Database, self.tables, _ = rs._db_modules()
+        seed = Rekordbox6Database(path=self.db_path, db_dir=self._tmp.name, unlock=False)
+        self.tables.Base.metadata.create_all(seed.engine)
+        seed.session.add(self.tables.DjmdProperty(DBID="prop1", DBVersion="6000", BaseDBDrive="C", CurrentDBDrive="C", DeviceID="fixed-device-uuid", Reserved1="", Reserved2="", Reserved3="", Reserved4="", Reserved5=""))
+        seed.session.commit()
+        rs._release_db(seed)
+
+    def test_identity_is_stable_across_a_real_file_rewrite_same_path_different_content(self):
+        adapter = ra.RealRekordboxAdapter(self.db_path, unlock=False)
+        before = adapter.get_db_identity()
+        self.assertEqual(before["internal_id"], "prop1:fixed-device-uuid")
+        # simulate Rekordbox resaving the file: same path, genuinely different size/bytes/mtime
+        import time
+        time.sleep(0.05)
+        with self.db_path.open("ab") as f:
+            f.write(b"\x00" * 5000)
+        after = ra.RealRekordboxAdapter(self.db_path, unlock=False).get_db_identity()
+        self.assertEqual(before, after)
+
+    def test_a_different_library_at_a_different_path_has_a_different_identity(self):
+        other_path = Path(self._tmp.name) / "other.db"
+        other_path.touch()
+        Rekordbox6Database, _, _ = self.rs._db_modules()
+        seed = Rekordbox6Database(path=other_path, db_dir=self._tmp.name, unlock=False)
+        self.tables.Base.metadata.create_all(seed.engine)
+        seed.session.add(self.tables.DjmdProperty(DBID="prop2", DBVersion="6000", BaseDBDrive="C", CurrentDBDrive="C", DeviceID="other-device-uuid", Reserved1="", Reserved2="", Reserved3="", Reserved4="", Reserved5=""))
+        seed.session.commit()
+        self.rs._release_db(seed)
+
+        a = ra.RealRekordboxAdapter(self.db_path, unlock=False).get_db_identity()
+        b = ra.RealRekordboxAdapter(other_path, unlock=False).get_db_identity()
+        self.assertNotEqual(a, b)
+
+
 class BootstrapInitialSnapshotTests(unittest.TestCase):
     """2026-11-02 (point 3): the OLD writer (rekordbox_sync.py, still live) never saved a write snapshot -
     without a bootstrap, its first encounter with the NEW writer would either false-positive "manual edit"
@@ -115,47 +224,114 @@ class BootstrapInitialSnapshotTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.directory = Path(self._tmp.name)
-        self._summary_tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._summary_tmp.cleanup)
-        self.summary_path = Path(self._summary_tmp.name) / "summary.json"
-
-    def _write_summary(self, content_id, cues):
-        import json
-        self.summary_path.write_text(json.dumps({"tracks": [
-            {"content_id": content_id, "projected_cues": cues}]}), encoding="utf-8")
 
     def test_matching_old_writer_cues_bootstrap_cleanly_with_no_false_manual_edit(self):
-        self._write_summary("1", [{"start_seconds": 1.0, "state_bits": "101"}])  # HVR scheme (default)
+        history = [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}]  # the old writer's real record
         adapter = ra.FakeRekordboxAdapter()
-        adapter.seed_cues("1", [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}])  # HVR "101" = BLUE = 6
-        result = ra.bootstrap_initial_snapshot("1", adapter, self.summary_path, self.directory)
+        adapter.seed_cues("1", [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}])
+        result = ra.bootstrap_initial_snapshot("1", adapter, history, self.directory)
         self.assertEqual(result["status"], "BOOTSTRAPPED")
         # the test this point explicitly asks for: no false manual-edit after bootstrapping
         manual_edit = ra.detect_manual_edit("1", adapter, self.directory)
         self.assertFalse(manual_edit["manual_edit"])
 
-    def test_mismatched_live_cues_are_ambiguous_not_silently_trusted_either_way(self):
-        self._write_summary("1", [{"start_seconds": 1.0, "state_bits": "101"}])
+    def test_a_pha_tagged_cue_at_a_different_position_is_a_real_manual_edit(self):
+        """Refined the same day the per-cue rule was built: a PHA-tagged cue that does NOT match anything
+        the old writer's own record says it put there means the user moved/recolored it by hand - this
+        must be a real, surfaced manual edit, never silently re-recognized just because the tag is there.
+        (Initially implemented as "tag alone is always enough," which would have silently replaced a
+        hand-moved PHA cue - caught and fixed before trusting it further.)"""
+        history = [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}]
         adapter = ra.FakeRekordboxAdapter()
-        adapter.seed_cues("1", [{"in_ms": 5000, "color": 6, "comment": "PHA 101"}])  # different position
-        result = ra.bootstrap_initial_snapshot("1", adapter, self.summary_path, self.directory)
-        self.assertEqual(result["status"], "AMBIGUOUS_NO_RELIABLE_BASELINE")
-        self.assertIsNone(ra.load_write_snapshot("1", self.directory))
+        adapter.seed_cues("1", [{"in_ms": 5000, "color": 6, "comment": "PHA 101"}])  # different position, still tagged
+        result = ra.bootstrap_initial_snapshot("1", adapter, history, self.directory)
+        self.assertEqual(result["status"], "MANUAL_EDIT_ON_BOOTSTRAP")
+        self.assertEqual(result["manual_edits"], [{"in_ms": 5000, "color": 6, "comment": "PHA 101"}])
+        self.assertIsNone(ra.load_write_snapshot("1", self.directory))  # never bootstrapped over a real edit
+
+    def test_a_pha_tagged_cue_with_no_old_record_at_all_is_recognized_on_the_tag_alone(self):
+        """When there is NO old-library record for this track, there is nothing to check a tagged cue
+        against - the tag alone is enough, same as a genuinely new track."""
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": 5000, "color": 6, "comment": "PHA 101"}])
+        result = ra.bootstrap_initial_snapshot("1", adapter, [], self.directory)  # no record for "1"
+        self.assertEqual(result["status"], "NO_OLD_RECORD")
+        self.assertEqual(result["cues"], [{"in_ms": 5000, "color": 6, "comment": "PHA 101"}])
+
+    def test_an_unmarked_cue_matching_the_old_record_position_and_color_is_recognized(self):
+        history = [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}]
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": 1000, "color": 6, "comment": "Memory Cue"}])  # unmarked, exact match
+        result = ra.bootstrap_initial_snapshot("1", adapter, history, self.directory)
+        self.assertEqual(result["status"], "BOOTSTRAPPED")
+        self.assertEqual(result["cues"], [{"in_ms": 1000, "color": 6, "comment": "Memory Cue"}])
+        self.assertEqual(result["kept_unrecognized"], [])
+
+    def test_an_unmarked_cue_matching_nothing_is_kept_unrecognized_never_deleted(self):
+        history = [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}]
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": 9999, "color": 2, "comment": "Drop"}])  # the user's own cue
+        result = ra.bootstrap_initial_snapshot("1", adapter, history, self.directory)
+        self.assertEqual(result["status"], "BOOTSTRAPPED")
+        self.assertEqual(result["cues"], [])
+        self.assertEqual(result["kept_unrecognized"], [{"in_ms": 9999, "color": 2, "comment": "Drop"}])
 
     def test_track_not_in_old_library_reports_no_old_record(self):
-        self._write_summary("999", [])  # some OTHER track, not "1"
         adapter = ra.FakeRekordboxAdapter()
-        result = ra.bootstrap_initial_snapshot("1", adapter, self.summary_path, self.directory)
+        result = ra.bootstrap_initial_snapshot("1", adapter, [], self.directory)  # no record, not in output
         self.assertEqual(result["status"], "NO_OLD_RECORD")
 
     def test_never_overwrites_an_existing_snapshot(self):
         ra.save_write_snapshot("1", [{"in_ms": 42, "color": 1, "comment": "PHA 100"}], self.directory)
-        self._write_summary("1", [{"start_seconds": 1.0, "state_bits": "101"}])
+        history = [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}]
         adapter = ra.FakeRekordboxAdapter()
-        result = ra.bootstrap_initial_snapshot("1", adapter, self.summary_path, self.directory)
+        result = ra.bootstrap_initial_snapshot("1", adapter, history, self.directory)
         self.assertEqual(result["status"], "ALREADY_HAS_SNAPSHOT")
         self.assertEqual(ra.load_write_snapshot("1", self.directory)["cues"],
                         [{"in_ms": 42, "color": 1, "comment": "PHA 100"}])
+
+
+class ClassifyLiveCuesSnapshotPriorityTests(unittest.TestCase):
+    """2026-11-11 (real bug found validating the cue_plan connection, Guy J/139291053): once a track has a
+    confirmed write_snapshot, THAT is the baseline for classify_live_cues() - never
+    old_library_history_v1.json, which can predate a scheme change (old M/V/R positions never match new
+    HARM positions by design) and would otherwise misclassify the track's own just-written cues as a
+    manual edit."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+
+    def test_no_snapshot_yet_still_compares_against_old_library_history(self):
+        history = [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}]
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}])
+        result = ra.classify_live_cues("1", adapter, history, self.directory)
+        self.assertEqual(result["recognized"], [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}])
+        self.assertEqual(result["manual_edits"], [])
+
+    def test_a_confirmed_write_matching_the_snapshot_is_recognized_not_a_manual_edit(self):
+        """Guy J's real shape: an old-scheme history record exists (pre-HARM) AND a new-scheme
+        write_snapshot now exists too - the snapshot wins, the stale old-scheme record is never consulted,
+        so the just-written HARM cues are recognized (no duplicate insert on a second write)."""
+        old_scheme_history = [{"in_ms": 312307, "color": 3, "comment": "PHA 100"}]  # pre-HARM, now obsolete
+        new_cues = [{"in_ms": 112, "color": 7, "comment": "PHA 600"},
+                   {"in_ms": 296697, "color": 4, "comment": "PHA 000"}]
+        ra.save_write_snapshot("1", new_cues, self.directory)
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", new_cues)
+        result = ra.classify_live_cues("1", adapter, old_scheme_history, self.directory)
+        self.assertEqual(result["recognized"], new_cues)
+        self.assertEqual(result["manual_edits"], [])
+
+    def test_a_cue_changed_by_hand_after_a_confirmed_write_is_a_real_manual_edit(self):
+        ra.save_write_snapshot("1", [{"in_ms": 112, "color": 7, "comment": "PHA 600"}], self.directory)
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": 112, "color": 2, "comment": "PHA 600"}])  # recolored by hand
+        result = ra.classify_live_cues("1", adapter, [], self.directory)
+        self.assertEqual(result["manual_edits"], [{"in_ms": 112, "color": 2, "comment": "PHA 600"}])
+        self.assertEqual(result["recognized"], [])
 
 
 class DetectManualEditWithBootstrapTests(unittest.TestCase):
@@ -169,29 +345,32 @@ class DetectManualEditWithBootstrapTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.directory = Path(self._tmp.name)
-        self._summary_tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._summary_tmp.cleanup)
-        self.summary_path = Path(self._summary_tmp.name) / "summary.json"
 
-    def _write_summary(self, content_id, cues):
-        import json
-        self.summary_path.write_text(json.dumps({"tracks": [
-            {"content_id": content_id, "projected_cues": cues}]}), encoding="utf-8")
-
-    def test_ambiguous_baseline_is_reported_as_manual_edit_true_never_a_silent_false(self):
-        self._write_summary("1", [{"start_seconds": 1.0, "state_bits": "101"}])
+    def test_a_pha_tagged_cue_at_a_different_position_blocks_as_a_real_manual_edit(self):
+        """A PHA-tagged cue that doesn't match the old writer's own record is a real, per-cue manual edit
+        (see BootstrapInitialSnapshotTests for the direct coverage) - this must propagate through
+        detect_manual_edit_with_bootstrap() as manual_edit=True, never silently proceed to a write."""
+        history = [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}]
         adapter = ra.FakeRekordboxAdapter()
-        adapter.seed_cues("1", [{"in_ms": 5000, "color": 6, "comment": "PHA 101"}])  # mismatched, like Four Candles
-        result = ra.detect_manual_edit_with_bootstrap("1", adapter, self.summary_path, self.directory)
+        adapter.seed_cues("1", [{"in_ms": 5000, "color": 6, "comment": "PHA 101"}])  # different position, still tagged
+        result = ra.detect_manual_edit_with_bootstrap("1", adapter, history, self.directory)
         self.assertTrue(result["manual_edit"])
-        self.assertEqual(result["reason"], "ambiguous_no_reliable_baseline")
-        self.assertIsNone(ra.load_write_snapshot("1", self.directory))  # never bootstrapped on ambiguity
+        self.assertEqual(result["reason"], "manual_edit_on_bootstrap")
+        self.assertIsNone(ra.load_write_snapshot("1", self.directory))
+
+    def test_an_unrecognized_cue_is_reported_but_never_blocks_the_write(self):
+        history = [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}]
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": 9999, "color": 2, "comment": "Drop"}])  # the user's own cue
+        result = ra.detect_manual_edit_with_bootstrap("1", adapter, history, self.directory)
+        self.assertFalse(result["manual_edit"])
+        self.assertEqual(result["kept_unrecognized"], [{"in_ms": 9999, "color": 2, "comment": "Drop"}])
 
     def test_a_clean_bootstrap_proceeds_to_a_real_false(self):
-        self._write_summary("1", [{"start_seconds": 1.0, "state_bits": "101"}])
+        history = [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}]
         adapter = ra.FakeRekordboxAdapter()
         adapter.seed_cues("1", [{"in_ms": 1000, "color": 6, "comment": "PHA 101"}])  # matches the old record
-        result = ra.detect_manual_edit_with_bootstrap("1", adapter, self.summary_path, self.directory)
+        result = ra.detect_manual_edit_with_bootstrap("1", adapter, history, self.directory)
         self.assertFalse(result["manual_edit"])
         self.assertIsNone(result["reason"])  # a REAL, verified false - not "no_snapshot_yet"
         self.assertIsNotNone(ra.load_write_snapshot("1", self.directory))  # bootstrapped for next time
@@ -200,17 +379,18 @@ class DetectManualEditWithBootstrapTests(unittest.TestCase):
         ra.save_write_snapshot("1", [{"in_ms": 1000, "color": 1, "comment": "PHA 100"}], self.directory)
         adapter = ra.FakeRekordboxAdapter()
         adapter.seed_cues("1", [{"in_ms": 1000, "color": 5, "comment": "PHA 100"}])  # recolored by hand
-        result = ra.detect_manual_edit_with_bootstrap("1", adapter, self.summary_path, self.directory)
+        result = ra.detect_manual_edit_with_bootstrap("1", adapter, [], self.directory)
         self.assertTrue(result["manual_edit"])
         self.assertIsNone(result.get("reason"))  # a real detected edit, not the ambiguous-bootstrap reason
 
-    def test_no_old_record_at_all_proceeds_as_a_genuinely_new_track(self):
-        self._write_summary("999", [])  # some OTHER track
+    def test_no_old_record_at_all_still_bootstraps_from_live_state(self):
+        """2026-11-10: NO_OLD_RECORD now bootstraps too (a genuinely new track has nothing to compare
+        against, but its PHA-tagged cues, if any, are still unambiguously its own)."""
         adapter = ra.FakeRekordboxAdapter()
         adapter.seed_cues("1", [{"in_ms": 1000, "color": 1, "comment": "PHA 100"}])
-        result = ra.detect_manual_edit_with_bootstrap("1", adapter, self.summary_path, self.directory)
+        result = ra.detect_manual_edit_with_bootstrap("1", adapter, [], self.directory)  # no record for "1"
         self.assertFalse(result["manual_edit"])
-        self.assertEqual(result["reason"], "no_snapshot_yet")  # NO_OLD_RECORD never bootstraps either
+        self.assertIsNotNone(ra.load_write_snapshot("1", self.directory))
 
 
 if __name__ == "__main__":

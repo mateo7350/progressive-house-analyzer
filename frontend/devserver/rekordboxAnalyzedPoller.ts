@@ -44,7 +44,7 @@ export interface RekordboxAnalyzedPollerStatus {
 function readJsonSafe(path: string): Record<string, unknown> | null {
   try {
     if (!existsSync(path)) return null
-    return JSON.parse(readFileSync(path, 'utf-8'))
+    return JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown> | null
   } catch {
     return null
   }
@@ -108,8 +108,8 @@ export class RekordboxAnalyzedPoller {
         execFile(this.pythonPath, args, { cwd: REPO_ROOT, timeout: this.timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true }, (err, stdout) => {
           if (err || !stdout) return resolve(null)
           try {
-            const parsed = JSON.parse(stdout)
-            resolve({ ok: Boolean(parsed.ok), rekordboxOpen: Boolean(parsed.rekordboxOpen), advanced: Array.isArray(parsed.advanced_to_analyzed) ? parsed.advanced_to_analyzed : [] })
+            const parsed = JSON.parse(stdout) as Record<string, unknown>
+            resolve({ ok: Boolean(parsed.ok), rekordboxOpen: Boolean(parsed.rekordboxOpen), advanced: Array.isArray(parsed.advanced_to_analyzed) ? (parsed.advanced_to_analyzed as unknown[]) : [] })
           } catch {
             resolve(null)
           }

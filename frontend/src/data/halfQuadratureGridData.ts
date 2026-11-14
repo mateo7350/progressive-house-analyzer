@@ -8,6 +8,9 @@
 // from - never a linear interpolation of quadrature start/end. Game 1 and
 // Game 2 do not use this file at all.
 
+import { z } from 'zod'
+import { apiGetOptional } from '../api/client'
+
 export interface HalfQuadraturePosition {
   beatIndex: number
   timeSeconds: number
@@ -28,28 +31,35 @@ export interface HalfQuadratureGrid {
   positions: HalfQuadraturePosition[]
 }
 
+const RawHalfGridSchema = z.object({
+  track_id: z.string(),
+  beats_per_step: z.number(),
+  positions: z.array(z.object({
+    beat_index: z.number(), time_seconds: z.number(), quadrature_index: z.number(), is_half: z.boolean(),
+    before_16beats_dbfs: z.number().nullable(), after_16beats_dbfs: z.number().nullable(),
+  })),
+})
+
 const cache = new Map<string, Promise<HalfQuadratureGrid | null>>()
 
 async function fetchOnce(trackId: string): Promise<HalfQuadratureGrid | null> {
   try {
-    const res = await fetch(`/half-quadrature-grid/${trackId}.json`)
-    if (!res.ok) return null
-    const raw = await res.json()
+    const raw = await apiGetOptional(`/half-quadrature-grid/${trackId}.json`, RawHalfGridSchema)
+    if (!raw) return null
     return {
       trackId: raw.track_id,
       beatsPerStep: raw.beats_per_step,
-      positions: raw.positions.map(
-        (p: { beat_index: number; time_seconds: number; quadrature_index: number; is_half: boolean; before_16beats_dbfs: number | null; after_16beats_dbfs: number | null }) => ({
-          beatIndex: p.beat_index,
-          timeSeconds: p.time_seconds,
-          quadratureIndex: p.quadrature_index,
-          isHalf: p.is_half,
-          before16Dbfs: p.before_16beats_dbfs,
-          after16Dbfs: p.after_16beats_dbfs,
-        }),
-      ),
+      positions: raw.positions.map((p) => ({
+        beatIndex: p.beat_index,
+        timeSeconds: p.time_seconds,
+        quadratureIndex: p.quadrature_index,
+        isHalf: p.is_half,
+        before16Dbfs: p.before_16beats_dbfs,
+        after16Dbfs: p.after_16beats_dbfs,
+      })),
     }
-  } catch {
+  } catch (err) {
+    console.error('[halfQuadratureGrid]', trackId, err)
     return null
   }
 }

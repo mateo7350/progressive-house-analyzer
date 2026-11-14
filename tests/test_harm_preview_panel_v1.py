@@ -1,0 +1,149 @@
+"""Quality gate (2026-11-13): harm_preview_panel_v1 is the ONE translation from a HARM plan to the shape Review's
+"Corregir cues" panel draws. These tests pin its rules with synthetic data (no Rekordbox, no real data):
+
+* afterStatus is a pure relabeling of harm_write_v1.dry_run() - 'OK' only for WOULD_WRITE, NOOP = "ya está al día",
+  every REVIEW_* / PENDIENTE status is NOT 'OK' and keeps its reasons;
+* ``after`` is exactly what the writer would insert (harm_write_v1._cues_from_projected), bar/pulse from the real grid;
+* every panel field is ALWAYS present (explicit null / empty), also for a track with no plan;
+* barMs is never invented: bar1Ms comes from the grid's first beat_in_bar == 1."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for p in (ROOT / "scripts" / "product", ROOT / "scripts" / "rekordbox_writers", ROOT / "src"):
+    sys.path.insert(0, str(p))
+
+import harm_preview_panel_v1 as hpp  # noqa: E402
+import harm_write_v1 as hw  # noqa: E402
+
+PANEL_KEYS = {"after", "proposal", "afterStatus", "afterReasons", "afterWarnings", "currentInRekordbox", "vocalBefore", "phases",
+              "firstAudible", "analyzerBeat1", "bar1Ms", "grid", "firstAudibleMs", "manualCues", "quadratures", "quadratureInfo"}
+
+
+def grid(n=64, start_ms=500, step_ms=500, first_bib=2):
+    """A fixed-tempo PQTZ-like grid whose first beat is NOT a downbeat (so bar1Ms is not simply the first beat)."""
+    return [{"time_ms": start_ms + i * step_ms, "beat_in_bar": ((i + first_bib - 1) % 4) + 1} for i in range(n)]
+
+
+def plan(blocked=False, origin=3):
+    return {
+        "blocked": blocked, "windows": [], "vocal_meta": {}, "human_vocal_conflicts": [], "harm_review_flags": {}, "harm_compressed": False,
+        "unified_phase": {"origin": origin, "production_delta": 0, "bar_status": "confirmado"},
+        "projected_cues": [
+            {"start_seconds": 2.0, "quadrature": 1, "state_bits": "000", "state_scheme": "HARM", "color": "GREEN"},
+            {"start_seconds": 10.0, "quadrature": 2, "state_bits": "300", "state_scheme": "HARM", "color": "YELLOW"},
+        ],
+        "rows": [{"quadrature": 1, "start_seconds": 2.0, "end_seconds": 10.0, "state_bits": "000"},
+                 {"quadrature": 2, "start_seconds": 10.0, "end_seconds": 18.0, "state_bits": "300"}],
+    }
+
+
+class AfterStatusIsTheDryRun(unittest.TestCase):
+    def test_ok_only_for_would_write(self):
+        self.assertEqual(hpp.after_status({"status": "WOULD_WRITE", "reasons": []}), ("OK", []))
+
+    def test_noop_is_up_to_date_and_not_ok(self):
+        status, reasons = hpp.after_status({"status": "NOOP_ALREADY_CURRENT", "reasons": []})
+        self.assertEqual(status, "NOOP")
+        self.assertNotEqual(status, "OK")
+        self.assertIn("al día", reasons[0])
+
+    def test_every_review_or_blocked_status_is_not_ok_and_keeps_its_reason(self):
+        for st in ("REVIEW_MANUAL_EDIT_DETECTED", "PENDIENTE_DE_ANALISIS", "REVIEW_SOMETHING_NEW"):
+            status, reasons = hpp.after_status({"status": st, "reasons": ["motivo concreto"]})
+            self.assertEqual(status, st)
+            self.assertNotEqual(status, "OK")
+            self.assertEqual(reasons, ["motivo concreto"])
+
+    def test_a_status_without_reasons_still_explains_itself(self):
+        status, reasons = hpp.after_status({"status": "REVIEW_X", "reasons": []})
+        self.assertNotEqual(status, "OK")
+        self.assertTrue(reasons and reasons[0])
+
+    def test_agrees_with_the_real_dry_run_for_each_outcome(self):
+        g = grid()
+        secs = sorted(b["time_ms"] / 1000 for b in g)
+        pl = plan()
+        cues = hw.plan_to_cues(pl, secs)
+        cases = {
+            "WOULD_WRITE": hw.dry_run("1", pl, [], secs),
+            "NOOP_ALREADY_CURRENT": hw.dry_run("1", pl, cues, secs),
+            "REVIEW_MANUAL_EDIT_DETECTED": hw.dry_run("1", pl, [], secs, manual_edit={"manual_edit": True}),
+            "PENDIENTE_DE_ANALISIS": hw.dry_run("1", plan(blocked=True), [], secs),
+        }
+        for expected_dry_status, report in cases.items():
+            self.assertEqual(report["status"], expected_dry_status)
+            status, _ = hpp.after_status(report)
+            self.assertEqual(status == "OK", expected_dry_status == "WOULD_WRITE", expected_dry_status)
+
+
+class PanelShape(unittest.TestCase):
+    def test_every_field_is_present_with_a_plan(self):
+        g = grid()
+        panel = hpp.build_panel(content_id="1", plan=plan(), grid=g, live_cues=[], write_report={"status": "WOULD_WRITE", "reasons": []})
+        self.assertEqual(set(panel), PANEL_KEYS)
+
+    def test_every_field_is_present_without_a_plan(self):
+        panel = hpp.build_panel(content_id="1", plan=None, grid=None, live_cues=[], write_report=None)
+        self.assertEqual(set(panel), PANEL_KEYS)
+        self.assertEqual((panel["after"], panel["proposal"], panel["grid"], panel["currentInRekordbox"]), ([], [], [], []))
+        self.assertIsNone(panel["firstAudible"])
+        self.assertIsNone(panel["bar1Ms"])
+        self.assertNotEqual(panel["afterStatus"], "OK")
+
+    def test_after_is_exactly_what_the_writer_would_insert(self):
+        g = grid()
+        pl = plan()
+        panel = hpp.build_panel(content_id="1", plan=pl, grid=g, live_cues=[], write_report={"status": "WOULD_WRITE", "reasons": []})
+        written = hw.plan_to_cues(pl, sorted(b["time_ms"] / 1000 for b in g))
+        self.assertEqual([(c["ms"], c["cue"], c["color"]) for c in panel["after"]], [(w["in_ms"], w["comment"], w["color"]) for w in written])
+        self.assertEqual([c["index"] for c in panel["after"]], [0, 1])
+        for c in panel["after"]:
+            self.assertIsNotNone(c["bar"])
+            self.assertIn(c["pulse"], (1, 2, 3, 4))
+
+    def test_a_blocked_plan_proposes_nothing(self):
+        panel = hpp.build_panel(content_id="1", plan=plan(blocked=True), grid=grid(), live_cues=[], write_report={"status": "PENDIENTE_DE_ANALISIS", "reasons": ["x"]})
+        self.assertEqual(panel["after"], [])
+
+    def test_current_cues_are_sorted_and_foreign_ones_are_counted(self):
+        live = [{"in_ms": 9000, "color": 3, "comment": "PHA 300"}, {"in_ms": 1000, "color": 9, "comment": "my own cue"}, {"in_ms": 2000, "color": 4, "comment": "PHA 000"}]
+        panel = hpp.build_panel(content_id="1", plan=plan(), grid=grid(), live_cues=live, write_report={"status": "WOULD_WRITE", "reasons": []})
+        self.assertEqual([c["ms"] for c in panel["currentInRekordbox"]], [1000, 2000, 9000])
+        self.assertEqual(panel["manualCues"], 1)
+
+    def test_bars_come_from_the_grid_never_a_fixed_length(self):
+        g = grid(first_bib=2)  # first beat is pulse 2: the first real downbeat is the 4th beat of the grid
+        panel = hpp.build_panel(content_id="1", plan=plan(origin=3), grid=g, live_cues=[], write_report={"status": "WOULD_WRITE", "reasons": []})
+        self.assertEqual(panel["bar1Ms"], g[3]["time_ms"])
+        self.assertEqual(panel["firstAudible"]["ms"], g[3]["time_ms"])
+        self.assertEqual(panel["firstAudibleMs"], g[3]["time_ms"])
+        self.assertEqual(panel["firstAudible"]["bar"], 1)
+        self.assertEqual(panel["firstAudible"]["pulse"], 1)
+        self.assertEqual(panel["grid"][0], [g[0]["time_ms"], g[0]["beat_in_bar"]])
+
+    def test_a_variable_tempo_grid_is_not_flattened(self):
+        g = [{"time_ms": t, "beat_in_bar": b} for t, b in [(0, 1), (400, 2), (900, 3), (1500, 4), (2200, 1), (3000, 2)]]
+        panel = hpp.build_panel(content_id="1", plan=plan(origin=4), grid=g, live_cues=[], write_report=None)
+        self.assertEqual(panel["firstAudible"]["ms"], 2200)
+        self.assertEqual(panel["bar1Ms"], 0)
+        self.assertEqual([t for t, _ in panel["grid"]], [0, 400, 900, 1500, 2200, 3000])
+
+    def test_meaningless_fields_are_explicit_null_or_empty(self):
+        panel = hpp.build_panel(content_id="1", plan=plan(), grid=grid(), live_cues=[], write_report={"status": "WOULD_WRITE", "reasons": []})
+        self.assertIsNone(panel["analyzerBeat1"])
+        self.assertEqual(panel["phases"], {})
+        self.assertIsNone(panel["vocalBefore"])
+        self.assertIsNone(panel["quadratures"])
+
+    def test_quadratures_only_when_asked(self):
+        asked = hpp.build_panel(content_id="1", plan=plan(), grid=grid(), live_cues=[], write_report=None, include_quadratures=True)
+        self.assertEqual([q["quadrature"] for q in asked["quadratures"]], [1, 2])
+        self.assertEqual([q["stateBits"] for q in asked["quadratures"]], ["000", "300"])
+        self.assertEqual(asked["quadratureInfo"]["contentId"], "1")
+        self.assertLess(asked["quadratures"][0]["absolutePulse"], asked["quadratures"][0]["endPulse"])
+
+
+if __name__ == "__main__":
+    unittest.main()

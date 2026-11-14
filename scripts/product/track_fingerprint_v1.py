@@ -78,6 +78,45 @@ def compute_fingerprints(content_id: str, audio_path: str | Path, grid: list[dic
             "decisions_fingerprint": decisions_fingerprint(content_id, decisions_dir)}
 
 
+def dedupe_by_audio_identity(entries: list[dict], sha256_of) -> tuple[list[dict], list[dict]]:
+    """2026-11-11 (Opus checkpoint 2, point 2): Review (path-based dedupe) and the batch (no dedupe at
+    all) disagreed on how many real tracks exist (202 vs 203) - harmless today only because the 2 extra
+    ones (Four Candles, Deepmind) are already excluded elsewhere, but in mate's real library this exact
+    gap could hide a genuine duplicate (the same audio imported twice, at two different paths, two
+    different content_ids) from Review forever, or have the batch quietly process it twice. This is the
+    ONE canonical grouping, built on this module's own identity rule (audio_sha256, never the path - see
+    the module docstring) - meant to be the single thing Review's known_tracks(), the batch's run_batch(),
+    and cmd_fix_grid (which already resolves through known_tracks()) all call, never three separate
+    ad-hoc universes again.
+
+    ``entries``: dicts with at least "content_id" and "path". ``sha256_of(content_id, path) -> str | None``
+    is caller-supplied (dependency injection, same pattern as every other module this session) - callers
+    should check an already-cached fingerprint first and only hash the real file as a fallback, never
+    re-analyze audio to answer this. Returns (canonical, duplicates): ``canonical`` keeps exactly one entry
+    per real audio identity (lowest content_id in the group - deterministic, never a content judgement),
+    plus every entry with no path/content_id or no computable hash (nothing to compare, kept as-is).
+    ``duplicates`` reports every excluded entry with what it lost to - NEVER silent, same "log every real
+    multi-candidate choice" rule review_api.py's own path-based _dedupe_by_path() already follows."""
+    groups: dict[str, list[dict]] = {}
+    canonical: list[dict] = []
+    for e in entries:
+        path, cid = e.get("path"), e.get("content_id")
+        h = sha256_of(cid, path) if path and cid else None
+        if h is None:
+            canonical.append(e)
+            continue
+        groups.setdefault(h, []).append(e)
+    duplicates: list[dict] = []
+    for h, members in groups.items():
+        if len(members) == 1:
+            canonical.append(members[0])
+            continue
+        members_sorted = sorted(members, key=lambda e: str(e["content_id"]))
+        canonical.append(members_sorted[0])
+        duplicates.append({"audio_sha256": h, "kept": members_sorted[0], "discarded": members_sorted[1:]})
+    return canonical, duplicates
+
+
 def is_stale(stored: dict, current: dict) -> dict:
     """Compares a stored fingerprint set (saved alongside a plan) against a freshly computed one. Returns
     {"stale": bool, "changed": [...]} - which of audio/grid/code/decisions changed, never just a bare

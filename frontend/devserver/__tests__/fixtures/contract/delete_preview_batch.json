@@ -1,0 +1,110 @@
+{
+ "name": "delete-preview-batch",
+ "state": "3 vigente tracks (read-only)",
+ "method": "POST",
+ "url": "/api/rekordbox-review/delete-preview-batch",
+ "request": {
+  "keys": [
+   "46876478",
+   "73721745",
+   "106719059"
+  ]
+ },
+ "schema": "BatchDeletePreview",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "tracks": [
+   {
+    "ok": true,
+    "contentId": "46876478",
+    "title": "Babasónicos - Cómo Eran Las Cosas",
+    "path": "C:/MediaHuman/Warm up/Babasónicos - Cómo Eran Las Cosas.wav",
+    "playlists": [],
+    "cueCount": 10,
+    "cascadeCounts": {
+     "ContentActiveCensor": 0,
+     "ContentCue": 1,
+     "ContentFile": 4,
+     "DjmdActiveCensor": 0,
+     "DjmdCue": 10,
+     "DjmdMixerParam": 1,
+     "DjmdSongHistory": 3,
+     "DjmdSongHotCueBanklist": 0,
+     "DjmdSongMyTag": 0,
+     "DjmdSongPlaylist": 0,
+     "DjmdSongRelatedTracks": 0,
+     "DjmdSongSampler": 0,
+     "DjmdSongTagList": 0
+    },
+    "hasDecision": true,
+    "hasVocalAnswers": true,
+    "inTrackRegistry": false,
+    "rekordboxOpen": false,
+    "key": "46876478"
+   },
+   {
+    "ok": true,
+    "contentId": "73721745",
+    "title": "Closer To You (Extended Mix)",
+    "path": "C:/MediaHuman/Segunda tanda/Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
+    "playlists": [
+     "Groove"
+    ],
+    "cueCount": 9,
+    "cascadeCounts": {
+     "ContentActiveCensor": 0,
+     "ContentCue": 1,
+     "ContentFile": 4,
+     "DjmdActiveCensor": 0,
+     "DjmdCue": 9,
+     "DjmdMixerParam": 1,
+     "DjmdSongHistory": 6,
+     "DjmdSongHotCueBanklist": 0,
+     "DjmdSongMyTag": 1,
+     "DjmdSongPlaylist": 1,
+     "DjmdSongRelatedTracks": 0,
+     "DjmdSongSampler": 0,
+     "DjmdSongTagList": 0
+    },
+    "hasDecision": true,
+    "hasVocalAnswers": true,
+    "inTrackRegistry": true,
+    "rekordboxOpen": false,
+    "key": "73721745"
+   },
+   {
+    "ok": true,
+    "contentId": "106719059",
+    "title": "Golden Flow (Berdu Remix)",
+    "path": "C:/MediaHuman/Primera tanda/IGCIØ - Golden Flow (Berdu Remix).wav",
+    "playlists": [
+     "Warm"
+    ],
+    "cueCount": 10,
+    "cascadeCounts": {
+     "ContentActiveCensor": 0,
+     "ContentCue": 1,
+     "ContentFile": 4,
+     "DjmdActiveCensor": 0,
+     "DjmdCue": 10,
+     "DjmdMixerParam": 1,
+     "DjmdSongHistory": 10,
+     "DjmdSongHotCueBanklist": 0,
+     "DjmdSongMyTag": 1,
+     "DjmdSongPlaylist": 1,
+     "DjmdSongRelatedTracks": 0,
+     "DjmdSongSampler": 0,
+     "DjmdSongTagList": 0
+    },
+    "hasDecision": true,
+    "hasVocalAnswers": false,
+    "inTrackRegistry": true,
+    "rekordboxOpen": false,
+    "key": "106719059"
+   }
+  ],
+  "rekordboxOpen": false
+ },
+ "note": null
+}

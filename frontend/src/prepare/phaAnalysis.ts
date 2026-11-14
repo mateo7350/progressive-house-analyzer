@@ -10,6 +10,9 @@
 // just "the queue is still the source of truth", nothing here needs to re-register or resume anything.
 
 // Shape of analyze_new_library_track_v1.py's summary.json - only the fields either caller actually reads.
+import { apiFetchJson } from '../api/client'
+import { AnalysisRunErrorSchema, AnalysisRunStartSchema, AnalysisStatusSchema } from '../api/phaSchemas'
+
 export interface RealAnalysisSummary {
   final_status: 'READY' | 'MANUAL_REVIEW' | 'FAILED'
   failed_stage?: string
@@ -33,11 +36,11 @@ export async function pollAnalysisRun(runId: string, onStage?: (stage: string) =
   // eslint-disable-next-line no-constant-condition
   while (true) {
     await new Promise((r) => setTimeout(r, 2000))
-    const poll = await fetch(`/api/pha-analysis/status?runId=${encodeURIComponent(runId)}`)
+    const poll = await apiFetchJson(`/api/pha-analysis/status?runId=${encodeURIComponent(runId)}`)
     if (!poll.ok) throw new Error(`lost track of analysis run (${poll.status})`)
-    const { status, summary } = await poll.json()
+    const { status, summary } = AnalysisStatusSchema.parse(poll.json)
     if (status?.stage) onStage?.(status.stage)
-    if (summary) return summary as RealAnalysisSummary
+    if (summary) return summary as unknown as RealAnalysisSummary
   }
 }
 
@@ -48,15 +51,11 @@ export async function pollAnalysisRun(runId: string, onStage?: (stage: string) =
  * visible in AnalysisRunsBar.tsx regardless of which tab is open - it polls the same server queue directly, no
  * extra wiring needed at this call site. */
 export async function runPhaAnalysis(args: { audioPath: string; sourceUrl?: string; force?: boolean; label?: string }, onStage?: (stage: string) => void): Promise<RealAnalysisSummary> {
-  const res = await fetch('/api/pha-analysis/run', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ audioPath: args.audioPath, sourceUrl: args.sourceUrl, force: args.force }),
-  })
+  const res = await apiFetchJson('/api/pha-analysis/run', { method: 'POST', body: { audioPath: args.audioPath, sourceUrl: args.sourceUrl, force: args.force } })
   if (res.status !== 202) {
-    const body = await res.json().catch(() => ({}))
-    throw new Error(body.error || `analyze failed to start (${res.status})`)
+    const body = AnalysisRunErrorSchema.safeParse(res.json)
+    throw new Error((body.success ? body.data.error : null) || `analyze failed to start (${res.status})`)
   }
-  const { runId } = await res.json()
+  const { runId } = AnalysisRunStartSchema.parse(res.json)
   return pollAnalysisRun(runId, onStage)
 }

@@ -59,7 +59,7 @@ function movingAverage(values: number[], window: number): number[] {
     let count = 0
     for (let j = i - half; j <= i + half; j++) {
       if (j >= 0 && j < values.length) {
-        sum += values[j]
+        sum += values[j] ?? 0
         count++
       }
     }
@@ -71,7 +71,7 @@ function windowMean(values: number[], lo: number, hi: number): number {
   let sum = 0
   let count = 0
   for (let j = Math.max(0, lo); j < Math.min(values.length, hi); j++) {
-    sum += values[j]
+    sum += values[j] ?? 0
     count++
   }
   return count ? sum / count : 0

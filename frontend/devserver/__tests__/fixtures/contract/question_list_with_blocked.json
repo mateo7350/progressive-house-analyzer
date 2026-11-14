@@ -1,0 +1,886 @@
+{
+ "name": "question-list--with-blocked",
+ "state": "Dudas after fabricating a blocked plan (adds a compás question)",
+ "method": "GET",
+ "url": "/api/rekordbox-review/question-list",
+ "request": null,
+ "schema": "DudasList",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "questions": [
+   {
+    "kind": "voz",
+    "contentId": "102974150",
+    "seconds": 201.337,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 105,
+    "pulse": 1,
+    "barLabel": "Compás 105 · pulso 1",
+    "id": "voz:102974150:14",
+    "endSeconds": 216.821,
+    "quadrature": 14,
+    "currentVocal": 1,
+    "realCoverage": 0.4332
+   },
+   {
+    "kind": "voz",
+    "contentId": "102974150",
+    "seconds": 278.757,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 145,
+    "pulse": 1,
+    "barLabel": "Compás 145 · pulso 1",
+    "id": "voz:102974150:19",
+    "endSeconds": 294.24,
+    "quadrature": 19,
+    "currentVocal": 1,
+    "realCoverage": 0.4413
+   },
+   {
+    "kind": "voz",
+    "contentId": "102974150",
+    "seconds": 356.176,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 185,
+    "pulse": 1,
+    "barLabel": "Compás 185 · pulso 1",
+    "id": "voz:102974150:24",
+    "endSeconds": 371.66,
+    "quadrature": 24,
+    "currentVocal": 1,
+    "realCoverage": 0.451
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "108424102",
+    "seconds": null,
+    "message": "Había un corrimiento de fase manual (versión vieja) todavía no reconciliado",
+    "bar": null,
+    "pulse": null,
+    "barLabel": "—",
+    "id": "cue_conflict:108424102:1",
+    "conflictKind": "legacy_phase_override_not_reconciled"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "108424102",
+    "seconds": 247.80824949621498,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 129,
+    "pulse": 1,
+    "barLabel": "Compás 129 · pulso 1",
+    "id": "cue_conflict:108424102:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "115785887",
+    "seconds": 0.09134911649861946,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "cue_conflict:115785887:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "frase",
+    "contentId": "122051854",
+    "seconds": 0,
+    "message": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "frase:122051854",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "3 anclas (en 0:00)",
+      "seconds": 0,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 8,
+      "origin_beat": 8,
+      "label": "1 ancla (en 0:04)",
+      "seconds": 3.903,
+      "mmss": "0:04"
+     }
+    ]
+   },
+   {
+    "kind": "compas",
+    "contentId": "127128717",
+    "seconds": 0.986,
+    "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "compas:127128717",
+    "barStatus": "conflicto",
+    "candidates": [
+     {
+      "bar_residue": 2,
+      "origin_beat": 2,
+      "is_rekordbox": true,
+      "is_anchor": false,
+      "label": "Rekordbox + 1 ancla (en 0:01)",
+      "seconds": 0.986,
+      "mmss": "0:01"
+     },
+     {
+      "bar_residue": 3,
+      "origin_beat": 3,
+      "is_rekordbox": false,
+      "is_anchor": false,
+      "label": "1 ancla (en 0:01)",
+      "seconds": 1.466,
+      "mmss": "0:01"
+     }
+    ],
+    "fixGridOption": {
+     "label": "Corregí la grilla en Rekordbox",
+     "explanation": "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
+    }
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "132714786",
+    "seconds": 0.2098095991063231,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "cue_conflict:132714786:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "132714786",
+    "seconds": 79.5507378850829,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 41,
+    "pulse": 1,
+    "barLabel": "Compás 41 · pulso 1",
+    "id": "cue_conflict:132714786:1",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "132714786",
+    "seconds": 238.23259445703607,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 121,
+    "pulse": 1,
+    "barLabel": "Compás 121 · pulso 1",
+    "id": "cue_conflict:132714786:2",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "132714786",
+    "seconds": 317.57352274301263,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 161,
+    "pulse": 1,
+    "barLabel": "Compás 161 · pulso 1",
+    "id": "cue_conflict:132714786:3",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "132714786",
+    "seconds": 349.30989405740326,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 177,
+    "pulse": 1,
+    "barLabel": "Compás 177 · pulso 1",
+    "id": "cue_conflict:132714786:4",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "voz",
+    "contentId": "13668148",
+    "seconds": 119.131,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 65,
+    "pulse": 1,
+    "barLabel": "Compás 65 · pulso 1",
+    "id": "voz:13668148:9",
+    "endSeconds": 134.015,
+    "quadrature": 9,
+    "currentVocal": 1,
+    "realCoverage": 0.4827
+   },
+   {
+    "kind": "voz",
+    "contentId": "137865808",
+    "seconds": 170.402,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 89,
+    "pulse": 1,
+    "barLabel": "Compás 89 · pulso 1",
+    "id": "voz:137865808:12",
+    "endSeconds": 185.885,
+    "quadrature": 12,
+    "currentVocal": 1,
+    "realCoverage": 0.4224
+   },
+   {
+    "kind": "voz",
+    "contentId": "137865808",
+    "seconds": 325.241,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 169,
+    "pulse": 1,
+    "barLabel": "Compás 169 · pulso 1",
+    "id": "voz:137865808:22",
+    "endSeconds": 340.724,
+    "quadrature": 22,
+    "currentVocal": 0,
+    "realCoverage": 0.3767
+   },
+   {
+    "kind": "voz",
+    "contentId": "146409327",
+    "seconds": 234.207,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 121,
+    "pulse": 1,
+    "barLabel": "Compás 121 · pulso 1",
+    "id": "voz:146409327:16",
+    "endSeconds": 249.817,
+    "quadrature": 16,
+    "currentVocal": 1,
+    "realCoverage": 0.4292
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "155254467",
+    "seconds": 297.08376457496007,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 152,
+    "pulse": 2,
+    "barLabel": "Compás 152 · pulso 2",
+    "id": "cue_conflict:155254467:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "frase",
+    "contentId": "159853505",
+    "seconds": 0.005,
+    "message": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "frase:159853505",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "1 ancla (en 0:00)",
+      "seconds": 0.005,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 8,
+      "origin_beat": 8,
+      "label": "1 ancla (en 0:04)",
+      "seconds": 3.94,
+      "mmss": "0:04"
+     }
+    ]
+   },
+   {
+    "kind": "voz",
+    "contentId": "161857426",
+    "seconds": 220.375,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 113,
+    "pulse": 1,
+    "barLabel": "Compás 113 · pulso 1",
+    "id": "voz:161857426:15",
+    "endSeconds": 236.113,
+    "quadrature": 15,
+    "currentVocal": 1,
+    "realCoverage": 0.479
+   },
+   {
+    "kind": "compas",
+    "contentId": "164847509",
+    "seconds": 1.455,
+    "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+    "bar": 0,
+    "pulse": 4,
+    "barLabel": "Antes del compás 1 · pulso 4",
+    "id": "compas:164847509",
+    "barStatus": "conflicto",
+    "candidates": [
+     {
+      "bar_residue": 2,
+      "origin_beat": 2,
+      "is_rekordbox": true,
+      "is_anchor": false,
+      "label": "Rekordbox + 1 ancla (en 0:01)",
+      "seconds": 1.455,
+      "mmss": "0:01"
+     },
+     {
+      "bar_residue": 3,
+      "origin_beat": 3,
+      "is_rekordbox": false,
+      "is_anchor": false,
+      "label": "1 ancla (en 0:02)",
+      "seconds": 1.943,
+      "mmss": "0:02"
+     }
+    ],
+    "fixGridOption": {
+     "label": "Corregí la grilla en Rekordbox",
+     "explanation": "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
+    }
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "174621864",
+    "seconds": 0.5055991164986179,
+    "message": "Habías movido/fijado un cue a mano - todavía no reconciliado con el plan nuevo",
+    "bar": 1,
+    "pulse": 2,
+    "barLabel": "Compás 1 · pulso 2",
+    "id": "cue_conflict:174621864:0",
+    "conflictKind": "move_or_pin_not_reconciled"
+   },
+   {
+    "kind": "frase",
+    "contentId": "181009759",
+    "seconds": 0,
+    "message": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "frase:181009759",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "1 ancla (en 0:00)",
+      "seconds": 0,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 8,
+      "origin_beat": 8,
+      "label": "1 ancla (en 0:04)",
+      "seconds": 3.935,
+      "mmss": "0:04"
+     }
+    ]
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "186323791",
+    "seconds": 330.57563654235395,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 169,
+    "pulse": 1,
+    "barLabel": "Compás 169 · pulso 1",
+    "id": "cue_conflict:186323791:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "186323791",
+    "seconds": 377.78860617461896,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 193,
+    "pulse": 1,
+    "barLabel": "Compás 193 · pulso 1",
+    "id": "cue_conflict:186323791:1",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "196326859",
+    "seconds": 320.03083944782287,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 169,
+    "pulse": 1,
+    "barLabel": "Compás 169 · pulso 1",
+    "id": "cue_conflict:196326859:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "voz",
+    "contentId": "220139152",
+    "seconds": 77.409,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 40,
+    "pulse": 1,
+    "barLabel": "Compás 40 · pulso 1",
+    "id": "voz:220139152:4",
+    "endSeconds": 92.893,
+    "quadrature": 4,
+    "currentVocal": 1,
+    "realCoverage": 0.4155
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "222004983",
+    "seconds": 234.4132792397125,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 121,
+    "pulse": 1,
+    "barLabel": "Compás 121 · pulso 1",
+    "id": "cue_conflict:222004983:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "voz",
+    "contentId": "261679069",
+    "seconds": 393.467,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 201,
+    "pulse": 1,
+    "barLabel": "Compás 201 · pulso 1",
+    "id": "voz:261679069:26",
+    "endSeconds": 409.205,
+    "quadrature": 26,
+    "currentVocal": 0,
+    "realCoverage": 0.3678
+   },
+   {
+    "kind": "voz",
+    "contentId": "267684948",
+    "seconds": 93.733,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 49,
+    "pulse": 1,
+    "barLabel": "Compás 49 · pulso 1",
+    "id": "voz:267684948:7",
+    "endSeconds": 109.343,
+    "quadrature": 7,
+    "currentVocal": 0,
+    "realCoverage": 0.3876
+   },
+   {
+    "kind": "voz",
+    "contentId": "267684948",
+    "seconds": 109.343,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 57,
+    "pulse": 1,
+    "barLabel": "Compás 57 · pulso 1",
+    "id": "voz:267684948:8",
+    "endSeconds": 124.953,
+    "quadrature": 8,
+    "currentVocal": 0,
+    "realCoverage": 0.3844
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "268160986",
+    "seconds": 374.6731243807108,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 193,
+    "pulse": 1,
+    "barLabel": "Compás 193 · pulso 1",
+    "id": "cue_conflict:268160986:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "frase",
+    "contentId": "295983914",
+    "seconds": 0.268,
+    "message": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "frase:295983914",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "1 ancla (en 0:00)",
+      "seconds": 0.268,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 8,
+      "origin_beat": 8,
+      "label": "1 ancla (en 0:04)",
+      "seconds": 4.171,
+      "mmss": "0:04"
+     }
+    ]
+   },
+   {
+    "kind": "voz",
+    "contentId": "295983914",
+    "seconds": 187.585,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 97,
+    "pulse": 1,
+    "barLabel": "Compás 97 · pulso 1",
+    "id": "voz:295983914:13",
+    "endSeconds": 203.195,
+    "quadrature": 13,
+    "currentVocal": 1,
+    "realCoverage": 0.4875
+   },
+   {
+    "kind": "frase",
+    "contentId": "303271594",
+    "seconds": 1.327,
+    "message": "Corregido automáticamente: origen movido -1 pulsos (respaldado por 2 fuentes en compás). No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+    "bar": 0,
+    "pulse": 4,
+    "barLabel": "Antes del compás 1 · pulso 4",
+    "id": "frase:303271594",
+    "candidates": [
+     {
+      "phrase_residue": 2,
+      "origin_beat": 2,
+      "label": "1 ancla (en 0:01)",
+      "seconds": 1.327,
+      "mmss": "0:01"
+     },
+     {
+      "phrase_residue": 10,
+      "origin_beat": 10,
+      "label": "1 ancla (en 0:05)",
+      "seconds": 5.167,
+      "mmss": "0:05"
+     }
+    ]
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "334665148",
+    "seconds": 203.0458545862368,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 105,
+    "pulse": 1,
+    "barLabel": "Compás 105 · pulso 1",
+    "id": "cue_conflict:334665148:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "46876478",
+    "seconds": 202.20366262793073,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 97,
+    "pulse": 1,
+    "barLabel": "Compás 97 · pulso 1",
+    "id": "cue_conflict:46876478:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "voz",
+    "contentId": "46876478",
+    "seconds": 269.561,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 129,
+    "pulse": 1,
+    "barLabel": "Compás 129 · pulso 1",
+    "id": "voz:46876478:17",
+    "endSeconds": 286.403,
+    "quadrature": 17,
+    "currentVocal": 1,
+    "realCoverage": 0.4325
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "46876478",
+    "seconds": 286.41400427191746,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 137,
+    "pulse": 1,
+    "barLabel": "Compás 137 · pulso 1",
+    "id": "cue_conflict:46876478:1",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "62087872",
+    "seconds": 0.16709710090728136,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "cue_conflict:62087872:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "62087872",
+    "seconds": 126.06938143637916,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 65,
+    "pulse": 1,
+    "barLabel": "Compás 65 · pulso 1",
+    "id": "cue_conflict:62087872:1",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "62087872",
+    "seconds": 346.398379023455,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 177,
+    "pulse": 1,
+    "barLabel": "Compás 177 · pulso 1",
+    "id": "cue_conflict:62087872:2",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "voz",
+    "contentId": "64427427",
+    "seconds": 77.42,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 41,
+    "pulse": 1,
+    "barLabel": "Compás 41 · pulso 1",
+    "id": "voz:64427427:6",
+    "endSeconds": 92.903,
+    "quadrature": 6,
+    "currentVocal": 1,
+    "realCoverage": 0.457
+   },
+   {
+    "kind": "voz",
+    "contentId": "64427427",
+    "seconds": 154.839,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 81,
+    "pulse": 1,
+    "barLabel": "Compás 81 · pulso 1",
+    "id": "voz:64427427:11",
+    "endSeconds": 170.323,
+    "quadrature": 11,
+    "currentVocal": 1,
+    "realCoverage": 0.4295
+   },
+   {
+    "kind": "voz",
+    "contentId": "67289614",
+    "seconds": 251.91,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 129,
+    "pulse": 1,
+    "barLabel": "Compás 129 · pulso 1",
+    "id": "voz:67289614:17",
+    "endSeconds": 267.647,
+    "quadrature": 17,
+    "currentVocal": 0,
+    "realCoverage": 0.3749
+   },
+   {
+    "kind": "voz",
+    "contentId": "67289614",
+    "seconds": 314.86,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 161,
+    "pulse": 1,
+    "barLabel": "Compás 161 · pulso 1",
+    "id": "voz:67289614:21",
+    "endSeconds": 330.598,
+    "quadrature": 21,
+    "currentVocal": 0,
+    "realCoverage": 0.394
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "709006175",
+    "seconds": 173.41882110147046,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 89,
+    "pulse": 1,
+    "barLabel": "Compás 89 · pulso 1",
+    "id": "cue_conflict:709006175:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "709006175",
+    "seconds": 204.89413418964716,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 105,
+    "pulse": 1,
+    "barLabel": "Compás 105 · pulso 1",
+    "id": "cue_conflict:709006175:1",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "voz",
+    "contentId": "71250442",
+    "seconds": 96.001,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 49,
+    "pulse": 1,
+    "barLabel": "Compás 49 · pulso 1",
+    "id": "voz:71250442:7",
+    "endSeconds": 112.001,
+    "quadrature": 7,
+    "currentVocal": 0,
+    "realCoverage": 0.3906
+   },
+   {
+    "kind": "voz",
+    "contentId": "73721745",
+    "seconds": 160.036,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 81,
+    "pulse": 1,
+    "barLabel": "Compás 81 · pulso 1",
+    "id": "voz:73721745:11",
+    "endSeconds": 176.036,
+    "quadrature": 11,
+    "currentVocal": 1,
+    "realCoverage": 0.4062
+   },
+   {
+    "kind": "voz",
+    "contentId": "822148238",
+    "seconds": 128.296,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 65,
+    "pulse": 1,
+    "barLabel": "Compás 65 · pulso 1",
+    "id": "voz:822148238:9",
+    "endSeconds": 144.296,
+    "quadrature": 9,
+    "currentVocal": 1,
+    "realCoverage": 0.45
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "829613779",
+    "seconds": 374.6731243807108,
+    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "bar": 193,
+    "pulse": 1,
+    "barLabel": "Compás 193 · pulso 1",
+    "id": "cue_conflict:829613779:0",
+    "conflictKind": "delete_overridden"
+   },
+   {
+    "kind": "frase",
+    "contentId": "83960053",
+    "seconds": 0.206,
+    "message": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "frase:83960053",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "2 anclas (en 0:00)",
+      "seconds": 0.206,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 4,
+      "origin_beat": 4,
+      "label": "2 anclas (en 0:02)",
+      "seconds": 2.189,
+      "mmss": "0:02"
+     }
+    ]
+   },
+   {
+    "kind": "frase",
+    "contentId": "91626644",
+    "seconds": 0.002,
+    "message": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "frase:91626644",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "1 ancla (en 0:00)",
+      "seconds": 0.002,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 8,
+      "origin_beat": 8,
+      "label": "1 ancla (en 0:04)",
+      "seconds": 4.002,
+      "mmss": "0:04"
+     }
+    ]
+   },
+   {
+    "kind": "compas",
+    "contentId": "95433704",
+    "seconds": 0,
+    "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "compas:95433704",
+    "barStatus": "conflicto",
+    "candidates": [
+     {
+      "bar_residue": 0,
+      "origin_beat": 0,
+      "is_rekordbox": true,
+      "is_anchor": false,
+      "label": "Rekordbox + 1 ancla (en 0:00)",
+      "seconds": 0,
+      "mmss": "0:00"
+     },
+     {
+      "bar_residue": 3,
+      "origin_beat": -1,
+      "is_rekordbox": false,
+      "is_anchor": false,
+      "label": "1 ancla"
+     }
+    ],
+    "fixGridOption": {
+     "label": "Corregí la grilla en Rekordbox",
+     "explanation": "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
+    }
+   },
+   {
+    "kind": "voz",
+    "contentId": "96246335",
+    "seconds": 76.193,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 41,
+    "pulse": 1,
+    "barLabel": "Compás 41 · pulso 1",
+    "id": "voz:96246335:6",
+    "endSeconds": 91.431,
+    "quadrature": 6,
+    "currentVocal": 0,
+    "realCoverage": 0.3708
+   },
+   {
+    "kind": "voz",
+    "contentId": "994643736",
+    "seconds": 220.414,
+    "message": "¿Hay voz en este tramo?",
+    "bar": 113,
+    "pulse": 1,
+    "barLabel": "Compás 113 · pulso 1",
+    "id": "voz:994643736:15",
+    "endSeconds": 236.152,
+    "quadrature": 15,
+    "currentVocal": 1,
+    "realCoverage": 0.4404
+   }
+  ]
+ },
+ "note": null
+}

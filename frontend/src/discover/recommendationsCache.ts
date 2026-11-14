@@ -5,18 +5,8 @@
 // no router - see AppShell.tsx), so anything that needs to survive that has to live outside the component, the
 // same way this file's `cached`/`inFlight` already did before this was pulled out as its own module.
 import type { DiscoveryResult } from './discoveryProvider'
-
-interface RecommendationApiResult {
-  id: string
-  title: string
-  artist: string
-  sourceUrl: string
-  tags: string[]
-  pricing: DiscoveryResult['pricing']
-  discoveredBy: string[]
-  streamPath?: string
-  waveformPath?: string
-}
+import { apiFetchJson } from '../api/client'
+import { RecommendationsErrorSchema, RecommendationsSchema, type RecommendationApiResult } from '../api/discoverSchemas'
 
 function toDiscoveryResult(r: RecommendationApiResult): DiscoveryResult {
   return {
@@ -44,10 +34,10 @@ let cached: RecommendationsBatch | null = null
 let inFlight: Promise<RecommendationsBatch> | null = null
 
 async function fetchRecommendations(): Promise<RecommendationsBatch> {
-  const res = await fetch('/api/discover/recommendations')
-  const body = await res.json()
-  if (!res.ok) throw new Error(body.error || `recommendations failed (${res.status})`)
-  const results = (body.recommendations as RecommendationApiResult[]).map(toDiscoveryResult)
+  const res = await apiFetchJson('/api/discover/recommendations')
+  if (!res.ok) throw new Error(RecommendationsErrorSchema.safeParse(res.json).data?.error || `recommendations failed (${res.status})`)
+  const body = RecommendationsSchema.parse(res.json)
+  const results = body.recommendations.map(toDiscoveryResult)
   const partial = (body.diagnostics?.upstreamFailures ?? 0) > 0
   return { results, partial }
 }

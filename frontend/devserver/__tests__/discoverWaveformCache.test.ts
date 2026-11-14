@@ -43,7 +43,7 @@ async function main() {
     const samples = new Int16Array(BUCKET_SAMPLES).fill(32767)
     const env = rmsEnvelope(samples, PREVIEW_SAMPLE_RATE, PREVIEW_PEAKS_PER_SECOND)
     assert.equal(env.length, 1)
-    assert.ok(Math.abs(env[0] - 1) < 0.001, `expected ~1.0, got ${env[0]}`)
+    assert.ok(Math.abs(env[0]! - 1) < 0.001, `expected ~1.0, got ${env[0]}`)
   })
 
   await test('rmsEnvelope: a quiet bucket reads much lower than a loud one (energy, not just peak)', () => {
@@ -53,20 +53,20 @@ async function main() {
     const envQuiet = rmsEnvelope(quiet, PREVIEW_SAMPLE_RATE, PREVIEW_PEAKS_PER_SECOND)
     const envLoud = rmsEnvelope(loud, PREVIEW_SAMPLE_RATE, PREVIEW_PEAKS_PER_SECOND)
     // A true-sample-PEAK metric would call these equally "loud" (both touch a high sample value) - RMS must not.
-    assert.ok(envQuiet[0] < envLoud[0] * 0.2, `expected quiet (${envQuiet[0]}) << loud (${envLoud[0]})`)
+    assert.ok(envQuiet[0]! < envLoud[0]! * 0.2, `expected quiet (${envQuiet[0]}) << loud (${envLoud[0]})`)
   })
 
   await test('normalizeToOwnRange: the p90 bucket maps to ~1.0, quieter buckets scale proportionally', () => {
     const values = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0] // p90 (index 9 of 10) = 1.0
     const norm = normalizeToOwnRange(values, 90)
-    assert.ok(Math.abs(norm[9] - 1) < 0.001)
-    assert.ok(Math.abs(norm[0] - 0.1) < 0.001) // 0.1 / 1.0
+    assert.ok(Math.abs(norm[9]! - 1) < 0.001)
+    assert.ok(Math.abs(norm[0]! - 0.1) < 0.001) // 0.1 / 1.0
   })
 
   await test('normalizeToOwnRange: values above the reference percentile exceed 1 (real accents read as taller, not clipped)', () => {
-    const values = [...new Array(19).fill(0.1), 2.0] // 19 low values + one real spike - p90 index lands inside the lows
+    const values = [...new Array<number>(19).fill(0.1), 2.0] // 19 low values + one real spike - p90 index lands inside the lows
     const norm = normalizeToOwnRange(values, 90)
-    assert.ok(norm[19] > 1.5, `expected the real accent to read well above 1, got ${norm[19]}`)
+    assert.ok(norm[19]! > 1.5, `expected the real accent to read well above 1, got ${norm[19]}`)
   })
 
   await test('normalizeToOwnRange: pure silence never divides by ~0 into NaN/Infinity', () => {
@@ -155,7 +155,7 @@ async function main() {
   await test('a corrupt cache file is recovered from (re-resolves/re-decodes) instead of throwing', async () => {
     const cacheDir = join(mkdtempSync(join(tmpdir(), 'dwf-')), 'cache')
     await waveformForRelease(cacheDir, 'https://artist.bandcamp.com/track/one', undefined, async () => 'https://t4.bcbits.com/stream/x', async () => fakePcm())
-    const file = join(cacheDir, readdirSync(cacheDir)[0])
+    const file = join(cacheDir, readdirSync(cacheDir)[0]!)
     writeFileSync(file, '{not valid json')
     let decodes = 0
     const result = await waveformForRelease(cacheDir, 'https://artist.bandcamp.com/track/one', undefined, async () => 'https://t4.bcbits.com/stream/x', async () => {

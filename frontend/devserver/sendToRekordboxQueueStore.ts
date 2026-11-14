@@ -156,8 +156,8 @@ export function reconcileOnStartup(doc: SendQueueDocument, lock: SendQueueLockDo
 export function loadQueueDoc(path: string): SendQueueDocument {
   if (!existsSync(path)) return emptySendQueue()
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf-8'))
-    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.items)) return parsed as SendQueueDocument
+    const parsed = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown> | null
+    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.items)) return parsed as unknown as SendQueueDocument
   } catch {
     // corrupt/truncated - treated the same as "no queue yet", never thrown further.
   }
@@ -175,8 +175,8 @@ export function saveQueueDocAtomic(path: string, doc: SendQueueDocument): void {
 export function readLock(path: string): SendQueueLockDocument | null {
   if (!existsSync(path)) return null
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf-8'))
-    if (parsed && typeof parsed.pid === 'number' && typeof parsed.itemId === 'string') return parsed as SendQueueLockDocument
+    const parsed = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown> | null
+    if (parsed && typeof parsed.pid === 'number' && typeof parsed.itemId === 'string') return parsed as unknown as SendQueueLockDocument
   } catch {
     // a corrupt lock file is treated as "no lock".
   }

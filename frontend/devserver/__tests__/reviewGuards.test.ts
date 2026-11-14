@@ -8,7 +8,7 @@
 //
 // No Python, no Rekordbox, no files: runPython is a fake.
 import assert from 'node:assert/strict'
-import { PreviewRegistry, checkWriteRequest, createReviewHandler, parseAudioClipQuery, parseCueAudioQuery, parseRangeHeader, parseWaveformQuery, validateDecisionBody, validateVocalAnswerBody, validateVocalBatchAnswerBody, type RunPython } from '../reviewGuards'
+import { PreviewRegistry, checkWriteRequest, createReviewHandler, parseAudioClipQuery, parseCueAudioQuery, parseRangeHeader, parseWaveformQuery, validateDecisionBody, type RunPython } from '../reviewGuards'
 
 let passed = 0
 async function test(name: string, fn: () => void | Promise<void>) {
@@ -79,14 +79,14 @@ async function main() {
     assert.equal(calls.length, 0)
   })
 
-  await test('preview records the state hash; write then passes hashes to Python', async () => {
+  await test('preview records the state hash; write then passes the plan fingerprints to Python', async () => {
     const { handler, calls } = makeHandler({ preview: { ok: true, key: '7', stateHash: 'abc' }, write: { ok: true, tracksWritten: 1 } })
     const prev = await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '7' })
     assert.equal(prev!.status, 200)
     const w = await handler.handle('POST', '/api/rekordbox-review/write', q(), { keys: ['7'], previewHashes: { '7': 'abc' } })
     assert.equal(w!.status, 200)
     const call = calls.find((c) => c.command === 'write')!
-    assert.deepEqual(call.payload, { keys: ['7'], previewHashes: { '7': 'abc' } })
+    assert.deepEqual(call.payload, { keys: ['7'], planFingerprints: { '7': 'abc' } })
   })
 
   await test('preview: `quadratures` reaches Python only when it is exactly true; otherwise the payload is the one it always was', async () => {
@@ -98,7 +98,7 @@ async function main() {
     await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '7', decision, quadratures: true })
     const payloads = calls.filter((c) => c.command === 'preview').map((c) => c.payload)
     assert.deepEqual(payloads.slice(0, 3), [{ key: '7', decision }, { key: '7', decision }, { key: '7', decision }])
-    assert.deepEqual(Object.keys(payloads[0]), ['key', 'decision'])
+    assert.deepEqual(Object.keys(payloads[0]!), ['key', 'decision'])
     assert.deepEqual(payloads[3], { key: '7', decision, quadratures: true })
   })
 
@@ -137,7 +137,7 @@ async function main() {
     const w = await handler.handle('POST', '/api/rekordbox-review/write', q(), { keys: ['5'], previewHashes: { '5': 'h' } })
     assert.equal(w!.status, 409)
     assert.equal(w!.body.message, 'Cerrá Rekordbox para escribir.')
-    const d = await handler.handle('POST', '/api/rekordbox-review/decision', q(), { action: 'save', key: '5', decision: { status: 'approved' } })
+    const d = await handler.handle('POST', '/api/rekordbox-review/decision', q(), { kind: 'cue', key: '5', decision: { status: 'corrected', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} } })
     assert.equal(d!.status, 409)
     assert.match(String(d!.body.message), /Importá el track/)
     assert.equal((await handler.handle('GET', '/api/rekordbox-review/status', q('trackId=zzz'), null))!.status, 404)
@@ -160,6 +160,32 @@ async function main() {
     assert.equal(w!.body.ok, false)
     assert.notEqual(w!.status, 200)
     assert.match(String(w!.body.message), /No se pudo confirmar que quedó guardado en Rekordbox/)
+  })
+
+  await test('decision: every kind the frontend sends is validated, forwarded field by field, and unknown kinds are refused', async () => {
+    const { handler, calls } = makeHandler({ decision: { ok: true } })
+    const post = (body: Record<string, unknown>) => handler.handle('POST', '/api/rekordbox-review/decision', q(), body)
+    const draft = { status: 'corrected', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} }
+    assert.equal((await post({ kind: 'cue', key: '1', decision: draft }))!.status, 200)
+    assert.equal((await post({ kind: 'cue_restore', key: '1' }))!.status, 200)
+    assert.equal((await post({ kind: 'compas', contentId: '123', barResidue: 1 }))!.status, 200)
+    assert.equal((await post({ kind: 'frase', contentId: '123', phraseResidue: 2 }))!.status, 200)
+    assert.equal((await post({ kind: 'voz', contentId: '123', startSeconds: 1.5, endSeconds: 9, answer: 'si' }))!.status, 200)
+    assert.equal((await post({ kind: 'seccion', contentId: '123', tipo: 'intro_buildup', answer: 'marcado', seconds: 30 }))!.status, 200)
+    assert.deepEqual(calls.map((c) => c.payload.kind), ['cue', 'cue_restore', 'compas', 'frase', 'voz', 'seccion'])
+    assert.deepEqual(calls[2]!.payload, { kind: 'compas', contentId: '123', barResidue: 1 })
+    const before = calls.length
+    // bad inputs never reach Python
+    assert.equal((await post({ kind: 'cue', key: '1', decision: { phase_offset_beats: 9 } }))!.status, 400)
+    assert.equal((await post({ kind: 'cue', key: '../x', decision: draft }))!.status, 400)
+    assert.equal((await post({ kind: 'compas', contentId: '../x', barResidue: 1 }))!.status, 400)
+    assert.equal((await post({ kind: 'compas', contentId: '123', barResidue: 'a' }))!.status, 400)
+    assert.equal((await post({ kind: 'voz', contentId: '123', startSeconds: 5, endSeconds: 2, answer: 'si' }))!.status, 400)
+    assert.equal((await post({ kind: 'voz', contentId: '123', startSeconds: 1, endSeconds: 2, answer: 'no_se' }))!.status, 400)
+    assert.equal((await post({ kind: 'seccion', contentId: '123', tipo: 'nope', answer: 'marcado' }))!.status, 400)
+    assert.equal((await post({ action: 'save', key: '1', decision: draft }))!.status, 400) // the old action-style body is gone
+    assert.equal((await post({ kind: 'nuke', key: '1' }))!.status, 400)
+    assert.equal(calls.length, before)
   })
 
   await test('health check route is a read-only GET relayed to Python', async () => {
@@ -195,28 +221,6 @@ async function main() {
     const res = await handler.handle('GET', '/api/rekordbox-review/review-list', q(), null)
     assert.equal(res!.status, 500)
     assert.match(String(res!.body.message), /No pude consultar Rekordbox/)
-  })
-
-  await test('decision: validates body before Python; restore and approve_clean pass through', async () => {
-    const { handler, calls } = makeHandler({ decision: { ok: true } })
-    const bad = await handler.handle('POST', '/api/rekordbox-review/decision', q(), { action: 'save', key: '1', decision: { phase_offset_beats: 9 } })
-    assert.equal(bad!.status, 400)
-    assert.equal(calls.length, 0)
-    assert.equal((await handler.handle('POST', '/api/rekordbox-review/decision', q(), { action: 'restore', key: '1' }))!.status, 200)
-    assert.equal((await handler.handle('POST', '/api/rekordbox-review/decision', q(), { action: 'approve_clean' }))!.status, 200)
-    assert.equal((await handler.handle('POST', '/api/rekordbox-review/decision', q(), { action: 'nuke', key: '1' }))!.status, 400)
-    assert.equal(calls.length, 2)
-  })
-
-  await test('vocal-mark-beat: validates key/ms before Python, and forwards a valid request', async () => {
-    const { handler, calls } = makeHandler({ 'vocal-mark-beat': { ok: true, decision: {}, key: '1', pinnedCueIndex: 0 } })
-    assert.equal((await handler.handle('POST', '/api/rekordbox-review/vocal-mark-beat', q(), { key: '../evil', ms: 1000 }))!.status, 400)
-    assert.equal((await handler.handle('POST', '/api/rekordbox-review/vocal-mark-beat', q(), { key: '1', ms: -5 }))!.status, 400)
-    assert.equal((await handler.handle('POST', '/api/rekordbox-review/vocal-mark-beat', q(), { key: '1', ms: 'x' }))!.status, 400)
-    assert.equal(calls.length, 0)
-    const ok = await handler.handle('POST', '/api/rekordbox-review/vocal-mark-beat', q(), { key: '1', ms: 4020 })
-    assert.equal(ok!.status, 200)
-    assert.deepEqual(calls[0], { command: 'vocal-mark-beat', payload: { key: '1', ms: 4020 } })
   })
 
   await test('forget-track: validates the key before Python, and relays STILL_IN_REKORDBOX as 409', async () => {
@@ -342,111 +346,6 @@ async function main() {
     assert.deepEqual(parseWaveformQuery(q('key=1')), { ok: true, value: { key: '1' } })
     assert.equal(parseWaveformQuery(q('key=../../etc')).ok, false)
     assert.equal(parseWaveformQuery(q('')).ok, false)
-  })
-
-  await test('validateVocalAnswerBody accepts si/no/no_se and rejects everything else', () => {
-    assert.deepEqual(validateVocalAnswerBody({ contentId: '1', quadrature: 3, respuesta: 'si' }), { ok: true, contentId: '1', quadrature: 3, respuesta: 'si' })
-    assert.equal(validateVocalAnswerBody({ contentId: '1', quadrature: 3, respuesta: 'no' }).ok, true)
-    assert.equal(validateVocalAnswerBody({ contentId: '1', quadrature: 3, respuesta: 'no_se' }).ok, true)
-    assert.equal(validateVocalAnswerBody({ contentId: '../x', quadrature: 3, respuesta: 'si' }).ok, false)
-    assert.equal(validateVocalAnswerBody({ contentId: '1', quadrature: 3.5, respuesta: 'si' }).ok, false)
-    assert.equal(validateVocalAnswerBody({ contentId: '1', quadrature: 3, respuesta: 'tal vez' }).ok, false)
-  })
-
-  await test('GET vocal-list forwards the playlist filter; GET vocal-policy reads, POST validates and sets', async () => {
-    const { handler, calls } = makeHandler({ 'vocal-list': { ok: true, questions: [] }, 'vocal-policy': { ok: true, policy: { old_library_auto_rule: 'v1' } } })
-    await handler.handle('GET', '/api/rekordbox-review/vocal-list', q('playlist=rb:10'), null)
-    assert.deepEqual(calls[0], { command: 'vocal-list', payload: { playlist: 'rb:10' } })
-    await handler.handle('GET', '/api/rekordbox-review/vocal-list', q(), null)
-    assert.deepEqual(calls[1].payload, { playlist: '' })
-    assert.equal((await handler.handle('GET', '/api/rekordbox-review/vocal-policy', q(), null))!.status, 200)
-    const bad = await handler.handle('POST', '/api/rekordbox-review/vocal-policy', q(), { rule: 'v3' })
-    assert.equal(bad!.status, 400)
-    const good = await handler.handle('POST', '/api/rekordbox-review/vocal-policy', q(), { rule: 'v2' })
-    assert.equal(good!.status, 200)
-    assert.deepEqual(calls.at(-1), { command: 'vocal-policy', payload: { rule: 'v2' } })
-  })
-
-  await test('POST vocal-answer validates before Python; vocal-undo validates its shape too', async () => {
-    const { handler, calls } = makeHandler({ 'vocal-answer': { ok: true, answer: {} }, 'vocal-undo': { ok: true, undone: true } })
-    const bad = await handler.handle('POST', '/api/rekordbox-review/vocal-answer', q(), { contentId: '1', quadrature: 1, respuesta: 'tal vez' })
-    assert.equal(bad!.status, 400)
-    assert.equal(calls.length, 0)
-    const ok = await handler.handle('POST', '/api/rekordbox-review/vocal-answer', q(), { contentId: '113804395', quadrature: 18, respuesta: 'no' })
-    assert.equal(ok!.status, 200)
-    assert.deepEqual(calls[0], { command: 'vocal-answer', payload: { contentId: '113804395', quadrature: 18, respuesta: 'no' } })
-    const badUndo = await handler.handle('POST', '/api/rekordbox-review/vocal-undo', q(), { contentId: '../x', quadrature: 1 })
-    assert.equal(badUndo!.status, 400)
-    const okUndo = await handler.handle('POST', '/api/rekordbox-review/vocal-undo', q(), { contentId: '113804395', quadrature: 18 })
-    assert.equal(okUndo!.status, 200)
-  })
-
-  await test('Preguntas: melody/rhythm answers carry their kind; a vocal answer reaches Python exactly as before; a bad kind is refused', async () => {
-    const { handler, calls } = makeHandler({ 'vocal-answer': { ok: true }, 'vocal-batch-undo': { ok: true }, 'question-list': { ok: true, questions: [] } })
-    await handler.handle('POST', '/api/rekordbox-review/vocal-answer', q(), { contentId: '113804395', quadrature: 18, respuesta: 'no', kind: 'vocal' })
-    assert.deepEqual(calls[0], { command: 'vocal-answer', payload: { contentId: '113804395', quadrature: 18, respuesta: 'no' } })
-    await handler.handle('POST', '/api/rekordbox-review/vocal-answer', q(), { contentId: '113804395', quadrature: 18, respuesta: 'si', kind: 'melody' })
-    assert.deepEqual(calls[1], { command: 'vocal-answer', payload: { contentId: '113804395', quadrature: 18, respuesta: 'si', kind: 'melody' } })
-    await handler.handle('POST', '/api/rekordbox-review/vocal-batch-undo', q(), { contentId: '113804395', quadratures: [3, 4], kind: 'rhythm' })
-    assert.deepEqual(calls[2], { command: 'vocal-batch-undo', payload: { contentId: '113804395', quadratures: [3, 4], kind: 'rhythm' } })
-    const bad = await handler.handle('POST', '/api/rekordbox-review/vocal-answer', q(), { contentId: '113804395', quadrature: 18, respuesta: 'si', kind: 'harmony' })
-    assert.equal(bad!.status, 400)
-    const list = await handler.handle('GET', '/api/rekordbox-review/question-list', q('kind=rhythm'), null)
-    assert.equal(list!.status, 200)
-    assert.deepEqual(calls[3], { command: 'question-list', payload: { kind: 'rhythm', playlist: '' } })
-    const badList = await handler.handle('GET', '/api/rekordbox-review/question-list', q('kind=x'), null)
-    assert.equal(badList!.status, 400)
-    assert.equal(calls.length, 4)
-  })
-
-  await test('a track that changes cues from a vocal answer is relayed as an ordinary message, never auto-written', async () => {
-    const { handler } = makeHandler({ 'vocal-answer': { ok: true, cuesChanged: true, message: 'Guardado. Este track vuelve a «Para revisar»: cambió por tu respuesta de voz.' } })
-    const res = await handler.handle('POST', '/api/rekordbox-review/vocal-answer', q(), { contentId: '113804395', quadrature: 18, respuesta: 'no' })
-    assert.equal(res!.status, 200)
-    assert.equal(res!.body.cuesChanged, true)
-    assert.match(String(res!.body.message), /Para revisar/)
-  })
-
-  await test('GET vocal-siblings validates contentId/quadrature and forwards to Python (never applies anything)', async () => {
-    const { handler, calls } = makeHandler({ 'vocal-siblings': { ok: true, siblings: [{ quadrature: 8, startLabel: 'Compás 5 · pulso 1', endLabel: 'Compás 7 · pulso 1', coverage: 0.09, correlation: 0.9, similar: true }] } })
-    const bad = await handler.handle('GET', '/api/rekordbox-review/vocal-siblings', q('contentId=../x&quadrature=1'), null)
-    assert.equal(bad!.status, 400)
-    const badQ = await handler.handle('GET', '/api/rekordbox-review/vocal-siblings', q('contentId=1&quadrature=abc'), null)
-    assert.equal(badQ!.status, 400)
-    const ok = await handler.handle('GET', '/api/rekordbox-review/vocal-siblings', q('contentId=113804395&quadrature=18'), null)
-    assert.equal(ok!.status, 200)
-    assert.deepEqual(calls[0], { command: 'vocal-siblings', payload: { contentId: '113804395', quadrature: 18 } })
-    assert.equal(calls.length, 1) // reading siblings alone calls Python exactly once - it never triggers an answer
-  })
-
-  await test('validateVocalBatchAnswerBody: a non-empty, distinct, integer quadrature list, a valid response, a safe contentId', () => {
-    assert.deepEqual(validateVocalBatchAnswerBody({ contentId: '1', quadratures: [8, 10, 14], respuesta: 'si' }), { ok: true, contentId: '1', quadratures: [8, 10, 14], respuesta: 'si' })
-    assert.equal(validateVocalBatchAnswerBody({ contentId: '1', quadratures: [], respuesta: 'si' }).ok, false)
-    assert.equal(validateVocalBatchAnswerBody({ contentId: '1', quadratures: 'not-a-list' as unknown as number[], respuesta: 'si' }).ok, false)
-    assert.equal(validateVocalBatchAnswerBody({ contentId: '1', quadratures: [1, 'x' as unknown as number], respuesta: 'si' }).ok, false)
-    assert.equal(validateVocalBatchAnswerBody({ contentId: '1', quadratures: [1, 1.5], respuesta: 'si' }).ok, false)
-    assert.equal(validateVocalBatchAnswerBody({ contentId: '../x', quadratures: [1], respuesta: 'si' }).ok, false)
-    assert.equal(validateVocalBatchAnswerBody({ contentId: '1', quadratures: [1], respuesta: 'tal vez' }).ok, false)
-  })
-
-  await test('POST vocal-batch-answer: nothing is sent to Python without a valid, explicit quadrature list', async () => {
-    const { handler, calls } = makeHandler({ 'vocal-batch-answer': { ok: true, applied: [], quadratures: [8, 14], message: 'Guardado.' } })
-    const missingList = await handler.handle('POST', '/api/rekordbox-review/vocal-batch-answer', q(), { contentId: '113804395', respuesta: 'no' })
-    assert.equal(missingList!.status, 400)
-    const emptyList = await handler.handle('POST', '/api/rekordbox-review/vocal-batch-answer', q(), { contentId: '113804395', quadratures: [], respuesta: 'no' })
-    assert.equal(emptyList!.status, 400)
-    assert.equal(calls.length, 0) // no call reached Python for either malformed request
-    const ok = await handler.handle('POST', '/api/rekordbox-review/vocal-batch-answer', q(), { contentId: '113804395', quadratures: [8, 14, 8], respuesta: 'no' })
-    assert.equal(ok!.status, 200)
-    assert.deepEqual(calls[0], { command: 'vocal-batch-answer', payload: { contentId: '113804395', quadratures: [8, 14], respuesta: 'no' } }) // de-duplicated
-  })
-
-  await test('POST vocal-batch-undo mirrors vocal-batch-answer validation (deshacer el lote entero)', async () => {
-    const { handler, calls } = makeHandler({ 'vocal-batch-undo': { ok: true, undone: [8, 14], message: 'Guardado.' } })
-    assert.equal((await handler.handle('POST', '/api/rekordbox-review/vocal-batch-undo', q(), { contentId: '113804395' }))!.status, 400)
-    const ok = await handler.handle('POST', '/api/rekordbox-review/vocal-batch-undo', q(), { contentId: '113804395', quadratures: [8, 14] })
-    assert.equal(ok!.status, 200)
-    assert.deepEqual(calls[0], { command: 'vocal-batch-undo', payload: { contentId: '113804395', quadratures: [8, 14] } })
   })
 
   // ---- "Eliminar track" (delete-preview / delete) -----------------------------------------------------------

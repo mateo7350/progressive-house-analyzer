@@ -13,12 +13,17 @@ reinvented from scratch) - this module's own audit of everything else "Paso b" d
 else, beyond this writer itself, that was real I/O mechanics rather than now-superseded H/V/R decision
 logic.
 
-DjmdContentCue is DELIBERATELY NOT touched by the live write path, even though the old writer's committed
-shape does update it: there is no way to confirm from git history (the whole file was introduced in a
-single commit - no earlier revision to diff) that THIS exact, ContentCue-touching version is what actually
-wrote Tomas Briski for real, as opposed to something added to the file afterward. Kept available as
-_update_content_cue_cache_OPTIONAL() - not called by anything - until the first real write is watched in
-real Rekordbox and either confirms or rules out that it's needed.
+ContentCue IS now touched by the live write path (2026-11-10, correction round: reversing the earlier
+"deliberately not touched" decision above). Reading the old writer's code straight from git history
+(commit 2c4b406, before "Paso b" deleted it) rather than guessing from its shape settled the open question:
+``_write_track`` rebuilt ``ContentCue.Cues`` (one row per ContentID) as a JSON mirror of every remaining
+memory cue (manual + newly-inserted PHA) via its own ``_cache_item``, and set ``rb_cue_count`` to match, on
+EVERY real write - this is exactly what ``contentcue_consistent: true`` in every one of the 188 tracks'
+real ``write_result.json`` records was verifying (a count/shape sanity check against this same cache row).
+A mechanic proven on 188 real writes outweighs the earlier caution about an unprovable addition - restored
+via ``_update_content_cue_cache()`` (dropped the "_OPTIONAL" suffix), called from inside
+``_apply_and_verify_write()`` itself, and checked by ``_verify_write()`` the same way the old ``_readback``
+did (count match, not full content comparison - the old writer never did more than that either).
 
 One primitive, ``_apply_and_verify_write()``, does the actual mutation + same-session readback (cues AND
 hot/non-PHA cues unchanged); real_run() and RealUndoAdapter.replace_pha_cues() (used by undo_last_write())
@@ -50,6 +55,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+from pha_data_paths_v1 import HARM_WRITE_LOCK_PATH as LOCK_PATH  # noqa: E402
+from pha_data_paths_v1 import HARM_WRITE_INTENT_LOG_PATH as INTENT_LOG_PATH  # noqa: E402
 
 # Inlined rather than imported from build_harm_plan_v1 (2026-11-02): that module pulls in librosa just to
 # define this dict, and no single venv in this repo has both librosa and pyrekordbox - this module needs
@@ -57,9 +64,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 # identical to build_harm_plan_v1.HARM_COLOR_INT - a test (test_harm_write_v1.py) asserts that.
 HARM_COLOR_INT = {"000": 4, "010": 0, "100": 1, "200": 2, "300": 3, "400": 5, "500": 6, "600": 7}
 
-LOCK_PATH = ROOT / "data" / ".harm_write_lock.json"
 LOCK_STALE_SECONDS = 3600  # a lock older than this is assumed to be from a crashed run, not a live one
-INTENT_LOG_PATH = ROOT / "data" / ".harm_write_intent.json"
 
 
 class NotAHarmPlan(ValueError):
@@ -107,6 +112,19 @@ def _require_harm_plan(plan: dict) -> None:
         raise NotAHarmPlan("unified_phase.production_delta missing - not a build_harm_plan() output")
 
 
+def _cues_from_projected(projected_cues: list[dict]) -> list[dict]:
+    """projected_cues (build_harm_plan() shape, or cue_plan_adapter_v1's own re-compressed shape - both
+    carry "start_seconds"/"state_bits") -> [{"in_ms", "color", "comment"}]. Factored out of plan_to_cues()
+    (2026-11-11) so _dynamic_insert_cues()'s re-compressed cues go through the exact same conversion -
+    never a second, parallel implementation."""
+    cues = []
+    for c in projected_cues:
+        bits = c["state_bits"]
+        ms = round(float(c["start_seconds"]) * 1000.0)
+        cues.append({"in_ms": ms, "color": HARM_COLOR_INT[bits], "comment": f"PHA {bits}"})
+    return cues
+
+
 def plan_to_cues(plan: dict, grid_sorted_seconds: list[float]) -> list[dict]:
     """build_harm_plan() output -> [{"in_ms", "color", "comment"}] - the same shape
     rekordbox_adapter_v1.get_memory_cues() returns for LIVE cues, so the two compare directly (see
@@ -118,12 +136,7 @@ def plan_to_cues(plan: dict, grid_sorted_seconds: list[float]) -> list[dict]:
     _require_harm_plan(plan)
     if plan["blocked"]:
         raise ValueError("plan is blocked - nothing to write")
-    cues = []
-    for c in plan["projected_cues"]:
-        bits = c["state_bits"]
-        ms = round(float(c["start_seconds"]) * 1000.0)
-        cues.append({"in_ms": ms, "color": HARM_COLOR_INT[bits], "comment": f"PHA {bits}"})
-    return cues
+    return _cues_from_projected(plan["projected_cues"])
 
 
 def is_idempotent_noop(plan_cues: list[dict], live_cues: list[dict]) -> bool:
@@ -135,35 +148,73 @@ def is_idempotent_noop(plan_cues: list[dict], live_cues: list[dict]) -> bool:
     return want == have
 
 
-def acquire_lock() -> dict:
+def acquire_lock(lock_path: Path | None = None) -> dict:
     """Refuses to start a second run while one is already in progress. A lock file older than
     LOCK_STALE_SECONDS is treated as abandoned (a crashed previous run), not a live one - but is reported
-    in the result so the caller knows it cleaned up after a crash, never silently."""
-    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    in the result so the caller knows it cleaned up after a crash, never silently.
+
+    ``lock_path`` (2026-11-11, Opus checkpoint point 7f): None keeps using LOCK_PATH (the real Rekordbox
+    write lock, unchanged) - harm_library_batch_v1.run_batch() reuses this exact function with its own,
+    separate HARM_BATCH_LOCK_PATH, never a second hand-rolled copy of this logic."""
+    lock_path = lock_path or LOCK_PATH
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
     stale_cleared = False
-    if LOCK_PATH.is_file():
-        existing = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
+    if lock_path.is_file():
+        existing = json.loads(lock_path.read_text(encoding="utf-8"))
         age = time.time() - existing.get("started_at", 0)
         if age < LOCK_STALE_SECONDS:
             raise AnotherRunInProgress(f"another run started {age:.0f}s ago (pid {existing.get('pid')}) - "
                                        "refusing to start a second one")
         stale_cleared = True
     lock = {"pid": os.getpid(), "started_at": time.time()}
-    LOCK_PATH.write_text(json.dumps(lock), encoding="utf-8")
+    lock_path.write_text(json.dumps(lock), encoding="utf-8")
     return {"acquired": True, "stale_cleared": stale_cleared}
 
 
-def release_lock() -> None:
-    if LOCK_PATH.is_file():
-        LOCK_PATH.unlink()
+def release_lock(lock_path: Path | None = None) -> None:
+    lock_path = lock_path or LOCK_PATH
+    if lock_path.is_file():
+        lock_path.unlink()
+
+
+NEW_WRITER_BACKUP_PATTERN = "master.db.PHA-antes-de-escribir-*.bak"
+DEFAULT_BACKUP_KEEP = 20  # 2026-11-11 (Opus checkpoint 2, point 5): a real write every day keeps this
+# folder growing forever otherwise - 20 is enough for several days of real undo-able history without
+# needing to think about it; mate can pass a different ``keep`` to rotate_write_backups() any time.
+
+
+def rotate_write_backups(db_path: Path, keep: int = DEFAULT_BACKUP_KEEP) -> dict:
+    """Deletes every ``master.db.PHA-antes-de-escribir-*.bak`` (the NEW writer's own backups, see
+    ``replace_pha_cues_transactional()``) beyond the ``keep`` most recent, by real mtime - never
+    alphabetical order, same lesson latest_backup() already learned. ONLY ever matches that one exact
+    pattern - ``master.db.pha_sync*.bak`` (the OLD writer's own backups, the one and only source of
+    old_library_history_v1.json) is never even listed here, let alone deleted; there is no code path from
+    this function to that pattern at all, by construction, not by a runtime check that could have a gap.
+    Returns {"kept": [...], "deleted": [...]} (paths, as strings) - never silent about what went."""
+    candidates = sorted(db_path.parent.glob(NEW_WRITER_BACKUP_PATTERN), key=lambda p: p.stat().st_mtime,
+                       reverse=True)
+    kept, to_delete = candidates[:keep], candidates[keep:]
+    for p in to_delete:
+        p.unlink()
+    return {"kept": [str(p) for p in kept], "deleted": [str(p) for p in to_delete]}
 
 
 def latest_backup(db_path: Path) -> Path | None:
-    """Finds the most recent backup rekordbox_sync.run_write() itself creates before any real write
-    (master.db.pha_sync[_batch]_<timestamp>.bak, right next to master.db) - the file "undo the last write"
-    restores from. Never creates or deletes anything itself - read-only discovery."""
-    candidates = sorted(db_path.parent.glob("master.db.pha_sync*.bak"))
-    return candidates[-1] if candidates else None
+    """Finds the most recent pre-write backup, from EITHER writer - the file "undo the last write"
+    restores from. Never creates or deletes anything itself - read-only discovery.
+
+    2026-11-11 (real bug found right before the first real undo): this used to glob only
+    ``master.db.pha_sync*.bak`` (the OLD writer's own naming) and pick the alphabetically-last match -
+    missing every backup ``replace_pha_cues_transactional()`` itself creates under the NEW writer's own
+    naming (``master.db.PHA-antes-de-escribir-*.bak``), and even within one pattern, alphabetical order is
+    not chronological order across prefixes ("pha_sync_2..." sorts before "pha_sync_batch_2..." regardless
+    of date). Confirmed empirically: right after a real write of content_id 139291053 (Guy J) today, this
+    would have resolved to a backup from 2026-10-28 instead of today's - the restore would have happened
+    to be correct for that one track only because nothing else touched it in between, never because the
+    mechanism was right. Now globs both patterns and picks the real most-recent one by mtime."""
+    candidates = [p for pattern in ("master.db.pha_sync*.bak", "master.db.PHA-antes-de-escribir-*.bak")
+                 for p in db_path.parent.glob(pattern)]
+    return max(candidates, key=lambda p: p.stat().st_mtime) if candidates else None
 
 
 def _cache_item(c, now) -> dict:
@@ -176,16 +227,10 @@ def _cache_item(c, now) -> dict:
             "UUID": c.UUID, "created_at": now.isoformat(), "updated_at": now.isoformat()}
 
 
-def _update_content_cue_cache_OPTIONAL(db, tables, track, all_memory, now) -> None:
-    """NOT called by the live write path (2026-11-10, after a real review of this round's own work):
-    writing DjmdContentCue.Cues/rb_cue_count alongside DjmdCue was added THIS round as new behavior, not
-    recovered from a proven mechanism - the committed HEAD version of rekordbox_sync.py's old _write_track
-    DOES touch this table (checked directly), but there is no way to confirm from git history (the whole
-    file was introduced in one commit, no earlier revision to compare) that this exact, ContentCue-touching
-    shape is what actually wrote Tomas Briski for real, versus something added to the file afterward. Absent
-    concrete proof, kept out of the write path entirely per instruction - the first real write (a single,
-    already-known track, watched in real Rekordbox) is what decides whether this is needed at all. Call
-    this by hand afterward if the real write looks wrong in Rekordbox without it."""
+def _update_content_cue_cache(db, tables, track, all_memory, now) -> None:
+    """Restored 2026-11-10 (see module docstring) exactly matching the old writer's own _write_track,
+    read straight from git history (commit 2c4b406): one ContentCue row per ContentID, its Cues column a
+    JSON mirror of every remaining memory cue (manual + newly-inserted PHA), rb_cue_count set to match."""
     cache = db.session.query(tables.ContentCue).filter_by(ContentID=track.ID).one_or_none()
     if cache is None:
         cache = tables.ContentCue(ID=track.UUID, ContentID=track.ID, Cues="[]", rb_cue_count=0,
@@ -231,8 +276,9 @@ def _apply_and_verify_write(db, tables, write_plans: list[dict]) -> list[dict]:
     transaction boundary (begin/commit/rollback), the backup, the lock, and the Rekordbox-closed check -
     none of that belongs inside the mutation itself.
 
-    Does NOT touch DjmdContentCue - see _update_content_cue_cache_OPTIONAL()'s own docstring for why."""
+    Also rebuilds ContentCue via _update_content_cue_cache() - see module docstring."""
     import rekordbox_sync as rs
+    now = datetime.now(timezone.utc)
     audit = []
     for wp in write_plans:
         content_id = wp["content_id"]
@@ -246,6 +292,8 @@ def _apply_and_verify_write(db, tables, write_plans: list[dict]) -> list[dict]:
                 raise WriteIntentMismatch(f"{content_id}: expected to delete a cue at {d} that is no "
                                           "longer live - something changed since this write plan was built")
             db.session.delete(row)
+        manual = list(live_by_key.values())
+        new = []
         for x in wp["insert"]:
             ms = int(x["in_ms"])
             c = tables.DjmdCue(ID=str(db.generate_unused_id(tables.DjmdCue, is_28_bit=False)),
@@ -254,7 +302,9 @@ def _apply_and_verify_write(db, tables, write_plans: list[dict]) -> list[dict]:
                                OutMpegFrame=0, OutMpegAbs=0, Kind=0, Color=x["color"], ColorTableIndex=None,
                                ActiveLoop=None, Comment=x["comment"])
             db.session.add(c)
+            new.append(c)
         db.session.flush()
+        _update_content_cue_cache(db, tables, track, [*manual, *new], now)
         audit.append({"content_id": str(content_id), "expected_insert": wp["insert"], "other_before": other_before})
     db.session.flush()
     _verify_write(db, tables, audit)
@@ -273,11 +323,16 @@ def _verify_write(db, tables, audit: list[dict]) -> None:
             and int(c.Color) == x["color"] and c.Comment == x["comment"] for c, x in zip(live_pha, exp))
         other_after = _snapshot_other_cues(db, tables, track)
         other_ok = other_after == a["other_before"]
-        if not (cues_ok and other_ok):
-            raise WriteVerificationFailed(
-                f"{a['content_id']}: {'live PHA cues do not match the write plan' if not cues_ok else ''}"
-                f"{' and ' if not cues_ok and not other_ok else ''}"
-                f"{'hot/non-PHA cues changed unexpectedly' if not other_ok else ''} right after insert - rolling back")
+        all_memory = db.session.query(tables.DjmdCue).filter_by(ContentID=track.ID, Kind=0).all()
+        cache = db.session.query(tables.ContentCue).filter_by(ContentID=track.ID).one_or_none()
+        contentcue_ok = (cache is not None and int(cache.rb_cue_count) == len(all_memory)
+                         and len(json.loads(cache.Cues or "[]")) == len(all_memory))
+        if not (cues_ok and other_ok and contentcue_ok):
+            problems = ", ".join(p for p, ok in (
+                ("live PHA cues do not match the write plan", cues_ok),
+                ("hot/non-PHA cues changed unexpectedly", other_ok),
+                ("ContentCue cache is out of sync", contentcue_ok)) if not ok)
+            raise WriteVerificationFailed(f"{a['content_id']}: {problems} right after insert - rolling back")
 
 
 def _write_intent_log(write_plans: list[dict], db_path: Path) -> None:
@@ -319,7 +374,8 @@ def recover_pending_write_intent(db_path: Path | None = None, adapter=None,
         after_key = sorted((x["in_ms"], x["color"], x["comment"]) for x in wp["insert"])
         before_key = sorted((x["in_ms"], x["color"], x["comment"]) for x in wp["delete"])
         if live_key == after_key:
-            ra.save_write_snapshot(content_id, wp["insert"], snapshot_dir)
+            db_identity = adapter.get_db_identity() if hasattr(adapter, "get_db_identity") else None
+            ra.save_write_snapshot(content_id, wp["insert"], snapshot_dir, db_identity)
             results.append({"content_id": content_id, "resolution": "COMPLETED_MISSING_SNAPSHOT"})
         elif live_key == before_key:
             results.append({"content_id": content_id, "resolution": "DISCARDED_NEVER_WRITTEN"})
@@ -400,8 +456,9 @@ def replace_pha_cues_transactional(db_path: Path, write_plans: list[dict],
             rs._release_db(db)
         _confirm_persisted(db_path, audit)
         import rekordbox_adapter_v1 as ra
+        db_identity = ra.RealRekordboxAdapter(db_path).get_db_identity()
         for wp in write_plans:
-            ra.save_write_snapshot(wp["content_id"], wp["insert"], snapshot_dir)
+            ra.save_write_snapshot(wp["content_id"], wp["insert"], snapshot_dir, db_identity)
         _clear_intent_log()
         return {"written": [a["content_id"] for a in audit], "backup": str(backup), "recovery": recovery}
     finally:
@@ -415,8 +472,9 @@ class RealUndoAdapter:
     touched, reading their old values from the backup - hot cues and non-PHA memory cues are never read
     from the backup and never touched in the live DB, for ANY track, scoped or not."""
 
-    def __init__(self, live_db_path: Path):
+    def __init__(self, live_db_path: Path, snapshot_dir: Path | None = None):
         self._live_db_path = live_db_path
+        self._snapshot_dir = snapshot_dir
 
     def pid_open(self) -> bool:
         import rekordbox_sync as rs
@@ -440,16 +498,21 @@ class RealUndoAdapter:
         finally:
             rs._release_db(db)
         write_plan = {"content_id": str(content_id), "delete": live_pha, "insert": list(cues)}
-        replace_pha_cues_transactional(self._live_db_path, [write_plan])
+        replace_pha_cues_transactional(self._live_db_path, [write_plan], self._snapshot_dir)
 
 
-def undo_last_write(db_path: Path, content_ids: list[str], confirm: bool = False, adapter=None) -> dict:
+def undo_last_write(db_path: Path, content_ids: list[str], confirm: bool = False, adapter=None,
+                    snapshot_dir: Path | None = None) -> dict:
     """Restores ONLY the PHA memory cues of ``content_ids`` (the tracks the write being undone actually
     touched) from the most recent run_write() backup - never the whole database, never hot cues, never
     another track. ``confirm`` must be explicitly True - this is the one genuinely irreversible-feeling
     action in this module. ``adapter`` (optional): an object with .pid_open(), .read_backup_pha_cues(),
-    .replace_pha_cues() - defaults to RealUndoAdapter when None; tests pass a fake."""
-    adapter = adapter or RealUndoAdapter(db_path)
+    .replace_pha_cues() - defaults to RealUndoAdapter when None; tests pass a fake. ``snapshot_dir``
+    (2026-11-10, real bug found while building the first-write candidate list): only used when
+    constructing the default RealUndoAdapter - without it, every undo call wrote its post-undo snapshot
+    to the REAL default snapshot directory regardless of what db_path pointed at, which polluted real
+    production snapshots from a test run against a copy. Pass it explicitly in any test/sandbox context."""
+    adapter = adapter or RealUndoAdapter(db_path, snapshot_dir)
     backup = latest_backup(db_path)
     if backup is None:
         return {"restored": False, "reason": "NO_BACKUP_FOUND"}
@@ -466,16 +529,60 @@ def undo_last_write(db_path: Path, content_ids: list[str], confirm: bool = False
     return {"restored": True, "restored_from": str(backup), "restored_tracks": restored}
 
 
+MAX_REKORDBOX_MEMORY_CUES = 10
+
+
+def _dynamic_insert_cues(plan: dict, reserved_for_user: int) -> tuple[list[dict] | None, str | None]:
+    """2026-11-11 (K dinámico): re-runs cue_plan_adapter_v1.compress_harm_quadratures() against
+    plan["rows"] (persisted by build_harm_plan() since this round) with the cap reduced by however many
+    Rekordbox slots the user's own kept_unrecognized cues already occupy for this track - never a fixed
+    10. No audio is re-analyzed; "rows" is the real per-quadrature sequence build_harm_plan() already
+    computed. Returns (insert_cues, None) on success, or (None, reason_code) when it still doesn't fit:
+    "irresoluble_por_voz" when the plan's OWN cue_plan_status (computed with the FULL cap, reserving
+    nothing) was already "irresoluble" - no number of free slots would have helped, this is a real
+    voice-density problem; "sin_lugar_por_cues_conservados" when it WOULD have fit with the full cap but
+    not once slots are reserved for the user's own kept cues; "no_rows_recompute_pending" when this plan
+    predates this round (no "rows" persisted yet) - recomputing it (same audio, cached features) would add
+    it.
+
+    2026-11-11 (Secciones de energía, point 3): re-compresses WITH the plan's own ``section_plan``
+    ["forced_quadratures"] too - never silently loses a mate-marked section boundary just because the K
+    dinámico cap is smaller than the full 10. "irresoluble_por_secciones" (new reason code, same honest
+    with/without re-check as build_harm_plan_v1._compress_if_over_limit) when the sections specifically are
+    what no longer fits at this reduced cap - never folded into the generic voice/kept-cues reasons."""
+    rows = plan.get("rows")
+    if not rows:
+        return None, "no_rows_recompute_pending"
+    cap = MAX_REKORDBOX_MEMORY_CUES - reserved_for_user
+    if cap <= 0:
+        return None, "sin_lugar_por_cues_conservados"
+    import cue_plan_adapter_v1 as cpa
+    forced = tuple((plan.get("section_plan") or {}).get("forced_quadratures") or ())
+    result = cpa.compress_harm_quadratures(rows, cap=cap, forced_cuts=forced)
+    if result["status"] == "irresoluble":
+        if forced:
+            without = cpa.compress_harm_quadratures(rows, cap=cap)
+            if without["status"] != "irresoluble":
+                return None, "irresoluble_por_secciones"
+        reason = ("irresoluble_por_voz" if plan.get("cue_plan_status") in ("irresoluble", "irresoluble_por_secciones")
+                  else "sin_lugar_por_cues_conservados")
+        return None, reason
+    return _cues_from_projected(result["cues"]), None
+
+
 def _plan_real_write(content_ids: list[str], store_dir: Path | None, snapshot_dir: Path | None,
                      adapter, db_path: Path) -> tuple[dict, list[dict]]:
     """Shared by preview_real_write() and real_run() (point 2's "no parallel logic" rule applies to the
     PLANNING step too, not just the DB mutation): per track, no vigente plan -> PENDIENTE_DE_ANALISIS; a
-    manual edit (detect_manual_edit_with_bootstrap) -> REVIEW_MANUAL_EDIT_DETECTED, frena SOLO ese tema;
-    already matching live cues -> NOOP_ALREADY_CURRENT. Returns (results, write_plans) - never writes
-    anything itself."""
+    real manual edit (detect_manual_edit_with_bootstrap, now per-cue - see rekordbox_adapter_v1.
+    classify_live_cues()) -> REVIEW_MANUAL_EDIT_DETECTED, frena SOLO ese tema; already matching live cues
+    -> NOOP_ALREADY_CURRENT; kept-unrecognized + new cues over Rekordbox's real 10-cue limit ->
+    REVIEW_TOO_MANY_CUES, a real Review question, never a manual-edit alarm. Returns (results,
+    write_plans) - never writes anything itself. Every WOULD_WRITE result carries the 3 groups point 5
+    asks for: write_plan["delete"] (PHA cues replaced), write_plan["insert"] (new cues), and
+    "kept_unrecognized" (untouched, unrecognized cues - never deleted, ever)."""
     import harm_plan_store_v1 as hps
     import rekordbox_adapter_v1 as ra
-    import rekordbox_sync as rs
     results: dict[str, dict] = {}
     write_plans = []
     for content_id in content_ids:
@@ -486,9 +593,16 @@ def _plan_real_write(content_ids: list[str], store_dir: Path | None, snapshot_di
         plan = st["plan"]
         manual_edit = ra.detect_manual_edit_with_bootstrap(content_id, adapter, directory=snapshot_dir)
         if manual_edit["manual_edit"]:
+            reason_code = manual_edit.get("reason")
+            reason = {
+                "snapshot_db_mismatch": "The saved snapshot belongs to a different master.db than the one "
+                                        "being checked now.",
+                "manual_edit_on_bootstrap": "A PHA-tagged cue doesn't match anything the old writer's own "
+                                            "record says it put there - looks like the user moved/recolored "
+                                            "it by hand.",
+            }.get(reason_code, "Rekordbox cues differ from the last PHA write - a manual edit happened since then.")
             results[content_id] = {"status": "REVIEW_MANUAL_EDIT_DETECTED", "reasons": [
-                "Rekordbox cues differ from the last PHA write - a manual edit happened since then. "
-                "Never overwritten automatically."]}
+                reason + " Never overwritten automatically."]}
             continue
         try:
             _require_harm_plan(plan)
@@ -499,12 +613,44 @@ def _plan_real_write(content_ids: list[str], store_dir: Path | None, snapshot_di
             results[content_id] = {"status": "PENDIENTE_DE_ANALISIS",
                                    "reasons": ["plan blocked (unified_phase bar_status insuficiente/conflicto)"]}
             continue
-        live_cues = [c for c in adapter.get_memory_cues(content_id) if rs.PHA_RE.fullmatch(c["comment"] or "")]
-        wp = build_write_plan(content_id, plan, live_cues)
+        classified = ra.classify_live_cues(content_id, adapter, directory=snapshot_dir)
+        wp = build_write_plan(content_id, plan, classified["recognized"])
+        kept = classified["kept_unrecognized"]
+        if len(kept) + len(wp["insert"]) > MAX_REKORDBOX_MEMORY_CUES:
+            recompressed, reason_code = _dynamic_insert_cues(plan, len(kept))
+            if recompressed is not None:
+                wp = {"content_id": wp["content_id"], "delete": wp["delete"], "insert": recompressed}
+            else:
+                detail = plan.get("cue_plan_detail")
+                voice_suggestion = ""
+                if reason_code == "irresoluble_por_voz" and detail:
+                    import cue_plan_v1 as cpv
+                    voice_suggestion = " " + cpv.message(detail)
+                reason_text = {
+                    "irresoluble_por_voz": (
+                        f"Este tema necesita más de {MAX_REKORDBOX_MEMORY_CUES} cues para mostrar sus "
+                        "entradas de voz sin ocultarlas ni romper las garantías de color - no alcanza ni "
+                        "reservando todos los cues para PHA." + voice_suggestion),
+                    "sin_lugar_por_cues_conservados": (
+                        f"El usuario ya conserva {len(kept)} cue(s) propios en este tema - no queda lugar "
+                        f"para los cues de PHA bajo el límite real de {MAX_REKORDBOX_MEMORY_CUES}. Liberar "
+                        "alguno de esos cues daría más lugar."),
+                    "no_rows_recompute_pending": (
+                        "Este plan se calculó antes de que existiera la compresión automática - "
+                        "recalculalo (misma caché de audio) para que pueda intentar comprimir."),
+                    "irresoluble_por_secciones": (
+                        "Los límites de sección que marcaste para este tema, junto con sus entradas de "
+                        f"voz, necesitan más de {MAX_REKORDBOX_MEMORY_CUES} cues - no alcanza ni "
+                        "reservando todos los cues para PHA. Revisá en Review cuáles límites de sección "
+                        "son imprescindibles."),
+                }[reason_code]
+                results[content_id] = {"status": "REVIEW_TOO_MANY_CUES", "kept_unrecognized": kept,
+                                       "reason_code": reason_code, "reasons": [reason_text]}
+                continue
         if is_idempotent_noop(wp["insert"], wp["delete"]):
-            results[content_id] = {"status": "NOOP_ALREADY_CURRENT", "reasons": []}
+            results[content_id] = {"status": "NOOP_ALREADY_CURRENT", "reasons": [], "kept_unrecognized": kept}
             continue
-        results[content_id] = {"status": "WOULD_WRITE", "reasons": [], "write_plan": wp}
+        results[content_id] = {"status": "WOULD_WRITE", "reasons": [], "write_plan": wp, "kept_unrecognized": kept}
         write_plans.append(wp)
     return results, write_plans
 
@@ -536,6 +682,7 @@ def real_run(content_ids: list[str], store_dir: Path | None = None, decisions_di
         outcome = replace_pha_cues_transactional(db_path, write_plans, snapshot_dir)
         for content_id in outcome["written"]:
             results[content_id]["status"] = "WRITTEN"
+        rotate_write_backups(db_path)
     return results
 
 

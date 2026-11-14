@@ -70,6 +70,7 @@ export function deriveSections(boundaries: GroundTruthBoundary[], grid: HalfQuad
   for (let i = 0; i < sorted.length - 1; i++) {
     const start = sorted[i]
     const end = sorted[i + 1]
+    if (!start || !end) continue
     const steps = end.halfQuadratureIndex - start.halfQuadratureIndex
     sections.push({
       id: start.id,
@@ -114,9 +115,12 @@ export function validateBoundaries(boundaries: GroundTruthBoundary[], grid: Half
   }
 
   for (let i = 0; i < sorted.length - 1; i++) {
-    const steps = sorted[i + 1].halfQuadratureIndex - sorted[i].halfQuadratureIndex
+    const cur = sorted[i]
+    const nxt = sorted[i + 1]
+    if (!cur || !nxt) continue
+    const steps = nxt.halfQuadratureIndex - cur.halfQuadratureIndex
     if (steps <= 0) {
-      errors.push({ code: 'not_increasing', message: `Boundaries must be strictly increasing (${halfQuadratureIndexToLabel(sorted[i].halfQuadratureIndex)} -> ${halfQuadratureIndexToLabel(sorted[i + 1].halfQuadratureIndex)})` })
+      errors.push({ code: 'not_increasing', message: `Boundaries must be strictly increasing (${halfQuadratureIndexToLabel(cur.halfQuadratureIndex)} -> ${halfQuadratureIndexToLabel(nxt.halfQuadratureIndex)})` })
       continue
     }
     const validDuration = steps === 1 || steps % 2 === 0
@@ -124,8 +128,8 @@ export function validateBoundaries(boundaries: GroundTruthBoundary[], grid: Half
       const quadratures = steps / 2
       errors.push({
         code: 'invalid_duration',
-        message: `Section ${halfQuadratureIndexToLabel(sorted[i].halfQuadratureIndex)} -> ${halfQuadratureIndexToLabel(sorted[i + 1].halfQuadratureIndex)} would be ${quadratures}Q, not allowed (only 0.5Q or whole quadratures for now)`,
-        boundaryId: sorted[i + 1].id,
+        message: `Section ${halfQuadratureIndexToLabel(cur.halfQuadratureIndex)} -> ${halfQuadratureIndexToLabel(nxt.halfQuadratureIndex)} would be ${quadratures}Q, not allowed (only 0.5Q or whole quadratures for now)`,
+        boundaryId: nxt.id,
       })
     }
   }

@@ -1,0 +1,16 @@
+{
+ "name": "analyzed-poll-status",
+ "state": "poller counter",
+ "method": "GET",
+ "url": "/api/tracks/analyzed-poll-status",
+ "request": null,
+ "schema": "AnalyzedPoll",
+ "httpStatus": 200,
+ "body": {
+  "lastCheckedAt": null,
+  "lastRekordboxOpen": false,
+  "advancedCount": 0,
+  "pendingCount": 0
+ },
+ "note": null
+}

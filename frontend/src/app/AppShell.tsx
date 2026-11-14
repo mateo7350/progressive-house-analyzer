@@ -11,14 +11,18 @@ import DiscoverView from '../discover/DiscoverView'
 import PrepareView from '../prepare/PrepareView'
 import SettingsView from '../settings/SettingsView'
 import MixTrainerApp from '../mix-trainer/MixTrainerApp'
-import { useReviewState } from '../prepare/ReviewSection'
-import { useVocalState } from '../prepare/VocalSection'
+import { useReviewState, useDudasState } from '../prepare/ReviewSection'
 import { prefetchRecommendations } from '../discover/recommendationsCache'
 import { colors, pageStyle, FONT_UI, motion } from './theme'
 import AnalysisRunsBar, { type QueueStatus } from './AnalysisRunsBar'
 import SendToRekordboxBar from './SendToRekordboxBar'
 import ImportNoticesBar from './ImportNoticesBar'
 import { addImportSuccessNotice, addImportErrorNotice } from './importNoticesStore'
+import { apiTry } from '../api/client'
+import { QueueAddSchema } from '../api/phaSchemas'
+import SectionErrorBoundary from './SectionErrorBoundary'
+
+const SECTION_LABEL: Record<string, string> = { library: 'Library', discover: 'Discover', prepare: 'Prepare', trainer: 'Mix Trainer', settings: 'Settings' }
 
 type Section = 'library' | 'discover' | 'prepare' | 'trainer' | 'settings'
 
@@ -95,7 +99,6 @@ export default function AppShell() {
   // display:none keep-alive pattern removed from Mix Trainer above (that caused a real canvas-measured-while-
   // hidden bug) - PrepareView still fully unmounts/remounts, only the data itself survives, one level up.
   const review = useReviewState()
-  const vocal = useVocalState()
   // 2026-10-14 (Library row-click redesign, bug found in this round's own Edge verification): lifted here for the
   // same reason `review`/`vocal` are - LibraryView fully unmounts/remounts on every section switch, so its own
   // local useState for these reset to "All"/"" every time the user opened a track in Prepare and came back. Only
@@ -103,9 +106,11 @@ export default function AppShell() {
   // dialog, etc.) stays local and disposable on purpose.
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>(null)
   const [libraryQuery, setLibraryQuery] = useState('')
-  // "Preguntas" (2026-10-02): the same question state for the Melody and Rhythm bits.
-  const melodyQuestions = useVocalState('melody')
-  const rhythmQuestions = useVocalState('rhythm')
+  // 2026-11-13 (contrato único): "Preguntas" de Melodía/Ritmo (H/V/R) retirado - el backend ya rechaza
+  // esos dos kinds con un error claro (ver cmd_question_list) en vez de devolver una forma equivocada en
+  // silencio, así que el frontend tampoco los pide más. "Dudas" ahora es compás/frase/voz/conflictos de
+  // cues, mezclados por tiempo real - ver useDudasState() en ReviewSection.tsx.
+  const dudas = useDudasState()
   const libraries = useLibraryState()
   // Discover's "Recommended for you" starts loading the moment the app opens, not when the user first clicks
   // Discover (DiscoverView.tsx fully unmounts/remounts on every section change same as everything else here - see
@@ -135,9 +140,7 @@ export default function AppShell() {
     if (newlyDone.length === 0) return
     for (const i of newlyDone) seenDoneIds.current.add(i.id)
     void review.refresh()
-    void vocal.refresh()
-    void melodyQuestions.refresh()
-    void rhythmQuestions.refresh()
+    void dudas.refresh()
   }
 
   // 2026-10-14 (Library row-click redesign, point b): opens a specific track straight in Prepare/Review, from a
@@ -161,11 +164,7 @@ export default function AppShell() {
       // queue bar (SendToRekordboxBar.tsx) is what actually shows progress/errors, never this call site.
       if (result.registryTrackId) {
         const label = `${result.artist} — ${result.title}`
-        void fetch('/api/tracks/send-queue/add', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ items: [{ registryTrackId: result.registryTrackId, label }] }),
-        }).catch(() => {}) // best-effort - a transient fetch failure here just means the user falls back to the
+        void apiTry('/api/tracks/send-queue/add', QueueAddSchema, { method: 'POST', body: { items: [{ registryTrackId: result.registryTrackId, label }] } }) // best-effort - a transient fetch failure here just means the user falls back to the
         // existing manual "Enviar a Rekordbox" button in Library, never a silently lost track
       }
     } else {
@@ -229,6 +228,13 @@ export default function AppShell() {
             comment above), which replays the pha-enter fade-in (motion.css) every time. A plain wrapper div, not
             constrained, so it doesn't fight Trainer's own unconstrained-width requirement. */}
         <div key={section} className="pha-enter" style={{ width: '100%', height: '100%' }}>
+          <SectionErrorBoundary
+            section={SECTION_LABEL[section] ?? section}
+            getContext={() => ({
+              selectedTrackKey: review.selectedKey,
+              selectedTrackName: review.entries.find((e) => e.key === review.selectedKey)?.name ?? null,
+            })}
+          >
           {section === 'library' && (
             <LibraryView
               review={review}
@@ -241,9 +247,10 @@ export default function AppShell() {
             />
           )}
           {section === 'discover' && <DiscoverView onImported={handleImported} />}
-          {section === 'prepare' && <PrepareView review={review} vocal={vocal} melody={melodyQuestions} rhythm={rhythmQuestions} libraries={libraries} />}
+          {section === 'prepare' && <PrepareView review={review} dudas={dudas} libraries={libraries} />}
           {section === 'settings' && <SettingsView />}
           {section === 'trainer' && <MixTrainerApp onSessionChange={setInTrainerSession} />}
+          </SectionErrorBoundary>
         </div>
       </main>
       {/* Both bars stack in normal flow inside ONE fixed-position wrapper (2026-10-14) - each bar used to be its

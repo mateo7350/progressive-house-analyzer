@@ -138,6 +138,280 @@ class AnswerCompasQuestionTests(unittest.TestCase):
             rq.answer_compas_question("1", 999, candidates, self.store_dir, self.decisions_dir)
 
 
+PHRASE_CONFLICT_UNIFIED_PHASE = {"origin": 8, "o_cur": 8, "bar_status": "confirmado",
+                                 "phrase_status": "conflicto", "message": "escuchá y confirmá la frase",
+                                 "support": {"phrase_votes": [0, 8]}}
+
+
+class CandidatesForPhraseConflictTests(unittest.TestCase):
+    def test_every_distinct_vote_becomes_a_candidate(self):
+        cands = rq.candidates_for_phrase_conflict(PHRASE_CONFLICT_UNIFIED_PHASE, "1",
+                                                   grid_cache_dir=Path("/does/not/exist"))
+        self.assertEqual(sorted(c["phrase_residue"] for c in cands), [0, 8])
+
+    def test_origin_beat_is_nearest_to_the_already_confirmed_bar_origin(self):
+        cands = rq.candidates_for_phrase_conflict(PHRASE_CONFLICT_UNIFIED_PHASE, "1",
+                                                   grid_cache_dir=Path("/does/not/exist"))
+        by_residue = {c["phrase_residue"]: c["origin_beat"] for c in cands}
+        self.assertEqual(by_residue[8], 8)  # bar_origin itself already has residue 8 mod 16
+        self.assertEqual(by_residue[0] % 16, 0)
+
+    def test_no_rekordbox_concept_at_phrase_level_label_is_anchor_only(self):
+        cands = rq.candidates_for_phrase_conflict(PHRASE_CONFLICT_UNIFIED_PHASE, "1",
+                                                   grid_cache_dir=Path("/does/not/exist"))
+        for c in cands:
+            self.assertNotIn("Rekordbox", c["label"])
+            self.assertIn("ancla", c["label"])
+
+
+class OpenFraseQuestionsTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name)
+
+    def test_a_vigente_track_with_phrase_conflicto_shows_up(self):
+        hps.save_plan("1", {"blocked": False, "unified_phase": PHRASE_CONFLICT_UNIFIED_PHASE}, FP, self.store_dir)
+        qs = rq.open_frase_questions(self.store_dir, grid_cache_dir=Path("/does/not/exist"))
+        self.assertEqual(len(qs), 1)
+        self.assertEqual(qs[0]["content_id"], "1")
+        self.assertEqual(qs[0]["kind"], "frase")
+        self.assertEqual(sorted(c["phrase_residue"] for c in qs[0]["candidates"]), [0, 8])
+
+    def test_a_vigente_track_with_phrase_confirmado_never_shows_up(self):
+        confirmado = {**PHRASE_CONFLICT_UNIFIED_PHASE, "phrase_status": "confirmado"}
+        hps.save_plan("1", {"blocked": False, "unified_phase": confirmado}, FP, self.store_dir)
+        self.assertEqual(rq.open_frase_questions(self.store_dir), [])
+
+    def test_a_blocked_compas_track_never_shows_up_as_a_frase_question(self):
+        # a BLOQUEADO track has no plan["unified_phase"] at all (plan is None) - must never crash or
+        # mistakenly surface here, frase questions only ever come from a real VIGENTE plan.
+        hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
+        self.assertEqual(rq.open_frase_questions(self.store_dir), [])
+
+    def test_a_fallo_track_never_shows_up(self):
+        hps.save_failure("1", "algo roto", FP, self.store_dir)
+        self.assertEqual(rq.open_frase_questions(self.store_dir), [])
+
+
+class AnswerFraseQuestionTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.decisions_dir = Path(self._tmp.name) / "decisions"
+
+    def test_answer_writes_exclusively_through_human_decisions_v1_as_kind_frase(self):
+        hps.save_plan("1", {"blocked": False, "unified_phase": PHRASE_CONFLICT_UNIFIED_PHASE}, FP, self.store_dir)
+        candidates = rq.candidates_for_phrase_conflict(PHRASE_CONFLICT_UNIFIED_PHASE, "1",
+                                                        grid_cache_dir=Path("/does/not/exist"))
+        entry = rq.answer_frase_question("1", 0, candidates, self.store_dir, self.decisions_dir)
+        self.assertEqual(entry["kind"], "frase")
+        self.assertEqual(entry["answer"], "no")  # no Rekordbox vote to ever agree with at phrase level
+        stored = hd.load("1", self.decisions_dir)
+        self.assertEqual(len(stored), 1)
+        self.assertEqual(stored[0]["decision_id"], entry["decision_id"])
+
+    def test_a_phrase_residue_not_among_the_real_candidates_is_rejected(self):
+        hps.save_plan("1", {"blocked": False, "unified_phase": PHRASE_CONFLICT_UNIFIED_PHASE}, FP, self.store_dir)
+        candidates = rq.candidates_for_phrase_conflict(PHRASE_CONFLICT_UNIFIED_PHASE, "1",
+                                                        grid_cache_dir=Path("/does/not/exist"))
+        with self.assertRaises(ValueError):
+            rq.answer_frase_question("1", 999, candidates, self.store_dir, self.decisions_dir)
+
+
+class OpenCueConflictQuestionsTests(unittest.TestCase):
+    """2026-11-11 (Opus checkpoint, point 2 - real gap found: Behind The Wheel/108424102 had 3 real
+    cue-decision conflicts that only ever flipped a decision's consumed_status to "conflicto" - invisible
+    bookkeeping, confirmed never surfaced anywhere in Review). harm_library_batch_v1.process_track() now
+    persists the real conflicts list onto the plan itself - this is the Review-facing surface for it."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name)
+
+    def test_a_track_with_real_conflicts_shows_up(self):
+        conflict = [{"kind": "delete_overridden", "human_time": 100.0, "new_cue_time": 103.0}]
+        hps.save_plan("1", {"blocked": False, "human_cue_decision_conflicts": conflict}, FP, self.store_dir)
+        qs = rq.open_cue_conflict_questions(self.store_dir)
+        self.assertEqual(len(qs), 1)
+        self.assertEqual(qs[0]["content_id"], "1")
+        self.assertEqual(qs[0]["kind"], "cue_conflict")
+        self.assertIn("borrado", qs[0]["conflicts"][0]["label"])
+
+    def test_a_track_with_no_conflicts_never_shows_up(self):
+        hps.save_plan("1", {"blocked": False, "human_cue_decision_conflicts": []}, FP, self.store_dir)
+        self.assertEqual(rq.open_cue_conflict_questions(self.store_dir), [])
+
+    def test_an_older_plan_with_no_such_field_at_all_never_crashes(self):
+        hps.save_plan("1", {"blocked": False}, FP, self.store_dir)
+        self.assertEqual(rq.open_cue_conflict_questions(self.store_dir), [])
+
+    def test_a_blocked_track_never_shows_up(self):
+        hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
+        self.assertEqual(rq.open_cue_conflict_questions(self.store_dir), [])
+
+
+VOCAL_PLAN = {"blocked": False,
+             "windows": [{"quadrature": 1, "start_seconds": 0.0, "end_seconds": 16.0},
+                        {"quadrature": 2, "start_seconds": 16.0, "end_seconds": 32.0},
+                        {"quadrature": 3, "start_seconds": 32.0, "end_seconds": 48.0}],
+             "vocal_meta": [{"quadrature": 1, "real_coverage": 0.0, "vocal": 0},   # obvious no-vocal
+                           {"quadrature": 2, "real_coverage": 0.45, "vocal": 1},  # uncertain, near 0.40
+                           {"quadrature": 3, "real_coverage": 0.95, "vocal": 1}]}  # obvious vocal
+
+
+class OpenVocalQuestionsTests(unittest.TestCase):
+    """2026-11-11 (Opus checkpoint, point 6 - mate's decision: sí). Only genuinely uncertain quadratures
+    (real_coverage near post_vocal_v2's own 0.40 threshold) get asked - never an obvious case, never one
+    already answered."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.decisions_dir = Path(self._tmp.name) / "decisions"
+
+    def test_only_the_uncertain_quadrature_is_asked(self):
+        hps.save_plan("1", VOCAL_PLAN, FP, self.store_dir)
+        qs = rq.open_vocal_questions(self.store_dir, self.decisions_dir)
+        self.assertEqual(len(qs), 1)
+        self.assertEqual(qs[0]["quadrature"], 2)
+        self.assertEqual(qs[0]["start_seconds"], 16.0)
+        self.assertEqual(qs[0]["end_seconds"], 32.0)
+
+    def test_an_already_answered_window_is_never_asked_again(self):
+        hps.save_plan("1", VOCAL_PLAN, FP, self.store_dir)
+        hd.record("1", "voz", grid_beat_index=0, seconds=16.0, end_seconds=32.0, plan_origin=0, question="q",
+                 answer="si", directory=self.decisions_dir)
+        self.assertEqual(rq.open_vocal_questions(self.store_dir, self.decisions_dir), [])
+
+    def test_a_blocked_track_never_shows_up(self):
+        hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
+        self.assertEqual(rq.open_vocal_questions(self.store_dir, self.decisions_dir), [])
+
+
+class AnswerVocalQuestionTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.decisions_dir = Path(self._tmp.name)
+
+    def test_answer_writes_exclusively_through_human_decisions_v1_as_kind_voz(self):
+        entry = rq.answer_vocal_question("1", 16.0, 32.0, "si", self.decisions_dir)
+        self.assertEqual(entry["kind"], "voz")
+        self.assertEqual(entry["answer"], "si")
+        self.assertTrue(entry["closes"])
+        stored = hd.load("1", self.decisions_dir)
+        self.assertEqual(len(stored), 1)
+
+    def test_the_old_consumer_reads_this_new_answer_the_same_way_as_a_migrated_one(self):
+        """The real point of point 6: reuse the EXISTING consumer, never a second one."""
+        try:
+            import harm_library_batch_v1 as hlb
+        except ImportError:
+            self.skipTest("harm_library_batch_v1 not importable here (.venv, not .venv-rekordbox-audit)")
+        rq.answer_vocal_question("1", 16.0, 32.0, "no", self.decisions_dir)
+        answers, closed = hlb.human_voz_answers("1", self.decisions_dir)
+        self.assertEqual(answers, [{"start": 16.0, "end": 32.0, "vocal": 0}])
+        self.assertEqual(len(closed), 1)
+
+    def test_an_invalid_answer_is_rejected(self):
+        with self.assertRaises(ValueError):
+            rq.answer_vocal_question("1", 16.0, 32.0, "tal vez", self.decisions_dir)
+
+
+SECTION_PLAN = {"blocked": False,
+               "windows": [{"quadrature": 1, "start_seconds": 0.0, "end_seconds": 16.0},
+                          {"quadrature": 2, "start_seconds": 16.0, "end_seconds": 32.0}],
+               "section_plan": {"boundaries": [{"tipo": "intro_buildup", "seconds": 16.0, "quadrature": 2,
+                                               "window_start_seconds": 16.0}],
+                                "order_conflict": False, "forced_quadratures": [2]}}
+
+
+class OpenSectionQuestionsTests(unittest.TestCase):
+    """2026-11-11 (Secciones de energía, Fase 1, point 2): an opt-in enrichment list, never an alarm - a
+    track only shows up while at least one of the 4 real tipos is still unanswered."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.decisions_dir = Path(self._tmp.name) / "decisions"
+
+    def test_a_vigente_track_with_no_decisions_shows_all_four_slots_unanswered(self):
+        hps.save_plan("1", SECTION_PLAN, FP, self.store_dir)
+        qs = rq.open_section_questions(self.store_dir, self.decisions_dir)
+        self.assertEqual(len(qs), 1)
+        self.assertEqual({s["tipo"] for s in qs[0]["slots"]}, set(hd.SECCION_TIPOS))
+        self.assertTrue(all(s["status"] == "sin_responder" for s in qs[0]["slots"]))
+
+    def test_an_answered_marcado_slot_shows_its_snapped_position(self):
+        hps.save_plan("1", SECTION_PLAN, FP, self.store_dir)
+        rq.answer_section_question("1", "intro_buildup", "marcado", seconds=16.0, decisions_dir=self.decisions_dir)
+        qs = rq.open_section_questions(self.store_dir, self.decisions_dir)
+        slot = next(s for s in qs[0]["slots"] if s["tipo"] == "intro_buildup")
+        self.assertEqual(slot["status"], "marcado")
+        self.assertEqual(slot["quadrature"], 2)
+        self.assertEqual(slot["snapped_seconds"], 16.0)
+
+    def test_a_no_existe_slot_shows_as_such(self):
+        hps.save_plan("1", SECTION_PLAN, FP, self.store_dir)
+        rq.answer_section_question("1", "buildup_main", "no_existe", decisions_dir=self.decisions_dir)
+        qs = rq.open_section_questions(self.store_dir, self.decisions_dir)
+        slot = next(s for s in qs[0]["slots"] if s["tipo"] == "buildup_main")
+        self.assertEqual(slot["status"], "no_existe")
+
+    def test_once_all_four_tipos_are_answered_the_track_stops_showing_up(self):
+        hps.save_plan("1", SECTION_PLAN, FP, self.store_dir)
+        for tipo in hd.SECCION_TIPOS:
+            rq.answer_section_question("1", tipo, "no_existe", decisions_dir=self.decisions_dir)
+        self.assertEqual(rq.open_section_questions(self.store_dir, self.decisions_dir), [])
+
+    def test_a_blocked_track_never_shows_up(self):
+        hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
+        self.assertEqual(rq.open_section_questions(self.store_dir, self.decisions_dir), [])
+
+
+class AnswerSectionQuestionTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.decisions_dir = Path(self._tmp.name)
+
+    def test_marcado_writes_exclusively_through_human_decisions_v1_as_kind_seccion(self):
+        entry = rq.answer_section_question("1", "buildup_main", "marcado", seconds=48.0,
+                                           decisions_dir=self.decisions_dir)
+        self.assertEqual(entry["kind"], "seccion")
+        self.assertEqual(entry["tipo"], "buildup_main")
+        self.assertEqual(entry["answer"], "marcado")
+        self.assertEqual(entry["seconds"], 48.0)
+        self.assertTrue(entry["closes"])
+
+    def test_no_existe_does_not_require_seconds(self):
+        entry = rq.answer_section_question("1", "buildup_main", "no_existe", decisions_dir=self.decisions_dir)
+        self.assertEqual(entry["answer"], "no_existe")
+        self.assertTrue(entry["closes"])
+
+    def test_marcado_without_seconds_is_rejected(self):
+        with self.assertRaises(ValueError):
+            rq.answer_section_question("1", "buildup_main", "marcado", decisions_dir=self.decisions_dir)
+
+    def test_an_unknown_tipo_is_rejected(self):
+        with self.assertRaises(ValueError):
+            rq.answer_section_question("1", "not_a_real_tipo", "marcado", seconds=1.0,
+                                       decisions_dir=self.decisions_dir)
+
+    def test_the_real_consumer_reads_this_answer_through_section_decisions(self):
+        """The real point of this round: reuse human_decisions_v1.section_decisions(), never a second
+        reader - same "no parallel logic" rule as every other kind's own round-trip test."""
+        rq.answer_section_question("1", "intro_buildup", "marcado", seconds=16.0, decisions_dir=self.decisions_dir)
+        out = hd.section_decisions("1", self.decisions_dir)
+        self.assertEqual(out["intro_buildup"]["seconds"], 16.0)
+        self.assertIsNone(out["buildup_main"])
+
+
 class RecomputeOneTrackTests(unittest.TestCase):
     """2026-11-10 (Bloque C8, "corregí la grilla"): the venv-crossing subprocess bridge, tested against a
     FAKE python/script (no real audio, no real .venv) - only the plumbing (command built, args passed,
@@ -180,6 +454,99 @@ class RecomputeOneTrackTests(unittest.TestCase):
                                         timeout=0.1)
         self.assertFalse(result["ok"])
         self.assertTrue(result["timed_out"])
+
+
+# ---------------------------------------------------------------------------------------------------------
+GRID_40 = {"grid": [{"time_ms": i * 500, "beat_in_bar": i % 4 + 1} for i in range(40)]}
+
+
+class OpenDudasQuestionsContractTests(unittest.TestCase):
+    """2026-11-13 (contrato único): the ONE schema every real "Dudas" response must match - built from
+    REAL open_*_questions() output (never a hand-faked shape), validated with the exact same
+    validate_dudas_question() cmd_question_list itself calls on every real response. If a field is
+    renamed or dropped tomorrow, THIS breaks, never the screen silently going blank."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.decisions_dir = Path(self._tmp.name) / "decisions"
+        self.grid_dir = Path(self._tmp.name) / "grid"
+        self.grid_dir.mkdir(parents=True)
+        (self.grid_dir / "1.json").write_text(json.dumps(GRID_40), encoding="utf-8")
+        (self.grid_dir / "2.json").write_text(json.dumps(GRID_40), encoding="utf-8")
+        (self.grid_dir / "3.json").write_text(json.dumps(GRID_40), encoding="utf-8")
+        (self.grid_dir / "4.json").write_text(json.dumps(GRID_40), encoding="utf-8")
+
+    def test_every_real_kind_validates_against_the_one_schema(self):
+        hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)  # compás
+        hps.save_plan("2", {"blocked": False, "unified_phase": {"phrase_status": "conflicto", "origin": 8,
+                      "message": "escuchá", "support": {"phrase_votes": [4]}}}, FP, self.store_dir)  # frase
+        hps.save_plan("3", VOCAL_PLAN, FP, self.store_dir)  # voz
+        conflict = [{"kind": "delete_overridden", "human_time": 10.0, "new_cue_time": 10.5}]
+        hps.save_plan("4", {"blocked": False, "human_cue_decision_conflicts": conflict}, FP, self.store_dir)
+        qs = rq.open_dudas_questions(self.store_dir, self.decisions_dir, self.grid_dir)
+        self.assertEqual({q["kind"] for q in qs}, {"compas", "frase", "voz", "cue_conflict"})
+        for q in qs:
+            rq.validate_dudas_question(q)  # never raises for a real response
+
+    def test_seconds_resolve_to_a_real_bar_and_pulse_not_a_cuadratura_index(self):
+        hps.save_plan("3", VOCAL_PLAN, FP, self.store_dir)
+        qs = rq.open_dudas_questions(self.store_dir, self.decisions_dir, self.grid_dir, kind="voz")
+        self.assertEqual(len(qs), 1)
+        q = qs[0]
+        self.assertEqual(q["seconds"], 16.0)  # the uncertain quadrature's real start_seconds
+        self.assertIsInstance(q["bar"], int)
+        self.assertIsInstance(q["pulse"], int)
+        self.assertIn("Compás", q["barLabel"])
+
+    def test_filtering_by_a_real_kind_only_returns_that_kind(self):
+        hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
+        hps.save_plan("3", VOCAL_PLAN, FP, self.store_dir)
+        qs = rq.open_dudas_questions(self.store_dir, self.decisions_dir, self.grid_dir, kind="compas")
+        self.assertTrue(qs)
+        self.assertTrue(all(q["kind"] == "compas" for q in qs))
+
+    def test_an_old_retired_kind_is_rejected_not_silently_ignored(self):
+        for retired in ("vocal", "melody", "rhythm"):
+            with self.assertRaises(ValueError):
+                rq.open_dudas_questions(self.store_dir, self.decisions_dir, self.grid_dir, kind=retired)
+
+    def test_results_are_sorted_by_track_then_by_real_time(self):
+        hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
+        hps.save_plan("3", VOCAL_PLAN, FP, self.store_dir)
+        qs = rq.open_dudas_questions(self.store_dir, self.decisions_dir, self.grid_dir)
+        keys = [(q["contentId"], q["seconds"] if q["seconds"] is not None else -1.0) for q in qs]
+        self.assertEqual(keys, sorted(keys))
+
+
+class ValidateDudasQuestionTests(unittest.TestCase):
+    VALID = {"id": "voz:1:2", "kind": "voz", "contentId": "1", "seconds": 16.0, "bar": 3, "pulse": 1,
+            "barLabel": "Compás 3 · pulso 1", "message": "¿Hay voz en este tramo?"}
+
+    def test_a_real_shaped_question_passes(self):
+        rq.validate_dudas_question(dict(self.VALID))  # never raises
+
+    def test_a_missing_field_is_rejected_by_name(self):
+        bad = dict(self.VALID)
+        del bad["seconds"]
+        with self.assertRaises(ValueError) as ctx:
+            rq.validate_dudas_question(bad)
+        self.assertIn("seconds", str(ctx.exception))
+
+    def test_a_wrong_type_is_rejected(self):
+        bad = dict(self.VALID, seconds="16.0")  # a string, not a real number
+        with self.assertRaises(ValueError):
+            rq.validate_dudas_question(bad)
+
+    def test_an_unknown_kind_is_rejected(self):
+        bad = dict(self.VALID, kind="melody")
+        with self.assertRaises(ValueError):
+            rq.validate_dudas_question(bad)
+
+    def test_none_bar_pulse_is_valid_when_there_is_no_grid(self):
+        ok = dict(self.VALID, bar=None, pulse=None, barLabel="—")
+        rq.validate_dudas_question(ok)  # never raises - a track with no cached grid still validates
 
 
 if __name__ == "__main__":

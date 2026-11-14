@@ -17,7 +17,7 @@ export interface CompatibilityQuestion {
 
 export function generateQuestion(previous?: CompatibilityQuestion | null): CompatibilityQuestion {
   const pool = previous ? COLORS.filter((c) => c.name !== previous.base.name) : COLORS
-  const base = pool[Math.floor(Math.random() * pool.length)]
+  const base = pool[Math.floor(Math.random() * pool.length)] as MixColor
   const candidates = shuffled(COLORS.filter((c) => c.name !== base.name)).map((color) => ({
     color,
     tier: compatibilityTier(base, color),

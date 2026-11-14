@@ -33,6 +33,7 @@ export function findNearestHalfQuadraturePosition(grid: HalfQuadratureGrid, time
   const candidates = filter ? grid.positions.filter(filter) : grid.positions
   if (candidates.length === 0) return null
   let best = candidates[0]
+  if (!best) return null
   let bestDist = Math.abs(best.timeSeconds - timeSeconds)
   for (const p of candidates) {
     const d = Math.abs(p.timeSeconds - timeSeconds)

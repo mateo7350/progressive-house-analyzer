@@ -25,20 +25,46 @@ import harm_plan_store_v1 as hps  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
 import rekordbox_adapter_v1 as ra  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
+import review_decisions as rd  # noqa: E402
 from review_flags import compute_flags, summarize  # noqa: E402
 
 
-def known_tracks(sync_module, forgotten_keys: set[str], dedupe_by_path) -> list[dict]:
+def _cached_audio_sha256(content_id, path, store_dir: Path | None = None) -> str | None:
+    """2026-11-11 (Opus checkpoint 2, point 2): the one real check before hashing a file - a VIGENTE
+    harm_plan's own stored fingerprints already has it (computed once, by the batch). Never re-analyzes
+    audio; a real file hash (bytes, not features) is the only fallback, and only when truly uncached."""
+    doc = hps.load(content_id, store_dir) if content_id else None
+    cached = ((doc or {}).get("fingerprints") or {}).get("audio_sha256")
+    if cached:
+        return cached
+    if not path or not Path(path).is_file():
+        return None
+    return tf.track_identity(content_id, path)["audio_sha256"]
+
+
+def known_tracks(sync_module, forgotten_keys: set[str], dedupe_by_path, store_dir: Path | None = None,
+                 audio_identity_dedupe=True) -> list[dict]:
     """Every track this app knows about, regardless of scheme or HARM status - content_id/track/path/
     source only, no cues, no scheme-specific reconstruction (that machinery - vq.apply_to_plan(),
     _with_rhythm_rule() - is the OLD path, not used here). ``sync_module``/``dedupe_by_path`` are passed in
-    so this stays testable without importing rekordbox_sync/review_api at module load time."""
+    so this stays testable without importing rekordbox_sync/review_api at module load time.
+
+    2026-11-11 (Opus checkpoint 2, point 2): after the existing path-based dedupe (a different concern -
+    the same literal file appearing via more than one plan SOURCE), also applies
+    track_fingerprint_v1.dedupe_by_audio_identity() - the real audio-identity check (two different
+    content_ids whose audio is byte-identical, imported twice at two different paths) nothing here ever
+    checked before. ``audio_identity_dedupe=False`` is a test seam only (skips the real file-hash fallback
+    entirely) - every real caller leaves it True."""
     plans = sync_module.plans_from_old_library_all() + sync_module.plans_from_dev_projection()
     if sync_module.NEW_LIBRARY.is_dir():
         plans += sync_module.plans_from_new_library()
     plans = dedupe_by_path(plans)
+    plans = [p for p in plans if _key_for(p) not in forgotten_keys]
+    if audio_identity_dedupe:
+        plans, _duplicates = tf.dedupe_by_audio_identity(
+            plans, lambda cid, path: _cached_audio_sha256(cid, path, store_dir))
     return [{"content_id": p.get("content_id"), "track": p.get("track"), "path": p.get("path"),
-            "source": p.get("source")} for p in plans if _key_for(p) not in forgotten_keys]
+            "source": p.get("source")} for p in plans]
 
 
 def _key_for(plan: dict) -> str:
@@ -57,12 +83,36 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
                 snapshot_dir: Path | None = None) -> dict:
     """The new, HARM-only per-track listing entry - replaces entry(plan, inspect_track(...)) for the new
     route. in_rekordbox is read from the adapter (B6) directly - a track the adapter can't find any cues
-    for could still be "in Rekordbox" with zero PHA cues yet, so this checks grid presence, not cues."""
+    for could still be "in Rekordbox" with zero PHA cues yet, so this checks grid presence, not cues.
+
+    2026-11-13 (contract fix, real bug found by actually tracing the live frontend instead of only
+    terminal/API calls): used to omit decision/proposedCues/stale/dbMatchesDecision/stateHash/trackId
+    entirely - fields ReviewEntry (reviewLogic.ts) reads UNCONDITIONALLY, with no optional-chaining, in
+    both "Para revisar" and Library (e.g. entry.decision.status). Confirmed by a real repo-wide grep: no
+    backend code anywhere ever produced those names - every real render of either screen has been throwing
+    a TypeError (no ErrorBoundary exists) since the 2026-11-02 "Paso a" HARM-only rewrite dropped the old
+    inspect_track()/decide_track() per-track dict that used to carry them. Fixed here by reusing
+    review_decisions.py (still the real, tested store "Borrar un cue" writes into - see review_api.
+    cmd_decision's "cue" kind) for decision/stale, and harm_write_v1.dry_run() (the exact same real check
+    cmd_write itself uses, never a second estimate) for dbMatchesDecision - no new comparison logic
+    invented, both already existed and were already tested, just never wired into this one entry point."""
     fp = _fingerprints_for(content_id, audio_path, grid, decisions_dir)
     st = hps.status(content_id, fp, store_dir)
-    entry = {"contentId": content_id, "name": track_name, "path": audio_path, "hasGrid": bool(grid),
-             "status": st["status"], "statusDetail": st.get("detail"), "flags": [], "eligible": False,
-             "eligibilityReason": None, "manualEdit": False}
+    entry = {"contentId": content_id, "trackId": content_id, "name": track_name, "path": audio_path,
+             "hasGrid": bool(grid), "status": st["status"], "statusDetail": st.get("detail"), "flags": [],
+             "eligible": False, "eligibilityReason": None, "manualEdit": False, "proposedCues": 0,
+             "stale": False, "dbMatchesDecision": None, "stateHash": None,
+             # Quality gate 2026-11-13: every field the frontend declares is ALWAYS present (explicit null/0/false),
+             # never a missing key - phrase = the old per-track phrase rule (gone with the HARM rewrite), vocalChanged =
+             # the old "cues changed because of a vocal answer" marker, manualCues = memory cues Rekordbox holds that PHA
+             # does not recognise, blockedInfo = the unresolved compás question (only for a BLOQUEADO plan).
+             "phrase": None, "vocalChanged": False, "manualCues": 0, "blockedInfo": None,
+             "decision": rd.empty_decision(str(content_id), {"content_id": content_id}, None),
+             # 2026-11-13 (second real crash found running the app for real, same pattern: entry.summary.
+             # auto_eligible read unconditionally in TrackReviewActions - ReviewSection.tsx - with no
+             # optional-chaining, for ANY selected track, not only VIGENTE ones). A non-VIGENTE track
+             # trivially has no doubts to summarize and is never auto_eligible.
+             "summary": {"blockers": [], "reviews": [], "auto_eligible": False, "doubt_score": 0}}
     if st["status"] != hps.VIGENTE:
         entry["eligibilityReason"] = {
             hps.PENDIENTE: "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
@@ -76,6 +126,9 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
             entry["blockedInfo"] = st.get("blocked_info")
         return entry
     plan = st["plan"]
+    mini_plan = {"content_id": content_id, "cues": plan["projected_cues"]}
+    state_hash = rd.fingerprint(mini_plan, grid)
+    decision = rd.load_decision(str(content_id), decisions_dir) or rd.empty_decision(str(content_id), mini_plan, state_hash)
     cue_plan = {"cues": plan["projected_cues"], "unified_phase": plan.get("unified_phase"),
                "harm_review_flags": plan.get("harm_review_flags"), "harm_compressed": plan.get("harm_compressed")}
     flags = compute_flags(cue_plan, grid, in_rekordbox=True)
@@ -84,7 +137,19 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     # verified "no manual edit" (see rekordbox_adapter_v1.detect_manual_edit_with_bootstrap()'s own
     # docstring, found via a real case this round: Four Candles).
     manual_edit = ra.detect_manual_edit_with_bootstrap(content_id, adapter, directory=snapshot_dir)
+    # 2026-11-13 (real perf regression found running the app for real, same round as the crash fix): this
+    # used to ALSO call adapter.get_memory_cues() + hw.dry_run() per track, for every track in the whole
+    # bulk list - a second live-DB cue read per track on top of what detect_manual_edit_with_bootstrap()
+    # already does, timed at ~84s uncontended for the real 203-track library (confirmed by direct
+    # measurement), well past pythonWorker.ts's own 120s budget under any real concurrent load - the
+    # actual cause of review-list hanging/500ing after this round's fixes. dbMatchesDecision stays None
+    # here (same value a non-VIGENTE entry already carries, never a crash risk per the contract fix) -
+    # the ACCURATE, real dry_run() comparison still runs, unchanged, in preview() for one track at a time,
+    # which is the only place that ever needed it precisely.
     entry.update({"flags": flags, "summary": summary, "manualEdit": manual_edit["manual_edit"],
+                 "manualCues": len(manual_edit.get("kept_unrecognized") or []),
+                 "proposedCues": len(plan["projected_cues"]), "stateHash": state_hash, "decision": decision,
+                 "stale": rd.is_stale(decision, state_hash),
                  "eligible": summary["auto_eligible"] and not manual_edit["manual_edit"],
                  "eligibilityReason": ("Edición manual detectada en Rekordbox desde la última escritura - "
                                        "revisá antes de escribir." if manual_edit["manual_edit"]

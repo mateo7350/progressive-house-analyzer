@@ -1,0 +1,78 @@
+{
+ "name": "entry--undone",
+ "state": "write undone",
+ "method": "GET",
+ "url": "/api/rekordbox-review/review-list (one entry)",
+ "request": null,
+ "schema": "ReviewEntry",
+ "httpStatus": 200,
+ "body": {
+  "contentId": "76372739",
+  "trackId": "76372739",
+  "name": " — Insanity",
+  "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
+  "hasGrid": true,
+  "status": "vigente",
+  "statusDetail": null,
+  "flags": [],
+  "eligible": true,
+  "eligibilityReason": null,
+  "manualEdit": false,
+  "proposedCues": 6,
+  "stale": true,
+  "dbMatchesDecision": null,
+  "stateHash": "e4fbb1324f3268a4cc0ab488843d8f2ce279f6361f3f0f3e3d685bea971935ad",
+  "phrase": null,
+  "vocalChanged": false,
+  "manualCues": 0,
+  "blockedInfo": null,
+  "decision": {
+   "schema": "pha_review_decision_v1",
+   "key": "76372739",
+   "content_id": "76372739",
+   "track_id": null,
+   "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
+   "status": "approved",
+   "phase_offset_beats": 0,
+   "global_shift": {
+    "bars": 0,
+    "beats": 0
+   },
+   "cue_overrides": {},
+   "decided_at": "2026-09-30T17:21:41.750941+00:00",
+   "fingerprint": "15efba2f3d0a34cfabf9d330a03f8418dbed4e668899c929e3a9543bdbdb17a3",
+   "history": [
+    {
+     "schema": "pha_review_decision_v1",
+     "key": "76372739",
+     "content_id": "76372739",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-26T17:51:19.898312+00:00",
+     "fingerprint": "ae8555707b48a2d1df6ae408299ff45a63157d3839e12a2543fdeddfa2b988b7"
+    }
+   ]
+  },
+  "summary": {
+   "blockers": [],
+   "reviews": [],
+   "retained": [],
+   "auto_eligible": true,
+   "doubt_score": 0
+  },
+  "key": "76372739",
+  "source": "old",
+  "inRekordbox": true,
+  "groups": [
+   "rb:101613225"
+  ]
+ },
+ "note": null
+}

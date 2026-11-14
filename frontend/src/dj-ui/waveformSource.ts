@@ -43,8 +43,8 @@ function sampleAt(arr: Float64Array, idx: number): number {
   const i0 = Math.floor(idx)
   const i1 = i0 + 1
   const f = idx - i0
-  const a = arr[Math.max(0, Math.min(arr.length - 1, i0))]
-  const b = arr[Math.max(0, Math.min(arr.length - 1, i1))]
+  const a = arr[Math.max(0, Math.min(arr.length - 1, i0))] ?? 0
+  const b = arr[Math.max(0, Math.min(arr.length - 1, i1))] ?? 0
   return a + (b - a) * f
 }
 
@@ -63,7 +63,7 @@ function generateBandEnvelopes(seed: number, durationSeconds: number, bpm: numbe
     const t = i / RESOLUTION_PER_SECOND
     const beatPos = t / beatDur
     const section = Math.floor(beatPos / sectionBeats) % sectionLevels.length
-    const base = sectionLevels[section]
+    const base = sectionLevels[section] ?? 0
     const beatPhase = beatPos % 1
     const kick = Math.max(0, 1 - beatPhase * 6)
     low[i] = Math.min(1, base * 0.55 + kick * 0.55 * base + rand() * 0.12)

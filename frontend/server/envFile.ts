@@ -25,7 +25,7 @@ function expandValue(value: string, processEnv: Record<string, string | undefine
   while ((match = regex.exec(result)) !== null) {
     seen.add(result)
     const [template, bracedExpression, unbracedExpression] = match
-    const expression = bracedExpression || unbracedExpression
+    const expression = bracedExpression || unbracedExpression || ''
     const opMatch = expression.match(/(:\+|\+|:-|-)/)
     const splitter = opMatch ? opMatch[0] : null
     const r = splitter ? expression.split(splitter) : [expression]
@@ -58,7 +58,7 @@ export function loadEnvLikeVite(mode: string, envDir: string, processEnv: NodeJS
   }
   const env: Record<string, string | undefined> = { ...processEnv }
   for (const key of Object.keys(parsed)) {
-    let value = parsed[key]
+    let value = parsed[key] ?? ''
     if (env[key] && env[key] !== value) value = env[key] as string
     else value = expandValue(value, env, parsed)
     parsed[key] = value.replace(/\\\$/g, '$')

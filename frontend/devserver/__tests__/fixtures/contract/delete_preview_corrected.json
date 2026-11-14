@@ -1,0 +1,38 @@
+{
+ "name": "delete-preview--corrected",
+ "state": "vigente, user edited cues (decision corrected)",
+ "method": "GET",
+ "url": "/api/rekordbox-review/delete-preview?key=46876478",
+ "request": null,
+ "schema": "DeletePreview",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "contentId": "46876478",
+  "title": "Babasónicos - Cómo Eran Las Cosas",
+  "path": "C:/MediaHuman/Warm up/Babasónicos - Cómo Eran Las Cosas.wav",
+  "playlists": [],
+  "cueCount": 10,
+  "cascadeCounts": {
+   "ContentActiveCensor": 0,
+   "ContentCue": 1,
+   "ContentFile": 4,
+   "DjmdActiveCensor": 0,
+   "DjmdCue": 10,
+   "DjmdMixerParam": 1,
+   "DjmdSongHistory": 3,
+   "DjmdSongHotCueBanklist": 0,
+   "DjmdSongMyTag": 0,
+   "DjmdSongPlaylist": 0,
+   "DjmdSongRelatedTracks": 0,
+   "DjmdSongSampler": 0,
+   "DjmdSongTagList": 0
+  },
+  "hasDecision": true,
+  "hasVocalAnswers": true,
+  "inTrackRegistry": false,
+  "rekordboxOpen": false,
+  "key": "46876478"
+ },
+ "note": null
+}

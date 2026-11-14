@@ -137,7 +137,7 @@ test('4. a download with an active playlist is appended with its real path', (di
   const text = readFileSync(playlistFile(dir, SEP), 'utf-8')
   assert.ok(text.startsWith('#EXTM3U\n'))
   assert.ok(text.includes('#EXTINF:-1,Artist B - Track B\n'))
-  assert.equal(listPlaylists(dir)[0].trackCount, 3)
+  assert.equal(listPlaylists(dir)[0]!.trackCount, 3)
   // no temp file left behind
   assert.deepEqual(readdirSync(playlistsDir(dir)).filter((f) => !f.endsWith('.m3u8')), [])
 })

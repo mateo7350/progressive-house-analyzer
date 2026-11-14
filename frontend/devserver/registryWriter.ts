@@ -58,7 +58,10 @@ const EXIT_CONFLICT = 2
 const EXIT_NOT_FOUND = 3
 const EXIT_NOT_ANALYZED = 4
 
-function runCli(command: string, payload: unknown, opts: RegistryWriterOptions): Promise<{ code: number; out: any }> {
+/** What track_registry_cli.py prints (one JSON object). Fields are checked at each use. */
+type CliOut = { message?: string; entry?: unknown; created?: unknown; groundTruth?: unknown }
+
+function runCli(command: string, payload: unknown, opts: RegistryWriterOptions): Promise<{ code: number; out: CliOut }> {
   const repoRoot = opts.repoRoot ?? REPO_ROOT
   const python = opts.python ?? join(repoRoot, '.venv', 'Scripts', 'python.exe')
   const args = [join(repoRoot, 'scripts', 'product', 'track_registry_cli.py'), command]
@@ -73,9 +76,9 @@ function runCli(command: string, payload: unknown, opts: RegistryWriterOptions):
     child.on('error', reject)
     child.on('close', (code) => {
       const text = Buffer.concat(stdout).toString('utf-8')
-      let out: any = null
+      let out: CliOut | null = null
       try {
-        out = text ? JSON.parse(text) : null
+        out = text ? (JSON.parse(text) as CliOut) : null
       } catch {
         // fall through: reported below as an unexpected failure
       }
@@ -94,7 +97,7 @@ function runCli(command: string, payload: unknown, opts: RegistryWriterOptions):
 export async function registerImportedTrack(facts: ImportFacts, opts: RegistryWriterOptions = {}): Promise<ImportRegistrationResult> {
   const payload = { ...facts, rating: facts.rating ?? undefined, color: facts.color ?? undefined, playlistName: facts.playlistName ?? undefined }
   const { code, out } = await runCli('register-import', payload, opts)
-  if (code === EXIT_CONFLICT) throw new ImportRegistrationConflictError(out.message)
+  if (code === EXIT_CONFLICT) throw new ImportRegistrationConflictError(out.message ?? 'conflict')
   return { entry: out.entry as RegistryEntry, created: Boolean(out.created) }
 }
 
@@ -115,5 +118,5 @@ export async function syncGroundTruth(registryTrackId: string, opts: RegistryWri
   const { code, out } = await runCli('ground-truth-sync', { registryTrackId }, opts)
   if (code === EXIT_NOT_FOUND) return { status: 'not_found' }
   if (code === EXIT_NOT_ANALYZED) return { status: 'not_analyzed' }
-  return { status: 'ok', groundTruth: out.groundTruth }
+  return { status: 'ok', groundTruth: out.groundTruth as RegistryEntry['ground_truth'] }
 }

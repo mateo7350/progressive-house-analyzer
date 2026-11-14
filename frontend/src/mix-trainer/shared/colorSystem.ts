@@ -79,11 +79,13 @@ export function shuffled<T>(items: T[]): T[] {
   const out = items.slice()
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    ;[out[i], out[j]] = [out[j], out[i]]
+    const atI = out[i] as T
+    out[i] = out[j] as T
+    out[j] = atI
   }
   return out
 }
 
 export function pickRandom<T>(items: T[]): T {
-  return items[Math.floor(Math.random() * items.length)]
+  return items[Math.floor(Math.random() * items.length)] as T
 }

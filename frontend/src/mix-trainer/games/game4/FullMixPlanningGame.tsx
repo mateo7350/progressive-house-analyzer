@@ -110,7 +110,7 @@ function loadGuidance(): Game4GuidanceSettings {
   try {
     const raw = localStorage.getItem(GUIDANCE_STORAGE_KEY)
     if (!raw) return DEFAULT_GUIDANCE
-    const parsed = JSON.parse(raw)
+    const parsed = JSON.parse(raw) as Partial<Game4GuidanceSettings>
     return { ...DEFAULT_GUIDANCE, ...parsed }
   } catch {
     return DEFAULT_GUIDANCE
@@ -249,7 +249,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   }, [guidance])
 
   useEffect(() => {
-    loadEligibleTracks().then((tracks) => {
+    void loadEligibleTracks().then((tracks) => {
       setEligibleTracks(tracks)
       // Randomized so A/B don't always land on the same two tracks in the
       // same order by default - players can still change either via its
@@ -355,7 +355,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
    * pivot-a/pivot-b/play/close entirely - there is nothing to mark there
    * during a Memory Test. */
   function startMemoryTest() {
-    const snapshot: FullMixPlan = JSON.parse(JSON.stringify(plan))
+    const snapshot = JSON.parse(JSON.stringify(plan)) as FullMixPlan
     const reconstruction: FullMixPlan = {
       ...emptyMixPlan(trackAId, trackBId),
       pivotAHalfQIndex: snapshot.pivotAHalfQIndex,
@@ -838,7 +838,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         .filter((m) => m.phase === sectionsPhase)
         .map((link) => ({
           id: link.id,
-          label: `A·S${orderOf(link.aOccurrenceKeys[0]) ?? '?'} → B·S${orderOf(link.bOccurrenceKeys[0]) ?? '?'}`,
+          label: `A·S${orderOf(link.aOccurrenceKeys[0] ?? '') ?? '?'} → B·S${orderOf(link.bOccurrenceKeys[0] ?? '') ?? '?'}`,
           consistent: validateMatchLink(link, activePlan.sections).consistent,
         }))
       const deckPanel = (side: TrackSide, data: FullMixTrackData, deck: DeckState, markers: Marker[]) => (
@@ -1125,7 +1125,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         // Never reveal which value (if either) was correct - just which
         // section has two contradictory answers across Mix Steps.
         const c = decomposition.conflicts[0]
-        setMixMapError(`Section ${c.track}${c.order} has conflicting ${c.reason === 'duration' ? 'durations' : 'loop settings'}.`)
+        if (c) setMixMapError(`Section ${c.track}${c.order} has conflicting ${c.reason === 'duration' ? 'durations' : 'loop settings'}.`)
         return
       }
 
@@ -1311,7 +1311,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   // of whether a reconstruction pass happened.
   const idealForPlan =
     plan.pivotAHalfQIndex != null && plan.pivotBHalfQIndex != null
-      ? computeIdealLaunch(dataA.halfQuadratureGrid.positions[plan.pivotAHalfQIndex], dataB.halfQuadratureGrid.positions[plan.pivotBHalfQIndex], dataA.halfQuadratureGrid)
+      ? computeIdealLaunch(dataA.halfQuadratureGrid.positions[plan.pivotAHalfQIndex] as HalfQuadraturePosition, dataB.halfQuadratureGrid.positions[plan.pivotBHalfQIndex] as HalfQuadraturePosition, dataA.halfQuadratureGrid)
       : null
   const playResultForPlan =
     idealForPlan && plan.playClickedTimeSeconds != null ? classifyPlayClick(plan.playClickedTimeSeconds, idealForPlan.position.timeSeconds, dataA.beatGrid, dataA.real.meta.bpm) : null

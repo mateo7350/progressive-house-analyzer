@@ -301,8 +301,11 @@ export interface GroundTruthWindowResult {
 export function windowGroundTruth(groundTruth: SectionGroundTruth | null, grid: HalfQuadratureGrid, startHalfQIndex: number, endHalfQIndex: number): GroundTruthWindowResult {
   if (!groundTruth || groundTruth.boundaries.length < 2) return { status: 'NO_GROUND_TRUTH', sections: [] }
   const sorted = [...groundTruth.boundaries].sort((a, b) => a.halfQuadratureIndex - b.halfQuadratureIndex)
-  const annotatedStart = sorted[0].halfQuadratureIndex
-  const annotatedEnd = sorted[sorted.length - 1].halfQuadratureIndex
+  const firstBoundary = sorted[0]
+  const lastBoundary = sorted[sorted.length - 1]
+  if (!firstBoundary || !lastBoundary) return { status: 'NO_GROUND_TRUTH', sections: [] }
+  const annotatedStart = firstBoundary.halfQuadratureIndex
+  const annotatedEnd = lastBoundary.halfQuadratureIndex
   if (startHalfQIndex < annotatedStart || endHalfQIndex > annotatedEnd) return { status: 'NO_GROUND_TRUTH', sections: [] }
 
   const all = deriveSections(groundTruth.boundaries, grid)
@@ -337,7 +340,7 @@ export function compareSections(entered: Section[], gtWindow: GroundTruthWindowR
     return { phase: entered[0]?.phase ?? 'pre-pivot', track: entered[0]?.track ?? 'A', status: 'NO_GROUND_TRUTH', entered: enteredList, groundTruth: null }
   }
   const gtList = gtWindow.sections.map((s) => ({ order: s.index, quadratures: s.durationQuadratures }))
-  const sameShape = gtList.length === enteredList.length && gtList.every((g, i) => Math.abs(g.quadratures - enteredList[i].quadratures) < 1e-9)
+  const sameShape = gtList.length === enteredList.length && gtList.every((g, i) => Math.abs(g.quadratures - (enteredList[i]?.quadratures ?? Number.NaN)) < 1e-9)
   return { phase: entered[0]?.phase ?? 'pre-pivot', track: entered[0]?.track ?? 'A', status: sameShape ? 'MATCH' : 'MISMATCH', entered: enteredList, groundTruth: gtList }
 }
 
@@ -378,8 +381,9 @@ export function occurrenceKey(occ: SectionOccurrence): string {
 
 export function parseOccurrenceKey(key: string): { sectionId: string; occurrenceType: OccurrenceType; loopIndex?: number } {
   const parts = key.split(':')
-  if (parts[1] === 'loop') return { sectionId: parts[0], occurrenceType: 'loop', loopIndex: Number(parts[2]) }
-  return { sectionId: parts[0], occurrenceType: 'original' }
+  const sectionId = parts[0] ?? ''
+  if (parts[1] === 'loop') return { sectionId, occurrenceType: 'loop', loopIndex: Number(parts[2]) }
+  return { sectionId, occurrenceType: 'original' }
 }
 
 /** Resolves an occurrence key back to its quadratures, re-deriving from
@@ -830,8 +834,9 @@ function canonicalizeMixSteps(matches: MatchLink[], sections: Section[], phase: 
   const parent = Array.from({ length: n }, (_, i) => i)
   function find(x: number): number {
     while (parent[x] !== x) {
-      parent[x] = parent[parent[x]]
-      x = parent[x]
+      const grandparent = parent[parent[x] ?? x] ?? x
+      parent[x] = grandparent
+      x = parent[x] ?? x
     }
     return x
   }
@@ -844,11 +849,15 @@ function canonicalizeMixSteps(matches: MatchLink[], sections: Section[], phase: 
     return new Set(refs.map((r) => r.order))
   }
   for (let i = 0; i < n; i++) {
-    const aI = sideOrders(linkRefs[i].aRefs)
-    const bI = sideOrders(linkRefs[i].bRefs)
+    const refsI = linkRefs[i]
+    if (!refsI) continue
+    const aI = sideOrders(refsI.aRefs)
+    const bI = sideOrders(refsI.bRefs)
     for (let j = i + 1; j < n; j++) {
-      const aJ = sideOrders(linkRefs[j].aRefs)
-      const bJ = sideOrders(linkRefs[j].bRefs)
+      const refsJ = linkRefs[j]
+      if (!refsJ) continue
+      const aJ = sideOrders(refsJ.aRefs)
+      const bJ = sideOrders(refsJ.bRefs)
       const sharesA = [...aI].some((o) => aJ.has(o))
       const sharesB = [...bI].some((o) => bJ.has(o))
       if (sharesA || sharesB) union(i, j)
@@ -863,8 +872,8 @@ function canonicalizeMixSteps(matches: MatchLink[], sections: Section[], phase: 
   }
   const result: MixStepSnapshot[] = []
   for (const idxs of groups.values()) {
-    const aRefs = dedupRefs(idxs.flatMap((i) => linkRefs[i].aRefs))
-    const bRefs = dedupRefs(idxs.flatMap((i) => linkRefs[i].bRefs))
+    const aRefs = dedupRefs(idxs.flatMap((i) => linkRefs[i]?.aRefs ?? []))
+    const bRefs = dedupRefs(idxs.flatMap((i) => linkRefs[i]?.bRefs ?? []))
     result.push(snapshotFromRefs(aRefs, bRefs, phase, sections))
   }
   return result
@@ -933,11 +942,13 @@ function orderOverlap(a: number[], b: number[]): number {
  * each reconstructed step is consumed at most once, by construction. */
 function pairMixSteps(originalSnaps: MixStepSnapshot[], reconSnaps: MixStepSnapshot[]): Array<number | null> {
   const usedRecon = new Array(reconSnaps.length).fill(false)
-  const pairing: Array<number | null> = new Array(originalSnaps.length).fill(null)
+  const pairing: Array<number | null> = new Array<number | null>(originalSnaps.length).fill(null)
 
   for (let i = 0; i < originalSnaps.length; i++) {
-    const oAKey = orderSetKey(orderSet(originalSnaps[i].aRefs))
-    const oBKey = orderSetKey(orderSet(originalSnaps[i].bRefs))
+    const originalSnap = originalSnaps[i]
+    if (!originalSnap) continue
+    const oAKey = orderSetKey(orderSet(originalSnap.aRefs))
+    const oBKey = orderSetKey(orderSet(originalSnap.bRefs))
     const j = reconSnaps.findIndex((r, idx) => !usedRecon[idx] && orderSetKey(orderSet(r.aRefs)) === oAKey && orderSetKey(orderSet(r.bRefs)) === oBKey)
     if (j !== -1) {
       pairing[i] = j
@@ -947,13 +958,17 @@ function pairMixSteps(originalSnaps: MixStepSnapshot[], reconSnaps: MixStepSnaps
 
   for (let i = 0; i < originalSnaps.length; i++) {
     if (pairing[i] !== null) continue
-    const oA = orderSet(originalSnaps[i].aRefs)
-    const oB = orderSet(originalSnaps[i].bRefs)
+    const originalSnap = originalSnaps[i]
+    if (!originalSnap) continue
+    const oA = orderSet(originalSnap.aRefs)
+    const oB = orderSet(originalSnap.bRefs)
     let bestIdx = -1
     let bestScore = 0
     for (let j = 0; j < reconSnaps.length; j++) {
       if (usedRecon[j]) continue
-      const score = orderOverlap(oA, orderSet(reconSnaps[j].aRefs)) + orderOverlap(oB, orderSet(reconSnaps[j].bRefs))
+      const reconSnap = reconSnaps[j]
+      if (!reconSnap) continue
+      const score = orderOverlap(oA, orderSet(reconSnap.aRefs)) + orderOverlap(oB, orderSet(reconSnap.bRefs))
       if (score > bestScore) {
         bestScore = score
         bestIdx = j
@@ -989,12 +1004,14 @@ export function compareMixSteps(original: FullMixPlan, reconstruction: FullMixPl
   const results: MixStepComparison[] = []
   for (let i = 0; i < originalSnaps.length; i++) {
     const oSnap = originalSnaps[i]
+    if (!oSnap) continue
     const j = pairing[i]
     if (j == null) {
       results.push({ phase, presence: 'MIX_STEP_FORGOTTEN', issues: [], original: oSnap, memory: null })
       continue
     }
     const rSnap = reconSnaps[j]
+    if (!rSnap) continue
     const issues: MixStepIssue[] = []
     if (orderSetKey(orderSet(oSnap.aRefs)) !== orderSetKey(orderSet(rSnap.aRefs)) || orderSetKey(orderSet(oSnap.bRefs)) !== orderSetKey(orderSet(rSnap.bRefs))) {
       issues.push('MATCH_CHANGED')
@@ -1011,7 +1028,7 @@ export function compareMixSteps(original: FullMixPlan, reconstruction: FullMixPl
   }
   for (let j = 0; j < reconSnaps.length; j++) {
     if (!usedRecon.has(j)) {
-      results.push({ phase, presence: 'EXTRA_MIX_STEP', issues: [], original: null, memory: reconSnaps[j] })
+      results.push({ phase, presence: 'EXTRA_MIX_STEP', issues: [], original: null, memory: reconSnaps[j] ?? null })
     }
   }
 

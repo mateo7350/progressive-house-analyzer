@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { apiFetchJson, apiGet } from '../api/client'
 // BandcampCollectionProvider - music the user has ALREADY acquired, read
 // via Subsonic/OpenSubsonic. Deliberately separate from
 // BandcampDiscoveryProvider (music not yet owned) - different
@@ -59,19 +61,21 @@ export interface BandcampCollectionProvider {
   downloadTrack(song: OwnedSong): Promise<DownloadOutcome>
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url)
-  const body = await res.json()
-  if (!res.ok) throw Object.assign(new Error((body as { error?: string }).error || `request failed (${res.status})`), { body })
-  return body as T
-}
+const OwnedAlbumSchema = z.object({ id: z.string(), title: z.string(), artist: z.string(), songCount: z.number() })
+const OwnedSongSchema = z.object({ id: z.string(), title: z.string(), artist: z.string(), album: z.string(), suffix: z.string(), size: z.number() })
+const SubsonicStatusBody = z.looseObject({ configured: z.boolean() })
+const SubsonicPingBody = z.looseObject({ ok: z.boolean() })
+const CollectionBody = z.looseObject({ albums: z.array(OwnedAlbumSchema) })
+const MatchBody = z.looseObject({ status: z.enum(['YES', 'NO', 'UNKNOWN']), matchedAlbumId: z.string().optional() })
+const AlbumSongsBody = z.looseObject({ songs: z.array(OwnedSongSchema) })
+const DownloadBody = z.looseObject({ audioPath: z.string().optional(), error: z.string().nullish() })
 
 export class BandcampSubsonicCollectionProvider implements BandcampCollectionProvider {
   async connect(): Promise<CollectionStatus> {
-    const status = await getJson<{ configured: boolean }>('/api/bandcamp-proxy/subsonic/status')
+    const status = await apiGet('/api/bandcamp-proxy/subsonic/status', SubsonicStatusBody)
     if (!status.configured) return 'not_configured'
     try {
-      const ping = await getJson<{ ok: boolean }>('/api/bandcamp-proxy/subsonic/ping')
+      const ping = await apiGet('/api/bandcamp-proxy/subsonic/ping', SubsonicPingBody)
       return ping.ok ? 'connected' : 'auth_failed'
     } catch {
       return 'unavailable'
@@ -79,14 +83,14 @@ export class BandcampSubsonicCollectionProvider implements BandcampCollectionPro
   }
 
   async getLibrary(): Promise<OwnedAlbum[]> {
-    const { albums } = await getJson<{ albums: OwnedAlbum[] }>('/api/bandcamp-proxy/subsonic/collection')
+    const { albums } = await apiGet('/api/bandcamp-proxy/subsonic/collection', CollectionBody)
     return albums
   }
 
   async findOwnedRelease(candidate: OwnedReleaseCandidate): Promise<OwnedMatch> {
     try {
       const params = new URLSearchParams({ artist: candidate.artist, title: candidate.title })
-      const result = await getJson<{ status: OwnedStatus; matchedAlbumId?: string }>(`/api/bandcamp-proxy/subsonic/match?${params.toString()}`)
+      const result = await apiGet(`/api/bandcamp-proxy/subsonic/match?${params.toString()}`, MatchBody)
       return { status: result.status, matchedAlbumId: result.matchedAlbumId }
     } catch {
       return { status: 'UNKNOWN' }
@@ -94,18 +98,14 @@ export class BandcampSubsonicCollectionProvider implements BandcampCollectionPro
   }
 
   async getAlbumSongs(albumId: string): Promise<OwnedSong[]> {
-    const { songs } = await getJson<{ songs: OwnedSong[] }>(`/api/bandcamp-proxy/subsonic/album-songs?albumId=${encodeURIComponent(albumId)}`)
+    const { songs } = await apiGet(`/api/bandcamp-proxy/subsonic/album-songs?albumId=${encodeURIComponent(albumId)}`, AlbumSongsBody)
     return songs
   }
 
   async downloadTrack(song: OwnedSong): Promise<DownloadOutcome> {
     try {
-      const res = await fetch('/api/bandcamp-proxy/subsonic/download', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ songId: song.id, artist: song.artist, title: song.title, suffix: song.suffix }),
-      })
-      const body = await res.json()
+      const res = await apiFetchJson('/api/bandcamp-proxy/subsonic/download', { method: 'POST', body: { songId: song.id, artist: song.artist, title: song.title, suffix: song.suffix } })
+      const body = DownloadBody.parse(res.json ?? {})
       if (!res.ok) return { ok: false, error: body.error || `download failed (${res.status})` }
       return { ok: true, audioPath: body.audioPath }
     } catch (err) {

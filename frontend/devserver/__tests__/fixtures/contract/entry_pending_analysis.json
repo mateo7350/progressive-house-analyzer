@@ -1,0 +1,60 @@
+{
+ "name": "entry--pending-analysis",
+ "state": "pendiente de reanálisis: no HARM plan (fabricated on the sandbox copy)",
+ "method": "GET",
+ "url": "/api/rekordbox-review/review-list (one entry)",
+ "request": null,
+ "schema": "ReviewEntry",
+ "httpStatus": 200,
+ "body": {
+  "contentId": "207426366",
+  "trackId": "207426366",
+  "name": "Dabeat & Kamilo Sanclemente — Interstellar Pulse",
+  "path": "C:\\MediaHuman\\Segunda tanda\\Dabeat & Kamilo Sanclemente - Interstellar Pulse.wav",
+  "hasGrid": true,
+  "status": "pendiente_de_reanalisis",
+  "statusDetail": "sin plan HARM calculado todavía",
+  "flags": [],
+  "eligible": false,
+  "eligibilityReason": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
+  "manualEdit": false,
+  "proposedCues": 0,
+  "stale": false,
+  "dbMatchesDecision": null,
+  "stateHash": null,
+  "phrase": null,
+  "vocalChanged": false,
+  "manualCues": 0,
+  "blockedInfo": null,
+  "decision": {
+   "schema": "pha_review_decision_v1",
+   "key": "207426366",
+   "content_id": "207426366",
+   "track_id": null,
+   "path": null,
+   "status": "pending",
+   "phase_offset_beats": 0,
+   "global_shift": {
+    "bars": 0,
+    "beats": 0
+   },
+   "cue_overrides": {},
+   "decided_at": null,
+   "fingerprint": null,
+   "history": []
+  },
+  "summary": {
+   "blockers": [],
+   "reviews": [],
+   "auto_eligible": false,
+   "doubt_score": 0
+  },
+  "key": "207426366",
+  "source": "old",
+  "inRekordbox": true,
+  "groups": [
+   "rb:2872838642"
+  ]
+ },
+ "note": null
+}

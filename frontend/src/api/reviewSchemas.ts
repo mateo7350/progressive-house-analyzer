@@ -1,0 +1,241 @@
+// Response contracts of /api/rekordbox-review/* (scripts/rekordbox_writers/review_api.py). The hand-written types in
+// prepare/reviewLogic.ts are kept as the canonical names; every schema here is annotated `z.ZodType<ThatType>`, so
+// `tsc -b` fails the moment a schema stops matching the type the UI actually reads (and the contract tests in
+// devserver/__tests__/apiContract.test.ts replay real saved responses through them).
+import { z } from 'zod'
+import type {
+  BarPos, BatchDeletePreviewRow, BatchDeleteResultRow, BatchForgetResultRow, CurrentCue, DecisionData, DeletePreview, DeleteResult,
+  DudaCandidate, DudaQuestion, PhaseCue, PhaseOption, PhraseInfo, PlaylistGroup, PreviewCue, ReviewEntry, ReviewFlag, ReviewPreview, TrackLibrary,
+} from '../prepare/reviewLogic'
+import type { PreviewQuadrature, QuadratureInfo } from '../prepare/editModeLogic'
+
+const num = z.number()
+const numNull = z.number().nullable()
+const str = z.string()
+const strNull = z.string().nullable()
+
+export const DecisionDataSchema: z.ZodType<DecisionData> = z.object({
+  status: z.enum(['pending', 'approved', 'corrected']),
+  phase_offset_beats: num,
+  global_shift: z.object({ bars: num, beats: num }),
+  cue_overrides: z.record(str, z.union([z.object({ action: z.literal('move'), bars: num }), z.object({ action: z.literal('delete') })])),
+  decided_at: strNull.optional(),
+})
+
+export const ReviewFlagSchema: z.ZodType<ReviewFlag> = z.object({
+  code: str,
+  severity: z.enum(['blocker', 'review', 'info', 'retained']),
+  reason_es: str,
+  data: z.record(str, z.unknown()),
+})
+
+export const PhraseInfoSchema: z.ZodType<PhraseInfo> = z.object({
+  status: z.enum(['ALIGNED', 'UNCERTAIN', 'NO_ANCHOR', 'NO_DATA']),
+  reason: str,
+  anchorBar: numNull,
+  shiftBeats: numNull,
+  confidence: strNull,
+})
+
+const ReviewEntryObject = z.object({
+  key: str,
+  contentId: strNull,
+  trackId: strNull,
+  source: z.enum(['old', 'new', 'dev']),
+  name: str,
+  path: str,
+  proposedCues: num,
+  flags: z.array(ReviewFlagSchema),
+  summary: z.object({ blockers: z.array(str), reviews: z.array(str), auto_eligible: z.boolean(), doubt_score: num }),
+  decision: DecisionDataSchema,
+  stale: z.boolean(),
+  eligible: z.boolean(),
+  eligibilityReason: strNull,
+  inRekordbox: z.boolean(),
+  hasGrid: z.boolean(),
+  dbMatchesDecision: z.boolean().nullable(),
+  stateHash: strNull,
+  phrase: PhraseInfoSchema.nullable().optional(),
+  vocalChanged: z.boolean().optional(),
+  manualCues: num.optional(),
+  groups: z.array(str).optional(),
+})
+
+export const ReviewEntrySchema: z.ZodType<ReviewEntry> = ReviewEntryObject
+
+export const PlaylistGroupSchema: z.ZodType<PlaylistGroup> = z.object({
+  id: str, name: str, kind: z.enum(['rekordbox', 'm3u8', 'registry', 'none']), label: str, active: z.boolean(), total: num,
+  questions: numNull.optional(), pending: numNull.optional(),
+})
+
+export const TrackLibrarySchema: z.ZodType<TrackLibrary> = z.object({ id: str, name: str, createdAt: str })
+
+const PreviewCueSchema: z.ZodType<PreviewCue> = z.object({
+  index: numNull, cue: str, state_bits: str, color_label: strNull, color: numNull, analyzer_ms: num, ms: numNull, simple_ms: numNull,
+  beat_in_bar: numNull, shift_beats: numNull, offset_ms: numNull, bar: numNull, pulse: numNull,
+  absolutePulse: numNull.optional(), quadrature: numNull.optional(), state_scheme: str.optional(),
+  analyzer_bar: numNull.optional(), analyzer_pulse: numNull.optional(),
+})
+
+const BarPosSchema: z.ZodType<BarPos> = z.object({ ms: num, bar: num, pulse: num, offset_ms: num })
+const PhaseCueSchema: z.ZodType<PhaseCue> = z.object({ index: numNull, ms: numNull, bar: numNull, pulse: numNull, shift_beats: numNull })
+const PhaseOptionSchema: z.ZodType<PhaseOption> = z.object({ pulse: num, sentence: str, status: str, reasons: z.array(str), cues: z.array(PhaseCueSchema) })
+const CurrentCueSchema: z.ZodType<CurrentCue> = z.object({ ms: num, color: num, comment: str, bar: numNull, pulse: numNull })
+
+const PreviewQuadratureSchema: z.ZodType<PreviewQuadrature> = z.object({
+  quadrature: num, startMs: num, endMs: num, absolutePulse: num, endPulse: num, stateBits: str, colorLabel: strNull, analyzerStartMs: num, analyzerEndMs: num,
+})
+const QuestionKindSchema = z.enum(['vocal', 'melody', 'rhythm'])
+const QuadratureInfoSchema: z.ZodType<QuadratureInfo> = z.object({
+  contentId: str, scheme: z.enum(['HVR', 'MVR']), palette: z.array(z.object({ bits: str, colorLabel: str })), kinds: z.array(QuestionKindSchema.nullable()),
+})
+
+export const ReviewPreviewSchema: z.ZodType<ReviewPreview> = ReviewEntryObject.omit({ groups: true }).extend({
+  after: z.array(PreviewCueSchema),
+  proposal: z.array(PreviewCueSchema),
+  afterStatus: str,
+  afterReasons: z.array(str),
+  afterWarnings: z.array(str),
+  currentInRekordbox: z.array(CurrentCueSchema),
+  vocalBefore: z.array(PreviewCueSchema).nullable().optional(),
+  phases: z.record(str, PhaseOptionSchema),
+  firstAudible: BarPosSchema.nullable(),
+  analyzerBeat1: BarPosSchema.nullable(),
+  bar1Ms: numNull,
+  grid: z.array(z.tuple([num, num])),
+  firstAudibleMs: numNull,
+  manualCues: num,
+  rekordboxOpen: z.boolean(),
+  quadratures: z.array(PreviewQuadratureSchema).nullable().optional(),
+  quadratureInfo: QuadratureInfoSchema.nullable().optional(),
+  writePreview: z.looseObject({ status: str, reasons: z.array(str) }),
+})
+
+export const ReviewListSchema = z.object({
+  rekordboxOpen: z.boolean(),
+  generatedAt: str,
+  tracks: z.array(ReviewEntrySchema),
+  groups: z.array(PlaylistGroupSchema),
+  playlistsAvailable: z.boolean(),
+  masterDbUnchanged: z.boolean(),
+  unreadableContextsCount: num,
+  melodyPendingCount: num,
+  rhythmBandsPendingCount: num,
+})
+export type ReviewListResponse = z.infer<typeof ReviewListSchema>
+
+export const BatchPreviewRowSchema = z.object({
+  key: str, name: str, stateHash: strNull, eligible: z.boolean(), eligibilityReason: strNull, dbMatchesDecision: z.boolean().nullable(), manualCues: num.optional(),
+})
+export type BatchPreviewRow = z.infer<typeof BatchPreviewRowSchema>
+export const BatchPreviewSchema = z.object({ tracks: z.array(BatchPreviewRowSchema), rekordboxOpen: z.boolean() })
+
+export const SaveDecisionSchema = z.object({ decision: DecisionDataSchema, key: str })
+
+// cmd_write is TWO-PHASE (review_api.cmd_write): without `confirm` it only returns the plan summary (nothing written);
+// with `confirm: true` it runs harm_write_v1.real_run(). Both answers are keyed by Rekordbox ContentID.
+const WriteResultRow = z.looseObject({ status: str, reasons: z.array(str).nullish() })
+export const WritePlanSchema = z.object({
+  confirmRequired: z.literal(true),
+  dryRun: z.literal(true),
+  results: z.record(str, WriteResultRow),
+  summary: z.array(z.object({
+    key: str, status: str, deleteCount: numNull, insertCount: numNull, keptUnrecognizedCount: numNull, reasons: z.array(str),
+  })),
+  wouldWriteCount: num,
+  skippedCount: num,
+  firstRealWriteEver: z.boolean(),
+  backupFolder: str,
+  backupNamePattern: str,
+  message: str,
+})
+export type WritePlan = z.infer<typeof WritePlanSchema>
+export const WriteResponseSchema = z.object({
+  dryRun: z.literal(false),
+  results: z.record(str, WriteResultRow),
+  writtenCount: num,
+  pendingCount: num,
+  message: str,
+})
+export type WriteResponse = z.infer<typeof WriteResponseSchema>
+
+export const HealthCheckItemSchema = z.object({ id: str, label: str, status: z.enum(['ok', 'warn', 'fail']), message: str, fix: str })
+export type HealthCheckItem = z.infer<typeof HealthCheckItemSchema>
+export const HealthReportSchema = z.object({
+  ok: z.boolean(),
+  ready_to_write: z.boolean(),
+  generated_at: str,
+  summary: str,
+  checks: z.array(HealthCheckItemSchema),
+  backups: z.object({ count: num, total_mb: num, files: z.array(z.object({ name: str, mb: num, modified: str })) }),
+})
+export type HealthReport = z.infer<typeof HealthReportSchema>
+export const HealthSchema = z.object({ health: HealthReportSchema })
+
+export const StatusSchema = z.object({ rekordboxOpen: z.boolean(), inRekordbox: z.boolean().nullable(), hasPqtz: z.boolean().nullable(), contentId: strNull, message: str })
+
+const DudaCandidateSchema: z.ZodType<DudaCandidate> = z.object({
+  bar_residue: num.optional(), phrase_residue: num.optional(), origin_beat: num, label: str, seconds: num.optional(), mmss: str.optional(),
+})
+export const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
+  id: str,
+  kind: z.enum(['compas', 'frase', 'voz', 'cue_conflict']),
+  contentId: str,
+  seconds: numNull,
+  bar: numNull,
+  pulse: numNull,
+  barLabel: str,
+  message: str,
+  candidates: z.array(DudaCandidateSchema).optional(),
+  barStatus: str.optional(),
+  fixGridOption: z.object({ label: str, explanation: str }).nullable().optional(),
+  endSeconds: num.optional(),
+  quadrature: num.optional(),
+  currentVocal: numNull.optional(),
+  realCoverage: numNull.optional(),
+  conflictKind: str.optional(),
+})
+export const DudasListSchema = z.object({ questions: z.array(DudaQuestionSchema) })
+
+export const AnswerOkSchema = z.looseObject({})
+
+export const ThreeBandWaveformSchema = z.object({
+  available: z.boolean(),
+  resolutionHz: num.optional(),
+  durationSeconds: num.optional(),
+  detail: z.object({ low: z.array(num), mid: z.array(num), high: z.array(num) }).optional(),
+  preview: z.object({ low: z.array(num), mid: z.array(num), high: z.array(num) }).optional(),
+})
+export type ThreeBandWaveformResponse = z.infer<typeof ThreeBandWaveformSchema>
+
+const DeletePreviewShape = {
+  key: str, contentId: str, title: str, path: str, playlists: z.array(str), cueCount: num, cascadeCounts: z.record(str, num),
+  hasDecision: z.boolean(), hasVocalAnswers: z.boolean(), inTrackRegistry: z.boolean(), rekordboxOpen: z.boolean(),
+}
+export const DeletePreviewSchema: z.ZodType<DeletePreview> = z.object(DeletePreviewShape)
+
+const DeleteResultShape = {
+  key: str,
+  db: z.object({ ok: z.boolean(), contentId: str, title: str, path: str, backup: str, integrity: str, othersUnchanged: z.boolean() }),
+  audio: z.object({ movedFrom: str, movedTo: strNull, error: strNull }),
+  sidecars: z.object({ reviewDecisions: z.array(str), vocalAnswers: z.array(str), trackRegistry: strNull, waveformCache: strNull }),
+}
+export const DeleteResultSchema: z.ZodType<DeleteResult> = z.object(DeleteResultShape)
+
+const failRow = { ok: z.literal(false), key: str, error: str, message: str.optional() }
+export const BatchDeletePreviewSchema = z.object({
+  tracks: z.array(z.union([z.object({ ok: z.literal(true), ...DeletePreviewShape }), z.object(failRow)])),
+  rekordboxOpen: z.boolean(),
+}) as unknown as z.ZodType<{ tracks: BatchDeletePreviewRow[]; rekordboxOpen: boolean }>
+export const BatchDeleteSchema = z.object({
+  tracks: z.array(z.union([z.object({ ok: z.literal(true), ...DeleteResultShape }), z.object(failRow)])),
+}) as unknown as z.ZodType<{ tracks: BatchDeleteResultRow[] }>
+export const BatchForgetSchema = z.object({
+  tracks: z.array(z.union([z.object({ ok: z.literal(true), key: str, forgottenAt: str }), z.object(failRow)])),
+}) as unknown as z.ZodType<{ tracks: BatchForgetResultRow[] }>
+export const ForgetSchema = z.object({ key: str, forgottenAt: str })
+
+export const LibraryListSchema = z.object({ libraries: z.array(TrackLibrarySchema), assignments: z.record(str, str) })
+export const LibraryOneSchema = z.object({ library: TrackLibrarySchema })
+export const LibraryDeleteSchema = z.object({ id: str })
+export const LibraryAssignSchema = z.object({ moved: num, libraryId: strNull })

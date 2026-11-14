@@ -1,0 +1,96 @@
+{
+ "name": "health",
+ "state": "sandbox health check",
+ "method": "GET",
+ "url": "/api/rekordbox-review/health",
+ "request": null,
+ "schema": "Health",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "health": {
+   "ok": true,
+   "ready_to_write": true,
+   "generated_at": "2026-11-13T18:05:02",
+   "checks": [
+    {
+     "id": "venv_rekordbox",
+     "label": "Entorno de Python para Rekordbox",
+     "status": "ok",
+     "message": "Encontrado (.venv-rekordbox-audit).",
+     "fix": ""
+    },
+    {
+     "id": "venv_main",
+     "label": "Entorno principal de Python (.venv)",
+     "status": "ok",
+     "message": "Encontrado.",
+     "fix": ""
+    },
+    {
+     "id": "pyrekordbox",
+     "label": "Lector de Rekordbox (pyrekordbox)",
+     "status": "ok",
+     "message": "Disponible (versión 0.4.4).",
+     "fix": ""
+    },
+    {
+     "id": "numpy",
+     "label": "Cálculo numérico (numpy)",
+     "status": "ok",
+     "message": "Disponible.",
+     "fix": ""
+    },
+    {
+     "id": "ffmpeg",
+     "label": "ffmpeg (para leer mp3)",
+     "status": "ok",
+     "message": "Listo.",
+     "fix": ""
+    },
+    {
+     "id": "master_db",
+     "label": "Base de datos de Rekordbox (master.db)",
+     "status": "ok",
+     "message": "Encontrada: C:\\phc\\gate\\appdata\\Pioneer\\rekordbox\\master.db (8 MB).",
+     "fix": ""
+    },
+    {
+     "id": "rekordbox_closed",
+     "label": "Rekordbox cerrado",
+     "status": "ok",
+     "message": "Rekordbox y su Agent están cerrados.",
+     "fix": ""
+    },
+    {
+     "id": "disk_space",
+     "label": "Espacio para la copia de seguridad",
+     "status": "ok",
+     "message": "Hay 249.7 GB libres; una copia necesita ~208 MB.",
+     "fix": ""
+    },
+    {
+     "id": "backups",
+     "label": "Copias de seguridad acumuladas",
+     "status": "ok",
+     "message": "Hay 0 copias (.bak) que ocupan 0 MB.",
+     "fix": "Nunca las borro sola."
+    },
+    {
+     "id": "decisions",
+     "label": "Decisiones guardadas",
+     "status": "ok",
+     "message": "189 decisiones en data/review_decisions (no se pierden al re-analizar).",
+     "fix": ""
+    }
+   ],
+   "backups": {
+    "count": 0,
+    "total_mb": 0,
+    "files": []
+   },
+   "summary": "Todo listo para escribir."
+  }
+ },
+ "note": null
+}

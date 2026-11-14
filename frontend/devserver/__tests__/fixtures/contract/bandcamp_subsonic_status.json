@@ -1,0 +1,13 @@
+{
+ "name": "bandcamp-subsonic-status",
+ "state": "Subsonic not configured in the sandbox",
+ "method": "GET",
+ "url": "/api/bandcamp-proxy/subsonic/status",
+ "request": null,
+ "schema": "SubsonicStatus",
+ "httpStatus": 200,
+ "body": {
+  "configured": false
+ },
+ "note": null
+}

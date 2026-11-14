@@ -1,0 +1,606 @@
+{
+ "capturedAt": "2026-11-13T21:02:53.624Z",
+ "source": "sandbox copy of the real library (C:\\phc\\gate)",
+ "fixtures": [
+  {
+   "file": "review_list.json",
+   "name": "review-list",
+   "state": "whole library (213 tracks: vigente + no importado, with/without decisions)",
+   "schema": "ReviewList",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_vigente.json",
+   "name": "preview--vigente",
+   "state": "vigente, no doubts, decision approved",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_quadratures_vigente.json",
+   "name": "preview-quadratures--vigente",
+   "state": "vigente, no doubts, decision approved, with \"Editar cuadraturas\" data",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "waveform_3band_vigente.json",
+   "name": "waveform-3band--vigente",
+   "state": "vigente, no doubts, decision approved",
+   "schema": "ThreeBandWaveform",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "delete_preview_vigente.json",
+   "name": "delete-preview--vigente",
+   "state": "vigente, no doubts, decision approved",
+   "schema": "DeletePreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_vigente_blocker.json",
+   "name": "preview--vigente-blocker",
+   "state": "vigente with a blocker flag",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_quadratures_vigente_blocker.json",
+   "name": "preview-quadratures--vigente-blocker",
+   "state": "vigente with a blocker flag, with \"Editar cuadraturas\" data",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "waveform_3band_vigente_blocker.json",
+   "name": "waveform-3band--vigente-blocker",
+   "state": "vigente with a blocker flag",
+   "schema": "ThreeBandWaveform",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "delete_preview_vigente_blocker.json",
+   "name": "delete-preview--vigente-blocker",
+   "state": "vigente with a blocker flag",
+   "schema": "DeletePreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_corrected.json",
+   "name": "preview--corrected",
+   "state": "vigente, user edited cues (decision corrected)",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_quadratures_corrected.json",
+   "name": "preview-quadratures--corrected",
+   "state": "vigente, user edited cues (decision corrected), with \"Editar cuadraturas\" data",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "waveform_3band_corrected.json",
+   "name": "waveform-3band--corrected",
+   "state": "vigente, user edited cues (decision corrected)",
+   "schema": "ThreeBandWaveform",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "delete_preview_corrected.json",
+   "name": "delete-preview--corrected",
+   "state": "vigente, user edited cues (decision corrected)",
+   "schema": "DeletePreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_pending_decision.json",
+   "name": "preview--pending-decision",
+   "state": "vigente, no human decision yet",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_quadratures_pending_decision.json",
+   "name": "preview-quadratures--pending-decision",
+   "state": "vigente, no human decision yet, with \"Editar cuadraturas\" data",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "waveform_3band_pending_decision.json",
+   "name": "waveform-3band--pending-decision",
+   "state": "vigente, no human decision yet",
+   "schema": "ThreeBandWaveform",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "delete_preview_pending_decision.json",
+   "name": "delete-preview--pending-decision",
+   "state": "vigente, no human decision yet",
+   "schema": "DeletePreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_unified_phase.json",
+   "name": "preview--unified-phase",
+   "state": "vigente with a compás/frase doubt",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_quadratures_unified_phase.json",
+   "name": "preview-quadratures--unified-phase",
+   "state": "vigente with a compás/frase doubt, with \"Editar cuadraturas\" data",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "waveform_3band_unified_phase.json",
+   "name": "waveform-3band--unified-phase",
+   "state": "vigente with a compás/frase doubt",
+   "schema": "ThreeBandWaveform",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "delete_preview_unified_phase.json",
+   "name": "delete-preview--unified-phase",
+   "state": "vigente with a compás/frase doubt",
+   "schema": "DeletePreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_stale.json",
+   "name": "preview--stale",
+   "state": "decision stale vs current analysis",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_quadratures_stale.json",
+   "name": "preview-quadratures--stale",
+   "state": "decision stale vs current analysis, with \"Editar cuadraturas\" data",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "waveform_3band_stale.json",
+   "name": "waveform-3band--stale",
+   "state": "decision stale vs current analysis",
+   "schema": "ThreeBandWaveform",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "delete_preview_stale.json",
+   "name": "delete-preview--stale",
+   "state": "decision stale vs current analysis",
+   "schema": "DeletePreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_not_imported.json",
+   "name": "preview--not-imported",
+   "state": "not imported into Rekordbox",
+   "schema": "ReviewPreview",
+   "httpStatus": 400,
+   "expectOk": false
+  },
+  {
+   "file": "waveform_3band_not_imported.json",
+   "name": "waveform-3band--not-imported",
+   "state": "not imported into Rekordbox",
+   "schema": "ThreeBandWaveform",
+   "httpStatus": 400,
+   "expectOk": false
+  },
+  {
+   "file": "preview_batch.json",
+   "name": "preview-batch",
+   "state": "3 vigente tracks",
+   "schema": "BatchPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "delete_preview_batch.json",
+   "name": "delete-preview-batch",
+   "state": "3 vigente tracks (read-only)",
+   "schema": "BatchDeletePreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "question_list.json",
+   "name": "question-list",
+   "state": "all open Dudas: voz + frase + compás + cue_conflict",
+   "schema": "DudasList",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "health.json",
+   "name": "health",
+   "state": "sandbox health check",
+   "schema": "Health",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "status.json",
+   "name": "status",
+   "state": "Rekordbox closed",
+   "schema": "Status",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "library_list.json",
+   "name": "library-list",
+   "state": "user libraries + assignments",
+   "schema": "LibraryList",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "unanalyzed_tracks.json",
+   "name": "unanalyzed-tracks",
+   "state": "tracks in Rekordbox PHA has not analyzed",
+   "schema": "Unanalyzed",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "playlist_folders.json",
+   "name": "playlist-folders",
+   "state": "Rekordbox closed -> readable",
+   "schema": "PlaylistFolders",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "playlists.json",
+   "name": "playlists",
+   "state": "Rekordbox closed -> readable",
+   "schema": "RealPlaylists",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "tracks.json",
+   "name": "tracks",
+   "state": "registry summaries",
+   "schema": "TrackList",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "trainer_eligible.json",
+   "name": "trainer-eligible",
+   "state": "Mix Trainer pool",
+   "schema": "TrainerEligible",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "pha_analysis_queue.json",
+   "name": "pha-analysis-queue",
+   "state": "analysis queue (idle)",
+   "schema": "AnalysisQueue",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "send_queue.json",
+   "name": "send-queue",
+   "state": "send-to-Rekordbox queue (idle)",
+   "schema": "SendQueue",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "analyzed_poll_status.json",
+   "name": "analyzed-poll-status",
+   "state": "poller counter",
+   "schema": "AnalyzedPoll",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "library_backfill_status.json",
+   "name": "library-backfill-status",
+   "state": "backfill job (idle)",
+   "schema": "BackfillJob",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "bandcamp_config.json",
+   "name": "bandcamp-config",
+   "state": "local config (sandbox, fresh)",
+   "schema": "LocalConfig",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "bandcamp_subsonic_status.json",
+   "name": "bandcamp-subsonic-status",
+   "state": "Subsonic not configured in the sandbox",
+   "schema": "SubsonicStatus",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "bandcamp_playlists.json",
+   "name": "bandcamp-playlists",
+   "state": "download playlists",
+   "schema": "DownloadPlaylistState",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "discover_discarded.json",
+   "name": "discover-discarded",
+   "state": "discarded releases",
+   "schema": "DiscardedList",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "bandcamp_library_scan.json",
+   "name": "bandcamp-library-scan",
+   "state": "New Official Library scan",
+   "schema": "LibraryScan",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "prepare_analyzed.json",
+   "name": "prepare--analyzed",
+   "state": "registry track, analysis READY",
+   "schema": "PrepareStatus",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "by_path_analyzed.json",
+   "name": "by-path--analyzed",
+   "state": "registry track, analysis READY",
+   "schema": "ByPath",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "remove_preview_analyzed.json",
+   "name": "remove-preview--analyzed",
+   "state": "registry track, analysis READY",
+   "schema": "RemovePreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "prepare_not_analyzed.json",
+   "name": "prepare--not-analyzed",
+   "state": "registry track not analyzed yet (pendiente de análisis)",
+   "schema": "PrepareStatus",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "by_path_not_analyzed.json",
+   "name": "by-path--not-analyzed",
+   "state": "registry track not analyzed yet (pendiente de análisis)",
+   "schema": "ByPath",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "remove_preview_not_analyzed.json",
+   "name": "remove-preview--not-analyzed",
+   "state": "registry track not analyzed yet (pendiente de análisis)",
+   "schema": "RemovePreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "entry_with_voice.json",
+   "name": "entry--with-voice",
+   "state": "vigente track with an open voice question (Dudas: voz)",
+   "schema": "ReviewEntry",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_with_voice.json",
+   "name": "preview--with-voice",
+   "state": "vigente track with an open voice question (Dudas: voz)",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "entry_compressed.json",
+   "name": "entry--compressed",
+   "state": "vigente, plan compressed by cue_plan to fit 10 cues",
+   "schema": "ReviewEntry",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_compressed.json",
+   "name": "preview--compressed",
+   "state": "vigente, plan compressed by cue_plan to fit 10 cues",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "entry_kept_user_cues.json",
+   "name": "entry--kept-user-cues",
+   "state": "vigente, Rekordbox holds the user's own memory cue (fabricated on the sandbox copy) that PHA keeps",
+   "schema": "ReviewEntry",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_kept_user_cues.json",
+   "name": "preview--kept-user-cues",
+   "state": "vigente, Rekordbox holds the user's own memory cue (fabricated on the sandbox copy) that PHA keeps",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "entry_with_human_decisions.json",
+   "name": "entry--with-human-decisions",
+   "state": "vigente, has human decisions (human_decisions/)",
+   "schema": "ReviewEntry",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_with_human_decisions.json",
+   "name": "preview--with-human-decisions",
+   "state": "vigente, has human decisions (human_decisions/)",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "entry_without_human_decisions.json",
+   "name": "entry--without-human-decisions",
+   "state": "vigente, no human decisions",
+   "schema": "ReviewEntry",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_without_human_decisions.json",
+   "name": "preview--without-human-decisions",
+   "state": "vigente, no human decisions",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "entry_blocked.json",
+   "name": "entry--blocked",
+   "state": "plan BLOQUEADO: compás sin resolver (fabricated on the sandbox copy from a real blocked plan)",
+   "schema": "ReviewEntry",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_blocked.json",
+   "name": "preview--blocked",
+   "state": "plan BLOQUEADO: compás sin resolver (fabricated on the sandbox copy from a real blocked plan)",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "entry_pending_analysis.json",
+   "name": "entry--pending-analysis",
+   "state": "pendiente de reanálisis: no HARM plan (fabricated on the sandbox copy)",
+   "schema": "ReviewEntry",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_pending_analysis.json",
+   "name": "preview--pending-analysis",
+   "state": "pendiente de reanálisis: no HARM plan (fabricated on the sandbox copy)",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "entry_no_cues.json",
+   "name": "entry--no-cues",
+   "state": "vigente plan with 0 projected cues (fabricated on the sandbox copy)",
+   "schema": "ReviewEntry",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_no_cues.json",
+   "name": "preview--no-cues",
+   "state": "vigente plan with 0 projected cues (fabricated on the sandbox copy)",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "question_list_with_blocked.json",
+   "name": "question-list--with-blocked",
+   "state": "Dudas after fabricating a blocked plan (adds a compás question)",
+   "schema": "DudasList",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "write_plan.json",
+   "name": "write-plan",
+   "state": "dry-run summary before writing (nothing written)",
+   "schema": "WritePlan",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "write_done.json",
+   "name": "write-done",
+   "state": "JUST WRITTEN to the sandbox master.db copy",
+   "schema": "WriteDone",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_just_written.json",
+   "name": "preview--just-written",
+   "state": "just written: Rekordbox now equals the plan (afterStatus NOOP)",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "preview_undone.json",
+   "name": "preview--undone",
+   "state": "write UNDONE (Rekordbox restored from the backup)",
+   "schema": "ReviewPreview",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "entry_undone.json",
+   "name": "entry--undone",
+   "state": "write undone",
+   "schema": "ReviewEntry",
+   "httpStatus": 200,
+   "expectOk": true
+  }
+ ]
+}

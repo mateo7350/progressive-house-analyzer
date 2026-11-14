@@ -48,20 +48,17 @@ function spies() {
 
 // Every POST route of reviewGuards' handler that writes something, with a body that passes its validation.
 const WRITE_ROUTES: [string, Record<string, unknown>, string][] = [
-  ['decision', { action: 'save', key: 'k1', decision: { status: 'approved', phase_offset_beats: 0 } }, 'decision'],
-  ['decision', { action: 'approve_clean' }, 'decision'],
-  ['vocal-answer', { contentId: '123', quadrature: 1, respuesta: 'si' }, 'vocal-answer'],
-  ['vocal-undo', { contentId: '123', quadrature: 1 }, 'vocal-undo'],
-  ['vocal-batch-answer', { contentId: '123', quadratures: [1, 2], respuesta: 'si' }, 'vocal-batch-answer'],
-  ['vocal-batch-undo', { contentId: '123', quadratures: [1, 2] }, 'vocal-batch-undo'],
-  ['vocal-policy', { rule: 'v2' }, 'vocal-policy'],
+  ['decision', { kind: 'cue', key: 'k1', decision: { status: 'corrected', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} } }, 'decision'],
+  ['decision', { kind: 'cue_restore', key: 'k1' }, 'decision'],
+  ['decision', { kind: 'compas', contentId: '123', barResidue: 1 }, 'decision'],
+  ['decision', { kind: 'frase', contentId: '123', phraseResidue: 2 }, 'decision'],
+  ['decision', { kind: 'voz', contentId: '123', startSeconds: 1, endSeconds: 2, answer: 'si' }, 'decision'],
   ['library-create', { name: 'Nueva' }, 'library-create'],
   ['library-rename', { id: 'lib1', name: 'Otra' }, 'library-rename'],
   ['library-delete', { id: 'lib1' }, 'library-delete'],
   ['library-assign', { keys: ['k1'], libraryId: 'lib1' }, 'library-assign'],
   ['forget-track', { key: 'k1' }, 'forget-track'],
   ['forget-batch', { keys: ['k1'] }, 'forget-batch'],
-  ['vocal-mark-beat', { key: 'k1', ms: 1000 }, 'vocal-mark-beat'],
   ['delete', { key: 'k1', confirm: true }, 'delete'],
   ['delete-batch', { keys: ['k1'], confirm: true }, 'delete-batch'],
 ]
@@ -107,12 +104,11 @@ async function main() {
   await test('switch on: every write command goes the usual way and never reaches the manager', async () => {
     const s = spies()
     const runner = createReviewPythonRunner({ spawnRun: s.spawnRun, createManager: s.createManager, env: { PHA_PYTHON_WORKERS: 'on' }, log: { info() {}, warn() {} } })
-    const writes = ['write', 'delete', 'delete-batch', 'decision', 'vocal-answer', 'vocal-undo', 'vocal-batch-answer', 'vocal-batch-undo',
-      'library-create', 'library-rename', 'library-delete', 'library-assign', 'forget-track', 'forget-batch', 'vocal-mark-beat', 'unknown']
+    const writes = ['write', 'delete', 'delete-batch', 'decision',
+      'library-create', 'library-rename', 'library-delete', 'library-assign', 'forget-track', 'forget-batch', 'unknown']
     for (const c of writes) await runner.runPython(c, { key: 'k1' })
-    await runner.runPython('vocal-policy', { rule: 'v1' }) // saving the policy is a write
     assert.deepEqual(s.managerCalls, [])
-    assert.deepEqual(s.spawnCalls, [...writes, 'vocal-policy'])
+    assert.deepEqual(s.spawnCalls, writes)
     await runner.close()
   })
 
@@ -132,10 +128,10 @@ async function main() {
     assert.ok(w)
     assert.ok(!s.managerCalls.includes('write'))
     assert.ok(s.managerCalls.every((c) => WORKER_ALLOWED_COMMANDS.has(c)), s.managerCalls.join(','))
-    for (const route of ['status', 'review-list', 'library-list', 'unanalyzed-tracks', 'health', 'vocal-list', 'vocal-policy']) {
+    for (const route of ['status', 'review-list', 'library-list', 'unanalyzed-tracks', 'health', 'question-list']) {
       await handler.handle('GET', `${REVIEW_BASE}/${route}`, new URLSearchParams(), {})
     }
-    assert.ok(['status', 'review-list', 'library-list', 'unanalyzed-tracks', 'health', 'vocal-list', 'vocal-policy', 'preview'].every((c) => s.managerCalls.includes(c)))
+    assert.ok(['status', 'review-list', 'library-list', 'unanalyzed-tracks', 'health', 'question-list', 'preview'].every((c) => s.managerCalls.includes(c)))
     await runner.close()
   })
 
@@ -195,7 +191,7 @@ async function main() {
     assert.equal(createReviewRunner({ PHA_PYTHON_WORKERS: 'off' }).manager, null)
     assert.equal(createReviewRunner({}).manager, null)
     const src = readFileSync(join(process.cwd(), 'vite.config.ts'), 'utf-8')
-    assert.match(src, /phaApiPlugin\(\{ subsonicCreds: subsonicConfig, pythonWorkers: env\.PHA_PYTHON_WORKERS \}\)/, 'vite.config.ts passes the .env.local value')
+    assert.match(src, /phaApiPlugin\(\{[^}]*pythonWorkers: env\.PHA_PYTHON_WORKERS/, 'vite.config.ts passes the .env.local value')
   })
 
   console.log(`\n${passed} passed`)

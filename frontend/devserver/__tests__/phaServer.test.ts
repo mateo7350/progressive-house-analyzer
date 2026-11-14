@@ -234,7 +234,7 @@ async function main() {
     let apiClosed = 0
     const stuck: PhaApi = { handle: (req, _res, next) => { if (req.url === '/api/stuck') return; next() }, close: async () => { apiClosed++ } }
     const s = await start(stuck)
-    const pending = http(s.port, 'GET', '/api/stuck').catch((e) => e)
+    const pending = http(s.port, 'GET', '/api/stuck').catch((e: unknown) => e)
     await new Promise((r) => setTimeout(r, 200))
     const t0 = Date.now()
     await s.close()
@@ -253,6 +253,9 @@ async function main() {
   await srv.close()
   rmSync(TMP, { recursive: true, force: true })
   console.log(`\n${passed} passed`)
+  // Two keep-alive client sockets from the stuck-connection test stay open after every server is closed; they are
+  // the test's own HTTP clients, not a server leak, so end the process explicitly instead of waiting for them.
+  process.exit(0)
 }
 
 main().catch((err) => {

@@ -102,12 +102,12 @@ function drawBandEdge(ctx: CanvasRenderingContext2D, dist: Float64Array, midY: n
   ctx.strokeStyle = strokeStyle
   ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.moveTo(0, midY - dist[0])
-  for (let x = 1; x < w; x += 1) ctx.lineTo(x, midY - dist[x])
+  ctx.moveTo(0, midY - (dist[0] ?? 0))
+  for (let x = 1; x < w; x += 1) ctx.lineTo(x, midY - (dist[x] ?? 0))
   ctx.stroke()
   ctx.beginPath()
-  ctx.moveTo(0, midY + dist[0])
-  for (let x = 1; x < w; x += 1) ctx.lineTo(x, midY + dist[x])
+  ctx.moveTo(0, midY + (dist[0] ?? 0))
+  for (let x = 1; x < w; x += 1) ctx.lineTo(x, midY + (dist[x] ?? 0))
   ctx.stroke()
 }
 
@@ -119,9 +119,9 @@ function drawEnvelope(ctx: CanvasRenderingContext2D, up: Float64Array, down: Flo
   if (w < 2) return
   ctx.fillStyle = color
   ctx.beginPath()
-  ctx.moveTo(0, midY - up[0])
-  for (let x = 1; x < w; x += 1) ctx.lineTo(x, midY - up[x])
-  for (let x = w - 1; x >= 0; x -= 1) ctx.lineTo(x, midY + down[x])
+  ctx.moveTo(0, midY - (up[0] ?? 0))
+  for (let x = 1; x < w; x += 1) ctx.lineTo(x, midY - (up[x] ?? 0))
+  for (let x = w - 1; x >= 0; x -= 1) ctx.lineTo(x, midY + (down[x] ?? 0))
   ctx.closePath()
   ctx.fill()
 }
@@ -133,8 +133,8 @@ function drawEnvelope(ctx: CanvasRenderingContext2D, up: Float64Array, down: Flo
 function drawColoredEnvelope(ctx: CanvasRenderingContext2D, heightPx: Float64Array, colorCss: string[], midY: number) {
   const w = heightPx.length
   for (let x = 0; x < w; x += 1) {
-    ctx.fillStyle = colorCss[x]
-    const h = heightPx[x]
+    ctx.fillStyle = colorCss[x] ?? '#000'
+    const h = heightPx[x] ?? 0
     ctx.fillRect(x, midY - h, 1, h * 2)
   }
 }
@@ -145,8 +145,8 @@ function sampleRealScalar(arr: Float64Array, resolutionHz: number, durationSecon
   const i0 = Math.floor(idx)
   const i1 = Math.min(arr.length - 1, i0 + 1)
   const f = idx - i0
-  const a = arr[Math.max(0, Math.min(arr.length - 1, i0))]
-  const b = arr[i1]
+  const a = arr[Math.max(0, Math.min(arr.length - 1, i0))] ?? 0
+  const b = arr[i1] ?? 0
   return a + (b - a) * f
 }
 
@@ -160,9 +160,10 @@ function sampleRealColor(colorRaw: Int32Array, resolutionHz: number, durationSec
   const clamp = (i: number) => Math.max(0, Math.min(n - 1, i))
   const c0 = clamp(i0)
   const c1 = clamp(i1)
-  const r = colorRaw[c0 * 3] + (colorRaw[c1 * 3] - colorRaw[c0 * 3]) * f
-  const g = colorRaw[c0 * 3 + 1] + (colorRaw[c1 * 3 + 1] - colorRaw[c0 * 3 + 1]) * f
-  const b = colorRaw[c0 * 3 + 2] + (colorRaw[c1 * 3 + 2] - colorRaw[c0 * 3 + 2]) * f
+  const at = (i: number) => colorRaw[i] ?? 0
+  const r = at(c0 * 3) + (at(c1 * 3) - at(c0 * 3)) * f
+  const g = at(c0 * 3 + 1) + (at(c1 * 3 + 1) - at(c0 * 3 + 1)) * f
+  const b = at(c0 * 3 + 2) + (at(c1 * 3 + 2) - at(c0 * 3 + 2)) * f
   return [r, g, b]
 }
 
@@ -257,10 +258,10 @@ export default function CDJWaveform({
       let hi = beatTimes.length
       while (lo < hi) {
         const mid = (lo + hi) >> 1
-        if (beatTimes[mid] < windowStart) lo = mid + 1
+        if ((beatTimes[mid] ?? 0) < windowStart) lo = mid + 1
         else hi = mid
       }
-      for (let n = Math.max(0, lo - 1); n < beatTimes.length && beatTimes[n] <= windowEnd; n += 1) drawGridLine(n, beatTimes[n])
+      for (let n = Math.max(0, lo - 1); n < beatTimes.length && (beatTimes[n] ?? 0) <= windowEnd; n += 1) drawGridLine(n, beatTimes[n] ?? 0)
     } else {
       const beatDur = 60 / 128
       const firstBeatIndex = Math.floor(windowStart / beatDur) - 1
@@ -347,7 +348,7 @@ export default function CDJWaveform({
           const h = sampleRealScalar(heightRaw, resolutionHz, duration, t) / 31
           const br = sampleRealScalar(brightnessRaw, resolutionHz, duration, t) / 7
           heightPx[x] = gain(h, mode) * maxH
-          const mix = (i: number) => Math.round(base[i] + (bright[i] - base[i]) * br)
+          const mix = (i: number) => Math.round((base[i] ?? 0) + ((bright[i] ?? 0) - (base[i] ?? 0)) * br)
           colorCss[x] = `rgb(${mix(0)},${mix(1)},${mix(2)})`
         }
       }
@@ -356,12 +357,8 @@ export default function CDJWaveform({
       // Synthetic mock fallback (no real export for this track/mode yet).
       const maxH = waveHeight / 2 - 3
       const bands: Array<'low' | 'mid' | 'high'> = ['low', 'mid', 'high']
-      const up: Record<string, Float64Array> = {}
-      const down: Record<string, Float64Array> = {}
-      for (const band of bands) {
-        up[band] = new Float64Array(cssWidth)
-        down[band] = new Float64Array(cssWidth)
-      }
+      const up = { low: new Float64Array(cssWidth), mid: new Float64Array(cssWidth), high: new Float64Array(cssWidth) }
+      const down = { low: new Float64Array(cssWidth), mid: new Float64Array(cssWidth), high: new Float64Array(cssWidth) }
       for (let x = 0; x < cssWidth; x += 1) {
         const t = currentTimeSeconds + (x - playheadX) / pxPerSec
         for (const band of bands) {

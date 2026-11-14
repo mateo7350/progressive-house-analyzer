@@ -16,6 +16,9 @@ export const MEMORY_CUE_COLOR_HEX: Record<string, string> = {
   RED: '#e64b4b',
 }
 
+import { apiGetOptional } from '../../../api/client'
+import { MemoryCuesSchema } from '../../../api/phaSchemas'
+
 export interface RealMemoryCue {
   startSeconds: number
   quadrature: number
@@ -31,17 +34,16 @@ export interface MemoryCueProjection {
 
 export async function loadMemoryCueProjection(trackId: string): Promise<MemoryCueProjection | null> {
   try {
-    const res = await fetch(`/api/pha-analysis/memory-cues?trackId=${encodeURIComponent(trackId)}`)
-    if (!res.ok) return null
-    const body = await res.json()
-    if (!body.exists) return null
-    const raw = body.projection as { status: string; cue_count: number; cues: Array<{ start_seconds: number; quadrature: number; state_bits: string; color: string }> }
+    const body = await apiGetOptional(`/api/pha-analysis/memory-cues?trackId=${encodeURIComponent(trackId)}`, MemoryCuesSchema)
+    if (!body?.exists || !body.projection) return null
+    const raw = body.projection
     return {
-      status: raw.status as MemoryCueProjection['status'],
+      status: raw.status,
       cueCount: raw.cue_count,
       cues: raw.cues.map((c) => ({ startSeconds: c.start_seconds, quadrature: c.quadrature, stateBits: c.state_bits, color: c.color })),
     }
-  } catch {
+  } catch (err) {
+    console.error('[memoryCueColors]', trackId, err)
     return null
   }
 }

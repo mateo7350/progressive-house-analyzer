@@ -1,0 +1,81 @@
+{
+ "name": "entry--blocked",
+ "state": "plan BLOQUEADO: compás sin resolver (fabricated on the sandbox copy from a real blocked plan)",
+ "method": "GET",
+ "url": "/api/rekordbox-review/review-list (one entry)",
+ "request": null,
+ "schema": "ReviewEntry",
+ "httpStatus": 200,
+ "body": {
+  "contentId": "164847509",
+  "trackId": "164847509",
+  "name": "Christian Hornbostel — Out of the Matrix",
+  "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
+  "hasGrid": true,
+  "status": "bloqueado",
+  "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+  "flags": [],
+  "eligible": false,
+  "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
+  "manualEdit": false,
+  "proposedCues": 0,
+  "stale": false,
+  "dbMatchesDecision": null,
+  "stateHash": null,
+  "phrase": null,
+  "vocalChanged": false,
+  "manualCues": 0,
+  "blockedInfo": {
+   "origin": 2,
+   "delta": 0,
+   "production_delta": 0,
+   "bar_status": "conflicto",
+   "phrase_status": "no_evaluada",
+   "severity": "bloqueante",
+   "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+   "support": {
+    "compás": 2,
+    "bar_candidate_rb": 2,
+    "bar_candidate_anchor": null,
+    "bar_votes": [
+     2,
+     3
+    ]
+   },
+   "rb_bar_residue": 2,
+   "o_cur": 2,
+   "n_anchors": 2,
+   "origin_source": "resolver"
+  },
+  "decision": {
+   "schema": "pha_review_decision_v1",
+   "key": "164847509",
+   "content_id": "164847509",
+   "track_id": null,
+   "path": null,
+   "status": "pending",
+   "phase_offset_beats": 0,
+   "global_shift": {
+    "bars": 0,
+    "beats": 0
+   },
+   "cue_overrides": {},
+   "decided_at": null,
+   "fingerprint": null,
+   "history": []
+  },
+  "summary": {
+   "blockers": [],
+   "reviews": [],
+   "auto_eligible": false,
+   "doubt_score": 0
+  },
+  "key": "164847509",
+  "source": "old",
+  "inRekordbox": true,
+  "groups": [
+   "rb:1762552478"
+  ]
+ },
+ "note": null
+}

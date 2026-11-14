@@ -1,0 +1,40 @@
+{
+ "name": "delete-preview--pending-decision",
+ "state": "vigente, no human decision yet",
+ "method": "GET",
+ "url": "/api/rekordbox-review/delete-preview?key=113002289",
+ "request": null,
+ "schema": "DeletePreview",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "contentId": "113002289",
+  "title": "Bridges  (Molac Remix)",
+  "path": "C:/DJ_Ingestion/bridges___molac_remix_.mp3",
+  "playlists": [
+   "Groove"
+  ],
+  "cueCount": 0,
+  "cascadeCounts": {
+   "ContentActiveCensor": 0,
+   "ContentCue": 0,
+   "ContentFile": 4,
+   "DjmdActiveCensor": 0,
+   "DjmdCue": 0,
+   "DjmdMixerParam": 1,
+   "DjmdSongHistory": 2,
+   "DjmdSongHotCueBanklist": 0,
+   "DjmdSongMyTag": 1,
+   "DjmdSongPlaylist": 1,
+   "DjmdSongRelatedTracks": 0,
+   "DjmdSongSampler": 0,
+   "DjmdSongTagList": 0
+  },
+  "hasDecision": false,
+  "hasVocalAnswers": true,
+  "inTrackRegistry": true,
+  "rekordboxOpen": false,
+  "key": "113002289"
+ },
+ "note": null
+}

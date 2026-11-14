@@ -76,7 +76,7 @@ export function findFfmpeg(): Promise<string | null> {
   if (!ffmpegPathPromise) {
     ffmpegPathPromise = new Promise((resolve) => {
       const finder = process.platform === 'win32' ? 'where' : 'which'
-      execFile(finder, ['ffmpeg'], (err, stdout) => resolve(err ? null : stdout.split(/\r?\n/)[0].trim() || null))
+      execFile(finder, ['ffmpeg'], (err, stdout) => resolve(err ? null : (stdout.split(/\r?\n/)[0] ?? '').trim() || null))
     })
   }
   return ffmpegPathPromise
@@ -316,7 +316,7 @@ export function createReviewApi(options: ReviewApiOptions = {}): ReviewApi {
           raw += chunk
           if (raw.length > MAX_BODY_BYTES) throw new Error('too_large')
         }
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
         if (body === null || typeof body !== 'object' || Array.isArray(body)) body = null
       } catch {
         body = null

@@ -157,7 +157,7 @@ async function main() {
     const src = readFileSync(join(WRITERS, 'review_worker.py'), 'utf-8')
     const block = src.match(/ALLOWED_COMMANDS = frozenset\(\{([\s\S]*?)\}\)/)
     assert.ok(block)
-    const py = [...block[1].matchAll(/"([a-z0-9-]+)"/g)].map((x) => x[1]).sort()
+    const py = [...block[1]!.matchAll(/"([a-z0-9-]+)"/g)].map((x) => x[1]).sort()
     assert.deepEqual([...WORKER_ALLOWED_COMMANDS].sort(), py)
   })
 
@@ -419,7 +419,7 @@ async function main() {
       let buf = ''
       child.stdout!.on('data', (c) => {
         buf += String(c)
-        if (buf.includes('\n')) resolve(JSON.parse(buf.split('\n')[0]))
+        if (buf.includes('\n')) resolve(JSON.parse(buf.split('\n')[0]!))
       })
       child.on('exit', () => reject(new Error('child exited before reporting pids')))
     })

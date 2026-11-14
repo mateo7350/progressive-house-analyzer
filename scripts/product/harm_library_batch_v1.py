@@ -216,6 +216,24 @@ def _mark_bar_phrase_consumption(content_id: str, residues: dict, directory: Pat
     return report
 
 
+def _mark_section_consumption(content_id: str, section_decisions: dict, plan: dict,
+                              directory: Path | None = None) -> dict:
+    """2026-11-11 (Secciones de energía, Fase 1): each closed 'seccion' decision (whether "marcado" or
+    "no_existe") was consulted by build_harm_plan_v1.map_section_boundaries() either way - "respetada"
+    unless the plan's own section_plan.order_conflict says the 4 marks disagreed on their fixed order, in
+    which case none of them were trusted this run ("conflicto", never silently accepted)."""
+    section_plan = plan.get("section_plan") or {}
+    order_conflict = bool(section_plan.get("order_conflict"))
+    report = {"respetada": 0, "conflicto": 0}
+    for d in (section_decisions or {}).values():
+        if d is None or not d["closes"]:
+            continue
+        status = "conflicto" if order_conflict else "respetada"
+        hd.mark_consumption(content_id, d["decision_id"], status, directory)
+        report[status] += 1
+    return report
+
+
 def _mark_voz_consumption(content_id: str, voz_decisions: list[dict], plan: dict,
                           directory: Path | None = None) -> dict:
     conflicts = plan.get("human_vocal_conflicts") or []
@@ -257,7 +275,7 @@ def _cue_consumption(content_id: str, old_row: dict | None, plan: dict, already_
     status = "conflicto" if conflicts else "respetada"
     for d in targets:
         hd.mark_consumption(content_id, d["decision_id"], status, hd_directory)
-    return {status: len(targets), "n": len(targets)}
+    return {status: len(targets), "n": len(targets), "conflicts": conflicts}
 
 
 def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None = None,
@@ -302,6 +320,16 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
         cue0_ms = _cue0_ms(cached, old_row, grid)
         first_audible_ms = ap.first_audible_ms(path)
         residues = human_residues(content_id, grid, decisions_dir)
+        section_decisions = hd.section_decisions(content_id, decisions_dir)
+        if residues["frase"]["residue"] is None and residues["frase"]["decision"] is None:
+            # 2026-11-11 (Secciones de energía, point 4 - "resolver frase gratis"): only ever a FALLBACK,
+            # never overrides a real 'frase' decision - fed through the exact same reconcile_frase_with_bar
+            # check below as any other frase residue, so the already-fixed bar-vs-frase silent-override
+            # guard (point 3, 2026-11-10) applies to this source too, no new bypass.
+            bonus = bhp.section_phrase_bonus_residue(section_decisions)
+            if bonus is not None:
+                residues = {**residues, "frase": {"decision": None, "residue": bonus, "stale": False,
+                                                   "from_section_bonus": True}}
         voz_answers, voz_decisions = human_voz_answers(content_id, decisions_dir)
         # D10 (point 1d): neither of these two depends on windows/native_vocal/human answers - only on
         # the audio itself (+ grid/cue0/first_audible_ms for anchors) - caching them here is what lets a
@@ -319,18 +347,26 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
                                    first_audible_ms=first_audible_ms, human_vocal_answers=voz_answers,
                                    human_bar_residue=residues["compas"]["residue"],
                                    human_phrase_residue=residues["frase"]["residue"],
-                                   precomputed_anchors=anchors_result, precomputed_track=track_result)
+                                   precomputed_anchors=anchors_result, precomputed_track=track_result,
+                                   human_section_decisions=section_decisions)
     except Exception as exc:  # noqa: BLE001 - D12: a real bug, logged with its traceback, never silent
         tb = traceback.format_exc()
         hps.save_failure(content_id, f"{type(exc).__name__}: {exc}", fp, store_dir)
         return {**base, "result": "error_real", "detail": f"{type(exc).__name__}: {exc}", "traceback": tb}
     consumption["bar_phrase"] = _mark_bar_phrase_consumption(content_id, residues, decisions_dir)
+    if any(d is not None for d in section_decisions.values()):
+        consumption["seccion"] = _mark_section_consumption(content_id, section_decisions, plan, decisions_dir)
     if voz_decisions:
         consumption["voz"] = _mark_voz_consumption(content_id, voz_decisions, plan, decisions_dir)
     already = {residues[k]["decision"]["decision_id"] for k in ("compas", "frase") if residues[k]["decision"]}
     cue_result = _cue_consumption(content_id, old_row, plan, already, hd_directory=decisions_dir)
     if cue_result["n"]:
-        consumption["cue"] = cue_result
+        consumption["cue"] = {k: v for k, v in cue_result.items() if k != "conflicts"}
+    # 2026-11-11 (Opus checkpoint, point 2): a non-empty conflicts list used to only ever flip a
+    # decision's own consumed_status to "conflicto" (invisible bookkeeping, hd.load() only) - persisted
+    # here as a real plan field (same role human_vocal_conflicts already plays) so Review can actually
+    # show "the new plan wants a cue where you deleted one" instead of resolving it in silence.
+    plan["human_cue_decision_conflicts"] = cue_result.get("conflicts", [])
     if plan.get("blocked"):
         # 2026-11-04 (Bloque D point 1b): a real, valid resolver outcome - anchors disagreeing with each
         # other or with Rekordbox's own grid - is NOT a system error. Saved WITH fingerprints (unlike a
@@ -349,8 +385,50 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
 
 def run_batch(limit: int | None = None, only_content_ids: list[str] | None = None,
              store_dir: Path | None = None, log_dir: Path | None = None,
-             decisions_dir: Path | None = None) -> dict:
+             decisions_dir: Path | None = None, lock_path: Path | None = None) -> dict:
+    """2026-11-11 (Opus checkpoint, point 7f - real gap found: this round's own concurrent-recompute
+    incident, two run_batch()-style processes writing data/harm_plans/ at the same time with no lock at
+    all between them, confirmed by grep before this fix - only harm_write_v1.real_run() had a lock, for a
+    different concern, the real Rekordbox write). Reuses harm_write_v1.acquire_lock()/release_lock() (same
+    stale-lock-clearing logic, never a second copy) with its own HARM_BATCH_LOCK_PATH - refuses to start a
+    second concurrent batch run rather than risk the exact corruption this round hit and had to recover
+    from by hand. ``lock_path`` (default pdp.HARM_BATCH_LOCK_PATH) is a test seam only."""
+    import harm_write_v1 as hw
+    import pha_data_paths_v1 as pdp
+    hw.acquire_lock(lock_path or pdp.HARM_BATCH_LOCK_PATH)
+    try:
+        return _run_batch_locked(limit, only_content_ids, store_dir, log_dir, decisions_dir)
+    finally:
+        hw.release_lock(lock_path or pdp.HARM_BATCH_LOCK_PATH)
+
+
+def _cached_audio_sha256(content_id, path, store_dir: Path | None = None) -> str | None:
+    """Same role as harm_review_v1's own helper of the same name - a VIGENTE plan's stored fingerprints
+    already has this; a real file hash is only ever the fallback, never re-analysis."""
+    doc = hps.load(content_id, store_dir) if content_id else None
+    cached = ((doc or {}).get("fingerprints") or {}).get("audio_sha256")
+    if cached:
+        return cached
+    if not path or not Path(path).is_file():
+        return None
+    return tf.track_identity(content_id, path)["audio_sha256"]
+
+
+def _canonical_index(store_dir: Path | None = None) -> list[dict]:
+    """2026-11-11 (Opus checkpoint 2, point 2): the batch's own universe used to be every entry in
+    index.json verbatim, no dedupe at all - the real gap this round found (203 vs Review's 202). Now
+    applies the SAME canonical identity grouping Review's known_tracks() uses
+    (track_fingerprint_v1.dedupe_by_audio_identity()) - never a second, parallel notion of "which tracks
+    exist"."""
     index = _load_grid_index()
+    canonical, _duplicates = tf.dedupe_by_audio_identity(
+        index, lambda cid, path: _cached_audio_sha256(cid, path, store_dir))
+    return canonical
+
+
+def _run_batch_locked(limit: int | None, only_content_ids: list[str] | None, store_dir: Path | None,
+                      log_dir: Path | None, decisions_dir: Path | None) -> dict:
+    index = _canonical_index(store_dir)
     if only_content_ids:
         wanted = set(only_content_ids)
         index = [t for t in index if t["content_id"] in wanted]

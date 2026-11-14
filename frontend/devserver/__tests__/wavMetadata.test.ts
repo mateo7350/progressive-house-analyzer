@@ -210,7 +210,7 @@ function pythonWave(filePath: string): { params: string; frames: string } | null
   for (const exe of ['python', 'python3', 'py']) {
     const r = spawnSync(exe, ['-c', script, filePath], { encoding: 'utf-8' })
     if (r.status === 0 && r.stdout) {
-      const [params, frames] = r.stdout.trim().split(/\r?\n/)
+      const [params = "", frames = ""] = r.stdout.trim().split(/\r?\n/)
       return { params, frames }
     }
   }

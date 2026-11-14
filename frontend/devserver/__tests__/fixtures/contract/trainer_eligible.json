@@ -1,0 +1,1976 @@
+{
+ "name": "trainer-eligible",
+ "state": "Mix Trainer pool",
+ "method": "GET",
+ "url": "/api/tracks/trainer-eligible",
+ "request": null,
+ "schema": "TrainerEligible",
+ "httpStatus": 200,
+ "body": {
+  "tracks": [
+   {
+    "registryTrackId": "0195787e-e23b-43ca-8d5b-b24819aa40b6",
+    "analysisTrackId": "994643736",
+    "artist": "Kebin Van Reeken",
+    "title": "Tribalism (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "994643736"
+   },
+   {
+    "registryTrackId": "0296f4cf-a68c-4f22-940e-9f8375319f4b",
+    "analysisTrackId": "247272859",
+    "artist": "Anton Borin (RU)",
+    "title": "Ritual (HAFT Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "247272859"
+   },
+   {
+    "registryTrackId": "049046da-ff02-42e2-a2e9-66de14e9fcdb",
+    "analysisTrackId": "496248770",
+    "artist": "Cendryma",
+    "title": "Reframe (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "496248770"
+   },
+   {
+    "registryTrackId": "04bbfa13-ebed-467f-a2a1-5453de2e0a80",
+    "analysisTrackId": "204327021",
+    "artist": "Cendryma",
+    "title": "Raven (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "204327021"
+   },
+   {
+    "registryTrackId": "04f2c853-7ef4-4bcb-bd05-247a48199b57",
+    "analysisTrackId": "826208157",
+    "artist": "K Loveski, Tali Muss",
+    "title": "Expansion  (Night Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "826208157"
+   },
+   {
+    "registryTrackId": "05249c0d-cb71-4a1a-8497-cf52940e4b19",
+    "analysisTrackId": "236840327",
+    "artist": "Jeff Ozmits, Miguel Ante, Alfred Clayton",
+    "title": "Horizon  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "236840327"
+   },
+   {
+    "registryTrackId": "08c4ba92-2cdd-4e36-a029-b492c748748f",
+    "analysisTrackId": "240032134",
+    "artist": "ECHO DAFT & SHERRNX",
+    "title": "Power Surge (Claudio Cornejo (AR) Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "240032134"
+   },
+   {
+    "registryTrackId": "08c65aa9-afb9-47ac-b100-47cd33fb97c6",
+    "analysisTrackId": "5eb5a7b1b9c4c886",
+    "artist": "Dio S",
+    "title": "Lonely (Adam Husa Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "63582938"
+   },
+   {
+    "registryTrackId": "09779cbb-ee5b-4109-8792-0d232e8f88f1",
+    "analysisTrackId": "174621864",
+    "artist": "Iovino",
+    "title": "Determination",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "174621864"
+   },
+   {
+    "registryTrackId": "09c29f37-15e1-4e65-bb8b-d70b1553fbe1",
+    "analysisTrackId": "129074150",
+    "artist": null,
+    "title": "Tempest (Gai Barone & Aubrey Fry Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "129074150"
+   },
+   {
+    "registryTrackId": "09d1bf9a-babb-4a79-b9d8-03a2b7ab2e20",
+    "analysisTrackId": "82237742",
+    "artist": "YOTTO",
+    "title": "Flares (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "82237742"
+   },
+   {
+    "registryTrackId": "0b31004d-d681-4f64-904f-d4342bd6b20b",
+    "analysisTrackId": "129975164",
+    "artist": "Unknown Artist",
+    "title": "Voodoo Man [Movement Recordings]",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "129975164"
+   },
+   {
+    "registryTrackId": "0b601db4-0fc9-41a3-9bcb-3f97da91f92d",
+    "analysisTrackId": "6b370dae70803b05",
+    "artist": "Marco Boarelli",
+    "title": "Stellar Path",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "7401238"
+   },
+   {
+    "registryTrackId": "0be06947-e8a8-44e1-aae4-0f7b53746a40",
+    "analysisTrackId": "73721745",
+    "artist": null,
+    "title": "Closer To You (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "73721745"
+   },
+   {
+    "registryTrackId": "0cf3c938-9d86-40ba-b70d-77c2c4ae8bc0",
+    "analysisTrackId": "226218022",
+    "artist": "Eddy Tango",
+    "title": "My Mind (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "226218022"
+   },
+   {
+    "registryTrackId": "0dd3ba26-0226-476b-959e-e76742c1a5bd",
+    "analysisTrackId": "386baa50495edcc6",
+    "artist": "Agustin Buttini",
+    "title": "Joggen",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "173541066"
+   },
+   {
+    "registryTrackId": "0e534a8d-9947-4180-83cd-dad18f0a9b75",
+    "analysisTrackId": "220616421",
+    "artist": "Unknown Artist",
+    "title": "Chamaeleon",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "220616421"
+   },
+   {
+    "registryTrackId": "0eb3b64d-19ca-4754-8b7d-c288e191fe6a",
+    "analysisTrackId": "131988189",
+    "artist": "Hobin Rude",
+    "title": "Dusk Petals",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "131988189"
+   },
+   {
+    "registryTrackId": "0fd7e473-55b2-48d8-b455-5bf40177e6eb",
+    "analysisTrackId": "206705039",
+    "artist": "HYUNJI",
+    "title": "A Road Trip To Andromeda",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "206705039"
+   },
+   {
+    "registryTrackId": "1061204d-eff5-4b49-b326-55a01630524c",
+    "analysisTrackId": "escape_velocity",
+    "artist": "Unknown Artist",
+    "title": "Escape Velocity (Ezequiel Arias Remix) [FREE DOWNLOAD]",
+    "bpm": 123,
+    "durationSeconds": 400,
+    "rekordboxContentId": "829613779"
+   },
+   {
+    "registryTrackId": "1297420a-2832-46d8-8056-a94c389ee592",
+    "analysisTrackId": "108006757",
+    "artist": "Blancah, NeoClassic",
+    "title": "Travessia (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "108006757"
+   },
+   {
+    "registryTrackId": "143b13c6-afec-453b-9bf4-515a1a4c6bf5",
+    "analysisTrackId": "822148238",
+    "artist": "Jamie Stevens, Guy J",
+    "title": "Tassolem (Don't Worry 'bout Me) (Guy J Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "822148238"
+   },
+   {
+    "registryTrackId": "156dbc46-6dae-4d11-83b9-84e0751cf47e",
+    "analysisTrackId": "149937502",
+    "artist": "Ezequiel Arias & Durante",
+    "title": "Dream Controller (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "149937502"
+   },
+   {
+    "registryTrackId": "158fe65e-4a34-422c-95b1-b4ad530832a6",
+    "analysisTrackId": "139291053",
+    "artist": "Guy J",
+    "title": "A Moment Of Clarity",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "139291053"
+   },
+   {
+    "registryTrackId": "15f04fbf-c337-4968-9408-1a277f7fddf1",
+    "analysisTrackId": "126130494",
+    "artist": "Juan Deminicis",
+    "title": "Going Nowhere",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "126130494"
+   },
+   {
+    "registryTrackId": "17c461e2-fd51-47e6-8d86-f56e2b108497",
+    "analysisTrackId": "131536830",
+    "artist": "Santi Mossman",
+    "title": "Crossing Souls",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "131536830"
+   },
+   {
+    "registryTrackId": "197f809a-9397-4829-ade5-7c55f65263f9",
+    "analysisTrackId": "261679069",
+    "artist": "Abity",
+    "title": "Roots  (Gai Barone Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "261679069"
+   },
+   {
+    "registryTrackId": "1ad68a51-6a7f-4a11-b490-60dad3eff115",
+    "analysisTrackId": "b5feb61143a11729",
+    "artist": "Zaleski free download, electronic music",
+    "title": "Fake Dementia",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "218402283"
+   },
+   {
+    "registryTrackId": "1c424335-352b-4d54-9b19-73bb7d55e34f",
+    "analysisTrackId": "93204209",
+    "artist": "Mr. Mojo (DE) & MiekeJames",
+    "title": "Senses (Kyotto Extended Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "93204209"
+   },
+   {
+    "registryTrackId": "1d9501f1-987c-4f76-9fe4-d425cdaea15b",
+    "analysisTrackId": "164847509",
+    "artist": "Christian Hornbostel",
+    "title": "Out of the Matrix",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "164847509"
+   },
+   {
+    "registryTrackId": "1e66a497-33fc-4b85-b1f6-0dd218a93093",
+    "analysisTrackId": "165172491",
+    "artist": "Rezident",
+    "title": "It's All On You (Ezequiel Arias Extended Mix) (feat. Malou)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "165172491"
+   },
+   {
+    "registryTrackId": "1ebd1cb5-c098-4def-9ffe-3498ee97ccea",
+    "analysisTrackId": "204076606",
+    "artist": "Gustin, Around Us",
+    "title": "The Cause (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "204076606"
+   },
+   {
+    "registryTrackId": "1fc5530f-727a-4fe3-be39-56d5034b3775",
+    "analysisTrackId": "47818268",
+    "artist": "Nikhila Hashen",
+    "title": "The Void (Juan Deminicis Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "47818268"
+   },
+   {
+    "registryTrackId": "200830d6-ccc7-4941-93d9-5dd96fce4fc1",
+    "analysisTrackId": "1fbee0681a62c355",
+    "artist": "Hyunji-A",
+    "title": "Memories in Sepia (Jhonny LP & Andrea a Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "189297963"
+   },
+   {
+    "registryTrackId": "2377240c-8a4c-46ec-bfe2-056e8077c3d4",
+    "analysisTrackId": "295983914",
+    "artist": "Rauschhaus",
+    "title": "I Am The Ocean  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "295983914"
+   },
+   {
+    "registryTrackId": "29a839a5-4d5b-474f-8332-d5963aef6662",
+    "analysisTrackId": "324553210",
+    "artist": "Kostya Outta",
+    "title": "Seguro (Paul James Nolan Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "324553210"
+   },
+   {
+    "registryTrackId": "2bd866b0-4d11-44d3-a802-65e800f0b706",
+    "analysisTrackId": "5205001",
+    "artist": "Chris Cargo",
+    "title": "Chemical Dreams",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "5205001"
+   },
+   {
+    "registryTrackId": "2c1c42c4-ca6d-498b-90a1-a55ca318af0d",
+    "analysisTrackId": "130996054",
+    "artist": "SLIDER (SL)",
+    "title": "Echoes of the Hummanaya (Perc Capsule Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "130996054"
+   },
+   {
+    "registryTrackId": "2cc5b5f7-9896-4e8c-a62c-7a341f26ddb5",
+    "analysisTrackId": "95112220",
+    "artist": "Guy J",
+    "title": "No Drama",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "95112220"
+   },
+   {
+    "registryTrackId": "2d02cbd9-259a-42d9-869f-a42261ea4e79",
+    "analysisTrackId": "162700902",
+    "artist": "Victor Crain",
+    "title": "Stolen Journey (DAANN Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "162700902"
+   },
+   {
+    "registryTrackId": "2d99b89d-014d-438e-8076-10ea886567e8",
+    "analysisTrackId": "296019180",
+    "artist": "DJ Ruby",
+    "title": "God Sigma  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "296019180"
+   },
+   {
+    "registryTrackId": "2e48a030-4531-40be-a417-c4876ccb91c8",
+    "analysisTrackId": "76372739",
+    "artist": null,
+    "title": "Insanity",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "76372739"
+   },
+   {
+    "registryTrackId": "2fa76df5-1984-4387-848e-97f00d74c72b",
+    "analysisTrackId": "267684948",
+    "artist": "AIKON, Roman Scott",
+    "title": "Your Call (Hernan Cattaneo & Mercurio Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "267684948"
+   },
+   {
+    "registryTrackId": "34d722f0-07d0-42a9-88c3-46be70054b95",
+    "analysisTrackId": "6406958",
+    "artist": "Roman",
+    "title": "Amay (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "6406958"
+   },
+   {
+    "registryTrackId": "355b6a97-d1b8-49d4-a9f3-ce4801dcbf53",
+    "analysisTrackId": "127128717",
+    "artist": "Four Candles",
+    "title": "Sparkling (Dub Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "127128717"
+   },
+   {
+    "registryTrackId": "35f53d3b-3ecc-493c-b654-c88d52bcb3e2",
+    "analysisTrackId": "260895994",
+    "artist": "John Digweed, Marc Romboy & Nick Muir",
+    "title": "Sigani Meomchun (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "260895994"
+   },
+   {
+    "registryTrackId": "360ff078-9706-432d-b93d-a790f0d4efd2",
+    "analysisTrackId": "273392073",
+    "artist": "Gai Barone, Cary Crank",
+    "title": "You Are Becoming (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "273392073"
+   },
+   {
+    "registryTrackId": "368c0a62-99eb-4c0b-bce4-80b9785d3b97",
+    "analysisTrackId": "255435146",
+    "artist": "Max Wexem",
+    "title": "Move My Body (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "255435146"
+   },
+   {
+    "registryTrackId": "36930724-6cc2-4a93-94a8-4862baf8aeb5",
+    "analysisTrackId": "334665148",
+    "artist": "Unknown Artist",
+    "title": "Always (Tinlicker Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "334665148"
+   },
+   {
+    "registryTrackId": "3a48b21b-e430-4f67-bf21-c65686ae9c35",
+    "analysisTrackId": "288360882",
+    "artist": "Cendryma",
+    "title": "Possible Interlude (Leo Guerrero Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "288360882"
+   },
+   {
+    "registryTrackId": "3cad9dff-892c-46b3-b677-abc286d6c1f0",
+    "analysisTrackId": "174550395",
+    "artist": "K Loveski, Tali Muss",
+    "title": "Expansion  (Day Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "174550395"
+   },
+   {
+    "registryTrackId": "3e41b891-2b21-4394-8110-8da5ffb01702",
+    "analysisTrackId": "196325851",
+    "artist": "Silishteanu",
+    "title": "Calliope (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "196325851"
+   },
+   {
+    "registryTrackId": "3e656ca5-e618-40de-adfc-15e30a552bf1",
+    "analysisTrackId": "132714786",
+    "artist": "Mariano Mellino",
+    "title": "Moments of My Life (feat. Violeta Reynal)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "132714786"
+   },
+   {
+    "registryTrackId": "41a92e26-a20f-4638-9c62-fd2ab1be8dcd",
+    "analysisTrackId": "145398320",
+    "artist": "Tomas Briski",
+    "title": "Kupalo (Tonaco Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "145398320"
+   },
+   {
+    "registryTrackId": "44333181-1902-4e9f-bdfe-e29a5473039b",
+    "analysisTrackId": "175203761",
+    "artist": "ALPHA21 & JUNIOR (SL)",
+    "title": "Time Machine (Imal SL Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "175203761"
+   },
+   {
+    "registryTrackId": "474bb7bf-8196-43a8-897b-1a51eb8c2d1c",
+    "analysisTrackId": "392309904",
+    "artist": "ÃœSHMÃœEL",
+    "title": "Sky Day Pretty (Astrek Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "392309904"
+   },
+   {
+    "registryTrackId": "4af78270-1c29-4dce-a91b-a9dcbd27cf61",
+    "analysisTrackId": "252022882",
+    "artist": null,
+    "title": "Sweep (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "252022882"
+   },
+   {
+    "registryTrackId": "4b085d01-c7b9-42e4-b5a0-8a4a69ba4ad4",
+    "analysisTrackId": "147044248",
+    "artist": "Robin Tordjman",
+    "title": "Educated Wish",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "147044248"
+   },
+   {
+    "registryTrackId": "4d85092e-ce76-423e-af8a-2a9096b29b0b",
+    "analysisTrackId": "184982914",
+    "artist": "Jamie Stevens",
+    "title": "With You (Alex O'Rion Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "184982914"
+   },
+   {
+    "registryTrackId": "4ed109d6-9f03-4027-a457-aac85cd639a3",
+    "analysisTrackId": "0bfcf57b2d0e9b1b",
+    "artist": "Khetouin, Orange & Indigo",
+    "title": "Robot Meditation (Nico Szabo Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "205679666"
+   },
+   {
+    "registryTrackId": "4ed87032-c388-403f-93a2-3f279d7d2ab4",
+    "analysisTrackId": "91507e4beae79018",
+    "artist": "Ric Niels",
+    "title": "Harku (Kolleyio Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "115688794"
+   },
+   {
+    "registryTrackId": "504b538a-e76b-440f-b92a-bcaab730e6fe",
+    "analysisTrackId": "112881196",
+    "artist": "Unknown Artist",
+    "title": "Hyunji-A - Neon Lights (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "112881196"
+   },
+   {
+    "registryTrackId": "5162ebad-09d2-4b44-8a6d-49bcb5f5a15f",
+    "analysisTrackId": "257014405",
+    "artist": "Kebin van Reeken",
+    "title": "Around Us - Deep Down (Kebin van Reeken Remix) [If You Wait]",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "257014405"
+   },
+   {
+    "registryTrackId": "5426cf56-b5b5-4514-b704-6d68f686ee8e",
+    "analysisTrackId": "222004983",
+    "artist": "Nichols+Roark",
+    "title": "CHNKY MNKY  (Stereo Underground Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "222004983"
+   },
+   {
+    "registryTrackId": "544cf31f-4bbb-4e81-b982-be5231dc3937",
+    "analysisTrackId": "150441921",
+    "artist": "Solee",
+    "title": "Loslassen",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "150441921"
+   },
+   {
+    "registryTrackId": "545a0f60-439d-45df-92c8-850a7a4ca41c",
+    "analysisTrackId": "298358265",
+    "artist": "Gorkiz",
+    "title": "Bring Me Your Fire (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "298358265"
+   },
+   {
+    "registryTrackId": "552366b2-c91c-4c31-bc59-c1297a3b4f6e",
+    "analysisTrackId": "454252404",
+    "artist": "Simeon Fuchs, Wattoom, Ignace Paepe",
+    "title": "Geneva (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "454252404"
+   },
+   {
+    "registryTrackId": "56953489-1905-4953-964a-063691d6477c",
+    "analysisTrackId": "140582139",
+    "artist": "Henry Saiz",
+    "title": "Madre Noche",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "140582139"
+   },
+   {
+    "registryTrackId": "5758248f-f64c-416b-8a77-9f6440327361",
+    "analysisTrackId": "122051854",
+    "artist": "DJ Ruby",
+    "title": "Goldrake",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "122051854"
+   },
+   {
+    "registryTrackId": "58e51a43-0e7e-445e-9500-319d634c27a6",
+    "analysisTrackId": "59c75990583e647a",
+    "artist": "Nicolas Doldi",
+    "title": "Simbiosis",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "221372156"
+   },
+   {
+    "registryTrackId": "599270a0-8885-413e-9185-72b501076423",
+    "analysisTrackId": "216702514",
+    "artist": "Circulation",
+    "title": "Sun Angel  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "216702514"
+   },
+   {
+    "registryTrackId": "5a0e53d3-8476-492b-afc2-5b122800eec3",
+    "analysisTrackId": "207426366",
+    "artist": "Dabeat & Kamilo Sanclemente",
+    "title": "Interstellar Pulse",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "207426366"
+   },
+   {
+    "registryTrackId": "5a56be5e-02b0-4038-9716-d7ea74e03820",
+    "analysisTrackId": "113002289",
+    "artist": "Albuquerque, Victor Arruda, Asven",
+    "title": "Bridges  (Molac Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "113002289"
+   },
+   {
+    "registryTrackId": "5b86b1e8-23e9-43f0-879a-2797360c2f87",
+    "analysisTrackId": "147065937",
+    "artist": "Premiere: Last Rhythm vs. Martin Brodin",
+    "title": "Last Rhythm vs. Galaxis (Nick Warren & Nicolas Rada Edit)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "147065937"
+   },
+   {
+    "registryTrackId": "5cb94913-513b-45c8-b7c1-c37669251b92",
+    "analysisTrackId": "289906372",
+    "artist": "Markus Swarz",
+    "title": "Glow (Matias Vega Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "289906372"
+   },
+   {
+    "registryTrackId": "5da002dc-09e3-4897-8720-e161cc2c698c",
+    "analysisTrackId": "150079402",
+    "artist": "Indigo Man",
+    "title": "Similarity (MAYRO Remix) [Undergroove Music]",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "150079402"
+   },
+   {
+    "registryTrackId": "5da98683-263a-4611-999d-a4b88a3eb7ae",
+    "analysisTrackId": "94f540ccea6f7c0b",
+    "artist": "Nørth Drive",
+    "title": "New Beginnings",
+    "bpm": 120.00081976744342,
+    "durationSeconds": null,
+    "rekordboxContentId": "105594275"
+   },
+   {
+    "registryTrackId": "5f445e2b-3014-4c8c-87d0-2867954f01d5",
+    "analysisTrackId": "67289614",
+    "artist": "Premiere: Temple Gate",
+    "title": "Pure Distance (Zankee Gulati Remix) [Warung Recordings]",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "67289614"
+   },
+   {
+    "registryTrackId": "613dde97-c3a1-440b-b7ee-6fcce3499974",
+    "analysisTrackId": "221586493",
+    "artist": "Nordfold",
+    "title": "Praise The Sun (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "221586493"
+   },
+   {
+    "registryTrackId": "619829ae-5d54-4cd8-96e9-52de1f193bba",
+    "analysisTrackId": "64427427",
+    "artist": "London Grammar (Antdot & Vicentini Remix) ",
+    "title": "Hey Now ",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "64427427"
+   },
+   {
+    "registryTrackId": "656d1201-1b72-41c4-9ead-67e6030c62cd",
+    "analysisTrackId": "161857426",
+    "artist": "Anima Music & Martin Magal",
+    "title": "Planet (Extended Mix) [Siona Records]",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "161857426"
+   },
+   {
+    "registryTrackId": "65a46e0e-2c60-4745-8318-ea9a7398215c",
+    "analysisTrackId": "248845745",
+    "artist": "Unknown Artist",
+    "title": "Perpetual Remastered (Brigado Crew Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "248845745"
+   },
+   {
+    "registryTrackId": "66f25233-cd83-44e4-a139-884345fe2208",
+    "analysisTrackId": "338288414",
+    "artist": "Chris Sterio, Stan Seba",
+    "title": "The Truth (JP Mantero Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "338288414"
+   },
+   {
+    "registryTrackId": "67b4aa7c-a077-466c-bea5-485067807d03",
+    "analysisTrackId": "265053653",
+    "artist": "Unknown Artist",
+    "title": "Back To The Roots",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "265053653"
+   },
+   {
+    "registryTrackId": "689522ec-5811-48a7-96a2-5e337aa36e5c",
+    "analysisTrackId": "67680444",
+    "artist": "Redfreya",
+    "title": "Forever",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "67680444"
+   },
+   {
+    "registryTrackId": "69e7c505-4c47-4766-a27e-a0055ccaa6ac",
+    "analysisTrackId": "211882462",
+    "artist": "Alex Niggemann",
+    "title": "Exos (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "211882462"
+   },
+   {
+    "registryTrackId": "6b2ab0cc-ca97-4e3a-a01b-70d1611f9579",
+    "analysisTrackId": "178895511",
+    "artist": "Mike Rish",
+    "title": "Patenz (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "178895511"
+   },
+   {
+    "registryTrackId": "6be019ef-068d-4c2c-9b27-a2cdf982e641",
+    "analysisTrackId": "155254467",
+    "artist": null,
+    "title": "Mago (MoM and Hot TuneiK Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "155254467"
+   },
+   {
+    "registryTrackId": "6d64805d-0f32-4e69-9e6a-7097df53dae0",
+    "analysisTrackId": "d49e92a8e8ffb9ec",
+    "artist": "SALAZAR (COL)",
+    "title": "Laniakea",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "265895619"
+   },
+   {
+    "registryTrackId": "6e7ffbcc-9cde-408d-bb51-5f832a424bc5",
+    "analysisTrackId": "137127251",
+    "artist": "Rebeat & Parlando",
+    "title": "Viola",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "137127251"
+   },
+   {
+    "registryTrackId": "6f2193d1-7bc0-4634-8637-f566537adbaa",
+    "analysisTrackId": "220139152",
+    "artist": "Mats Westbroek & Guy Didden",
+    "title": "Rising Sun (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "220139152"
+   },
+   {
+    "registryTrackId": "6f3bd402-ae43-4e25-959f-d45c317599b0",
+    "analysisTrackId": "2b4bdabdb4f59e19",
+    "artist": "Deacon Cross",
+    "title": "Fire in the Swamp feat. Sensi (Lemon8 _Inner Sanctuary_ Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "21453500"
+   },
+   {
+    "registryTrackId": "6f70eb29-d18f-4eed-bf6d-f72842718a0e",
+    "analysisTrackId": "328999441",
+    "artist": "Unknown Artist",
+    "title": "Slice Of Life (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "328999441"
+   },
+   {
+    "registryTrackId": "721241e5-6124-4688-80b6-da5e4e028999",
+    "analysisTrackId": "303271594",
+    "artist": "Gai Barone",
+    "title": "Anzoo (Original MIx)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "303271594"
+   },
+   {
+    "registryTrackId": "7279e0ec-fe98-4b5f-b27f-536d69d62d95",
+    "analysisTrackId": "106719059",
+    "artist": null,
+    "title": "Golden Flow (Berdu Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "106719059"
+   },
+   {
+    "registryTrackId": "737063ba-c264-4c69-b297-1ac59035f279",
+    "analysisTrackId": "176949103",
+    "artist": "Mike Rish",
+    "title": "Buckled Sine",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "176949103"
+   },
+   {
+    "registryTrackId": "739c09cf-f76b-48d3-96e2-685b1a3159b6",
+    "analysisTrackId": "278163048",
+    "artist": "Ilias Katelanos, Plecta, Anonimat",
+    "title": "Coaster  (Durante Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "278163048"
+   },
+   {
+    "registryTrackId": "75be21d1-503f-415e-a5b6-6c3c45477f81",
+    "analysisTrackId": "215312925",
+    "artist": "Alex O'Rion",
+    "title": "Void",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "215312925"
+   },
+   {
+    "registryTrackId": "77405332-0d64-4507-a994-68d69584f3a8",
+    "analysisTrackId": "178962150",
+    "artist": "Fernando Olaya, Gorkiz",
+    "title": "Disco Pulse (Alan Schultz Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "178962150"
+   },
+   {
+    "registryTrackId": "786b7671-2275-4d5e-a17d-7f2ca4c7de20",
+    "analysisTrackId": "96246335",
+    "artist": "Alex Kennon & Karmon",
+    "title": "Alive",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "96246335"
+   },
+   {
+    "registryTrackId": "7abdb5ed-6b6f-419a-b874-44fbe4a47755",
+    "analysisTrackId": "91021750",
+    "artist": "Gentleman (DJ)",
+    "title": "Whispers",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "91021750"
+   },
+   {
+    "registryTrackId": "7af4df3c-9a79-4645-943e-74194518516f",
+    "analysisTrackId": "61677323",
+    "artist": "NUFECTS & Juan Deminicis",
+    "title": "Clover (Patch Park Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "61677323"
+   },
+   {
+    "registryTrackId": "7d417117-bd98-4713-89e8-86423b6fed35",
+    "analysisTrackId": "108424102",
+    "artist": "2AA.-Depeche Mode",
+    "title": "Behind The Wheel (Soundexile Tribute remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "108424102"
+   },
+   {
+    "registryTrackId": "7d5fe0d9-8728-436a-baee-82e62f243770",
+    "analysisTrackId": "100980813",
+    "artist": "Yadek",
+    "title": "Arrakis (Anton Make & Fonarev Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "100980813"
+   },
+   {
+    "registryTrackId": "7ff09643-0332-4610-948c-2ffe48df1a39",
+    "analysisTrackId": "197332567",
+    "artist": "John Digweed (Randall Jones & Ariaano REMIX)",
+    "title": "Thunderbird",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "197332567"
+   },
+   {
+    "registryTrackId": "842fde7b-d552-4017-8bde-c5d26d01f88c",
+    "analysisTrackId": "41978304",
+    "artist": "Rich Curtis",
+    "title": "Don't Throw That Away, I'll Eat It (Kostya Outta Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "41978304"
+   },
+   {
+    "registryTrackId": "84af1152-afff-4b91-a820-9df847702ce7",
+    "analysisTrackId": "71487978",
+    "artist": "Mahandana",
+    "title": "Blossom (Audio Junkies Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "71487978"
+   },
+   {
+    "registryTrackId": "86d1d64f-f02f-4a9b-8250-06ea028689c7",
+    "analysisTrackId": "179335466",
+    "artist": "Sunburstz",
+    "title": "Good Times (Paul Daze Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "179335466"
+   },
+   {
+    "registryTrackId": "8704bb52-9c29-4721-ac5d-efb1f5819a7a",
+    "analysisTrackId": "701e80ecb8b8b990",
+    "artist": "Culoe de Song",
+    "title": "Mount Zion (Jonathan Kaspar Remix)",
+    "bpm": 122.99987500000162,
+    "durationSeconds": null,
+    "rekordboxContentId": "109060520"
+   },
+   {
+    "registryTrackId": "8724ac0a-e14a-494b-9d82-4fadd83f1274",
+    "analysisTrackId": "254362120",
+    "artist": "Luciano Scheffer",
+    "title": "Inferno (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "254362120"
+   },
+   {
+    "registryTrackId": "87e0ef85-2833-4a02-b923-f20191c49771",
+    "analysisTrackId": "808660277",
+    "artist": "Fernando Olaya, Gorkiz",
+    "title": "Disco Pulse (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "808660277"
+   },
+   {
+    "registryTrackId": "898277ff-89d2-45a3-a28c-edb26ed90a18",
+    "analysisTrackId": "258400716",
+    "artist": "Stereo Underground",
+    "title": "Above The Clouds (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "258400716"
+   },
+   {
+    "registryTrackId": "8a48c21c-7b72-49b5-9b62-a35c680dd785",
+    "analysisTrackId": "223054828",
+    "artist": "Guy Mantzur & Chicola",
+    "title": "Galactica",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "223054828"
+   },
+   {
+    "registryTrackId": "8aa88c5c-a444-4ece-a2f7-62501b86b492",
+    "analysisTrackId": "49006566",
+    "artist": "McKeown & Bassiray",
+    "title": "An Introduction (Ricky Ryan & Maze 28 Reform)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "49006566"
+   },
+   {
+    "registryTrackId": "8b4c84b5-d588-4563-b81b-ca7141d5a7a3",
+    "analysisTrackId": "71250442",
+    "artist": "Jamie Stevens",
+    "title": "Dust (Hernan Cattaneo & Mercurio Remix) (feat. French For Rabbits)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "71250442"
+   },
+   {
+    "registryTrackId": "8dd65f28-39fe-438c-b2c2-42743d010a07",
+    "analysisTrackId": "159853505",
+    "artist": "Lonya",
+    "title": "Sadness (Ziger Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "159853505"
+   },
+   {
+    "registryTrackId": "8edead50-26b2-4e56-81eb-2c85ef9d59d9",
+    "analysisTrackId": "59216092",
+    "artist": "Guy J",
+    "title": "Beast Of Sea",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "59216092"
+   },
+   {
+    "registryTrackId": "90774b00-c029-49ed-8a6b-0ee266b004bc",
+    "analysisTrackId": "267136888",
+    "artist": "Juan Deminicis",
+    "title": "Dmt",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "267136888"
+   },
+   {
+    "registryTrackId": "91002f09-aa29-45e1-9ea8-e1a51be884e5",
+    "analysisTrackId": "287522618",
+    "artist": "Matan Caspi",
+    "title": "Behind You  (Rick Pier O'Neil Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "287522618"
+   },
+   {
+    "registryTrackId": "9150196c-498a-4fad-b27f-fe44c7a89cff",
+    "analysisTrackId": "26116378",
+    "artist": "Andy Woldman",
+    "title": "Rome (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "26116378"
+   },
+   {
+    "registryTrackId": "92b6bd20-9de0-4954-bc69-848e6186a7cb",
+    "analysisTrackId": "132269919",
+    "artist": "Ruben Karapetyan",
+    "title": "Cycling Through Amsterdam (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "132269919"
+   },
+   {
+    "registryTrackId": "9589b7bc-4fc2-450b-a66e-ea1e055f7d1d",
+    "analysisTrackId": "186920533",
+    "artist": "Patch Park",
+    "title": "Spacious (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "186920533"
+   },
+   {
+    "registryTrackId": "95eb94f5-cd37-43bb-af2e-043e8ed07071",
+    "analysisTrackId": "51829056",
+    "artist": "Dowden & Mazayr",
+    "title": "Deflator (Montw Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "51829056"
+   },
+   {
+    "registryTrackId": "9641c357-426a-4222-b658-19c42dfb573d",
+    "analysisTrackId": "213603649",
+    "artist": "Adana Twins",
+    "title": "Ortus",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "213603649"
+   },
+   {
+    "registryTrackId": "9663e4c1-87a9-4857-bf17-6e56bf7ad327",
+    "analysisTrackId": "221225848",
+    "artist": "Unknown Artist",
+    "title": "Tension (Hyunji-A Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "221225848"
+   },
+   {
+    "registryTrackId": "984003f6-e88b-48ca-bf3a-becc7f0ff996",
+    "analysisTrackId": "259751971",
+    "artist": "Franco Camiolo & Yonsh",
+    "title": "Clix",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "259751971"
+   },
+   {
+    "registryTrackId": "994f8db4-a0ef-4682-8908-1ab8ce40a7e5",
+    "analysisTrackId": "248501944",
+    "artist": "Guy J",
+    "title": "Million Years from Now",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "248501944"
+   },
+   {
+    "registryTrackId": "9a1e9a5b-4b3a-4f77-afb7-a642ae11ce3a",
+    "analysisTrackId": "209890436",
+    "artist": "Danjo (ITA)",
+    "title": "Believe In Me (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "209890436"
+   },
+   {
+    "registryTrackId": "9bfc9198-768a-4b99-89b4-6f6f4164b3ba",
+    "analysisTrackId": "151375374",
+    "artist": "Will DeKeizer",
+    "title": "Dixieland",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "151375374"
+   },
+   {
+    "registryTrackId": "9c83fc07-3d41-4484-9911-cfbdc6917e2c",
+    "analysisTrackId": "71735242",
+    "artist": "Kamilo Sanclemente & Mauro Aguirre",
+    "title": "Goldes Eyes",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "71735242"
+   },
+   {
+    "registryTrackId": "9d6121f0-cc48-47f4-a28b-8cb08d368981",
+    "analysisTrackId": "83960053",
+    "artist": "Guy J",
+    "title": "Surreal",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "83960053"
+   },
+   {
+    "registryTrackId": "9d8a884c-63ef-4aca-8bd9-d8feb78abdbf",
+    "analysisTrackId": "190209968",
+    "artist": "Maze 28",
+    "title": "Quantum Touch",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "190209968"
+   },
+   {
+    "registryTrackId": "9dbf61bc-e641-40b2-9f2c-cead733563bd",
+    "analysisTrackId": "195172233",
+    "artist": "Redspace, NIQLA",
+    "title": "Calling All the Freaks (Dub)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "195172233"
+   },
+   {
+    "registryTrackId": "9f2958d2-f89e-46da-87ab-b697dbfb72a3",
+    "analysisTrackId": "267522164",
+    "artist": "Joris Voorn - Yotto ",
+    "title": "Antigone (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "267522164"
+   },
+   {
+    "registryTrackId": "9fc5dccc-116b-44fb-a756-91974e5c72fc",
+    "analysisTrackId": "256072792",
+    "artist": "Doug Crawford",
+    "title": "Darkness Watches (Michael A Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "256072792"
+   },
+   {
+    "registryTrackId": "a1731db4-8016-4c80-80a9-c51afef71737",
+    "analysisTrackId": "199952926",
+    "artist": "Kamilo Sanclemente, M.O.S., Andre Moret",
+    "title": "Perception  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "199952926"
+   },
+   {
+    "registryTrackId": "a2e01aaa-d630-403a-91c8-8050a7914273",
+    "analysisTrackId": "225606451",
+    "artist": "Hobin Rude",
+    "title": "Oblique - Original Mix",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "225606451"
+   },
+   {
+    "registryTrackId": "a646cca9-ce6b-4ad2-8e19-048265312a71",
+    "analysisTrackId": "825063159",
+    "artist": "UNIV3RSE (sL)",
+    "title": "Rise of Shadows (Sashy Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "825063159"
+   },
+   {
+    "registryTrackId": "a661160e-2d29-40d5-93df-a23a33a3c2d3",
+    "analysisTrackId": "109113690",
+    "artist": "Blake.08",
+    "title": "High Fidelity (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "109113690"
+   },
+   {
+    "registryTrackId": "a7153ecc-aa55-4a23-a329-439ce9f3a988",
+    "analysisTrackId": "12941114",
+    "artist": "Adana Twins & Ocean Flor",
+    "title": "Keep On Coming (Ivory Re-Build)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "12941114"
+   },
+   {
+    "registryTrackId": "a9e69980-5307-4466-be10-6a77506aacc3",
+    "analysisTrackId": "64700225",
+    "artist": "Dosem",
+    "title": "Ultrarave (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "64700225"
+   },
+   {
+    "registryTrackId": "ab34c031-8a08-4c96-b39a-b26c64895106",
+    "analysisTrackId": "606691724",
+    "artist": "K Loveski, Tali Muss",
+    "title": "The Same Story  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "606691724"
+   },
+   {
+    "registryTrackId": "ab4626a6-cd30-4dbe-b27f-f07d2fad96ee",
+    "analysisTrackId": "52729345",
+    "artist": "Redemption Sound",
+    "title": "Flying Low",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "52729345"
+   },
+   {
+    "registryTrackId": "abd51aa1-226f-4fa9-8b35-6bcdbd993848",
+    "analysisTrackId": "115785887",
+    "artist": "Guy Didden",
+    "title": "I'll Be There (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "115785887"
+   },
+   {
+    "registryTrackId": "acf68314-afaf-4e27-8088-e1f440938a18",
+    "analysisTrackId": "228952200",
+    "artist": "Cary Crank",
+    "title": "Beyond the Horizon (Redspace Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "228952200"
+   },
+   {
+    "registryTrackId": "adb35cf7-eeed-4a41-ae1b-345ae4420220",
+    "analysisTrackId": "177587760",
+    "artist": "Mike Rish",
+    "title": "Platform",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "177587760"
+   },
+   {
+    "registryTrackId": "b07ebfd7-79d7-4789-8651-1b094e640d60",
+    "analysisTrackId": "a5d4c6029ce73913",
+    "artist": "George Alhabel",
+    "title": "Xfalls",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "167882000"
+   },
+   {
+    "registryTrackId": "b2fc1033-b388-4da5-a2e3-69010f56a8f2",
+    "analysisTrackId": "109260677",
+    "artist": "MAXI MERAKI",
+    "title": "Wanna Make Love",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "109260677"
+   },
+   {
+    "registryTrackId": "b42f7b98-0069-416c-b45c-0737bf5dad33",
+    "analysisTrackId": "196326859",
+    "artist": "Vakabular, Workover",
+    "title": "Magic Island (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "196326859"
+   },
+   {
+    "registryTrackId": "b4d7673f-7e0c-4816-aa04-aee099b7768c",
+    "analysisTrackId": "76479893",
+    "artist": "Dharmalogy & Sanjay Dutta",
+    "title": "Worlds Apart (Aman Anand Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "76479893"
+   },
+   {
+    "registryTrackId": "b531209d-7ff8-4e1b-a600-65af68b36d35",
+    "analysisTrackId": "709006175",
+    "artist": "Cary Crank",
+    "title": "Beyond the Horizon (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "709006175"
+   },
+   {
+    "registryTrackId": "b5f54573-0ad1-4105-b82a-bf635f7aba4d",
+    "analysisTrackId": "250483682",
+    "artist": "DEZ (AR)",
+    "title": "Closure (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "250483682"
+   },
+   {
+    "registryTrackId": "b6369e80-8c3e-4b33-a86a-360b84f91fe2",
+    "analysisTrackId": "238219373",
+    "artist": "Hobin Rude",
+    "title": "Mirror (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "238219373"
+   },
+   {
+    "registryTrackId": "b8aeea81-60ec-420e-8000-19eb31e39ba8",
+    "analysisTrackId": "296198380",
+    "artist": "BERDU",
+    "title": "Cmd (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "296198380"
+   },
+   {
+    "registryTrackId": "b8dccec0-d801-4989-8ddd-9f4b7d8b52c3",
+    "analysisTrackId": "160451162",
+    "artist": "Guy Mantzur & Kamilo Sanclemente",
+    "title": "The Future is in the Past",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "160451162"
+   },
+   {
+    "registryTrackId": "ba4f7e4b-ada1-4924-bc0d-5b32d1017cb0",
+    "analysisTrackId": "948461238",
+    "artist": "Kebin Van Reeken",
+    "title": "Reset (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "948461238"
+   },
+   {
+    "registryTrackId": "bbf1bbe8-5a8a-4de3-8fd8-08ddb0c193fa",
+    "analysisTrackId": "30645449",
+    "artist": "Sandra Collins & Micke",
+    "title": "Thirteen (Quivver Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "30645449"
+   },
+   {
+    "registryTrackId": "bf2cdccc-9281-400d-9beb-69be8e824348",
+    "analysisTrackId": "41335539",
+    "artist": "Santi Mossman",
+    "title": "Exitz (Official Visualizer)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "41335539"
+   },
+   {
+    "registryTrackId": "c4789223-d8ea-4d72-8d51-a7f81d79819f",
+    "analysisTrackId": "95433704",
+    "artist": "Braian Perello",
+    "title": "Deepmind",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "95433704"
+   },
+   {
+    "registryTrackId": "c5337675-895e-4315-ad8d-6365cdb92433",
+    "analysisTrackId": "13668148",
+    "artist": "Layton Giordani & Bart Skils",
+    "title": "Deadly Valentine",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "13668148"
+   },
+   {
+    "registryTrackId": "c60e1cd5-43ac-4ce1-b06e-de717d202ce0",
+    "analysisTrackId": "30210812",
+    "artist": "MUUK' & Cendryma",
+    "title": "G-Force",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "30210812"
+   },
+   {
+    "registryTrackId": "c8ea5668-917d-479e-8080-e215b4b731c6",
+    "analysisTrackId": "181009759",
+    "artist": "Claudio Cornejo (AR)",
+    "title": "Infinity (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "181009759"
+   },
+   {
+    "registryTrackId": "c9fc1308-53e8-46e4-b80c-617449e8a358",
+    "analysisTrackId": "49008435",
+    "artist": "Thomas Gandey & Glusko",
+    "title": "Thomas Gandey & Glusko - Disappear (Patrice Bäumel Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "49008435"
+   },
+   {
+    "registryTrackId": "ca01d04b-d070-49f6-9b8f-403c6ad1ea27",
+    "analysisTrackId": "running_in_circles",
+    "artist": "Nico Echaniz",
+    "title": "Running in Circles (Dion Paola AUS Remix)",
+    "bpm": 122,
+    "durationSeconds": 480,
+    "rekordboxContentId": "177411067"
+   },
+   {
+    "registryTrackId": "caa7192e-8c1e-43ba-bdba-cbad709d3ccb",
+    "analysisTrackId": "aebf9b8b36831303",
+    "artist": "Madloch",
+    "title": "Closure",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "181178506"
+   },
+   {
+    "registryTrackId": "cb99e120-2523-484d-bc3c-c4b5d63dd37c",
+    "analysisTrackId": "174984092",
+    "artist": "Tato Seco",
+    "title": "Jikai Made (HAFT Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "174984092"
+   },
+   {
+    "registryTrackId": "cc3850d7-e579-43c2-93c1-e1b6f1d772dc",
+    "analysisTrackId": "113804395",
+    "artist": "Unknown Artist",
+    "title": "Thoughts (Rob Hilgen) [Future Avenue]",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "113804395"
+   },
+   {
+    "registryTrackId": "cd969ce5-fa25-4e1d-818f-dd92e2bf1710",
+    "analysisTrackId": "128606484",
+    "artist": "TYSHER",
+    "title": "Creatures of the Dark (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "128606484"
+   },
+   {
+    "registryTrackId": "cdb80dbc-94b2-4d8a-b2f7-012dc1644280",
+    "analysisTrackId": "107218331",
+    "artist": "Julian Millan",
+    "title": "Cutting Grapes",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "107218331"
+   },
+   {
+    "registryTrackId": "ce6c4c0c-ec9f-457c-a516-7a280c61762b",
+    "analysisTrackId": "97ffc68119e3f1ee",
+    "artist": "Mauro Scollo",
+    "title": "Secret Love",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "248938279"
+   },
+   {
+    "registryTrackId": "d037b188-2c5d-4313-9f6b-da22e7825679",
+    "analysisTrackId": "33809381",
+    "artist": "Sonicvibe",
+    "title": "Recurring Dreams",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "33809381"
+   },
+   {
+    "registryTrackId": "d0534465-89e9-4bbc-87e4-7271f2feef59",
+    "analysisTrackId": "265604481",
+    "artist": "Gowzer",
+    "title": "Diamond Sky",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "265604481"
+   },
+   {
+    "registryTrackId": "d16bf1fa-c459-4edd-b24e-012faa029fe4",
+    "analysisTrackId": "305855816",
+    "artist": "Hicky & Kalo, Kabi (AR)",
+    "title": " ",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "305855816"
+   },
+   {
+    "registryTrackId": "d3296db1-a862-4698-b4e4-82e3c5ae0c82",
+    "analysisTrackId": "197314345",
+    "artist": "Nick Warren & Mercurio",
+    "title": "Turbulence",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "197314345"
+   },
+   {
+    "registryTrackId": "d3e529ea-1d95-46ca-babc-83dc481e86db",
+    "analysisTrackId": "62087872",
+    "artist": "Gux Jimenez & Kurt Caesar",
+    "title": "The Garden of Love (Night Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "62087872"
+   },
+   {
+    "registryTrackId": "d4fa1c98-7657-4ae9-bdb9-b3c147a03c3c",
+    "analysisTrackId": "155203788",
+    "artist": "Unknown Artist",
+    "title": "Progressive Soundscapes (Michael a Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "155203788"
+   },
+   {
+    "registryTrackId": "d501296c-e941-4641-8e45-495ac759cec5",
+    "analysisTrackId": "17257082",
+    "artist": "FJL",
+    "title": "Rare Wizards",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "17257082"
+   },
+   {
+    "registryTrackId": "d5aa154c-64f6-4313-8cf8-c80d6ea9ad62",
+    "analysisTrackId": "151529063",
+    "artist": "Cendryma",
+    "title": "Repressure (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "151529063"
+   },
+   {
+    "registryTrackId": "d63ef534-fa0c-4c94-938b-dd99ed0850e3",
+    "analysisTrackId": "250178521",
+    "artist": "Chris Cargo",
+    "title": "Shimmer",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "250178521"
+   },
+   {
+    "registryTrackId": "d66e59c8-3c5f-4682-8628-70ae79655590",
+    "analysisTrackId": "111735578",
+    "artist": "Hobin Rude",
+    "title": "Prism",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "111735578"
+   },
+   {
+    "registryTrackId": "d6b1eeb4-45f6-442e-b762-c69b1cd12816",
+    "analysisTrackId": "125590215",
+    "artist": "Laroz & Yuvee",
+    "title": "Rhythm In Motion (Edit)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "125590215"
+   },
+   {
+    "registryTrackId": "d957f130-6353-45ad-b75a-8f1c92a41b85",
+    "analysisTrackId": "151047327",
+    "artist": "Jamie Stevens, Zankee Gulati",
+    "title": "Ruthless  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "151047327"
+   },
+   {
+    "registryTrackId": "d9f015d9-62d6-49c8-b979-f528acf87b61",
+    "analysisTrackId": "251366017",
+    "artist": "Guy J",
+    "title": "Worlds Apart",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "251366017"
+   },
+   {
+    "registryTrackId": "daaa4707-6153-49b6-86ba-7bf7ccab9ea8",
+    "analysisTrackId": "121895210",
+    "artist": "Unknown Artist",
+    "title": "Pleiadians (Kostya Outta Remix) [Timeless Moment]",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "121895210"
+   },
+   {
+    "registryTrackId": "daf2aa5e-3ebd-4903-b0c6-bc03c92b5807",
+    "analysisTrackId": "616078770",
+    "artist": "Jamie Stevens, Zankee Gulati",
+    "title": "Running  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "616078770"
+   },
+   {
+    "registryTrackId": "db40ac8a-e829-4703-8cf2-35358b838e5e",
+    "analysisTrackId": "39644967",
+    "artist": "Weird Sounding Dude",
+    "title": "A Mountain's Heartbeat (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "39644967"
+   },
+   {
+    "registryTrackId": "dbd06762-0a1f-4881-8caa-d48bf18fa0e6",
+    "analysisTrackId": "6789748c512b8b8b",
+    "artist": "Zaleski",
+    "title": "Wild Control",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "233595509"
+   },
+   {
+    "registryTrackId": "dc84be0a-589f-4e27-86dd-35f081b76d8e",
+    "analysisTrackId": "063b6360e706fc9a",
+    "artist": null,
+    "title": null,
+    "bpm": 120.99831976744392,
+    "durationSeconds": null,
+    "rekordboxContentId": "270143076"
+   },
+   {
+    "registryTrackId": "dc953b0f-d17e-4d38-aa90-78c2aa1a7b93",
+    "analysisTrackId": "306935407",
+    "artist": "Moodfreak, Planty Snips",
+    "title": "Dracaena (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "306935407"
+   },
+   {
+    "registryTrackId": "de69c3b4-0a5a-4251-91df-329cdb22e268",
+    "analysisTrackId": "131082997",
+    "artist": "Unknown Artist",
+    "title": "Phoenix (Hernan Cattaneo & Mercurio Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "131082997"
+   },
+   {
+    "registryTrackId": "df3b81b0-2014-4fda-a934-667e8abee73b",
+    "analysisTrackId": "309048519",
+    "artist": "Kebin Van Reeken",
+    "title": "Sax Talk  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "309048519"
+   },
+   {
+    "registryTrackId": "dfa29727-e0b9-427f-9d3e-9975c0096cc9",
+    "analysisTrackId": "6976011",
+    "artist": "Jamie Stevens & Meeting Molly",
+    "title": "Illusionist (Hicky & Kalo 'Stereo 6AM' Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "6976011"
+   },
+   {
+    "registryTrackId": "e265d4d7-b50c-4ad4-b4a2-ea1d48908426",
+    "analysisTrackId": "88456727",
+    "artist": "Romansmitarello",
+    "title": "Bootes (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "88456727"
+   },
+   {
+    "registryTrackId": "e2fcdb02-b99b-4582-abe0-f4d78aa9f1f8",
+    "analysisTrackId": "209886777",
+    "artist": "AdriÃ  FalcÃ³",
+    "title": "Mantra (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "209886777"
+   },
+   {
+    "registryTrackId": "e6c94db5-1c97-4fc9-80ab-d647ae8c99d5",
+    "analysisTrackId": "469085094",
+    "artist": "Uros Bosnjak, Jerpa",
+    "title": "What Can Young People Do  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "469085094"
+   },
+   {
+    "registryTrackId": "e6d05fa3-4a96-4733-bc72-d67b404a7add",
+    "analysisTrackId": "84528596",
+    "artist": "COQUEIT",
+    "title": "Bioweapons",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "84528596"
+   },
+   {
+    "registryTrackId": "e8082425-f03a-4759-9da7-9d1d87e8cfc4",
+    "analysisTrackId": "57911377",
+    "artist": "Valdovinos",
+    "title": "Yellow Flowers",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "57911377"
+   },
+   {
+    "registryTrackId": "e86d1d86-147c-4064-8788-5c2fc250a221",
+    "analysisTrackId": "334987008",
+    "artist": "New Jackson",
+    "title": "The Night Mail  (Simon Vuarambon Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "334987008"
+   },
+   {
+    "registryTrackId": "e8f4e992-35d3-4b97-94ed-66ed90a3b8b9",
+    "analysisTrackId": "225256069",
+    "artist": "Praise (BR)",
+    "title": "Vangada (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "225256069"
+   },
+   {
+    "registryTrackId": "e9ef1a1f-c761-4b71-8898-11bd9afaf909",
+    "analysisTrackId": "220526404",
+    "artist": "Maze 28",
+    "title": "Deceptions (EMPHI Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "220526404"
+   },
+   {
+    "registryTrackId": "ead5232d-2b00-467b-b420-3abe90906a62",
+    "analysisTrackId": "536124026",
+    "artist": "Marc Lenz",
+    "title": "Voodooland  (Original Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "536124026"
+   },
+   {
+    "registryTrackId": "eb79823d-064f-4bfb-bd1c-149fc7b1da52",
+    "analysisTrackId": "523140149",
+    "artist": "Sean Finn, Funkera",
+    "title": "The Man with the Red Face (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "523140149"
+   },
+   {
+    "registryTrackId": "ecb46582-064d-4668-8643-1f5c80cc4335",
+    "analysisTrackId": "65348814",
+    "artist": "Alan Cerra",
+    "title": "End of the Line (Gai Barone Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "65348814"
+   },
+   {
+    "registryTrackId": "ed249d39-5ee7-4c0b-92b7-229b68a55cfa",
+    "analysisTrackId": "91626644",
+    "artist": "Dastan & Gux Jimenez",
+    "title": "High Priestess (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "91626644"
+   },
+   {
+    "registryTrackId": "ed72f7f1-b0f2-490c-8c94-84a3ca2ede13",
+    "analysisTrackId": "186323791",
+    "artist": "Niko Ava",
+    "title": "Freedom",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "186323791"
+   },
+   {
+    "registryTrackId": "ee58802a-46dd-4938-b092-3f73bf34ffc8",
+    "analysisTrackId": "34953003",
+    "artist": "Ruben Karapetyan",
+    "title": "Neurotransmitter (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "34953003"
+   },
+   {
+    "registryTrackId": "ef46bea9-a8ef-4da4-8238-dd5ade009949",
+    "analysisTrackId": "256111877",
+    "artist": "Guy J",
+    "title": "Just Rain",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "256111877"
+   },
+   {
+    "registryTrackId": "efe0ef05-e6ac-4ed5-b527-d80d4d68b4e2",
+    "analysisTrackId": "63033281",
+    "artist": "Disto (SL)",
+    "title": "Closing Duties",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "63033281"
+   },
+   {
+    "registryTrackId": "efeda0b0-66ed-4af7-b656-69697d14f43d",
+    "analysisTrackId": "146409327",
+    "artist": "John Creamer & Stephane K",
+    "title": "I Wish You Were Here (Paul Thomas Extended Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "146409327"
+   },
+   {
+    "registryTrackId": "f1a5d6a0-2c28-4a9b-94e3-ae5af6fe9208",
+    "analysisTrackId": "287811539",
+    "artist": "Morttagua",
+    "title": "Andromedans (Taylan Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "287811539"
+   },
+   {
+    "registryTrackId": "f1aa19c2-8ad7-47ed-aae0-b4641f5ef96c",
+    "analysisTrackId": "209090523",
+    "artist": "Yotto & Something Good",
+    "title": "Love Shop (Extended Mix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "209090523"
+   },
+   {
+    "registryTrackId": "f218dd5c-f6b8-4ed6-83e1-89670aa508f8",
+    "analysisTrackId": "58573656",
+    "artist": "Franky Wah & Hernan Cattaneo",
+    "title": "Groovejet",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "58573656"
+   },
+   {
+    "registryTrackId": "f35486db-c6b7-4855-8a2c-c15304546de3",
+    "analysisTrackId": "23479637",
+    "artist": "Audio Junkies",
+    "title": "Aspects of Rhythm",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "23479637"
+   },
+   {
+    "registryTrackId": "f546b46f-35e8-443e-b2a8-9668a403de71",
+    "analysisTrackId": "75682617",
+    "artist": "Tantum",
+    "title": "Out of Nowhere Subandrio Remix",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "75682617"
+   },
+   {
+    "registryTrackId": "f759a92d-2367-4296-9072-39ce740c6391",
+    "analysisTrackId": "18312288",
+    "artist": "Jamie Stevens & Meeting Molly",
+    "title": "Illusionist (Kasey Taylor Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "18312288"
+   },
+   {
+    "registryTrackId": "f76b55d9-fb3a-455a-92f7-2c8b9ed4757c",
+    "analysisTrackId": "236244727",
+    "artist": "Ernes Guevara",
+    "title": "Aphanisis (Federico Flores Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "236244727"
+   },
+   {
+    "registryTrackId": "fc283c57-482a-4cba-ad14-5d1fb815010c",
+    "analysisTrackId": "c9e43cad11b1c7a0",
+    "artist": "Sadra",
+    "title": "Sumatra (Meline Remix)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "135051108"
+   },
+   {
+    "registryTrackId": "fccc0628-3315-42fe-8325-9775b2d8e2ac",
+    "analysisTrackId": "102974150",
+    "artist": "The Chemicals Brothers",
+    "title": "The Pills Won't Help You Now (Juani Ramirez Edit)",
+    "bpm": null,
+    "durationSeconds": null,
+    "rekordboxContentId": "102974150"
+   }
+  ]
+ },
+ "note": null
+}

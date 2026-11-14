@@ -38,7 +38,7 @@ export function toRealTrackWaveform(entryKey: string, trackName: string, threeBa
   const brightnessRaw = new Float64Array(monoN)
   const frontHeightRaw = new Float64Array(monoN)
   for (let i = 0; i < monoN; i++) {
-    const [mn, mx] = mono!.peaks[i]
+    const [mn, mx] = mono?.peaks[i] ?? [0, 0]
     const amp = Math.min(1, Math.max(Math.abs(mn), Math.abs(mx)))
     heightRaw[i] = Math.min(31, amp * 31)
     brightnessRaw[i] = Math.min(7, Math.max(0, mx - mn) * 7)

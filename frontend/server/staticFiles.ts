@@ -78,7 +78,7 @@ export function createStaticHandler(root: string, options: { cacheControl: (relP
   const prefix = options.prefix ?? '/'
   return async (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next()
-    const urlPath = (req.url ?? '').split('?')[0]
+    const urlPath = (req.url ?? '').split('?')[0] ?? ''
     if (!urlPath.startsWith(prefix)) return next()
     const file = await resolveSafe(root, urlPath.slice(prefix.length - 1))
     if (!file) return next()

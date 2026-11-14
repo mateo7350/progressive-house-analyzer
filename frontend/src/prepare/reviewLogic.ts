@@ -19,7 +19,56 @@ export interface ReviewFlag {
   data: Record<string, unknown>
 }
 
+// 2026-11-13 (contrato único, point 4 - CORRECTION after a real build error): 'move' looked removable at
+// first (human_cue_decision_conflicts() always reports an unconditional conflict for it, never actually
+// repositioning a cue in a NEW HARM plan - exactly like 'delete's own real but limited consumer) - but
+// editModeLogic.ts's own grid-drag interaction (shiftGridDraft, the richer feature behind dragging a block
+// in the Timeline) computes and stores REAL 'move' cue_overrides under the hood; removing the type broke
+// that real, working feature at compile time (tsc -b caught it before this ever shipped). Only the two
+// narrow, redundant "mover un cue 1 compás" buttons that duplicated the SAME override by hand - never the
+// drag feature itself, not touched - were removed, per the user's own "sacá el botón roto" wording.
 export type CueOverride = { action: 'move'; bars: number } | { action: 'delete' }
+
+/** "Dudas" (2026-11-13, contrato único): the new, unified schema - compás/frase/voz/conflictos de cues,
+ * mixed by real (contentId, seconds) position - never a cuadratura index. melody/rhythm (H/V/R) are GONE;
+ * see review_questions_v1.open_dudas_questions()'s own docstring (the backend's one source of truth for
+ * this shape) for why. */
+export type DudaKind = 'compas' | 'frase' | 'voz' | 'cue_conflict'
+
+export interface DudaCandidate {
+  bar_residue?: number
+  phrase_residue?: number
+  origin_beat: number
+  label: string
+  seconds?: number
+  mmss?: string
+}
+
+export interface DudaQuestion {
+  id: string
+  kind: DudaKind
+  contentId: string
+  seconds: number | null
+  bar: number | null
+  pulse: number | null
+  barLabel: string
+  message: string
+  // compás/frase only
+  candidates?: DudaCandidate[]
+  barStatus?: string
+  fixGridOption?: { label: string; explanation: string } | null
+  // voz only
+  endSeconds?: number
+  quadrature?: number
+  currentVocal?: number | null
+  realCoverage?: number | null
+  // cue_conflict only
+  conflictKind?: string
+}
+
+export const DUDA_KIND_LABEL: Record<DudaKind, string> = {
+  compas: 'Compás', frase: 'Frase', voz: 'Voz', cue_conflict: 'Conflicto de cue',
+}
 
 export interface DecisionData {
   status: DecisionStatus
@@ -51,7 +100,7 @@ export interface ReviewEntry {
   decision: DecisionData
   stale: boolean
   eligible: boolean
-  eligibilityReason: string
+  eligibilityReason: string | null
   inRekordbox: boolean
   hasGrid: boolean
   dbMatchesDecision: boolean | null
@@ -69,12 +118,12 @@ export interface ReviewEntry {
 export interface PlaylistGroup {
   id: string
   name: string
-  kind: 'rekordbox' | 'm3u8' | 'none'
+  kind: 'rekordbox' | 'm3u8' | 'registry' | 'none'
   label: string
   active: boolean
   total: number
-  questions?: number
-  pending?: number
+  questions?: number | null
+  pending?: number | null
 }
 
 // ---------------------------------------------------------------- user-defined libraries
@@ -179,7 +228,7 @@ export interface CurrentCue {
   pulse: number | null
 }
 
-export interface ReviewPreview extends ReviewEntry {
+export interface ReviewPreview extends Omit<ReviewEntry, 'groups'> {
   after: PreviewCue[]
   proposal: PreviewCue[]
   afterStatus: string
@@ -188,7 +237,7 @@ export interface ReviewPreview extends ReviewEntry {
   currentInRekordbox: CurrentCue[]
   /** Only when the cues changed because of vocal answers ("Cambió por tu respuesta de voz"): the cues as they were
    * BEFORE those answers, snapped exactly like ``after`` - see vocalChangeDiff(). */
-  vocalBefore?: PreviewCue[]
+  vocalBefore?: PreviewCue[] | null
   phases: Record<string, PhaseOption>
   firstAudible: BarPos | null
   analyzerBeat1: BarPos | null
@@ -199,7 +248,7 @@ export interface ReviewPreview extends ReviewEntry {
   rekordboxOpen: boolean
   /** Only when the preview was asked for them ("Editar cuadraturas"): every quadrature on the grid, and what the
    * editor needs to turn a colour into answers. ``quadratureInfo`` null = the track has no stored analysis context. */
-  quadratures?: PreviewQuadrature[]
+  quadratures?: PreviewQuadrature[] | null
   quadratureInfo?: QuadratureInfo | null
 }
 
@@ -458,7 +507,7 @@ export function draftFromEntry(e: Pick<ReviewEntry, 'decision'>): DecisionData {
     status: d.status,
     phase_offset_beats: d.phase_offset_beats ?? 0,
     global_shift: { bars: d.global_shift?.bars ?? 0, beats: d.global_shift?.beats ?? 0 },
-    cue_overrides: JSON.parse(JSON.stringify(d.cue_overrides ?? {})),
+    cue_overrides: JSON.parse(JSON.stringify(d.cue_overrides ?? {})) as DecisionData['cue_overrides'],
   }
 }
 
@@ -497,13 +546,17 @@ export function hasCorrections(d: DecisionData): boolean {
   return d.phase_offset_beats !== 0 || d.global_shift.bars !== 0 || d.global_shift.beats !== 0 || Object.keys(d.cue_overrides).length > 0
 }
 
-/** What "Aprobar" saves and what Preview evaluates: approved as-is, or corrected when the user changed something. */
+/** 2026-11-13 (contrato único, point 4): "Aprobar" is retired - it saved a status the real write path
+ * never reads (confirmed: harm_write_v1/cmd_write never consult review_decisions.usable() at all). What
+ * "Guardar" actually saves now is just the real cue edits ("Quitar"/"Devolver"); status is a pure,
+ * automatic consequence of whether there are any - 'approved' is never set by this app going forward
+ * (a track whose OLD decision still has it keeps displaying correctly, just unreachable from here on). */
 export function draftToPayload(d: DecisionData): Omit<DecisionData, 'decided_at'> {
   return {
-    status: hasCorrections(d) ? 'corrected' : 'approved',
+    status: hasCorrections(d) ? 'corrected' : 'pending',
     phase_offset_beats: d.phase_offset_beats,
     global_shift: { ...d.global_shift },
-    cue_overrides: JSON.parse(JSON.stringify(d.cue_overrides)),
+    cue_overrides: JSON.parse(JSON.stringify(d.cue_overrides)) as DecisionData['cue_overrides'],
   }
 }
 
@@ -540,7 +593,7 @@ export function startHereDraft(d: DecisionData, preview: { after: PreviewCue[]; 
   const ref = preview.after.find((c) => c.absolutePulse != null)
   if (!ref || preview.grid.length === 0) return null
   let nearest = 0
-  for (let i = 1; i < preview.grid.length; i++) if (Math.abs(preview.grid[i][0] - startMs) < Math.abs(preview.grid[nearest][0] - startMs)) nearest = i
+  for (let i = 1; i < preview.grid.length; i++) if (Math.abs((preview.grid[i]?.[0] ?? 0) - startMs) < Math.abs((preview.grid[nearest]?.[0] ?? 0) - startMs)) nearest = i
   const bars = Math.round((nearest + 1 - (ref.absolutePulse as number)) / 4)
   let delta = ((bars % 8) + 8) % 8
   if (delta > 4) delta -= 8
@@ -602,11 +655,15 @@ export function writeState(i: WriteInput): { enabled: boolean; reason: string | 
   if (i.rekordboxOpen) return no('Cerrá Rekordbox para escribir.')
   const blocker = e.flags.find((f) => f.severity === 'blocker')
   if (blocker) return no(blocker.reason_es)
-  if (i.dirty) return no('Tenés cambios sin guardar: tocá Aprobar para guardarlos y mirá la vista previa de nuevo.')
-  if (e.decision.status === 'pending') return no(e.flags.length ? 'Este track tiene dudas: revisalo y aprobalo antes de escribir.' : 'Aprobá el track antes de escribir.')
-  if (e.stale) return no('Tu decisión quedó vieja porque cambió el análisis o la grilla de Rekordbox: revisala y aprobala de nuevo.')
+  // 2026-11-13 (contrato único, point 4): "Aprobar" is retired - the real gate going forward is e.eligible
+  // (summary.auto_eligible && !manualEdit, the same check harm_review_v1.track_entry() already computes),
+  // checked below. A 'pending' decision.status no longer blocks writing by itself - it never had a real
+  // consumer at write time (confirmed: harm_write_v1 never reads review_decisions.usable()).
+  if (i.dirty) return no('Tenés cambios sin guardar: guardalos y mirá la vista previa de nuevo.')
+  if (e.stale) return no('Tu decisión quedó vieja porque cambió el análisis o la grilla de Rekordbox: revisala y guardala de nuevo.')
   if (!i.preview) return no('Abrí la vista previa antes de escribir.')
   if (i.preview.stateHash !== e.stateHash) return no('La vista previa quedó vieja: volvé a abrirla antes de escribir.')
+  if (i.preview.afterStatus === 'NOOP') return no('Ya está al día: Rekordbox ya tiene exactamente estos cues.')
   if (i.preview.afterStatus !== 'OK') return no('No se puede escribir: ' + (i.preview.afterReasons.join('; ') || i.preview.afterStatus))
   if (i.noChange && !i.noChangeConfirmed) return no(`${NO_CHANGE_MESSAGE} Cambiá algo o confirmá que querés guardar igual.`)
   if (!e.eligible) return no(e.eligibilityReason || 'Este track todavía no se puede escribir.')
@@ -631,7 +688,7 @@ export function saveBlockReason(saves: Record<string, PendingSave>): string | nu
   const all = Object.values(saves)
   const failed = all.filter((s) => s.status === 'failed')
   if (failed.length) {
-    return `No se puede escribir: ${failed.length === 1 ? `la aprobación de «${failed[0].name}» no se guardó` : `${failed.length} aprobaciones no se guardaron`}. Reintentala o cerrá el aviso rojo de arriba.`
+    return `No se puede escribir: ${failed.length === 1 ? `la aprobación de «${failed[0]?.name ?? '?'}» no se guardó` : `${failed.length} aprobaciones no se guardaron`}. Reintentala o cerrá el aviso rojo de arriba.`
   }
   const saving = all.filter((s) => s.status === 'saving').length
   if (saving) return `Esperá: ${saving === 1 ? 'hay una aprobación guardándose' : `hay ${saving} aprobaciones guardándose`}.`
@@ -678,7 +735,7 @@ export function oldCuesStayWarning(preview: Pick<ReviewPreview, 'after' | 'curre
  * first in output/.../replaced_memory_cues.json). Null when the track has none. */
 export function replacedCuesWarning(n: number | null | undefined): string | null {
   if (!n || n <= 0) return null
-  return `Rekordbox tiene ${n} ${n === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en este track: al escribir se ${n === 1 ? 'reemplaza' : 'reemplazan'} por los de PHA (queda registro en output/). Los hot cues no se tocan.`
+  return `Rekordbox tiene ${n} ${n === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en este track: al escribir se ${n === 1 ? 'conserva' : 'conservan'} (PHA nunca los borra) y ${n === 1 ? 'ocupa' : 'ocupan'} lugar de los 10 memory cues que admite Rekordbox. Los hot cues no se tocan.`
 }
 
 export type VocalChangeKind ='appeared' | 'disappeared' | 'recolored' | 'moved'
@@ -846,7 +903,7 @@ export function cueSectionSpans(cues: Array<{ ms: number | null; color_label: st
   const placed = cues.filter((c): c is { ms: number; color_label: string | null } => c.ms !== null).sort((a, b) => a.ms - b.ms)
   const out: Array<{ startSeconds: number; endSeconds: number; color: string }> = []
   placed.forEach((c, i) => {
-    const end = i + 1 < placed.length ? placed[i + 1].ms : durationMs
+    const end = placed[i + 1] ? placed[i + 1]!.ms : durationMs
     if (end === null || !(end > c.ms)) return
     out.push({ startSeconds: c.ms / 1000, endSeconds: end / 1000, color: colorForCue(c.color_label) })
   })
@@ -907,14 +964,14 @@ export function jumpByPulses(grid: Array<[number, number]>, currentMs: number, d
   let idx = 0
   let bestDiff = Infinity
   for (let i = 0; i < grid.length; i++) {
-    const diff = Math.abs(grid[i][0] - currentMs)
+    const diff = Math.abs((grid[i]?.[0] ?? 0) - currentMs)
     if (diff < bestDiff) {
       bestDiff = diff
       idx = i
     }
   }
   const target = Math.max(0, Math.min(grid.length - 1, idx + deltaPulses))
-  return grid[target][0]
+  return grid[target]?.[0] ?? null
 }
 
 // ---------------------------------------------------------------- real waveform peaks (cached server-side, mono)
@@ -1147,7 +1204,7 @@ export function suggestedCueTrim(cues: PreviewCue[], limit = 10, lowConfidenceQu
     index: x.cue.index,
     tier: cueTier(x.cue.state_bits, x.cue.state_scheme, x.cue.quadrature, lowConfidenceQuadratures),
     scheme: x.cue.state_scheme,
-    lengthMs: i + 1 < byTime.length ? byTime[i + 1].ms - x.ms : Infinity,
+    lengthMs: (byTime[i + 1] ? byTime[i + 1]!.ms - x.ms : Infinity),
   }))
 
   const excess = cues.length - limit

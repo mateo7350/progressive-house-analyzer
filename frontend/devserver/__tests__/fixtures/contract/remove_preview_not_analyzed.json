@@ -1,0 +1,29 @@
+{
+ "name": "remove-preview--not-analyzed",
+ "state": "registry track not analyzed yet (pendiente de análisis)",
+ "method": "GET",
+ "url": "/api/tracks/c30ec859-6a2e-4d0a-9a43-85c7842fbb01/remove-preview",
+ "request": null,
+ "schema": "RemovePreview",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "registryTrackId": "c30ec859-6a2e-4d0a-9a43-85c7842fbb01",
+  "title": "Lucida",
+  "artist": "Alex O'Rion",
+  "audioPath": "C:\\MediaHuman\\Segunda tanda\\Alex O'Rion - Lucida.wav",
+  "contentId": null,
+  "trackId": "cd9827cfdec5d5b9",
+  "rekordboxStatus": "imported",
+  "stillInRekordbox": false,
+  "hasDecision": false,
+  "hasVocalAnswers": false,
+  "hasMelodyAnswers": false,
+  "hasRhythmAnswers": false,
+  "hasAnalysisFolder": true,
+  "audioFileExists": false,
+  "phaJsonExists": false,
+  "libraryName": "Música actual"
+ },
+ "note": null
+}

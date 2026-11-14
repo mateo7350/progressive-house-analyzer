@@ -18,14 +18,15 @@ import SectionHeader from '../app/SectionHeader'
 import { useAvailableListHeight } from '../app/useAvailableListHeight'
 import { scanNewOfficialLibrary, type LibraryScanResult } from './newLibraryScan'
 import SectionGroundTruthEditor from './SectionGroundTruthEditor'
-import ReviewSection, { TrackReviewActions, type ReviewState } from './ReviewSection'
-import type { VocalState } from './VocalSection'
+import ReviewSection, { TrackReviewActions, type ReviewState, type DudasState } from './ReviewSection'
 import type { LibraryState } from '../library/libraryState'
 import { AudioExclusivityContext, useAudioExclusivity } from './audioExclusivity'
 import { runPhaAnalysis, type RealAnalysisSummary } from './phaAnalysis'
 import UnanalyzedTracksSection from './UnanalyzedTracksSection'
 import BatchAnalyzeDialog from './BatchAnalyzeDialog'
 import { splitArtistTitle, toggleKeySelection, type ReviewEntry } from './reviewLogic'
+import { apiGet } from '../api/client'
+import { ByPathSchema } from '../api/phaSchemas'
 
 type Tier = 'pending' | 'computed' | 'approved' | 'written' | 'error'
 
@@ -112,7 +113,7 @@ const PREP_TABS: Array<{ id: 'finder' | 'review' | 'pipeline'; label: string }> 
   { id: 'pipeline', label: 'Pipeline' },
 ]
 
-export default function PrepareView({ review, vocal, melody, rhythm, libraries }: { review: ReviewState; vocal: VocalState; melody?: VocalState; rhythm?: VocalState; libraries?: LibraryState }) {
+export default function PrepareView({ review, dudas, libraries }: { review: ReviewState; dudas: DudasState; libraries?: LibraryState }) {
   // Puramente de presentación - agrupa los 4 bloques ya existentes (scan header + Tracks sin analizar, Para
   // revisar, y el rail Tracks(N)+StageTracker) bajo pestañas; ninguno cambió de lógica, solo de dónde se
   // renderiza. `review`/`vocal` ahora vienen de AppShell.tsx (nunca se desmonta), no de un hook local acá - así
@@ -178,7 +179,7 @@ export default function PrepareView({ review, vocal, melody, rhythm, libraries }
   }
 
   useEffect(() => {
-    runScan()
+    void runScan()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -188,9 +189,8 @@ export default function PrepareView({ review, vocal, melody, rhythm, libraries }
     setRegistryTrackId(undefined)
     if (!entry) return
     let cancelled = false
-    fetch(`/api/tracks/by-path?path=${encodeURIComponent(entry.path)}`)
-      .then((r) => r.json())
-      .then((body: { registryTrackId: string | null }) => { if (!cancelled) setRegistryTrackId(body.registryTrackId) })
+    apiGet(`/api/tracks/by-path?path=${encodeURIComponent(entry.path)}`, ByPathSchema)
+      .then((body) => { if (!cancelled) setRegistryTrackId(body.registryTrackId) })
       .catch(() => { if (!cancelled) setRegistryTrackId(null) })
     return () => { cancelled = true }
   }, [entry?.path])
@@ -284,7 +284,7 @@ export default function PrepareView({ review, vocal, melody, rhythm, libraries }
 
       {prepTab === 'review' && (
         <AudioExclusivityContext.Provider value={audioExclusivity}>
-          <ReviewSection state={review} vocal={vocal} melody={melody} rhythm={rhythm} libraries={libraries} />
+          <ReviewSection state={review} dudas={dudas} libraries={libraries} />
         </AudioExclusivityContext.Provider>
       )}
 

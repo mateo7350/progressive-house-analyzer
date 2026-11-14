@@ -22,6 +22,8 @@ import { readLocalAudioTags } from './localWavTags'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { SkeletonRows } from '../app/LoadingSkeleton'
 import PreviewWaveform from '../discover/PreviewWaveform'
+import { apiFetchJson, apiTry } from '../api/client'
+import { AddLocalFilesSchema, CheckAnalyzedSchema, QueueAddSchema, RemovePreviewResponseSchema, RemoveResultSchema, SendPlanSchema, SendReportSchema, TrackListSchema, WaveformEnvelopeSchema, type SendAction, type TrackSummary } from '../api/phaSchemas'
 
 /** null = "All", 'unassigned' = no library, otherwise a library id. */
 export type LibraryFilter = null | 'unassigned' | string
@@ -240,22 +242,11 @@ export default function LibraryView({
   // a second source of truth). Two things are derived from this single list below: `discoverInfoByPath` (the
   // chip on a REAL review.entries row) and `unanalyzedImports` (a Discover import PHA hasn't analyzed yet, so it
   // has no review.entries row of its own at all - see this file's own header comment on why).
-  interface TrackSummaryInfo {
-    registryTrackId: string
-    audioPath: string
-    artist: string | null
-    title: string | null
-    rekordboxStatus: string | null
-    rating: number | null
-    color: string | null
-    isForgotten: boolean
-  }
+  type TrackSummaryInfo = TrackSummary
   const [trackSummaries, setTrackSummaries] = useState<TrackSummaryInfo[]>([])
   const refreshDiscoverInfo = () => {
-    fetch('/api/tracks')
-      .then((r) => r.json())
-      .then((body: { tracks?: TrackSummaryInfo[] }) => setTrackSummaries(body.tracks ?? []))
-      .catch(() => { /* additive - Library still shows everything else without this chip */ })
+    // additive - Library still shows everything else without this chip (the failure is recorded by the client)
+    void apiTry('/api/tracks', TrackListSchema).then((r) => { if (r.ok) setTrackSummaries(r.data.tracks) })
   }
 
   // "Actualizar estados" (2026-10-07): read-only on master.db, same safe-read convention every other bulk Rekordbox
@@ -269,8 +260,8 @@ export default function LibraryView({
     setCheckState('checking')
     setCheckMessage('')
     try {
-      const res = await fetch('/api/tracks/check-analyzed', { method: 'POST' })
-      const body = await res.json()
+      const res = await apiFetchJson('/api/tracks/check-analyzed', { method: 'POST' })
+      const body = CheckAnalyzedSchema.parse(res.json ?? {})
       if (!res.ok) {
         setCheckState('error')
         setCheckMessage(body.message || body.error || `HTTP ${res.status}`)
@@ -309,7 +300,6 @@ export default function LibraryView({
   const unanalyzedImports = unanalyzedImportsWhileReady(trackSummaries, analyzedPaths, normalizePath, review.loading)
 
   // ---- "Enviar a Rekordbox" (Discover Fase 2) ----
-  type SendAction = { registry_track_id: string; title: string; audio_path: string; rating: number; color: string; playlist_name: string; folder_name: string | null }
   type SendPhase = 'idle' | 'dry_run' | 'applying' | 'done' | 'error'
   const [sendPhase, setSendPhase] = useState<SendPhase>('idle')
   const [sendPlan, setSendPlan] = useState<SendAction[]>([])
@@ -335,18 +325,14 @@ export default function LibraryView({
     setSendError('')
     setSendReport(null)
     try {
-      const res = await fetch('/api/tracks/send-to-rekordbox', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ registryTrackIds: ids }),
-      })
-      const body = await res.json()
+      const res = await apiFetchJson('/api/tracks/send-to-rekordbox', { method: 'POST', body: { registryTrackIds: ids } })
+      const body = SendPlanSchema.parse(res.json ?? {})
       if (!res.ok) {
         setSendError(body.message || body.error || `HTTP ${res.status}`)
         setSendPhase('error')
         return
       }
-      setSendPlan(body.actions ?? [])
+      setSendPlan(body.actions)
     } catch (err) {
       setSendError(err instanceof Error ? err.message : String(err))
       setSendPhase('error')
@@ -357,12 +343,8 @@ export default function LibraryView({
     const ids = eligibleSelectedIds()
     setSendPhase('applying')
     try {
-      const res = await fetch('/api/tracks/send-to-rekordbox', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ registryTrackIds: ids, apply: true }),
-      })
-      const body = await res.json()
+      const res = await apiFetchJson('/api/tracks/send-to-rekordbox', { method: 'POST', body: { registryTrackIds: ids, apply: true } })
+      const body = SendReportSchema.parse(res.json ?? {})
       setSendReport(body)
       if (!res.ok && res.status !== 207) {
         setSendError(body.message || body.error || `HTTP ${res.status}`)
@@ -430,12 +412,12 @@ export default function LibraryView({
     try {
       const previews = await Promise.all(
         targets.map(async (t): Promise<RemovePreviewRow> => {
-          const res = await fetch(`/api/tracks/${encodeURIComponent(t.registryTrackId)}/remove-preview`)
-          const body = await res.json()
+          const res = await apiFetchJson(`/api/tracks/${encodeURIComponent(t.registryTrackId)}/remove-preview`)
+          const body = RemovePreviewResponseSchema.parse(res.json ?? {})
           return {
             registryTrackId: t.registryTrackId, label: t.label, ok: res.ok && body.ok !== false,
             title: body.title, stillInRekordbox: body.stillInRekordbox, rekordboxStatus: body.rekordboxStatus,
-            message: body.message,
+            message: body.message ?? undefined,
           }
         }),
       )
@@ -453,13 +435,9 @@ export default function LibraryView({
     const results: Array<{ registryTrackId: string; label: string; ok: boolean; message?: string }> = []
     for (const p of valid) {
       try {
-        const res = await fetch(`/api/tracks/${encodeURIComponent(p.registryTrackId)}/remove`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ confirm: true }),
-        })
-        const body = await res.json()
-        results.push({ registryTrackId: p.registryTrackId, label: p.label, ok: res.ok && body.ok !== false, message: body.message })
+        const res = await apiFetchJson(`/api/tracks/${encodeURIComponent(p.registryTrackId)}/remove`, { method: 'POST', body: { confirm: true } })
+        const body = RemoveResultSchema.parse(res.json ?? {})
+        results.push({ registryTrackId: p.registryTrackId, label: p.label, ok: res.ok && body.ok !== false, message: body.message ?? undefined })
       } catch (err) {
         results.push({ registryTrackId: p.registryTrackId, label: p.label, ok: false, message: err instanceof Error ? err.message : String(err) })
       }
@@ -507,32 +485,33 @@ export default function LibraryView({
   const loadLocalWaveformPreview = async (file: File) => {
     setLocalWaveformLoading(true)
     try {
-      const res = await fetch('/api/library/preview-waveform', {
+      const res = await apiTry('/api/library/preview-waveform', WaveformEnvelopeSchema, {
         method: 'POST',
         headers: { 'Content-Type': 'application/octet-stream', 'X-PHA-Filename': encodeURIComponent(file.name) },
-        body: file,
+        rawBody: file,
       })
-      const data: { ok?: boolean; envelope?: number[]; durationMs?: number } | null = res.ok ? await res.json() : null
-      if (data?.ok && Array.isArray(data.envelope) && typeof data.durationMs === 'number') {
+      const data = res.ok ? res.data : null
+      if (data?.ok && data.envelope && typeof data.durationMs === 'number') {
         setLocalWaveform({ envelope: data.envelope, durationMs: data.durationMs })
       }
-    } catch {
-      // best-effort only - see the comment on localWaveform above
+      // best-effort only - see the comment on localWaveform above (a failure is recorded by the API client)
     } finally {
       setLocalWaveformLoading(false)
     }
   }
 
   const openLocalFileAt = (queue: PendingLocalFile[], index: number) => {
+    const target = queue[index]
+    if (!target) return
     setLocalIndex(index)
-    setLocalTitle(queue[index].title)
-    setLocalArtist(queue[index].artist)
+    setLocalTitle(target.title)
+    setLocalArtist(target.artist)
     setLocalRating(null)
     setLocalColor(null)
     setLocalPhase('editing')
     setLocalError('')
     setLocalWaveform(null)
-    void loadLocalWaveformPreview(queue[index].file)
+    void loadLocalWaveformPreview(target.file)
   }
 
   const pickLocalFiles = async (fileList: FileList | null) => {
@@ -559,10 +538,11 @@ export default function LibraryView({
   const confirmLocalFile = async () => {
     if (localRating === null || !localColor) return
     const current = localQueue[localIndex]
+    if (!current) return
     setLocalPhase('uploading')
     setLocalError('')
     try {
-      const res = await fetch('/api/library/add-local-files', {
+      const res = await apiFetchJson('/api/library/add-local-files', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/octet-stream',
@@ -572,20 +552,16 @@ export default function LibraryView({
           'X-PHA-Rating': encodeURIComponent(String(localRating)),
           'X-PHA-Color': encodeURIComponent(localColor),
         },
-        body: current.file,
+        rawBody: current.file,
       })
-      const body = await res.json()
+      const body = AddLocalFilesSchema.parse(res.json ?? {})
       if (!res.ok) throw new Error(body.message || body.error || `HTTP ${res.status}`)
       // Same auto-enqueue "Enviar a Rekordbox" a Discover import already gets (AppShell.tsx's handleImported) -
       // "Agregar archivos" is just another way a track enters PHA, point B.5 of the approved design.
-      const registryTrackId = body.registry && 'registryTrackId' in body.registry ? (body.registry.registryTrackId as string) : null
+      const registryTrackId = body.registry?.registryTrackId ?? null
       if (registryTrackId) {
         const label = `${localArtist || 'Unknown Artist'} — ${localTitle || 'Untitled'}`
-        void fetch('/api/tracks/send-queue/add', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ items: [{ registryTrackId, label }] }),
-        }).catch(() => {})
+        void apiTry('/api/tracks/send-queue/add', QueueAddSchema, { method: 'POST', body: { items: [{ registryTrackId, label }] } })
       }
       void review.refresh()
       refreshDiscoverInfo()

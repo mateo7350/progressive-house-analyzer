@@ -21,7 +21,7 @@ export function computeWaveformPeaks(samples: ArrayLike<number>, sampleRate: num
     let min = 1
     let max = -1
     for (let i = start; i < end; i++) {
-      const v = samples[i] / 32768
+      const v = (samples[i] ?? 0) / 32768
       if (v < min) min = v
       if (v > max) max = v
     }

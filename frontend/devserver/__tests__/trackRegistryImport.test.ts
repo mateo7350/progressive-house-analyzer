@@ -129,7 +129,7 @@ test('a FAILED analysis keeps the entry, and a retry reuses it (RUNNING, then RE
   withTempRegistry(async (opts, _dir, audio) => {
     const { entry } = await registerImportedTrack(facts(audio), opts)
     await attachAnalysisRun(audio, { status: 'FAILED' }, opts)
-    assert.equal(readRegistry(opts.registryPath!).tracks[entry.registry_track_id].analysis.status, 'FAILED')
+    assert.equal(readRegistry(opts.registryPath!).tracks[entry.registry_track_id]!.analysis.status, 'FAILED')
     await attachAnalysisRun(audio, { status: 'RUNNING' }, opts)
     const ready = await attachAnalysisRun(audio, { status: 'READY', trackId: 'abc' }, opts)
     assert.equal(ready!.registry_track_id, entry.registry_track_id)
@@ -149,7 +149,7 @@ test('writes always leave the file in a loadable, valid state', () =>
   withTempRegistry(async (opts, _dir, audio) => {
     await registerImportedTrack(facts(audio), opts)
     await attachAnalysisRun(audio, { status: 'RUNNING' }, opts)
-    const parsed = JSON.parse(readFileSync(opts.registryPath!, 'utf-8'))
+    const parsed = JSON.parse(readFileSync(opts.registryPath!, 'utf-8')) as Record<string, unknown>
     assert.equal(parsed.schemaVersion, 1)
     assert.equal(typeof parsed.tracks, 'object')
   }))

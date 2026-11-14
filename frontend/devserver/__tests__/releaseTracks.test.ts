@@ -67,15 +67,15 @@ void (async () => {
 
   await test('a track only gets a preview when it really has a public stream (its own, never another track\'s)', () => {
     const tracks = buildReleaseTracks(RELEASE, TRALBUM, TAGS)
-    assert.equal(tracks[0].streamPath, buildStreamPath(RELEASE, 1))
-    assert.equal(tracks[1].streamPath, undefined) // purchase-only
-    assert.equal(tracks[2].streamPath, buildStreamPath(RELEASE, 3))
+    assert.equal(tracks[0]!.streamPath, buildStreamPath(RELEASE, 1))
+    assert.equal(tracks[1]!.streamPath, undefined) // purchase-only
+    assert.equal(tracks[2]!.streamPath, buildStreamPath(RELEASE, 3))
     assert.ok(tracks.every((t) => t.previewEmbedUrl === undefined)) // the album-wide embed is never used per track
     assert.ok(tracks.every((t) => !JSON.stringify(t).includes('bcbits.com/stream'))) // signed URLs never reach the UI
   })
 
   await test('a single-track page is one card; a page with no track list is not a release', () => {
-    const single = buildReleaseTracks('https://a.bandcamp.com/track/x', { ...TRALBUM, item_type: 'track', trackinfo: [TRALBUM.trackinfo[0]] }, TAGS)
+    const single = buildReleaseTracks('https://a.bandcamp.com/track/x', { ...TRALBUM, item_type: 'track', trackinfo: [TRALBUM.trackinfo[0]!] }, TAGS)
     assert.equal(single.length, 1)
     assert.deepEqual(buildReleaseTracks(RELEASE, { ...TRALBUM, trackinfo: [] }, TAGS), [])
     assert.deepEqual(buildReleaseTracks(RELEASE, null, TAGS), [])
@@ -84,7 +84,7 @@ void (async () => {
   await test('tracks without track_num fall back to their position', () => {
     const noNums = { ...TRALBUM, trackinfo: TRALBUM.trackinfo.map(({ track_num: _n, ...rest }) => rest) }
     const tracks = buildReleaseTracks(RELEASE, noNums, TAGS)
-    assert.equal(tracks[2].streamPath, buildStreamPath(RELEASE, 3))
+    assert.equal(tracks[2]!.streamPath, buildStreamPath(RELEASE, 3))
   })
 
   await test('stream proxy helpers: per-track pick, purchase-only and bad input', () => {
@@ -122,7 +122,7 @@ void (async () => {
       const calls = stubFetch(() => ({ status: 200, body: { tralbum: TRALBUM, tags: TAGS } }))
       const out = await provider.inspectRelease(RELEASE)
       assert.equal(calls.length, 1)
-      assert.ok(calls[0].includes('/api/bandcamp-proxy/tralbum') && calls[0].includes(encodeURIComponent(RELEASE)))
+      assert.ok(calls[0]!.includes('/api/bandcamp-proxy/tralbum') && calls[0]!.includes(encodeURIComponent(RELEASE)))
       assert.ok(out.ok)
       if (out.ok) {
         assert.equal(out.tracks.length, 3)

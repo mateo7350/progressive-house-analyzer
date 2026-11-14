@@ -23,6 +23,8 @@ import {
   type GroundTruthBoundary,
   type SectionGroundTruth,
 } from './sectionGroundTruth'
+import { apiFetchJson, apiGet } from '../api/client'
+import { PrepareStatusSchema, SectionGroundTruthGetSchema, SectionGroundTruthSaveSchema, SyncResultSchema } from '../api/phaSchemas'
 interface Props {
   /** Resolved by the caller (e.g. via GET /api/tracks/by-path for a ReviewEntry's path) - null means "not
    * registered in the Track Registry yet", same message as before. */
@@ -69,26 +71,26 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
         return
       }
 
-      const prepareRes = await fetch(`/api/tracks/${encodeURIComponent(registryTrackId)}/prepare`)
+      const prepareRes = await apiFetchJson(`/api/tracks/${encodeURIComponent(registryTrackId)}/prepare`)
       if (cancelled) return
       if (prepareRes.status === 404) {
         setLoadError(`Registry entry ${registryTrackId} not found (it may have been removed).`)
         setLoading(false)
         return
       }
-      const prepare = await prepareRes.json()
+      const prepare = PrepareStatusSchema.parse(prepareRes.json)
       if (cancelled) return
-      if (!prepare.ready) {
+      if (!prepare.ready || !prepare.analysisTrackId) {
         setLoadError('This track is registered but has not completed Analyze yet — no analysisTrackId to resolve artifacts from.')
         setLoading(false)
         return
       }
-      const resolvedAnalysisTrackId: string = prepare.analysisTrackId
+      const resolvedAnalysisTrackId = prepare.analysisTrackId
       setAnalysisTrackId(resolvedAnalysisTrackId)
 
       const [gridData, gtRes] = await Promise.all([
         loadHalfQuadratureGrid(resolvedAnalysisTrackId),
-        fetch(`/api/pha-analysis/section-ground-truth?trackId=${encodeURIComponent(resolvedAnalysisTrackId)}`).then((r) => r.json()),
+        apiGet(`/api/pha-analysis/section-ground-truth?trackId=${encodeURIComponent(resolvedAnalysisTrackId)}`, SectionGroundTruthGetSchema),
       ])
       if (cancelled) return
       if (!gridData) {
@@ -97,14 +99,14 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
         return
       }
       setGrid(gridData)
-      if (gtRes.exists) {
+      if (gtRes.exists && gtRes.groundTruth) {
         const gt: SectionGroundTruth = gtRes.groundTruth
         setBoundaries(gt.boundaries)
         setExistingMeta({ version: gt.version, annotatedAt: gt.annotatedAt })
       }
       setLoading(false)
     }
-    load()
+    void load()
     return () => {
       cancelled = true
     }
@@ -198,12 +200,8 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
         boundaries,
         annotatedAt: new Date().toISOString(),
       }
-      const res = await fetch('/api/pha-analysis/section-ground-truth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      const body = await res.json()
+      const res = await apiFetchJson('/api/pha-analysis/section-ground-truth', { method: 'POST', body: payload })
+      const body = SectionGroundTruthSaveSchema.parse(res.json ?? {})
       if (!res.ok) throw new Error(body.error || `save failed (${res.status})`)
       setExistingMeta({ version: payload.version, annotatedAt: payload.annotatedAt })
       setSaved(true)
@@ -215,10 +213,10 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       // write because of this.
       if (registryTrackId) {
         try {
-          const syncRes = await fetch(`/api/tracks/${encodeURIComponent(registryTrackId)}/ground-truth-sync`, { method: 'POST' })
+          const syncRes = await apiFetchJson(`/api/tracks/${encodeURIComponent(registryTrackId)}/ground-truth-sync`, { method: 'POST' })
           if (!syncRes.ok) {
-            const syncBody = await syncRes.json().catch(() => ({}))
-            throw new Error(syncBody.error || `registry sync failed (${syncRes.status})`)
+            const syncBody = SyncResultSchema.safeParse(syncRes.json)
+            throw new Error((syncBody.success ? syncBody.data.error : null) || `registry sync failed (${syncRes.status})`)
           }
         } catch (syncErr) {
           setSyncWarning(

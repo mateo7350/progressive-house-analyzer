@@ -60,8 +60,8 @@ function drawUnipolar(ctx: CanvasRenderingContext2D, heights: Float64Array, base
   if (w < 2) return
   ctx.fillStyle = color
   ctx.beginPath()
-  ctx.moveTo(0, baseline - heights[0])
-  for (let x = 1; x < w; x += 1) ctx.lineTo(x, baseline - heights[x])
+  ctx.moveTo(0, baseline - (heights[0] ?? 0))
+  for (let x = 1; x < w; x += 1) ctx.lineTo(x, baseline - (heights[x] ?? 0))
   ctx.lineTo(w - 1, baseline)
   ctx.lineTo(0, baseline)
   ctx.closePath()
@@ -78,9 +78,9 @@ function drawStackedBand(ctx: CanvasRenderingContext2D, bottomY: Float64Array, t
   if (w < 2) return
   ctx.fillStyle = color
   ctx.beginPath()
-  ctx.moveTo(0, topY[0])
-  for (let x = 1; x < w; x += 1) ctx.lineTo(x, topY[x])
-  for (let x = w - 1; x >= 0; x -= 1) ctx.lineTo(x, bottomY[x])
+  ctx.moveTo(0, topY[0] ?? 0)
+  for (let x = 1; x < w; x += 1) ctx.lineTo(x, topY[x] ?? 0)
+  for (let x = w - 1; x >= 0; x -= 1) ctx.lineTo(x, bottomY[x] ?? 0)
   ctx.closePath()
   ctx.fill()
 }
@@ -163,9 +163,9 @@ export default function CDJOverview({ source, real, currentTimeSeconds, mode, px
       const highTop = new Float64Array(w)
       for (let x = 0; x < w; x += 1) {
         const bucket = Math.min(n - 1, Math.floor((x / w) * n))
-        const lowH = (lowRaw[bucket] / 255) * W.low * OVERVIEW_3BAND_GAIN * maxH
-        const midH = (midRaw[bucket] / 255) * W.mid * OVERVIEW_3BAND_GAIN * maxH
-        const highH = (highRaw[bucket] / 255) * W.high * OVERVIEW_3BAND_GAIN * maxH
+        const lowH = ((lowRaw[bucket] ?? 0) / 255) * W.low * OVERVIEW_3BAND_GAIN * maxH
+        const midH = ((midRaw[bucket] ?? 0) / 255) * W.mid * OVERVIEW_3BAND_GAIN * maxH
+        const highH = ((highRaw[bucket] ?? 0) / 255) * W.high * OVERVIEW_3BAND_GAIN * maxH
         const cumLow = Math.min(maxH, lowH)
         const cumMid = Math.min(maxH, cumLow + midH)
         const cumHigh = Math.min(maxH, cumMid + highH)
@@ -183,22 +183,23 @@ export default function CDJOverview({ source, real, currentTimeSeconds, mode, px
       const colorCss = new Array<string>(w)
       for (let x = 0; x < w; x += 1) {
         const bucket = Math.min(n - 1, Math.floor((x / w) * n))
-        heightPx[x] = gain(frontHeightRaw[bucket] / REAL_HEIGHT_MAX, mode) * maxH
+        heightPx[x] = gain((frontHeightRaw[bucket] ?? 0) / REAL_HEIGHT_MAX, mode) * maxH
         if (mode === 'blue') {
           colorCss[x] = x * (n / w) <= (currentTimeSeconds / duration) * n ? '#3fb6ff' : '#1c4f75'
         } else {
           // Real PWV4 color per bucket (same [r,g,b] source as the zoomed
           // RGB view), not a hardcoded flat color.
           const norm = (v: number) => Math.round((Math.max(0, Math.min(160, v)) / 160) * 255)
-          const r = norm(frontColorRaw[bucket * 3])
-          const g = norm(frontColorRaw[bucket * 3 + 1])
-          const b = norm(frontColorRaw[bucket * 3 + 2])
+          const r = norm(frontColorRaw[bucket * 3] ?? 0)
+          const g = norm(frontColorRaw[bucket * 3 + 1] ?? 0)
+          const b = norm(frontColorRaw[bucket * 3 + 2] ?? 0)
           colorCss[x] = `rgb(${r},${g},${b})`
         }
       }
       for (let x = 0; x < w; x += 1) {
-        ctx.fillStyle = colorCss[x]
-        ctx.fillRect(x, baseline - heightPx[x], 1, heightPx[x])
+        const hPx = heightPx[x] ?? 0
+        ctx.fillStyle = colorCss[x] ?? '#000'
+        ctx.fillRect(x, baseline - hPx, 1, hPx)
       }
     } else {
       const low = new Float64Array(w)

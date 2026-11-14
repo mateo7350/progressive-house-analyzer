@@ -1,0 +1,89 @@
+{
+ "name": "write-done",
+ "state": "JUST WRITTEN to the sandbox master.db copy",
+ "method": "POST",
+ "url": "/api/rekordbox-review/write",
+ "request": {
+  "keys": [
+   "76372739"
+  ],
+  "previewHashes": {
+   "76372739": "e4fbb1324f3268a4cc0ab488843d8f2ce279f6361f3f0f3e3d685bea971935ad"
+  },
+  "confirm": true
+ },
+ "schema": "WriteDone",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "dryRun": false,
+  "results": {
+   "76372739": {
+    "status": "WRITTEN",
+    "reasons": [],
+    "write_plan": {
+     "content_id": "76372739",
+     "delete": [
+      {
+       "in_ms": 78086,
+       "color": 3,
+       "comment": "PHA 100"
+      },
+      {
+       "in_ms": 93696,
+       "color": 6,
+       "comment": "PHA 101"
+      },
+      {
+       "in_ms": 171744,
+       "color": 3,
+       "comment": "PHA 100"
+      },
+      {
+       "in_ms": 218574,
+       "color": 6,
+       "comment": "PHA 101"
+      }
+     ],
+     "insert": [
+      {
+       "in_ms": 37,
+       "color": 4,
+       "comment": "PHA 000"
+      },
+      {
+       "in_ms": 15647,
+       "color": 3,
+       "comment": "PHA 300"
+      },
+      {
+       "in_ms": 78086,
+       "color": 4,
+       "comment": "PHA 000"
+      },
+      {
+       "in_ms": 93696,
+       "color": 3,
+       "comment": "PHA 300"
+      },
+      {
+       "in_ms": 171744,
+       "color": 4,
+       "comment": "PHA 000"
+      },
+      {
+       "in_ms": 202964,
+       "color": 3,
+       "comment": "PHA 300"
+      }
+     ]
+    },
+    "kept_unrecognized": []
+   }
+  },
+  "writtenCount": 1,
+  "pendingCount": 0,
+  "message": "Se escribió 1 tema(s) en Rekordbox."
+ },
+ "note": null
+}

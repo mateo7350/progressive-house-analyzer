@@ -8,8 +8,8 @@
 //   node <tmpdir>/devserver/__tests__/editModeLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  barPulseAt, bitsText, bitsWithStaged, canPickBits, colorPickSteps, focusSpans, gridIndexAtMs, moveLabel, movableCues, placeWithDecision, pulsesForDrag, pulsesLabel,
-  quadratureAtMs, quadratureSpans, shiftGridDraft, stagedId, type Grid, type PreviewQuadrature, type QuadratureInfo,
+  barPulseAt, bitsText, focusSpans, gridIndexAtMs, moveLabel, movableCues, placeWithDecision, pulsesForDrag, pulsesLabel,
+  quadratureAtMs, quadratureSpans, shiftGridDraft, type Grid, type PreviewQuadrature, type QuadratureInfo,
 } from '../../src/prepare/editModeLogic'
 import type { DecisionData, PreviewCue } from '../../src/prepare/reviewLogic'
 import { PLAYBACK_RATES, applyPlaybackRate, cyclePlaybackRate, getPlaybackRate, nextPlaybackRate, playbackRateLabel, setPlaybackRate } from '../../src/app/playbackRate'
@@ -24,10 +24,10 @@ function test(name: string, fn: () => void) {
 // 125 BPM (480 ms a pulse), the first pulse of the grid is pulse 3 of a bar: bar 1 starts at index 2
 const grid: Grid = Array.from({ length: 400 }, (_, i) => [100 + 480 * i, ((2 + i) % 4) + 1] as [number, number])
 const draft = (phase = 0, bars = 0, beats = 0, cue_overrides: DecisionData['cue_overrides'] = {}): DecisionData => ({ status: 'pending', phase_offset_beats: phase, global_shift: { bars, beats }, cue_overrides })
-const cue = (index: number, at: number, simple = at): PreviewCue => ({ index, ms: grid[at][0], simple_ms: grid[simple][0], absolutePulse: at + 1 } as PreviewCue)
+const cue = (index: number, at: number, simple = at): PreviewCue => ({ index, ms: grid[at]![0], simple_ms: grid[simple]![0], absolutePulse: at + 1 } as PreviewCue)
 const quad = (n: number, startIdx: number, bits: string): PreviewQuadrature => ({
-  quadrature: n, startMs: grid[startIdx][0], endMs: grid[startIdx + 32][0], absolutePulse: startIdx + 1, endPulse: startIdx + 33, stateBits: bits, colorLabel: 'GREEN',
-  analyzerStartMs: grid[startIdx][0] + 5, analyzerEndMs: grid[startIdx + 32][0] + 5,
+  quadrature: n, startMs: grid[startIdx]![0], endMs: grid[startIdx + 32]![0], absolutePulse: startIdx + 1, endPulse: startIdx + 33, stateBits: bits, colorLabel: 'GREEN',
+  analyzerStartMs: grid[startIdx]![0] + 5, analyzerEndMs: grid[startIdx + 32]![0] + 5,
 })
 const MVR: QuadratureInfo = { contentId: '123', scheme: 'MVR', palette: [], kinds: ['melody', 'vocal', 'rhythm'] }
 const HVR: QuadratureInfo = { contentId: '123', scheme: 'HVR', palette: [], kinds: [null, 'vocal', 'rhythm'] }
@@ -64,10 +64,10 @@ test('shiftGridDraft: the plain composition - phase + N, N to the shift in pulse
   const preview = { grid, after: [cue(0, 35, 34), cue(1, 67, 66), cue(2, 131, 130)] } // result of phase 1
   const base = draft(1)
   for (const [n, phase, bars, beats] of [[1, 2, 0, 1], [2, 3, 0, 2], [3, 0, 0, 3], [4, 1, 1, 0], [5, 2, 1, 1], [-1, 0, 0, -1], [-4, 1, -1, 0], [-6, 3, -1, -2]]) {
-    const r = shiftGridDraft(base, preview, n)!
+    const r = shiftGridDraft(base, preview, n!)!
     assert.equal(r.exact, true, `N=${n}`)
     assert.deepEqual([r.draft.phase_offset_beats, r.draft.global_shift.bars, r.draft.global_shift.beats], [phase, bars, beats], `N=${n}`)
-    assert.deepEqual([...r.positions], [[0, 35 + n], [1, 67 + n], [2, 131 + n]], `N=${n}`)
+    assert.deepEqual([...r.positions], [[0, 35 + n!], [1, 67 + n!], [2, 131 + n!]], `N=${n}`)
     assert.deepEqual(r.draft.cue_overrides, {})
   }
   assert.equal(shiftGridDraft(base, preview, 0)!.draft, base) // nothing to do: the very same draft
@@ -89,7 +89,7 @@ test('shiftGridDraft: from the automatic proposal (no correction) the result is 
 })
 
 test('shiftGridDraft: cues fixed by hand stay; removed cues are ignored; out of the grid is refused', () => {
-  const pin = { action: 'pin', ms: grid[90][0] } as unknown as DecisionData['cue_overrides'][string]
+  const pin = { action: 'pin', ms: grid[90]![0] } as unknown as DecisionData['cue_overrides'][string]
   const base = draft(1, 0, 0, { 1: pin })
   const preview = { grid, after: [cue(0, 35, 34), cue(1, 90, 90), cue(2, 131, 130)] }
   assert.deepEqual(movableCues(base, preview).pinned, [{ index: 1, idx: 90 }])
@@ -132,15 +132,15 @@ test('pulsesForDrag: a drag along the time axis in whole pulses, at the local te
 
 test('quadratures: the one under a time, and one block each (moved N pulses while dragging)', () => {
   const qs = [quad(1, 2, '000'), quad(2, 34, '101')]
-  assert.equal(quadratureAtMs(qs, grid[2][0])?.quadrature, 1)
-  assert.equal(quadratureAtMs(qs, grid[34][0] - 1)?.quadrature, 1)
-  assert.equal(quadratureAtMs(qs, grid[34][0])?.quadrature, 2)
+  assert.equal(quadratureAtMs(qs, grid[2]![0])?.quadrature, 1)
+  assert.equal(quadratureAtMs(qs, grid[34]![0] - 1)?.quadrature, 1)
+  assert.equal(quadratureAtMs(qs, grid[34]![0])?.quadrature, 2)
   assert.equal(quadratureAtMs(qs, 0), null)
-  assert.equal(quadratureAtMs(qs, grid[66][0]), null)
+  assert.equal(quadratureAtMs(qs, grid[66]![0]), null)
   const at = quadratureSpans(qs, grid, (q) => q.stateBits, 0.3)
-  assert.deepEqual(at, [{ startSeconds: grid[2][0] / 1000, endSeconds: grid[34][0] / 1000, color: '000', opacity: 0.3 }, { startSeconds: grid[34][0] / 1000, endSeconds: grid[66][0] / 1000, color: '101', opacity: 0.3 }])
+  assert.deepEqual(at, [{ startSeconds: grid[2]![0] / 1000, endSeconds: grid[34]![0] / 1000, color: '000', opacity: 0.3 }, { startSeconds: grid[34]![0] / 1000, endSeconds: grid[66]![0] / 1000, color: '101', opacity: 0.3 }])
   const moved = quadratureSpans(qs, grid, (q) => q.stateBits, 0.3, 3)
-  assert.deepEqual(moved.map((s) => [s.startSeconds, s.endSeconds]), [[grid[5][0] / 1000, grid[37][0] / 1000], [grid[37][0] / 1000, grid[69][0] / 1000]])
+  assert.deepEqual(moved.map((s) => [s.startSeconds, s.endSeconds]), [[grid[5]![0] / 1000, grid[37]![0] / 1000], [grid[37]![0] / 1000, grid[69]![0] / 1000]])
   assert.equal(quadratureSpans(qs, grid, (q) => q.stateBits, 0.3, -500).length, 0) // pushed off the grid: nothing to draw
 })
 
@@ -173,41 +173,6 @@ test('focusSpans: clamps a focus window that runs past either end of the track i
     { startSeconds: 0, endSeconds: 50, color: '#000', opacity: 0.45 },
     { startSeconds: 50, endSeconds: 60, color: '#f00', opacity: 0.4 },
   ])
-})
-
-test('stagedId is the id the question of that quadrature has in "Preguntas"', () => {
-  assert.equal(stagedId('vocal', '123', 7), '123:7')
-  assert.equal(stagedId('melody', '123', 7), '123:melody:7')
-  assert.equal(stagedId('rhythm', 'pha_ab', 12), 'pha_ab:rhythm:12')
-})
-
-test('a picked colour becomes one answer per bit that changes; matching bits lose their mark', () => {
-  const q = quad(7, 34, '101')
-  assert.deepEqual(colorPickSteps(q, MVR, '001'), [
-    { kind: 'melody', id: '123:melody:7', respuesta: 'no', confirmed: true }, { kind: 'vocal', id: '123:7', respuesta: null, confirmed: true }, { kind: 'rhythm', id: '123:rhythm:7', respuesta: null, confirmed: true }])
-  // the very colour it has: every mark comes off
-  assert.deepEqual(colorPickSteps(q, MVR, '101')!.map((s) => s.respuesta), [null, null, null])
-  // voice or rhythm change on a Melody track: the melody bit is pinned to the picked colour too
-  assert.deepEqual(colorPickSteps(q, MVR, '111')!.map((s) => s.respuesta), ['si', 'si', null])
-  assert.deepEqual(colorPickSteps(q, MVR, '100')!.map((s) => s.respuesta), ['si', null, 'no'])
-  assert.deepEqual(colorPickSteps(q, MVR, '010')!.map((s) => s.respuesta), ['no', 'si', 'no'])
-})
-
-test('without melody the first bit (Harmony) cannot be changed by hand', () => {
-  const q = quad(7, 34, '101')
-  assert.equal(canPickBits(q, HVR, '111'), true)
-  assert.equal(canPickBits(q, HVR, '011'), false)
-  assert.equal(colorPickSteps(q, HVR, '011'), null)
-  assert.deepEqual(colorPickSteps(q, HVR, '110'), [{ kind: 'vocal', id: '123:7', respuesta: 'si', confirmed: true }, { kind: 'rhythm', id: '123:rhythm:7', respuesta: 'no', confirmed: true }])
-  assert.equal(canPickBits(q, MVR, '011'), true)
-})
-
-test('bitsWithStaged: the marked answers on top of the analysis (no sé keeps the analysis)', () => {
-  const q = quad(7, 34, '101')
-  const staged: Record<string, 'si' | 'no' | 'no_se'> = { '123:melody:7': 'no', '123:7': 'si', '123:rhythm:7': 'no_se' }
-  assert.equal(bitsWithStaged(q, MVR, (_k, id) => staged[id]), '011')
-  assert.equal(bitsWithStaged(q, HVR, (_k, id) => staged[id]), '111') // harmony has no answer kind
-  assert.equal(bitsWithStaged(q, MVR, () => undefined), '101')
 })
 
 test('bitsText names the bits of each scheme', () => {

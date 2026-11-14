@@ -20,7 +20,7 @@ function test(name: string, fn: () => void) {
 }
 
 // Minimal in-memory localStorage stand-in for the manual node runner (no DOM).
-;(globalThis as any).localStorage = (() => {
+;(globalThis as unknown as { localStorage: unknown }).localStorage = (() => {
   let store: Record<string, string> = {}
   return {
     getItem: (k: string) => (k in store ? store[k] : null),
@@ -174,8 +174,8 @@ test('game6 checkAnswers: true only when every one of the 7 candidates is marked
 
   const firstWrong = new Set(perfectMarks)
   const flip = q.candidates[0]
-  if (firstWrong.has(flip.color.name)) firstWrong.delete(flip.color.name)
-  else firstWrong.add(flip.color.name)
+  if (firstWrong.has(flip!.color.name)) firstWrong.delete(flip!.color.name)
+  else firstWrong.add(flip!.color.name)
   assert.equal(checkAnswers(q, firstWrong), false)
 })
 

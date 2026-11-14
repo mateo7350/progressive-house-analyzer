@@ -123,7 +123,7 @@ export function extractDataAttr(html: string, attr: string): unknown | null {
   const m = html.match(re)
   if (!m) return null
   try {
-    return JSON.parse(decodeHtmlEntities(m[1]))
+    return JSON.parse(decodeHtmlEntities(m[1] ?? ''))
   } catch {
     return null
   }
@@ -138,7 +138,7 @@ export function extractTags(html: string): string[] {
   const tags: string[] = []
   let m: RegExpExecArray | null
   while ((m = re.exec(html))) {
-    tags.push(decodeHtmlEntities(m[1]).trim())
+    tags.push(decodeHtmlEntities(m[1] ?? '').trim())
   }
   return tags
 }
@@ -151,7 +151,7 @@ export function extractDiscographyUrls(html: string, origin: string): string[] {
   const paths = new Set<string>()
   let m: RegExpExecArray | null
   while ((m = re.exec(html))) {
-    paths.add(m[1])
+    if (m[1] !== undefined) paths.add(m[1])
   }
   return Array.from(paths).map((p) => origin + p)
 }

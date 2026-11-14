@@ -53,7 +53,6 @@ const ERROR_STATUS: Record<string, number> = {
   PERSISTENCE_UNCONFIRMED: 500,
 }
 
-export const VOCAL_RESPONSES = ['si', 'no', 'no_se'] as const
 
 /** Remembers which state hash each track's preview showed, and when. */
 export class PreviewRegistry {
@@ -103,6 +102,10 @@ export function validateDecisionBody(d: unknown): string | null {
 export interface WriteBody {
   keys?: unknown
   previewHashes?: unknown
+  /** false/absent = the dry-run summary (nothing written); true = the real write (cmd_write's own confirm phase). */
+  confirm?: unknown
+  literalConfirmation?: unknown
+  confirmedRekordboxBackup?: unknown
 }
 
 export interface AudioClipRequest {
@@ -197,60 +200,61 @@ export function parseWaveformQuery(query: URLSearchParams): { ok: true; value: W
   return { ok: true, value: { key } }
 }
 
-export interface VocalAnswerBody {
-  contentId?: unknown
-  quadrature?: unknown
-  respuesta?: unknown
-}
-
-/** POST .../vocal-answer body. */
-/** "Preguntas" kind of a question: which bit it answers. Absent = 'vocal' (every pre-existing caller). */
-export const QUESTION_KINDS = ['vocal', 'melody', 'rhythm'] as const
-export type QuestionKind = (typeof QUESTION_KINDS)[number]
-
-export function parseQuestionKind(raw: unknown): { ok: true; kind: QuestionKind } | { ok: false; message: string } {
-  if (raw === undefined || raw === null || raw === '') return { ok: true, kind: 'vocal' }
-  if (typeof raw === 'string' && (QUESTION_KINDS as readonly string[]).includes(raw)) return { ok: true, kind: raw as QuestionKind }
-  return { ok: false, message: 'Tipo de pregunta inválido.' }
-}
-
-export function validateVocalAnswerBody(body: VocalAnswerBody): { ok: true; contentId: string; quadrature: number; respuesta: string } | { ok: false; message: string } {
-  if (typeof body.contentId !== 'string' || !SAFE_KEY.test(body.contentId)) return { ok: false, message: MESSAGES_ES.badKey }
-  if (typeof body.quadrature !== 'number' || !Number.isInteger(body.quadrature)) return { ok: false, message: 'Cuadratura inválida.' }
-  if (typeof body.respuesta !== 'string' || !(VOCAL_RESPONSES as readonly string[]).includes(body.respuesta)) return { ok: false, message: 'Respuesta inválida (sí, no o no sé).' }
-  return { ok: true, contentId: body.contentId, quadrature: body.quadrature, respuesta: body.respuesta }
-}
-
-const MAX_BATCH_QUADRATURES = 200
-
-/** A non-empty list of distinct positive integer quadratures - the EXACT set the user confirmed, never grown here. */
-function validateQuadratureList(value: unknown): { ok: true; quadratures: number[] } | { ok: false; message: string } {
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_BATCH_QUADRATURES) return { ok: false, message: 'Lista de cuadraturas inválida.' }
-  if (!value.every((x) => typeof x === 'number' && Number.isInteger(x) && x >= 1)) return { ok: false, message: 'Cuadratura inválida.' }
-  return { ok: true, quadratures: Array.from(new Set(value)) }
-}
-
-export interface VocalBatchAnswerBody {
-  contentId?: unknown
-  quadratures?: unknown
-  respuesta?: unknown
-}
-
-/** POST .../vocal-batch-answer body. */
-export function validateVocalBatchAnswerBody(body: VocalBatchAnswerBody): { ok: true; contentId: string; quadratures: number[]; respuesta: string } | { ok: false; message: string } {
-  if (typeof body.contentId !== 'string' || !SAFE_KEY.test(body.contentId)) return { ok: false, message: MESSAGES_ES.badKey }
-  const list = validateQuadratureList(body.quadratures)
-  if (!list.ok) return list
-  if (typeof body.respuesta !== 'string' || !(VOCAL_RESPONSES as readonly string[]).includes(body.respuesta)) return { ok: false, message: 'Respuesta inválida (sí, no o no sé).' }
-  return { ok: true, contentId: body.contentId, quadratures: list.quadratures, respuesta: body.respuesta }
-}
-
 /** A non-empty, bounded list of safe keys - shared by the batch delete/forget routes (point 2's multi-select). */
 export function validateKeyList(keys: unknown): { ok: true; keys: string[] } | { ok: false; error: string; message: string } {
   if (!Array.isArray(keys) || keys.length === 0) return { ok: false, error: 'NOTHING_SELECTED', message: 'No hay tracks seleccionados.' }
   if (keys.length > MAX_WRITE_KEYS) return { ok: false, error: 'TOO_MANY', message: MESSAGES_ES.tooMany }
   if (!keys.every((k) => typeof k === 'string' && SAFE_KEY.test(k))) return { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey }
   return { ok: true, keys: keys as string[] }
+}
+
+const SECCION_TIPOS = ['intro_buildup', 'buildup_main', 'main_builddown', 'builddown_outro'] as const
+const SECCION_ANSWERS = ['marcado', 'no_existe'] as const
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const isNonNegInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
+
+/** POST .../decision: ONE writer for every human decision (review_api.cmd_decision), selected by `kind`. Each kind's
+ * fields are validated here before Python runs, and only those fields are forwarded (never the raw body). */
+export function validateDecisionRequest(body: Record<string, unknown>): { ok: true; payload: Record<string, unknown> } | { ok: false; error: string; message: string } {
+  const bad = (error: string, message: string) => ({ ok: false as const, error, message })
+  const kind = body.kind
+  const contentId = body.contentId
+  const needContentId = () => (typeof contentId === 'string' && SAFE_KEY.test(contentId) ? null : bad('BAD_KEY', MESSAGES_ES.badKey))
+  if (kind === 'cue' || kind === 'cue_restore') {
+    if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return bad('BAD_KEY', MESSAGES_ES.badKey)
+    if (kind === 'cue_restore') return { ok: true, payload: { kind, key: body.key } }
+    const err = validateDecisionBody(body.decision)
+    if (err) return bad('BAD_DECISION', err)
+    return { ok: true, payload: { kind, key: body.key, decision: body.decision } }
+  }
+  if (kind === 'compas') {
+    const e = needContentId()
+    if (e) return e
+    if (!isNonNegInt(body.barResidue)) return bad('BAD_REQUEST', 'Falta barResidue (entero).')
+    return { ok: true, payload: { kind, contentId, barResidue: body.barResidue } }
+  }
+  if (kind === 'frase') {
+    const e = needContentId()
+    if (e) return e
+    if (!isNonNegInt(body.phraseResidue)) return bad('BAD_REQUEST', 'Falta phraseResidue (entero).')
+    return { ok: true, payload: { kind, contentId, phraseResidue: body.phraseResidue } }
+  }
+  if (kind === 'voz') {
+    const e = needContentId()
+    if (e) return e
+    if (!isFiniteNumber(body.startSeconds) || !isFiniteNumber(body.endSeconds) || body.startSeconds < 0 || body.endSeconds <= body.startSeconds) return bad('BAD_REQUEST', 'Tramo de voz inválido.')
+    if (body.answer !== 'si' && body.answer !== 'no') return bad('BAD_REQUEST', "answer debe ser 'si' o 'no'.")
+    return { ok: true, payload: { kind, contentId, startSeconds: body.startSeconds, endSeconds: body.endSeconds, answer: body.answer } }
+  }
+  if (kind === 'seccion') {
+    const e = needContentId()
+    if (e) return e
+    if (!(SECCION_TIPOS as readonly unknown[]).includes(body.tipo)) return bad('BAD_REQUEST', 'tipo de sección inválido.')
+    if (!(SECCION_ANSWERS as readonly unknown[]).includes(body.answer)) return bad('BAD_REQUEST', "answer debe ser 'marcado' o 'no_existe'.")
+    if (body.seconds !== undefined && body.seconds !== null && !isFiniteNumber(body.seconds)) return bad('BAD_REQUEST', 'seconds inválido.')
+    return { ok: true, payload: { kind, contentId, tipo: body.tipo, answer: body.answer, ...(body.seconds === undefined || body.seconds === null ? {} : { seconds: body.seconds }) } }
+  }
+  return bad('BAD_KIND', 'Tipo de decisión desconocido.')
 }
 
 /** Preconditions checked in Node before anything is sent to the Python writer. */
@@ -265,7 +269,7 @@ export function checkWriteRequest(body: WriteBody, registry: PreviewRegistry): {
     if (state === 'missing') return { ok: false, status: 409, error: 'PREVIEW_REQUIRED', message: `${MESSAGES_ES.needPreview} (${key})` }
     if (state === 'stale') return { ok: false, status: 409, error: 'PREVIEW_STALE', message: `${MESSAGES_ES.stalePreview} (${key})` }
   }
-  return { ok: true, keys: keys as string[], hashes: Object.fromEntries((keys as string[]).map((k) => [k, hashes[k]])) }
+  return { ok: true, keys: keys as string[], hashes: Object.fromEntries((keys as string[]).map((k) => [k, hashes[k] ?? ''])) }
 }
 
 function relay(result: Record<string, unknown>): ReviewResponse {
@@ -301,20 +305,21 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'playlist-folders' && method === 'GET') return safe('playlist-folders', {})
       if (route === 'playlists' && method === 'GET') return safe('playlists', {})
       if (route === 'health' && method === 'GET') return safe('health', {})
-      if (route === 'vocal-list' && method === 'GET') return safe('vocal-list', { playlist: query.get('playlist') ?? '' })
-      if (route === 'vocal-policy' && method === 'GET') return safe('vocal-policy', {})
       if (route === 'question-list' && method === 'GET') {
-        const kind = parseQuestionKind(query.get('kind'))
-        if (!kind.ok) return { status: 400, body: { ok: false, error: 'BAD_KIND', message: kind.message } }
-        return safe('question-list', { kind: kind.kind, playlist: query.get('playlist') ?? '' })
-      }
-      if (route === 'vocal-siblings' && method === 'GET') {
-        const contentId = query.get('contentId') ?? ''
-        const quadratureRaw = query.get('quadrature') ?? ''
-        const quadrature = Number(quadratureRaw)
-        if (!SAFE_KEY.test(contentId)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        if (!Number.isInteger(quadrature) || quadrature < 1) return { status: 400, body: { ok: false, error: 'BAD_QUADRATURE', message: 'Cuadratura inválida.' } }
-        return safe('vocal-siblings', { contentId, quadrature })
+        // 2026-11-13 (contrato único, real bug found running the app for real after today's backend
+        // rewrite): this used to default an ABSENT kind to 'vocal' via parseQuestionKind() - correct for
+        // the OLD H/V/R "Preguntas" contract (every pre-existing caller omitted kind to mean "vocal"), but
+        // "Dudas" nuevo (compás/frase/voz/conflictos de cues) omits kind to mean "sin filtro, mezclado" -
+        // defaulting it to 'vocal' here made every real page load get RETIRED_KIND from the Python side,
+        // which rejects 'vocal' outright. No kind -> no key forwarded at all (Python's own req.get("kind")
+        // then reads None, exactly what open_dudas_questions(kind=None) expects); a kind IS forwarded
+        // verbatim when the caller sends one, old or new - the Python side is the one source of truth for
+        // which kinds are valid/retired (review_questions_v1.QUESTION_KINDS / _RETIRED_QUESTION_KINDS),
+        // never duplicated here.
+        const rawKind = query.get('kind')
+        const payload: Record<string, unknown> = { playlist: query.get('playlist') ?? '' }
+        if (rawKind) payload.kind = rawKind
+        return safe('question-list', payload)
       }
       if (route === 'delete-preview' && method === 'GET') {
         const key = query.get('key') ?? ''
@@ -331,38 +336,6 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       }
       if (method !== 'POST') return { status: 405, body: { ok: false, error: 'METHOD', message: MESSAGES_ES.unknownRoute } }
       if (body === null) return { status: 400, body: { ok: false, error: 'BAD_JSON', message: MESSAGES_ES.invalidJson } }
-      // "Preguntas": the four answer routes also serve Melody/Rhythm questions via an optional `kind`. A vocal answer
-      // (no kind, or 'vocal') reaches Python with exactly the payload it always had.
-      const answerKind = parseQuestionKind(body.kind)
-      if (!answerKind.ok && ['vocal-answer', 'vocal-undo', 'vocal-batch-answer', 'vocal-batch-undo'].includes(route)) {
-        return { status: 400, body: { ok: false, error: 'BAD_KIND', message: answerKind.message } }
-      }
-      const withKind = (payload: Record<string, unknown>) => (answerKind.ok && answerKind.kind !== 'vocal' ? { ...payload, kind: answerKind.kind } : payload)
-      if (route === 'vocal-answer') {
-        const v = validateVocalAnswerBody(body)
-        if (!v.ok) return { status: 400, body: { ok: false, error: 'BAD_ANSWER', message: v.message } }
-        return safe('vocal-answer', withKind({ contentId: v.contentId, quadrature: v.quadrature, respuesta: v.respuesta }))
-      }
-      if (route === 'vocal-undo') {
-        if (typeof body.contentId !== 'string' || !SAFE_KEY.test(body.contentId)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        if (typeof body.quadrature !== 'number' || !Number.isInteger(body.quadrature)) return { status: 400, body: { ok: false, error: 'BAD_QUADRATURE', message: 'Cuadratura inválida.' } }
-        return safe('vocal-undo', withKind({ contentId: body.contentId, quadrature: body.quadrature }))
-      }
-      if (route === 'vocal-batch-answer') {
-        const v = validateVocalBatchAnswerBody(body)
-        if (!v.ok) return { status: 400, body: { ok: false, error: 'BAD_ANSWER', message: v.message } }
-        return safe('vocal-batch-answer', withKind({ contentId: v.contentId, quadratures: v.quadratures, respuesta: v.respuesta }))
-      }
-      if (route === 'vocal-batch-undo') {
-        if (typeof body.contentId !== 'string' || !SAFE_KEY.test(body.contentId)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        const list = validateQuadratureList(body.quadratures)
-        if (!list.ok) return { status: 400, body: { ok: false, error: 'BAD_QUADRATURE', message: list.message } }
-        return safe('vocal-batch-undo', withKind({ contentId: body.contentId, quadratures: list.quadratures }))
-      }
-      if (route === 'vocal-policy') {
-        if (body.rule !== 'v1' && body.rule !== 'v2') return { status: 400, body: { ok: false, error: 'BAD_POLICY', message: 'Regla inválida.' } }
-        return safe('vocal-policy', { rule: body.rule })
-      }
       if (route === 'preview') {
         const keys = body.keys
         if (Array.isArray(keys)) {
@@ -407,25 +380,20 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
         return safe('forget-track', { key: body.key })
       }
-      if (route === 'vocal-mark-beat') {
-        if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        if (typeof body.ms !== 'number' || !Number.isFinite(body.ms) || body.ms < 0) return { status: 400, body: { ok: false, error: 'BAD_MS', message: 'Posición inválida.' } }
-        return safe('vocal-mark-beat', { key: body.key, ms: body.ms })
-      }
       if (route === 'decision') {
-        if (body.action === 'approve_clean') return safe('decision', { action: 'approve_clean' })
-        if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        if (body.action !== 'save' && body.action !== 'restore') return { status: 400, body: { ok: false, error: 'BAD_ACTION', message: 'Acción desconocida.' } }
-        if (body.action === 'save') {
-          const err = validateDecisionBody(body.decision)
-          if (err) return { status: 400, body: { ok: false, error: 'BAD_DECISION', message: err } }
-        }
-        return safe('decision', { action: body.action, key: body.key, decision: body.decision })
+        const d = validateDecisionRequest(body)
+        if (!d.ok) return { status: 400, body: { ok: false, error: d.error, message: d.message } }
+        return safe('decision', d.payload)
       }
       if (route === 'write') {
         const check = checkWriteRequest(body as WriteBody, registry)
         if (!check.ok) return { status: check.status, body: { ok: false, error: check.error, message: check.message } }
-        return safe('write', { keys: check.keys, previewHashes: check.hashes })
+        // previewHashes -> planFingerprints: Python re-computes each plan's stateHash and refuses on a mismatch
+        const payload: Record<string, unknown> = { keys: check.keys, planFingerprints: check.hashes }
+        if (body.confirm === true) payload.confirm = true
+        if (typeof body.literalConfirmation === 'string') payload.literalConfirmation = body.literalConfirmation
+        if (body.confirmedRekordboxBackup === true) payload.confirmedRekordboxBackup = true
+        return safe('write', payload)
       }
       if (route === 'delete-preview-batch') {
         const keys = validateKeyList(body.keys)

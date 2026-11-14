@@ -246,7 +246,7 @@ export class SendToRekordboxQueueWorker {
     let report: Record<string, unknown> | null = null
     if (stdout && stdout.trim()) {
       try {
-        report = JSON.parse(stdout)
+        report = JSON.parse(stdout) as Record<string, unknown>
       } catch {
         report = null
       }

@@ -1,0 +1,17 @@
+{
+ "name": "bandcamp-library-scan",
+ "state": "New Official Library scan",
+ "method": "GET",
+ "url": "/api/bandcamp-proxy/library-scan",
+ "request": null,
+ "schema": "LibraryScan",
+ "httpStatus": 200,
+ "body": {
+  "configured": false,
+  "libraryPath": null,
+  "filesFound": 0,
+  "tracks": [],
+  "invalid": []
+ },
+ "note": null
+}

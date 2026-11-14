@@ -165,7 +165,7 @@ export function generateQuestion(questions: PivotMatchQuestion[], previous: Pivo
     const filtered = questions.filter((q) => questionKey(q) !== prevKey)
     if (filtered.length > 0) candidates = filtered
   }
-  return candidates[Math.floor(Math.random() * candidates.length)]
+  return candidates[Math.floor(Math.random() * candidates.length)] ?? null
 }
 
 /** Finds the nearest real beat timestamp in `beatGrid` to `timeSeconds`.
@@ -180,13 +180,16 @@ export function snapToNearestBeat(beatGrid: BeatGrid, timeSeconds: number): numb
   let hi = times.length - 1
   while (lo < hi) {
     const mid = (lo + hi) >> 1
-    if (times[mid] < timeSeconds) lo = mid + 1
+    if ((times[mid] ?? 0) < timeSeconds) lo = mid + 1
     else hi = mid
   }
-  const candidates = [times[lo]]
-  if (lo > 0) candidates.push(times[lo - 1])
-  let best = candidates[0]
-  let bestDist = Math.abs(candidates[0] - timeSeconds)
+  const candidates: number[] = []
+  const atLo = times[lo]
+  if (atLo !== undefined) candidates.push(atLo)
+  const before = times[lo - 1]
+  if (lo > 0 && before !== undefined) candidates.push(before)
+  let best = candidates[0] ?? timeSeconds
+  let bestDist = Math.abs(best - timeSeconds)
   for (const c of candidates) {
     const d = Math.abs(c - timeSeconds)
     if (d < bestDist) {

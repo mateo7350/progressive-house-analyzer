@@ -33,15 +33,15 @@ async function main() {
   await test('addItems appends with status queued and the given addedAt', () => {
     const doc = addItems(emptyQueue(), [{ id: 'a', audioPath: 'C:/x/One.wav', label: 'One' }], norm, fixedNow)
     assert.equal(doc.items.length, 1)
-    assert.equal(doc.items[0].status, 'queued')
-    assert.equal(doc.items[0].addedAt, fixedNow())
+    assert.equal(doc.items[0]!.status, 'queued')
+    assert.equal(doc.items[0]!.addedAt, fixedNow())
   })
 
   await test('addItems never duplicates a track already queued or running (req. 1 - two clicks, one entry)', () => {
     let doc = addItems(emptyQueue(), [{ id: 'a', audioPath: 'C:/x/One.wav', label: 'One' }], norm, fixedNow)
     doc = addItems(doc, [{ id: 'b', audioPath: 'C:\\x\\ONE.wav', label: 'One again' }], norm, fixedNow) // same path, different case/slashes
     assert.equal(doc.items.length, 1)
-    assert.equal(doc.items[0].id, 'a')
+    assert.equal(doc.items[0]!.id, 'a')
   })
 
   await test('addItems DOES re-add a track whose previous entry is done or failed (a real retry/re-analyze)', () => {
@@ -76,20 +76,20 @@ async function main() {
     doc = resumeQueue(doc)
     doc = markRunning(doc, 'a')
     doc = markFailed(doc, 'a', 'melody: worker subprocess timed out')
-    assert.equal(doc.items[0].status, 'failed')
-    assert.equal(doc.items[0].error, 'melody: worker subprocess timed out')
-    assert.equal(doc.items[1].status, 'queued') // untouched
+    assert.equal(doc.items[0]!.status, 'failed')
+    assert.equal(doc.items[0]!.error, 'melody: worker subprocess timed out')
+    assert.equal(doc.items[1]!.status, 'queued') // untouched
     doc = retryItem(doc, 'a')
-    assert.equal(doc.items[0].status, 'queued')
-    assert.equal(doc.items[0].error, null)
+    assert.equal(doc.items[0]!.status, 'queued')
+    assert.equal(doc.items[0]!.error, null)
   })
 
   await test('markInterrupted (point 2: a cut track) goes back to queued, never failed', () => {
     let doc = addItems(emptyQueue(), [{ id: 'a', audioPath: 'C:/x/One.wav', label: 'One' }], norm, fixedNow)
     doc = markRunning(doc, 'a')
     doc = markInterrupted(doc, 'a', 'owner PID gone')
-    assert.equal(doc.items[0].status, 'queued')
-    assert.equal(doc.items[0].interruptedNote, 'owner PID gone')
+    assert.equal(doc.items[0]!.status, 'queued')
+    assert.equal(doc.items[0]!.interruptedNote, 'owner PID gone')
   })
 
   await test('removeItem: removes a queued item (2026-10-08, "quitar un tema de la cola")', () => {
@@ -97,7 +97,7 @@ async function main() {
     const { doc: next, removed } = removeItem(doc, 'a')
     assert.equal(removed, true)
     assert.equal(next.items.length, 1)
-    assert.equal(next.items[0].id, 'b')
+    assert.equal(next.items[0]!.id, 'b')
   })
 
   await test('removeItem: refuses to remove the currently running item - stop() is the only path that touches a real process', () => {
@@ -130,7 +130,7 @@ async function main() {
     const { doc: reconciled, releaseLock } = reconcileOnStartup(doc, null, () => true)
     assert.equal(reconciled.paused, true)
     assert.equal(releaseLock, false)
-    assert.equal(reconciled.items[0].status, 'queued')
+    assert.equal(reconciled.items[0]!.status, 'queued')
   })
 
   await test('reconcileOnStartup: lock owner still alive - leaves the lock and the running item alone (point 1)', () => {
@@ -138,7 +138,7 @@ async function main() {
     doc = markRunning(doc, 'a')
     const { doc: reconciled, releaseLock } = reconcileOnStartup(doc, { pid: 999, itemId: 'a', acquiredAt: fixedNow() }, () => true)
     assert.equal(releaseLock, false)
-    assert.equal(reconciled.items[0].status, 'running') // untouched - still genuinely owned
+    assert.equal(reconciled.items[0]!.status, 'running') // untouched - still genuinely owned
     assert.equal(reconciled.paused, true) // still always forced paused on reopen (req. 6)
   })
 
@@ -148,9 +148,9 @@ async function main() {
     doc = markRunning(doc, 'a')
     const { doc: reconciled, releaseLock } = reconcileOnStartup(doc, { pid: 999_999, itemId: 'a', acquiredAt: fixedNow() }, () => false)
     assert.equal(releaseLock, true)
-    assert.equal(reconciled.items[0].status, 'queued')
-    assert.equal(reconciled.items[0].error, null) // never "failed"
-    assert.ok(reconciled.items[0].interruptedNote?.includes('999999'))
+    assert.equal(reconciled.items[0]!.status, 'queued')
+    assert.equal(reconciled.items[0]!.error, null) // never "failed"
+    assert.ok(reconciled.items[0]!.interruptedNote?.includes('999999'))
     assert.equal(reconciled.paused, true)
   })
 
@@ -169,7 +169,7 @@ async function main() {
   await test('loadQueueDoc treats a corrupt/truncated file as "no queue yet", never throws', () => {
     tmpDir = mkdtempSync(join(tmpdir(), 'pha-analysis-queue-test-'))
     const queuePath = join(tmpDir, 'analysis_queue.json')
-    require('node:fs').writeFileSync(queuePath, '{"schemaVersion": 1, "items": [truncated', 'utf-8')
+    ;(require('node:fs') as typeof import('node:fs')).writeFileSync(queuePath, '{"schemaVersion": 1, "items": [truncated', 'utf-8')
     assert.deepEqual(loadQueueDoc(queuePath), emptyQueue())
     rmSync(tmpDir, { recursive: true, force: true })
   })
@@ -213,7 +213,7 @@ async function main() {
 
     const final = loadQueueDoc(queuePath)
     assert.equal(final.paused, true) // waits for an explicit OK (req. 6), never resumes itself
-    assert.equal(final.items[0].status, 'queued') // not failed
+    assert.equal(final.items[0]!.status, 'queued') // not failed
     assert.equal(readLock(lockPath), null) // orphan lock released
 
     rmSync(tmpDir, { recursive: true, force: true })

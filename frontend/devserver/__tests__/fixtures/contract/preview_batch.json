@@ -1,0 +1,55 @@
+{
+ "name": "preview-batch",
+ "state": "3 vigente tracks",
+ "method": "POST",
+ "url": "/api/rekordbox-review/preview",
+ "request": {
+  "keys": [
+   "46876478",
+   "73721745",
+   "106719059"
+  ]
+ },
+ "schema": "BatchPreview",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "tracks": [
+   {
+    "key": "46876478",
+    "name": " — Babasónicos - Cómo Eran Las Cosas",
+    "status": "vigente",
+    "eligible": false,
+    "eligibilityReason": "Tiene dudas: revisalas.",
+    "manualEdit": false,
+    "stateHash": "aefe2a9a8a4bea35fe94302b4d9d0582527136a7ebeb9ae6e1d75860adcc10b3",
+    "dbMatchesDecision": null,
+    "manualCues": 0
+   },
+   {
+    "key": "73721745",
+    "name": " — Closer To You (Extended Mix)",
+    "status": "vigente",
+    "eligible": false,
+    "eligibilityReason": "Tiene dudas: revisalas.",
+    "manualEdit": false,
+    "stateHash": "9a222986a449f2362f8a59a1a3a230db6d37eb163acd2b48f821590b2878f042",
+    "dbMatchesDecision": null,
+    "manualCues": 0
+   },
+   {
+    "key": "106719059",
+    "name": " — Golden Flow (Berdu Remix)",
+    "status": "vigente",
+    "eligible": false,
+    "eligibilityReason": "Tiene dudas: revisalas.",
+    "manualEdit": false,
+    "stateHash": "9688f23dd2892e97ac13fa48fcbd453603664dfea977961426a7c2c809a326f1",
+    "dbMatchesDecision": null,
+    "manualCues": 0
+   }
+  ],
+  "rekordboxOpen": false
+ },
+ "note": null
+}

@@ -2,6 +2,8 @@
   "compilerOptions": {
     "composite": true,
     "skipLibCheck": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
@@ -28,6 +30,9 @@
     "src/prepare/playlistLogic.ts",
     "src/prepare/audioPlayerLogic.ts",
     "src/dj-ui/waveformSource.ts",
+    "src/api/*.ts",
+    "src/prepare/sectionGroundTruth.ts",
+    "src/data/halfQuadratureGridData.ts",
     "src/data/realWaveformData.ts",
     "src/mix-trainer/shared/colorSystem.ts",
     "src/mix-trainer/shared/timerPreference.ts",

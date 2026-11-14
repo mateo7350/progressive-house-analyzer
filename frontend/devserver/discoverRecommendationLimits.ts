@@ -28,10 +28,11 @@ export function interleaveRoundRobin<T>(lists: T[][], key: (item: T) => string):
   for (let i = 0; i < longest; i++) {
     for (const list of lists) {
       if (i >= list.length) continue
-      const k = key(list[i])
+      const item = list[i] as T
+      const k = key(item)
       if (seen.has(k)) continue
       seen.add(k)
-      out.push(list[i])
+      out.push(item)
     }
   }
   return out

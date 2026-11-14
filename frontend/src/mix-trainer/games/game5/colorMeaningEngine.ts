@@ -10,7 +10,7 @@ export interface ColorMeaningQuestion {
 
 export function generateQuestion(previous?: ColorMeaningQuestion | null): ColorMeaningQuestion {
   const pool = previous ? COLORS.filter((c) => c.name !== previous.color.name) : COLORS
-  const color = pool[Math.floor(Math.random() * pool.length)]
+  const color = pool[Math.floor(Math.random() * pool.length)] as MixColor
   return { color }
 }
 

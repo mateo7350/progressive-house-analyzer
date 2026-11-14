@@ -150,7 +150,8 @@ def resolve(anchors, o_cur, rb_bar_residue=0, human_bar_residue=None,
         phrase_status = "confirmado"
         support["fuente_frase"] = "humano"
     else:
-        q = _agree([a.beat % PHRASE for a in kicks]) if kicks else None
+        phrase_votes = [a.beat % PHRASE for a in kicks]
+        q = _agree(phrase_votes) if kicks else None
         if kicks and q is None:
             phrase_status, origin = "conflicto", bar_origin
         elif len(kicks) >= MIN_SUPPORT:
@@ -160,6 +161,12 @@ def resolve(anchors, o_cur, rb_bar_residue=0, human_bar_residue=None,
         else:
             phrase_status, origin = "insuficiente", bar_origin
         support["fuente_frase"] = "anclas"
+        if kicks:
+            # 2026-11-11 (Opus checkpoint, point 1/6: reactivating a real frase question in Review): the
+            # raw per-kick votes, same role bar_votes already plays for compás - without this, a real
+            # "conflicto" has no candidates to show a user ("¿cuál es la frase real?"), only the fact that
+            # kicks disagree. Only meaningful for the anclas path (a human vote already settled it).
+            support["phrase_votes"] = phrase_votes
 
     corrected = origin != o_cur
     # 2026-11-02 (A4): sin compuerta externa, bloquea SOLO "conflicto" (anclas de frase que de verdad

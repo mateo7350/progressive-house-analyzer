@@ -7,6 +7,7 @@ confirm/safeguard gates for real)."""
 import hashlib
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -29,6 +30,7 @@ except ImportError as e:
 
 from venv_guard import skip_module_if_missing  # noqa: E402
 import _real_master_db_copy as dbcopy  # noqa: E402
+from _protect_production_paths import ProductionPathsMustStayUntouched  # noqa: E402
 
 
 def setUpModule():
@@ -54,8 +56,9 @@ VALID_PLAN = {"blocked": False, "unified_phase": {"production_delta": 0}, "windo
              "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
 
 
-class CmdWriteRealIntegrationTests(unittest.TestCase):
+class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.TestCase):
     def setUp(self):
+        super().setUp()
         self.db_path, cleanup = dbcopy.make_copy()
         self.addCleanup(cleanup)
         self.store_dir = Path(tempfile.mkdtemp(prefix="pha_f17_store_"))
@@ -63,7 +66,14 @@ class CmdWriteRealIntegrationTests(unittest.TestCase):
         self.snapshot_dir = Path(tempfile.mkdtemp(prefix="pha_f17_snap_"))
         self.addCleanup(lambda: __import__("shutil").rmtree(self.snapshot_dir, ignore_errors=True))
         self.addCleanup(hw._clear_intent_log)
-        self.addCleanup(lambda: api.FIRST_WRITE_REVIEWED_FLAG.unlink(missing_ok=True))
+        # 2026-11-11 (real bug found and fixed: this used to unlink the REAL, unpatched flag
+        # unconditionally after every test in this class - which is exactly how the real Guy J
+        # confirmation disappeared from disk, silently, on every later full-suite run. Patched to a
+        # sandbox path now, same pattern LOCK_PATH/INTENT_LOG_PATH already use below - nothing in this
+        # test needs or should ever touch the real flag file).
+        patcher_flag = mock.patch.object(api, "FIRST_WRITE_REVIEWED_FLAG", self.store_dir / "first_review.json")
+        patcher_flag.start()
+        self.addCleanup(patcher_flag.stop)
 
         Rekordbox6Database, tables, _ = rs._db_modules()
         db = Rekordbox6Database(path=self.db_path, db_dir=self.db_path.parent)
@@ -117,7 +127,15 @@ class CmdWriteRealIntegrationTests(unittest.TestCase):
         self.assertTrue(result["confirmRequired"])
         self.assertEqual(_sha256(self.db_path), before)
 
+    def _bypass_fingerprints(self):
+        """These older tests exercise the first-write safeguards and the file change; the fingerprint rule has its own
+        tests below, so here it is switched off explicitly rather than silently."""
+        p = mock.patch.object(api, "_require_fingerprints")
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_confirmed_write_genuinely_changes_the_file_on_disk(self):
+        self._bypass_fingerprints()
         before = _sha256(self.db_path)
         result = api.cmd_write({"keys": [self.content_id], "confirm": True, "literalConfirmation": "escribir",
                                 "confirmedRekordboxBackup": True})
@@ -148,7 +166,38 @@ class CmdWriteRealIntegrationTests(unittest.TestCase):
                               "literalConfirmation": "escribir", "confirmedRekordboxBackup": True})
         self.assertEqual(cm.exception.code, "SINGLE_TRACK_LIMIT")
 
+    def test_confirm_without_the_plan_fingerprint_is_refused_and_writes_nothing(self):
+        api.cmd_confirm_write_reviewed({})
+        before = _sha256(self.db_path)
+        with self.assertRaises(api.ApiError) as cm:
+            api.cmd_write({"keys": [self.content_id], "confirm": True})
+        self.assertEqual(cm.exception.code, "FINGERPRINT_REQUIRED")
+        self.assertEqual(_sha256(self.db_path), before)
+
+    def test_a_plan_that_changed_since_the_preview_is_refused_and_writes_nothing(self):
+        api.cmd_confirm_write_reviewed({})
+        before = _sha256(self.db_path)
+        with mock.patch.object(api, "_open_db", lambda: (types.SimpleNamespace(session=object()), None, (lambda: 0))), \
+             mock.patch.object(api.sync, "_find_track", return_value=(None, None)), \
+             mock.patch.object(api.hrv, "track_entry", return_value={"stateHash": "the-current-plan"}):
+            for confirm in (False, True):  # both phases refuse: what you SEE is what gets WRITTEN
+                with self.assertRaises(api.ApiError) as cm:
+                    api.cmd_write({"keys": [self.content_id], "confirm": confirm, "planFingerprints": {self.content_id: "the-plan-that-was-shown"}})
+                self.assertEqual(cm.exception.code, "PLAN_CHANGED")
+        self.assertEqual(_sha256(self.db_path), before)
+
+    def test_the_shown_plan_fingerprint_lets_the_write_through(self):
+        api.cmd_confirm_write_reviewed({})
+        before = _sha256(self.db_path)
+        with mock.patch.object(api, "_open_db", lambda: (types.SimpleNamespace(session=object()), None, (lambda: 0))), \
+             mock.patch.object(api.sync, "_find_track", return_value=(None, None)), \
+             mock.patch.object(api.hrv, "track_entry", return_value={"stateHash": "the-shown-plan"}):
+            result = api.cmd_write({"keys": [self.content_id], "confirm": True, "planFingerprints": {self.content_id: "the-shown-plan"}})
+        self.assertEqual(result["writtenCount"], 1)
+        self.assertNotEqual(_sha256(self.db_path), before)
+
     def test_after_confirm_write_reviewed_the_limits_are_lifted(self):
+        self._bypass_fingerprints()
         api.cmd_confirm_write_reviewed({})
         before = _sha256(self.db_path)
         # no literalConfirmation, no confirmedRekordboxBackup - must still work, since the one-time gate

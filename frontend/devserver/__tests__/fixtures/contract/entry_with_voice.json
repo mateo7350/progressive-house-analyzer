@@ -1,0 +1,62 @@
+{
+ "name": "entry--with-voice",
+ "state": "vigente track with an open voice question (Dudas: voz)",
+ "method": "GET",
+ "url": "/api/rekordbox-review/review-list (one entry)",
+ "request": null,
+ "schema": "ReviewEntry",
+ "httpStatus": 200,
+ "body": {
+  "contentId": "102974150",
+  "trackId": "102974150",
+  "name": "The Chemicals Brothers — The Pills Won't Help You Now (Juani Ramirez Edit)",
+  "path": "C:\\MediaHuman\\Segunda tanda\\The Chemicals Brothers - The Pills Won't Help You Now (Juani Ramirez Edit).wav",
+  "hasGrid": true,
+  "status": "vigente",
+  "statusDetail": null,
+  "flags": [],
+  "eligible": true,
+  "eligibilityReason": null,
+  "manualEdit": false,
+  "proposedCues": 8,
+  "stale": true,
+  "dbMatchesDecision": null,
+  "stateHash": "addd00f52f91cbeb8038b946b2b4a1ffd7a50decd546ade02a7960b62427cb99",
+  "phrase": null,
+  "vocalChanged": false,
+  "manualCues": 0,
+  "blockedInfo": null,
+  "decision": {
+   "schema": "pha_review_decision_v1",
+   "key": "102974150",
+   "content_id": "102974150",
+   "track_id": null,
+   "path": "C:\\MediaHuman\\Segunda tanda\\The Chemicals Brothers - The Pills Won't Help You Now (Juani Ramirez Edit).wav",
+   "status": "approved",
+   "phase_offset_beats": 0,
+   "global_shift": {
+    "bars": 0,
+    "beats": 0
+   },
+   "cue_overrides": {},
+   "decided_at": "2026-10-21T19:47:40.981635+00:00",
+   "fingerprint": "bad27b16648ba95151acc8389d4c61ce22946c1d1c237b0d4aab342383aab637",
+   "history": []
+  },
+  "summary": {
+   "blockers": [],
+   "reviews": [],
+   "retained": [],
+   "auto_eligible": true,
+   "doubt_score": 0
+  },
+  "key": "102974150",
+  "source": "old",
+  "inRekordbox": true,
+  "groups": [
+   "rb:2507341152",
+   "rb:6623570"
+  ]
+ },
+ "note": null
+}

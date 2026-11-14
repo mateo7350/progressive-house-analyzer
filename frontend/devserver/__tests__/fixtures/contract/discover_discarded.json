@@ -1,0 +1,13 @@
+{
+ "name": "discover-discarded",
+ "state": "discarded releases",
+ "method": "GET",
+ "url": "/api/discover/discarded",
+ "request": null,
+ "schema": "DiscardedList",
+ "httpStatus": 200,
+ "body": {
+  "discarded": []
+ },
+ "note": null
+}

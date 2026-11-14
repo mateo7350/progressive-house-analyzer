@@ -6,20 +6,9 @@
 // same "a real page refresh loses nothing" property the analyze queue already has.
 import { useEffect, useState } from 'react'
 import { colors, motion } from './theme'
+import { apiTry } from '../api/client'
+import { SendQueueSchema, SendQueueStopSchema, type SendQueueStatus } from '../api/phaSchemas'
 
-type SendQueueItemStatus = 'queued' | 'running' | 'blocked_rekordbox_open' | 'done' | 'failed'
-interface SendQueueItem {
-  id: string
-  label: string
-  status: SendQueueItemStatus
-  error?: string | null
-  contentId?: string | null
-  registryUpdateWarning?: string | null
-}
-interface SendQueueStatus {
-  paused: boolean
-  items: SendQueueItem[]
-}
 
 const POLL_MS = 2000
 
@@ -31,10 +20,7 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
   useEffect(() => {
     let cancelled = false
     const poll = () => {
-      fetch('/api/tracks/send-queue')
-        .then((r) => r.json())
-        .then((body: SendQueueStatus) => { if (!cancelled) setQueue(body) })
-        .catch(() => {})
+      void apiTry('/api/tracks/send-queue', SendQueueSchema).then((r) => { if (!cancelled && r.ok) setQueue(r.data) })
     }
     poll()
     const id = setInterval(poll, POLL_MS)
@@ -57,35 +43,31 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
   const completed = !pendingExists && done > 0
 
   const retry = (id: string) => {
-    void fetch('/api/tracks/send-queue/retry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
-      .then((r) => r.json()).then(setQueue).catch(() => {})
+    void apiTry('/api/tracks/send-queue/retry', SendQueueSchema, { method: 'POST', body: { id } }).then((r) => { if (r.ok) setQueue(r.data) })
   }
   // "Cancelar" (point 3): only ever a queued/blocked/finished item - the server refuses (removed:false, queue
   // unchanged) for the one currently 'running', since there is no "stop" for an in-flight Rekordbox write (see
   // sendToRekordboxQueueStore.removeItem's own docstring).
   const cancelItem = (id: string) => {
-    void fetch('/api/tracks/send-queue/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
-      .then((r) => r.json()).then(setQueue).catch(() => {})
+    void apiTry('/api/tracks/send-queue/remove', SendQueueSchema, { method: 'POST', body: { id } }).then((r) => { if (r.ok) setQueue(r.data) })
   }
   // "Detener" (2026-10-14, added after a real incident - see sendToRekordboxQueueWorker.stop()'s own docstring):
   // only shown while something is actually 'running'. A kill this late is a race against send_to_rekordbox_v1.py's
   // own commit() - the server reports back honestly (stopMessage) rather than pretending the outcome is certain.
   const stopRunning = () => {
     setStopMessage(null)
-    void fetch('/api/tracks/send-queue/stop', { method: 'POST' })
-      .then((r) => r.json())
-      .then((body: SendQueueStatus & { ok: boolean; message: string | null }) => {
-        setQueue(body)
-        if (!body.ok && body.message) setStopMessage(body.message)
-      })
-      .catch(() => {})
+    void apiTry('/api/tracks/send-queue/stop', SendQueueStopSchema, { method: 'POST' }).then((r) => {
+      if (!r.ok) return
+      setQueue(r.data)
+      if (!r.data.ok && r.data.message) setStopMessage(r.data.message)
+    })
   }
   const clearDone = async () => {
     setClearing(true)
     try {
       for (const item of doneItems) {
-        const res = await fetch('/api/tracks/send-queue/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id }) })
-        setQueue(await res.json())
+        const res = await apiTry('/api/tracks/send-queue/remove', SendQueueSchema, { method: 'POST', body: { id: item.id } })
+        if (res.ok) setQueue(res.data)
       }
     } finally {
       setClearing(false)

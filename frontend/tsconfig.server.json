@@ -10,6 +10,8 @@
     "types": ["node"],
     "rootDir": ".",
     "outDir": "dist-server",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
     "noEmitOnError": true
   },
   "files": ["server/phaServer.ts"]

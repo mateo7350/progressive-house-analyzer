@@ -8,37 +8,12 @@
 // mid-track - see that plugin's own header comment for why).
 import { useEffect, useRef, useState } from 'react'
 import { colors, buttonPrimary, buttonSecondary, buttonDisabled, buttonGhost, cardStyle, FONT_MONO } from '../app/theme'
+import { apiFetchJson, apiTry } from '../api/client'
+import { BackfillErrorSchema, BackfillJobSchema, BackfillPlaylistsSchema, type BackfillJob } from '../api/settingsSchemas'
 
-interface PlaylistOption {
-  name: string
-  trackCount: number
-}
-
-type TrackStatus = 'pending' | 'in_progress' | 'eligible' | 'not_eligible' | 'failed'
-
-interface QueueEntry {
-  contentId: string
-  folderPath: string
-  title: string | null
-  artist: string | null
-  pathExists: boolean
-  sourcePlaylist: string
-  status: TrackStatus
-  detail?: string
-}
-
-type JobStatus = 'idle' | 'running' | 'paused' | 'done'
-
-interface JobState {
-  status: JobStatus
-  playlistNames: string[]
-  queue: QueueEntry[]
-  currentIndex: number
-  startedAt: string | null
-  updatedAt: string
-  pauseMessage?: string
-  awaitingResumeDecision?: boolean
-}
+type JobState = BackfillJob
+type PlaylistOption = { name: string; trackCount: number }
+type TrackStatus = JobState['queue'][number]['status']
 
 const STATUS_URL = '/api/library-backfill/status'
 const PLAYLISTS_URL = '/api/library-backfill/playlists'
@@ -69,22 +44,14 @@ export default function LibraryBackfillPanel() {
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   async function refreshStatus(): Promise<JobState | null> {
-    try {
-      const res = await fetch(STATUS_URL)
-      if (!res.ok) return null
-      const data = (await res.json()) as JobState
-      setJob(data)
-      return data
-    } catch {
-      return null
-    }
+    const res = await apiTry(STATUS_URL, BackfillJobSchema)
+    if (!res.ok) return null
+    setJob(res.data)
+    return res.data
   }
 
   useEffect(() => {
-    fetch(PLAYLISTS_URL)
-      .then((r) => r.json())
-      .then((d: { playlists?: PlaylistOption[] }) => setPlaylists(d.playlists ?? []))
-      .catch(() => setPlaylistsError(true))
+    void apiTry(PLAYLISTS_URL, BackfillPlaylistsSchema).then((r) => { if (r.ok) setPlaylists(r.data.playlists); else setPlaylistsError(true) })
     void refreshStatus()
   }, [])
 
@@ -118,17 +85,13 @@ export default function LibraryBackfillPanel() {
     setBusy(true)
     setError(null)
     try {
-      const res = await fetch('/api/library-backfill/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playlistNames: Array.from(selectedPlaylists) }),
-      })
-      const data = await res.json()
+      const res = await apiFetchJson('/api/library-backfill/start', { method: 'POST', body: { playlistNames: Array.from(selectedPlaylists) } })
       if (!res.ok) {
-        setError(data.error === 'job_already_in_progress' ? 'Ya hay una importación en curso.' : 'No se pudo empezar la importación.')
+        const data = BackfillErrorSchema.safeParse(res.json)
+        setError(data.success && data.data.error === 'job_already_in_progress' ? 'Ya hay una importación en curso.' : 'No se pudo empezar la importación.')
         return
       }
-      setJob(data as JobState)
+      setJob(BackfillJobSchema.parse(res.json))
     } catch {
       setError('No se pudo empezar la importación.')
     } finally {
@@ -139,7 +102,7 @@ export default function LibraryBackfillPanel() {
   async function pause() {
     setBusy(true)
     try {
-      await fetch('/api/library-backfill/pause', { method: 'POST' })
+      await apiFetchJson('/api/library-backfill/pause', { method: 'POST' })
       await refreshStatus()
     } finally {
       setBusy(false)
@@ -149,9 +112,8 @@ export default function LibraryBackfillPanel() {
   async function resume() {
     setBusy(true)
     try {
-      const res = await fetch('/api/library-backfill/resume', { method: 'POST' })
-      const data = await res.json()
-      if (res.ok) setJob(data as JobState)
+      const res = await apiFetchJson('/api/library-backfill/resume', { method: 'POST' })
+      if (res.ok) setJob(BackfillJobSchema.parse(res.json))
     } finally {
       setBusy(false)
     }
@@ -166,7 +128,7 @@ export default function LibraryBackfillPanel() {
     setBusy(true)
     setError(null)
     try {
-      const res = await fetch('/api/library-backfill/reset', { method: 'POST' })
+      const res = await apiFetchJson('/api/library-backfill/reset', { method: 'POST' })
       if (!res.ok) {
         setError('Pausá la importación antes de cancelarla.')
         return
@@ -181,11 +143,7 @@ export default function LibraryBackfillPanel() {
   async function resolveInterrupted(action: 'keep' | 'cancel_all') {
     setBusy(true)
     try {
-      await fetch('/api/library-backfill/resolve-interrupted', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
-      })
+      await apiFetchJson('/api/library-backfill/resolve-interrupted', { method: 'POST', body: { action } })
       await refreshStatus()
     } finally {
       setBusy(false)

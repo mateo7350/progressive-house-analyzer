@@ -183,7 +183,8 @@ export function nextPendingIndex(questions: VocalQuestion[], fromIndex: number):
   const n = questions.length
   for (let step = 1; step <= n; step++) {
     const i = (fromIndex + step) % n
-    if (isPending(questions[i])) return i
+    const q = questions[i]
+    if (q && isPending(q)) return i
   }
   return -1
 }
@@ -282,7 +283,8 @@ export function coveragePercentLabel(coverage: number): string {
  * skipped instead of shown again. */
 export function adjacentPendingIndex(questions: VocalQuestion[], fromIndex: number, direction: 1 | -1): number {
   for (let i = fromIndex + direction; i >= 0 && i < questions.length; i += direction) {
-    if (isPending(questions[i])) return i
+    const q = questions[i]
+    if (q && isPending(q)) return i
   }
   return -1
 }
@@ -340,7 +342,7 @@ export function firstVocalHitOffsetSeconds(profile: VocalProfile): number | null
   for (let i = 0; i < profile.scores.length; i++) {
     const center = profile.t0 + i * profile.step + profile.step / 2
     if (center < profile.quadStart || center > profile.quadEnd) continue
-    if (profile.scores[i] >= profile.threshold) return Math.max(0, center - profile.t0)
+    if ((profile.scores[i] ?? 0) >= profile.threshold) return Math.max(0, center - profile.t0)
   }
   return null
 }

@@ -1,0 +1,40 @@
+{
+ "name": "delete-preview--unified-phase",
+ "state": "vigente with a compás/frase doubt",
+ "method": "GET",
+ "url": "/api/rekordbox-review/delete-preview?key=181009759",
+ "request": null,
+ "schema": "DeletePreview",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "contentId": "181009759",
+  "title": "Infinity (Extended Mix)",
+  "path": "C:/MediaHuman/Primera tanda/Claudio Cornejo (AR) - Infinity (Extended Mix).wav",
+  "playlists": [
+   "Groove"
+  ],
+  "cueCount": 8,
+  "cascadeCounts": {
+   "ContentActiveCensor": 0,
+   "ContentCue": 1,
+   "ContentFile": 4,
+   "DjmdActiveCensor": 0,
+   "DjmdCue": 8,
+   "DjmdMixerParam": 1,
+   "DjmdSongHistory": 11,
+   "DjmdSongHotCueBanklist": 0,
+   "DjmdSongMyTag": 1,
+   "DjmdSongPlaylist": 1,
+   "DjmdSongRelatedTracks": 0,
+   "DjmdSongSampler": 0,
+   "DjmdSongTagList": 0
+  },
+  "hasDecision": true,
+  "hasVocalAnswers": false,
+  "inTrackRegistry": true,
+  "rekordboxOpen": false,
+  "key": "181009759"
+ },
+ "note": null
+}

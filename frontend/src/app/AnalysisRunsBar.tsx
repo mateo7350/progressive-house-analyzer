@@ -5,6 +5,8 @@
 // refresh loses nothing: the queue lives in data/analysis_queue.json, independent of any particular tab.
 import { useEffect, useRef, useState } from 'react'
 import { colors, motion } from './theme'
+import { apiTry } from '../api/client'
+import { AnalysisQueueSchema, AnalysisQueueStopSchema, type AnalysisQueueStatus } from '../api/phaSchemas'
 
 const STAGE_LABEL: Record<string, string> = {
   starting: 'iniciando',
@@ -32,17 +34,8 @@ function stagePercent(stage: string | null): number {
   return Math.round((idx / STAGES.length) * 100)
 }
 
-export interface QueueItem {
-  id: string
-  label: string
-  status: 'queued' | 'running' | 'done' | 'failed'
-  error?: string | null
-}
-export interface QueueStatus {
-  paused: boolean
-  items: QueueItem[]
-  currentStage: string | null
-}
+export type QueueStatus = AnalysisQueueStatus
+export type QueueItem = QueueStatus['items'][number]
 
 const POLL_MS = 2000
 
@@ -62,14 +55,11 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
   useEffect(() => {
     let cancelled = false
     const poll = () => {
-      fetch('/api/pha-analysis/queue')
-        .then((r) => r.json())
-        .then((body: QueueStatus) => {
-          if (cancelled) return
-          setQueue(body)
-          onQueueChangedRef.current?.(body)
-        })
-        .catch(() => {})
+      void apiTry('/api/pha-analysis/queue', AnalysisQueueSchema).then((r) => {
+        if (cancelled || !r.ok) return
+        setQueue(r.data)
+        onQueueChangedRef.current?.(r.data)
+      })
     }
     poll()
     const id = setInterval(poll, POLL_MS)
@@ -92,22 +82,13 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
   const completed = !pendingExists && done > 0
 
   const togglePause = () => {
-    void fetch(`/api/pha-analysis/queue/${queue.paused ? 'resume' : 'pause'}`, { method: 'POST' })
-      .then((r) => r.json())
-      .then(setQueue)
-      .catch(() => {})
+    void apiTry(`/api/pha-analysis/queue/${queue.paused ? 'resume' : 'pause'}`, AnalysisQueueSchema, { method: 'POST' }).then((r) => { if (r.ok) setQueue(r.data) })
   }
   const retry = (id: string) => {
-    void fetch('/api/pha-analysis/queue/retry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
-      .then((r) => r.json())
-      .then(setQueue)
-      .catch(() => {})
+    void apiTry('/api/pha-analysis/queue/retry', AnalysisQueueSchema, { method: 'POST', body: { id } }).then((r) => { if (r.ok) setQueue(r.data) })
   }
   const removeItem = (id: string) => {
-    void fetch('/api/pha-analysis/queue/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
-      .then((r) => r.json())
-      .then(setQueue)
-      .catch(() => {})
+    void apiTry('/api/pha-analysis/queue/remove', AnalysisQueueSchema, { method: 'POST', body: { id } }).then((r) => { if (r.ok) setQueue(r.data) })
   }
   // "Cerrar" (point 4, 2026-10-14): actually clears the done items server-side (via the same /remove each item's
   // own "Quitar" uses) instead of a local-only useState, so a remount/poll never brings them back. Sequential, one
@@ -117,13 +98,8 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
     setClearing(true)
     try {
       for (const item of doneItems) {
-        const res = await fetch('/api/pha-analysis/queue/remove', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: item.id }),
-        })
-        const body = (await res.json()) as QueueStatus
-        setQueue(body)
+        const res = await apiTry('/api/pha-analysis/queue/remove', AnalysisQueueSchema, { method: 'POST', body: { id: item.id } })
+        if (res.ok) setQueue(res.data)
       }
     } finally {
       setClearing(false)
@@ -131,13 +107,11 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
   }
   const stopRunning = () => {
     setStopMessage(null)
-    void fetch('/api/pha-analysis/queue/stop', { method: 'POST' })
-      .then((r) => r.json())
-      .then((body: QueueStatus & { ok: boolean; message: string | null }) => {
-        setQueue(body)
-        if (!body.ok && body.message) setStopMessage(body.message)
-      })
-      .catch(() => {})
+    void apiTry('/api/pha-analysis/queue/stop', AnalysisQueueStopSchema, { method: 'POST' }).then((r) => {
+      if (!r.ok) return
+      setQueue(r.data)
+      if (!r.data.ok && r.data.message) setStopMessage(r.data.message)
+    })
   }
 
   const pct = stagePercent(queue.currentStage)

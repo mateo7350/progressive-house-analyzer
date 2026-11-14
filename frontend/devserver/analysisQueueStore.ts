@@ -149,8 +149,8 @@ export function reconcileOnStartup(doc: QueueDocument, lock: LockDocument | null
 export function loadQueueDoc(path: string): QueueDocument {
   if (!existsSync(path)) return emptyQueue()
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf-8'))
-    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.items)) return parsed as QueueDocument
+    const parsed = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown> | null
+    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.items)) return parsed as unknown as QueueDocument
   } catch {
     // corrupt/truncated (e.g. a crash mid previous write, before this file's own atomic save existed) - treated
     // the same as "no queue yet", never thrown further.
@@ -169,8 +169,8 @@ export function saveQueueDocAtomic(path: string, doc: QueueDocument): void {
 export function readLock(path: string): LockDocument | null {
   if (!existsSync(path)) return null
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf-8'))
-    if (parsed && typeof parsed.pid === 'number' && typeof parsed.itemId === 'string') return parsed as LockDocument
+    const parsed = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown> | null
+    if (parsed && typeof parsed.pid === 'number' && typeof parsed.itemId === 'string') return parsed as unknown as LockDocument
   } catch {
     // a corrupt lock file is treated as "no lock" - reconcileOnStartup's lock===null branch covers it, so a
     // half-written lock (same crash window as the queue doc itself) never wedges the queue shut forever.

@@ -44,7 +44,7 @@ export function checkLocalRequest(req: IncomingMessage): GuardVerdict {
  * serves the app and the data files). A refused request gets 403 and one console line. */
 export function createRequestGuard(log: (msg: string) => void = (m) => console.warn(m), options: { allPaths?: boolean } = {}): Middleware {
   return (req, res, next) => {
-    const path = (req.url ?? '').split('?')[0]
+    const path = (req.url ?? '').split('?')[0] ?? ''
     if (!options.allPaths && !path.startsWith('/api/')) return next()
     const verdict = checkLocalRequest(req)
     if (verdict.ok) return next()

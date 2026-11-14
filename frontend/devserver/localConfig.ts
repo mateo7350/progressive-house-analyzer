@@ -34,7 +34,7 @@ export function readLocalConfig(configDir: string = DEFAULT_CONFIG_DIR): LocalCo
   try {
     if (!existsSync(CONFIG_PATH)) return { ...DEFAULTS }
     const raw = readFileSync(CONFIG_PATH, 'utf-8')
-    return { ...DEFAULTS, ...JSON.parse(raw) }
+    return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<LocalConfig>) }
   } catch {
     return { ...DEFAULTS }
   }

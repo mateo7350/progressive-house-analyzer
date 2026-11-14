@@ -10,9 +10,12 @@ gracefully wherever that real data/Rekordbox access isn't available, so it never
 the real library. This test is the permanent backstop for review_flags.py's KICK_ANCHOR_UNCONFIRMED removal
 (2026-10-24): if someone reintroduces it as an independent flag without this subset relationship, this is what
 catches it."""
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
@@ -21,12 +24,23 @@ sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 def _load_real_review_list():
     try:
         import review_api as api
+        import rekordbox_adapter_v1 as ra
     except ImportError as exc:
         return None, f"review_api unavailable in this environment (pyrekordbox missing?): {exc}"
     try:
         if api.sync.rekordbox_pid():
             return None, "Rekordbox is currently open - this read-only check needs it closed"
-        result = api.cmd_review_list({})
+        # 2026-11-10 (real leak found this round): cmd_review_list() -> harm_review_v1.track_entry() ->
+        # detect_manual_edit_with_bootstrap() bootstraps a real write-snapshot the first time any track is
+        # looked at - correct, intended PRODUCT behavior when a human opens Review, but this test calling
+        # the exact same real path must never have that side effect on the real snapshot store. Isolated
+        # for the duration of this one read-only call only, restored right after either way.
+        tmp_snapshot_dir = Path(tempfile.mkdtemp(prefix="pha_kick_anchor_invariant_"))
+        try:
+            with mock.patch.object(ra, "SNAPSHOT_DIR", tmp_snapshot_dir):
+                result = api.cmd_review_list({})
+        finally:
+            shutil.rmtree(tmp_snapshot_dir, ignore_errors=True)
     except Exception as exc:  # noqa: BLE001 - any real-DB failure means "can't check right now", not a test bug
         return None, f"cmd_review_list() failed in this environment: {type(exc).__name__}: {exc}"
     if not result.get("masterDbUnchanged", True):

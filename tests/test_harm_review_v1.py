@@ -38,6 +38,50 @@ class KnownTracksTests(unittest.TestCase):
         result = hr.known_tracks(FakeSync, forgotten_keys={"2"}, dedupe_by_path=lambda plans: plans)
         self.assertEqual([t["content_id"] for t in result], ["1"])
 
+    def test_the_same_audio_at_two_different_paths_collapses_to_one_canonical_track(self):
+        """2026-11-11 (Opus checkpoint 2, point 2): Review (path-based dedupe only) and the batch (no
+        dedupe at all) used to disagree on the real universe (202 vs 203) - a genuine duplicate, the same
+        audio imported twice at two different paths/content_ids, could hide forever on one side or be
+        double-processed on the other. Real bytes, real temp files - not a path-string fixture."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path_a = Path(tmp.name) / "a.wav"
+        path_b = Path(tmp.name) / "copy_of_a.wav"
+        path_a.write_bytes(b"identical audio bytes")
+        path_b.write_bytes(b"identical audio bytes")
+
+        class FakeSync:
+            NEW_LIBRARY = Path("/does/not/exist")
+
+            @staticmethod
+            def plans_from_old_library_all():
+                return [{"content_id": "2", "track": "Dup (copy)", "path": str(path_b), "source": "old"},
+                        {"content_id": "1", "track": "Dup (original)", "path": str(path_a), "source": "old"}]
+
+            @staticmethod
+            def plans_from_dev_projection():
+                return []
+
+        result = hr.known_tracks(FakeSync, forgotten_keys=set(), dedupe_by_path=lambda plans: plans)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["content_id"], "1")  # lowest content_id wins, deterministic
+
+    def test_dedupe_by_audio_identity_can_be_skipped_for_tests_that_use_fake_paths(self):
+        class FakeSync:
+            NEW_LIBRARY = Path("/does/not/exist")
+
+            @staticmethod
+            def plans_from_old_library_all():
+                return [{"content_id": "1", "track": "A", "path": "/does/not/exist/a.wav", "source": "old"}]
+
+            @staticmethod
+            def plans_from_dev_projection():
+                return []
+
+        result = hr.known_tracks(FakeSync, forgotten_keys=set(), dedupe_by_path=lambda plans: plans,
+                                 audio_identity_dedupe=False)
+        self.assertEqual(len(result), 1)
+
 
 class TrackEntryTests(unittest.TestCase):
     def setUp(self):
@@ -64,6 +108,15 @@ class TrackEntryTests(unittest.TestCase):
             self.assertEqual(entry["status"], hps.PENDIENTE)
         finally:
             Path(path).unlink()
+
+    def test_non_vigente_entry_still_carries_summary_too(self):
+        # 2026-11-13 (second real crash, same round): entry.summary.auto_eligible is read unconditionally
+        # by TrackReviewActions for ANY selected track - a non-VIGENTE entry (the early-return branch)
+        # used to omit "summary" entirely alongside the already-fixed decision/proposedCues/etc.
+        entry = hr.track_entry("1", "Track", "/no/such/file.wav", None, self.adapter, self.store_dir,
+                               self.decisions_dir, self.snapshot_dir)
+        self.assertEqual(entry["status"], hps.PENDIENTE)
+        self.assertEqual(entry["summary"], {"blockers": [], "reviews": [], "auto_eligible": False, "doubt_score": 0})
 
     def test_bloqueado_is_a_real_question_not_a_fallo(self):
         # 2026-11-04 (Bloque D point 1b): compás sin resolver must surface as BLOQUEADO with the real
@@ -100,6 +153,50 @@ class TrackEntryTests(unittest.TestCase):
             self.assertEqual(entry["status"], hps.VIGENTE)
             self.assertTrue(entry["eligible"])
             self.assertFalse(entry["manualEdit"])
+        finally:
+            Path(path).unlink()
+
+    def test_vigente_entry_carries_the_fields_reviewentry_needs(self):
+        # 2026-11-13 (contract fix): decision/proposedCues/stale/dbMatchesDecision/stateHash/trackId used
+        # to be entirely missing - the real cause of "Para revisar" and Library crashing on every real
+        # render (entry.decision.status with no optional-chaining anywhere in the frontend).
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(b"x")
+            path = f.name
+        try:
+            import track_fingerprint_v1 as tf
+            fp = tf.compute_fingerprints("1", path, GRID, self.decisions_dir)
+            hps.save_plan("1", VALID_PLAN, fp, self.store_dir)
+            entry = hr.track_entry("1", "Track", path, GRID, self.adapter, self.store_dir,
+                                   self.decisions_dir, self.snapshot_dir)
+            self.assertEqual(entry["trackId"], "1")
+            self.assertEqual(entry["proposedCues"], 1)
+            self.assertIsInstance(entry["stateHash"], str)
+            self.assertEqual(entry["decision"]["status"], "pending")
+            self.assertFalse(entry["stale"])
+            self.assertFalse(entry["dbMatchesDecision"])  # no live cues seeded - the plan would still write
+        finally:
+            Path(path).unlink()
+
+    def test_db_matches_decision_stays_none_in_the_bulk_list(self):
+        # 2026-11-13 (real perf regression found running the app for real): track_entry() used to also
+        # call adapter.get_memory_cues() + hw.dry_run() per track here, a second live-DB read on top of
+        # what detect_manual_edit_with_bootstrap() already does - measured at ~84s uncontended for the
+        # real 203-track library, over pythonWorker.ts's own 120s budget under any real concurrent load
+        # (the actual cause of review-list hanging/500ing). dbMatchesDecision is None in the BULK list now
+        # (same value a non-VIGENTE entry already carries) - the real, accurate comparison still runs,
+        # unchanged, in preview() for one track at a time (see PreviewTests below).
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(b"x")
+            path = f.name
+        try:
+            import track_fingerprint_v1 as tf
+            fp = tf.compute_fingerprints("1", path, GRID, self.decisions_dir)
+            hps.save_plan("1", VALID_PLAN, fp, self.store_dir)
+            self.adapter.seed_cues("1", [{"in_ms": 0, "color": 1, "comment": "PHA 100"}])
+            entry = hr.track_entry("1", "Track", path, GRID, self.adapter, self.store_dir,
+                                   self.decisions_dir, self.snapshot_dir)
+            self.assertIsNone(entry["dbMatchesDecision"])
         finally:
             Path(path).unlink()
 
@@ -156,10 +253,14 @@ class WriteTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.store_dir = Path(self._tmp.name) / "store"
+        # 2026-11-10 (real leak found this round): hr.write() -> detect_manual_edit_with_bootstrap() now
+        # always bootstraps (the per-cue rule), so leaving snapshot_dir at its real default here would
+        # write real files for these fake content_ids too - isolated, even though harmless in content.
+        self.snapshot_dir = Path(self._tmp.name) / "snapshot"
         self.adapter = ra.FakeRekordboxAdapter()
 
     def test_track_with_no_vigente_plan_is_pendiente_never_crashes(self):
-        results = hr.write(["999"], self.store_dir, adapter=self.adapter)
+        results = hr.write(["999"], self.store_dir, snapshot_dir=self.snapshot_dir, adapter=self.adapter)
         self.assertEqual(results["999"]["status"], "PENDIENTE_DE_ANALISIS")
 
     def test_only_writes_what_is_vigente_in_a_mixed_batch(self):
@@ -170,7 +271,7 @@ class WriteTests(unittest.TestCase):
         try:
             fp = tf.compute_fingerprints("1", path, GRID)
             hps.save_plan("1", VALID_PLAN, fp, self.store_dir)
-            results = hr.write(["1", "2"], self.store_dir, adapter=self.adapter)
+            results = hr.write(["1", "2"], self.store_dir, snapshot_dir=self.snapshot_dir, adapter=self.adapter)
             self.assertEqual(results["1"]["status"], "WOULD_WRITE")
             self.assertEqual(results["2"]["status"], "PENDIENTE_DE_ANALISIS")
         finally:

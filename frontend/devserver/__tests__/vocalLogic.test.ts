@@ -111,8 +111,8 @@ test('mixedDoubts + isPending: an existing (already-answered) voice answer shows
   const answered = question({ id: 'v1', contentId: cid, answer: 'si', answeredAt: '2026-09-28T23:44:25Z' })
   const pending = question({ id: 'v2', contentId: cid })
   const mixed = mixedDoubts([answered, pending], undefined, undefined, cid)
-  assert.equal(isPending(mixed[0]), false) // the existing answer survives the merge untouched
-  assert.equal(isPending(mixed[1]), true)
+  assert.equal(isPending(mixed[0]!), false) // the existing answer survives the merge untouched
+  assert.equal(isPending(mixed[1]!), true)
   assert.deepEqual(progressOf(mixed), { answered: 1, total: 2 })
 })
 
@@ -256,9 +256,9 @@ test('chartModel: quadrature span and threshold line map into the given pixel bo
   assert.equal(m.thresholdY, 25) // 50% up the (inverted) chart
   assert.equal(m.quadStartX, 25) // t=1 of a 4s total window -> 1/4 * 100
   assert.equal(m.quadEndX, 75)
-  assert.equal(m.points[1].aboveThreshold, true) // score 1 >= threshold 0.5
-  assert.equal(m.points[0].aboveThreshold, false)
-  assert.ok(m.points[1].y < m.points[0].y) // a higher score draws higher (smaller y) on screen
+  assert.equal(m.points[1]!.aboveThreshold, true) // score 1 >= threshold 0.5
+  assert.equal(m.points[0]!.aboveThreshold, false)
+  assert.ok(m.points[1]!.y < m.points[0]!.y) // a higher score draws higher (smaller y) on screen
 })
 
 // ---- optimistic local updates (bug #3: answering must not re-fetch the whole list) --------------------------
@@ -269,23 +269,23 @@ function group(over: Partial<PlaylistGroup> = {}): PlaylistGroup {
 test('applyLocalAnswer sets answer/answerStale/answeredAt on exactly the given track+quadratures, nothing else', () => {
   const qs = [question({ id: 'a', contentId: '1', quadrature: 8 }), question({ id: 'b', contentId: '1', quadrature: 10 }), question({ id: 'c', contentId: '2', quadrature: 8 })]
   const out = applyLocalAnswer(qs, '1', [8], 'no', '2026-01-01T00:00:00Z')
-  assert.deepEqual([out[0].answer, out[0].answerStale, out[0].answeredAt], ['no', false, '2026-01-01T00:00:00Z'])
-  assert.equal(out[1].answer, null) // quadrature 10 of the same track: untouched
-  assert.equal(out[2].answer, null) // same quadrature number, different track: untouched
+  assert.deepEqual([out[0]!.answer, out[0]!.answerStale, out[0]!.answeredAt], ['no', false, '2026-01-01T00:00:00Z'])
+  assert.equal(out[1]!.answer, null) // quadrature 10 of the same track: untouched
+  assert.equal(out[2]!.answer, null) // same quadrature number, different track: untouched
   assert.notEqual(out[0], qs[0]) // a new object (safe for React state), not a mutation
-  assert.equal(qs[0].answer, null) // the original array is never mutated
+  assert.equal(qs[0]!.answer, null) // the original array is never mutated
 })
 
 test('applyLocalAnswer also clears a stale flag - answering again always counts as a fresh, current answer', () => {
   const qs = [question({ answer: 'si', answerStale: true })]
   const out = applyLocalAnswer(qs, '1', [18], 'no', 'now')
-  assert.deepEqual([out[0].answer, out[0].answerStale], ['no', false])
+  assert.deepEqual([out[0]!.answer, out[0]!.answerStale], ['no', false])
 })
 
 test('applyLocalAnswer(..., null, null) is how undo is represented - back to unanswered', () => {
   const qs = [question({ answer: 'si' })]
   const out = applyLocalAnswer(qs, '1', [18], null, null)
-  assert.deepEqual([out[0].answer, out[0].answeredAt], [null, null])
+  assert.deepEqual([out[0]!.answer, out[0]!.answeredAt], [null, null])
 })
 
 test('applyLocalAnswer handles a whole batch of quadratures in one call', () => {
@@ -299,14 +299,14 @@ test('adjustGroupPending only touches the named groups, clamped at 0, others unt
   const dec = adjustGroupPending(groups, ['rb:1'], -1)
   assert.deepEqual(dec.map((g) => g.pending), [3, 1, 0])
   const clamped = adjustGroupPending(groups, ['rb:2'], -5) // never goes negative
-  assert.equal(clamped[1].pending, 0)
+  assert.equal(clamped[1]!.pending, 0)
   const inc = adjustGroupPending(groups, ['rb:1', 'none'], 1) // undo: a group's count goes back up
   assert.deepEqual(inc.map((g) => g.pending), [5, 1, 1])
 })
 
 test('adjustGroupPending is a batch-friendly delta (e.g. -3 for a 3-quadrature batch answer)', () => {
   const groups = [group({ id: 'rb:1', pending: 5 })]
-  assert.equal(adjustGroupPending(groups, ['rb:1'], -3)[0].pending, 2)
+  assert.equal(adjustGroupPending(groups, ['rb:1'], -3)[0]!.pending, 2)
 })
 
 // ---- "Ir a donde detectó voz" (bug/UX #2) -----------------------------------------------------------------

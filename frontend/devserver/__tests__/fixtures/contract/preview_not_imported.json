@@ -1,0 +1,17 @@
+{
+ "name": "preview--not-imported",
+ "state": "not imported into Rekordbox",
+ "method": "POST",
+ "url": "/api/rekordbox-review/preview",
+ "request": {
+  "key": "C:\\DJ Library\\BandCamp\\Deacon Cross - Fire in the Swamp feat. Sensi (Lemon8 _Inner Sanctuary_ Remix).wav"
+ },
+ "schema": "ReviewPreview",
+ "httpStatus": 400,
+ "body": {
+  "ok": false,
+  "error": "BAD_KEY",
+  "message": "Identificador de track inválido."
+ },
+ "note": null
+}

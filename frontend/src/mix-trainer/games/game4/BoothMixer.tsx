@@ -123,7 +123,7 @@ function SectionCard({
   // clipped by overflow:hidden - the current value always renders in the
   // same middle slot regardless of its position in SIZE_VALUES, so the
   // last one (64) is never at risk of being clipped off an edge.
-  const slotValues: Array<number | null> = [SIZE_VALUES[idx - 1] ?? null, SIZE_VALUES[idx], SIZE_VALUES[idx + 1] ?? null]
+  const slotValues: Array<number | null> = [SIZE_VALUES[idx - 1] ?? null, SIZE_VALUES[idx] ?? null, SIZE_VALUES[idx + 1] ?? null]
   return (
     <div
       onClick={() => props.onSelect(side, section.id)}

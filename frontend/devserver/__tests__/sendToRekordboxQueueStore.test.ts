@@ -33,8 +33,8 @@ async function main() {
   await test('addSendItems appends with status queued and the given addedAt', () => {
     const doc = addSendItems(emptySendQueue(), [{ id: 'a', registryTrackId: 'r1', label: 'One' }], fixedNow)
     assert.equal(doc.items.length, 1)
-    assert.equal(doc.items[0].status, 'queued')
-    assert.equal(doc.items[0].addedAt, fixedNow())
+    assert.equal(doc.items[0]!.status, 'queued')
+    assert.equal(doc.items[0]!.addedAt, fixedNow())
   })
 
   await test('addSendItems never duplicates a registryTrackId already queued/running/blocked', () => {
@@ -83,24 +83,24 @@ async function main() {
   await test('markBlockedRekordboxOpen is never "failed" - req. 4: Rekordbox open is not a failure', () => {
     let doc = addSendItems(emptySendQueue(), [{ id: 'a', registryTrackId: 'r1', label: 'One' }], fixedNow)
     doc = markBlockedRekordboxOpen(doc, 'a', laterNow())
-    assert.equal(doc.items[0].status, 'blocked_rekordbox_open')
-    assert.notEqual(doc.items[0].status, 'failed')
+    assert.equal(doc.items[0]!.status, 'blocked_rekordbox_open')
+    assert.notEqual(doc.items[0]!.status, 'failed')
   })
 
   await test('markDone stores contentId and clears any pending retry timer', () => {
     let doc = addSendItems(emptySendQueue(), [{ id: 'a', registryTrackId: 'r1', label: 'One' }], fixedNow)
     doc = markBlockedRekordboxOpen(doc, 'a', laterNow())
     doc = markDone(doc, 'a', { contentId: '998877', finishedAt: laterNow() })
-    assert.equal(doc.items[0].status, 'done')
-    assert.equal(doc.items[0].contentId, '998877')
-    assert.equal(doc.items[0].nextRetryAt, null)
+    assert.equal(doc.items[0]!.status, 'done')
+    assert.equal(doc.items[0]!.contentId, '998877')
+    assert.equal(doc.items[0]!.nextRetryAt, null)
   })
 
   await test('markFailed records the error, distinct from blocked', () => {
     let doc = addSendItems(emptySendQueue(), [{ id: 'a', registryTrackId: 'r1', label: 'One' }], fixedNow)
     doc = markFailed(doc, 'a', 'sin rating válido')
-    assert.equal(doc.items[0].status, 'failed')
-    assert.equal(doc.items[0].error, 'sin rating válido')
+    assert.equal(doc.items[0]!.status, 'failed')
+    assert.equal(doc.items[0]!.error, 'sin rating válido')
   })
 
   await test('removeItem refuses a running item (no "stop" exists for this queue)', () => {
@@ -130,8 +130,8 @@ async function main() {
     let doc = addSendItems(emptySendQueue(), [{ id: 'a', registryTrackId: 'r1', label: 'One' }], fixedNow)
     doc = markFailed(doc, 'a', 'sin playlist destino')
     doc = retryItem(doc, 'a')
-    assert.equal(doc.items[0].status, 'queued')
-    assert.equal(doc.items[0].error, null)
+    assert.equal(doc.items[0]!.status, 'queued')
+    assert.equal(doc.items[0]!.error, null)
   })
 
   await test('pauseQueue/resumeQueue only flip the paused flag, items untouched', () => {
@@ -157,7 +157,7 @@ async function main() {
     doc = markRunning(doc, 'a')
     const lock = { pid: 4242, itemId: 'a', acquiredAt: fixedNow() }
     const { doc: next, releaseLock } = reconcileOnStartup(doc, lock, (pid) => pid === 4242)
-    assert.equal(next.items[0].status, 'running')
+    assert.equal(next.items[0]!.status, 'running')
     assert.equal(releaseLock, false)
   })
 
@@ -166,7 +166,7 @@ async function main() {
     doc = markRunning(doc, 'a')
     const lock = { pid: 4242, itemId: 'a', acquiredAt: fixedNow() }
     const { doc: next, releaseLock } = reconcileOnStartup(doc, lock, () => false)
-    assert.equal(next.items[0].status, 'queued')
+    assert.equal(next.items[0]!.status, 'queued')
     assert.equal(releaseLock, true)
   })
 
@@ -186,7 +186,7 @@ async function main() {
   })
 
   await test('loadQueueDoc treats a corrupt file as an empty queue, never throws', () => {
-    require('node:fs').writeFileSync(queuePath, '{not json')
+    ;(require('node:fs') as typeof import('node:fs')).writeFileSync(queuePath, '{not json')
     assert.deepEqual(loadQueueDoc(queuePath), emptySendQueue())
   })
 

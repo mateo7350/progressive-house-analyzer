@@ -10,6 +10,8 @@
 // approved/written yet), matching the sidecar's own
 // `workflowStatus: "READY_FOR_PREPARE"` written at import time.
 import { emptyAnalysisStatus, type RekordboxColor, type Track } from '../app/types/track'
+import { apiGet } from '../api/client'
+import { LibraryScanSchema, TrackListSchema, type RawScannedTrack } from '../api/phaSchemas'
 
 export type ScanInvalidReason = 'missing_sidecar' | 'orphaned_sidecar' | 'invalid_json' | 'duplicate_audio_path'
 
@@ -26,22 +28,6 @@ export interface LibraryScanResult {
   invalid: ScanInvalidEntry[]
 }
 
-interface RawSidecar {
-  sourceUrl?: string
-  title?: string
-  artist?: string
-  release?: string
-  rating?: string
-  color?: string
-  comment?: string
-  acquisition?: string
-}
-
-interface RawScannedTrack {
-  audioPath: string
-  sidecar: RawSidecar
-}
-
 // Minimal shape of GET /api/tracks (frontend/devserver/trackRegistryProxyPlugin.ts) -
 // only what's needed to join a Registry identity onto a filesystem-scanned
 // track by audioPath. This does NOT replace the filesystem scan (still the
@@ -51,22 +37,15 @@ interface RawScannedTrack {
 // with no matching Registry entry simply keeps `registryTrackId` undefined
 // - that's an expected state (not yet registered), not an error - see
 // docs/TRACK_REGISTRY_V1_DESIGN.md section 4.1.
-interface RegistryTrackSummary {
-  registryTrackId: string
-  audioPath: string
-}
-
 async function fetchRegistryAudioPathIndex(): Promise<Map<string, string>> {
   const index = new Map<string, string>()
   try {
-    const res = await fetch('/api/tracks')
-    if (!res.ok) return index
-    const body = await res.json()
-    const tracks: RegistryTrackSummary[] = Array.isArray(body.tracks) ? body.tracks : []
-    for (const t of tracks) index.set(t.audioPath, t.registryTrackId)
-  } catch {
+    const body = await apiGet('/api/tracks', TrackListSchema)
+    for (const t of body.tracks) index.set(t.audioPath, t.registryTrackId)
+  } catch (err) {
     // Registry lookup is additive - if it fails, Prepare still shows the
     // filesystem scan results, just without registryTrackId attached.
+    console.error('[newLibraryScan] registry index', err)
   }
   return index
 }
@@ -117,14 +96,12 @@ function toTrack(raw: RawScannedTrack, registryIndex: Map<string, string>): Trac
 }
 
 export async function scanNewOfficialLibrary(): Promise<LibraryScanResult> {
-  const [res, registryIndex] = await Promise.all([fetch('/api/bandcamp-proxy/library-scan'), fetchRegistryAudioPathIndex()])
-  if (!res.ok) throw new Error(`library scan failed (${res.status})`)
-  const body = await res.json()
+  const [body, registryIndex] = await Promise.all([apiGet('/api/bandcamp-proxy/library-scan', LibraryScanSchema), fetchRegistryAudioPathIndex()])
   return {
-    configured: !!body.configured,
-    libraryPath: body.libraryPath ?? null,
-    filesFound: body.filesFound ?? 0,
-    tracks: Array.isArray(body.tracks) ? (body.tracks as RawScannedTrack[]).map((t) => toTrack(t, registryIndex)) : [],
-    invalid: Array.isArray(body.invalid) ? body.invalid : [],
+    configured: body.configured,
+    libraryPath: body.libraryPath,
+    filesFound: body.filesFound,
+    tracks: body.tracks.map((t) => toTrack(t, registryIndex)),
+    invalid: body.invalid,
   }
 }

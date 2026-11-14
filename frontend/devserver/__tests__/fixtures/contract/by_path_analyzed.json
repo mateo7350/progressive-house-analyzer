@@ -1,0 +1,13 @@
+{
+ "name": "by-path--analyzed",
+ "state": "registry track, analysis READY",
+ "method": "GET",
+ "url": "/api/tracks/by-path?path=C%3A%2FDJ_Ingestion%2Ftribalism__original_mix_.mp3",
+ "request": null,
+ "schema": "ByPath",
+ "httpStatus": 200,
+ "body": {
+  "registryTrackId": "0195787e-e23b-43ca-8d5b-b24819aa40b6"
+ },
+ "note": null
+}

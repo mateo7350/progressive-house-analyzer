@@ -113,6 +113,7 @@ async function runStep(python: string, script: string, args: string[]): Promise<
 
 async function processOneTrack(state: JobState, index: number): Promise<'ok' | 'db_locked'> {
   const entry = state.queue[index]
+  if (!entry) return 'ok'
   entry.status = 'in_progress'
   writeState(state)
 
@@ -130,12 +131,13 @@ async function processOneTrack(state: JobState, index: number): Promise<'ok' | '
     return 'ok'
   }
 
-  let parsed: {
+  type RegisterOutput = {
     analysisTrackId?: string
     rekordboxSync?: { status?: string; imported_status?: string; anlz_available?: boolean; waveform_usable?: boolean }
-  } | null = null
+  }
+  let parsed = null as RegisterOutput | null
   try {
-    parsed = JSON.parse(registerResult.stdout)
+    parsed = JSON.parse(registerResult.stdout) as RegisterOutput
   } catch {
     // fall through - handled by the !sync check below
   }
@@ -191,7 +193,7 @@ async function runLoop(): Promise<void> {
         break
       }
       let idx = state.currentIndex
-      while (idx < state.queue.length && state.queue[idx].status !== 'pending' && state.queue[idx].status !== 'in_progress') idx++
+      while (idx < state.queue.length && state.queue[idx]?.status !== 'pending' && state.queue[idx]?.status !== 'in_progress') idx++
       if (idx >= state.queue.length) {
         state.status = 'done'
         state.currentIndex = idx
@@ -251,7 +253,7 @@ export function createLibraryBackfillApi(): Middleware {
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return
@@ -276,7 +278,7 @@ export function createLibraryBackfillApi(): Middleware {
         let resolved: { status: string; entries?: Array<{ status: string; content_id: string; folder_path: string; title: string; artist: string; path_exists: boolean }> }
         try {
           const { stdout } = await execFileAsync(PYTHON_REKORDBOX, [LIST_PLAYLISTS_SCRIPT, '--playlist-name', playlistName, '--json'], { cwd: ROOT, timeout: 15000 })
-          resolved = JSON.parse(stdout)
+          resolved = JSON.parse(stdout) as typeof resolved
         } catch (err) {
           const e = err as { stderr?: string; message?: string }
           sendJson(500, { error: 'resolve_playlist_failed', detail: `${playlistName}: ${String(e?.stderr ?? e?.message ?? err)}` })
@@ -359,7 +361,7 @@ export function createLibraryBackfillApi(): Middleware {
       try {
         let raw = ''
         for await (const chunk of req) raw += chunk
-        body = raw ? JSON.parse(raw) : {}
+        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
       } catch {
         sendJson(400, { error: 'invalid_json_body' })
         return

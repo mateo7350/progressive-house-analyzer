@@ -67,11 +67,18 @@ def _bridge_ok(seq, i, j, max_bridge, approved=()):
     return True
 
 
-def _segment_costs(seq, w, cap, max_bridge, approved=()):
+def _segment_costs(seq, w, cap, max_bridge, approved=(), forced_cuts=()):
+    """``forced_cuts``: indices where a NEW section must start (2026-11-11, Secciones de energía) - a
+    segment [i, j) that would merge straight through one of them (i < b < j) is forbidden outright (cost
+    stays inf), never just discouraged by price. A cut exactly at i or j (the segment starts or ends there)
+    is fine - that is precisely what "must start a new section here" means."""
     n = len(seq)
+    forced = {b for b in forced_cuts if 0 < b < n}
     seg = [[(inf, None)] * (n + 1) for _ in range(n)]
     for i in range(n):
         for j in range(i + 1, n + 1):
+            if any(i < b < j for b in forced):
+                continue
             best = (inf, None)
             for lab in set(seq[i:j]):                     # nunca se inventa una etiqueta
                 if lab == VOICE and not _bridge_ok(seq, i, j, max_bridge, approved):
@@ -81,6 +88,22 @@ def _segment_costs(seq, w, cap, max_bridge, approved=()):
                     best = (c, lab)
             seg[i][j] = best
     return seg
+
+
+def _apply_forced_splits(sections, forced_cuts):
+    """Re-splits any natural section that straddles a forced cut into two (same label on both halves - a
+    forced cut never implies or requires a color change, that's the whole point: an unambiguous "section
+    start" cue even where the armonic color doesn't change). Idempotent and order-preserving."""
+    forced = sorted({b for b in forced_cuts if b is not None})
+    out = []
+    for i, j, lab in sections:
+        start = i
+        for b in forced:
+            if start < b < j:
+                out.append((start, b, lab))
+                start = b
+        out.append((start, j, lab))
+    return out
 
 
 def _dp(seq, seg, kmax):
@@ -142,16 +165,21 @@ def _gaps_between_voice(seq):
 
 
 def plan_cues(seq, K=K_DEFAULT, weights=None, cap=True, max_bridge=MAX_BRIDGE,
-              approved_gaps=()):
+              approved_gaps=(), forced_cuts=()):
     """approved_gaps: huecos [(inicio, fin_excl)] que el DJ aprobó unir en la
-    revisión manual. Se pasan en la siguiente corrida; nada más cambia."""
+    revisión manual. Se pasan en la siguiente corrida; nada más cambia.
+
+    forced_cuts (2026-11-11, Secciones de energía): índices donde SIEMPRE debe empezar una sección nueva
+    (los límites de sección que mate marcó), sin importar si el color armónico cambia ahí o no - nunca se
+    los descarta en silencio: si ni siquiera entran en el cálculo exacto (C5) ni en la compresión dentro de
+    K, el resultado sigue siendo 'irresoluble' (nunca una excepción, nunca una sección perdida sin avisar)."""
     n = len(seq)
     w = weights or [1.0] * n
-    nat = natural_sections(seq)
+    nat = _apply_forced_splits(natural_sections(seq), forced_cuts)
     if len(nat) <= K:                                                     # C5
         return {"status": "exacto", "sections": nat, "cost": 0.0, "hidden": []}
 
-    seg = _segment_costs(seq, w, cap, max_bridge, approved_gaps)
+    seg = _segment_costs(seq, w, cap, max_bridge, approved_gaps, forced_cuts)
     dp, back = _dp(seq, seg, min(n, max(K, len(nat))))
     feasible = [k for k in range(1, len(dp)) if dp[k][n] < inf]
     if feasible and min(feasible) <= K:

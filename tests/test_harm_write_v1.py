@@ -10,6 +10,98 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 
 import harm_write_v1 as hw  # noqa: E402
+import harm_plan_store_v1 as hps  # noqa: E402
+import rekordbox_adapter_v1 as ra  # noqa: E402
+
+
+class LatestBackupTests(unittest.TestCase):
+    """2026-11-11: a real bug found right before the first real undo - latest_backup() used to glob only
+    the OLD writer's naming and pick the alphabetically-last match, which is not chronological order
+    across prefixes. It must recognize both writers' backup naming and pick by real mtime."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = Path(self._tmp.name)
+        self.db_path = self.dir / "master.db"
+        self.db_path.write_text("x")
+
+    def _touch(self, name: str, mtime: float) -> Path:
+        p = self.dir / name
+        p.write_text("x")
+        import os
+        os.utime(p, (mtime, mtime))
+        return p
+
+    def test_no_backups_returns_none(self):
+        self.assertIsNone(hw.latest_backup(self.db_path))
+
+    def test_picks_the_new_writers_backup_when_it_is_actually_most_recent(self):
+        self._touch("master.db.pha_sync_batch_20261028_185556.bak", mtime=1000)
+        newest = self._touch("master.db.PHA-antes-de-escribir-20261111_093856-1temas.bak", mtime=2000)
+        self.assertEqual(hw.latest_backup(self.db_path), newest)
+
+    def test_picks_the_old_writers_backup_when_it_is_actually_most_recent(self):
+        newest = self._touch("master.db.pha_sync_batch_20261028_185556.bak", mtime=2000)
+        self._touch("master.db.PHA-antes-de-escribir-20261020_093856-1temas.bak", mtime=1000)
+        self.assertEqual(hw.latest_backup(self.db_path), newest)
+
+    def test_alphabetical_order_alone_would_have_picked_the_wrong_one(self):
+        # "pha_sync_2..." sorts before "pha_sync_batch_2..." alphabetically regardless of date - this is
+        # exactly the real case that bit Guy J (139291053): the alphabetically-last pha_sync* match was
+        # NOT the chronologically most recent backup once the new writer's own backups entered the mix.
+        self._touch("master.db.pha_sync_20260921_101302.bak", mtime=500)
+        older_by_name_newer_by_time = self._touch("master.db.pha_sync_batch_20261028_185556.bak", mtime=1500)
+        newest = self._touch("master.db.PHA-antes-de-escribir-20261111_093856-1temas.bak", mtime=3000)
+        result = hw.latest_backup(self.db_path)
+        self.assertEqual(result, newest)
+        self.assertNotEqual(result, older_by_name_newer_by_time)
+
+
+class RotateWriteBackupsTests(unittest.TestCase):
+    """2026-11-11 (Opus checkpoint 2, point 5): every real write leaves a new
+    master.db.PHA-antes-de-escribir-*.bak behind - unbounded under real daily use without this."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = Path(self._tmp.name)
+        self.db_path = self.dir / "master.db"
+        self.db_path.write_text("x")
+
+    def _touch(self, name: str, mtime: float) -> Path:
+        p = self.dir / name
+        p.write_text("x")
+        import os
+        os.utime(p, (mtime, mtime))
+        return p
+
+    def test_keeps_only_the_n_most_recent_by_real_mtime_not_by_name(self):
+        old = self._touch("master.db.PHA-antes-de-escribir-20261001_000000-1temas.bak", mtime=1000)
+        middle = self._touch("master.db.PHA-antes-de-escribir-20261105_000000-1temas.bak", mtime=2000)
+        newest = self._touch("master.db.PHA-antes-de-escribir-20261111_000000-2temas.bak", mtime=3000)
+        result = hw.rotate_write_backups(self.db_path, keep=2)
+        self.assertEqual(set(result["kept"]), {str(newest), str(middle)})
+        self.assertEqual(result["deleted"], [str(old)])
+        self.assertFalse(old.is_file())
+        self.assertTrue(middle.is_file())
+        self.assertTrue(newest.is_file())
+
+    def test_never_touches_the_old_writers_backups_even_when_over_the_limit(self):
+        old_writer_backups = [self._touch(f"master.db.pha_sync_batch_2026102{i}_185556.bak", mtime=i)
+                              for i in range(5)]
+        self._touch("master.db.PHA-antes-de-escribir-20261111_000000-1temas.bak", mtime=100)
+        hw.rotate_write_backups(self.db_path, keep=0)  # the extreme case: keep nothing of the new pattern
+        for p in old_writer_backups:
+            self.assertTrue(p.is_file(), f"{p} must never be touched by this rotation")
+
+    def test_at_or_under_the_limit_deletes_nothing(self):
+        a = self._touch("master.db.PHA-antes-de-escribir-20261110_000000-1temas.bak", mtime=1000)
+        b = self._touch("master.db.PHA-antes-de-escribir-20261111_000000-1temas.bak", mtime=2000)
+        result = hw.rotate_write_backups(self.db_path, keep=20)
+        self.assertEqual(result["deleted"], [])
+        self.assertTrue(a.is_file())
+        self.assertTrue(b.is_file())
 
 
 class HarmColorIntStaysInSyncTests(unittest.TestCase):
@@ -143,6 +235,194 @@ class ManualEditGateTests(unittest.TestCase):
         self.assertEqual(report["status"], "WOULD_WRITE")
 
 
+class TooManyCuesRealLimitTests(unittest.TestCase):
+    """Point 1/5 of the safeguards round: kept-unrecognized cues + new inserts over Rekordbox's real
+    10-cue limit is a genuine Review question (REVIEW_TOO_MANY_CUES), never the old binary manual-edit
+    alarm."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.snapshot_dir = Path(self._tmp.name) / "snap"
+
+    def _plan_with_n_cues(self, n):
+        return {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+               "projected_cues": [{"start_seconds": float(i), "state_bits": "100"} for i in range(n)],
+               "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
+
+    def test_kept_plus_insert_over_the_limit_is_a_review_question_not_a_write(self):
+        hps.save_plan("1", self._plan_with_n_cues(5), {"audio_sha256": "x"}, self.store_dir)
+        adapter = ra.FakeRekordboxAdapter()
+        # 7 unrecognized "user" cues already live + 5 new PHA cues to insert = 12 > 10
+        adapter.seed_cues("1", [{"in_ms": i, "color": 3, "comment": "Drop"} for i in range(7)])
+        results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
+        self.assertEqual(results["1"]["status"], "REVIEW_TOO_MANY_CUES")
+        self.assertEqual(len(results["1"]["kept_unrecognized"]), 7)
+        self.assertEqual(write_plans, [])
+
+    def test_kept_plus_insert_at_or_under_the_limit_proceeds_normally(self):
+        hps.save_plan("1", self._plan_with_n_cues(3), {"audio_sha256": "x"}, self.store_dir)
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": i, "color": 3, "comment": "Drop"} for i in range(7)])  # 7 + 3 = 10
+        results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
+        self.assertEqual(results["1"]["status"], "WOULD_WRITE")
+        self.assertEqual(len(write_plans), 1)
+
+
+def _rows_from_labels(labels, sec_per_q=16.0):
+    import cue_plan_adapter_v1 as cpa
+    rows = []
+    for i, lab in enumerate(labels):
+        rows.append({"quadrature": i + 1, "start_seconds": i * sec_per_q, "end_seconds": (i + 1) * sec_per_q,
+                     "state_bits": cpa._state_bits_of(lab)})
+    return rows
+
+
+def _plan_from_rows(rows):
+    """Builds a real plan dict (with "rows"/"cue_plan_status"/"projected_cues") the same way
+    build_harm_plan_v1._compress_if_over_limit() would, without importing that librosa-dependent module -
+    this venv has pyrekordbox, not librosa, same reason HARM_COLOR_INT is duplicated everywhere."""
+    import cue_plan_adapter_v1 as cpa
+    runs, i = [], 0
+    while i < len(rows):
+        j = i + 1
+        while j < len(rows) and rows[j]["state_bits"] == rows[i]["state_bits"]:
+            j += 1
+        runs.append({"start_quadrature": rows[i]["quadrature"], "end_quadrature": rows[j - 1]["quadrature"],
+                    "start_seconds": rows[i]["start_seconds"], "end_seconds": rows[j - 1]["end_seconds"],
+                    "state_bits": rows[i]["state_bits"], "color": None, "run": len(runs) + 1,
+                    "quadrature_count": j - i})
+        i = j
+    from src.memory_cue_projection import project_state_runs
+    _, cues = project_state_runs(runs, protect_vocal_transitions=True)
+    projected_cues = [{"start_seconds": c["start_seconds"], "quadrature": c["quadrature"], "state_bits": c["state_bits"]}
+                      for c in cues]
+    if len(projected_cues) <= hw.MAX_REKORDBOX_MEMORY_CUES:
+        return {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+               "projected_cues": projected_cues, "harm_review_flags": {}, "harm_compressed": False,
+               "vocal_meta": [], "human_vocal_conflicts": [], "rows": rows, "cue_plan_status": None,
+               "cue_plan_detail": None}
+    plan = cpa.compress_harm_quadratures(rows, cap=hw.MAX_REKORDBOX_MEMORY_CUES)
+    if plan["status"] == "irresoluble":
+        return {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+               "projected_cues": projected_cues, "harm_review_flags": {}, "harm_compressed": False,
+               "vocal_meta": [], "human_vocal_conflicts": [], "rows": rows, "cue_plan_status": "irresoluble",
+               "cue_plan_detail": plan["plan"]}
+    return {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+           "projected_cues": plan["cues"], "harm_review_flags": {}, "harm_compressed": False,
+           "vocal_meta": [], "human_vocal_conflicts": [], "rows": rows, "cue_plan_status": "comprimido",
+           "cue_plan_detail": None}
+
+
+class DynamicKRecompressionTests(unittest.TestCase):
+    """2026-11-11: K dinámico - _plan_real_write() re-compresses against the real plan["rows"] with a cap
+    reduced by the user's own kept_unrecognized cues, instead of going straight to REVIEW_TOO_MANY_CUES."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.snapshot_dir = Path(self._tmp.name) / "snap"
+
+    def test_recompresses_with_a_smaller_cap_when_the_user_keeps_cues(self):
+        from cue_budget_v1 import VOICE as V
+        # 13 natural sections, comprimible to <=10 at full cap, and still comprimible at cap=8 (2 reserved).
+        rows = _rows_from_labels([0] + [V, 0] * 6 + [V] + [0])
+        plan = _plan_from_rows(rows)
+        hps.save_plan("1", plan, {"audio_sha256": "x"}, self.store_dir)
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": i, "color": 3, "comment": "Drop"} for i in range(2)])  # 2 kept
+        results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
+        self.assertEqual(results["1"]["status"], "WOULD_WRITE")
+        self.assertLessEqual(len(results["1"]["write_plan"]["insert"]), 8)  # 10 - 2 reserved
+        self.assertEqual(len(write_plans), 1)
+
+    def test_irresoluble_even_at_full_cap_reports_that_reason(self):
+        from cue_budget_v1 import VOICE as V
+        labels = [0]
+        for _ in range(6):
+            labels += [V, V] + [0] * 4
+        rows = _rows_from_labels(labels)
+        plan = _plan_from_rows(rows)
+        self.assertEqual(plan["cue_plan_status"], "irresoluble")  # confirms the fixture is a real case
+        hps.save_plan("1", plan, {"audio_sha256": "x"}, self.store_dir)
+        adapter = ra.FakeRekordboxAdapter()
+        results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
+        self.assertEqual(results["1"]["status"], "REVIEW_TOO_MANY_CUES")
+        self.assertEqual(results["1"]["reason_code"], "irresoluble_por_voz")
+        self.assertEqual(write_plans, [])
+
+    def test_fits_at_full_cap_but_not_once_user_cues_are_reserved(self):
+        from cue_budget_v1 import VOICE as V
+        # 13 natural sections, fits at cap=10, but reserving 9 slots for the user leaves only 1 - too tight.
+        rows = _rows_from_labels([0] + [V, 0] * 6 + [V] + [0])
+        plan = _plan_from_rows(rows)
+        self.assertEqual(plan["cue_plan_status"], "comprimido")  # confirms it DOES fit with the full cap
+        hps.save_plan("1", plan, {"audio_sha256": "x"}, self.store_dir)
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": i, "color": 3, "comment": "Drop"} for i in range(9)])  # 9 kept
+        results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
+        self.assertEqual(results["1"]["status"], "REVIEW_TOO_MANY_CUES")
+        self.assertEqual(results["1"]["reason_code"], "sin_lugar_por_cues_conservados")
+        self.assertEqual(write_plans, [])
+
+    def test_a_plan_with_no_rows_falls_back_with_its_own_reason_code(self):
+        # The exact fixture TooManyCuesRealLimitTests already uses - predates "rows" being persisted.
+        plan = {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+               "projected_cues": [{"start_seconds": float(i), "state_bits": "100"} for i in range(5)],
+               "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
+        hps.save_plan("1", plan, {"audio_sha256": "x"}, self.store_dir)
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": i, "color": 3, "comment": "Drop"} for i in range(7)])
+        results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
+        self.assertEqual(results["1"]["status"], "REVIEW_TOO_MANY_CUES")
+        self.assertEqual(results["1"]["reason_code"], "no_rows_recompute_pending")
+
+
+class DynamicKRecompressionSectionsTests(unittest.TestCase):
+    """2026-11-11 (Secciones de energía, Fase 1, point 3): _dynamic_insert_cues() must re-apply the plan's
+    own section_plan.forced_quadratures at the REDUCED cap too - a forced section boundary must never be
+    silently dropped just because K dinámico made the budget smaller than the full 10."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.snapshot_dir = Path(self._tmp.name) / "snap"
+
+    def test_forced_cuts_that_no_longer_fit_once_reserved_report_the_sections_reason(self):
+        import cue_plan_adapter_v1 as cpa
+        rows = _rows_from_labels([0] * 22)
+        forced = tuple(range(2, 22, 2))  # 10 forced cuts -> 11 sections at full cap, already over 10
+        plain = cpa.compress_harm_quadratures(rows, cap=10 ** 6, forced_cuts=forced)  # never compresses
+        plan = _plan_from_rows(rows)  # irrelevant content besides "rows" - overwritten right below
+        plan["rows"] = rows
+        plan["section_plan"] = {"boundaries": [], "order_conflict": False, "forced_quadratures": list(forced)}
+        plan["cue_plan_status"] = "irresoluble_por_secciones"
+        plan["projected_cues"] = plain["cues"]
+        hps.save_plan("1", plan, {"audio_sha256": "x"}, self.store_dir)
+        adapter = ra.FakeRekordboxAdapter()
+        results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
+        self.assertEqual(results["1"]["status"], "REVIEW_TOO_MANY_CUES")
+        self.assertEqual(results["1"]["reason_code"], "irresoluble_por_secciones")
+        self.assertEqual(write_plans, [])
+
+    def test_forced_cuts_that_still_fit_at_the_reduced_cap_recompress_normally(self):
+        from cue_budget_v1 import VOICE as V
+        # 13 natural sections (comprimible with voice bridges at cap=10), plus one forced cut that still
+        # fits once 1 slot is reserved for the user's own kept cue.
+        rows = _rows_from_labels([0] + [V, 0] * 6 + [V] + [0])
+        plan = _plan_from_rows(rows)
+        plan["section_plan"] = {"boundaries": [], "order_conflict": False, "forced_quadratures": [1]}
+        hps.save_plan("1", plan, {"audio_sha256": "x"}, self.store_dir)
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": 0, "color": 3, "comment": "Drop"}])  # 1 kept
+        results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
+        self.assertEqual(results["1"]["status"], "WOULD_WRITE")
+        self.assertLessEqual(len(results["1"]["write_plan"]["insert"]), 9)
+
+
 class FakeUndoAdapter:
     """2026-11-02 (point 4): models the live DB as {content_id: {"hot": [...], "memory_pha": [...],
     "memory_other": [...]}} and the backup as a separate, same-shaped dict - so a test can assert hot
@@ -191,8 +471,17 @@ class UndoLastWriteTests(unittest.TestCase):
         self.assertEqual(adapter.replace_calls, [])
 
     def test_picks_the_most_recent_backup(self):
-        (self.dir / "master.db.pha_sync_20261101_000000.bak").write_text("older", encoding="utf-8")
-        (self.dir / "master.db.pha_sync_20261102_000000.bak").write_text("newer", encoding="utf-8")
+        # 2026-11-11: latest_backup() now picks by real mtime, not alphabetical order (a real bug found
+        # right before the first real undo - see latest_backup()'s own docstring) - os.utime here makes
+        # this deterministic regardless of how fast the two write_text() calls actually run, instead of
+        # relying on the filesystem's clock resolution between them (intermittently flaky otherwise).
+        import os
+        older = self.dir / "master.db.pha_sync_20261101_000000.bak"
+        newer = self.dir / "master.db.pha_sync_20261102_000000.bak"
+        older.write_text("older", encoding="utf-8")
+        newer.write_text("newer", encoding="utf-8")
+        os.utime(older, (1000, 1000))
+        os.utime(newer, (2000, 2000))
         adapter = FakeUndoAdapter({"1": [{"in_ms": 1000, "color": 1, "comment": "PHA 100"}]})
         result = hw.undo_last_write(self.db_path, ["1"], confirm=True, adapter=adapter)
         self.assertTrue(result["restored"])

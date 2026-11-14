@@ -25,6 +25,7 @@ except ImportError as e:
 
 from venv_guard import skip_module_if_missing  # noqa: E402
 import _real_master_db_copy as dbcopy  # noqa: E402
+from _protect_production_paths import ProductionPathsMustStayUntouched  # noqa: E402
 
 
 def setUpModule():
@@ -69,7 +70,7 @@ def _set_live_pha_cues(db_path, content_id, cues):
         rs._release_db(db)
 
 
-class RealRunContractTestBase(unittest.TestCase):
+class RealRunContractTestBase(ProductionPathsMustStayUntouched, unittest.TestCase):
     """Deliberately never holds a DjmdCue/DjmdContent session open across a whole test (a real, reproduced
     finding this round: a long-lived pyrekordbox session left open on the SAME copy while a SEPARATE
     connection commits a write causes that write's own rows to silently not persist - confirmed by
@@ -78,6 +79,7 @@ class RealRunContractTestBase(unittest.TestCase):
     same pattern real_run()/the primitive itself already uses."""
 
     def setUp(self):
+        super().setUp()
         self.db_path, cleanup = dbcopy.make_copy()
         self.addCleanup(cleanup)
         self.store_dir = Path(tempfile.mkdtemp(prefix="pha_f17_store_"))
@@ -172,7 +174,7 @@ class WriteThenUndoRestoresTheOriginalTests(RealRunContractTestBase):
         # own write just made by renaming it into that naming convention (same file, same content).
         sync_backup = backups[-1].with_name("master.db.pha_sync_" + backups[-1].name.split("-")[4] + ".bak")
         backups[-1].rename(sync_backup)
-        result = hw.undo_last_write(self.db_path, [content_id], confirm=True)
+        result = hw.undo_last_write(self.db_path, [content_id], confirm=True, snapshot_dir=self.snapshot_dir)
         self.assertTrue(result["restored"])
         self.assertEqual(self._live_pha(content_id),
                          sorted((c["in_ms"], c["color"], c["comment"]) for c in original))

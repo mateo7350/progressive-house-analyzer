@@ -67,6 +67,13 @@ recompute, no exception, even for a track this round's investigation already ana
 """
 from __future__ import annotations
 
+import os
+
+# 2026-11-10 (safeguards round, point 4): this is one of the two real entry points allowed to touch the
+# real data/ directories (the other is review_api.py) - set BEFORE any import that reads
+# pha_data_paths_v1's defaults, so this process never falls back to the no-real-access temp guard.
+os.environ["PHA_REAL_DATA_ACCESS"] = "1"
+
 import argparse
 import sys
 from pathlib import Path

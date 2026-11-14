@@ -50,8 +50,8 @@ test('a fully-eligible entry is returned with analysisTrackId, not registryTrack
   const entry = makeEntry()
   const result = getTrainerEligibleTracks(docOf(entry))
   assert.equal(result.length, 1)
-  assert.equal(result[0].registryTrackId, entry.registry_track_id)
-  assert.equal(result[0].analysisTrackId, 'some_slug')
+  assert.equal(result[0]!.registryTrackId, entry.registry_track_id)
+  assert.equal(result[0]!.analysisTrackId, 'some_slug')
 })
 
 // 2. NOT_IMPORTED excluded
@@ -81,7 +81,7 @@ test('analysis.status != READY is excluded', () => {
 test('the returned analysisTrackId is never equal to registryTrackId', () => {
   const entry = makeEntry()
   const [result] = getTrainerEligibleTracks(docOf(entry))
-  assert.notEqual(result.analysisTrackId, result.registryTrackId)
+  assert.notEqual(result!.analysisTrackId, result!.registryTrackId)
 })
 
 // 6. no hardcoded track-name dependency
@@ -92,7 +92,7 @@ test('an arbitrarily-named track (not running_in_circles/escape_velocity/Villa) 
   )
   const result = getTrainerEligibleTracks(docOf(entry))
   assert.equal(result.length, 1)
-  assert.equal(result[0].analysisTrackId, 'some_future_track_slug_xyz')
+  assert.equal(result[0]!.analysisTrackId, 'some_future_track_slug_xyz')
 })
 
 // 7. empty Registry eligibility returns empty list

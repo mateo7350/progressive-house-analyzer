@@ -25,8 +25,7 @@ sys.path.insert(0, str(WRITERS))
 
 import review_worker as rw  # noqa: E402
 
-WRITE_COMMANDS = {"write", "delete", "delete-batch", "decision", "vocal-answer", "vocal-undo", "vocal-batch-answer",
-                  "vocal-batch-undo", "vocal-mark-beat", "forget-track", "forget-batch", "library-create",
+WRITE_COMMANDS = {"write", "delete", "delete-batch", "decision", "forget-track", "forget-batch", "library-create",
                   "library-rename", "library-delete", "library-assign", "confirm-write-reviewed"}
 RB_PYTHON = ROOT / ".venv-rekordbox-audit" / "Scripts" / "python.exe"
 try:
@@ -65,16 +64,17 @@ class FakeApi:
 class WhitelistTests(unittest.TestCase):
     def test_write_commands_are_refused_and_never_executed(self):
         api = FakeApi()
-        for command in ("write", "delete", "decision", "vocal-answer", *sorted(WRITE_COMMANDS)):
+        for command in ("write", "delete", "decision", *sorted(WRITE_COMMANDS)):
             result = rw.handle(api, {"id": 1, "command": command, "payload": {"key": "1", "confirm": True}})
             self.assertEqual(result["error"], "COMMAND_NOT_ALLOWED", command)
         self.assertEqual(api.calls, [])  # not one of them ran
 
-    def test_saving_the_vocal_policy_is_refused_but_reading_it_runs(self):
+    def test_the_retired_vocal_commands_are_refused_and_a_read_command_runs(self):
         api = FakeApi()
-        self.assertEqual(rw.handle(api, {"command": "vocal-policy", "payload": {"rule": "v2"}})["error"], "COMMAND_NOT_ALLOWED")
+        for command in ("vocal-policy", "vocal-list", "vocal-siblings", "vocal-answer"):
+            self.assertEqual(rw.handle(api, {"command": command, "payload": {}})["error"], "COMMAND_NOT_ALLOWED", command)
         self.assertEqual(api.calls, [])
-        self.assertEqual(rw.handle(api, {"command": "vocal-policy", "payload": {}}), {"ok": True, "ran": "vocal-policy"})
+        self.assertEqual(rw.handle(api, {"command": "library-list", "payload": {}}), {"ok": True, "ran": "library-list"})
 
     def test_unknown_and_malformed_requests_are_refused(self):
         api = FakeApi()
@@ -125,7 +125,7 @@ class RealWorkerProcessTests(unittest.TestCase):
         self.proc.stdin.write((json.dumps(message) + "\n").encode()); self.proc.stdin.flush()
         return json.loads(self.proc.stdout.readline().decode("utf-8"))
 
-    def test_the_real_worker_refuses_write_delete_decision_and_vocal_answer(self):
+    def test_the_real_worker_refuses_write_delete_decision_and_retired_vocal_answer(self):
         for i, command in enumerate(("write", "delete", "decision", "vocal-answer")):
             reply = self.ask({"id": i, "command": command, "payload": {"key": "999999999", "confirm": True}})
             self.assertEqual((reply["id"], reply["result"]["error"]), (i, "COMMAND_NOT_ALLOWED"))
@@ -135,7 +135,7 @@ class RealWorkerProcessTests(unittest.TestCase):
         self.assertEqual(self.ask({"id": 7, "control": "invalidate"}), {"id": 7, "result": {"ok": True}})
         self.proc.stdin.write(b"this is not json\n"); self.proc.stdin.flush()
         self.assertEqual(json.loads(self.proc.stdout.readline())["result"]["error"], "BAD_REQUEST")
-        for command in ("library-list", "vocal-policy"):
+        for command in ("library-list", "status"):
             cli = subprocess.run([str(RB_PYTHON), str(WRITERS / "review_api.py"), command], input=b"{}", capture_output=True, cwd=ROOT)
             self.assertEqual(self.ask({"id": 9, "command": command, "payload": {}})["result"], json.loads(cli.stdout.decode("utf-8")))
 

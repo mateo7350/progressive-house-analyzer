@@ -9,6 +9,9 @@ import { colors, inputStyle, buttonPrimary, buttonSecondary, buttonGhost, button
 import SectionHeader from '../app/SectionHeader'
 import HealthCheckPanel from '../prepare/HealthCheckPanel'
 import LibraryBackfillPanel from './LibraryBackfillPanel'
+import type { z } from 'zod'
+import { apiFetchJson, apiTry } from '../api/client'
+import { ConfigSaveSchema, DownloadPlaylistErrorSchema, DownloadPlaylistStateSchema, LocalConfigSchema, PlaylistFoldersSchema, RealPlaylistsSchema, SubsonicStatusSchema } from '../api/settingsSchemas'
 
 interface SettingsState {
   newOfficialLibraryPath: string
@@ -41,16 +44,7 @@ function Field({ label, placeholder, hint, value, onChange }: { label: string; p
 // automatically (server side, see devserver/downloadPlaylists.ts). Actions
 // here persist immediately - no Save button - and never move or edit tracks
 // already in any playlist.
-interface PlaylistInfo {
-  id: string
-  name: string
-  trackCount: number
-}
-interface PlaylistState {
-  directory: string
-  playlists: PlaylistInfo[]
-  active: PlaylistInfo | null
-}
+type PlaylistState = z.infer<typeof DownloadPlaylistStateSchema>
 
 const PLAYLIST_API = '/api/bandcamp-proxy/playlists'
 
@@ -63,24 +57,23 @@ function DownloadPlaylistSection() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    fetch(PLAYLIST_API)
-      .then((r) => r.json())
-      .then((s: PlaylistState) => setState(s))
-      .catch(() => setLoadError(true))
+    void apiTry(PLAYLIST_API, DownloadPlaylistStateSchema).then((r) => { if (r.ok) setState(r.data); else setLoadError(true) })
   }, [])
 
   async function request(url: string, body: unknown): Promise<PlaylistState | null> {
     setBusy(true)
     setError(null)
     try {
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      const json = await res.json()
+      const res = await apiFetchJson(url, { method: 'POST', body })
       if (!res.ok) {
-        setError(json.error === 'already_exists' ? 'Ya existe una playlist con ese nombre.' : json.error === 'invalid_name' ? 'Ese nombre no es válido.' : 'No se pudo completar la acción.')
+        const err = DownloadPlaylistErrorSchema.safeParse(res.json)
+        const code = err.success ? err.data.error : null
+        setError(code === 'already_exists' ? 'Ya existe una playlist con ese nombre.' : code === 'invalid_name' ? 'Ese nombre no es válido.' : 'No se pudo completar la acción.')
         return null
       }
-      setState(json as PlaylistState)
-      return json as PlaylistState
+      const next = DownloadPlaylistStateSchema.parse(res.json)
+      setState(next)
+      return next
     } catch {
       setError('No se pudo completar la acción.')
       return null
@@ -251,31 +244,25 @@ function RekordboxTargetPlaylistSection() {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    fetch('/api/bandcamp-proxy/config')
-      .then((r) => r.json())
-      .then((cfg) => {
-        const savedFolder = cfg.rekordboxTargetFolderName || ''
-        const savedPlaylist = cfg.rekordboxTargetPlaylistName || ''
-        setFolderName(savedFolder)
-        if (savedPlaylist) {
-          setPlaylistChoice(savedPlaylist)
-          setNewPlaylistName(savedPlaylist)
-        }
-      })
-      .catch(() => {})
-    fetch('/api/rekordbox-review/playlist-folders')
-      .then((r) => r.json())
-      .then((body: { ok: boolean; rekordboxOpen: boolean; available: boolean; folders: PlaylistFolder[] }) => {
-        setRekordboxOpen(body.rekordboxOpen)
-        setFolders(body.available ? body.folders : null)
-      })
-      .catch(() => setLoadError(true))
-    fetch('/api/rekordbox-review/playlists')
-      .then((r) => r.json())
-      .then((body: { ok: boolean; available: boolean; playlists: RealPlaylist[] }) => {
-        setPlaylists(body.available ? body.playlists : null)
-      })
-      .catch(() => setLoadError(true))
+    void apiTry('/api/bandcamp-proxy/config', LocalConfigSchema).then((r) => {
+      if (!r.ok) return
+      const savedFolder = r.data.rekordboxTargetFolderName
+      const savedPlaylist = r.data.rekordboxTargetPlaylistName
+      setFolderName(savedFolder)
+      if (savedPlaylist) {
+        setPlaylistChoice(savedPlaylist)
+        setNewPlaylistName(savedPlaylist)
+      }
+    })
+    void apiTry('/api/rekordbox-review/playlist-folders', PlaylistFoldersSchema).then((r) => {
+      if (!r.ok) { setLoadError(true); return }
+      setRekordboxOpen(r.data.rekordboxOpen)
+      setFolders(r.data.available ? r.data.folders : null)
+    })
+    void apiTry('/api/rekordbox-review/playlists', RealPlaylistsSchema).then((r) => {
+      if (!r.ok) { setLoadError(true); return }
+      setPlaylists(r.data.available ? r.data.playlists : null)
+    })
   }, [])
 
   const playlistsInFolder = (playlists ?? []).filter((p) => (folderName ? p.folderName === folderName : p.folderId === null))
@@ -284,11 +271,7 @@ function RekordboxTargetPlaylistSection() {
     const name = playlistChoice === NEW_PLAYLIST_OPTION ? newPlaylistName.trim() : playlistChoice
     setSaving(true)
     setSaved(false)
-    await fetch('/api/bandcamp-proxy/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rekordboxTargetPlaylistName: name, rekordboxTargetFolderName: folderName || null }),
-    }).catch(() => {})
+    await apiTry('/api/bandcamp-proxy/config', ConfigSaveSchema, { method: 'POST', body: { rekordboxTargetPlaylistName: name, rekordboxTargetFolderName: folderName || null } })
     setSaving(false)
     setSaved(true)
   }
@@ -359,14 +342,10 @@ export default function SettingsView() {
   const [subsonicConfigured, setSubsonicConfigured] = useState<boolean | null>(null)
 
   useEffect(() => {
-    fetch('/api/bandcamp-proxy/config')
-      .then((r) => r.json())
-      .then((cfg) => setSettings((prev) => ({ ...prev, newOfficialLibraryPath: cfg.newOfficialLibraryPath || '' })))
-      .catch(() => {})
-    fetch('/api/bandcamp-proxy/subsonic/status')
-      .then((r) => r.json())
-      .then((s) => setSubsonicConfigured(!!s.configured))
-      .catch(() => setSubsonicConfigured(false))
+    void apiTry('/api/bandcamp-proxy/config', LocalConfigSchema).then((r) => {
+      if (r.ok) setSettings((prev) => ({ ...prev, newOfficialLibraryPath: r.data.newOfficialLibraryPath }))
+    })
+    void apiTry('/api/bandcamp-proxy/subsonic/status', SubsonicStatusSchema).then((r) => setSubsonicConfigured(r.ok ? !!r.data.configured : false))
   }, [])
 
   function set<K extends keyof SettingsState>(key: K, value: string) {
@@ -375,11 +354,7 @@ export default function SettingsView() {
   }
 
   async function handleSave() {
-    await fetch('/api/bandcamp-proxy/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ newOfficialLibraryPath: settings.newOfficialLibraryPath }),
-    }).catch(() => {})
+    await apiTry('/api/bandcamp-proxy/config', ConfigSaveSchema, { method: 'POST', body: { newOfficialLibraryPath: settings.newOfficialLibraryPath } })
     setSaved(true)
   }
 

@@ -1,0 +1,40 @@
+{
+ "name": "delete-preview--vigente",
+ "state": "vigente, no doubts, decision approved",
+ "method": "GET",
+ "url": "/api/rekordbox-review/delete-preview?key=76372739",
+ "request": null,
+ "schema": "DeletePreview",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "contentId": "76372739",
+  "title": "Insanity",
+  "path": "C:/MediaHuman/Segunda tanda/Grigoré & Serve Cold - Insanity.wav",
+  "playlists": [
+   "Peak"
+  ],
+  "cueCount": 4,
+  "cascadeCounts": {
+   "ContentActiveCensor": 0,
+   "ContentCue": 1,
+   "ContentFile": 4,
+   "DjmdActiveCensor": 0,
+   "DjmdCue": 4,
+   "DjmdMixerParam": 1,
+   "DjmdSongHistory": 9,
+   "DjmdSongHotCueBanklist": 0,
+   "DjmdSongMyTag": 1,
+   "DjmdSongPlaylist": 1,
+   "DjmdSongRelatedTracks": 0,
+   "DjmdSongSampler": 0,
+   "DjmdSongTagList": 0
+  },
+  "hasDecision": true,
+  "hasVocalAnswers": false,
+  "inTrackRegistry": true,
+  "rekordboxOpen": false,
+  "key": "76372739"
+ },
+ "note": null
+}
