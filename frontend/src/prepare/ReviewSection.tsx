@@ -271,6 +271,8 @@ export interface DudasState {
   answerCompas: (q: DudaQuestion, c: { bar_residue: number }) => Promise<void>
   answerFrase: (q: DudaQuestion, c: { phrase_residue: number }) => Promise<void>
   answerVoz: (q: DudaQuestion, answer: 'si' | 'no') => Promise<void>
+  /** "Corregí la grilla": re-reads the real grid + recomputes the plan; resolves with the result line to show. */
+  fixGrid: (q: DudaQuestion) => Promise<string>
 }
 
 export function useDudasState(): DudasState {
@@ -307,7 +309,16 @@ export function useDudasState(): DudasState {
   const answerVoz = useCallback(async (q: DudaQuestion, answer: 'si' | 'no') =>
     settle(q.id, reviewApi.answerVoz(q.contentId, q.seconds ?? 0, q.endSeconds ?? (q.seconds ?? 0) + 16, answer)), [])
 
-  return { questions, loading, error, answering, refresh, answerCompas, answerFrase, answerVoz }
+  const fixGrid = useCallback(async (q: DudaQuestion): Promise<string> => {
+    setAnswering(q.id)
+    const res = await reviewApi.fixGrid(q.contentId)
+    setAnswering(null)
+    if (!res.ok) return `No se pudo corregir la grilla: ${res.message}`
+    void refresh() // the question closes by itself when the recomputed plan is no longer blocked
+    return `${res.data.message} ${res.data.warning}`
+  }, [refresh])
+
+  return { questions, loading, error, answering, refresh, answerCompas, answerFrase, answerVoz, fixGrid }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -942,6 +953,7 @@ function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; sta
   // "Dudas" nuevo (2026-11-13): compás/frase/voz/conflictos de cues de ESTE track, por su contentId real
   // (nunca qcid - esas preguntas solo existen para un plan HARM vigente/bloqueado, que ya está en
   // Rekordbox con un contentId real).
+  const [fixGridNotice, setFixGridNotice] = useState<Record<string, string>>({})
   const trackDudas = useMemo(() => dudas.questions.filter((q) => q.contentId === entry.contentId), [dudas.questions, entry.contentId])
   const questionsPendingCount = trackDudas.length
   const cueHasDoubts = hasCueDoubts(entry)
@@ -1222,6 +1234,10 @@ function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; sta
                   reproductor de arriba a la posición real de cada una. Reemplaza por completo la versión
                   anterior (voz/melodía/ritmo mezclados con selector de color) - esos dos endpoints están
                   retirados server-side. */}
+              {/* outside the question card on purpose: a successful "Corregí la grilla" closes its question (the card goes away) */}
+              {Object.entries(fixGridNotice).filter(([id]) => id === `compas:${entry.contentId}`).map(([id, msg]) => (
+                <div key={id} data-testid="fix-grid-result" style={{ fontSize: 12, color: colors.textDim, padding: '8px 10px', marginBottom: 10, borderRadius: 8, background: colors.accentWash }}>{msg}</div>
+              ))}
               {dudas.error ? (
                 <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12, marginBottom: 10 }}>
                   <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
@@ -1245,6 +1261,12 @@ function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; sta
                           )}
                         </div>
                         <div style={{ fontSize: 12.5, color: colors.textDim, marginBottom: 10 }}>{q.message}</div>
+                        {q.kind === 'compas' && q.fixGridOption && (
+                          <div style={{ marginBottom: 10 }}>
+                            <div style={{ fontSize: 11.5, color: colors.textFaint, marginBottom: 6 }}>{q.fixGridOption.explanation}</div>
+                            <button disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void dudas.fixGrid(q).then((msg) => setFixGridNotice((n) => ({ ...n, [q.id]: msg })))}>{q.fixGridOption.label}</button>
+                          </div>
+                        )}
                         {(q.kind === 'compas' || q.kind === 'frase') && (
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                             {(q.candidates ?? []).map((c, i) => (

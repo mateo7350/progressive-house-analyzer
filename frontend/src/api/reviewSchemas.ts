@@ -45,6 +45,8 @@ const ReviewEntryObject = z.object({
   name: str,
   path: str,
   proposedCues: num,
+  /** Plan status from the backend (vigente / bloqueado / desactualizado / ...). */
+  status: str,
   flags: z.array(ReviewFlagSchema),
   summary: z.object({ blockers: z.array(str), reviews: z.array(str), auto_eligible: z.boolean(), doubt_score: num }),
   decision: DecisionDataSchema,
@@ -177,9 +179,11 @@ export const StatusSchema = z.object({ rekordboxOpen: z.boolean(), inRekordbox: 
 const DudaCandidateSchema: z.ZodType<DudaCandidate> = z.object({
   bar_residue: num.optional(), phrase_residue: num.optional(), origin_beat: num, label: str, seconds: num.optional(), mmss: str.optional(),
 })
+/** Every kind of question Dudas can show. The browser walk's coverage check is built from THIS list: a new kind fails it until it has a case. */
+export const DUDA_KINDS = ['compas', 'frase', 'voz', 'cue_conflict'] as const
 export const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   id: str,
-  kind: z.enum(['compas', 'frase', 'voz', 'cue_conflict']),
+  kind: z.enum(DUDA_KINDS),
   contentId: str,
   seconds: numNull,
   bar: numNull,
@@ -198,6 +202,17 @@ export const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
 export const DudasListSchema = z.object({ questions: z.array(DudaQuestionSchema) })
 
 export const AnswerOkSchema = z.looseObject({})
+
+/** POST fix-grid ("Corregí la grilla"): grid re-exported from Rekordbox + plan recomputed. */
+export const FixGridResponseSchema = z.looseObject({
+  ok: z.boolean(),
+  rekordboxOpen: z.boolean(),
+  warning: str,
+  status: str,
+  eligible: z.boolean(),
+  eligibilityReason: strNull,
+  message: str,
+})
 
 export const ThreeBandWaveformSchema = z.object({
   available: z.boolean(),

@@ -232,6 +232,16 @@ async function main() {
     assert.deepEqual(calls[0], { command: 'forget-track', payload: { key: '1' } })
   })
 
+  await test('fix-grid ("Corregí la grilla"): validates contentId before Python and forwards only that', async () => {
+    const { handler, calls } = makeHandler({ 'fix-grid': { ok: true, message: 'x' } })
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/fix-grid', q(), {}))!.status, 400)
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/fix-grid', q(), { contentId: '../evil' }))!.status, 400)
+    assert.equal(calls.length, 0)
+    const ok = await handler.handle('POST', '/api/rekordbox-review/fix-grid', q(), { contentId: '123', extra: 'ignored' })
+    assert.equal(ok!.status, 200)
+    assert.deepEqual(calls[0], { command: 'fix-grid', payload: { contentId: '123' } })
+  })
+
   await test('delete-preview-batch: needs a non-empty key list, rejects unsafe keys, forwards a valid one', async () => {
     const { handler, calls } = makeHandler({ 'delete-preview-batch': { ok: true, tracks: [], rekordboxOpen: false } })
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/delete-preview-batch', q(), { keys: [] }))!.status, 400)

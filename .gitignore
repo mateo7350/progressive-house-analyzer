@@ -36,3 +36,4 @@ frontend/public/
 /frontend/e2e/report.json
 /frontend/test-results/
 /frontend/.qg/
+/frontend/e2e/exercised.json

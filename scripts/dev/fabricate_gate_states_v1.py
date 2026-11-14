@@ -3,6 +3,7 @@ real library does not happen to contain. Refuses to run anywhere that is not a s
 make_gate_sandbox_v1.py (it looks for the ``.gate_sandbox`` marker next to ``scripts/``).
 
   python fabricate_gate_states_v1.py block   <contentId> <donorBlockedContentId>   # plan -> BLOQUEADO (compás sin resolver)
+  python fabricate_gate_states_v1.py donor                                         # a content id whose plan IS blocked (for `block`)
   python fabricate_gate_states_v1.py unplan  <contentId>                           # plan removed -> pendiente de reanálisis
   python fabricate_gate_states_v1.py nocues  <contentId>                           # vigente plan with 0 projected cues
   python fabricate_gate_states_v1.py undo    <contentId>                           # undo the last write of that track
@@ -30,7 +31,14 @@ import rekordbox_sync as rs  # noqa: E402
 
 
 def main(argv: list[str]) -> dict:
-    op, cid = argv[0], argv[1]
+    op = argv[0]
+    if op == "donor":
+        for path in sorted(hps.store_dir().glob("*.json")):
+            doc = hps.load(path.stem) if ".bak." not in path.name else None
+            if doc and doc.get("blocked_info"):
+                return {"ok": True, "op": op, "contentId": path.stem}
+        return {"ok": False, "error": "NO_DONOR", "message": "no plan with blocked_info in this store"}
+    cid = argv[1]
     if op == "block":
         donor = hps.load(argv[2])
         info = (donor or {}).get("blocked_info")

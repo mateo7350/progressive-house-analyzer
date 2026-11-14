@@ -97,5 +97,22 @@ class CueDecisionTests(unittest.TestCase):
         self.assertEqual(ctx.exception.code, "PASA_A_BLOQUE_C")
 
 
+class ForgottenTrackQuestionsAreNotPendingTests(unittest.TestCase):
+    """2026-11-14: open questions of a track the user "olvidó" are orphans (no screen can reach them) and must not be
+    listed as pending - found with the 2 compás questions of 'Deepmind' / 'Sparkling (Dub Mix)'."""
+
+    def _q(self, cid):
+        return {"id": f"compas:{cid}", "kind": "compas", "contentId": cid}
+
+    def test_forgotten_tracks_questions_are_dropped_and_the_rest_kept(self):
+        with patch.object(api.rqv, "open_dudas_questions", return_value=[self._q("1"), self._q("2")]),              patch.object(api.ft, "forgotten_keys", return_value={"2"}),              patch.object(api.rqv, "validate_dudas_question"):
+            out = api.cmd_question_list({})
+        self.assertEqual([q["contentId"] for q in out["questions"]], ["1"])
+
+    def test_nothing_forgotten_changes_nothing(self):
+        with patch.object(api.rqv, "open_dudas_questions", return_value=[self._q("1")]),              patch.object(api.ft, "forgotten_keys", return_value=set()),              patch.object(api.rqv, "validate_dudas_question"):
+            self.assertEqual(len(api.cmd_question_list({})["questions"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

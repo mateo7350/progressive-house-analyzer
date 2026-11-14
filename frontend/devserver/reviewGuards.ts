@@ -380,6 +380,12 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
         return safe('forget-track', { key: body.key })
       }
+      if (route === 'fix-grid') {
+        // "Corregí la grilla" (compás): re-reads the track's real grid from Rekordbox's analysis file and recomputes
+        // the plan - it never writes Rekordbox. Not a worker command (it spawns the recompute subprocess).
+        if (typeof body.contentId !== 'string' || !SAFE_KEY.test(body.contentId)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
+        return safe('fix-grid', { contentId: body.contentId })
+      }
       if (route === 'decision') {
         const d = validateDecisionRequest(body)
         if (!d.ok) return { status: 400, body: { ok: false, error: d.error, message: d.message } }

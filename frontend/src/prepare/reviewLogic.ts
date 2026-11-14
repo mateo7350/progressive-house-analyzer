@@ -95,6 +95,8 @@ export interface ReviewEntry {
   name: string
   path: string
   proposedCues: number
+  /** Plan status from the backend: vigente / bloqueado (compás sin resolver) / desactualizado / pendiente_de_reanalisis / ... */
+  status: string
   flags: ReviewFlag[]
   summary: { blockers: string[]; reviews: string[]; auto_eligible: boolean; doubt_score: number }
   decision: DecisionData
@@ -425,13 +427,20 @@ function isDoubtfulFlag(f: Pick<ReviewFlag, 'severity'>): boolean {
 /** The analysis has doubts about this track (any blocker/review flag) or its decision went stale - whether or
  * not it was approved. */
 export function hasDoubts(e: ReviewEntry): boolean {
-  return e.flags.some(isDoubtfulFlag) || e.stale
+  return e.flags.some(isDoubtfulFlag) || e.stale || isBlockedByBar(e)
+}
+
+/** A track whose plan is BLOQUEADO (compás sin resolver) comes with NO flags at all - the block itself is the doubt, and
+ * answering its compás question is the only thing that unblocks it. Before 2026-11-14 such a track was filed under
+ * «Sin dudas» with no chip, exactly the tracks that most need a review. */
+function isBlockedByBar(e: Pick<ReviewEntry, 'status'>): boolean {
+  return e.status === 'bloqueado'
 }
 
 /** «Con dudas» / «Para revisar»: still waiting for YOUR review - doubts and no current approval. An approved (or
  * corrected) track leaves this list even if its flags remain; a stale decision brings it back. */
 export function needsReview(e: ReviewEntry): boolean {
-  return e.stale || (e.flags.some(isDoubtfulFlag) && e.decision.status === 'pending')
+  return e.stale || ((e.flags.some(isDoubtfulFlag) || isBlockedByBar(e)) && e.decision.status === 'pending')
 }
 
 /** The list as it will be once the approvals being saved land: shown right away (the list does not wait for the

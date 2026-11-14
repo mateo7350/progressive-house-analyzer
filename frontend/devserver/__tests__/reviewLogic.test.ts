@@ -28,7 +28,7 @@ const flag = (code: string, severity: 'blocker' | 'review' = 'review'): ReviewFl
 function entry(over: Partial<ReviewEntry> = {}): ReviewEntry {
   const flags = over.flags ?? []
   return {
-    key: '1', contentId: '1', trackId: null, source: 'old', name: 'Track A', path: 'C:/Music/A.wav', proposedCues: 5, flags,
+    key: '1', contentId: '1', trackId: null, source: 'old', name: 'Track A', path: 'C:/Music/A.wav', proposedCues: 5, status: 'vigente', flags,
     summary: { blockers: flags.filter((f) => f.severity === 'blocker').map((f) => f.code), reviews: flags.filter((f) => f.severity === 'review').map((f) => f.code), auto_eligible: flags.length === 0, doubt_score: 0 },
     decision: { status: 'pending', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} },
     stale: false, eligible: false, eligibilityReason: '', inRekordbox: true, hasGrid: true, dbMatchesDecision: null, stateHash: 'h1', ...over,
@@ -106,6 +106,13 @@ test('hasCueDoubts: VOCAL_QUESTIONS_PENDING alone means nothing wrong with the c
   assert.equal(hasCueDoubts(entry({ flags: [flag('VOCAL_ANSWER_CHANGED')] })), true)
   // a stale decision always needs re-review regardless of flags
   assert.equal(hasCueDoubts(entry({ flags: [], stale: true })), true)
+})
+
+test('a track BLOQUEADO por compás (no flags at all) is "con dudas", never "sin dudas"', () => {
+  const blocked = entry({ key: 'b', name: 'Blocked', status: 'bloqueado', flags: [] })
+  const clean = entry({ key: 'c', name: 'Clean' })
+  assert.deepEqual(filterEntries([blocked, clean], 'TODOS').map((e) => e.key), ['b'])
+  assert.deepEqual(filterEntries([blocked, clean], 'SIN_DUDAS').map((e) => e.key), ['c'])
 })
 
 test('filters: con dudas / sin dudas / by reason / viejas / aprobados / search', () => {

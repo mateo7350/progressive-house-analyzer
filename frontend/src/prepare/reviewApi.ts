@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
-  AnswerOkSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, BatchPreviewSchema, DeletePreviewSchema, DeleteResultSchema,
+  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, BatchPreviewSchema, DeletePreviewSchema, DeleteResultSchema,
   DudasListSchema, ForgetSchema, HealthSchema, LibraryAssignSchema, LibraryDeleteSchema, LibraryListSchema, LibraryOneSchema, ReviewListSchema,
   ReviewPreviewSchema, SaveDecisionSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
 } from '../api/reviewSchemas'
@@ -73,6 +73,7 @@ export const reviewApi = {
   dudasList: () => call('GET', 'question-list', DudasListSchema),
   /** El escritor ÚNICO para compás/frase/voz - mismo endpoint 'decision', con el kind correspondiente. */
   answerCompas: (contentId: string, barResidue: number) => call('POST', 'decision', AnswerOkSchema, { kind: 'compas', contentId, barResidue }),
+  fixGrid: (contentId: string) => call('POST', 'fix-grid', FixGridResponseSchema, { contentId }),
   answerFrase: (contentId: string, phraseResidue: number) => call('POST', 'decision', AnswerOkSchema, { kind: 'frase', contentId, phraseResidue }),
   answerVoz: (contentId: string, startSeconds: number, endSeconds: number, answer: 'si' | 'no') =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'voz', contentId, startSeconds, endSeconds, answer }),

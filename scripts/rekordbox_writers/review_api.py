@@ -752,6 +752,11 @@ def cmd_question_list(req: dict) -> dict:
         questions = rqv.open_dudas_questions(kind=requested_kind)
     except ValueError as exc:
         raise ApiError("BAD_REQUEST", str(exc))
+    # 2026-11-14: a track the user "olvidó" is out of Review for good (known_tracks() drops it), so its still-open
+    # questions are ORPHANS: nobody can reach them from any screen, yet they were counted as pending (found with
+    # the 2 compás questions of "Deepmind" and "Sparkling (Dub Mix)"). Never listed as open again.
+    forgotten = ft.forgotten_keys()
+    questions = [q for q in questions if str(q["contentId"]) not in forgotten]
     for q in questions:
         rqv.validate_dudas_question(q)
     return {"ok": True, "questions": questions}
@@ -1154,7 +1159,7 @@ def cmd_playlists(req: dict) -> dict:
 
 COMMANDS = {"vocal-audio-info": cmd_vocal_audio_info,
             "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
-            "decision": cmd_decision, "write": cmd_write,
+            "decision": cmd_decision, "fix-grid": cmd_fix_grid, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
             "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
