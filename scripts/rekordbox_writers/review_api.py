@@ -291,6 +291,7 @@ def cmd_review_list(req: dict) -> dict:
         forgotten = ft.forgotten_keys()
         tracks = hrv.known_tracks(sync, forgotten, _dedupe_by_path)
         adapter = radapt.RealRekordboxAdapter(DB)
+        adapter.prefetch_memory_cues(t.get("content_id") for t in tracks)  # one query, not one connection per track
         for t in tracks:
             content_id = t.get("content_id")
             grid = None

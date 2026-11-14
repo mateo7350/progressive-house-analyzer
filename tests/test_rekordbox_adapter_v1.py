@@ -214,6 +214,61 @@ class RealDbIdentityTests(unittest.TestCase):
         self.assertNotEqual(a, b)
 
 
+class PerInstanceCachingTests(RealDbIdentityTests):
+    """2026-11-14 (performance): review-list used to open the encrypted master.db 2-3 times PER TRACK (~85 s of ~105 s
+    on 213 tracks). prefetch_memory_cues() = one query for all tracks; get_db_identity() memoized per instance. Both
+    caches must answer EXACTLY what the uncached path answers, and never outlive the adapter instance."""
+
+    def _add_cues(self, rows):
+        Rekordbox6Database, _, _ = self.rs._db_modules()
+        db = Rekordbox6Database(path=self.db_path, db_dir=self._tmp.name, unlock=False)
+        try:
+            for cid, ms, kind, comment in rows:
+                self._n = getattr(self, "_n", 0) + 1
+                db.session.add(self.tables.DjmdCue(ID=f"c{self._n}", ContentID=cid, InMsec=ms, InFrame=0, InMpegFrame=0, InMpegAbs=0, OutMsec=-1, OutFrame=0, OutMpegFrame=0, OutMpegAbs=0, Kind=kind, Color=3, ColorTableIndex=0, ActiveLoop=0, BeatLoopSize=0, CueMicrosec=0, InPointSeekInfo="", OutPointSeekInfo="", ContentUUID=f"u{cid}", UUID=f"cue{self._n}", usn=0, rb_local_usn=0, Comment=comment))
+            db.session.commit()
+        finally:
+            self.rs._release_db(db)
+
+    def test_prefetch_matches_the_plain_query_for_every_track_including_none_and_non_memory_kinds(self):
+        self._add_cues([("1", 3000, 0, "PHA b"), ("1", 1000, 0, "PHA a"), ("1", 500, 1, "hotcue"), ("2", 700, 0, "")])
+        plain = ra.RealRekordboxAdapter(self.db_path, unlock=False)
+        fast = ra.RealRekordboxAdapter(self.db_path, unlock=False)
+        fast.prefetch_memory_cues(["1", "2", "3", None])
+        for cid in ("1", "2", "3"):
+            self.assertEqual(fast.get_memory_cues(cid), plain.get_memory_cues(cid), cid)
+        self.assertEqual([c["in_ms"] for c in fast.get_memory_cues("1")], [1000, 3000])  # sorted, Kind 0 only
+        self.assertEqual(fast.get_memory_cues("3"), [])
+
+    def test_prefetch_is_per_instance_a_new_adapter_sees_cues_written_afterwards(self):
+        self._add_cues([("1", 1000, 0, "PHA a")])
+        a = ra.RealRekordboxAdapter(self.db_path, unlock=False)
+        a.prefetch_memory_cues(["1"])
+        self._add_cues([("1", 2000, 0, "PHA z")])
+        self.assertEqual(len(a.get_memory_cues("1")), 1)  # frozen snapshot of that one command...
+        self.assertEqual(len(ra.RealRekordboxAdapter(self.db_path, unlock=False).get_memory_cues("1")), 2)  # ...never shared
+
+    def test_an_id_that_was_not_prefetched_still_queries_the_db(self):
+        self._add_cues([("9", 1000, 0, "PHA a")])
+        a = ra.RealRekordboxAdapter(self.db_path, unlock=False)
+        a.prefetch_memory_cues(["1"])
+        self.assertEqual(len(a.get_memory_cues("9")), 1)
+
+    def test_returned_cues_are_copies_so_a_caller_cannot_corrupt_the_cache(self):
+        self._add_cues([("1", 1000, 0, "PHA a")])
+        a = ra.RealRekordboxAdapter(self.db_path, unlock=False)
+        a.prefetch_memory_cues(["1"])
+        a.get_memory_cues("1")[0]["in_ms"] = 999999
+        self.assertEqual(a.get_memory_cues("1")[0]["in_ms"], 1000)
+
+    def test_identity_is_memoized_and_equal_to_the_uncached_value(self):
+        a = ra.RealRekordboxAdapter(self.db_path, unlock=False)
+        first = a.get_db_identity()
+        a._rs = None  # a second call must not need the db at all
+        self.assertEqual(a.get_db_identity(), first)
+        self.assertEqual(first, ra.RealRekordboxAdapter(self.db_path, unlock=False).get_db_identity())
+
+
 class BootstrapInitialSnapshotTests(unittest.TestCase):
     """2026-11-02 (point 3): the OLD writer (rekordbox_sync.py, still live) never saved a write snapshot -
     without a bootstrap, its first encounter with the NEW writer would either false-positive "manual edit"

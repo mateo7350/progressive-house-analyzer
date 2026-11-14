@@ -42,11 +42,38 @@ class RealRekordboxAdapter:
         self._rs = rs
         self._db_path = rs.db_path_or_default(db_path)
         self._unlock = unlock  # False only in tests, against a plain/unencrypted schema-only db
+        # 2026-11-14 (performance): opening the encrypted master.db costs ~0.14 s PER CONNECTION and review-list
+        # used to open 2-3 per track (~85 s of a ~105 s review-list on 213 tracks). Both caches live and die with
+        # THIS adapter instance (one per command), so nothing can go stale across a write: prefetch is explicit
+        # (only review-list calls it) and the identity of a library does not change within one command.
+        self._cues_prefetched: dict[str, list[dict]] = {}
+        self._db_identity_cache: dict | None = None
 
     def is_rekordbox_open(self) -> bool:
         return bool(self._rs.rekordbox_pid())
 
+    def prefetch_memory_cues(self, content_ids) -> None:
+        """ONE query for many tracks' memory cues (same filter/order as get_memory_cues); later get_memory_cues()
+        calls for these ids are answered from memory. Ids with no cues are stored as [] (not "unknown")."""
+        ids = [str(c) for c in content_ids if c]
+        if not ids:
+            return
+        Rekordbox6Database, tables, _ = self._rs._db_modules()
+        db = Rekordbox6Database(path=self._db_path, db_dir=self._db_path.parent, unlock=self._unlock)
+        try:
+            found: dict[str, list[dict]] = {i: [] for i in ids}
+            rows = (db.session.query(tables.DjmdCue).filter(tables.DjmdCue.ContentID.in_(ids), tables.DjmdCue.Kind == 0)
+                   .order_by(tables.DjmdCue.ContentID, tables.DjmdCue.InMsec).all())
+            for c in rows:
+                found.setdefault(str(c.ContentID), []).append({"in_ms": int(c.InMsec), "color": int(c.Color), "comment": c.Comment})
+            self._cues_prefetched.update(found)
+        finally:
+            self._rs._release_db(db)
+
     def get_memory_cues(self, content_id: str) -> list[dict]:
+        cached = self._cues_prefetched.get(str(content_id))
+        if cached is not None:
+            return [dict(c) for c in cached]
         Rekordbox6Database, tables, _ = self._rs._db_modules()
         db = Rekordbox6Database(path=self._db_path, db_dir=self._db_path.parent, unlock=self._unlock)
         try:
@@ -64,6 +91,8 @@ class RealRekordboxAdapter:
         DeviceID (confirmed by querying the real library: DjmdProperty has exactly one row, a real,
         stable per-library identifier pyrekordbox already exposes - never derived from the file's own
         bytes)."""
+        if self._db_identity_cache is not None:
+            return dict(self._db_identity_cache)
         resolved_path = str(Path(self._db_path).resolve())
         internal_id = None
         try:
@@ -77,7 +106,8 @@ class RealRekordboxAdapter:
                 self._rs._release_db(db)
         except Exception:  # noqa: BLE001 - identity is best-effort; a real mismatch is still caught via path
             internal_id = None
-        return {"path": resolved_path, "internal_id": internal_id}
+        self._db_identity_cache = {"path": resolved_path, "internal_id": internal_id}
+        return dict(self._db_identity_cache)
 
 
 class FakeRekordboxAdapter:
