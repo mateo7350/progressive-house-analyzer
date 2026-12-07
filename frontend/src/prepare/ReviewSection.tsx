@@ -30,7 +30,7 @@ import {
   shiftText, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type DudaQuestion, DUDA_KIND_LABEL, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
   ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, libraryCounts, unassignedCount,
-  flagQuestionKind, flagWindows,
+  flagQuestionKind, flagWindows, classifyStatus, isWithoutDoubts,
   type Severity,
 } from './reviewLogic'
 import type { LibraryState } from '../library/libraryState'
@@ -271,54 +271,73 @@ export interface DudasState {
   answerCompas: (q: DudaQuestion, c: { bar_residue: number }) => Promise<void>
   answerFrase: (q: DudaQuestion, c: { phrase_residue: number }) => Promise<void>
   answerVoz: (q: DudaQuestion, answer: 'si' | 'no') => Promise<void>
-  /** "Corregí la grilla": re-reads the real grid + recomputes the plan; resolves with the result line to show. */
-  fixGrid: (q: DudaQuestion) => Promise<string>
+  /** "No se puede saber": closes the question with the conservative default (compás / frase / voz). */
+  answerUnknown: (q: DudaQuestion) => Promise<void>
+  /** "Corregí la grilla": re-reads the real grid + recomputes the plan; the result line lands in `notices`. */
+  fixGrid: (q: DudaQuestion) => Promise<void>
+  /** What a person can do with each kind of question - declared by the backend, the screen draws its buttons from it. */
+  optionsByKind: Record<string, string[]>
+  /** Last result line per track (contentId): shown outside the question card, because answering closes the card. */
+  notices: Record<string, string>
 }
 
-export function useDudasState(): DudasState {
+/** `onChanged`: called after an answer / grid fix recalculated a track, so the Review list refreshes by itself. */
+export function useDudasState(onChanged?: () => void): DudasState {
   const [questions, setQuestions] = useState<DudaQuestion[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [answering, setAnswering] = useState<string | null>(null)
+  const [optionsByKind, setOptionsByKind] = useState<Record<string, string[]>>({})
+  const [notices, setNotices] = useState<Record<string, string>>({})
 
-  const refresh = useCallback(async () => {
-    setLoading(true)
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     setError(null)
     const res = await reviewApi.dudasList()
-    if (res.ok) setQuestions(res.data.questions)
+    if (res.ok) { setQuestions(res.data.questions); setOptionsByKind(res.data.optionsByKind) }
     else setError(res.message)
     setLoading(false)
   }, [])
 
   useEffect(() => { void refresh() }, [refresh])
 
-  // Every answer removes the question locally right away (optimistic - the real recompute happens
-  // offline, next Bloque D run) and re-fetches once it settles, so a stale list never lingers.
-  const settle = async (id: string, call: Promise<{ ok: boolean; message?: string }>) => {
-    setAnswering(id)
+  // Every answer is recorded AND the track is recalculated in the same call (the server does both): the result line
+  // says what the track is now, the question leaves the list, the other questions of that track are re-read (an answer
+  // can open or close others) and the Review list refreshes by itself - nobody has to press "Actualizar".
+  const settle = async (q: DudaQuestion, call: Promise<{ ok: true; data: { message?: string | undefined } } | { ok: false; message: string }>) => {
+    setAnswering(q.id)
     const res = await call
     setAnswering(null)
-    if (!res.ok) { setError(res.message ?? 'No se pudo guardar.'); return }
-    setQuestions((qs) => qs.filter((q) => q.id !== id))
+    if (!res.ok) { setError(res.message); return }
+    setNotices((n) => ({ ...n, [q.contentId]: res.data.message ?? 'Guardado.' }))
+    setQuestions((qs) => qs.filter((x) => x.id !== q.id))
+    void refresh(true)
+    onChanged?.()
   }
 
   const answerCompas = useCallback(async (q: DudaQuestion, c: { bar_residue: number }) =>
-    settle(q.id, reviewApi.answerCompas(q.contentId, c.bar_residue)), [])
+    settle(q, reviewApi.answerCompas(q.contentId, c.bar_residue)), [onChanged])
   const answerFrase = useCallback(async (q: DudaQuestion, c: { phrase_residue: number }) =>
-    settle(q.id, reviewApi.answerFrase(q.contentId, c.phrase_residue)), [])
+    settle(q, reviewApi.answerFrase(q.contentId, c.phrase_residue)), [onChanged])
   const answerVoz = useCallback(async (q: DudaQuestion, answer: 'si' | 'no') =>
-    settle(q.id, reviewApi.answerVoz(q.contentId, q.seconds ?? 0, q.endSeconds ?? (q.seconds ?? 0) + 16, answer)), [])
+    settle(q, reviewApi.answerVoz(q.contentId, q.seconds ?? 0, q.endSeconds ?? (q.seconds ?? 0) + 16, answer)), [onChanged])
+  const answerUnknown = useCallback(async (q: DudaQuestion) => {
+    if (q.kind === 'compas') return settle(q, reviewApi.answerCompasUnknown(q.contentId))
+    if (q.kind === 'frase') return settle(q, reviewApi.answerFraseUnknown(q.contentId))
+    if (q.kind === 'voz') return settle(q, reviewApi.answerVoz(q.contentId, q.seconds ?? 0, q.endSeconds ?? (q.seconds ?? 0) + 16, 'no_se_puede'))
+  }, [onChanged])
 
-  const fixGrid = useCallback(async (q: DudaQuestion): Promise<string> => {
+  const fixGrid = useCallback(async (q: DudaQuestion): Promise<void> => {
     setAnswering(q.id)
     const res = await reviewApi.fixGrid(q.contentId)
     setAnswering(null)
-    if (!res.ok) return `No se pudo corregir la grilla: ${res.message}`
-    void refresh() // the question closes by itself when the recomputed plan is no longer blocked
-    return `${res.data.message} ${res.data.warning}`
-  }, [refresh])
+    setNotices((n) => ({ ...n, [q.contentId]: res.ok ? `${res.data.message} ${res.data.warning}` : `No se pudo corregir la grilla: ${res.message}` }))
+    if (!res.ok) return
+    void refresh(true) // the question closes by itself when the recomputed plan is no longer blocked
+    onChanged?.()
+  }, [refresh, onChanged])
 
-  return { questions, loading, error, answering, refresh, answerCompas, answerFrase, answerVoz, fixGrid }
+  return { questions, loading, error, answering, refresh, answerCompas, answerFrase, answerVoz, answerUnknown, fixGrid, optionsByKind, notices }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -953,7 +972,6 @@ function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; sta
   // "Dudas" nuevo (2026-11-13): compás/frase/voz/conflictos de cues de ESTE track, por su contentId real
   // (nunca qcid - esas preguntas solo existen para un plan HARM vigente/bloqueado, que ya está en
   // Rekordbox con un contentId real).
-  const [fixGridNotice, setFixGridNotice] = useState<Record<string, string>>({})
   const trackDudas = useMemo(() => dudas.questions.filter((q) => q.contentId === entry.contentId), [dudas.questions, entry.contentId])
   const questionsPendingCount = trackDudas.length
   const cueHasDoubts = hasCueDoubts(entry)
@@ -1041,7 +1059,9 @@ function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; sta
   }, [cuePlaying])
 
   useEffect(() => {
-    setTab('cues') // instant default while the tab choice (below) is still deciding
+    // NOT setTab here: this runs again when the decision/stale flag changes, which is exactly what happens right after
+    // answering a question (the plan was recalculated) - it used to throw the person out of "Dudas" back to "Corregir
+    // cues" and hide the result line. The tab is chosen once per track, by the effect below.
     setDraft(initialDraftFor(entry))
     setAdjustPanelOpen(false)
     setCueTableOpen(false)
@@ -1235,9 +1255,9 @@ function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; sta
                   anterior (voz/melodía/ritmo mezclados con selector de color) - esos dos endpoints están
                   retirados server-side. */}
               {/* outside the question card on purpose: a successful "Corregí la grilla" closes its question (the card goes away) */}
-              {Object.entries(fixGridNotice).filter(([id]) => id === `compas:${entry.contentId}`).map(([id, msg]) => (
-                <div key={id} data-testid="fix-grid-result" style={{ fontSize: 12, color: colors.textDim, padding: '8px 10px', marginBottom: 10, borderRadius: 8, background: colors.accentWash }}>{msg}</div>
-              ))}
+              {entry.contentId && dudas.notices[entry.contentId] && (
+                <div data-testid="dudas-result" style={{ fontSize: 12, color: colors.textDim, padding: '8px 10px', marginBottom: 10, borderRadius: 8, background: colors.accentWash }}>{dudas.notices[entry.contentId]}</div>
+              )}
               {dudas.error ? (
                 <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12, marginBottom: 10 }}>
                   <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
@@ -1264,7 +1284,7 @@ function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; sta
                         {q.kind === 'compas' && q.fixGridOption && (
                           <div style={{ marginBottom: 10 }}>
                             <div style={{ fontSize: 11.5, color: colors.textFaint, marginBottom: 6 }}>{q.fixGridOption.explanation}</div>
-                            <button disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void dudas.fixGrid(q).then((msg) => setFixGridNotice((n) => ({ ...n, [q.id]: msg })))}>{q.fixGridOption.label}</button>
+                            <button disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void dudas.fixGrid(q)}>{q.fixGridOption.label}</button>
                           </div>
                         )}
                         {(q.kind === 'compas' || q.kind === 'frase') && (
@@ -1289,6 +1309,12 @@ function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; sta
                             <button disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void dudas.answerVoz(q, 'no')}>No hay voz</button>
                           </div>
                         )}
+                        {(dudas.optionsByKind[q.kind] ?? []).includes('no_se_puede') && (
+                          <div style={{ marginTop: 8 }}>
+                            <button disabled={busy} style={busy ? buttonDisabled : smallBtn} title="Cierra la pregunta y se queda con el valor conservador por defecto" onClick={() => void dudas.answerUnknown(q)}>No se puede saber</button>
+                          </div>
+                        )}
+                        {busy && <div data-testid="dudas-busy" style={{ fontSize: 11.5, color: colors.textFaint, marginTop: 8 }}>Guardando y recalculando el tema… (la primera vez que se calcula un tema puede tardar un par de minutos)</div>}
                         {q.kind === 'cue_conflict' && (
                           <div style={{ fontSize: 11, color: colors.textFaint }}>Sin acción acá - escuchá y, si no estás de acuerdo con el plan nuevo, corregí el cue directamente en Rekordbox.</div>
                         )}
@@ -1562,7 +1588,7 @@ export default function ReviewSection({ state, dudas, libraries }: { state: Revi
   const scopeLibrary = library === UNASSIGNED_LIBRARY ? 'sin librería' : libraryList.find((l) => l.id === library)?.name ?? null
   const scopeLabel = (scopeGroup ? `«${groupLabel(scopeGroup)}»` : 'todas las playlists') + (scopeLibrary ? ` · librería «${scopeLibrary}»` : '')
   const FILTER_LABELS: Partial<Record<ReviewFilter, string>> = {
-    TODOS: 'Con dudas', VIEJAS: 'Decisión vieja', APROBADOS: 'Aprobados (escritos o no)', PENDIENTES_ESCRIBIR: 'Pendientes de escribir', SIN_DUDAS: 'Sin dudas',
+    TODOS: 'Con dudas', VIEJAS: 'Decisión vieja', APROBADOS: 'Aprobados (escritos o no)', PENDIENTES_ESCRIBIR: 'Pendientes de escribir', SIN_DUDAS: 'Sin dudas', PROCESO: 'Para procesar',
   }
   // What shows next to "Filtros ▾" while the picker itself is collapsed - library and playlist only when not
   // "todas", the reason filter always (its own default, 'TODOS'/"Con dudas", is itself a real, non-trivial pick).
@@ -1705,7 +1731,8 @@ export default function ReviewSection({ state, dudas, libraries }: { state: Revi
         {filterBtn('VIEJAS', 'Decisión vieja', listed.filter((e) => e.stale).length)}
         {filterBtn('APROBADOS', 'Aprobados (escritos o no)', listed.filter((e) => e.decision.status !== 'pending' && !e.stale).length)}
         {filterBtn('PENDIENTES_ESCRIBIR', 'Pendientes de escribir', writable.length)}
-        {filterBtn('SIN_DUDAS', 'Sin dudas', listed.filter((e) => !hasDoubts(e)).length)}
+        {filterBtn('PROCESO', 'Para procesar', listed.filter((e) => classifyStatus(e.status) === 'aviso_proceso').length)}
+        {filterBtn('SIN_DUDAS', 'Sin dudas', listed.filter(isWithoutDoubts).length)}
       </div>
       )}
 

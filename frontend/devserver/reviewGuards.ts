@@ -230,21 +230,24 @@ export function validateDecisionRequest(body: Record<string, unknown>): { ok: tr
   if (kind === 'compas') {
     const e = needContentId()
     if (e) return e
+    // `recompute: true` is added HERE, never taken from the client: answering recalculates the track right away
+    if (body.answer === 'no_se_puede') return { ok: true, payload: { kind, contentId, answer: 'no_se_puede', recompute: true } }
     if (!isNonNegInt(body.barResidue)) return bad('BAD_REQUEST', 'Falta barResidue (entero).')
-    return { ok: true, payload: { kind, contentId, barResidue: body.barResidue } }
+    return { ok: true, payload: { kind, contentId, barResidue: body.barResidue, recompute: true } }
   }
   if (kind === 'frase') {
     const e = needContentId()
     if (e) return e
+    if (body.answer === 'no_se_puede') return { ok: true, payload: { kind, contentId, answer: 'no_se_puede', recompute: true } }
     if (!isNonNegInt(body.phraseResidue)) return bad('BAD_REQUEST', 'Falta phraseResidue (entero).')
-    return { ok: true, payload: { kind, contentId, phraseResidue: body.phraseResidue } }
+    return { ok: true, payload: { kind, contentId, phraseResidue: body.phraseResidue, recompute: true } }
   }
   if (kind === 'voz') {
     const e = needContentId()
     if (e) return e
     if (!isFiniteNumber(body.startSeconds) || !isFiniteNumber(body.endSeconds) || body.startSeconds < 0 || body.endSeconds <= body.startSeconds) return bad('BAD_REQUEST', 'Tramo de voz inválido.')
-    if (body.answer !== 'si' && body.answer !== 'no') return bad('BAD_REQUEST', "answer debe ser 'si' o 'no'.")
-    return { ok: true, payload: { kind, contentId, startSeconds: body.startSeconds, endSeconds: body.endSeconds, answer: body.answer } }
+    if (body.answer !== 'si' && body.answer !== 'no' && body.answer !== 'no_se_puede') return bad('BAD_REQUEST', "answer debe ser 'si', 'no' o 'no_se_puede'.")
+    return { ok: true, payload: { kind, contentId, startSeconds: body.startSeconds, endSeconds: body.endSeconds, answer: body.answer, recompute: true } }
   }
   if (kind === 'seccion') {
     const e = needContentId()

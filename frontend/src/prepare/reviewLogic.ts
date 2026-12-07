@@ -8,6 +8,7 @@
 // never overwrites a user correction (stale decisions are shown, not erased).
 
 import type { PreviewQuadrature, QuadratureInfo } from './editModeLogic'
+import type { PLAN_STATUSES } from '../api/reviewSchemas'
 
 export type Severity = 'blocker' | 'review' | 'info' | 'retained'
 export type DecisionStatus = 'pending' | 'approved' | 'corrected'
@@ -87,6 +88,34 @@ export interface PhraseInfo {
   confidence: string | null
 }
 
+/** Every status a plan can have - single source: the zod enum in api/reviewSchemas (PLAN_STATUSES). */
+export type PlanStatus = (typeof PLAN_STATUSES)[number]
+
+/** The four things a plan status can MEAN for the person looking at the list. Exactly one per status, no default. */
+export type StatusClass =
+  | 'duda'          // something the person can resolve (bloqueado: a compás question is open)
+  | 'aviso_proceso' // something has to be DONE, but it is not a question (import / analyze / wait for the recalculation)
+  | 'error'         // the system failed: shown as an error, never as "all good"
+  | 'al_dia'        // vigente
+
+/** The ONE classification of a plan status. The `never` in the default branch makes this fail to COMPILE when a new
+ * status is added to PLAN_STATUSES without being classified here - the bug it replaces (a blocked track falling into
+ * "Sin dudas") came from deciding by elimination: whatever was not recognised silently counted as fine. */
+export function classifyStatus(status: PlanStatus): StatusClass {
+  switch (status) {
+    case 'bloqueado': return 'duda'
+    case 'pendiente_de_reanalisis': return 'aviso_proceso' // "importá o analizá en Rekordbox"
+    case 'no_importado_a_rekordbox': return 'aviso_proceso'
+    case 'desactualizado': return 'aviso_proceso' // transitory: "recalculando" (answers recalculate the track at once)
+    case 'fallo': return 'error'
+    case 'vigente': return 'al_dia'
+    default: {
+      const unclassified: never = status
+      return unclassified
+    }
+  }
+}
+
 export interface ReviewEntry {
   key: string
   contentId: string | null
@@ -96,7 +125,7 @@ export interface ReviewEntry {
   path: string
   proposedCues: number
   /** Plan status from the backend: vigente / bloqueado (compás sin resolver) / desactualizado / pendiente_de_reanalisis / ... */
-  status: string
+  status: PlanStatus
   flags: ReviewFlag[]
   summary: { blockers: string[]; reviews: string[]; auto_eligible: boolean; doubt_score: number }
   decision: DecisionData
@@ -303,9 +332,18 @@ export interface Chip {
 }
 
 export function chipsFor(entry: ReviewEntry): Chip[] {
-  return [...entry.flags]
+  const chips = [...entry.flags]
     .sort((a, b) => REASON_ORDER.indexOf(a.code) - REASON_ORDER.indexOf(b.code))
     .map((f) => ({ code: f.code, label: reasonLabel(f.code), severity: f.severity, title: f.reason_es }))
+  // a status that is not "al día" gets its own chip (a blocked / failed track used to show none at all)
+  const statusChip = STATUS_CHIP[classifyStatus(entry.status)]
+  return statusChip ? [{ code: `STATUS_${entry.status.toUpperCase()}`, label: STATUS_LABEL[entry.status], severity: statusChip, title: STATUS_LABEL[entry.status] }, ...chips] : chips
+}
+
+const STATUS_CHIP: Record<StatusClass, 'blocker' | 'review' | 'info' | null> = { duda: 'review', aviso_proceso: 'info', error: 'blocker', al_dia: null }
+const STATUS_LABEL: Record<PlanStatus, string> = {
+  vigente: 'Al día', bloqueado: 'Compás sin resolver', desactualizado: 'Recalculando…',
+  pendiente_de_reanalisis: 'Importá o analizá en Rekordbox', fallo: 'Error del sistema', no_importado_a_rekordbox: 'No está en Rekordbox',
 }
 
 /** Appends a live count to the "Preguntas de voz sin responder" chip specifically - it's built from entry.flags
@@ -427,20 +465,20 @@ function isDoubtfulFlag(f: Pick<ReviewFlag, 'severity'>): boolean {
 /** The analysis has doubts about this track (any blocker/review flag) or its decision went stale - whether or
  * not it was approved. */
 export function hasDoubts(e: ReviewEntry): boolean {
-  return e.flags.some(isDoubtfulFlag) || e.stale || isBlockedByBar(e)
+  return e.flags.some(isDoubtfulFlag) || e.stale || classifyStatus(e.status) !== 'al_dia'
 }
 
-/** A track whose plan is BLOQUEADO (compás sin resolver) comes with NO flags at all - the block itself is the doubt, and
- * answering its compás question is the only thing that unblocks it. Before 2026-11-14 such a track was filed under
- * «Sin dudas» with no chip, exactly the tracks that most need a review. */
-function isBlockedByBar(e: Pick<ReviewEntry, 'status'>): boolean {
-  return e.status === 'bloqueado'
+/** «Sin dudas» = the plan is up to date AND nothing doubtful on top. Anything else (a question, a process notice, an
+ * error) is NOT "without doubts" - the filter used to decide this by elimination and filed a blocked track here. */
+export function isWithoutDoubts(e: ReviewEntry): boolean {
+  return !hasDoubts(e)
 }
 
 /** «Con dudas» / «Para revisar»: still waiting for YOUR review - doubts and no current approval. An approved (or
  * corrected) track leaves this list even if its flags remain; a stale decision brings it back. */
 export function needsReview(e: ReviewEntry): boolean {
-  return e.stale || ((e.flags.some(isDoubtfulFlag) || isBlockedByBar(e)) && e.decision.status === 'pending')
+  const cls = classifyStatus(e.status)
+  return e.stale || cls === 'error' || ((e.flags.some(isDoubtfulFlag) || cls === 'duda') && e.decision.status === 'pending')
 }
 
 /** The list as it will be once the approvals being saved land: shown right away (the list does not wait for the
@@ -473,7 +511,8 @@ export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, quer
   return entries.filter((e) => {
     if (q && !e.name.toLowerCase().includes(q)) return false
     if (filter === 'TODOS') return needsReview(e)
-    if (filter === 'SIN_DUDAS') return !hasDoubts(e)
+    if (filter === 'SIN_DUDAS') return isWithoutDoubts(e)
+    if (filter === 'PROCESO') return classifyStatus(e.status) === 'aviso_proceso'
     if (filter === 'VIEJAS') return e.stale
     if (filter === 'APROBADOS') return e.decision.status !== 'pending' && !e.stale
     if (filter === 'PENDIENTES_ESCRIBIR') return e.eligible && e.dbMatchesDecision !== true // exactly batchWritable()

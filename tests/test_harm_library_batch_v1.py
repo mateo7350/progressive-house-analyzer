@@ -250,6 +250,29 @@ class MarkSectionConsumptionTests(unittest.TestCase):
         self.assertEqual(report, {"respetada": 1, "conflicto": 0})
 
 
+class ConservativeVozAnswerIsConsumedTests(unittest.TestCase):
+    """2026-12-07: "no se puede saber" on a voz question keeps the automatic detection; nobody reads it as a verdict, so
+    it used to stay unconsumed forever and the A2 alarm called it a real system error on every run."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.hd_dir = Path(self._tmp.name)
+
+    def test_no_se_puede_voz_is_marked_respetada_and_the_alarm_stays_quiet(self):
+        hd.record("1", "voz", 0, 16.0, 0, "q", "no_se_puede", end_seconds=32.0, directory=self.hd_dir)
+        self.assertEqual(len(hd.unconsumed_decisions("1", self.hd_dir)), 1)
+        self.assertEqual(hlb._mark_conservative_voz_consumption("1", self.hd_dir), 1)
+        self.assertEqual(hd.unconsumed_decisions("1", self.hd_dir), [])
+        self.assertEqual(hd.load("1", self.hd_dir)[0]["consumed_status"], "respetada")
+
+    def test_real_voice_verdicts_and_other_kinds_are_left_for_their_own_consumers(self):
+        hd.record("1", "voz", 0, 16.0, 0, "q", "si", end_seconds=32.0, directory=self.hd_dir)
+        hd.record("1", "compas", 4, 2.0, 0, "q", "no_se_puede", directory=self.hd_dir)
+        self.assertEqual(hlb._mark_conservative_voz_consumption("1", self.hd_dir), 0)
+        self.assertEqual({d["consumed_status"] for d in hd.load("1", self.hd_dir)}, {"unconsumed"})
+
+
 class SectionPhraseBonusFeedsFraseResiduesTests(unittest.TestCase):
     """2026-11-11 (Secciones de energía, point 4 - "resolver frase gratis"): the bonus is only ever a
     FALLBACK into the exact same residues["frase"] slot a real "frase" decision would occupy - never a

@@ -74,8 +74,10 @@ export const reviewApi = {
   /** El escritor ÚNICO para compás/frase/voz - mismo endpoint 'decision', con el kind correspondiente. */
   answerCompas: (contentId: string, barResidue: number) => call('POST', 'decision', AnswerOkSchema, { kind: 'compas', contentId, barResidue }),
   fixGrid: (contentId: string) => call('POST', 'fix-grid', FixGridResponseSchema, { contentId }),
+  answerCompasUnknown: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'compas', contentId, answer: 'no_se_puede' }),
+  answerFraseUnknown: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'frase', contentId, answer: 'no_se_puede' }),
   answerFrase: (contentId: string, phraseResidue: number) => call('POST', 'decision', AnswerOkSchema, { kind: 'frase', contentId, phraseResidue }),
-  answerVoz: (contentId: string, startSeconds: number, endSeconds: number, answer: 'si' | 'no') =>
+  answerVoz: (contentId: string, startSeconds: number, endSeconds: number, answer: 'si' | 'no' | 'no_se_puede') =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'voz', contentId, startSeconds, endSeconds, answer }),
   /** Mono envelope (blueDetail/overviewPreview) - kept working, currently unused: "Para revisar" draws mode='threeBand'. */
   waveform: (key: string) => call('GET', `waveform?key=${encodeURIComponent(key)}`, z.object({ peaksPerSecond: z.number(), durationMs: z.number(), peaks: z.array(z.tuple([z.number(), z.number()])) })),

@@ -487,6 +487,45 @@ def _cue_edit_context(key: str) -> tuple[dict, str | None]:
     return mini_plan, rd.fingerprint(mini_plan, grid)
 
 
+def _recompute_after_answer(content_id: str) -> dict:
+    """2026-12-07: answering a question used to only RECORD the decision and wait for "la próxima corrida del Bloque D",
+    leaving the track "desactualizado" with nothing on screen to show the answer had been used. Now the same track is
+    recomputed right away with the existing Bloque D function (rqv.recompute_one_track = harm_library_batch_v1 for ONE
+    content id; ~1 s with a warm feature cache, minutes the very first time a track's features are computed) and the
+    resulting status is reported in the same response. A failure never loses the answer (it is already recorded) - it is
+    reported, never hidden."""
+    import time
+    t0 = time.perf_counter()
+    res = rqv.recompute_one_track(content_id)
+    out = {"attempted": True, "ok": bool(res["ok"]), "seconds": round(time.perf_counter() - t0, 1),
+           "status": None, "proposedCues": None, "error": None}
+    if not res["ok"]:
+        out["error"] = ((res.get("stderr") or "")[-400:] or f"código {res.get('returncode')}")
+        return out
+    db, tables, _pid = _open_db()
+    try:
+        t = _resolve(db, tables, content_id)
+        tr, _err = sync._find_track(db.session, tables, t)
+        grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
+        entry = hrv.track_entry(content_id, t.get("track"), t.get("path"), grid, radapt.RealRekordboxAdapter(DB))
+    finally:
+        _close(db)
+    out["status"], out["proposedCues"] = entry["status"], entry["proposedCues"]
+    return out
+
+
+def _with_recompute(req: dict, content_id: str, response: dict) -> dict:
+    if not req.get("recompute"):
+        return response
+    r = _recompute_after_answer(content_id)
+    response["recompute"] = r
+    if r["ok"]:
+        response["message"] = f"Guardado y recalculado - ahora está: {r['status']}."
+    else:
+        response["message"] = f"Guardado, pero no se pudo recalcular el tema ({r['error']}). Probá de nuevo o corré el Bloque D."
+    return response
+
+
 def cmd_decision(req: dict) -> dict:
     """2026-11-10 (Bloque C8): thin layer over review_questions_v1.answer_compas_question() - the ONE
     writer (human_decisions_v1.record()), never its own decision logic.
@@ -497,45 +536,53 @@ def cmd_decision(req: dict) -> dict:
     if kind == "compas":
         content_id = str(req.get("contentId") or "")
         bar_residue = req.get("barResidue")
-        if not content_id or bar_residue is None:
+        unknown = req.get("answer") == "no_se_puede"
+        if not content_id or (bar_residue is None and not unknown):
             raise ApiError("BAD_REQUEST", "Falta contentId o barResidue.")
         doc = hps.load(content_id)
         if not doc or not doc.get("blocked_info"):
             raise ApiError("NOT_BLOCKED", "Este track no tiene una pregunta de compás abierta.")
-        candidates = rqv.candidates_for_blocked(doc["blocked_info"], content_id)
-        try:
-            entry = rqv.answer_compas_question(content_id, int(bar_residue), candidates)
-        except ValueError as exc:
-            raise ApiError("BAD_CANDIDATE", str(exc))
-        return {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."}
+        if unknown:
+            entry = rqv.answer_compas_unknown(content_id)
+        else:
+            candidates = rqv.candidates_for_blocked(doc["blocked_info"], content_id)
+            try:
+                entry = rqv.answer_compas_question(content_id, int(bar_residue), candidates)
+            except ValueError as exc:
+                raise ApiError("BAD_CANDIDATE", str(exc))
+        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
     if kind == "frase":
         content_id = str(req.get("contentId") or "")
         phrase_residue = req.get("phraseResidue")
-        if not content_id or phrase_residue is None:
+        unknown = req.get("answer") == "no_se_puede"
+        if not content_id or (phrase_residue is None and not unknown):
             raise ApiError("BAD_REQUEST", "Falta contentId o phraseResidue.")
         doc = hps.load(content_id)
         unified_phase = ((doc or {}).get("plan") or {}).get("unified_phase") or {}
         if unified_phase.get("phrase_status") != "conflicto":
             raise ApiError("NOT_BLOCKED", "Este track no tiene una pregunta de frase abierta.")
-        candidates = rqv.candidates_for_phrase_conflict(unified_phase, content_id)
-        try:
-            entry = rqv.answer_frase_question(content_id, int(phrase_residue), candidates)
-        except ValueError as exc:
-            raise ApiError("BAD_CANDIDATE", str(exc))
-        return {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."}
+        if unknown:
+            entry = rqv.answer_frase_unknown(content_id)
+        else:
+            candidates = rqv.candidates_for_phrase_conflict(unified_phase, content_id)
+            try:
+                entry = rqv.answer_frase_question(content_id, int(phrase_residue), candidates)
+            except ValueError as exc:
+                raise ApiError("BAD_CANDIDATE", str(exc))
+        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
     if kind == "voz":
         content_id = str(req.get("contentId") or "")
         start_seconds, end_seconds, answer = req.get("startSeconds"), req.get("endSeconds"), req.get("answer")
-        if not content_id or start_seconds is None or end_seconds is None or answer not in ("si", "no"):
-            raise ApiError("BAD_REQUEST", "Falta contentId, startSeconds, endSeconds o answer ('si'/'no').")
+        if not content_id or start_seconds is None or end_seconds is None or answer not in ("si", "no", "no_se_puede"):
+            raise ApiError("BAD_REQUEST", "Falta contentId, startSeconds, endSeconds o answer ('si'/'no'/'no_se_puede').")
         try:
             entry = rqv.answer_vocal_question(content_id, float(start_seconds), float(end_seconds), answer)
         except ValueError as exc:
             raise ApiError("BAD_REQUEST", str(exc))
-        return {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."}
+        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
     if kind in ("cue", "cue_restore"):
         key = str(req.get("key") or "")
         if not key:
@@ -759,7 +806,8 @@ def cmd_question_list(req: dict) -> dict:
     questions = [q for q in questions if str(q["contentId"]) not in forgotten]
     for q in questions:
         rqv.validate_dudas_question(q)
-    return {"ok": True, "questions": questions}
+    return {"ok": True, "questions": questions,
+            "optionsByKind": {k: list(v) for k, v in rqv.QUESTION_OPTIONS.items()}}
 
 
 

@@ -16,27 +16,23 @@ const DECISIONS = join(SANDBOX, 'data', 'human_decisions')
 const DECISIONS_BACKUP = 'C:/progressive-house-analyzer/data/human_decisions'
 const REPORT = join(process.cwd(), 'e2e', 'report.json')
 
-// ---- coverage rule (2026-11-14, for good): every KIND of Dudas question and every ANSWER OPTION of each kind must be
-// exercised with a real click by this file, or the last test fails. Add a new kind/option -> it fails until it has a case.
-const OPTIONS: Record<(typeof DUDA_KINDS)[number], string[]> = {
-  voz: ['si', 'no'],
-  frase: ['candidate:0', 'candidate:1'],
-  compas: ['candidate:0', 'candidate:1', 'fix_grid'],
-  cue_conflict: ['shown'], // display-only: nothing to click, but it must be on screen
-}
+// ---- coverage rule (2026-11-14, for good; 2026-12-07: required options now come from the BACKEND): every KIND of Dudas
+// question and every ANSWER OPTION the backend declares for it (question-list -> optionsByKind, review_questions_v1.
+// QUESTION_OPTIONS) must be exercised with a real click by this file, or the last test fails. The only thing written here
+// is HOW to exercise an option: if the backend declares an option this file has no case for, the last test fails by itself.
+const HANDLED_OPTIONS = ['si', 'no', 'no_se_puede', 'candidate', 'fix_grid', 'shown'] as const
+/** "candidate" means "pick one of the offered candidates": every question offers at most 2, so both are required. */
+const expandOption = (option: string): string[] => (option === 'candidate' ? ['candidate:0', 'candidate:1'] : [option])
 // persisted to a file (not memory): Playwright restarts the worker after a failed test and would lose the set
 const COVERAGE_FILE = join(process.cwd(), 'e2e', 'exercised.json')
 const readExercised = (): Set<string> => new Set<string>(existsSync(COVERAGE_FILE) ? (JSON.parse(readFileSync(COVERAGE_FILE, 'utf8')) as string[]) : [])
 const exercised = { add: (k: string): void => { const s = readExercised(); s.add(k); writeFileSync(COVERAGE_FILE, JSON.stringify([...s])) }, has: (k: string): boolean => readExercised().has(k) }
 const unknownOptions = new Set<string>()
-const KNOWN_BUTTON = /^(Escuchar|Sí hay voz|No hay voz)$|\banclas?\b|Corregí la grilla/
+const KNOWN_BUTTON = /^(Escuchar|Sí hay voz|No hay voz|No se puede saber)$|\banclas?\b|Corregí la grilla/
 const PY_ROOT = 'C:/progressive-house-analyzer'
 const sandboxEnv = { ...process.env, APPDATA: join(SANDBOX, 'appdata'), PHA_SANDBOX_DIR: SANDBOX }
 const fabricate = (...args: string[]): Record<string, unknown> =>
   JSON.parse(execFileSync(`${PY_ROOT}/.venv-rekordbox-audit/Scripts/python.exe`, ['-I', join(SANDBOX, 'scripts', 'dev', 'fabricate_gate_states_v1.py'), ...args], { env: sandboxEnv, encoding: 'utf8', timeout: 120_000 }).trim().split('\n').pop() ?? '{}') as Record<string, unknown>
-/** The offline "Bloque D" run for one track (what answering a compás says will happen "en la próxima corrida"). */
-const recompute = (contentId: string): void => { execFileSync(join(SANDBOX, '.venv', 'Scripts', 'python.exe'), [join(SANDBOX, 'scripts', 'product', 'harm_library_batch_v1.py'), '--content-id', contentId, '--json'], { cwd: SANDBOX, env: { ...sandboxEnv, PHA_REAL_DATA_ACCESS: '1' /* = "use ROOT/data"; ROOT is the sandbox, checked by the marker in beforeAll */ }, encoding: 'utf8', timeout: 600_000, maxBuffer: 64 * 1024 * 1024 }) }
-
 const report: Record<string, unknown> = { startedAt: new Date().toISOString(), base: BASE, sections: {}, tracks: {}, answers: {}, problems: [] }
 const flush = (): void => writeFileSync(REPORT, JSON.stringify(report, null, 1))
 
@@ -144,7 +140,7 @@ test('Prepare > Review: every track (all 213), every tab, panels and the cue lis
   await openReview(page)
   const visited = new Set<string>()
   const perFilter: Record<string, number> = {}
-  for (const filter of ['Con dudas', 'Sin dudas']) {
+  for (const filter of ['Con dudas', 'Sin dudas', 'Para procesar']) {
     const expected = await chooseStatusFilter(page, filter)
     const n = await rows(page).count()
     perFilter[filter] = n
@@ -187,149 +183,156 @@ test('Prepare > Review: every track (all 213), every tab, panels and the cue lis
   expect(visited.size, 'distinct tracks visited').toBeGreaterThanOrEqual(213)
 })
 
-test('Dudas: every answer option of every compás / frase / voz question, in passes; conflicts are shown', async ({ page }) => {
-  const w = watch(page)
-  const answers = report.answers as Record<string, number>
-  const bump = (k: string): void => { answers[k] = (answers[k] ?? 0) + 1 }
-  const PASSES = 2 // every question has at most 2 answer options (voz: sí/no, compás/frase: 2 candidates)
-  for (let pass = 0; pass < PASSES; pass++) {
-    // every pass starts from the same human_decisions as the sandbox had before the walk (so each question can be answered again)
-    rmSync(DECISIONS, { recursive: true, force: true })
-    mkdirSync(DECISIONS, { recursive: true })
-    for (const f of readdirSync(DECISIONS_BACKUP)) cpSync(join(DECISIONS_BACKUP, f), join(DECISIONS, f), { recursive: true })
-    await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-    await openReview(page)
-    await chooseStatusFilter(page, 'Con dudas')
-    // the list shrinks as tracks get answered: remember the names up front and find each row by name
-    const names = (await rows(page).evaluateAll((bs) => bs.map((b) => ((b as HTMLElement).innerText.split('\n')[0] ?? '').trim()))).filter(Boolean)
-    const n = names.length
-    for (const label of names) {
-      const row = rows(page).filter({ hasText: label }).first()
-      if (!(await row.count())) continue
-      await row.click()
-      await settle(page, 700)
-      const dudasTab = page.locator('main button', { hasText: /^Dudas \(\d+\)/ }).first()
-      if (!(await dudasTab.count())) continue
-      await dudasTab.click()
-      await page.waitForTimeout(400)
-      for (let guard = 0; guard < 12; guard++) {
-        // an answer in flight keeps its buttons disabled until the question leaves the list: wait for that, then look again
-        await page.waitForFunction(() => ![...document.querySelectorAll('main button[disabled]')].some((b) => /hay voz|ancla/i.test((b as HTMLElement).innerText)), null, { timeout: 180_000 })
-        const voz = page.locator('main button', { hasText: /^(Sí|No) hay voz$/ })
-        const cands = page.locator('main button', { hasText: /\banclas?\b/ })
-        await scanCards(page)
-        if (await voz.count()) {
-          const idx = pass % 2 // pass 0: Sí, pass 1: No, pass 2: Sí
-          const btn = voz.nth(idx)
-          exercised.add(`voz:${idx === 0 ? 'si' : 'no'}`)
-          // an answer in flight keeps its buttons disabled: that must clear quickly, otherwise the UI is stuck
-          bump(`voz:${idx === 0 ? 'si' : 'no'}`)
-          await btn.click()
-        } else if ((await cands.count()) > 0) {
-          const idx = pass % (await cands.count())
-          await expect(cands.nth(idx), `candidate buttons stayed disabled on «${label}» (pass ${pass})`).toBeEnabled({ timeout: 120_000 })
-          bump(`candidate:${idx}`)
-          exercised.add(`${(await cardKindOf(cands.nth(idx))) ?? 'unknown'}:candidate:${idx}`)
-          await cands.nth(idx).click()
-        } else break
-        await settle(page, 900)
-        // each answer makes the app re-read the whole library (~1 min): let it finish before the next click
-        await page.waitForFunction(() => ![...document.querySelectorAll('main button')].some((b) => (b as HTMLElement).innerText.includes('Actualizando')), null, { timeout: 300_000 })
-        const issues = await w.check()
-        expect(issues, `pass ${pass} «${label}»: ${issues.join(' | ')}`).toEqual([])
-      }
-      const issues = await w.check()
-      expect(issues, `pass ${pass} «${label}»: ${issues.join(' | ')}`).toEqual([])
-    }
-    report[`pass${pass}Tracks`] = n
-    flush()
-  }
-  // leave the sandbox decisions as they were before the walk
-  rmSync(DECISIONS, { recursive: true, force: true })
-  mkdirSync(DECISIONS, { recursive: true })
-  for (const f of readdirSync(DECISIONS_BACKUP)) cpSync(join(DECISIONS_BACKUP, f), join(DECISIONS, f), { recursive: true })
-  flush()
-  expect(Object.keys(answers).length, 'no answer was exercised').toBeGreaterThan(0)
-})
-
 async function apiJson(page: Page, route: string): Promise<Record<string, any>> { // eslint-disable-line @typescript-eslint/no-explicit-any
   return page.evaluate(async (r) => (await fetch(`/api/rekordbox-review/${r}`)).json() as Promise<Record<string, any>>, route) // eslint-disable-line @typescript-eslint/no-explicit-any
 }
+type Row = { contentId: string; name: string; status: string; proposedCues: number; hasGrid: boolean }
+type Q = { id: string; kind: string; contentId: string }
 
-test('Dudas · compás (blocked tracks): listed in Review, every option clicked for real, plan recomputed blocked -> vigente', async ({ page }) => {
+function restoreDecisions(): void {
+  rmSync(DECISIONS, { recursive: true, force: true }); mkdirSync(DECISIONS, { recursive: true })
+  for (const f of readdirSync(DECISIONS_BACKUP)) cpSync(join(DECISIONS_BACKUP, f), join(DECISIONS, f), { recursive: true })
+}
+
+/** Selects a track in Review by name (whichever of the two lists it is in), opens its Dudas tab and reads the cards. */
+async function openDudas(page: Page, name: string): Promise<void> {
+  for (const filter of ['Con dudas', 'Sin dudas']) {
+    await chooseStatusFilter(page, filter)
+    const row = rows(page).filter({ hasText: name.trim() }).first()
+    if (await row.count()) {
+      await row.click(); await settle(page, 700)
+      await page.locator('main button', { hasText: /^Dudas \(\d+\)/ }).first().click(); await page.waitForTimeout(400)
+      await scanCards(page)
+      return
+    }
+  }
+  throw new Error(`track «${name}» is in neither Review list`)
+}
+
+/** One real click on one option of one question, then: the answer is recalculated IN THE SAME interaction (a result line
+ * saying so, the question gone from the backend list, the track's status as the backend now reports it). */
+async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string, option: string, t: Row, how: Locator): Promise<Record<string, unknown>> {
+  await openDudas(page, t.name)
+  await expect(how, `«${t.name}»: the "${option}" button of a ${kind} question is on screen`).toBeVisible()
+  exercised.add(`${kind}:${option}`)
+  const t0 = Date.now()
+  await how.click()
+  const notice = page.locator('[data-testid="dudas-result"]').first()
+  await expect(notice, `«${t.name}» ${kind}:${option} - the answer must be recalculated in the same interaction`).toContainText(/recalculado|ahora está/, { timeout: 600_000 })
+  const text = await notice.innerText()
+  expect(text, 'the recalculation must not fail').not.toMatch(/no se pudo recalcular/)
+  const seconds = Math.round((Date.now() - t0) / 1000)
+  const entry = ((await apiJson(page, 'review-list')).tracks as Row[]).find((x) => x.contentId === t.contentId)
+  expect(entry?.status, `«${t.name}» must not be left "desactualizado" after ${kind}:${option}`).not.toBe('desactualizado')
+  expect(await w.check()).toEqual([])
+  return { track: t.name, option: `${kind}:${option}`, seconds, notice: text, statusAfter: entry?.status }
+}
+
+test('Dudas · voz and frase: every option the backend declares, clicked for real on a different track, recalculated at once', async ({ page }) => {
+  restoreDecisions()
+  const w = watch(page)
+  const results: Record<string, unknown>[] = []
+  report.dudasAnswers = results
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await settle(page, 1500)
+  const list = await apiJson(page, 'review-list')
+  const qs = (await apiJson(page, 'question-list')).questions as Q[]
+  const byId = new Map((list.tracks as Row[]).map((r) => [r.contentId, r]))
+  // one DIFFERENT track per (kind, option): answering recalculates its track, so tracks must not be shared
+  const used = new Set<string>()
+  const pick = (kind: string): Row => {
+    const q = qs.find((x) => x.kind === kind && !used.has(x.contentId) && byId.has(x.contentId))
+    if (!q) throw new Error(`no open ${kind} question on a track not used yet: the sample needs one per option (fabricate it on the sandbox)`)
+    used.add(q.contentId)
+    return byId.get(q.contentId) as Row
+  }
+  await openReview(page)
+  const voz = (re: RegExp): Locator => page.locator('main button', { hasText: re })
+  const cands = page.locator('main button', { hasText: /\banclas?\b/ })
+  const cases: [string, string, () => Locator][] = [
+    ['voz', 'si', () => voz(/^Sí hay voz$/).first()], ['voz', 'no', () => voz(/^No hay voz$/).first()], ['voz', 'no_se_puede', () => voz(/^No se puede saber$/).first()],
+    ['frase', 'candidate:0', () => cands.nth(0)], ['frase', 'candidate:1', () => cands.nth(1)], ['frase', 'no_se_puede', () => voz(/^No se puede saber$/).first()],
+  ]
+  for (const [kind, option, locator] of cases) {
+    const t = pick(kind)
+    results.push(await answerOnce(page, w, kind, option, t, locator()))
+    flush()
+  }
+  // conflicts of cues are display-only: they must be on screen for at least one track
+  const conflict = qs.find((q) => q.kind === 'cue_conflict' && byId.has(q.contentId))
+  expect(conflict, 'the sample has a cue_conflict question').toBeTruthy()
+  await openDudas(page, (byId.get((conflict as Q).contentId) as Row).name)
+  expect(await w.check()).toEqual([])
+  restoreDecisions()
+  flush()
+})
+
+test('Dudas · compás (blocked tracks): listed in Review, every option clicked for real, blocked -> vigente at once', async ({ page }) => {
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await settle(page, 1500)
   const before = await apiJson(page, 'review-list')
-  type Row = { contentId: string; name: string; status: string; proposedCues: number; hasGrid: boolean }
-  const picks = (before.tracks as Row[]).filter((t) => t.status === 'vigente' && t.hasGrid && t.contentId && t.proposedCues > 0).slice(0, 3)
-  expect(picks.length, 'need 3 vigente tracks to fabricate blocked ones').toBe(3)
+  const picks = (before.tracks as Row[]).filter((t) => t.status === 'vigente' && t.hasGrid && t.contentId && t.proposedCues > 0).slice(0, 4)
+  expect(picks.length, 'need 4 vigente tracks to fabricate blocked ones').toBe(4)
   const donor = fabricate('donor').contentId as string
   expect(donor, 'a donor plan with blocked_info').toBeTruthy()
   for (const t of picks) expect(fabricate('block', t.contentId, donor).ok, `fabricate block ${t.contentId}`).toBe(true)
-  const [a, b, c] = picks as [Row, Row, Row]
+  const [a, b, c, d] = picks as [Row, Row, Row, Row]
   const compas: Record<string, unknown> = {}
   report.compas = compas
 
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' }) // Dudas is fetched once at mount: reload to see the fabricated blocks
   await openReview(page)
   const mid = await apiJson(page, 'review-list')
-  for (const t of [a, b, c]) {
+  for (const t of [a, b, c, d]) {
     const e = (mid.tracks as Row[]).find((x) => x.contentId === t.contentId)
     expect(e?.status, `blocked track «${t.name}» must be IN the Review list with status bloqueado`).toBe('bloqueado')
   }
+  // a blocked track is a DOUBT: it is listed under "Con dudas", never under "Sin dudas"
   await chooseStatusFilter(page, 'Con dudas')
+  for (const t of [a, b, c, d]) expect(await rows(page).filter({ hasText: t.name.trim() }).count(), `«${t.name}» listed in "Con dudas"`).toBeGreaterThan(0)
+  await chooseStatusFilter(page, 'Sin dudas')
+  for (const t of [a, b, c, d]) expect(await rows(page).filter({ hasText: t.name.trim() }).count(), `«${t.name}» must NOT be in "Sin dudas"`).toBe(0)
 
-  const openTrack = async (t: Row): Promise<void> => {
-    const row = rows(page).filter({ hasText: t.name.trim() }).first()
-    expect(await row.count(), `row of blocked track «${t.name}» is visible in "Con dudas"`).toBeGreaterThan(0)
-    await row.click(); await settle(page, 700)
-    await page.locator('main button', { hasText: /^Dudas \(\d+\)/ }).first().click(); await page.waitForTimeout(400)
-    await scanCards(page)
+  const cands = page.locator('main button', { hasText: /\banclas?\b/ })
+  const out: Record<string, unknown>[] = []
+  for (const [t, option, loc] of [
+    [a, 'candidate:0', cands.nth(0)], [b, 'candidate:1', cands.nth(1)],
+    [c, 'fix_grid', page.locator('main button', { hasText: /^Corregí la grilla/ }).first()],
+    [d, 'no_se_puede', page.locator('main button', { hasText: /^No se puede saber$/ }).first()],
+  ] as const) {
+    const r = await answerOnce(page, w, 'compas', option, t, loc)
+    compas[t.contentId] = { ...r, before: 'bloqueado' }
+    out.push(r)
   }
-  const candidates = page.locator('main button', { hasText: /\banclas?\b/ })
-  for (const [t, idx] of [[a, 0], [b, 1]] as const) {
-    await openTrack(t)
-    expect(await candidates.count(), 'compás offers >= 2 candidates (bar_votes)').toBeGreaterThanOrEqual(2)
-    exercised.add(`${await cardKindOf(candidates.nth(idx))}:candidate:${idx}`)
-    await candidates.nth(idx).click()
-    await expect(candidates, 'the answered question leaves the list').toHaveCount(0, { timeout: 60_000 })
-    expect(await w.check()).toEqual([])
-  }
-  // 3rd track: "Corregí la grilla" - the only option that acts on Rekordbox data (re-export grid + recompute)
-  await openTrack(c)
-  const fix = page.locator('main button', { hasText: /^Corregí la grilla/ }).first()
-  await expect(fix).toBeVisible()
-  exercised.add('compas:fix_grid')
-  await fix.click()
-  await expect(page.locator('[data-testid="fix-grid-result"]').first()).toContainText('ahora está', { timeout: 900_000 })
-  compas.fixGridResult = await page.locator('[data-testid="fix-grid-result"]').first().innerText()
-  expect(compas.fixGridResult).toContain('vigente')
-
-  // answering a compás only records the decision; the plan changes on the next Bloque D run: run it, then re-read
-  for (const t of [a, b]) recompute(t.contentId)
+  // the Review list refreshed by itself (nobody pressed "Actualizar") and the plans are really recomputed
+  await page.waitForTimeout(1500)
+  await openReview(page)
   const after = await apiJson(page, 'review-list')
-  const questions = await apiJson(page, 'question-list')
-  for (const [t, how] of [[a, 'candidate 0'], [b, 'candidate 1'], [c, 'Corregí la grilla']] as const) {
+  const questions = (await apiJson(page, 'question-list')).questions as Q[]
+  for (const t of [a, b, c, d]) {
     const e = (after.tracks as Row[]).find((x) => x.contentId === t.contentId)
-    compas[t.contentId] = { name: t.name, how, before: 'bloqueado', after: e?.status, proposedCues: e?.proposedCues }
-    expect(e?.status, `«${t.name}» after ${how}`).toBe('vigente')
+    expect(e?.status, `«${t.name}» after its answer`).toBe('vigente')
     expect(e?.proposedCues ?? 0, `«${t.name}» plan really recomputed (cues projected)`).toBeGreaterThan(0)
-    expect((questions.questions as { contentId: string; kind: string }[]).some((q) => q.contentId === t.contentId && q.kind === 'compas'), `no open compás question left for «${t.name}»`).toBe(false)
+    expect(questions.some((q) => q.contentId === t.contentId && q.kind === 'compas'), `no open compás question left for «${t.name}»`).toBe(false)
   }
   expect(await w.check()).toEqual([])
+  report.compasAnswers = out
   flush()
-  // leave the sandbox decisions as they were before the walk (the fabricated tracks stay in the sandbox plan store)
-  rmSync(DECISIONS, { recursive: true, force: true }); mkdirSync(DECISIONS, { recursive: true })
-  for (const f of readdirSync(DECISIONS_BACKUP)) cpSync(join(DECISIONS_BACKUP, f), join(DECISIONS, f), { recursive: true })
+  restoreDecisions()
 })
 
-test('COVERAGE: every kind of question and every answer option was exercised with a real click', () => {
-  const declared = Object.keys(OPTIONS).sort()
-  expect(declared, 'OPTIONS must list exactly the kinds the app declares (DUDA_KINDS): a new kind needs a case here').toEqual([...DUDA_KINDS].sort())
-  const missing = declared.flatMap((k) => OPTIONS[k as keyof typeof OPTIONS].filter((o) => !exercised.has(`${k}:${o}`)).map((o) => `${k}:${o}`))
-  report.coverage = { required: declared.flatMap((k) => OPTIONS[k as keyof typeof OPTIONS].map((o) => `${k}:${o}`)), exercised: [...readExercised()].sort(), missing, unknownOptions: [...unknownOptions] }
+test('COVERAGE: every kind of question and every option the BACKEND declares was exercised with a real click', async ({ request }) => {
+  const declared = (await (await request.get(`${BASE}/api/rekordbox-review/question-list`)).json()) as { optionsByKind: Record<string, string[]> }
+  const kinds = Object.keys(declared.optionsByKind).sort()
+  expect(kinds, 'the backend declares exactly the kinds the app knows (DUDA_KINDS): a new kind needs a case here').toEqual([...DUDA_KINDS].sort())
+  const handled = new Set<string>(HANDLED_OPTIONS)
+  const noCase = kinds.flatMap((k) => (declared.optionsByKind[k] ?? []).filter((o) => !handled.has(o)).map((o) => `${k}:${o}`))
+  const required = kinds.flatMap((k) => (declared.optionsByKind[k] ?? []).flatMap((o) => expandOption(o).map((x) => `${k}:${x}`)))
+  const missing = required.filter((r) => !exercised.has(r))
+  report.coverage = { declaredByBackend: declared.optionsByKind, required, exercised: [...readExercised()].sort(), missing, noCase, unknownOptions: [...unknownOptions] }
   flush()
-  expect(unknownOptions.size, `buttons on a question card that the coverage table does not know (new option -> add it to OPTIONS and a case): ${[...unknownOptions].join(', ')}`).toBe(0)
-  expect(missing, `not exercised: ${missing.join(', ')}`).toEqual([])
+  expect(noCase, `the backend declares options this walk has no case for (add a case, then list it in HANDLED_OPTIONS): ${noCase.join(', ')}`).toEqual([])
+  expect(unknownOptions.size, `buttons on a question card that the backend does not declare: ${[...unknownOptions].join(', ')}`).toBe(0)
+  expect(missing, `declared by the backend but not exercised: ${missing.join(', ')}`).toEqual([])
 })

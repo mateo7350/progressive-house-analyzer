@@ -173,7 +173,17 @@ async function main() {
     assert.equal((await post({ kind: 'voz', contentId: '123', startSeconds: 1.5, endSeconds: 9, answer: 'si' }))!.status, 200)
     assert.equal((await post({ kind: 'seccion', contentId: '123', tipo: 'intro_buildup', answer: 'marcado', seconds: 30 }))!.status, 200)
     assert.deepEqual(calls.map((c) => c.payload.kind), ['cue', 'cue_restore', 'compas', 'frase', 'voz', 'seccion'])
-    assert.deepEqual(calls[2]!.payload, { kind: 'compas', contentId: '123', barResidue: 1 })
+    // answering a question recalculates that track right away: the server adds `recompute`, the client cannot
+    assert.deepEqual(calls[2]!.payload, { kind: 'compas', contentId: '123', barResidue: 1, recompute: true })
+    assert.deepEqual(calls[3]!.payload, { kind: 'frase', contentId: '123', phraseResidue: 2, recompute: true })
+    assert.equal((await post({ kind: 'compas', contentId: '123', barResidue: 1, recompute: false }))!.status, 200)
+    assert.equal(calls[calls.length - 1]!.payload.recompute, true)
+    // "No se puede saber" - closes compás / frase / voz with the conservative default, no residue needed
+    for (const k of ['compas', 'frase']) {
+      assert.equal((await post({ kind: k, contentId: '123', answer: 'no_se_puede' }))!.status, 200)
+      assert.deepEqual(calls[calls.length - 1]!.payload, { kind: k, contentId: '123', answer: 'no_se_puede', recompute: true })
+    }
+    assert.equal((await post({ kind: 'voz', contentId: '123', startSeconds: 1, endSeconds: 2, answer: 'no_se_puede' }))!.status, 200)
     const before = calls.length
     // bad inputs never reach Python
     assert.equal((await post({ kind: 'cue', key: '1', decision: { phase_offset_beats: 9 } }))!.status, 400)

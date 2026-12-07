@@ -8,6 +8,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { PLAN_STATUSES, DUDA_KINDS } from '../../src/api/reviewSchemas'
+import { classifyStatus } from '../../src/prepare/reviewLogic'
 
 const FRONTEND = process.cwd()
 const REPO = join(FRONTEND, '..')
@@ -181,6 +183,25 @@ test('the retired vocal-* commands are gone everywhere except the documented aud
     assert.ok(!feCmds.has(c), `${c} is still called by the frontend`)
     assert.ok(!guards.has(c), `${c} still has a Node guard route`)
   }
+})
+
+test('the plan statuses the app knows are exactly the ones the backend can store, each classified into exactly one class', () => {
+  const py = read(join(REPO, 'scripts', 'product', 'harm_plan_store_v1.py'))
+  const backend = [...py.matchAll(/^(?:VIGENTE|DESACTUALIZADO|PENDIENTE|FALLO|BLOQUEADO|NO_IMPORTADO) = "([a-z_]+)"/gm)].map((m) => m[1] as string).sort()
+  assert.equal(backend.length, 6, 'found the 6 status constants in harm_plan_store_v1.py')
+  assert.deepEqual([...PLAN_STATUSES].sort(), backend, 'PLAN_STATUSES (frontend) must equal the statuses harm_plan_store_v1 defines')
+  const classes = PLAN_STATUSES.map((s) => classifyStatus(s))
+  assert.equal(classes.filter((c) => c === 'al_dia').length, 1, 'only vigente is al_dia')
+  assert.equal(classifyStatus('bloqueado'), 'duda')
+  assert.equal(classifyStatus('fallo'), 'error')
+  assert.equal(classifyStatus('pendiente_de_reanalisis'), 'aviso_proceso')
+})
+
+test('the question kinds the app knows are the kinds the backend declares options for', () => {
+  const py = read(join(REPO, 'scripts', 'product', 'review_questions_v1.py'))
+  const m = /^QUESTION_KINDS = \(([^)]*)\)/m.exec(py)
+  const backend = [...(m?.[1] ?? '').matchAll(/"([a-z_]+)"/g)].map((x) => x[1] as string).sort()
+  assert.deepEqual([...DUDA_KINDS].sort(), backend)
 })
 
 console.log(`\n${passed} passed`)

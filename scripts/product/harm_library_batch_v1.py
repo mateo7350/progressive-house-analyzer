@@ -234,6 +234,20 @@ def _mark_section_consumption(content_id: str, section_decisions: dict, plan: di
     return report
 
 
+def _mark_conservative_voz_consumption(content_id: str, directory: Path | None = None) -> int:
+    """2026-12-07: a closed voz decision answered "no se puede saber" ("no_se_puede") adopts the conservative default -
+    the automatic vocal detection stays as it is - so it can neither change the plan nor conflict with it. It used to be
+    read by nobody (human_voz_answers() only takes si/no), which left it "unconsumed" forever: the A2 alarm reported it
+    as a real system error on every run. Marked "respetada" here, BEFORE the vigente early-return (it never changes the
+    plan fingerprint, so the track is usually vigente_sin_cambios and would never reach the marking below)."""
+    n = 0
+    for d in hd.load(content_id, directory):
+        if d["kind"] == "voz" and d["closes"] and d["answer"] == "no_se_puede" and d["consumed_status"] == "unconsumed":
+            hd.mark_consumption(content_id, d["decision_id"], "respetada", directory)
+            n += 1
+    return n
+
+
 def _mark_voz_consumption(content_id: str, voz_decisions: list[dict], plan: dict,
                           directory: Path | None = None) -> dict:
     conflicts = plan.get("human_vocal_conflicts") or []
@@ -304,6 +318,7 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
         return {**base, "result": "fallo_esperado", "detail": "audio no encontrado en disco"}
     fp = tf.compute_fingerprints(content_id, path, grid)
     status = hps.status(content_id, fp, store_dir)
+    _mark_conservative_voz_consumption(content_id, decisions_dir)
     if status["status"] == hps.VIGENTE:
         return {**base, "result": "vigente_sin_cambios", "detail": None}
     old_row = old_rows.get(content_id)

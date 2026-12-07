@@ -37,6 +37,10 @@ export const PhraseInfoSchema: z.ZodType<PhraseInfo> = z.object({
   confidence: strNull,
 })
 
+/** Every plan status the backend can report (harm_plan_store_v1). A status not listed here is a CONTRACT error on purpose:
+ * it must be classified (reviewLogic.classifyStatus, an exhaustive switch) before the app can show it. */
+export const PLAN_STATUSES = ['vigente', 'desactualizado', 'pendiente_de_reanalisis', 'fallo', 'bloqueado', 'no_importado_a_rekordbox'] as const
+
 const ReviewEntryObject = z.object({
   key: str,
   contentId: strNull,
@@ -46,7 +50,7 @@ const ReviewEntryObject = z.object({
   path: str,
   proposedCues: num,
   /** Plan status from the backend (vigente / bloqueado / desactualizado / ...). */
-  status: str,
+  status: z.enum(PLAN_STATUSES),
   flags: z.array(ReviewFlagSchema),
   summary: z.object({ blockers: z.array(str), reviews: z.array(str), auto_eligible: z.boolean(), doubt_score: num }),
   decision: DecisionDataSchema,
@@ -199,9 +203,14 @@ export const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   realCoverage: numNull.optional(),
   conflictKind: str.optional(),
 })
-export const DudasListSchema = z.object({ questions: z.array(DudaQuestionSchema) })
+/** `optionsByKind`: what a person can DO with each kind of question, declared by the backend (review_questions_v1.QUESTION_OPTIONS). */
+export const DudasListSchema = z.object({ questions: z.array(DudaQuestionSchema), optionsByKind: z.record(z.string(), z.array(str)) })
 
-export const AnswerOkSchema = z.looseObject({})
+/** Response of POST decision for compás / frase / voz. `recompute` is present when the track was recalculated in the same call. */
+export const AnswerOkSchema = z.looseObject({
+  message: str.optional(),
+  recompute: z.looseObject({ attempted: z.boolean(), ok: z.boolean(), seconds: num, status: strNull, proposedCues: numNull, error: strNull }).optional(),
+})
 
 /** POST fix-grid ("Corregí la grilla"): grid re-exported from Rekordbox + plan recomputed. */
 export const FixGridResponseSchema = z.looseObject({

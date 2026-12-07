@@ -292,6 +292,50 @@ class OpenVocalQuestionsTests(unittest.TestCase):
         self.assertEqual(rq.open_vocal_questions(self.store_dir, self.decisions_dir), [])
 
 
+class AnswerUnknownTests(unittest.TestCase):
+    """2026-12-07: "No se puede saber" in the Dudas tab - the same closing answer the terminal command always had
+    (human_decisions_v1.CLOSING_ANSWERS), with the conservative default each kind adopts."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.decisions_dir = Path(self._tmp.name) / "decisions"
+
+    def test_compas_closes_with_rekordboxs_own_origin_as_the_conservative_default(self):
+        hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
+        rekordbox_origin = next(c["origin_beat"] for c in rq.candidates_for_blocked(CONFLICTO_INFO, "1", grid_cache_dir=Path("/does/not/exist")) if c["is_rekordbox"])
+        entry = rq.answer_compas_unknown("1", self.store_dir, self.decisions_dir, grid_cache_dir=Path("/does/not/exist"))
+        self.assertEqual((entry["kind"], entry["answer"], entry["closes"]), ("compas", "no_se_puede", True))
+        self.assertEqual(entry["conservative_default"], "resolver_origin")
+        self.assertEqual(entry["grid_beat_index"], rekordbox_origin)  # what the resolver reads as the human residue
+
+    def test_frase_closes_keeping_the_plans_current_origin_never_residue_zero(self):
+        hps.save_plan("1", {"blocked": False, "unified_phase": PHRASE_CONFLICT_UNIFIED_PHASE}, FP, self.store_dir)
+        entry = rq.answer_frase_unknown("1", self.store_dir, self.decisions_dir)
+        self.assertEqual((entry["kind"], entry["answer"], entry["closes"]), ("frase", "no_se_puede", True))
+        self.assertEqual(entry["grid_beat_index"], PHRASE_CONFLICT_UNIFIED_PHASE["origin"])  # the old terminal "x" wrote 0
+
+    def test_frase_without_an_open_question_is_refused(self):
+        hps.save_plan("1", {"blocked": False, "unified_phase": {"origin": 8, "phrase_status": "confirmado"}}, FP, self.store_dir)
+        with self.assertRaises(ValueError):
+            rq.answer_frase_unknown("1", self.store_dir, self.decisions_dir)
+
+    def test_voz_closes_the_question_and_keeps_the_automatic_detection(self):
+        entry = rq.answer_vocal_question("1", 16.0, 32.0, "no_se_puede", self.decisions_dir)
+        self.assertEqual((entry["answer"], entry["closes"], entry["conservative_default"]), ("no_se_puede", True, "deteccion_automatica"))
+        # closed -> never asked again, and it is not a vocal verdict anyone consumes
+        hps.save_plan("1", VOCAL_PLAN, FP, self.store_dir)
+        self.assertEqual(rq.open_vocal_questions(self.store_dir, self.decisions_dir), [])
+
+    def test_every_kind_declares_its_options_and_only_known_kinds(self):
+        self.assertEqual(set(rq.QUESTION_OPTIONS), set(rq.QUESTION_KINDS))
+        for kind in ("compas", "frase", "voz"):
+            self.assertIn("no_se_puede", rq.QUESTION_OPTIONS[kind])
+        self.assertNotIn("no_se_puede", rq.QUESTION_OPTIONS["cue_conflict"])  # display-only
+        self.assertIn("fix_grid", rq.QUESTION_OPTIONS["compas"])
+
+
 class AnswerVocalQuestionTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

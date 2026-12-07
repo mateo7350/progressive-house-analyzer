@@ -108,11 +108,18 @@ test('hasCueDoubts: VOCAL_QUESTIONS_PENDING alone means nothing wrong with the c
   assert.equal(hasCueDoubts(entry({ flags: [], stale: true })), true)
 })
 
-test('a track BLOQUEADO por compás (no flags at all) is "con dudas", never "sin dudas"', () => {
-  const blocked = entry({ key: 'b', name: 'Blocked', status: 'bloqueado', flags: [] })
-  const clean = entry({ key: 'c', name: 'Clean' })
-  assert.deepEqual(filterEntries([blocked, clean], 'TODOS').map((e) => e.key), ['b'])
-  assert.deepEqual(filterEntries([blocked, clean], 'SIN_DUDAS').map((e) => e.key), ['c'])
+test('every status is classified; only vigente is "sin dudas"; nothing unrecognised falls into "sin dudas"', () => {
+  const byStatus = (status: ReviewEntry['status']) => entry({ key: status, name: status, status, flags: [] })
+  const all = (['vigente', 'bloqueado', 'desactualizado', 'pendiente_de_reanalisis', 'fallo', 'no_importado_a_rekordbox'] as const).map(byStatus)
+  assert.deepEqual(filterEntries(all, 'SIN_DUDAS').map((e) => e.key), ['vigente'])
+  assert.deepEqual(filterEntries(all, 'TODOS').map((e) => e.key), ['bloqueado', 'fallo']) // a question + a system error
+  assert.deepEqual(filterEntries(all, 'PROCESO').map((e) => e.key), ['desactualizado', 'pendiente_de_reanalisis', 'no_importado_a_rekordbox'])
+  // every one of them says what it is with a chip, except the one that is simply fine
+  for (const e of all) assert.equal(chipsFor(e).length > 0, e.status !== 'vigente', e.status)
+  // an ANSWERED blocked track (decision approved) leaves "Con dudas" like any other, but never becomes "sin dudas"
+  const answered = entry({ key: 'x', status: 'bloqueado', decision: { ...approved } })
+  assert.equal(filterEntries([answered], 'TODOS').length, 0)
+  assert.equal(filterEntries([answered], 'SIN_DUDAS').length, 0)
 })
 
 test('filters: con dudas / sin dudas / by reason / viejas / aprobados / search', () => {

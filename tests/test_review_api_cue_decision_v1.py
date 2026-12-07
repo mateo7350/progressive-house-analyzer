@@ -97,6 +97,48 @@ class CueDecisionTests(unittest.TestCase):
         self.assertEqual(ctx.exception.code, "PASA_A_BLOQUE_C")
 
 
+class AnswerRecalculatesAtOnceTests(unittest.TestCase):
+    """2026-12-07: answering a question used to wait for "la próxima corrida del Bloque D". With `recompute` (added by
+    the Node guard, never by the client) the same track is recalculated in the same call and its new status reported."""
+
+    def _decide(self, req, recompute_result=None):
+        recompute = {"attempted": True, "ok": True, "seconds": 0.8, "status": "vigente", "proposedCues": 10, "error": None}
+        with patch.object(api.hps, "load", return_value={"blocked_info": {"x": 1}, "plan": {"unified_phase": {"phrase_status": "conflicto"}}}), \
+             patch.object(api.rqv, "candidates_for_blocked", return_value=[]), \
+             patch.object(api.rqv, "answer_compas_unknown", return_value={"decision_id": "d1", "answer": "no_se_puede"}), \
+             patch.object(api.rqv, "answer_frase_unknown", return_value={"decision_id": "d2", "answer": "no_se_puede"}), \
+             patch.object(api.rqv, "answer_vocal_question", return_value={"decision_id": "d3", "answer": "no_se_puede"}), \
+             patch.object(api, "_recompute_after_answer", return_value=recompute_result or recompute) as rc:
+            return api.cmd_decision(req), rc
+
+    def test_without_the_flag_nothing_is_recalculated(self):
+        out, rc = self._decide({"kind": "compas", "contentId": "1", "answer": "no_se_puede"})
+        rc.assert_not_called()
+        self.assertNotIn("recompute", out)
+
+    def test_every_question_kind_recalculates_and_reports_the_new_status(self):
+        for req in ({"kind": "compas", "contentId": "1", "answer": "no_se_puede", "recompute": True},
+                    {"kind": "frase", "contentId": "1", "answer": "no_se_puede", "recompute": True},
+                    {"kind": "voz", "contentId": "1", "startSeconds": 1, "endSeconds": 2, "answer": "no_se_puede", "recompute": True}):
+            out, rc = self._decide(req)
+            rc.assert_called_once_with("1")
+            self.assertEqual(out["recompute"]["status"], "vigente")
+            self.assertIn("ahora está: vigente", out["message"])
+
+    def test_a_failed_recalculation_never_loses_the_answer_and_says_so(self):
+        out, _ = self._decide({"kind": "compas", "contentId": "1", "answer": "no_se_puede", "recompute": True},
+                              {"attempted": True, "ok": False, "seconds": 1.0, "status": None, "proposedCues": None, "error": "boom"})
+        self.assertTrue(out["ok"])  # the decision itself is already recorded
+        self.assertEqual(out["decisionId"], "d1")
+        self.assertIn("no se pudo recalcular", out["message"])
+
+    def test_question_list_declares_the_options_of_every_kind(self):
+        with patch.object(api.rqv, "open_dudas_questions", return_value=[]), patch.object(api.ft, "forgotten_keys", return_value=set()):
+            out = api.cmd_question_list({})
+        self.assertEqual(set(out["optionsByKind"]), set(api.rqv.QUESTION_KINDS))
+        self.assertIn("no_se_puede", out["optionsByKind"]["voz"])
+
+
 class ForgottenTrackQuestionsAreNotPendingTests(unittest.TestCase):
     """2026-11-14: open questions of a track the user "olvidó" are orphans (no screen can reach them) and must not be
     listed as pending - found with the 2 compás questions of 'Deepmind' / 'Sparkling (Dub Mix)'."""

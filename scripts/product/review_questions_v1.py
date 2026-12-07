@@ -258,6 +258,41 @@ def open_frase_questions(store_dir: Path | None = None, grid_cache_dir: Path | N
     return out
 
 
+def answer_compas_unknown(content_id: str, store_dir: Path | None = None, decisions_dir: Path | None = None,
+                          grid_cache_dir: Path | None = None) -> dict:
+    """"No se puede saber" for a compás question: a real closing answer whose conservative default is the origin the
+    track already has in Rekordbox (the candidate marked ``is_rekordbox``, else the plan's own o_cur) - same
+    semantics the terminal command gives its "x" (review_cli_v1: conservative_default="resolver_origin"). The ONE
+    writer, like every other answer."""
+    doc = hps.load(content_id, store_dir)
+    blocked_info = (doc or {}).get("blocked_info") or {}
+    candidates = candidates_for_blocked(blocked_info, content_id, grid_cache_dir) if blocked_info else []
+    default = next((c for c in candidates if c.get("is_rekordbox")), None)
+    origin = default["origin_beat"] if default else blocked_info.get("o_cur", blocked_info.get("origin", 0))
+    fp = (doc or {}).get("fingerprints") or {}
+    return hd.record(content_id, "compas", grid_beat_index=origin, seconds=(default or {}).get("seconds", 0.0),
+                     plan_origin=blocked_info.get("o_cur", blocked_info.get("origin", 0)),
+                     question=f"Compás sin resolver ({blocked_info.get('bar_status', '?')}) - no se puede saber",
+                     answer="no_se_puede", conservative_default="resolver_origin",
+                     grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
+
+
+def answer_frase_unknown(content_id: str, store_dir: Path | None = None, decisions_dir: Path | None = None) -> dict:
+    """"No se puede saber" for a frase question: closes it keeping the plan's CURRENT origin (so the resolver's phrase
+    residue is exactly what it already is - nothing moves). The terminal command's generic "x" wrote
+    grid_beat_index=0 for frase, which the resolver would read as "residue 0" - a real answer nobody gave."""
+    doc = hps.load(content_id, store_dir)
+    unified_phase = ((doc or {}).get("plan") or {}).get("unified_phase") or {}
+    if unified_phase.get("phrase_status") != "conflicto":
+        raise ValueError("este track no tiene una pregunta de frase abierta")
+    fp = (doc or {}).get("fingerprints") or {}
+    origin = int(unified_phase.get("origin", 0))
+    return hd.record(content_id, "frase", grid_beat_index=origin, seconds=0.0, plan_origin=origin,
+                     question="Frase sin resolver - no se puede saber", answer="no_se_puede",
+                     conservative_default="origen_actual", grid_fingerprint_value=fp.get("grid_fingerprint"),
+                     directory=decisions_dir)
+
+
 def answer_frase_question(content_id: str, chosen_phrase_residue: int, candidates: list[dict],
                           store_dir: Path | None = None, decisions_dir: Path | None = None) -> dict:
     """Mirrors answer_compas_question() exactly - the ONE writer is human_decisions_v1.record(). ``answer``
@@ -360,11 +395,12 @@ def answer_vocal_question(content_id: str, start_seconds: float, end_seconds: fl
                           decisions_dir: Path | None = None) -> dict:
     """The ONE writer, same pattern as compás/frase - human_decisions_v1.record(), kind="voz" (the exact
     kind human_voz_answers() already consumes)."""
-    if answer not in ("si", "no"):
-        raise ValueError(f"answer debe ser 'si' o 'no', no {answer!r}")
+    if answer not in ("si", "no", "no_se_puede"):
+        raise ValueError(f"answer debe ser 'si', 'no' o 'no_se_puede', no {answer!r}")
     return hd.record(content_id, "voz", grid_beat_index=0, seconds=start_seconds, end_seconds=end_seconds,
                      plan_origin=0, question="¿Hay voz en este tramo? - confirmado por el usuario (C8)",
-                     answer=answer, directory=decisions_dir)
+                     answer=answer, conservative_default="deteccion_automatica" if answer == "no_se_puede" else None,
+                     directory=decisions_dir)
 
 
 def open_section_questions(store_dir: Path | None = None, decisions_dir: Path | None = None) -> list[dict]:
@@ -457,6 +493,20 @@ def answer_section_question(content_id: str, tipo: str, answer: str, seconds: fl
 # shape", it's dropping the now-closed H/V/R scheme from this contract entirely and making an old/unknown
 # kind a LOUD, explicit error (cmd_question_list in review_api.py) instead of a silently-wrong shape.
 QUESTION_KINDS = ("compas", "frase", "voz", "cue_conflict")
+
+# 2026-12-07: what a person can DO with each kind of question - the single source of truth the screen draws its buttons
+# from and the browser walk's coverage check derives its required clicks from (a new option here makes that walk fail
+# until it has a case). "candidate" = pick one of the offered candidates (compás/frase: >= 2 of them);
+# "no_se_puede" = "no se puede saber": a real closing answer that adopts the conservative default (see
+# human_decisions_v1); "fix_grid" = "Corregí la grilla" (compás only: re-export the grid + recompute);
+# "shown" = display-only (nothing to click). "no_se_por_ahora" is deliberately NOT an option: moving on to the next
+# question already covers it.
+QUESTION_OPTIONS: dict[str, tuple[str, ...]] = {
+    "compas": ("candidate", "fix_grid", "no_se_puede"),
+    "frase": ("candidate", "no_se_puede"),
+    "voz": ("si", "no", "no_se_puede"),
+    "cue_conflict": ("shown",),
+}
 
 # The one envelope every question, of any kind, must carry - validate_dudas_question() is the single
 # place both a test and cmd_question_list itself check a real response against, so a field rename/removal
