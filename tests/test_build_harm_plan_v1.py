@@ -719,5 +719,49 @@ class EveryPlanBuildHarmPlanReturnsIsValidHarmTests(unittest.TestCase):
         self.assertEqual(bhp.validate_harm_plan({"blocked": True, "projected_cues": None}), [])  # a question, not a plan
 
 
+class VocalConflictsIgnoreSliversTests(unittest.TestCase):
+    """2026-12-07: a human answer that touches a window by less than 1 s says nothing about it (138 of the 197 "voice conflicts"
+    of the real library were such slivers, left by 16 s answers given on the old quadrature grid)."""
+    W = {"quadrature": 5, "start_seconds": 100.0, "end_seconds": 116.0}
+
+    def test_a_sliver_alone_is_never_a_conflict(self):
+        sliver = {"start": 84.0, "end": 100.4, "vocal": 1}           # touches the window by 0.4 s
+        self.assertIsNone(bhp.vocal_conflict(5, 100.0, 116.0, 0, [sliver]))
+        self.assertEqual(bhp.substantive_answers(100.0, 116.0, [sliver]), [])
+
+    def test_a_substantive_answer_the_automatic_voice_contradicts_is_a_conflict_and_slivers_are_left_out_of_it(self):
+        sliver = {"start": 84.0, "end": 100.4, "vocal": 1}
+        real = {"start": 104.0, "end": 116.0, "vocal": 1}            # 12 s of the window
+        item = bhp.vocal_conflict(5, 100.0, 116.0, 0, [sliver, real])
+        self.assertEqual(item["touching_answers"], [real])
+        self.assertEqual((item["quadrature"], item["automatic_vocal"]), (5, 0))
+
+    def test_agreement_is_not_a_conflict(self):
+        self.assertIsNone(bhp.vocal_conflict(5, 100.0, 116.0, 1, [{"start": 100.0, "end": 116.0, "vocal": 1}]))
+
+    def test_exactly_one_second_counts(self):
+        edge = {"start": 99.0, "end": 101.0, "vocal": 1}
+        self.assertIsNotNone(bhp.vocal_conflict(5, 100.0, 116.0, 0, [edge]))
+
+    def test_slivers_still_count_for_coverage_so_inheritance_is_unchanged(self):
+        answers = [{"start": 99.0, "end": 115.5, "vocal": 1}, {"start": 115.5, "end": 130.0, "vocal": 1}]  # 15.5 s + a 0.5 s sliver
+        inherited, touching = bhp.human_vocal_for_window(self.W, answers)
+        self.assertEqual(inherited, 1)  # covered by both answers: the sliver was needed
+        self.assertEqual(len(touching), 2)
+
+    def test_color_and_vocal_reports_only_substantive_conflicts(self):
+        from unittest.mock import patch as _patch
+        windows = [self.W]
+        track = {}
+        answers = [{"start": 84.0, "end": 100.4, "vocal": 1}]
+        with _patch.object(bhp, "post_vocal_v2", return_value=([0], [{"quadrature": 5, "real_coverage": 0.0, "vocal": 0}])),              _patch.object(bhp.hc, "weighted_chroma_vector", return_value=([0.0] * 12, 1.0)),              _patch.object(bhp.hc, "_band_fit", return_value=type("F", (), {"near_ties": 0, "arc_scores": {}})()),              _patch.object(bhp.hc, "decide_color", return_value=("1", "x", "confident")):
+            out = bhp.color_and_vocal("x.wav", windows, [], answers, precomputed_track=track)
+        self.assertEqual(out["human_vocal_conflicts"], [])
+        answers = [{"start": 104.0, "end": 116.0, "vocal": 1}]
+        with _patch.object(bhp, "post_vocal_v2", return_value=([0], [{"quadrature": 5, "real_coverage": 0.0, "vocal": 0}])),              _patch.object(bhp.hc, "weighted_chroma_vector", return_value=([0.0] * 12, 1.0)),              _patch.object(bhp.hc, "_band_fit", return_value=type("F", (), {"near_ties": 0, "arc_scores": {}})()),              _patch.object(bhp.hc, "decide_color", return_value=("1", "x", "confident")):
+            out = bhp.color_and_vocal("x.wav", windows, [], answers, precomputed_track=track)
+        self.assertEqual(len(out["human_vocal_conflicts"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

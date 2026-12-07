@@ -433,6 +433,28 @@ def _overlap(a_start: float, a_end: float, b_start: float, b_end: float) -> floa
     return max(0.0, min(a_end, b_end) - max(a_start, b_start))
 
 
+# 2026-12-07: a human answer that overlaps a window by LESS than this says nothing about that window - it is the sliver a
+# 16 s answer given on the old quadrature grid leaves on its neighbour once the HARM origin moved the windows (138 of the
+# 197 "voice conflicts" on the real library were exactly that). It still counts towards COVERAGE (human_vocal_for_window),
+# but it can never make a CONFLICT.
+MIN_CONFLICT_OVERLAP_SECONDS = 1.0
+
+
+def substantive_answers(start: float, end: float, answers: list[dict]) -> list[dict]:
+    """The human answers that really say something about the window [start, end]: overlap >= MIN_CONFLICT_OVERLAP_SECONDS."""
+    return [a for a in answers if _overlap(start, end, a["start"], a["end"]) >= MIN_CONFLICT_OVERLAP_SECONDS]
+
+
+def vocal_conflict(quadrature: int, start: float, end: float, automatic_vocal: int, touching: list[dict]) -> dict | None:
+    """The conflict item for one window, or None. A conflict needs a SUBSTANTIVE human answer that the automatic voice
+    contradicts. Used by color_and_vocal() and by the stored-plan migration (restamp_harm_plans_v1), so both give the same."""
+    substantive = substantive_answers(start, end, touching)
+    if substantive and any(a["vocal"] != automatic_vocal for a in substantive):
+        return {"quadrature": quadrature, "start_seconds": start, "end_seconds": end,
+                "automatic_vocal": automatic_vocal, "touching_answers": substantive}
+    return None
+
+
 def human_vocal_for_window(window: dict, human_answers: list[dict], tol: float = 0.05):
     """2026-10-30: a new window (its own real time span, after the origin fix - never its quadrature NUMBER,
     which no longer names the same stretch of audio once the origin moves) inherits a human si/no answer ONLY
@@ -476,10 +498,9 @@ def color_and_vocal(path: str, windows: list[dict], native_vocal: list[dict],
             is_vocal = bool(inherited)
         else:
             is_vocal = bool(vbit)
-            if touching and any(a["vocal"] != vbit for a in touching):
-                human_conflicts.append({"quadrature": q["quadrature"], "start_seconds": q["start_seconds"],
-                                        "end_seconds": q["end_seconds"], "automatic_vocal": vbit,
-                                        "touching_answers": touching})
+            conflict = vocal_conflict(q["quadrature"], q["start_seconds"], q["end_seconds"], vbit, touching)
+            if conflict is not None:
+                human_conflicts.append(conflict)
         mid_chroma, mid_w = hc.weighted_chroma_vector(track, "midhigh", q["start_seconds"], q["end_seconds"])
         low_chroma, low_w = hc.weighted_chroma_vector(track, "low", q["start_seconds"], q["end_seconds"])
         mid_fit = hc._band_fit(mid_chroma)

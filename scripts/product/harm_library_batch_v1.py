@@ -62,6 +62,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "product"))
 
 import rekordbox_sync as sync  # noqa: E402
 import harm_plan_store_v1 as hps  # noqa: E402
+import decision_visibility_v1 as dvz  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
 import build_harm_plan_v1 as bhp  # noqa: E402
 import vocal_questions as vq  # noqa: E402
@@ -253,8 +254,13 @@ def _mark_voz_consumption(content_id: str, voz_decisions: list[dict], plan: dict
     conflicts = plan.get("human_vocal_conflicts") or []
     report = {"respetada": 0, "conflicto": 0}
     for d in voz_decisions:
-        in_conflict = any(_overlap(d["seconds"], d["end_seconds"], c["start_seconds"], c["end_seconds"]) > 0
-                          for c in conflicts)
+        # 2026-12-07: "in conflict" = this very answer is one of the SUBSTANTIVE answers a conflict is about - not merely
+        # "overlaps a conflict window by any amount" (a sliver on a neighbour window is not a conflict of this answer)
+        in_conflict = any(
+            any(abs(a["start"] - d["seconds"]) < 1e-6 and abs(a["end"] - d["end_seconds"]) < 1e-6 for a in c["touching_answers"])
+            if c.get("touching_answers") is not None  # every real conflict names the answers it is about
+            else _overlap(d["seconds"], d["end_seconds"], c["start_seconds"], c["end_seconds"]) > 0  # a bare window (older shape)
+            for c in conflicts)
         status = "conflicto" if in_conflict else "respetada"
         hd.mark_consumption(content_id, d["decision_id"], status, directory)
         report[status] += 1
@@ -516,10 +522,24 @@ def _run_batch_locked(limit: int | None, only_content_ids: list[str] | None, sto
     else:
         unconsumed_path = None
 
+    # 2026-12-07: the invariant "a human decision the plan did not follow always has a VISIBLE destination" (see
+    # decision_visibility_v1). A mute conflict of a kind with no pending policy is a real system error, like an unconsumed
+    # decision; the known voice gap is counted and printed but does not fail the run.
+    silent = []
+    for entry in index:
+        content_id = entry.get("content_id")
+        if content_id:
+            doc = hps.load(content_id, store_dir)
+            silent += [{**d, "content_id": content_id}
+                       for d in dvz.silent_conflicts(content_id, doc, hd.load(content_id, decisions_dir))]
+    silent_errors = [d for d in silent if d["kind"] not in dvz.KNOWN_UNRESOLVED_KINDS]
+
     return {"run_id": run_id, "total": len(index), "counts": counts, "n_errors": len(errors),
            "status_path": str(status_path), "errors_path": str(errors_path) if errors else None,
            "decision_totals": decision_totals, "cache_totals": cache_totals,
-           "n_unconsumed": len(unconsumed), "unconsumed_path": str(unconsumed_path) if unconsumed_path else None}
+           "n_unconsumed": len(unconsumed), "unconsumed_path": str(unconsumed_path) if unconsumed_path else None,
+           "n_silent_conflicts": len(silent), "n_silent_conflict_errors": len(silent_errors),
+           "silent_conflicts_by_kind": {k: sum(1 for d in silent if d["kind"] == k) for k in sorted({d["kind"] for d in silent})}}
 
 
 def main() -> int:
@@ -554,9 +574,13 @@ def main() -> int:
     if result["n_unconsumed"]:
         print(f"\n{result['n_unconsumed']} DECISIONES CERRADAS SIN CONSUMIR (A2, error real) - "
               f"ver {result['unconsumed_path']}")
+    if result["n_silent_conflicts"]:
+        label = "ERROR REAL" if result["n_silent_conflict_errors"] else "brecha conocida, a la espera de una política"
+        print(f"\n{result['n_silent_conflicts']} CONFLICTOS MUDOS (decisión humana que el plan no siguió y no se ve en ningún lado; "
+              f"{label}): {result['silent_conflicts_by_kind']}")
     if result["n_errors"]:
         print(f"\n{result['n_errors']} ERRORES REALES - ver {result['errors_path']}")
-    return 1 if (result["n_errors"] or result["n_unconsumed"]) else 0
+    return 1 if (result["n_errors"] or result["n_unconsumed"] or result["n_silent_conflict_errors"]) else 0
 
 
 if __name__ == "__main__":

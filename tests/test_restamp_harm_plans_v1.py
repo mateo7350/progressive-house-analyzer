@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
     import harm_plan_store_v1 as hps  # noqa: E402
+    import human_decisions_v1 as hd  # noqa: E402
     import restamp_harm_plans_v1 as rs  # noqa: E402
     _MISSING_DEP = None
 except ImportError as e:
@@ -88,6 +89,54 @@ class RestampTests(unittest.TestCase):
         rs.restamp_store(OLD, NEW, self.dir, apply=True)
         second = rs.restamp_store(OLD, NEW, self.dir, apply=True)
         self.assertEqual(second["restamped"], 0)
+
+
+class VoiceSliverConflictsMigrationTests(unittest.TestCase):
+    """2026-12-07 (2): stored human_vocal_conflicts are re-derived without slivers, and the answers that were only in conflict
+    because of a sliver go back to "respetada"."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store = Path(self._tmp.name) / "store"
+        self.decisions = Path(self._tmp.name) / "decisions"
+        sliver_answer = {"start": 84.0, "end": 100.4, "vocal": 1}
+        real_answer = {"start": 120.0, "end": 136.0, "vocal": 1}
+        plan = {**plan_(True), "human_vocal_conflicts": [
+            {"quadrature": 5, "start_seconds": 100.0, "end_seconds": 116.0, "automatic_vocal": 0, "touching_answers": [sliver_answer]},
+            {"quadrature": 6, "start_seconds": 116.0, "end_seconds": 132.0, "automatic_vocal": 0, "touching_answers": [real_answer, sliver_answer]}]}
+        hps.save_plan("t", plan, fp(OLD), self.store)
+        self.d_sliver = hd.record("t", "voz", 0, 84.0, 0, "q", "si", end_seconds=100.4, directory=self.decisions)
+        self.d_real = hd.record("t", "voz", 0, 120.0, 0, "q", "si", end_seconds=136.0, directory=self.decisions)
+        for d in (self.d_sliver, self.d_real):
+            hd.mark_consumption("t", d["decision_id"], "conflicto", self.decisions)
+
+    def _status(self, d):
+        return {x["decision_id"]: x["consumed_status"] for x in hd.load("t", self.decisions)}[d["decision_id"]]
+
+    def test_dry_run_counts_but_changes_nothing(self):
+        report = rs.restamp_store(OLD, NEW, self.store, apply=False, decisions_dir=self.decisions)
+        self.assertEqual((report["vocal_conflicts_before"], report["vocal_conflicts_after"]), (2, 1))
+        self.assertEqual(report["voice_answers_released_from_conflict"], 1)
+        self.assertEqual(len(hps.load("t", self.store)["plan"]["human_vocal_conflicts"]), 2)
+        self.assertEqual((self._status(self.d_sliver), self._status(self.d_real)), ("conflicto", "conflicto"))
+
+    def test_apply_drops_the_sliver_conflict_keeps_the_real_one_and_releases_only_the_sliver_answer(self):
+        rs.restamp_store(OLD, NEW, self.store, apply=True, decisions_dir=self.decisions)
+        conflicts = hps.load("t", self.store)["plan"]["human_vocal_conflicts"]
+        self.assertEqual([c["quadrature"] for c in conflicts], [6])
+        self.assertEqual(conflicts[0]["touching_answers"], [{"start": 120.0, "end": 136.0, "vocal": 1}])  # the sliver left the item too
+        self.assertEqual(self._status(self.d_sliver), "respetada")
+        self.assertEqual(self._status(self.d_real), "conflicto")  # a real conflict keeps its state
+
+    def test_running_it_again_changes_nothing(self):
+        rs.restamp_store(OLD, NEW, self.store, apply=True, decisions_dir=self.decisions)
+        again = rs.restamp_store(OLD, NEW, self.store, apply=True, decisions_dir=self.decisions)
+        self.assertEqual((again["restamped"], again["already_current"], again["voice_answers_released_from_conflict"]), (0, 1, 0))
+
+
+def plan_(tagged):
+    return plan(tagged)
 
 
 if __name__ == "__main__":
