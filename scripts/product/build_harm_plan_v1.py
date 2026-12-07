@@ -503,6 +503,33 @@ def color_and_vocal(path: str, windows: list[dict], native_vocal: list[dict],
             "human_vocal_conflicts": human_conflicts}
 
 
+HARM_SCHEME = "HARM"
+
+
+def tag_harm_cues(cues: list[dict]) -> list[dict]:
+    """The ONE place a cue gets its ``state_scheme`` - called on the final output of build_harm_plan(), whatever path
+    produced the cues (plain, compressed by cue_plan_adapter_v1, or the unresolvable list). 2026-12-07: the compressed
+    path used to hand back cues WITHOUT the tag and Review's old H/V/R validator then called 39 healthy plans "estado
+    inválido" (and, by returning early, hid their other doubts)."""
+    return [{**c, "state_scheme": HARM_SCHEME} for c in cues]
+
+
+def validate_harm_plan(plan: dict) -> list[str]:
+    """The ONLY plan validator: HARM. Returns the problems found (empty = valid). A plan that fails this never reaches
+    Review - the batch records it as a system error (harm_library_batch_v1.process_track: error_real, plan status FALLO)."""
+    if plan.get("blocked"):
+        return []  # an unresolved compás has no cues to validate: it is a question, not a plan
+    problems = []
+    for i, c in enumerate(plan.get("projected_cues") or []):
+        if c.get("state_scheme") != HARM_SCHEME:
+            problems.append(f"cue {i}: state_scheme {c.get('state_scheme')!r}, expected {HARM_SCHEME!r}")
+        if c.get("state_bits") not in HARM_COLOR_INT:
+            problems.append(f"cue {i}: state_bits {c.get('state_bits')!r} is not a HARM state")
+        if c.get("start_seconds") is None:
+            problems.append(f"cue {i}: no start_seconds")
+    return problems
+
+
 def plan_from_rows(rows: list[dict], forced_starts: tuple = ()) -> tuple[list[dict], int]:
     """Step 5: rows (one per quadrature, already colored) -> compressed runs -> project_state_runs() ->
     projected cues. Returns (projected_cues, n_removed_by_compression).
@@ -527,7 +554,7 @@ def plan_from_rows(rows: list[dict], forced_starts: tuple = ()) -> tuple[list[di
     for c in cues:
         color_label = _LABEL_BY_INT[HARM_COLOR_INT[c["state_bits"]]]
         entry = {"start_seconds": c["start_seconds"], "quadrature": c["quadrature"], "state_bits": c["state_bits"],
-                 "state_scheme": "HARM", "color": color_label, "source_runs": c["source_runs"]}
+                 "color": color_label, "source_runs": c["source_runs"]}
         if c.get("is_first_section"):
             entry["is_first_section"] = True
         projected_cues.append(entry)
@@ -624,6 +651,7 @@ def build_harm_plan(path: str, grid: list[dict], cue0_ms: float, n_quadratures: 
     cv = color_and_vocal(path, windows, native_vocal, human_vocal_answers, precomputed_track=precomputed_track)
     projected_cues, n_removed = plan_from_rows(cv["rows"], forced_starts=forced)
     projected_cues, cue_plan_status, cue_plan_detail = _compress_if_over_limit(cv["rows"], projected_cues, forced_starts=forced)
+    projected_cues = tag_harm_cues(projected_cues)  # the one place the scheme is set (see tag_harm_cues)
     harm_review_flags = {}
     if cv["nonadjacent_tie"]:
         harm_review_flags["nonadjacent_tie"] = cv["nonadjacent_tie"]

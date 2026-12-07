@@ -9,7 +9,7 @@
  "body": {
   "ok": true,
   "rekordboxOpen": false,
-  "generatedAt": "2026-12-07T14:17:12.348607",
+  "generatedAt": "2026-12-07T16:06:38.839668",
   "tracks": [
    {
     "contentId": "46876478",
@@ -19,21 +19,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "aefe2a9a8a4bea35fe94302b4d9d0582527136a7ebeb9ae6e1d75860adcc10b3",
+    "stateHash": "f77f83283f7b069c64de2b393b824e23c9c3cb041f325b0f5d922110ef805397",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -93,13 +86,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "46876478",
     "source": "old",
@@ -116,21 +107,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "9a222986a449f2362f8a59a1a3a230db6d37eb163acd2b48f821590b2878f042",
+    "stateHash": "0993c8d04a12c9b2b45aa9c0677c02d5d16c887b18414090932c1d36ccd08f6c",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -153,13 +137,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "73721745",
     "source": "old",
@@ -176,21 +158,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "9688f23dd2892e97ac13fa48fcbd453603664dfea977961426a7c2c809a326f1",
+    "stateHash": "41bc7079e217eef1ece52bee022ebf7d46a0f113c0baf8b06dcad66b5e568af0",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -213,13 +188,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "106719059",
     "source": "old",
@@ -505,21 +478,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "72f00058636ed7eb327742c3de8a301ee02925efed9009efdf7c0ec00b6ff4c9",
+    "stateHash": "d4f90ea35a0b073f7616798d8829b673d46a11bf178eba89cd0b9d39e1e4edde",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -678,13 +644,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "108424102",
     "source": "old",
@@ -701,21 +665,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "00087bbda2e4b739ef96d7230b4e02af2344715273df5344afa4dc0558310370",
+    "stateHash": "301b5544fa56a41f827c31bda190175e26de9b6c2f05ae18acbbd3c24278b74d",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -755,13 +712,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "267684948",
     "source": "old",
@@ -1037,21 +992,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "a701e1138d18e29d1b5d4135427b210e14b6c6f6d7c7e890bb1aea0847dfdf78",
+    "stateHash": "1a85e5ad6ae569a45f8f0517481cb937bb7d709ba611a85aa46918f7d73d7174",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -1091,13 +1039,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "209886777",
     "source": "old",
@@ -1165,21 +1111,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "758a2008aa1fe123d80b9c6fa409bb92b0333905fc1cc2bbe2d54f8e3082cd14",
+    "stateHash": "1a620e7d1aeab17b969d4b2f69ae5d1288e101590b2e4731f9682d51c15df0ac",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -1198,17 +1137,15 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "758a2008aa1fe123d80b9c6fa409bb92b0333905fc1cc2bbe2d54f8e3082cd14",
+     "fingerprint": "1a620e7d1aeab17b969d4b2f69ae5d1288e101590b2e4731f9682d51c15df0ac",
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "113002289",
     "source": "old",
@@ -1225,21 +1162,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "cbc633f001931a6f8e1719e2e878843b1cb98268e6e4d23d8a2535fbf2fd0197",
+    "stateHash": "684068bc0711f07bb5d0cf0904bdc1166a9a8d49f642778ef55f2103de8929a4",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -1262,13 +1192,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "96246335",
     "source": "old",
@@ -1707,21 +1635,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "0f238b272d29c56ecd8b1c1158091f5c5fa3c243612b8cccdb4401460be77ca5",
+    "stateHash": "d4df99ee5184d497dc53acfc28eb2ce60d174e166b536ce6c29ae780325d9279",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -1744,13 +1665,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "109113690",
     "source": "old",
@@ -2773,10 +2692,13 @@
     "statusDetail": null,
     "flags": [
      {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
+      "code": "UNIFIED_PHASE",
+      "severity": "review",
+      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+      "data": {
+       "bar_status": "confirmado",
+       "phrase_status": "conflicto"
+      }
      }
     ],
     "eligible": false,
@@ -2785,7 +2707,7 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "296a78546b3fd583bb4b2add5fc2d71813345b9c59a35cf7df7c5255b6ed216e",
+    "stateHash": "0a6912ebb8a04ad7867d05e21349114a03d8de06705dac149ead7f1bd2fcb09e",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -2825,13 +2747,13 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
+     "blockers": [],
+     "reviews": [
+      "UNIFIED_PHASE"
      ],
-     "reviews": [],
      "retained": [],
      "auto_eligible": false,
-     "doubt_score": 100
+     "doubt_score": 10
     },
     "key": "122051854",
     "source": "old",
@@ -2953,10 +2875,13 @@
     "statusDetail": null,
     "flags": [
      {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
+      "code": "UNIFIED_PHASE",
+      "severity": "review",
+      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+      "data": {
+       "bar_status": "confirmado",
+       "phrase_status": "conflicto"
+      }
      }
     ],
     "eligible": false,
@@ -2965,7 +2890,7 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "488933b4efb005593b098ba3efde5aa3d7a68e388d4b4ee23ee65aaf49509bad",
+    "stateHash": "d8de573ba01cd082c9d1a94680661681d063f952558d831fa1b677485c76b3fe",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -2988,13 +2913,13 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
+     "blockers": [],
+     "reviews": [
+      "UNIFIED_PHASE"
      ],
-     "reviews": [],
      "retained": [],
      "auto_eligible": false,
-     "doubt_score": 100
+     "doubt_score": 10
     },
     "key": "91626644",
     "source": "old",
@@ -3384,21 +3309,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "ad5a9f0464a0c8a3c838737b58d5599958ec82d2642f5304c2df9da136880d0f",
+    "stateHash": "56608c302f2711fa64a4cdcacb7e2dc6638a5bb4641ae9dae724277c40789fee",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -3438,13 +3356,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "226218022",
     "source": "old",
@@ -4224,21 +4140,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "2c9bd01118f10d4aac17d497744d76d564be925482c8b382d700f91b59a0b407",
+    "stateHash": "cb0543ab7206343c0c2145c840a8c2026e4eca01492fd7bf0a160090f0e8d18b",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -4310,13 +4219,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "62087872",
     "source": "old",
@@ -4559,21 +4466,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "a17ef15df3fd2861535b22725a69310b6b625b6f8821d7d60a4b63ee3bbd6d1b",
+    "stateHash": "7ec79c6c5ef5b7efa7c09af13d5bb7f5c295aded0dbf463203033185edca8a78",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -4596,13 +4496,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "248501944",
     "source": "old",
@@ -4672,10 +4570,13 @@
     "statusDetail": null,
     "flags": [
      {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
+      "code": "UNIFIED_PHASE",
+      "severity": "review",
+      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+      "data": {
+       "bar_status": "confirmado",
+       "phrase_status": "conflicto"
+      }
      }
     ],
     "eligible": false,
@@ -4684,7 +4585,7 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "14061c08af2e7dc415c17ff9bee0d82a96e9fed9542414f2bebedf29d87744d9",
+    "stateHash": "8c7e218e204ef798f4eb0c6e92c45052fbacf12f6fabebc09d5ba0ba130624c1",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -4707,13 +4608,13 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
+     "blockers": [],
+     "reviews": [
+      "UNIFIED_PHASE"
      ],
-     "reviews": [],
      "retained": [],
      "auto_eligible": false,
-     "doubt_score": 100
+     "doubt_score": 10
     },
     "key": "83960053",
     "source": "old",
@@ -5598,21 +5499,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "68a88ff5f4e9f11a922717760890649ebde1aef755b84c9b66fb7517d4d10dc5",
+    "stateHash": "03b91cbdba905d91903fff8f381dacb94afa5fe99953a5b882c0b895b517a62a",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -5631,17 +5525,15 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "68a88ff5f4e9f11a922717760890649ebde1aef755b84c9b66fb7517d4d10dc5",
+     "fingerprint": "03b91cbdba905d91903fff8f381dacb94afa5fe99953a5b882c0b895b517a62a",
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "71250442",
     "source": "old",
@@ -5658,21 +5550,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "88351285baf5a5b5afd00e0f9d548e20f632906ea2993678145ae6e064ef65ca",
+    "stateHash": "fe8f5f735a15495008f071c9c1b48cc240fa0244c9dac067ef74421dc738a4ad",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -5695,13 +5580,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "190050909",
     "source": "old",
@@ -5718,21 +5601,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "14ff68887a6241e92d582309155d3a4ace3f51444eafdeda5c628fe00575f044",
+    "stateHash": "54afecbfc3eb83f3efbb56ff73e6bc0634a91fca9d0d439fe422f2393339451e",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -5755,13 +5631,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "184982914",
     "source": "old",
@@ -5778,21 +5652,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "f4d2446dfe18d92ebaef67d453635d0a1ccbe9d2fae543bd56ef23c8469f3bd1",
+    "stateHash": "1e1da0c7345922fcf6d051ebd9daae84ed080b036dc27562a94a2921594bb1b3",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -5811,17 +5678,15 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "f4d2446dfe18d92ebaef67d453635d0a1ccbe9d2fae543bd56ef23c8469f3bd1",
+     "fingerprint": "1e1da0c7345922fcf6d051ebd9daae84ed080b036dc27562a94a2921594bb1b3",
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "822148238",
     "source": "old",
@@ -5941,21 +5806,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "bcc857af0badba0f365584dc19b72e4ca2f5955dc91e77734d9e0ab064c3f157",
+    "stateHash": "ebb1b6e8aec6883c9f08bd72bc82737b952cdf5be34b213a241e8e0bf44a80d0",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -5999,13 +5857,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "146409327",
     "source": "old",
@@ -6073,21 +5929,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "5cea9fcdd68fcd5669aac7a4effac0d6f55d5020bf0ce21bd94f002f2181bf63",
+    "stateHash": "21cc14f07f56638edc44f8ad9ba089491c7c3b51d5b452b0ad19d892aa53882c",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -6110,13 +5959,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "260895994",
     "source": "old",
@@ -6269,21 +6116,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "b95217808a430ff2107481e09e5387250ce242d53ecccf2877661f93909b6ada",
+    "stateHash": "bfbde06de41cab955f0101382baffd9df5033777a1e1413eb613ef93cbe2bc9d",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -6306,13 +6146,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "126130494",
     "source": "old",
@@ -6722,21 +6560,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "f6cb120a8cc1039290746b492cc15b4b786202084145b828149f7a0a105f48c7",
+    "stateHash": "de3e34134b8d7a55c75d0965f658295ae74dd3ab55bad142c7ae9655c77f1fcc",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -6759,13 +6590,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "309048519",
     "source": "old",
@@ -7628,21 +7457,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "df4320549dc0ebc48182df3e47d09cca56cf4abd137a62b28a5bc515ac105cbb",
+    "stateHash": "8394259c2e8b9d46c6c59c484105ecfa212e2ac8e3e9bf4386b025e5fbd65e5d",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -7743,13 +7565,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "132714786",
     "source": "old",
@@ -7766,21 +7586,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "96d53fa68c097126c4278294b900ca4e6b7e92d2def7194d6c8578ac70152817",
+    "stateHash": "b1056ff8b5979aee62d0375f92bbf1f73881a235a586bbf4730c83f51029d168",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -7799,17 +7612,15 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "96d53fa68c097126c4278294b900ca4e6b7e92d2def7194d6c8578ac70152817",
+     "fingerprint": "b1056ff8b5979aee62d0375f92bbf1f73881a235a586bbf4730c83f51029d168",
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "267113639",
     "source": "old",
@@ -7894,21 +7705,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "c0795c16ad0d98e8cb44ac5e82c02c33881e4aa03269f5317b92024ad3994258",
+    "stateHash": "9a77fc9f29af3df39640bd1541aa43e3ee505553c857d2c515ecffc92b92214d",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -7948,13 +7752,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "220139152",
     "source": "old",
@@ -8162,21 +7964,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "3856367c47c3c3022ecd2ec54d59e76f16a629ab23cea33721033fcf1a4eff57",
+    "stateHash": "894518e38fd5a71cb10dfc7f906b95b2926a91aa17e682893b8e499f391e3eab",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -8216,13 +8011,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "49006566",
     "source": "old",
@@ -8597,21 +8390,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "40142ecd3dace39f4f9268e5f7fec44d292bdf116be6db16ea2b559acab1718d",
+    "stateHash": "c5318544fbb5bd6fe3c6891fd88e86f6fe75378dedab304c53cf5a799849fe5c",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -8638,13 +8424,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "334987008",
     "source": "old",
@@ -8753,21 +8537,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 9,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "1c686179a36536eae727a4b702fcdd7e87d25c43348a8a065e1bc130a8e85f7d",
+    "stateHash": "e09361f9b26dcc1b48d65977305739c16e5d13c2c3400da7d595a4b08498a052",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -8786,17 +8563,15 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "1c686179a36536eae727a4b702fcdd7e87d25c43348a8a065e1bc130a8e85f7d",
+     "fingerprint": "e09361f9b26dcc1b48d65977305739c16e5d13c2c3400da7d595a4b08498a052",
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "177411067",
     "source": "old",
@@ -8813,21 +8588,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "b9611ebd2a347a2adcc6e9275e41d4694a632829d1cc1c1e16a2744509db9c1c",
+    "stateHash": "e910991c9c6332400700fbd797a128c798209eeec1b6019d860aa2397e88674a",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -8850,13 +8618,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "47818268",
     "source": "old",
@@ -8873,21 +8639,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "d202831a0ba953b4a1ac21956bd7a4a2da858a5de794154424adb0fc80eec447",
+    "stateHash": "8218321c10abcfa6e85a90755d136abbcd2de4e4abd6978e74e9cb9867b07d6f",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -8938,13 +8697,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "186323791",
     "source": "old",
@@ -9442,21 +9199,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "06507f36b4dd528948c7a5989b6da97ca8cd4ea6be3e7f03207d5cec1f1ee3de",
+    "stateHash": "ed221e71f99fd235ea2bc4c806579c07ee7bc4090f5eb96b8f19b55a30d06ddf",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -9483,13 +9233,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "52729345",
     "source": "old",
@@ -9506,21 +9254,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "c4238875b76ef97e840540a879f0fa6b83d9bbf2ba7ec92778dca04dd0f7402c",
+    "stateHash": "f03eddbbae986f3be86fae65b6741b0f7373a511f7928c44b82e304ea509abc4",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -9560,13 +9301,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "67680444",
     "source": "old",
@@ -10362,21 +10101,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "0c9563e4c6d84b33d3682b9a25e6e941d26a4b7972436be1cb85a88575a44299",
+    "stateHash": "feb4188a1cbb8427481b0981de81b8642f5457940fa20fd53c2b8e692d41c5ec",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -10399,13 +10131,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "454252404",
     "source": "old",
@@ -10763,21 +10493,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "7261fcda6c368396b588dda241397f115f0e0466a97f275fc92e1f60f0cfcc44",
+    "stateHash": "c5ae9fbeb8b01a634806cce2142c295b836f40d39e5b2dc6c9a1c591ff9943ba",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -10800,13 +10523,11 @@
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "75682617",
     "source": "old",
@@ -11062,21 +10783,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "f223ab510e256c16da1bcd4185eb64021e39290dc045f2b03c42a526c2d343cf",
+    "stateHash": "0f925d219b86921cfbccb7547df87915402be5920187f595333a0c52d91f5c93",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -11095,17 +10809,15 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "f223ab510e256c16da1bcd4185eb64021e39290dc045f2b03c42a526c2d343cf",
+     "fingerprint": "0f925d219b86921cfbccb7547df87915402be5920187f595333a0c52d91f5c93",
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "825063159",
     "source": "old",
@@ -11250,21 +10962,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "91f562daa312f4b2606471beca94a77f3762bc1a1fdcbcea4e49829c77b4c712",
+    "stateHash": "9ad35c592929ebaad9f589d7d55288932dad722eb0c1d333c3c7a3d5c2be5991",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -11283,17 +10988,15 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "91f562daa312f4b2606471beca94a77f3762bc1a1fdcbcea4e49829c77b4c712",
+     "fingerprint": "9ad35c592929ebaad9f589d7d55288932dad722eb0c1d333c3c7a3d5c2be5991",
      "history": []
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "220616421",
     "source": "old",
@@ -11310,21 +11013,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "2b094c7d5fbc112798bf1ecd2a2c24f36a2dffc21b819599846a63ba0a97f54a",
+    "stateHash": "b0a5f8fb818b8b346beb9fcd17b0b02ffb3e78db45ff770d17b6a9cc917b5143",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -11430,13 +11126,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "829613779",
     "source": "old",
@@ -12386,21 +12080,14 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "STATE_BITS_INVALID",
-      "severity": "blocker",
-      "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-      "data": {}
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "53be477b9f59aea2533f1a758096a6f0b9bed3659dc9a7fa9472f9b9cf04a320",
+    "stateHash": "e7500889cccd43438afdc81e1e7ecd7f56bce372acc84ee4b83f0c22c64d3b6f",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -12473,13 +12160,11 @@
      ]
     },
     "summary": {
-     "blockers": [
-      "STATE_BITS_INVALID"
-     ],
+     "blockers": [],
      "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 100
+     "auto_eligible": true,
+     "doubt_score": 0
     },
     "key": "268160986",
     "source": "old",

@@ -107,9 +107,10 @@ function StageTracker({ entry }: { entry: ReviewEntry }) {
   )
 }
 
-const PREP_TABS: Array<{ id: 'finder' | 'review' | 'pipeline'; label: string }> = [
+const PREP_TABS: Array<{ id: 'finder' | 'review' | 'escribir' | 'pipeline'; label: string }> = [
   { id: 'finder', label: 'Finder' },
   { id: 'review', label: 'Review' },
+  { id: 'escribir', label: 'Escribir' },
   { id: 'pipeline', label: 'Pipeline' },
 ]
 
@@ -118,7 +119,7 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
   // revisar, y el rail Tracks(N)+StageTracker) bajo pestañas; ninguno cambió de lógica, solo de dónde se
   // renderiza. `review`/`vocal` ahora vienen de AppShell.tsx (nunca se desmonta), no de un hook local acá - así
   // salir de Prepare y volver no vuelve a pagar el fetch costoso (ambos spawnean Python, ver ReviewSection.tsx).
-  const [prepTab, setPrepTab] = useState<'finder' | 'review' | 'pipeline'>('review')
+  const [prepTab, setPrepTab] = useState<'finder' | 'review' | 'escribir' | 'pipeline'>('review')
   // Pipeline used to keep its own `tracks: Track[]` (mock Old Library + the New Official scan result) - now it
   // lists review.entries directly (the same real ~249 tracks "Para revisar" already has), selection by `key`.
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -285,6 +286,12 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
       {prepTab === 'review' && (
         <AudioExclusivityContext.Provider value={audioExclusivity}>
           <ReviewSection state={review} dudas={dudas} libraries={libraries} />
+        </AudioExclusivityContext.Provider>
+      )}
+
+      {prepTab === 'escribir' && (
+        <AudioExclusivityContext.Provider value={audioExclusivity}>
+          <ReviewSection state={review} dudas={dudas} libraries={libraries} view="escribir" />
         </AudioExclusivityContext.Provider>
       )}
 

@@ -97,6 +97,8 @@ async function openReview(page: Page): Promise<void> {
   await page.locator('main button', { hasText: 'Review' }).first().click()
   // review-list is slow on the full library (~1 min): wait for it to stop saying "Actualizando"
   await page.waitForFunction(() => ![...document.querySelectorAll('main button')].some((b) => (b as HTMLElement).innerText.includes('Actualizando')), null, { timeout: 300_000 })
+  // the counts of the review categories depend on the Dudas list: they show "…" until it has loaded
+  await page.waitForFunction(() => !document.body.innerText.includes('Para revisar (…)'), null, { timeout: 300_000 })
   await page.waitForTimeout(1200)
 }
 
@@ -110,7 +112,7 @@ async function chooseStatusFilter(page: Page, label: string): Promise<number> {
   return n
 }
 
-const rows = (page: Page): Locator => page.locator('main button', { hasText: / cues/ })
+const rows = (page: Page): Locator => page.locator('main button', { hasText: /\d+ cues/ })
 
 test.beforeAll(() => {
   if (!existsSync(join(SANDBOX, '.gate_sandbox'))) throw new Error('the sandbox marker is missing: this is not the quality-gate sandbox')
@@ -140,7 +142,8 @@ test('Prepare > Review: every track (all 213), every tab, panels and the cue lis
   await openReview(page)
   const visited = new Set<string>()
   const perFilter: Record<string, number> = {}
-  for (const filter of ['Con dudas', 'Sin dudas', 'Para procesar']) {
+  // the four categories of the review list PARTITION the library: every track is in exactly one of them
+  for (const filter of ['Con dudas', 'Para procesar', 'Errores del sistema', 'Al día']) {
     const expected = await chooseStatusFilter(page, filter)
     const n = await rows(page).count()
     perFilter[filter] = n
@@ -180,7 +183,34 @@ test('Prepare > Review: every track (all 213), every tab, panels and the cue lis
   report.reviewFilters = perFilter
   report.reviewTracksVisited = visited.size
   flush()
-  expect(visited.size, 'distinct tracks visited').toBeGreaterThanOrEqual(213)
+  const total = ((await apiJson(page, 'review-list')).tracks as unknown[]).length
+  expect(Object.values(perFilter).reduce((a, b) => a + b, 0), 'each track is in exactly ONE category (the counts add up to the whole library)').toBe(total)
+  expect(visited.size, 'distinct tracks visited').toBeGreaterThanOrEqual(total - 1)
+  expect(total).toBeGreaterThanOrEqual(213)
+})
+
+test('Prepare > Escribir: the writing screen has pending / approved / writable, and the batch write button lives only there', async ({ page }) => {
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await openReview(page)
+  const batch = page.locator('main button', { hasText: /^Escribir los \d+ pendientes/ })
+  expect(await batch.count(), 'the batch write button is NOT on the review screen').toBe(0)
+  for (const stale of ['Decisión vieja', 'Estado inválido', 'Aprobados', 'Pendientes de escribir']) {
+    expect(await page.locator('main button', { hasText: new RegExp(`^${stale}`) }).count(), `«${stale}» is not a filter of the review screen`).toBe(0)
+  }
+  await page.locator('main button', { hasText: /^Escribir$/ }).first().click()
+  await page.waitForFunction(() => ![...document.querySelectorAll('main button')].some((b) => (b as HTMLElement).innerText.includes('Actualizando')), null, { timeout: 300_000 })
+  await settle(page, 1200)
+  expect(await batch.count(), 'the batch write button IS on the writing screen').toBeGreaterThan(0)
+  const counts: Record<string, number> = {}
+  for (const label of ['Pendientes de escribir', 'Aprobados', 'Todos los escribibles']) counts[label] = await chooseStatusFilter(page, label)
+  report.escribirCounts = counts
+  await chooseStatusFilter(page, 'Pendientes de escribir')
+  const first = rows(page).first()
+  if (await first.count()) { await first.click(); await settle(page, 900) }
+  const issues = await w.check()
+  expect(issues, issues.join(' | ')).toEqual([])
+  flush()
 })
 
 async function apiJson(page: Page, route: string): Promise<Record<string, any>> { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -196,7 +226,7 @@ function restoreDecisions(): void {
 
 /** Selects a track in Review by name (whichever of the two lists it is in), opens its Dudas tab and reads the cards. */
 async function openDudas(page: Page, name: string): Promise<void> {
-  for (const filter of ['Con dudas', 'Sin dudas']) {
+  for (const filter of ['Con dudas', 'Al día']) {
     await chooseStatusFilter(page, filter)
     const row = rows(page).filter({ hasText: name.trim() }).first()
     if (await row.count()) {
@@ -288,11 +318,11 @@ test('Dudas · compás (blocked tracks): listed in Review, every option clicked 
     const e = (mid.tracks as Row[]).find((x) => x.contentId === t.contentId)
     expect(e?.status, `blocked track «${t.name}» must be IN the Review list with status bloqueado`).toBe('bloqueado')
   }
-  // a blocked track is a DOUBT: it is listed under "Con dudas", never under "Sin dudas"
+  // a blocked track is a DOUBT: it is listed under "Con dudas", never under "Al día"
   await chooseStatusFilter(page, 'Con dudas')
   for (const t of [a, b, c, d]) expect(await rows(page).filter({ hasText: t.name.trim() }).count(), `«${t.name}» listed in "Con dudas"`).toBeGreaterThan(0)
-  await chooseStatusFilter(page, 'Sin dudas')
-  for (const t of [a, b, c, d]) expect(await rows(page).filter({ hasText: t.name.trim() }).count(), `«${t.name}» must NOT be in "Sin dudas"`).toBe(0)
+  await chooseStatusFilter(page, 'Al día')
+  for (const t of [a, b, c, d]) expect(await rows(page).filter({ hasText: t.name.trim() }).count(), `«${t.name}» must NOT be in "Al día"`).toBe(0)
 
   const cands = page.locator('main button', { hasText: /\banclas?\b/ })
   const out: Record<string, unknown>[] = []

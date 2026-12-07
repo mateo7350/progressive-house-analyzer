@@ -7,7 +7,7 @@
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  NO_CHANGE_MESSAGE, REASON_ORDER, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
+  NO_CHANGE_MESSAGE, REASON_ORDER, categoryOf, openKinds, questionIndex, staleApprovalNote, type QuestionIndex, type DudaKind, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
   failureLines, libraryCounts, splitBatchTargets, ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, cueSectionSpans, succeededKeys, toggleKeySelection, unassignedCount,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueMarkersWithTrimDimming, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry, initialDraftFor, staleDecisionSummary,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, flagQuestionKind, flagWindows, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, mmSs, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, questionContentId, resetCue,
@@ -108,50 +108,59 @@ test('hasCueDoubts: VOCAL_QUESTIONS_PENDING alone means nothing wrong with the c
   assert.equal(hasCueDoubts(entry({ flags: [], stale: true })), true)
 })
 
-test('every status is classified; only vigente is "sin dudas"; nothing unrecognised falls into "sin dudas"', () => {
-  const byStatus = (status: ReviewEntry['status']) => entry({ key: status, name: status, status, flags: [] })
-  const all = (['vigente', 'bloqueado', 'desactualizado', 'pendiente_de_reanalisis', 'fallo', 'no_importado_a_rekordbox'] as const).map(byStatus)
-  assert.deepEqual(filterEntries(all, 'SIN_DUDAS').map((e) => e.key), ['vigente'])
-  assert.deepEqual(filterEntries(all, 'TODOS').map((e) => e.key), ['bloqueado', 'fallo']) // a question + a system error
-  assert.deepEqual(filterEntries(all, 'PROCESO').map((e) => e.key), ['desactualizado', 'pendiente_de_reanalisis', 'no_importado_a_rekordbox'])
-  // every one of them says what it is with a chip, except the one that is simply fine
-  for (const e of all) assert.equal(chipsFor(e).length > 0, e.status !== 'vigente', e.status)
-  // an ANSWERED blocked track (decision approved) leaves "Con dudas" like any other, but never becomes "sin dudas"
-  const answered = entry({ key: 'x', status: 'bloqueado', decision: { ...approved } })
-  assert.equal(filterEntries([answered], 'TODOS').length, 0)
-  assert.equal(filterEntries([answered], 'SIN_DUDAS').length, 0)
+const NONE: QuestionIndex = {}
+const withQuestions = (contentId: string, ...kinds: DudaKind[]): QuestionIndex => questionIndex(kinds.map((kind) => ({ contentId, kind })))
+
+test('every track is in exactly ONE category, decided by status + open questions (never by what the other filters missed)', () => {
+  const statuses = ['vigente', 'bloqueado', 'desactualizado', 'pendiente_de_reanalisis', 'fallo', 'no_importado_a_rekordbox'] as const
+  const all = statuses.map((status) => entry({ key: status, contentId: status, name: status, status, flags: [] }))
+  const cats = Object.fromEntries(all.map((e) => [e.key, categoryOf(e, NONE)]))
+  assert.deepEqual(cats, { vigente: 'al_dia', bloqueado: 'duda', desactualizado: 'proceso', pendiente_de_reanalisis: 'proceso', fallo: 'error', no_importado_a_rekordbox: 'proceso' })
+  // the four review filters partition the list: every track appears in exactly one of them
+  const parts = (['TODOS', 'PROCESO', 'ERRORES', 'AL_DIA'] as const).map((f) => filterEntries(all, f, '', NONE).map((e) => e.key))
+  assert.deepEqual(parts, [['bloqueado'], ['desactualizado', 'pendiente_de_reanalisis', 'no_importado_a_rekordbox'], ['fallo'], ['vigente']])
+  assert.equal(parts.flat().length, all.length)
+  // a blocked track has its compás question even before the Dudas list has loaded
+  assert.deepEqual(openKinds(all[1] as ReviewEntry, NONE), ['compas'])
 })
 
-test('filters: con dudas / sin dudas / by reason / viejas / aprobados / search', () => {
-  const clean = entry({ key: 'c', name: 'Clean One' })
-  const doubt = entry({ key: 'd', name: 'Doubtful', flags: [flag('SHIFT_AMBIGUOUS')] })
-  const stale = entry({ key: 's', name: 'Stale', stale: true, decision: { ...approved } })
-  const ok = entry({ key: 'a', name: 'Approved Clean', decision: { ...approved } })
-  const all = [clean, doubt, stale, ok]
-  assert.deepEqual(filterEntries(all, 'TODOS').map((e) => e.key), ['d', 's'])
-  assert.deepEqual(filterEntries(all, 'SIN_DUDAS').map((e) => e.key), ['c', 'a'])
-  assert.deepEqual(filterEntries(all, 'SHIFT_AMBIGUOUS').map((e) => e.key), ['d'])
-  assert.deepEqual(filterEntries(all, 'VIEJAS').map((e) => e.key), ['s'])
-  assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['a'])
-  assert.deepEqual(filterEntries(all, 'SIN_DUDAS', 'clean').map((e) => e.key), ['c', 'a'])
-  assert.deepEqual(filterEntries(all, 'SIN_DUDAS', 'one').map((e) => e.key), ['c'])
+test('"Con dudas" is ONLY real questions: compás, frase, voz, conflicto de cue - not flags, not old approvals, not stale decisions', () => {
+  const asked = entry({ key: 'q', contentId: 'q', name: 'Asked' })
+  const flagged = entry({ key: 'f', contentId: 'f', name: 'Flagged', flags: [flag('SHIFT_AMBIGUOUS')] })                 // a chip, not a question
+  const staleApproval = entry({ key: 's', contentId: 's', name: 'Old approval', stale: true, decision: { ...approved } })    // information, not a doubt
+  const qi = withQuestions('q', 'voz', 'cue_conflict')
+  assert.deepEqual(filterEntries([asked, flagged, staleApproval], 'TODOS', '', qi).map((e) => e.key), ['q'])
+  assert.deepEqual(filterEntries([asked, flagged, staleApproval], 'AL_DIA', '', qi).map((e) => e.key), ['f', 's'])
+  // the per-kind filters count tracks that have that kind of question
+  assert.deepEqual(filterEntries([asked, flagged], 'Q_voz', '', qi).map((e) => e.key), ['q'])
+  assert.deepEqual(filterEntries([asked, flagged], 'Q_compas', '', qi).map((e) => e.key), [])
+  // a question answered (gone from the Dudas list) takes the track out of "Con dudas" at once
+  assert.deepEqual(filterEntries([asked], 'TODOS', '', NONE).map((e) => e.key), [])
+  // the search box narrows any filter
+  assert.deepEqual(filterEntries([asked], 'TODOS', 'ask', qi).length, 1)
+  assert.deepEqual(filterEntries([asked], 'TODOS', 'zzz', qi).length, 0)
 })
 
-test('«Con dudas» drops a track as soon as it is approved (even while the save is running), and a failed save brings it back', () => {
-  const doubt = entry({ key: 'd', flags: [flag('SHIFT_AMBIGUOUS')] })
-  const approvedDoubt = entry({ key: 'ad', flags: [flag('SHIFT_AMBIGUOUS')], decision: { ...approved } })
-  const staleDoubt = entry({ key: 'sd', flags: [flag('SHIFT_AMBIGUOUS')], decision: { ...approved }, stale: true })
-  const all = [doubt, approvedDoubt, staleDoubt]
-  assert.deepEqual(filterEntries(all, 'TODOS').map((e) => e.key), ['d', 'sd'], 'approved (not stale) left the list; stale is back in it')
-  assert.deepEqual(filterEntries(all, 'SIN_DUDAS').map((e) => e.key), [], '«Sin dudas» is still about the analysis flags, not about approval')
-  assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['ad'])
-  const pendingSave = (status: 'saving' | 'failed') => ({ d: { name: 'D', status, optimisticStatus: 'approved' as const, draft: { ...approved } } })
-  const saving = withPendingApprovals(all, pendingSave('saving'))
-  assert.deepEqual(filterEntries(saving, 'TODOS').map((e) => e.key), ['sd'], 'gone from «Con dudas» the moment "Sí, está bien" is pressed')
-  assert.deepEqual(filterEntries(saving, 'APROBADOS').map((e) => e.key), ['d', 'ad'])
-  assert.equal(saving.find((e) => e.key === 'd')?.eligible, doubt.eligible, 'never made writable by the optimistic view')
-  assert.deepEqual(filterEntries(withPendingApprovals(all, pendingSave('failed')), 'TODOS').map((e) => e.key), ['d', 'sd'], 'a failed save puts it back')
-  assert.equal(withPendingApprovals(all, {}), all)
+test('the writing screen: pending / approved / all writable - and a stale approval is a note on the track, not a filter', () => {
+  const approvedNow = entry({ key: 'a', contentId: 'a', name: 'A', decision: { ...approved }, eligible: true })
+  const staleOne = entry({ key: 's', contentId: 's', name: 'S', stale: true, decision: { ...approved, decided_at: '2026-09-30T17:12:30+00:00' }, eligible: true })
+  const staleNew = entry({ key: 'n', contentId: 'n', name: 'N', stale: true, decision: { ...approved, decided_at: '2026-11-20T10:00:00+00:00' }, eligible: true })
+  const unprocessed = entry({ key: 'u', contentId: 'u', name: 'U', status: 'no_importado_a_rekordbox', eligible: false })
+  const failed = entry({ key: 'f', contentId: 'f', name: 'F', status: 'fallo', eligible: false })
+  const all = [approvedNow, staleOne, staleNew, unprocessed, failed]
+  assert.deepEqual(filterEntries(all, 'ESCRIBIBLES', '', NONE).map((e) => e.key), ['a', 's', 'n'], 'nothing to process and nothing failed')
+  assert.deepEqual(filterEntries(all, 'APROBADOS', '', NONE).map((e) => e.key), ['a'], 'a stale approval is not a valid approval')
+  assert.deepEqual(filterEntries(all, 'PENDIENTES_ESCRIBIR', '', NONE).map((e) => e.key), batchWritable(all).map((e) => e.key))
+  assert.equal(staleApprovalNote(approvedNow), null)
+  assert.equal(staleApprovalNote(staleOne), 'aprobación anterior al cambio a HARM')
+  assert.equal(staleApprovalNote(staleNew), 'aprobación de un plan que cambió')
+})
+
+test('«Con dudas» drops a track the moment its question is answered; a pending approval does not change the writable set', () => {
+  const d = entry({ key: 'd', contentId: 'd', flags: [flag('SHIFT_AMBIGUOUS')] })
+  const saving = withPendingApprovals([d], { d: { name: 'D', status: 'saving', optimisticStatus: 'approved' as const, draft: { ...approved } } })
+  assert.equal(saving.find((e) => e.key === 'd')?.eligible, d.eligible, 'never made writable by the optimistic view')
+  assert.equal(withPendingApprovals([d], {}).length, 1)
 })
 
 test('oldCuesStayWarning: only when 0 cues are proposed AND Rekordbox still has PHA cues from before', () => {
@@ -184,7 +193,7 @@ test('"Pendientes de escribir" lists exactly what "Escribir los N pendientes" wr
   const all = [written, pending, notEligible]
   assert.deepEqual(filterEntries(all, 'PENDIENTES_ESCRIBIR').map((e) => e.key), ['p'])
   assert.deepEqual(filterEntries(all, 'PENDIENTES_ESCRIBIR').map((e) => e.key), batchWritable(all).map((e) => e.key))
-  assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['w', 'p', 'n'], '"Aprobados (escritos o no)" keeps written ones too')
+  assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['w', 'p', 'n'], '"Aprobados" keeps written ones too')
   // the row mark uses the same data: "Pendiente" rows are exactly the filter, "Escrito ✓" the approved ones Rekordbox already holds
   assert.deepEqual(all.map(writeMark), ['written', 'pending', null])
   assert.deepEqual(all.filter((e) => writeMark(e) === 'pending').map((e) => e.key), batchWritable(all).map((e) => e.key))

@@ -24,13 +24,13 @@ import {
   type EditSpan, type GridShift, type PreviewQuadrature, type QuadratureInfo,
 } from './editModeLogic'
 import {
-  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, countByReason, hasCueDoubts,
+  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry, initialDraftFor, staleDecisionSummary,
-  draftToPayload, filterEntries, firstCueMs, formatMs, gridMarkers, hasCorrections, isDirty, jumpByPulses, hasDoubts, needsReview, overviewMsAtFrac, withPendingApprovals, phraseLabel, reasonLabel, resetCue, triggerMarker,
+  draftToPayload, filterEntries, firstCueMs, formatMs, gridMarkers, hasCorrections, isDirty, jumpByPulses, categoryOf, questionIndex, staleApprovalNote, overviewMsAtFrac, withPendingApprovals, phraseLabel, reasonLabel, resetCue, triggerMarker,
   shiftText, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type DudaQuestion, DUDA_KIND_LABEL, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
   ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, libraryCounts, unassignedCount,
-  flagQuestionKind, flagWindows, classifyStatus, isWithoutDoubts,
+  flagQuestionKind, flagWindows, openKinds,
   type Severity,
 } from './reviewLogic'
 import type { LibraryState } from '../library/libraryState'
@@ -965,7 +965,7 @@ function NoChangeGuard({ entry, noChangeConfirmed, onConfirm }: { entry: ReviewE
 }
 
 // ------------------------------------------------------------------ detail panel
-function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; state: ReviewState; dudas: DudasState; onNext?: () => void }) {
+function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntry; state: ReviewState; dudas: DudasState; onNext?: () => void; view: ReviewView }) {
   // Two tabs: this track's cue corrections (unchanged, everything below), and its "Preguntas" (voice, melody and
   // rhythm doubts - VocalTab) - previously a whole separate, standalone, cross-track section; now scoped to this track.
   const [tab, setTab] = useState<'cues' | 'foco'>('cues')
@@ -1076,7 +1076,7 @@ function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; sta
   // Answering the track's last question used to yank the view straight to "Corregir cues" the instant the count
   // hit 0, mid-answer, before the user asked for it; this only runs again when entry.key changes (a different track).
   useEffect(() => {
-    setTab(!cueHasDoubts && questionsPendingCount > 0 ? 'foco' : 'cues')
+    setTab(view === 'revisar' && questionsPendingCount > 0 ? 'foco' : 'cues')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.key])
 
@@ -1523,11 +1523,15 @@ function ReviewDetail({ entry, state, dudas, onNext }: { entry: ReviewEntry; sta
 }
 
 // ------------------------------------------------------------------ the section
-export default function ReviewSection({ state, dudas, libraries }: { state: ReviewState; dudas: DudasState; libraries?: LibraryState }) {
+/** The same list component serves two screens: "revisar" (only things the person has to answer) and "escribir" (what can be
+ * written to Rekordbox: pending / approved). Splitting them is what keeps the review list to REAL doubts. */
+export type ReviewView = 'revisar' | 'escribir'
+
+export default function ReviewSection({ state, dudas, libraries, view = 'revisar' }: { state: ReviewState; dudas: DudasState; libraries?: LibraryState; view?: ReviewView }) {
   const sectionRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listMaxHeight = useAvailableListHeight(sectionRef, listRef)
-  const [filter, setFilter] = useState<ReviewFilter>('TODOS')
+  const [filter, setFilter] = useState<ReviewFilter>(view === 'revisar' ? 'TODOS' : 'PENDIENTES_ESCRIBIR')
   const [query, setQuery] = useState('')
   // 2026-10-11 (minimalismo): the library/playlist/reason chip rows below used to always sit between the header
   // and the list, pushing a selected track's own detail panel well past the fold on anything but a tall monitor -
@@ -1571,8 +1575,15 @@ export default function ReviewSection({ state, dudas, libraries }: { state: Revi
   // What the list SHOWS: approvals still being saved already count as approved (they leave «Con dudas» at once);
   // what gets WRITTEN (writable, below) keeps following the server's own eligibility only.
   const listed = useMemo(() => withPendingApprovals(byPlaylist, state.saves), [byPlaylist, state.saves])
-  const reviewCount = listed.filter(needsReview).length
-  const visible = useMemo(() => filterEntries(listed, filter, query), [listed, filter, query])
+  // ONE classification for the whole screen: what each track IS comes from its status and its open questions, never from
+  // "whatever the other filters did not catch".
+  const qi = useMemo(() => questionIndex(dudas.questions), [dudas.questions])
+  const inCategory = (c: ReturnType<typeof categoryOf>) => listed.filter((e) => categoryOf(e, qi) === c).length
+  // Until Dudas has loaded, a track that HAS questions would be counted as "al día": show "…" instead of a wrong number.
+  const questionsReady = !dudas.loading && (Object.keys(dudas.optionsByKind).length > 0 || dudas.error !== null)
+  const reviewCount = inCategory('duda')
+  const kindCount = (k: string) => listed.filter((e) => openKinds(e, qi).some((x) => x === k)).length
+  const visible = useMemo(() => filterEntries(listed, filter, query, qi), [listed, filter, query, qi])
   const selected = entries.find((e) => e.key === state.selectedKey) ?? null
   const selectedIndex = selected ? visible.findIndex((e) => e.key === selected.key) : -1
   // An approved track can leave the current filter: "next" is then whichever track slid into its place.
@@ -1581,14 +1592,14 @@ export default function ReviewSection({ state, dudas, libraries }: { state: Revi
   const nextKey = (selectedIndex >= 0 ? visible[selectedIndex + 1] : visible[Math.min(lastIndexRef.current, visible.length - 1)])?.key ?? null
   const saveBlock = saveBlockReason(state.saves)
   const failedSaves = Object.entries(state.saves).filter(([, sv]) => sv.status === 'failed')
-  const reasons = countByReason(byPlaylist)
   const writable = batchWritable(byPlaylist)
   // Which tab the batch buttons act on: every count and action below is for the chosen playlist only.
   const scopeGroup = playlist === ALL_GROUP ? null : groups.find((g) => g.id === playlist) ?? null
   const scopeLibrary = library === UNASSIGNED_LIBRARY ? 'sin librería' : libraryList.find((l) => l.id === library)?.name ?? null
   const scopeLabel = (scopeGroup ? `«${groupLabel(scopeGroup)}»` : 'todas las playlists') + (scopeLibrary ? ` · librería «${scopeLibrary}»` : '')
   const FILTER_LABELS: Partial<Record<ReviewFilter, string>> = {
-    TODOS: 'Con dudas', VIEJAS: 'Decisión vieja', APROBADOS: 'Aprobados (escritos o no)', PENDIENTES_ESCRIBIR: 'Pendientes de escribir', SIN_DUDAS: 'Sin dudas', PROCESO: 'Para procesar',
+    TODOS: 'Con dudas', Q_compas: 'Compás', Q_frase: 'Frase', Q_voz: 'Voz', Q_cue_conflict: 'Conflicto de cue', PROCESO: 'Para procesar', ERRORES: 'Errores del sistema', AL_DIA: 'Al día',
+    PENDIENTES_ESCRIBIR: 'Pendientes de escribir', APROBADOS: 'Aprobados', ESCRIBIBLES: 'Todos los escribibles',
   }
   // What shows next to "Filtros ▾" while the picker itself is collapsed - library and playlist only when not
   // "todas", the reason filter always (its own default, 'TODOS'/"Con dudas", is itself a real, non-trivial pick).
@@ -1597,28 +1608,30 @@ export default function ReviewSection({ state, dudas, libraries }: { state: Revi
     scopeGroup ? groupLabel(scopeGroup) : null,
     FILTER_LABELS[filter] ?? reasonLabel(filter),
   ].filter(Boolean).join(' · ')
-  const filterBtn = (id: ReviewFilter, label: string, n: number) => (
+  const filterBtn = (id: ReviewFilter, label: string, n: number, waitsForQuestions = false) => (
     <button key={id} onClick={() => setFilter(id)} style={{ ...smallBtn, ...(filter === id ? { background: colors.accent, color: colors.accentText } : {}) }}>
-      {label} ({n})
+      {label} ({waitsForQuestions && !questionsReady ? '…' : n})
     </button>
   )
 
   return (
     <div ref={sectionRef} id={REVIEW_SECTION_ANCHOR_ID} style={{ marginBottom: 24, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16, background: colors.bg }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>Para revisar <span style={{ color: colors.warn }}>({reviewCount})</span></div>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>
+          {view === 'revisar' ? <>Para revisar <span style={{ color: colors.warn }}>({questionsReady ? reviewCount : '…'})</span></> : <>Escribir en Rekordbox <span style={{ color: colors.textFaint }}>({writable.length} pendientes)</span></>}
+        </div>
         <span style={{ fontSize: 11, color: state.rekordboxOpen ? colors.warn : colors.textFaint }}>{state.rekordboxOpen ? 'Rekordbox está abierto: cerralo para escribir.' : 'Rekordbox cerrado'}</span>
         <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => void state.refresh()} disabled={state.loading}>
           <RefreshCw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />{state.loading ? 'Actualizando…' : 'Actualizar'}
         </button>
-        <button
+        {view === 'escribir' && <button
           style={writable.length && !state.rekordboxOpen && !saveBlock ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
           disabled={!writable.length || state.rekordboxOpen || state.writing || !!saveBlock}
           title={state.rekordboxOpen ? 'Cerrá Rekordbox para escribir.' : undefined}
           onClick={() => setWriteConfirm(writable)}
         >
           Escribir los {writable.length} pendientes de {scopeLabel}
-        </button>
+        </button>}
         <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
           {selectMode ? 'Cancelar selección' : 'Seleccionar'}
         </button>
@@ -1628,7 +1641,7 @@ export default function ReviewSection({ state, dudas, libraries }: { state: Revi
           </button>
         )}
       </div>
-      {(state.writing || state.rekordboxOpen || !writable.length || saveBlock) && (
+      {view === 'escribir' && (state.writing || state.rekordboxOpen || !writable.length || saveBlock) && (
         // Why "Escribir los N pendientes" can't be used right now - always visible, not only on hover.
         <div style={{ fontSize: 11.5, color: state.rekordboxOpen ? colors.warn : colors.textFaint, fontWeight: state.rekordboxOpen ? 600 : 400, marginBottom: 8 }}>
           {state.writing
@@ -1726,13 +1739,21 @@ export default function ReviewSection({ state, dudas, libraries }: { state: Revi
 
       {filtersOpen && (
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
-        {filterBtn('TODOS', 'Con dudas', reviewCount)}
-        {reasons.map((r) => filterBtn(r.code, reasonLabel(r.code), r.count))}
-        {filterBtn('VIEJAS', 'Decisión vieja', listed.filter((e) => e.stale).length)}
-        {filterBtn('APROBADOS', 'Aprobados (escritos o no)', listed.filter((e) => e.decision.status !== 'pending' && !e.stale).length)}
-        {filterBtn('PENDIENTES_ESCRIBIR', 'Pendientes de escribir', writable.length)}
-        {filterBtn('PROCESO', 'Para procesar', listed.filter((e) => classifyStatus(e.status) === 'aviso_proceso').length)}
-        {filterBtn('SIN_DUDAS', 'Sin dudas', listed.filter(isWithoutDoubts).length)}
+        {view === 'revisar' ? (
+          <>
+            {filterBtn('TODOS', 'Con dudas', reviewCount, true)}
+            {(['compas', 'frase', 'voz', 'cue_conflict'] as const).map((k) => filterBtn(`Q_${k}`, DUDA_KIND_LABEL[k], kindCount(k), true))}
+            {filterBtn('PROCESO', 'Para procesar', inCategory('proceso'), true)}
+            {filterBtn('ERRORES', 'Errores del sistema', inCategory('error'))}
+            {filterBtn('AL_DIA', 'Al día', inCategory('al_dia'), true)}
+          </>
+        ) : (
+          <>
+            {filterBtn('PENDIENTES_ESCRIBIR', 'Pendientes de escribir', writable.length)}
+            {filterBtn('APROBADOS', 'Aprobados', filterEntries(listed, 'APROBADOS', '', qi).length)}
+            {filterBtn('ESCRIBIBLES', 'Todos los escribibles', filterEntries(listed, 'ESCRIBIBLES', '', qi).length)}
+          </>
+        )}
       </div>
       )}
 
@@ -1769,8 +1790,18 @@ export default function ReviewSection({ state, dudas, libraries }: { state: Revi
                 </div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
                   {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, undefined)} />)}
-                  <span style={{ fontSize: 10, color: e.stale ? colors.warn : colors.textFaint, marginLeft: 'auto' }}>{decisionLabel(e)} · {e.proposedCues} cues</span>
-                  <WriteMarkPill entry={e} />
+                  <span style={{ fontSize: 10, color: colors.textFaint, marginLeft: 'auto' }} title={staleApprovalNote(e) ?? undefined}>
+                    {view === 'escribir' ? `${decisionLabel(e)}${staleApprovalNote(e) ? ` (${staleApprovalNote(e)})` : ''} · ` : ''}{e.proposedCues} cues
+                  </span>
+                  {view === 'escribir' && <WriteMarkPill entry={e} />}
+                  {view === 'revisar' && categoryOf(e, qi) === 'proceso' && (
+                    <span
+                      role="button" tabIndex={0} title="Sacar este track de PHA (si no lo querés acá)"
+                      style={{ ...smallBtn, fontSize: 10, padding: '1px 6px' }}
+                      onClick={(ev) => { ev.stopPropagation(); setSelectedKeys(new Set([e.key])); setBatchDialogOpen(true) }}
+                      onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.stopPropagation(); setSelectedKeys(new Set([e.key])); setBatchDialogOpen(true) } }}
+                    >Olvidar</span>
+                  )}
                 </div>
               </button>
             )
@@ -1780,7 +1811,7 @@ export default function ReviewSection({ state, dudas, libraries }: { state: Revi
             window, from this row's own top) - a track with many flags/suggestions no longer stretches the whole
             PAGE taller; only this panel scrolls, same as the list beside it already did. */}
         <div style={{ flex: 1, minWidth: 0, maxHeight: listMaxHeight, overflowY: 'auto' }}>
-          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} dudas={dudas} onNext={nextKey ? () => state.select(nextKey) : undefined} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
+          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} dudas={dudas} view={view} onNext={nextKey ? () => state.select(nextKey) : undefined} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
         </div>
       </div>
 

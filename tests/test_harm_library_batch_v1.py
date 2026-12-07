@@ -164,7 +164,7 @@ class ProcessTrackRespectsDecisionsDirTests(unittest.TestCase):
 
         def fake_build_harm_plan(*args, **kwargs):
             return {"blocked": False, "unified_phase": {"bar_status": "confirmado", "origin": 10,
-                    "production_delta": 0}, "projected_cues": [{"start_seconds": 100.0}], "harm_review_flags": {},
+                    "production_delta": 0}, "projected_cues": [{"start_seconds": 100.0, "state_bits": "100", "state_scheme": "HARM"}], "harm_review_flags": {},
                     "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
 
         entry = {"content_id": "1", "track": "T", "path": __file__, "source": "old"}
@@ -179,6 +179,22 @@ class ProcessTrackRespectsDecisionsDirTests(unittest.TestCase):
             hlb.process_track(entry, self.old_rows, self.store_dir, self.decisions_dir)
         saved = hps.load("1", self.store_dir)
         self.assertEqual(saved["plan"]["human_cue_decision_conflicts"], conflict)
+
+
+    def test_an_invalid_plan_is_a_system_error_never_published_as_a_plan(self):
+        """2026-12-07: the only plan validator is HARM's. A plan that fails it is recorded as a real error (D12: plan status
+        FALLO + error_real with its traceback) - Review never shows it as a doubt."""
+        def fake_build_harm_plan(*args, **kwargs):
+            return {"blocked": False, "unified_phase": {"bar_status": "confirmado", "origin": 10, "production_delta": 0},
+                    "projected_cues": [{"start_seconds": 100.0, "state_bits": "100"}],  # no state_scheme: not a valid HARM plan
+                    "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
+
+        entry = {"content_id": "1", "track": "T", "path": __file__, "source": "old"}
+        with patch.object(hlb, "GRID_CACHE_DIR", self.grid_dir),              patch.object(hlb, "_native_vocal", return_value=[{"time_start": 0, "time_end": 1, "vocal_score": 0.0}]),              patch.object(hlb.ap, "first_audible_ms", return_value=None),              patch.object(hlb.bhp, "build_harm_plan", side_effect=fake_build_harm_plan),              patch.object(hlb.hfc, "get_or_compute", return_value=(object(), True)):
+            result = hlb.process_track(entry, self.old_rows, self.store_dir, self.decisions_dir)
+        self.assertEqual(result["result"], "error_real")
+        self.assertIn("plan HARM inválido", result["detail"])
+        self.assertTrue(hps.load("1", self.store_dir)["failed_reason"].startswith("ValueError: plan HARM inv"))
 
 
 class CueConsumptionConflictsAreReturnedTests(unittest.TestCase):

@@ -2,27 +2,27 @@
  "name": "delete-preview--vigente",
  "state": "vigente, no doubts, decision approved",
  "method": "GET",
- "url": "/api/rekordbox-review/delete-preview?key=76372739",
+ "url": "/api/rekordbox-review/delete-preview?key=73721745",
  "request": null,
  "schema": "DeletePreview",
  "httpStatus": 200,
  "body": {
   "ok": true,
-  "contentId": "76372739",
-  "title": "Insanity",
-  "path": "C:/MediaHuman/Segunda tanda/Grigoré & Serve Cold - Insanity.wav",
+  "contentId": "73721745",
+  "title": "Closer To You (Extended Mix)",
+  "path": "C:/MediaHuman/Segunda tanda/Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
   "playlists": [
-   "Peak"
+   "Groove"
   ],
-  "cueCount": 4,
+  "cueCount": 9,
   "cascadeCounts": {
    "ContentActiveCensor": 0,
    "ContentCue": 1,
    "ContentFile": 4,
    "DjmdActiveCensor": 0,
-   "DjmdCue": 4,
+   "DjmdCue": 9,
    "DjmdMixerParam": 1,
-   "DjmdSongHistory": 9,
+   "DjmdSongHistory": 6,
    "DjmdSongHotCueBanklist": 0,
    "DjmdSongMyTag": 1,
    "DjmdSongPlaylist": 1,
@@ -31,10 +31,10 @@
    "DjmdSongTagList": 0
   },
   "hasDecision": true,
-  "hasVocalAnswers": false,
+  "hasVocalAnswers": true,
   "inTrackRegistry": true,
   "rekordboxOpen": false,
-  "key": "76372739"
+  "key": "73721745"
  },
  "note": null
 }

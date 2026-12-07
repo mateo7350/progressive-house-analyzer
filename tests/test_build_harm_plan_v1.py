@@ -666,5 +666,58 @@ class CompressIfOverLimitSectionsTests(unittest.TestCase):
         self.assertLessEqual(len(plan["projected_cues"]), bhp.MAX_REKORDBOX_MEMORY_CUES)
 
 
+class EveryPlanBuildHarmPlanReturnsIsValidHarmTests(unittest.TestCase):
+    """2026-12-07 (root cause of "Estado inválido", 39 healthy compressed plans): `state_scheme` is set in ONE place - the
+    output of build_harm_plan() - so a plan is valid HARM whichever path produced its cues."""
+
+    def _build(self, labels):
+        rows = _rows_from_labels(labels)
+        grid = _grid()
+        decision = up.Decision(origin=0, delta=0, bar_status="confirmado", phrase_status="confirmado",
+                               severity="ok", message="", support={})
+        with patch.object(bhp, "resolve_phase", return_value=(decision, [], 0, 1, grid)), \
+             patch.object(bhp, "quadrature_windows", return_value=[{"quadrature": r["quadrature"],
+                          "start_seconds": r["start_seconds"], "end_seconds": r["end_seconds"]} for r in rows]), \
+             patch.object(bhp, "color_and_vocal", return_value={"rows": rows, "vocal_meta": [], "nonadjacent_tie": [],
+                                                                 "low_band_fallback": [], "human_vocal_conflicts": []}):
+            return bhp.build_harm_plan("x.wav", grid, 0.0, len(rows), [])
+
+    def test_a_compressed_plan_is_valid_harm(self):
+        from cue_budget_v1 import VOICE as V
+        plan = self._build([0] + [V, 0] * 6 + [V] + [0])
+        self.assertEqual(plan["cue_plan_status"], "comprimido")
+        self.assertEqual(bhp.validate_harm_plan(plan), [])
+        self.assertTrue(all(c["state_scheme"] == "HARM" for c in plan["projected_cues"]))
+
+    def test_a_plan_that_needed_no_compression_is_valid_harm(self):
+        plan = self._build([0, 1, 1, 2])
+        self.assertIsNone(plan["cue_plan_status"])
+        self.assertEqual(bhp.validate_harm_plan(plan), [])
+        self.assertTrue(plan["projected_cues"] and all(c["state_scheme"] == "HARM" for c in plan["projected_cues"]))
+
+    def test_the_unresolvable_uncompressed_list_is_tagged_too(self):
+        from cue_budget_v1 import VOICE as V
+        labels = [0]
+        for _ in range(6):
+            labels += [V, V] + [0] * 4
+        plan = self._build(labels)
+        self.assertEqual(plan["cue_plan_status"], "irresoluble")
+        self.assertEqual(bhp.validate_harm_plan(plan), [])
+
+    def test_the_scheme_is_set_in_exactly_one_place(self):
+        import inspect
+        self.assertNotIn('"state_scheme"', inspect.getsource(bhp.plan_from_rows))
+        projected, _ = bhp.plan_from_rows(_rows_from_labels([0, 1, 2]))
+        self.assertTrue(all("state_scheme" not in c for c in projected))  # tagged later, by build_harm_plan() alone
+
+    def test_the_validator_rejects_what_is_not_harm(self):
+        ok = {"blocked": False, "projected_cues": [{"start_seconds": 1.0, "state_bits": "100", "state_scheme": "HARM"}]}
+        self.assertEqual(bhp.validate_harm_plan(ok), [])
+        self.assertTrue(bhp.validate_harm_plan({**ok, "projected_cues": [{"start_seconds": 1.0, "state_bits": "100"}]}))        # no scheme
+        self.assertTrue(bhp.validate_harm_plan({**ok, "projected_cues": [{"start_seconds": 1.0, "state_bits": "111", "state_scheme": "HARM"}]}))  # not a HARM state
+        self.assertTrue(bhp.validate_harm_plan({**ok, "projected_cues": [{"start_seconds": 1.0, "state_bits": "100", "state_scheme": "HVR"}]}))   # old scheme
+        self.assertEqual(bhp.validate_harm_plan({"blocked": True, "projected_cues": None}), [])  # a question, not a plan
+
+
 if __name__ == "__main__":
     unittest.main()

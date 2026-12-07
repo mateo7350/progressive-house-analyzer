@@ -295,7 +295,6 @@ export const REASON_LABEL: Record<string, string> = {
   NO_GRID: 'Sin grilla',
   NOT_IN_REKORDBOX: 'No está en Rekordbox',
   SNAP_FAILED: 'No alinea',
-  STATE_BITS_INVALID: 'Estado inválido',
   VOCAL_ANSWER_CHANGED: 'Cambió por tu respuesta de voz',
   VOCAL_QUESTIONS_PENDING: 'Preguntas de voz sin responder',
   QUESTION_ANSWER_CHANGED: 'Cambió por tus respuestas',
@@ -318,7 +317,7 @@ export const REASON_LABEL: Record<string, string> = {
   // KICK_ANCHOR_UNCONFIRMED removed entirely (2026-10-24, proven subset of UNIFIED_PHASE - see review_flags.py).
 }
 
-export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'SNAP_FAILED', 'STATE_BITS_INVALID', 'CONTEXT_UNREADABLE', 'MELODY_PENDING', 'RHYTHM_BANDS_PENDING', 'VOCAL_ANSWER_CHANGED', 'QUESTION_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'UNIFIED_PHASE', 'SHIFT_AMBIGUOUS', 'MELODY_CONFUSION', 'MELODY_BRIEF', 'KICK_FILTER_POSSIBLE', 'RHYTHM_EDGE', 'ARC_LOW_CONFIDENCE', 'ARC_NONADJACENT_TIE', 'ARC_COMPRESSED', 'ARC_LOW_BAND_FALLBACK', 'LARGE_OFFSET']
+export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'SNAP_FAILED', 'CONTEXT_UNREADABLE', 'MELODY_PENDING', 'RHYTHM_BANDS_PENDING', 'VOCAL_ANSWER_CHANGED', 'QUESTION_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'UNIFIED_PHASE', 'SHIFT_AMBIGUOUS', 'MELODY_CONFUSION', 'MELODY_BRIEF', 'KICK_FILTER_POSSIBLE', 'RHYTHM_EDGE', 'ARC_LOW_CONFIDENCE', 'ARC_NONADJACENT_TIE', 'ARC_COMPRESSED', 'ARC_LOW_BAND_FALLBACK', 'LARGE_OFFSET']
 
 export function reasonLabel(code: string): string {
   return REASON_LABEL[code] ?? code
@@ -462,23 +461,54 @@ function isDoubtfulFlag(f: Pick<ReviewFlag, 'severity'>): boolean {
   return f.severity !== 'info'
 }
 
-/** The analysis has doubts about this track (any blocker/review flag) or its decision went stale - whether or
- * not it was approved. */
-export function hasDoubts(e: ReviewEntry): boolean {
-  return e.flags.some(isDoubtfulFlag) || e.stale || classifyStatus(e.status) !== 'al_dia'
+/** Which kinds of question are open on this track: the ones Dudas lists for it, plus the compás question a BLOQUEADO plan
+ * always has (so a blocked track is a doubt even before the Dudas list has loaded). */
+export type QuestionIndex = Readonly<Record<string, readonly DudaKind[]>>
+
+export function questionIndex(questions: ReadonlyArray<Pick<DudaQuestion, 'contentId' | 'kind'>>): QuestionIndex {
+  const out: Record<string, DudaKind[]> = {}
+  for (const q of questions) {
+    const kinds = (out[q.contentId] ??= [])
+    if (!kinds.includes(q.kind)) kinds.push(q.kind)
+  }
+  return out
 }
 
-/** «Sin dudas» = the plan is up to date AND nothing doubtful on top. Anything else (a question, a process notice, an
- * error) is NOT "without doubts" - the filter used to decide this by elimination and filed a blocked track here. */
-export function isWithoutDoubts(e: ReviewEntry): boolean {
-  return !hasDoubts(e)
+export function openKinds(e: Pick<ReviewEntry, 'contentId' | 'status'>, qi: QuestionIndex): DudaKind[] {
+  const kinds = [...((e.contentId ? qi[e.contentId] : undefined) ?? [])]
+  if (classifyStatus(e.status) === 'duda' && !kinds.includes('compas')) kinds.push('compas')
+  return kinds
 }
 
-/** «Con dudas» / «Para revisar»: still waiting for YOUR review - doubts and no current approval. An approved (or
- * corrected) track leaves this list even if its flags remain; a stale decision brings it back. */
-export function needsReview(e: ReviewEntry): boolean {
+/** The four things a track in the list can be, exactly one each (the status classification, applied to the whole screen):
+ *  - duda: something only the person can answer - an open compás / frase / voz / conflict-of-cues question.
+ *  - proceso: something has to be DONE (import / analyze in Rekordbox, or wait for a recalculation) - not a question.
+ *  - error: the system failed on this track.
+ *  - al_dia: nothing is waiting on the person. */
+export type ReviewCategory = 'duda' | 'proceso' | 'error' | 'al_dia'
+
+export function categoryOf(e: Pick<ReviewEntry, 'contentId' | 'status'>, qi: QuestionIndex): ReviewCategory {
+  const asked = openKinds(e, qi).length > 0
   const cls = classifyStatus(e.status)
-  return e.stale || cls === 'error' || ((e.flags.some(isDoubtfulFlag) || cls === 'duda') && e.decision.status === 'pending')
+  switch (cls) {
+    case 'error': return 'error'
+    case 'duda': return 'duda'
+    case 'aviso_proceso': return asked ? 'duda' : 'proceso'
+    case 'al_dia': return asked ? 'duda' : 'al_dia'
+    default: {
+      const unclassified: never = cls
+      return unclassified
+    }
+  }
+}
+
+/** The recalculation to HARM (2026-11-02) replaced every plan; an approval made before it was made on a plan that no longer
+ * exists. Information about the track, never a flag. */
+export const HARM_CUTOVER_DATE = '2026-11-02'
+export function staleApprovalNote(e: Pick<ReviewEntry, 'stale' | 'decision'>): string | null {
+  if (!e.stale) return null
+  const day = (e.decision.decided_at ?? '').slice(0, 10)
+  return day && day < HARM_CUTOVER_DATE ? 'aprobación anterior al cambio a HARM' : 'aprobación de un plan que cambió'
 }
 
 /** The list as it will be once the approvals being saved land: shown right away (the list does not wait for the
@@ -504,17 +534,22 @@ export function hasCueDoubts(e: Pick<ReviewEntry, 'flags' | 'stale'>): boolean {
   return e.stale || e.flags.some((f) => f.code !== VOCAL_ONLY_FLAG)
 }
 
-export type ReviewFilter = 'TODOS' | 'SIN_DUDAS' | 'VIEJAS' | 'APROBADOS' | 'PENDIENTES_ESCRIBIR' | string
+/** "Para revisar": TODOS (con dudas) + Q_<kind> (one kind of question) + PROCESO + ERRORES + AL_DIA.
+ * "Escribir": PENDIENTES_ESCRIBIR + APROBADOS + ESCRIBIBLES. Any other value is a flag code (a chip). */
+export type ReviewFilter = 'TODOS' | 'PROCESO' | 'ERRORES' | 'AL_DIA' | 'PENDIENTES_ESCRIBIR' | 'APROBADOS' | 'ESCRIBIBLES' | `Q_${DudaKind}` | string
 
-export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, query = ''): ReviewEntry[] {
+export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, query = '', qi: QuestionIndex = {}): ReviewEntry[] {
   const q = query.trim().toLowerCase()
   return entries.filter((e) => {
     if (q && !e.name.toLowerCase().includes(q)) return false
-    if (filter === 'TODOS') return needsReview(e)
-    if (filter === 'SIN_DUDAS') return isWithoutDoubts(e)
-    if (filter === 'PROCESO') return classifyStatus(e.status) === 'aviso_proceso'
-    if (filter === 'VIEJAS') return e.stale
-    if (filter === 'APROBADOS') return e.decision.status !== 'pending' && !e.stale
+    const cat = categoryOf(e, qi)
+    if (filter === 'TODOS') return cat === 'duda'
+    if (filter.startsWith('Q_')) return openKinds(e, qi).some((k) => `Q_${k}` === filter)
+    if (filter === 'PROCESO') return cat === 'proceso'
+    if (filter === 'ERRORES') return cat === 'error'
+    if (filter === 'AL_DIA') return cat === 'al_dia'
+    if (filter === 'ESCRIBIBLES') return cat === 'duda' || cat === 'al_dia' // nothing to process, nothing failed
+    if (filter === 'APROBADOS') return e.decision.status !== 'pending' && !e.stale && (cat === 'duda' || cat === 'al_dia')
     if (filter === 'PENDIENTES_ESCRIBIR') return e.eligible && e.dbMatchesDecision !== true // exactly batchWritable()
     return e.flags.some((f) => f.code === filter)
   })

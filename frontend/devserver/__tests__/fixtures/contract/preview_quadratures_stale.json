@@ -18,21 +18,14 @@
   "hasGrid": true,
   "status": "vigente",
   "statusDetail": null,
-  "flags": [
-   {
-    "code": "STATE_BITS_INVALID",
-    "severity": "blocker",
-    "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-    "data": {}
-   }
-  ],
-  "eligible": false,
-  "eligibilityReason": "Tiene dudas: revisalas.",
+  "flags": [],
+  "eligible": true,
+  "eligibilityReason": null,
   "manualEdit": false,
   "proposedCues": 10,
   "stale": true,
   "dbMatchesDecision": null,
-  "stateHash": "aefe2a9a8a4bea35fe94302b4d9d0582527136a7ebeb9ae6e1d75860adcc10b3",
+  "stateHash": "f77f83283f7b069c64de2b393b824e23c9c3cb041f325b0f5d922110ef805397",
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
@@ -92,13 +85,11 @@
    ]
   },
   "summary": {
-   "blockers": [
-    "STATE_BITS_INVALID"
-   ],
+   "blockers": [],
    "reviews": [],
    "retained": [],
-   "auto_eligible": false,
-   "doubt_score": 100
+   "auto_eligible": true,
+   "doubt_score": 0
   },
   "writePreview": {
    "content_id": "46876478",

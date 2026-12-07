@@ -1,5 +1,5 @@
 {
- "capturedAt": "2026-12-07T17:16:45.827Z",
+ "capturedAt": "2026-12-07T19:06:17.777Z",
  "source": "sandbox copy of the real library (C:\\phc\\gate)",
  "fixtures": [
   {
@@ -38,38 +38,6 @@
    "file": "delete_preview_vigente.json",
    "name": "delete-preview--vigente",
    "state": "vigente, no doubts, decision approved",
-   "schema": "DeletePreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
-   "file": "preview_vigente_blocker.json",
-   "name": "preview--vigente-blocker",
-   "state": "vigente with a blocker flag",
-   "schema": "ReviewPreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
-   "file": "preview_quadratures_vigente_blocker.json",
-   "name": "preview-quadratures--vigente-blocker",
-   "state": "vigente with a blocker flag, with \"Editar cuadraturas\" data",
-   "schema": "ReviewPreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
-   "file": "waveform_3band_vigente_blocker.json",
-   "name": "waveform-3band--vigente-blocker",
-   "state": "vigente with a blocker flag",
-   "schema": "ThreeBandWaveform",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
-   "file": "delete_preview_vigente_blocker.json",
-   "name": "delete-preview--vigente-blocker",
-   "state": "vigente with a blocker flag",
    "schema": "DeletePreview",
    "httpStatus": 200,
    "expectOk": true

@@ -23,12 +23,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 
-from src.rekordbox_memorycue_colors import state_color
 
 CUE_LIMIT = 10
 
 BLOCKER, REVIEW, INFO, RETAINED = "blocker", "review", "info", "retained"
-BLOCKER_CODES = ("NOT_IN_REKORDBOX", "NO_GRID", "STATE_BITS_INVALID")
+BLOCKER_CODES = ("NOT_IN_REKORDBOX", "NO_GRID")
 # RETAINED: a general mechanism for "the system found an internal error it can't resolve and can't ask the
 # user to resolve either" - distinct from BLOCKER (asks for an action: import the track, re-analyze it) and
 # REVIEW (asks for a decision). A retained track never reaches Review's doubt list (not counted in
@@ -80,8 +79,10 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
     # summary.json (never read by Review). Confirmed 0 real NO_CUES cases across the whole library before this
     # change. `n == 0` can still reach here defensively (e.g. a manually-edited plan with no cues at all); it
     # simply falls through to the `return flags` just below, same as any other empty/ungridded track.
-    if any(state_color(c.get("state_bits"), c.get("state_scheme")) is None for c in cues):
-        flags.append(_flag("STATE_BITS_INVALID", BLOCKER, "Hay cues con un estado inválido: hay que re-analizar el track."))
+    # STATE_BITS_INVALID removed (2026-12-07): it validated cues against the old H/V/R / M/V/R tables, so every cue without
+    # `state_scheme` was judged by the wrong rules (39 healthy compressed plans were flagged AND, by returning early below,
+    # lost their other doubts). The only plan validator is now build_harm_plan_v1.validate_harm_plan(), applied when the plan
+    # is built: an invalid plan is a SYSTEM error (plan status FALLO), never a Review flag.
     if n > CUE_LIMIT:
         flags.append(_flag("OVER_LIMIT", REVIEW, f"Se proponen {n} cues y Rekordbox admite {CUE_LIMIT}: elegí cuáles quitar.", cues=n))
     # FEW_CUES removed entirely (2026-10-21, user decision): it only ever duplicated `n` (already available for
@@ -108,7 +109,7 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
         flags.append(_flag("ARC_LOW_BAND_FALLBACK", REVIEW,
                            f"Color decidido por la banda grave (la banda media/aguda no tenía energía real) en {where}: confirmá por oído.",
                            windows=harm["low_band_fallback"]))
-    if not (in_rekordbox and grid and n) or any(f["code"] == "STATE_BITS_INVALID" for f in flags):
+    if not (in_rekordbox and grid and n):
         return flags
     # LARGE_OFFSET: the REAL audio's kick onsets, during regular/non-fill groove runs, against Rekordbox's
     # grid - precomputed offline (scripts/product/grid_offset_review_v1.py) and attached as

@@ -1,0 +1,118 @@
+"""One-time migration for the 2026-12-07 change to build_harm_plan_v1.py (``state_scheme`` is now set in ONE place).
+
+Why this exists: editing build_harm_plan_v1.py changes ``code_fingerprint`` (track_fingerprint_v1.HARM_CODE_FILES), so every
+stored plan would count as "desactualizado" and the whole library would need a recompute - with a cold feature cache that
+is minutes per track. But this change moves NO computed value: the only difference in a plan is that the compressed
+plans' cues now carry ``state_scheme: "HARM"`` (the plain ones already had it). So, instead of recomputing, this script
+applies exactly that difference to the stored plans and re-stamps their code fingerprint. No audio is read, nothing is
+analysed, Rekordbox is never touched.
+
+Safety rules (each one is tested):
+  - DRY RUN by default; ``--apply`` is required to write, and writes go through harm_plan_store_v1 (atomic + .bak copy).
+  - A plan is only touched when its stored code_fingerprint equals the fingerprint of the code as it was BEFORE the change
+    (computed from git: ``--old-rev``, default HEAD). Anything else (stale for another reason) is left exactly as it is.
+  - Only the 8 HARM_CODE_FILES are compared; audio / grid / decisions fingerprints are never altered.
+  - Blocked plans (an open compás question) are re-stamped too - their content does not depend on this change either.
+  - Real data needs PHA_REAL_DATA_ACCESS=1 (pha_data_paths_v1), like every other script that touches data/.
+
+    python restamp_harm_plans_v1.py                  # dry run: counts only
+    python restamp_harm_plans_v1.py --apply          # write
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "product"))
+sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+
+import harm_plan_store_v1 as hps  # noqa: E402
+import track_fingerprint_v1 as tf  # noqa: E402
+import build_harm_plan_v1 as bhp  # noqa: E402
+
+
+def code_fingerprint_at(rev: str, root: Path = ROOT) -> str:
+    """The code fingerprint the files in tf.HARM_CODE_FILES had at git revision ``rev`` (same hashing as
+    track_fingerprint_v1.code_fingerprint(), bytes straight from git)."""
+    h = hashlib.sha256()
+    for rel in tf.HARM_CODE_FILES:
+        h.update(rel.encode("utf-8"))
+        blob = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=root, capture_output=True)
+        data = blob.stdout if blob.returncode == 0 else b"<missing>"
+        on_disk = root / rel
+        # git hands back LF; the working files on Windows are CRLF (autocrlf) and code_fingerprint() hashes the bytes on disk
+        crlf, lf = b"\r" + b"\n", b"\n"
+        if crlf not in data and on_disk.is_file() and crlf in on_disk.read_bytes():
+            data = data.replace(lf, crlf)
+        h.update(data)
+    return h.hexdigest()
+
+
+def restamp_store(old_code_fp: str, new_code_fp: str, store_dir: Path | None = None, apply: bool = False) -> dict:
+    report = {"restamped": 0, "tagged_cues_in_plans": 0, "left_alone_other_code": 0, "left_alone_failed": 0,
+              "already_current": 0, "details": []}
+    directory = hps.store_dir(store_dir)
+    for path in sorted(directory.glob("*.json")):
+        if ".bak." in path.name:
+            continue
+        cid = path.stem
+        doc = hps.load(cid, store_dir)
+        if not doc:
+            continue
+        fps = dict(doc.get("fingerprints") or {})
+        if doc.get("failed_reason") and not doc.get("plan"):
+            report["left_alone_failed"] += 1
+            continue
+        stored = fps.get("code_fingerprint")
+        if stored == new_code_fp:
+            report["already_current"] += 1
+            continue
+        if stored != old_code_fp:
+            report["left_alone_other_code"] += 1
+            report["details"].append({"content_id": cid, "why": "code fingerprint is neither the old nor the new one: stale for another reason"})
+            continue
+        fps["code_fingerprint"] = new_code_fp
+        if doc.get("plan"):
+            plan = dict(doc["plan"])
+            cues = plan.get("projected_cues")
+            if cues and any(c.get("state_scheme") != bhp.HARM_SCHEME for c in cues):
+                plan["projected_cues"] = bhp.tag_harm_cues(cues)
+                report["tagged_cues_in_plans"] += 1
+            problems = bhp.validate_harm_plan(plan)
+            if problems:  # never stamp an invalid plan as current: leave it for the batch (which will record the error)
+                report["left_alone_other_code"] += 1
+                report["details"].append({"content_id": cid, "why": "still invalid after tagging: " + "; ".join(problems[:3])})
+                continue
+            if apply:
+                hps.save_plan(cid, plan, fps, store_dir)
+        elif apply:  # blocked plan: unified_phase stored as blocked_info
+            hps.save_blocked(cid, doc["blocked_info"], fps, store_dir)
+        report["restamped"] += 1
+    return report
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--apply", action="store_true", help="write (default: dry run)")
+    ap.add_argument("--old-rev", default="HEAD", help="git revision of the code the stored plans were computed with")
+    ap.add_argument("--old-code-fp", help="the old code fingerprint itself (for a copy of the repo that has no .git)")
+    args = ap.parse_args(argv)
+    old, new = args.old_code_fp or code_fingerprint_at(args.old_rev), tf.code_fingerprint()
+    print(json.dumps({"old_code_fingerprint": old[:12], "new_code_fingerprint": new[:12], "apply": args.apply}))
+    if old == new:
+        print("nothing to do: the code is the same as at", args.old_rev)
+        return 0
+    report = restamp_store(old, new, apply=args.apply)
+    print(json.dumps({k: v for k, v in report.items() if k != "details"}, ensure_ascii=False))
+    for d in report["details"][:20]:
+        print("  left alone:", d)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

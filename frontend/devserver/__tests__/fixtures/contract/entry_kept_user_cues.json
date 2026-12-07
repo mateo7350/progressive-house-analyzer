@@ -14,21 +14,14 @@
   "hasGrid": true,
   "status": "vigente",
   "statusDetail": null,
-  "flags": [
-   {
-    "code": "STATE_BITS_INVALID",
-    "severity": "blocker",
-    "reason_es": "Hay cues con un estado inválido: hay que re-analizar el track.",
-    "data": {}
-   }
-  ],
-  "eligible": false,
-  "eligibilityReason": "Tiene dudas: revisalas.",
+  "flags": [],
+  "eligible": true,
+  "eligibilityReason": null,
   "manualEdit": false,
   "proposedCues": 10,
   "stale": false,
   "dbMatchesDecision": null,
-  "stateHash": "758a2008aa1fe123d80b9c6fa409bb92b0333905fc1cc2bbe2d54f8e3082cd14",
+  "stateHash": "1a620e7d1aeab17b969d4b2f69ae5d1288e101590b2e4731f9682d51c15df0ac",
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
@@ -47,17 +40,15 @@
    },
    "cue_overrides": {},
    "decided_at": null,
-   "fingerprint": "758a2008aa1fe123d80b9c6fa409bb92b0333905fc1cc2bbe2d54f8e3082cd14",
+   "fingerprint": "1a620e7d1aeab17b969d4b2f69ae5d1288e101590b2e4731f9682d51c15df0ac",
    "history": []
   },
   "summary": {
-   "blockers": [
-    "STATE_BITS_INVALID"
-   ],
+   "blockers": [],
    "reviews": [],
    "retained": [],
-   "auto_eligible": false,
-   "doubt_score": 100
+   "auto_eligible": true,
+   "doubt_score": 0
   },
   "key": "113002289",
   "source": "old",

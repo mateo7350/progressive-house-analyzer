@@ -364,6 +364,9 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
                                    human_phrase_residue=residues["frase"]["residue"],
                                    precomputed_anchors=anchors_result, precomputed_track=track_result,
                                    human_section_decisions=section_decisions)
+        problems = bhp.validate_harm_plan(plan)
+        if problems:  # never published as a plan: it becomes a system error (D12), not something Review would show
+            raise ValueError("plan HARM inválido: " + "; ".join(problems[:5]))
     except Exception as exc:  # noqa: BLE001 - D12: a real bug, logged with its traceback, never silent
         tb = traceback.format_exc()
         hps.save_failure(content_id, f"{type(exc).__name__}: {exc}", fp, store_dir)
