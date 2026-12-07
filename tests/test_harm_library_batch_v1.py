@@ -266,6 +266,24 @@ class MarkSectionConsumptionTests(unittest.TestCase):
         self.assertEqual(report, {"respetada": 1, "conflicto": 0})
 
 
+class VozConsumptionIsPerAnswerTests(unittest.TestCase):
+    """2026-12-07: an answer is "in conflict" only if it is one of the SUBSTANTIVE answers a conflict is about - touching a
+    conflict window by a sliver is not enough."""
+
+    def test_only_the_answers_a_conflict_is_about_are_marked_conflicto(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            real = hd.record("1", "voz", 0, 120.0, 0, "q", "si", end_seconds=136.0, directory=d)
+            sliver_owner = hd.record("1", "voz", 0, 84.0, 0, "q", "si", end_seconds=100.4, directory=d)
+            plan = {"human_vocal_conflicts": [{"quadrature": 6, "start_seconds": 116.0, "end_seconds": 132.0, "automatic_vocal": 0,
+                                               "touching_answers": [{"start": 120.0, "end": 136.0, "vocal": 1}]}]}
+            report = hlb._mark_voz_consumption("1", [real, sliver_owner], plan, d)
+            self.assertEqual(report, {"respetada": 1, "conflicto": 1})
+            status = {x["decision_id"]: x["consumed_status"] for x in hd.load("1", d)}
+            self.assertEqual((status[real["decision_id"]], status[sliver_owner["decision_id"]]), ("conflicto", "respetada"))
+
+
 class ConservativeVozAnswerIsConsumedTests(unittest.TestCase):
     """2026-12-07: "no se puede saber" on a voz question keeps the automatic detection; nobody reads it as a verdict, so
     it used to stay unconsumed forever and the A2 alarm called it a real system error on every run."""

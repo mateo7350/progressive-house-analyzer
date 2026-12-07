@@ -1,4 +1,12 @@
-"""One-time migration for the 2026-12-07 change to build_harm_plan_v1.py (``state_scheme`` is now set in ONE place).
+"""One-time migrations for changes to build_harm_plan_v1.py that move no audio-derived value (no audio is ever read):
+
+  - 2026-12-07 (1): ``state_scheme`` is set in ONE place - compressed plans' cues now carry "HARM".
+  - 2026-12-07 (2): a human voice answer that overlaps a window by < 1 s ("roce") is not a conflict. The stored
+    ``human_vocal_conflicts`` are re-derived from their own stored fields with the SAME function the plan builder uses
+    (build_harm_plan_v1.vocal_conflict), and the voice answers that were only "in conflict" because of a sliver go back to
+    "respetada" in human_decisions_v1 (they were consumed; nothing else about them changes).
+
+The text below is the first migration's rationale; it applies to both.
 
 Why this exists: editing build_harm_plan_v1.py changes ``code_fingerprint`` (track_fingerprint_v1.HARM_CODE_FILES), so every
 stored plan would count as "desactualizado" and the whole library would need a recompute - with a cold feature cache that
@@ -32,6 +40,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "product"))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 
 import harm_plan_store_v1 as hps  # noqa: E402
+import human_decisions_v1 as hd  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
 import build_harm_plan_v1 as bhp  # noqa: E402
 
@@ -53,9 +62,36 @@ def code_fingerprint_at(rev: str, root: Path = ROOT) -> str:
     return h.hexdigest()
 
 
-def restamp_store(old_code_fp: str, new_code_fp: str, store_dir: Path | None = None, apply: bool = False) -> dict:
+def refilter_vocal_conflicts(plan: dict) -> list[dict]:
+    """The plan's ``human_vocal_conflicts`` as the CURRENT builder would produce them, from the plan's own stored data."""
+    out = []
+    for c in plan.get("human_vocal_conflicts") or []:
+        item = bhp.vocal_conflict(c["quadrature"], c["start_seconds"], c["end_seconds"], c["automatic_vocal"], c["touching_answers"])
+        if item is not None:
+            out.append(item)
+    return out
+
+
+def release_sliver_only_voice_conflicts(content_id: str, plan: dict, decisions_dir: Path | None = None, apply: bool = False) -> int:
+    """Voice answers still marked "conflicto" although none of the plan's (substantive) conflicts is about them -> "respetada"."""
+    in_conflict = [(a["start"], a["end"]) for c in plan.get("human_vocal_conflicts") or [] for a in c.get("touching_answers") or []]
+    released = 0
+    for d in hd.load(content_id, decisions_dir):
+        if d["kind"] != "voz" or not d["closes"] or d["consumed_status"] != "conflicto" or d.get("end_seconds") is None:
+            continue
+        if any(abs(s - d["seconds"]) < 1e-6 and abs(e - d["end_seconds"]) < 1e-6 for s, e in in_conflict):
+            continue
+        if apply:
+            hd.mark_consumption(content_id, d["decision_id"], "respetada", decisions_dir)
+        released += 1
+    return released
+
+
+def restamp_store(old_code_fp: str, new_code_fp: str, store_dir: Path | None = None, apply: bool = False,
+                  decisions_dir: Path | None = None) -> dict:
     report = {"restamped": 0, "tagged_cues_in_plans": 0, "left_alone_other_code": 0, "left_alone_failed": 0,
-              "already_current": 0, "details": []}
+              "already_current": 0, "vocal_conflicts_before": 0, "vocal_conflicts_after": 0,
+              "voice_answers_released_from_conflict": 0, "details": []}
     directory = hps.store_dir(store_dir)
     for path in sorted(directory.glob("*.json")):
         if ".bak." in path.name:
@@ -83,11 +119,16 @@ def restamp_store(old_code_fp: str, new_code_fp: str, store_dir: Path | None = N
             if cues and any(c.get("state_scheme") != bhp.HARM_SCHEME for c in cues):
                 plan["projected_cues"] = bhp.tag_harm_cues(cues)
                 report["tagged_cues_in_plans"] += 1
+            if plan.get("human_vocal_conflicts"):
+                report["vocal_conflicts_before"] += len(plan["human_vocal_conflicts"])
+                plan["human_vocal_conflicts"] = refilter_vocal_conflicts(plan)
+                report["vocal_conflicts_after"] += len(plan["human_vocal_conflicts"])
             problems = bhp.validate_harm_plan(plan)
             if problems:  # never stamp an invalid plan as current: leave it for the batch (which will record the error)
                 report["left_alone_other_code"] += 1
                 report["details"].append({"content_id": cid, "why": "still invalid after tagging: " + "; ".join(problems[:3])})
                 continue
+            report["voice_answers_released_from_conflict"] += release_sliver_only_voice_conflicts(cid, plan, decisions_dir, apply)
             if apply:
                 hps.save_plan(cid, plan, fps, store_dir)
         elif apply:  # blocked plan: unified_phase stored as blocked_info

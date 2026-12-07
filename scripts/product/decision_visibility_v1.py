@@ -1,0 +1,120 @@
+"""Invariant (2026-12-07): the automatic calculation never overrides a human answer IN SILENCE.
+
+Every human decision the Bloque D consumed as "conflicto" - the plan did not follow it - must have a VISIBLE destination:
+
+  - "question"  : an open question in Review/Dudas that asks about it again;
+  - "retained"  : a note that the answer was kept aside (not used), with its reason;
+  - "replaced"  : a record that it was replaced by HARM's own definition, with its reason (``replaced_reason`` on the decision).
+
+A conflict with none of the three is a MUTE conflict: a final state nobody can see. ``silent_conflicts()`` finds them,
+``sweep()`` runs it over the whole store, and tests/test_decision_visibility_v1.py checks the rule for EVERY decision kind
+(a new kind in human_decisions_v1.KINDS fails the test until it has a handler here).
+
+What each kind's destination is TODAY:
+  cue     -> question (cue_conflict) while the plan carries ``human_cue_decision_conflicts``.
+  compas  -> question while the track still has a blocked compás question.
+  frase   -> question while the plan still has an open phrase conflict.
+  seccion -> question while the plan reports ``section_plan.order_conflict`` (the section screen shows it).
+  voz     -> NONE YET: the policy for voice answers that disagree with the automatic voice is waiting on a listening test
+             (vocal_conflict_policy_v1.py has both candidate policies, unwired). Until it is applied, a substantive voice
+             conflict is a known mute conflict and is reported as such, never hidden.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Callable
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "product"))
+
+import human_decisions_v1 as hd  # noqa: E402
+
+QUESTION, RETAINED, REPLACED = "question", "retained", "replaced"
+
+# Kinds whose mute conflicts are a KNOWN, REPORTED gap waiting on a decision (see the module docstring): the batch counts and
+# prints them but does not fail the run for them. Any OTHER kind with a mute conflict is a system error. Empty this set the
+# moment a voice policy is applied (the expectedFailure test in tests/test_decision_visibility_v1.py will force it).
+KNOWN_UNRESOLVED_KINDS = frozenset({"voz"})
+
+
+def _voz_destination(decision: dict, plan: dict, doc: dict) -> str | None:
+    if decision.get("replaced_reason"):  # policy B: kept visible as "reemplazada por la definición de HARM"
+        return REPLACED
+    return None  # policy A (a Dudas question for the intermediate cases) is not applied yet
+
+
+def _cue_destination(decision: dict, plan: dict, doc: dict) -> str | None:
+    return QUESTION if plan.get("human_cue_decision_conflicts") else None
+
+
+def _compas_destination(decision: dict, plan: dict, doc: dict) -> str | None:
+    return QUESTION if doc.get("blocked_info") else None
+
+
+def _frase_destination(decision: dict, plan: dict, doc: dict) -> str | None:
+    return QUESTION if (plan.get("unified_phase") or {}).get("phrase_status") == "conflicto" else None
+
+
+def _seccion_destination(decision: dict, plan: dict, doc: dict) -> str | None:
+    return QUESTION if (plan.get("section_plan") or {}).get("order_conflict") else None
+
+
+# One handler per decision kind. A kind without a handler is a TEST failure (see the test), never a silent default.
+DESTINATIONS: dict[str, Callable[[dict, dict, dict], str | None]] = {
+    "voz": _voz_destination,
+    "cue": _cue_destination,
+    "compas": _compas_destination,
+    "frase": _frase_destination,
+    "seccion": _seccion_destination,
+}
+
+
+def destination_of(decision: dict, doc: dict) -> str | None:
+    """Where the person can SEE this conflict, or None (mute). ``doc`` = the track's stored plan document (harm_plan_store_v1)."""
+    plan = (doc or {}).get("plan") or {}
+    return DESTINATIONS[decision["kind"]](decision, plan, doc or {})
+
+
+def silent_conflicts(content_id: str, doc: dict | None, decisions: list[dict]) -> list[dict]:
+    """The closed decisions of this track that were consumed as "conflicto" and have no visible destination."""
+    return [d for d in decisions
+            if d.get("closes") and d.get("consumed_status") == "conflicto" and destination_of(d, doc or {}) is None]
+
+
+def sweep(plan_store_dir: Path | None = None, decisions_dir: Path | None = None) -> dict:
+    """Runs the invariant over every track with decisions. {"conflicts": n, "visible": {...by destination}, "silent": [...]}"""
+    import harm_plan_store_v1 as hps
+    directory = decisions_dir or hd.store_dir()
+    report = {"conflicts": 0, "visible": {}, "silent": [], "silent_by_kind": {}}
+    for path in sorted(Path(directory).glob("*.json")):
+        if ".bak" in path.name:
+            continue
+        cid = path.stem
+        doc = hps.load(cid, plan_store_dir)
+        for d in hd.load(cid, decisions_dir):
+            if not d.get("closes") or d.get("consumed_status") != "conflicto":
+                continue
+            report["conflicts"] += 1
+            dest = destination_of(d, doc or {})
+            if dest is None:
+                report["silent"].append({"content_id": cid, "kind": d["kind"], "decision_id": d["decision_id"],
+                                         "answered_at": d.get("answered_at"), "seconds": d.get("seconds"), "end_seconds": d.get("end_seconds")})
+                report["silent_by_kind"][d["kind"]] = report["silent_by_kind"].get(d["kind"], 0) + 1
+            else:
+                report["visible"][(d["kind"], dest)] = report["visible"].get((d["kind"], dest), 0) + 1
+    return report
+
+
+def main() -> int:
+    r = sweep()
+    print(f"human decisions consumed as 'conflicto': {r['conflicts']}")
+    for (kind, dest), n in sorted(r["visible"].items()):
+        print(f"  visible  {kind:8s} -> {dest}: {n}")
+    for kind, n in sorted(r["silent_by_kind"].items()):
+        print(f"  MUTE     {kind:8s}: {n}")
+    return 1 if r["silent"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
