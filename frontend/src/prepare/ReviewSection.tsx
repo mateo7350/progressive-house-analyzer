@@ -1281,6 +1281,7 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
                           )}
                         </div>
                         <div style={{ fontSize: 12.5, color: colors.textDim, marginBottom: 10 }}>{q.message}</div>
+                        {q.context && <div style={{ fontSize: 12, color: colors.textFaint, marginBottom: 10 }}>{q.context}</div>}
                         {q.kind === 'compas' && q.fixGridOption && (
                           <div style={{ marginBottom: 10 }}>
                             <div style={{ fontSize: 11.5, color: colors.textFaint, marginBottom: 6 }}>{q.fixGridOption.explanation}</div>

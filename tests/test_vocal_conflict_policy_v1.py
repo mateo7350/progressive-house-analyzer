@@ -65,10 +65,34 @@ class PolicyBTests(unittest.TestCase):
         self.assertEqual(dv.destination_of(r, {"plan": {}}), dv.REPLACED)  # the invariant accepts it as a visible destination
 
 
-class NotAppliedTests(unittest.TestCase):
-    def test_nothing_in_the_live_pipeline_imports_the_policies(self):
-        """They stay unwired until the listening test decides: only the listening-prep script (and tests) may import them."""
-        allowed = {"vocal_conflict_policy_v1.py", "prepare_voz_listening_v1.py"}
+class LegacyResolutionTests(unittest.TestCase):
+    """The final policy table (2026-12-07), one cell per row."""
+
+    def test_the_table(self):
+        r = vcp.legacy_resolution
+        self.assertEqual(r(0.05, 1, 0), vcp.REPLACE)
+        self.assertEqual(r(0.2999, 1, 0), vcp.REPLACE)
+        self.assertEqual(r(0.30, 1, 0), vcp.ASK)
+        self.assertEqual(r(0.35, 1, 0), vcp.ASK)
+        self.assertEqual(r(0.45, 0, 1), vcp.ASK)
+        self.assertEqual(r(0.50, 0, 1), vcp.ASK)
+        self.assertEqual(r(0.80, 0, 1), vcp.ASK)
+        for agrees in ((0.05, 0, 0), (0.9, 1, 1), (0.35, 0, 0), (0.45, 1, 1)):
+            self.assertIsNone(r(*agrees))
+        self.assertIsNone(r(None, 1, 0))  # no coverage evidence: no policy
+
+    def test_the_zone_is_the_doubt_zone_dudas_already_uses(self):
+        import review_questions_v1 as rq
+        self.assertAlmostEqual(vcp.DOUBT_LOW, 0.40 - rq.VOCAL_UNCERTAIN_MARGIN)
+        self.assertAlmostEqual(vcp.DOUBT_HIGH, 0.40 + rq.VOCAL_UNCERTAIN_MARGIN)
+
+
+class WiredWhereIntendedTests(unittest.TestCase):
+    def test_only_the_intended_modules_import_the_policy(self):
+        """Applied 2026-12-07 after the listening test: the plan builder (decides), the batch (marks the legacy answers and their
+        consumption), Dudas (asks) and the listening-prep script. Nothing else gets a second copy of the thresholds."""
+        allowed = {"vocal_conflict_policy_v1.py", "prepare_voz_listening_v1.py", "build_harm_plan_v1.py",
+                   "harm_library_batch_v1.py", "review_questions_v1.py"}
         offenders = []
         for sub in ("scripts", "src"):
             for path in (ROOT / sub).rglob("*.py"):

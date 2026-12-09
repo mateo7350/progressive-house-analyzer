@@ -763,5 +763,65 @@ class VocalConflictsIgnoreSliversTests(unittest.TestCase):
         self.assertEqual(len(out["human_vocal_conflicts"]), 1)
 
 
+class FinalVoicePolicyTests(unittest.TestCase):
+    """2026-12-07: old Vocales-era answers (flag "legacy") go through the final policy, in conflict or not; newer answers win."""
+    W = {"quadrature": 5, "start_seconds": 100.0, "end_seconds": 116.0}
+
+    def run_cv(self, answers, coverage, vbit):
+        from unittest.mock import patch as _patch
+        meta = [{"quadrature": 5, "real_coverage": coverage, "vocal": vbit}]
+        with _patch.object(bhp, "post_vocal_v2", return_value=([vbit], meta)),                 _patch.object(bhp.hc, "weighted_chroma_vector", return_value=([0.0] * 12, 1.0)),                 _patch.object(bhp.hc, "_band_fit", return_value=type("F", (), {"near_ties": 0, "arc_scores": {}})()),                 _patch.object(bhp.hc, "decide_color", return_value=("1", "x", "confident")):
+            return bhp.color_and_vocal("x.wav", [self.W], [], answers, precomputed_track={})
+
+    def voice_bit(self, out):
+        return out["rows"][0]["state_bits"][1]
+
+    FULL_SI = {"start": 99.0, "end": 117.0, "vocal": 1, "legacy": True}
+    FULL_NO = {"start": 99.0, "end": 117.0, "vocal": 0, "legacy": True}
+
+    def test_old_voice_answer_with_low_detector_coverage_is_replaced_by_the_automatic_voice(self):
+        out = self.run_cv([self.FULL_SI], 0.05, 0)
+        self.assertEqual(self.voice_bit(out), "0")  # it was pink before this policy; now it has its harmonic colour
+        self.assertEqual(len(out["human_vocal_replaced"]), 1)
+        self.assertEqual(out["human_vocal_replaced"][0]["reason"], bhp.vcp.REPLACED_REASON)
+        self.assertEqual((out["human_vocal_questions"], out["human_vocal_conflicts"]), ([], []))
+
+    def test_old_answer_in_the_doubt_zone_becomes_a_question_and_keeps_its_value_until_answered(self):
+        out = self.run_cv([self.FULL_SI], 0.35, 0)
+        self.assertEqual(self.voice_bit(out), "1")
+        self.assertEqual(len(out["human_vocal_questions"]), 1)
+        self.assertEqual(out["human_vocal_replaced"], [])
+
+    def test_a_partial_old_answer_in_the_doubt_zone_asks_and_the_automatic_voice_stands(self):
+        out = self.run_cv([{"start": 100.0, "end": 108.0, "vocal": 1, "legacy": True}], 0.35, 0)
+        self.assertEqual(self.voice_bit(out), "0")
+        self.assertEqual(len(out["human_vocal_questions"]), 1)
+        self.assertEqual(out["human_vocal_conflicts"], [])
+
+    def test_old_no_voice_answer_against_a_high_coverage_asks(self):
+        out = self.run_cv([self.FULL_NO], 0.8, 1)
+        self.assertEqual(self.voice_bit(out), "0")
+        self.assertEqual(len(out["human_vocal_questions"]), 1)
+
+    def test_an_old_answer_that_agrees_with_the_automatic_voice_asks_nothing(self):
+        for answer, cov, vbit in ((self.FULL_SI, 0.9, 1), (self.FULL_NO, 0.05, 0)):
+            out = self.run_cv([answer], cov, vbit)
+            self.assertEqual((out["human_vocal_replaced"], out["human_vocal_questions"], out["human_vocal_conflicts"]), ([], [], []))
+
+    def test_a_newer_answer_always_wins_over_the_old_one(self):
+        newer = {"start": 100.0, "end": 116.0, "vocal": 0}
+        out = self.run_cv([self.FULL_SI, newer], 0.35, 0)
+        self.assertEqual(self.voice_bit(out), "0")
+        self.assertEqual((out["human_vocal_replaced"], out["human_vocal_questions"]), ([], []))
+        newer_yes = {"start": 100.0, "end": 116.0, "vocal": 1}
+        out = self.run_cv([self.FULL_NO, newer_yes], 0.05, 0)
+        self.assertEqual(self.voice_bit(out), "1")
+
+    def test_no_coverage_evidence_keeps_the_previous_behaviour(self):
+        out = self.run_cv([self.FULL_SI], None, 0)
+        self.assertEqual(self.voice_bit(out), "1")
+        self.assertEqual((out["human_vocal_replaced"], out["human_vocal_questions"]), ([], []))
+
+
 if __name__ == "__main__":
     unittest.main()

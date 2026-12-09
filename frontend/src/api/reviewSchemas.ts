@@ -201,6 +201,7 @@ export const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   quadrature: num.optional(),
   currentVocal: numNull.optional(),
   realCoverage: numNull.optional(),
+  context: str.optional(),
   conflictKind: str.optional(),
 })
 /** `optionsByKind`: what a person can DO with each kind of question, declared by the backend (review_questions_v1.QUESTION_OPTIONS). */

@@ -63,6 +63,8 @@ export interface DudaQuestion {
   quadrature?: number
   currentVocal?: number | null
   realCoverage?: number | null
+  /** an old-era answer this question is about, e.g. "el 28/9 dijiste «hay voz» en 2:10–2:26" */
+  context?: string
   // cue_conflict only
   conflictKind?: string
 }

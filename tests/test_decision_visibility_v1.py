@@ -55,17 +55,25 @@ class ConflictsHaveAVisibleDestinationTests(unittest.TestCase):
         self.assertEqual(dv.silent_conflicts("1", MUTE["cue"], [{**decision("cue"), "closes": False}]), [])
 
     def test_a_replaced_voice_answer_counts_as_visible(self):
-        d = decision("voz", replaced_reason="reemplazada por la definición de HARM")
-        self.assertEqual(dv.destination_of(d, MUTE["voz"]), dv.REPLACED)
-        self.assertEqual(dv.silent_conflicts("1", MUTE["voz"], [d]), [])
-
-    @unittest.expectedFailure
-    def test_a_voice_conflict_has_a_visible_destination(self):
-        """KNOWN GAP, on purpose: the policy for voice answers that disagree with the automatic voice waits on a listening test
-        (Policy A: a Dudas question / Policy B: a "reemplazada" record). When one is applied this starts passing -> this
-        'unexpected success' fails the run until the decorator is removed, so the gap cannot be forgotten."""
+        """2026-12-07 final voice policy: the plan keeps the replaced old answer (with its reason) in human_vocal_replaced."""
         d = decision("voz")
-        self.assertEqual(dv.silent_conflicts("1", MUTE["voz"], [d]), [])
+        doc = {"plan": {"human_vocal_replaced": [{"answers": [{"start": 10.0, "end": 26.0, "vocal": 1}], "reason": "x"}]}}
+        self.assertEqual(dv.destination_of(d, doc), dv.REPLACED)
+        self.assertEqual(dv.silent_conflicts("1", doc, [d]), [])
+
+    def test_a_voice_answer_turned_into_a_dudas_question_counts_as_visible(self):
+        d = decision("voz")
+        doc = {"plan": {"human_vocal_questions": [{"answers": [{"start": 10.0, "end": 26.0, "vocal": 1}]}]}}
+        self.assertEqual(dv.destination_of(d, doc), dv.QUESTION)
+        self.assertEqual(dv.silent_conflicts("1", doc, [d]), [])
+
+    def test_a_voice_conflict_the_plan_does_not_mention_is_still_mute(self):
+        other = {"plan": {"human_vocal_replaced": [{"answers": [{"start": 99.0, "end": 115.0, "vocal": 1}]}]}}
+        self.assertEqual(len(dv.silent_conflicts("1", other, [decision("voz")])), 1)
+
+    def test_no_kind_is_a_known_gap_any_more(self):
+        """The voice policy is applied: every kind with a mute conflict is a real error (the batch alarm fails the run)."""
+        self.assertEqual(dv.KNOWN_UNRESOLVED_KINDS, frozenset())
 
 
 class SweepTests(unittest.TestCase):

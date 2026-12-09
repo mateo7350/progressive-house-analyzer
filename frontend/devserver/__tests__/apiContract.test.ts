@@ -111,6 +111,7 @@ const MAY_BE_ABSENT: Record<string, string> = {
   '.questions[].candidates[].seconds': 'only when the candidate has a real time',
   '.questions[].candidates[].mmss': 'only when the candidate has a real time',
   '.questions[].conflictKind': 'cue_conflict questions only',
+  '.questions[].context': 'voz questions about an old-era answer only',
   '.questions[].currentVocal': 'voz questions only',
   '.questions[].endSeconds': 'voz questions only',
   '.questions[].fixGridOption': 'compás questions only',

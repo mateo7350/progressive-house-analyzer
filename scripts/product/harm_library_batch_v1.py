@@ -63,6 +63,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "product"))
 import rekordbox_sync as sync  # noqa: E402
 import harm_plan_store_v1 as hps  # noqa: E402
 import decision_visibility_v1 as dvz  # noqa: E402
+import vocal_conflict_policy_v1 as vcp  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
 import build_harm_plan_v1 as bhp  # noqa: E402
 import vocal_questions as vq  # noqa: E402
@@ -200,7 +201,8 @@ def human_voz_answers(content_id: str, directory: Path | None = None) -> tuple[l
     the raw decisions for consumption-marking afterward)."""
     closed = [d for d in hd.load(content_id, directory) if d["kind"] == "voz" and d["closes"]
              and d["answer"] in ("si", "no") and d.get("end_seconds") is not None]
-    answers = [{"start": d["seconds"], "end": d["end_seconds"], "vocal": 1 if d["answer"] == "si" else 0}
+    answers = [{"start": d["seconds"], "end": d["end_seconds"], "vocal": 1 if d["answer"] == "si" else 0,
+                "legacy": d.get("source") == vcp.LEGACY_SOURCE}  # old Vocales-era answers go through the final policy
               for d in closed]
     return answers, closed
 
@@ -252,6 +254,11 @@ def _mark_conservative_voz_consumption(content_id: str, directory: Path | None =
 def _mark_voz_consumption(content_id: str, voz_decisions: list[dict], plan: dict,
                           directory: Path | None = None) -> dict:
     conflicts = plan.get("human_vocal_conflicts") or []
+    # 2026-12-07 final voice policy: an old answer the plan REPLACED (detector coverage < 0.30) or turned into a Dudas QUESTION is
+    # "conflicto" too - and visible (decision_visibility_v1: REPLACED / QUESTION), never mute
+    for key in ("human_vocal_replaced", "human_vocal_questions"):
+        conflicts = conflicts + [{"start_seconds": e["start_seconds"], "end_seconds": e["end_seconds"], "touching_answers": e["answers"]}
+                                 for e in plan.get(key) or []]
     report = {"respetada": 0, "conflicto": 0}
     for d in voz_decisions:
         # 2026-12-07: "in conflict" = this very answer is one of the SUBSTANTIVE answers a conflict is about - not merely

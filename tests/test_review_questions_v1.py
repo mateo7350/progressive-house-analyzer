@@ -292,6 +292,38 @@ class OpenVocalQuestionsTests(unittest.TestCase):
         self.assertEqual(rq.open_vocal_questions(self.store_dir, self.decisions_dir), [])
 
 
+class OldAnswerVoiceQuestionsTests(unittest.TestCase):
+    """2026-12-07 final voice policy: an OLD-era answer that contradicts the automatic voice in the doubt zone becomes a Dudas
+    question (the plan lists it in human_vocal_questions) with the old answer as context; a newer answer closes it."""
+    ENTRY = {"quadrature": 2, "start_seconds": 16.0, "end_seconds": 32.0, "automatic_vocal": 0, "real_coverage": 0.35,
+             "answers": [{"start": 14.0, "end": 32.0, "vocal": 1}]}
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.decisions_dir = Path(self._tmp.name) / "decisions"
+        plan = {**VOCAL_PLAN, "human_vocal_questions": [self.ENTRY],
+                "vocal_meta": [{"quadrature": 1, "real_coverage": 0.0, "vocal": 0}, {"quadrature": 2, "real_coverage": 0.35, "vocal": 0},
+                               {"quadrature": 3, "real_coverage": 0.95, "vocal": 1}],
+                "rows": [{"quadrature": q, "state_bits": b} for q, b in ((1, "000"), (2, "010"), (3, "010"))]}
+        hps.save_plan("1", plan, FP, self.store_dir)
+        hd.record("1", "voz", 0, 14.0, 0, "q", "si", end_seconds=32.0, directory=self.decisions_dir, source="vocal_answers_migration_v1")
+
+    def test_the_old_answer_is_asked_again_with_the_old_answer_as_context(self):
+        qs = rq.open_vocal_questions(self.store_dir, self.decisions_dir)
+        self.assertEqual([q["quadrature"] for q in qs], [2])
+        self.assertIn("dijiste «hay voz» en 0:14–0:32", qs[0]["context"])
+        self.assertEqual(qs[0]["current_vocal"], 1)  # what the plan uses today (the old answer) until the person answers
+
+    def test_a_newer_answer_closes_the_question(self):
+        hd.record("1", "voz", 0, 16.0, 0, "q", "no", end_seconds=32.0, directory=self.decisions_dir)
+        self.assertEqual(rq.open_vocal_questions(self.store_dir, self.decisions_dir), [])
+
+    def test_the_question_text_is_the_official_definition(self):
+        self.assertEqual(rq.vcp.VOICE_QUESTION_TEXT, "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)")
+
+
 class AnswerUnknownTests(unittest.TestCase):
     """2026-12-07: "No se puede saber" in the Dudas tab - the same closing answer the terminal command always had
     (human_decisions_v1.CLOSING_ANSWERS), with the conservative default each kind adopts."""
@@ -358,7 +390,7 @@ class AnswerVocalQuestionTests(unittest.TestCase):
             self.skipTest("harm_library_batch_v1 not importable here (.venv, not .venv-rekordbox-audit)")
         rq.answer_vocal_question("1", 16.0, 32.0, "no", self.decisions_dir)
         answers, closed = hlb.human_voz_answers("1", self.decisions_dir)
-        self.assertEqual(answers, [{"start": 16.0, "end": 32.0, "vocal": 0}])
+        self.assertEqual(answers, [{"start": 16.0, "end": 32.0, "vocal": 0, "legacy": False}])  # a new answer is never legacy
         self.assertEqual(len(closed), 1)
 
     def test_an_invalid_answer_is_rejected(self):
@@ -566,7 +598,7 @@ class OpenDudasQuestionsContractTests(unittest.TestCase):
 
 class ValidateDudasQuestionTests(unittest.TestCase):
     VALID = {"id": "voz:1:2", "kind": "voz", "contentId": "1", "seconds": 16.0, "bar": 3, "pulse": 1,
-            "barLabel": "Compás 3 · pulso 1", "message": "¿Hay voz en este tramo?"}
+            "barLabel": "Compás 3 · pulso 1", "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)"}
 
     def test_a_real_shaped_question_passes(self):
         rq.validate_dudas_question(dict(self.VALID))  # never raises

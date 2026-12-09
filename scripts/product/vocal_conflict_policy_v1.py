@@ -28,7 +28,32 @@ MIN_CONFLICT_OVERLAP_SECONDS = 1.0
 
 ROCE, INTERMEDIO, SUSTANCIAL = "roce", "intermedio", "sustancial"
 SUSTANCIAL_FRACTION = 0.75  # 24 of the window's 32 pulses
-REPLACED_REASON = "reemplazada por la definición de HARM"
+REPLACED_REASON = "criterio anterior a HARM; reemplazada según la muestra escuchada el 7/12"
+
+# 2026-12-07 - THE OFFICIAL DEFINITION OF "VOZ" (decided by the person after listening to 5 stretches; 0 of 5 were sustained voice):
+# "Voz" es algo cantado que chocaría con otra vocal en una mezcla. Los recortes cortos no cuentan.
+VOICE_DEFINITION = "Voz es algo cantado que chocaría con otra vocal en una mezcla. Los recortes cortos no cuentan."
+VOICE_QUESTION_TEXT = "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)"
+
+# THE FINAL POLICY, for every voice answer of the old Vocales era (decision source LEGACY_SOURCE), in conflict or not:
+#   detector coverage < 0.30, old "hay voz"                         -> REPLACED: the plan uses the automatic voice
+#   0.30 <= coverage <= 0.50 (= post_vocal_v2's 0.40 +- 0.10, the doubt zone Dudas already uses), old answer contradicts the
+#   automatic voice, or coverage > 0.50 and the old answer ("no hay voz") contradicts it  -> a voice question in Dudas
+#   the old answer coincides with the automatic voice                -> nothing to do
+# Answers the person gives from now on (any other source) always win, unchanged.
+LEGACY_SOURCE = "vocal_answers_migration_v1"
+DOUBT_LOW, DOUBT_HIGH = 0.30, 0.50
+REPLACE, ASK = "reemplazada", "pregunta"
+
+
+def legacy_resolution(real_coverage, human_vocal, automatic_vocal) -> str | None:
+    """REPLACE / ASK / None for one window the old answer says ``human_vocal`` (0/1) about, the automatic voice says
+    ``automatic_vocal`` and the detector's real_coverage is ``real_coverage`` (None = no evidence: no policy, old behaviour)."""
+    if real_coverage is None or human_vocal is None or human_vocal == automatic_vocal:
+        return None
+    if real_coverage < DOUBT_LOW - 1e-9:
+        return REPLACE if human_vocal == 1 else None
+    return ASK
 
 
 def _overlap(a0: float, a1: float, b0: float, b1: float) -> float:

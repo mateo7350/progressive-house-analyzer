@@ -29,6 +29,7 @@ HARM_CODE_FILES = (
     "scripts/product/phase_anchors_v1.py",
     "scripts/product/harmonic_compat_color_v1.py",
     "scripts/product/post_vocal_v2.py",
+    "scripts/product/vocal_conflict_policy_v1.py",
     "scripts/product/cue_times_v1.py",
     "scripts/product/local_marker_v1.py",
     "scripts/product/kick_anchor_review_v1.py",

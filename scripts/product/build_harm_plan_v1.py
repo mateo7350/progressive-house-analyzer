@@ -51,6 +51,7 @@ from post_vocal_v2 import post_vocal_v2  # noqa: E402
 from src.memory_cue_projection import project_state_runs  # noqa: E402
 import cue_plan_adapter_v1 as cpa  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
+import vocal_conflict_policy_v1 as vcp  # noqa: E402 - the final policy for old-era voice answers
 
 CUADRATURA = 32  # one quadrature = 32 pulses (matches cue_times_v1.CUADRATURA / track_plan_v1.CUADRATURA)
 _LABEL_BY_INT = {0: "PINK", 1: "RED", 2: "ORANGE", 3: "YELLOW", 4: "GREEN", 5: "AQUAMARINE", 6: "BLUE", 7: "PURPLE"}
@@ -491,10 +492,38 @@ def color_and_vocal(path: str, windows: list[dict], native_vocal: list[dict],
     existed - this module still never writes to disk itself, caching is the caller's job."""
     track = precomputed_track if precomputed_track is not None else hc.analyze_track(path)
     vocal_bits, vocal_meta = post_vocal_v2(native_vocal, windows)
-    rows, nonadj, low_fb, human_conflicts = [], [], [], []
-    for q, vbit in zip(windows, vocal_bits):
-        inherited, touching = human_vocal_for_window(q, list(human_vocal_answers))
-        if inherited is not None:
+    rows, nonadj, low_fb, human_conflicts, replaced, asked = [], [], [], [], [], []
+    new_answers = [a for a in human_vocal_answers if not a.get("legacy")]
+    old_answers = [a for a in human_vocal_answers if a.get("legacy")]
+    for q, vbit, vmeta in zip(windows, vocal_bits, vocal_meta):
+        # an answer the person gave AFTER the old Vocales era always wins, unchanged; the old-era answers (flag "legacy")
+        # only count where no newer answer touches the window, and then under the final policy (vocal_conflict_policy_v1)
+        inherited, touching = human_vocal_for_window(q, new_answers)
+        legacy = not touching and bool(old_answers)
+        if legacy:
+            inherited, touching = human_vocal_for_window(q, old_answers)
+        if legacy and touching:
+            substantive = substantive_answers(q["start_seconds"], q["end_seconds"], touching)
+            human = inherited if inherited is not None else next((a["vocal"] for a in substantive if a["vocal"] != vbit), None)
+            what = vcp.legacy_resolution(vmeta.get("real_coverage"), human, vbit)
+            record = {"quadrature": q["quadrature"], "start_seconds": q["start_seconds"], "end_seconds": q["end_seconds"],
+                      "automatic_vocal": vbit, "real_coverage": vmeta.get("real_coverage"),
+                      "answers": [{"start": a["start"], "end": a["end"], "vocal": a["vocal"]}
+                                  for a in (touching if inherited is not None else substantive)]}
+            if what == vcp.REPLACE:
+                is_vocal = bool(vbit)
+                replaced.append({**record, "reason": vcp.REPLACED_REASON})
+            elif what == vcp.ASK:
+                is_vocal = bool(inherited) if inherited is not None else bool(vbit)  # stays as it was until the person answers
+                asked.append(record)
+            elif inherited is not None:
+                is_vocal = bool(inherited)
+            else:
+                is_vocal = bool(vbit)
+                conflict = vocal_conflict(q["quadrature"], q["start_seconds"], q["end_seconds"], vbit, touching)
+                if conflict is not None:
+                    human_conflicts.append(conflict)
+        elif inherited is not None:
             is_vocal = bool(inherited)
         else:
             is_vocal = bool(vbit)
@@ -521,7 +550,7 @@ def color_and_vocal(path: str, windows: list[dict], native_vocal: list[dict],
                 nonadj.append(window)
                 break
     return {"rows": rows, "vocal_meta": vocal_meta, "nonadjacent_tie": nonadj, "low_band_fallback": low_fb,
-            "human_vocal_conflicts": human_conflicts}
+            "human_vocal_conflicts": human_conflicts, "human_vocal_replaced": replaced, "human_vocal_questions": asked}
 
 
 HARM_SCHEME = "HARM"
@@ -680,5 +709,6 @@ def build_harm_plan(path: str, grid: list[dict], cue0_ms: float, n_quadratures: 
         harm_review_flags["low_band_fallback"] = cv["low_band_fallback"]
     return {"blocked": False, "unified_phase": up_dict, "windows": windows, "projected_cues": projected_cues,
             "harm_review_flags": harm_review_flags, "harm_compressed": n_removed > 0, "vocal_meta": cv["vocal_meta"],
+            "human_vocal_replaced": cv.get("human_vocal_replaced", []), "human_vocal_questions": cv.get("human_vocal_questions", []),
             "rows": cv["rows"], "cue_plan_status": cue_plan_status, "cue_plan_detail": cue_plan_detail,
             "human_vocal_conflicts": cv["human_vocal_conflicts"], "section_plan": section_plan}

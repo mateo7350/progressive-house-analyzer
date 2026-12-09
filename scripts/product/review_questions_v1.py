@@ -41,6 +41,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 import harm_plan_store_v1 as hps  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
 import unified_phase_v1 as up  # noqa: E402
+import vocal_conflict_policy_v1 as vcp  # noqa: E402
 import bar_positions as bp  # noqa: E402
 
 GRID_CACHE_DIR = ROOT / "data" / "harm_grid_cache"
@@ -375,6 +376,24 @@ def open_vocal_questions(store_dir: Path | None = None, decisions_dir: Path | No
         vocal_meta = doc["plan"].get("vocal_meta") or []
         already = [d for d in hd.load(content_id, decisions_dir) if d["kind"] == "voz" and d["closes"]
                   and d.get("end_seconds") is not None]
+        # 2026-12-07 final voice policy: an OLD-era answer (source vocal_answers_migration_v1) that contradicts the automatic voice
+        # in the doubt zone (or the inverse direction) is a question of its own - the plan lists it (human_vocal_questions) with
+        # the old answer as context. It stays open until a NEWER answer closes the window. An old answer that merely coincides
+        # with the automatic voice never asks anything, and a replaced one (coverage < 0.30) is not a question at all.
+        newer = [d for d in already if d.get("source") != vcp.LEGACY_SOURCE]
+        bits = {r["quadrature"]: r["state_bits"][1] for r in doc["plan"].get("rows") or []}
+        dates = None
+        for entry in doc["plan"].get("human_vocal_questions") or []:
+            if any(_overlap_times(entry["start_seconds"], entry["end_seconds"], d["seconds"], d["end_seconds"]) > 0 for d in newer):
+                continue
+            if dates is None:
+                import vocal_questions as vq  # noqa: WPS433 - only needed here
+                dates = vcp.original_answer_dates(content_id, vq.answers_dir())
+            context = "; ".join(vcp.old_answer_context(a, vcp.original_date_for(a, dates)) for a in entry["answers"])
+            out.append({"content_id": content_id, "kind": "voz", "quadrature": entry["quadrature"],
+                        "start_seconds": entry["start_seconds"], "end_seconds": entry["end_seconds"],
+                        "current_vocal": int(bits[entry["quadrature"]]) if entry["quadrature"] in bits else entry["automatic_vocal"],
+                        "real_coverage": entry.get("real_coverage"), "context": context})
         for vm in vocal_meta:
             coverage = vm.get("real_coverage")
             if coverage is None or abs(coverage - 0.40) > margin:
@@ -573,10 +592,11 @@ def open_dudas_questions(store_dir: Path | None = None, decisions_dir: Path | No
                              q.get("message") or "Frase sin resolver - escuchá y confirmá.", grid_cache_dir,
                              id=f"frase:{q['content_id']}", candidates=candidates))
     for q in open_vocal_questions(store_dir, decisions_dir):
-        out.append(_envelope("voz", q["content_id"], q["start_seconds"], "¿Hay voz en este tramo?",
+        extra = {"context": q["context"]} if q.get("context") else {}
+        out.append(_envelope("voz", q["content_id"], q["start_seconds"], vcp.VOICE_QUESTION_TEXT,
                              grid_cache_dir, id=f"voz:{q['content_id']}:{q['quadrature']}",
                              endSeconds=q["end_seconds"], quadrature=q["quadrature"],
-                             currentVocal=q.get("current_vocal"), realCoverage=q.get("real_coverage")))
+                             currentVocal=q.get("current_vocal"), realCoverage=q.get("real_coverage"), **extra))
     for q in open_cue_conflict_questions(store_dir):
         for i, c in enumerate(q["conflicts"]):
             seconds = c.get("human_time", c.get("new_cue_time"))

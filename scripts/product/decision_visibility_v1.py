@@ -35,13 +35,22 @@ QUESTION, RETAINED, REPLACED = "question", "retained", "replaced"
 # Kinds whose mute conflicts are a KNOWN, REPORTED gap waiting on a decision (see the module docstring): the batch counts and
 # prints them but does not fail the run for them. Any OTHER kind with a mute conflict is a system error. Empty this set the
 # moment a voice policy is applied (the expectedFailure test in tests/test_decision_visibility_v1.py will force it).
-KNOWN_UNRESOLVED_KINDS = frozenset({"voz"})
+KNOWN_UNRESOLVED_KINDS: frozenset = frozenset()  # 2026-12-07: the voice policy was applied - no kind is a known gap any more
+
+
+def _names(answer_entries: list, decision: dict) -> bool:
+    return any(abs(a["start"] - decision.get("seconds", -1)) < 1e-6 and abs(a["end"] - (decision.get("end_seconds") or -1)) < 1e-6
+               for e in answer_entries for a in e.get("answers") or [])
 
 
 def _voz_destination(decision: dict, plan: dict, doc: dict) -> str | None:
-    if decision.get("replaced_reason"):  # policy B: kept visible as "reemplazada por la definición de HARM"
+    """2026-12-07 final voice policy: an old answer the plan replaced is kept on record in plan["human_vocal_replaced"] (with
+    its reason); one that became a Dudas question is in plan["human_vocal_questions"]. Anything else in conflict is mute."""
+    if decision.get("replaced_reason") or _names(plan.get("human_vocal_replaced") or [], decision):
         return REPLACED
-    return None  # policy A (a Dudas question for the intermediate cases) is not applied yet
+    if _names(plan.get("human_vocal_questions") or [], decision):
+        return QUESTION
+    return None
 
 
 def _cue_destination(decision: dict, plan: dict, doc: dict) -> str | None:
