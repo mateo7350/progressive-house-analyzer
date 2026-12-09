@@ -22,8 +22,10 @@ import {
 
 const DEFAULT_PYTHON_MAIN = join(REPO_ROOT, '.venv', 'Scripts', 'python.exe')
 const DEFAULT_ANALYZE_SCRIPT = join(REPO_ROOT, 'scripts', 'product', 'analyze_new_library_track_v1.py')
-const DEFAULT_QUEUE_PATH = join(REPO_ROOT, 'data', 'analysis_queue.json')
-const DEFAULT_LOCK_PATH = join(REPO_ROOT, 'data', 'analysis_queue.lock.json')
+// PHA_QUEUE_DIR: tests point the queue documents at a temp folder (a test that starts createPhaApi() used to rewrite the REAL data/*.json queue files).
+const dataDir = (): string => process.env.PHA_QUEUE_DIR ?? join(REPO_ROOT, 'data')
+const defaultQueuePath = (): string => join(dataDir(), 'analysis_queue.json')
+const defaultLockPath = (): string => join(dataDir(), 'analysis_queue.lock.json')
 // Same ceiling analysisProxyPlugin.ts already used - a real run measured ~3 min before chaining Melody
 // (~3.5-4 min more, typically); this is a generous ceiling, not an expected duration.
 const DEFAULT_TIMEOUT_MS = 35 * 60 * 1000
@@ -75,8 +77,8 @@ export class AnalysisQueueWorker {
   private timer: ReturnType<typeof setInterval> | null = null
 
   constructor(options: AnalysisQueueWorkerOptions = {}) {
-    this.queuePath = options.queuePath ?? DEFAULT_QUEUE_PATH
-    this.lockPath = options.lockPath ?? DEFAULT_LOCK_PATH
+    this.queuePath = options.queuePath ?? defaultQueuePath()
+    this.lockPath = options.lockPath ?? defaultLockPath()
     this.pythonPath = options.pythonPath ?? DEFAULT_PYTHON_MAIN
     this.analyzeScript = options.analyzeScript ?? DEFAULT_ANALYZE_SCRIPT
     this.analysisOutputRoot = options.analysisOutputRoot ?? null

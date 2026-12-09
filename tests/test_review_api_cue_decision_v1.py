@@ -134,6 +134,21 @@ class AnswerRecalculatesAtOnceTests(unittest.TestCase):
         rc.assert_called_once_with("1")                                           # ONE recalculation for the whole group
         self.assertIn("ahora está: vigente", out["message"])
 
+    def test_undo_revokes_the_last_answer_recalculates_once_and_says_what_it_was(self):
+        revoked = [{"kind": "voz", "tipo": "respuesta", "answer": "si", "seconds": 10.0, "end_seconds": 26.0}]
+        with patch.object(api.rqv.hd, "revoke_last", return_value=revoked) as rv,              patch.object(api, "_recompute_after_answer", return_value={"attempted": True, "ok": True, "seconds": 0.5, "status": "vigente", "proposedCues": 9, "error": None}) as rc:
+            out = api.cmd_decision({"kind": "deshacer", "contentId": "1", "recompute": True})
+        rv.assert_called_once_with("1")
+        rc.assert_called_once_with("1")
+        self.assertEqual(out["undone"][0]["kind"], "voz")
+        self.assertIn("Deshecho", out["message"])
+
+    def test_undo_with_nothing_to_undo_is_a_clear_error(self):
+        with patch.object(api.rqv.hd, "revoke_last", return_value=[]):
+            with self.assertRaises(api.ApiError) as cm:
+                api.cmd_decision({"kind": "deshacer", "contentId": "1"})
+        self.assertEqual(cm.exception.code, "NOTHING_TO_UNDO")
+
     def test_a_voice_group_without_stretches_is_refused(self):
         with self.assertRaises(api.ApiError):
             api.cmd_decision({"kind": "voz_grupo", "contentId": "1", "answer": "si", "spans": []})

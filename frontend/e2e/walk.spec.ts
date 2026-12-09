@@ -306,6 +306,67 @@ test('Dudas · voz, frase, conflicto: every option the backend declares, clicked
   flush()
 })
 
+test('Deshacer: the last answer is undone (button and Ctrl+Z), the track recalculates and the question comes back - voz, frase, conflicto, compás', async ({ page }) => {
+  restoreDecisions()
+  restoreQuestionPlans()
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await settle(page, 1500)
+  const list = await apiJson(page, 'review-list')
+  const qs0 = (await apiJson(page, 'question-list')).questions as Q[]
+  const byId = new Map((list.tracks as Row[]).map((r) => [r.contentId, r]))
+  const farConflicts = (id: string): boolean => qs0.filter((q) => q.kind === 'cue_conflict' && q.contentId === id).every((q) => (q.newCueSeconds ?? 0) > 5)
+  const used = new Set<string>()
+  const pick = (kind: string): Row => {
+    const q = qs0.find((x) => x.kind === kind && !used.has(x.contentId) && byId.has(x.contentId) && (kind !== 'cue_conflict' || farConflicts(x.contentId)))
+    if (!q) throw new Error(`no open ${kind} question to undo on`)
+    used.add(q.contentId)
+    return byId.get(q.contentId) as Row
+  }
+  const countOf = async (t: Row, kind: string): Promise<number> => ((await apiJson(page, 'question-list')).questions as Q[]).filter((q) => q.contentId === t.contentId && q.kind === kind).length
+  const questionsOf = async (t: Row, kind: string): Promise<Q[]> => ((await apiJson(page, 'question-list')).questions as Q[]).filter((q) => q.contentId === t.contentId && q.kind === kind)
+  await openReview(page)
+  const out: Record<string, unknown>[] = []
+  // [kind, option/answer to give, how to undo]
+  for (const [kind, option, answer, how] of [['voz', 'si', 'si', 'button'], ['frase', 'candidate:0', 'candidate-0', 'ctrlz'], ['cue_conflict', 'aceptar_nuevo', 'aceptar_nuevo', 'button']] as const) {
+    const t = pick(kind)
+    const asked = await questionsOf(t, kind) // what was open before answering
+    await answerOnce(page, w, kind, option, t, answer)
+    const nowOpen = new Set((await questionsOf(t, kind)).map((q) => q.id))
+    const closedByAnswer = asked.filter((a) => !nowOpen.has(a.id)).map((a) => a.id)
+    expect(closedByAnswer.length, `${kind}: the answer closed the question it answered`).toBeGreaterThan(0)
+    // (an answer can also open a neighbour question on the same track, so the count right after it is not asserted: only the round trip is)
+    const undo = page.locator('[data-undo]')
+    await expect(undo, `${kind}: the result line offers «Deshacer»`).toBeVisible()
+    if (how === 'button') await undo.click(); else { await page.locator('body').click({ position: { x: 5, y: 5 } }); await page.keyboard.press('Control+z') }
+    await expect(page.locator('[data-testid="dudas-result"]').first(), `${kind}: undone and recalculated`).toContainText(/Deshecho/, { timeout: 600_000 })
+    // the recalculation may re-derive the track's other windows, so what must hold is that THE question that was answered is open again
+    await expect.poll(async () => (await questionsOf(t, kind)).some((q) => closedByAnswer.includes(q.id)), { timeout: 60_000, message: `${kind}: the question is asked again` }).toBe(true)
+    out.push({ kind, how, track: t.name })
+    expect(await w.check()).toEqual([])
+  }
+  // compás: fabricate a blocked track, answer, undo -> blocked again
+  const base = (list.tracks as Row[]).find((r) => r.status === 'vigente' && r.hasGrid && r.contentId && r.proposedCues > 0 && !used.has(r.contentId)) as Row
+  const donor = fabricate('donor').contentId as string
+  expect(fabricate('block', base.contentId, donor).ok).toBe(true)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await openReview(page)
+  await answerOnce(page, w, 'compas', 'candidate:0', base, 'candidate-0')
+  await page.locator('[data-undo]').click()
+  await expect(page.locator('[data-testid="dudas-result"]').first()).toContainText(/Deshecho/, { timeout: 600_000 })
+  // the block was FABRICATED (not a real doubt of the audio), so after the undo the recalculation may settle on its own: what must hold is
+  // that the answer is gone and the track is recalculated, never left stale
+  const afterUndo = ((await apiJson(page, 'review-list')).tracks as Row[]).find((x) => x.contentId === base.contentId)
+  expect(afterUndo?.status, 'compás: recalculated after the undo, never left desactualizado').not.toBe('desactualizado')
+  await expect(page.locator('[data-undo]'), 'compás: nothing left to undo in this session').toHaveCount(0)
+  out.push({ kind: 'compas', how: 'button', track: base.name })
+  report.undo = out
+  expect(await w.check()).toEqual([])
+  restoreDecisions()
+  restoreQuestionPlans()
+  flush()
+})
+
 test('Dudas · progress and skipping: "Pregunta N de M de este tema · X de Y", → Saltear moves on, voice groups offer "Uno por uno"', async ({ page }) => {
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })

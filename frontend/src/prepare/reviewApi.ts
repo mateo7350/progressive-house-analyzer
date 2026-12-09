@@ -85,6 +85,9 @@ export const reviewApi = {
   /** Several adjacent voice stretches answered the same way - recorded one by one, the track recalculated once. */
   answerVozGroup: (contentId: string, spans: Array<{ startSeconds: number; endSeconds: number }>, answer: 'si' | 'no' | 'no_se_puede') =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'voz_grupo', contentId, spans, answer }),
+  /** "Deshacer": revokes the person's last answer on this track, recalculates it, and says what it was. */
+  undoAnswer: (contentId: string) =>
+    call('POST', 'decision', AnswerOkSchema, { kind: 'deshacer', contentId }),
   answerVoz: (contentId: string, startSeconds: number, endSeconds: number, answer: 'si' | 'no' | 'no_se_puede') =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'voz', contentId, startSeconds, endSeconds, answer }),
   /** Mono envelope (blueDetail/overviewPreview) - kept working, currently unused: "Para revisar" draws mode='threeBand'. */

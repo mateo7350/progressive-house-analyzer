@@ -268,5 +268,50 @@ class RoundTripChangesBuildHarmPlanOutputTests(unittest.TestCase):
                             "the recorded compas decision must actually change the computed windows")
 
 
+class UndoLastAnswerTests(unittest.TestCase):
+    """2026-12-09 «Deshacer»: the person's last answer is revoked (history kept), invisible to every consumer of hd.load()."""
+
+    def _record(self, d, kind="voz", seconds=10.0, answer="si", source=None):
+        return hd.record("1", kind, 0, seconds, 0, "q", answer, directory=d, end_seconds=seconds + 16 if kind == "voz" else None, source=source)
+
+    def test_undo_revokes_the_last_answer_and_load_stops_seeing_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            self._record(d, seconds=10.0)
+            self._record(d, seconds=40.0, answer="no")
+            # make the first answer clearly older than the undo window
+            docs = hd._load_raw("1", d)
+            docs[0]["answered_at"] = "2026-12-09T10:00:00"
+            hd._write("1", docs, d)
+            revoked = hd.revoke_last("1", d)
+            self.assertEqual([r["seconds"] for r in revoked], [40.0])
+            self.assertEqual([x["seconds"] for x in hd.load("1", d)], [10.0])
+            self.assertEqual(len(hd.load("1", d, include_revoked=True)), 2)   # history is never erased
+            self.assertEqual(len(hd.revoke_last("1", d)), 1)                   # undoing again takes the one before
+            self.assertEqual(hd.revoke_last("1", d), [])                       # nothing left
+
+    def test_one_gesture_with_several_decisions_is_undone_together(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            for s in (10.0, 26.0, 42.0):
+                self._record(d, seconds=s)
+            self.assertEqual(len(hd.revoke_last("1", d)), 3)
+
+    def test_migrated_and_seccion_decisions_are_never_undone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            self._record(d, source="vocal_answers_migration_v1")
+            hd.record("1", "seccion", 0, 5.0, 0, "q", "marcado", directory=d)
+            self.assertEqual(hd.revoke_last("1", d), [])
+            self.assertEqual(len(hd.load("1", d)), 2)
+
+    def test_an_undone_answer_is_not_an_unconsumed_alarm(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            self._record(d)
+            hd.revoke_last("1", d)
+            self.assertEqual(hd.unconsumed_decisions("1", d, min_age_seconds=0), [])
+
+
 if __name__ == "__main__":
     unittest.main()

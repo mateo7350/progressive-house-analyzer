@@ -37,3 +37,6 @@ frontend/public/
 /frontend/test-results/
 /frontend/.qg/
 /frontend/e2e/exercised.json
+
+# old batch-run logs (2026-10-22), not source
+/scripts/batch_run_2026-10-22.*

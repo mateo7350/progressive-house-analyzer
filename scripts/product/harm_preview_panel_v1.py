@@ -149,6 +149,8 @@ def _pha_decided(plan: dict | None, loc) -> list[dict]:
     for r in replaced:
         # by KIND, never the reason stored in an older plan: those carried the previous (wrong) wording
         out.append({"kind": "cue_reemplazado", "text": hd.CUE_REPLACED_REASON.get(r.get("kind"), "Un cue fijado a mano se reemplazó: HARM no admite cues fijados a mano.")})
+    for r in p.get("human_phase_replaced") or []:
+        out.append({"kind": "fase_reemplazada", "text": str(r.get("reason") or "Una respuesta tuya sobre el compás o la frase ya no aplicaba y se reemplazó.")})
     for r in p.get("human_cue_deletes_kept") or []:
         out.append({"kind": "borrado_mantenido", "text": f"Mantuvimos tu borrado: no hay cue cerca de {_mmss(r['human_time'])}."})
     ties = (p.get("harm_review_flags") or {}).get("nonadjacent_tie") or []

@@ -249,6 +249,12 @@ export function validateDecisionRequest(body: Record<string, unknown>): { ok: tr
     if (body.answer !== 'si' && body.answer !== 'no' && body.answer !== 'no_se_puede') return bad('BAD_REQUEST', "answer debe ser 'si', 'no' o 'no_se_puede'.")
     return { ok: true, payload: { kind, contentId, startSeconds: body.startSeconds, endSeconds: body.endSeconds, answer: body.answer, recompute: true } }
   }
+  if (kind === 'deshacer') {
+    // undo the person's last answer on this track (the server revokes it, recalculates, says what it was)
+    const e = needContentId()
+    if (e) return e
+    return { ok: true, payload: { kind, contentId, recompute: true } }
+  }
   if (kind === 'voz_grupo') {
     // adjacent voice stretches answered together: one request, one recalculation
     const e = needContentId()

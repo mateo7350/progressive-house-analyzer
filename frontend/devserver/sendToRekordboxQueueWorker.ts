@@ -16,8 +16,10 @@ import {
 
 const DEFAULT_PYTHON_REKORDBOX_AUDIT = join(REPO_ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
 const DEFAULT_SEND_SCRIPT = join(REPO_ROOT, 'scripts', 'rekordbox_writers', 'send_to_rekordbox_v1.py')
-const DEFAULT_QUEUE_PATH = join(REPO_ROOT, 'data', 'send_to_rekordbox_queue.json')
-const DEFAULT_LOCK_PATH = join(REPO_ROOT, 'data', 'send_to_rekordbox_queue.lock.json')
+// PHA_QUEUE_DIR: tests point the queue documents at a temp folder (a test that starts createPhaApi() used to rewrite the REAL data/*.json queue files).
+const dataDir = (): string => process.env.PHA_QUEUE_DIR ?? join(REPO_ROOT, 'data')
+const defaultQueuePath = (): string => join(dataDir(), 'send_to_rekordbox_queue.json')
+const defaultLockPath = (): string => join(dataDir(), 'send_to_rekordbox_queue.lock.json')
 const TICK_MS = 1000
 // One track's worth of DB work (backup, insert, readback, integrity check) - measured well under a minute for a
 // single track in this session's own isolated-copy test; generous ceiling, not an expected duration.
@@ -66,8 +68,8 @@ export class SendToRekordboxQueueWorker {
   private stoppedByUser = false
 
   constructor(options: SendToRekordboxQueueWorkerOptions = {}) {
-    this.queuePath = options.queuePath ?? DEFAULT_QUEUE_PATH
-    this.lockPath = options.lockPath ?? DEFAULT_LOCK_PATH
+    this.queuePath = options.queuePath ?? defaultQueuePath()
+    this.lockPath = options.lockPath ?? defaultLockPath()
     this.pythonPath = options.pythonPath ?? DEFAULT_PYTHON_REKORDBOX_AUDIT
     this.sendScript = options.sendScript ?? DEFAULT_SEND_SCRIPT
     this.registryPath = options.registryPath ?? null

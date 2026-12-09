@@ -17,7 +17,7 @@ import { REPO_ROOT } from './paths'
 
 const DEFAULT_PYTHON_REKORDBOX_AUDIT = join(REPO_ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
 const DEFAULT_SEND_SCRIPT = join(REPO_ROOT, 'scripts', 'rekordbox_writers', 'send_to_rekordbox_v1.py')
-const DEFAULT_REGISTRY_PATH = join(REPO_ROOT, 'data', 'track_registry.json')
+const defaultRegistryPath = (): string => join(process.env.PHA_QUEUE_DIR ?? join(REPO_ROOT, 'data'), 'track_registry.json') // PHA_QUEUE_DIR: see analysisQueueWorker.ts
 // Point 5's own "cada 30-60s" - the middle of that range, same reasoning as the send queue's own blocked-retry
 // interval (frequent enough that "sin acción manual" feels immediate, never so frequent it's wasteful).
 const DEFAULT_INTERVAL_MS = 45 * 1000
@@ -62,7 +62,7 @@ export class RekordboxAnalyzedPoller {
   private status_: RekordboxAnalyzedPollerStatus = { lastCheckedAt: null, lastRekordboxOpen: false, advancedCount: 0, pendingCount: 0 }
 
   constructor(options: RekordboxAnalyzedPollerOptions = {}) {
-    this.registryPath = options.registryPath ?? DEFAULT_REGISTRY_PATH
+    this.registryPath = options.registryPath ?? defaultRegistryPath()
     this.pythonPath = options.pythonPath ?? DEFAULT_PYTHON_REKORDBOX_AUDIT
     this.sendScript = options.sendScript ?? DEFAULT_SEND_SCRIPT
     this.dbPath = options.dbPath ?? null

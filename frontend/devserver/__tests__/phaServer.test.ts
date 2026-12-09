@@ -6,6 +6,12 @@
 //   npx tsc devserver/__tests__/phaServer.test.ts --outDir <tmpdir> --rootDir . --module commonjs --target es2022 \
 //     --esModuleInterop --skipLibCheck --ignoreConfig --types node
 //   node <tmpdir>/devserver/__tests__/phaServer.test.js
+// A test that starts createPhaApi() must never touch the REAL data/*.json queue files: point them at a temp folder (found 2026-12-09:
+// every `npm run check` rewrote the real analysis_queue.json / send_to_rekordbox_queue.json).
+import { mkdtempSync as __mkdtemp } from 'node:fs'
+import { tmpdir as __tmpdir } from 'node:os'
+import { join as __join } from 'node:path'
+process.env.PHA_QUEUE_DIR = __mkdtemp(__join(__tmpdir(), 'pha-queue-test-'))
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'

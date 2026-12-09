@@ -1,8 +1,10 @@
 # Guía corta: escritura real de cues PHA a Rekordbox (F20, 2026-11-11)
 
 Esta es la guía operativa del escritor NUEVO (`harm_write_v1`/`review_api.cmd_write`), el único que hoy
-escribe cues HARM reales a `master.db`. No tiene botón en el frontend todavía - hoy se ejecuta a través de
-estas funciones (por Claude Code, a pedido de mate, o por quien corra estos comandos). Escrita después de
+escribe cues HARM reales a `master.db`. Desde 2026-12-09 también tiene pantalla: **Prepare → Listos para escribir**
+(no hay paso de «aprobar»: «listo» = escribirlo cambiaría algo en Rekordbox), con escritura **escalonada** (un tema que tenga
+cues tuyos → unos diez → el resto), lista por nombre y casilla obligatoria del backup. La misma guía de abajo vale para ambos
+caminos (pantalla o funciones, por Claude Code a pedido de mate). Escrita después de
 haber hecho la primera escritura real completa (Guy J, 139291053) y de haber pasado por un incidente real
 de reversión por USB - el procedimiento de abajo incorpora esa lección.
 

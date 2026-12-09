@@ -219,6 +219,21 @@ def _mark_bar_phrase_consumption(content_id: str, residues: dict, directory: Pat
     return report
 
 
+PHASE_REPLACED_REASON = hd.PHASE_REPLACED_REASON
+
+
+def phase_replaced_notes(residues: dict) -> list[dict]:
+    """A compás/frase answer the plan could not follow (it was given against a phase that has since changed, or it disagrees with
+    the compás now resolved) is REPLACED by the new plan - kept on the plan with its reason, so it is never a mute conflict."""
+    out = []
+    for kind in ("compas", "frase"):
+        d = residues[kind]["decision"]
+        if d is not None and (residues[kind]["stale"] or residues[kind].get("bar_conflict")):
+            out.append({"kind": kind, "answered_at": d.get("answered_at"),
+                        "reason": PHASE_REPLACED_REASON["bar_conflict" if residues[kind].get("bar_conflict") else "stale"][kind]})
+    return out
+
+
 def _mark_section_consumption(content_id: str, section_decisions: dict, plan: dict,
                               directory: Path | None = None) -> dict:
     """2026-11-11 (Secciones de energía, Fase 1): each closed 'seccion' decision (whether "marcado" or
@@ -461,6 +476,7 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
     plan["human_cue_decision_conflicts"] = cue_result.get("conflicts", [])
     plan["human_cue_replaced"] = cue_result.get("replaced", [])      # moved/pinned cue, old phase shift: note, not a question
     plan["human_cue_deletes_kept"] = cue_result.get("kept", [])      # "Mantener mi borrado": the cue the plan dropped
+    plan["human_phase_replaced"] = phase_replaced_notes(residues)    # compás/frase answers the new plan could not follow: note with reason
     if plan.get("blocked"):
         # 2026-11-04 (Bloque D point 1b): a real, valid resolver outcome - anchors disagreeing with each
         # other or with Rekordbox's own grid - is NOT a system error. Saved WITH fingerprints (unlike a

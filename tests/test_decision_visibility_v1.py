@@ -67,6 +67,17 @@ class ConflictsHaveAVisibleDestinationTests(unittest.TestCase):
         self.assertEqual(dv.destination_of(d, doc), dv.QUESTION)
         self.assertEqual(dv.silent_conflicts("1", doc, [d]), [])
 
+    def test_a_compas_or_frase_answer_the_new_plan_could_not_follow_is_visible_as_replaced(self):
+        """2026-12-09 (found by the browser walk): answering a compás question made an OLDER frase answer conflict with no
+        destination -> a mute conflict -> the recalculation was reported as failed. The plan now keeps it with its reason."""
+        for kind in ("compas", "frase"):
+            d = decision(kind)
+            doc = {"plan": {"human_phase_replaced": [{"kind": kind, "reason": "x"}]}}
+            self.assertEqual(dv.destination_of(d, doc), dv.REPLACED)
+            self.assertEqual(dv.silent_conflicts("1", doc, [d]), [])
+        # a note about the OTHER kind does not cover this one
+        self.assertIsNone(dv.destination_of(decision("frase"), {"plan": {"human_phase_replaced": [{"kind": "compas", "reason": "x"}]}}))
+
     def test_a_voice_conflict_the_plan_does_not_mention_is_still_mute(self):
         other = {"plan": {"human_vocal_replaced": [{"answers": [{"start": 99.0, "end": 115.0, "vocal": 1}]}]}}
         self.assertEqual(len(dv.silent_conflicts("1", other, [decision("voz")])), 1)

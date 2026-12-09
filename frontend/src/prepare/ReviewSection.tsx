@@ -277,6 +277,10 @@ export interface DudasState {
   optionsByKind: Record<string, string[]>
   /** Last result line per track (contentId): shown outside the question card, because answering closes the card. */
   notices: Record<string, string>
+  /** Tracks answered in this session, most recent last: what «Deshacer» (Ctrl+Z) will undo next. */
+  undoStack: string[]
+  /** Undoes the last answer: the server revokes it, recalculates, the question comes back. Resolves with the track it affected. */
+  undoLast: () => Promise<string | null>
 }
 
 /** `onChanged`: called after an answer / grid fix recalculated a track, so the Review list refreshes by itself. */
@@ -287,6 +291,7 @@ export function useDudasState(onChanged?: () => void): DudasState {
   const [answering, setAnswering] = useState<string | null>(null)
   const [optionsByKind, setOptionsByKind] = useState<Record<string, string[]>>({})
   const [notices, setNotices] = useState<Record<string, string>>({})
+  const [undoStack, setUndoStack] = useState<string[]>([])
 
   const refresh = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
@@ -310,6 +315,7 @@ export function useDudasState(onChanged?: () => void): DudasState {
     setAnswering(null)
     if (!res.ok) { setError(res.message); return }
     setNotices((n) => ({ ...n, [first.contentId]: res.data.message ?? 'Guardado.' }))
+    setUndoStack((s) => [...s, first.contentId])
     setQuestions((qs) => qs.filter((x) => !closed.some((c) => c.id === x.id)))
     void refresh(true)
     onChanged?.()
@@ -341,7 +347,21 @@ export function useDudasState(onChanged?: () => void): DudasState {
     onChanged?.()
   }, [refresh, onChanged])
 
-  return { questions, loading, error, answering, refresh, answerCompas, answerFrase, answerVoz, answerVozGroup, answerCueConflict, answerUnknown, fixGrid, optionsByKind, notices }
+  const undoLast = useCallback(async (): Promise<string | null> => {
+    const contentId = undoStack[undoStack.length - 1]
+    if (!contentId || answering) return null
+    setAnswering(`undo:${contentId}`)
+    const res = await reviewApi.undoAnswer(contentId)
+    setAnswering(null)
+    if (!res.ok) { setError(res.message); setUndoStack((s) => s.slice(0, -1)); return null }
+    setUndoStack((s) => s.slice(0, -1))
+    setNotices((n) => ({ ...n, [contentId]: res.data.message ?? 'Deshecho.' }))
+    await refresh(true) // the undone question is asked again
+    onChanged?.()
+    return contentId
+  }, [undoStack, answering, refresh, onChanged])
+
+  return { questions, loading, error, answering, refresh, answerCompas, answerFrase, answerVoz, answerVozGroup, answerCueConflict, answerUnknown, fixGrid, optionsByKind, notices, undoStack, undoLast }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -1387,7 +1407,12 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
 
           {/* what the last answer did to this track: outside the question card on purpose (answering closes the card) */}
           {entry.contentId && dudas.notices[entry.contentId] && (
-            <div data-testid="dudas-result" style={{ fontSize: 12, color: colors.textDim, padding: '8px 10px', marginBottom: 10, borderRadius: 8, background: colors.accentWash }}>{dudas.notices[entry.contentId]}</div>
+            <div data-testid="dudas-result" style={{ fontSize: 12, color: colors.textDim, padding: '8px 10px', marginBottom: 10, borderRadius: 8, background: colors.accentWash }}>
+              {dudas.notices[entry.contentId]}
+              {dudas.undoStack[dudas.undoStack.length - 1] === entry.contentId && (
+                <button data-undo disabled={!!dudas.answering} style={{ ...smallBtn, marginLeft: 10 }} title="Quita tu última respuesta y vuelve a preguntar (Ctrl+Z)" onClick={() => void dudas.undoLast()}>Deshacer <span style={{ opacity: 0.6 }}>Ctrl+Z</span></button>
+              )}
+            </div>
           )}
 
           {sectionsMode ? (
@@ -1677,6 +1702,21 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
     sectionsDirtyRef.current = false
     state.select(key)
   }
+
+  // Ctrl+Z = «Deshacer»: undoes the last answer of this session (the fast keyboard queue makes a wrong key press likely). Not while typing,
+  // and not in Secciones (its marks are a draft with their own save).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return
+      const el = e.target as HTMLElement | null
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
+      if (view !== 'revisar' || sectionsSession) return
+      e.preventDefault()
+      void dudas.undoLast().then((cid) => { const en = cid ? entries.find((x) => x.contentId === cid) : null; if (en) goTo(en.key) })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   // "12 de 34": the session's own total only grows while there are questions; it starts again once everything is answered
   const remainingTotal = counts.revisar.questions

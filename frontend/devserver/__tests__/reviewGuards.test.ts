@@ -214,6 +214,10 @@ async function main() {
     for (const bad of [{ spans: [], answer: 'si' }, { spans, answer: 'quizas' }, { spans: [{ startSeconds: 5, endSeconds: 5 }], answer: 'no' }, { answer: 'no' }]) {
       assert.equal((await post({ kind: 'voz_grupo', contentId: '123', ...bad }))!.status, 400)
     }
+    // «Deshacer»: only the track; the client can never switch the recalculation off
+    assert.equal((await post({ kind: 'deshacer', contentId: '123', recompute: false, junk: 1 }))!.status, 200)
+    assert.deepEqual(calls[calls.length - 1]!.payload, { kind: 'deshacer', contentId: '123', recompute: true })
+    assert.equal((await post({ kind: 'deshacer' }))!.status, 400)
     const items = [
       { tipo: 'intro_buildup', answer: 'marcado', seconds: 32 }, { tipo: 'buildup_main', answer: 'marcado', seconds: 96 },
       { tipo: 'main_builddown', answer: 'no_existe' }, { tipo: 'builddown_outro', answer: 'marcado', seconds: 300 },

@@ -71,6 +71,19 @@ CUE_CONFLICT_TIPO = "conflicto_borrado"
 CUE_CONFLICT_ANSWERS = ("mantener_borrado", "aceptar_nuevo")
 # Why a hand-moved/pinned cue or an old phase shift is REPLACED by the new plan (shown in "Qué decidió PHA", never asked). The real reason:
 # HARM does not admit cues pinned by hand - it derives every cue from the track's structure, so there is nothing for a hand-placed cue to attach to.
+# a compás/frase answer the new plan could not follow: said once, with its reason (shown in "Qué decidió PHA", and what makes the
+# conflict VISIBLE for the no-silent-conflicts invariant)
+PHASE_REPLACED_REASON = {
+    "stale": {
+        "compas": "Tu respuesta de compás es de antes de que cambiara la grilla o el análisis, así que ya no aplica: PHA usó el compás que calcula ahora.",
+        "frase": "Tu respuesta de frase es de antes de que cambiara la grilla, el análisis o el compás, así que ya no aplica: PHA usó la frase que calcula ahora.",
+    },
+    "bar_conflict": {
+        "compas": "Tu respuesta de compás contradice la grilla actual: PHA usó el compás que calcula ahora.",
+        "frase": "Tu respuesta de frase no es compatible con el compás que quedó resuelto: PHA usó la frase que calcula ahora.",
+    },
+}
+
 CUE_REPLACED_REASON = {
     "move_or_pin_not_reconciled": "Un cue que moviste o fijaste a mano se reemplazó: HARM no admite cues fijados a mano, calcula cada cue desde la estructura del tema.",
     "delete_first_cue": "Habías borrado el primer cue del tema: PHA no lo quita, es el punto de partida (sin él el tema no tendría dónde empezar).",
@@ -107,13 +120,45 @@ def _write(content_id: str, decisions: list[dict], directory: Path | None) -> No
     tmp.replace(path)
 
 
-def load(content_id: str, directory: Path | None = None) -> list[dict]:
-    """All decisions ever recorded for this track, oldest first. Never discarded on recompute - callers
-    locate the ones that still apply by TIME against whatever plan they are looking at now."""
+def _load_raw(content_id: str, directory: Path | None = None) -> list[dict]:
     path = _path(content_id, directory)
     if not path.is_file():
         return []
     return json.loads(path.read_text(encoding="utf-8")).get("decisions", [])
+
+
+def load(content_id: str, directory: Path | None = None, include_revoked: bool = False) -> list[dict]:
+    """All decisions ever recorded for this track, oldest first. Never discarded on recompute - callers
+    locate the ones that still apply by TIME against whatever plan they are looking at now.
+    2026-12-09: a decision the person UNDID ("Deshacer") stays in the file with ``revoked_at`` (history is never erased) but
+    is invisible here - every consumer goes through this one function, so an undone answer simply does not exist for the plan.
+    ``include_revoked=True`` is for audit only."""
+    decisions = _load_raw(content_id, directory)
+    return decisions if include_revoked else [d for d in decisions if not d.get("revoked_at")]
+
+
+# an answer given in one gesture ("voz_grupo", a Secciones save) is several decisions written within a moment of each other
+UNDO_WINDOW_SECONDS = 2.0
+
+
+def revoke_last(content_id: str, directory: Path | None = None) -> list[dict]:
+    """Undoes the person's LAST answer on this track: every live decision recorded directly by the screen (``source`` is None -
+    migrated/legacy ones are never touched) within UNDO_WINDOW_SECONDS of the latest one gets ``revoked_at``. Returns what was
+    revoked (empty = nothing to undo). Append-only history: nothing is deleted."""
+    decisions = _load_raw(content_id, directory)
+    # Secciones marks have their own draft/save flow: "Deshacer" is for answers to QUESTIONS only
+    live = [d for d in decisions if not d.get("revoked_at") and d.get("source") is None and d.get("answered_at") and d["kind"] != "seccion"]
+    if not live:
+        return []
+    latest = max(datetime.fromisoformat(d["answered_at"]) for d in live)
+    now = datetime.now().isoformat(timespec="seconds")
+    revoked = []
+    for d in live:
+        if (latest - datetime.fromisoformat(d["answered_at"])).total_seconds() <= UNDO_WINDOW_SECONDS:
+            d["revoked_at"] = now
+            revoked.append(d)
+    _write(content_id, decisions, directory)
+    return revoked
 
 
 def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, plan_origin: int,
@@ -133,7 +178,7 @@ def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, pla
     if (answer not in CLOSING_ANSWERS and answer not in PENDING_ANSWERS
             and answer not in ("si", "no") and answer not in SECCION_ANSWERS and answer not in CUE_CONFLICT_ANSWERS):
         raise ValueError(f"unknown answer: {answer!r}")
-    decisions = load(content_id, directory)
+    decisions = _load_raw(content_id, directory)
     entry = {"decision_id": uuid.uuid4().hex, "kind": kind, "tipo": tipo,
               "grid_beat_index": int(grid_beat_index), "seconds": float(seconds),
               "end_seconds": float(end_seconds) if end_seconds is not None else None,
@@ -155,7 +200,7 @@ def mark_consumption(content_id: str, decision_id: str, status: str, directory: 
     ever marks stays 'unconsumed' - see unconsumed_decisions(), the system-error alarm this status feeds."""
     if status not in ("respetada", "conflicto"):
         raise ValueError(f"unknown consumption status: {status!r} (expected 'respetada' or 'conflicto')")
-    decisions = load(content_id, directory)
+    decisions = _load_raw(content_id, directory)
     for d in decisions:
         if d["decision_id"] == decision_id:
             d["consumed_status"] = status

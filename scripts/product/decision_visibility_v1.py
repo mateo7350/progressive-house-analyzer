@@ -64,12 +64,21 @@ def _cue_destination(decision: dict, plan: dict, doc: dict) -> str | None:
     return REPLACED if (plan.get("human_cue_replaced") or conflicts) else None
 
 
+def _phase_replaced(kind: str, plan: dict) -> bool:
+    """2026-12-09: a compás/frase answer the new plan could not follow is kept on the plan (human_phase_replaced) with its reason."""
+    return any(r.get("kind") == kind for r in plan.get("human_phase_replaced") or [])
+
+
 def _compas_destination(decision: dict, plan: dict, doc: dict) -> str | None:
-    return QUESTION if doc.get("blocked_info") else None
+    if doc.get("blocked_info"):
+        return QUESTION
+    return REPLACED if _phase_replaced("compas", plan) else None
 
 
 def _frase_destination(decision: dict, plan: dict, doc: dict) -> str | None:
-    return QUESTION if (plan.get("unified_phase") or {}).get("phrase_status") == "conflicto" else None
+    if (plan.get("unified_phase") or {}).get("phrase_status") == "conflicto":
+        return QUESTION
+    return REPLACED if _phase_replaced("frase", plan) else None
 
 
 def _seccion_destination(decision: dict, plan: dict, doc: dict) -> str | None:

@@ -616,5 +616,19 @@ class RunBatchAggregationAndUnconsumedAlarmTests(unittest.TestCase):
         self.assertEqual(list(self.log_dir.glob("*_unconsumed_decisions.log")), [])
 
 
+class PhaseReplacedNotesTests(unittest.TestCase):
+    def test_a_stale_or_conflicting_bar_phrase_answer_becomes_a_note_with_its_reason(self):
+        residues = {"compas": {"decision": None, "stale": False},
+                    "frase": {"decision": {"answered_at": "2026-11-02T09:55:03"}, "stale": False, "bar_conflict": True}}
+        notes = hlb.phase_replaced_notes(residues)
+        self.assertEqual([n["kind"] for n in notes], ["frase"])
+        self.assertIn("compás que quedó resuelto", notes[0]["reason"])
+        residues["frase"]["bar_conflict"] = False
+        residues["frase"]["stale"] = True
+        self.assertIn("antes de que cambiara", hlb.phase_replaced_notes(residues)[0]["reason"])
+        residues["frase"]["stale"] = False
+        self.assertEqual(hlb.phase_replaced_notes(residues), [])           # a respected answer is not a note
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -575,6 +575,20 @@ def cmd_decision(req: dict) -> dict:
             raise ApiError("BAD_REQUEST", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
                "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+    if kind == "deshacer":
+        # "Deshacer la última respuesta": revokes the person's latest answer on this track (history kept), recalculates, and says
+        # what it was so the screen can show that question again.
+        content_id = str(req.get("contentId") or "")
+        if not content_id:
+            raise ApiError("BAD_REQUEST", "Falta contentId.")
+        revoked = rqv.hd.revoke_last(content_id)
+        if not revoked:
+            raise ApiError("NOTHING_TO_UNDO", "No hay ninguna respuesta tuya para deshacer en este tema.")
+        out = _with_recompute(req, content_id, {"ok": True, "undone": [{"kind": d["kind"], "tipo": d["tipo"], "answer": d["answer"],
+               "seconds": d.get("seconds"), "endSeconds": d.get("end_seconds")} for d in revoked],
+               "message": "Deshecho: tu última respuesta se quitó."})
+        out["message"] = out["message"].replace("Guardado y recalculado", "Deshecho y recalculado").replace("Guardado, pero", "Deshecho, pero")
+        return out
     if kind == "voz_grupo":
         # several adjacent voice stretches answered the same way, recorded one by one and recalculated ONCE
         content_id = str(req.get("contentId") or "")
