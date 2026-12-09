@@ -1607,3 +1607,16 @@ export function zoneCounts(entries: ReviewEntry[], questions: ReadonlyArray<Pick
   }
   return { revisar: { questions: Object.values(byKind).reduce((a, b) => a + b, 0), tracks, byKind }, escribir, avisos: { tracks: Object.values(byCode).reduce((a, b) => a + b, 0), byCode } }
 }
+
+
+/** What the line under a track says after an answer, in words a person reads (never the internal state names): how many questions are
+ * left, or that the track is done and where it went. A failed recalculation keeps the server's own message (it says what to do). */
+export function resultNotice(i: { serverMessage: string; remaining: number; status: string; wouldWrite: boolean | null | undefined }): string {
+  if (/no se pudo/i.test(i.serverMessage)) return i.serverMessage
+  const undone = i.serverMessage.startsWith('Deshecho') ? 'Deshecho. ' : ''
+  if (i.remaining > 0) return `${undone}Quedan ${i.remaining} ${i.remaining === 1 ? 'pregunta' : 'preguntas'} en este tema.`
+  if (i.status !== 'vigente') return i.serverMessage
+  if (i.wouldWrite === true) return `${undone}Listo. No quedan preguntas en este tema: pasó a Listos para escribir.`
+  if (i.wouldWrite === false) return `${undone}Listo. No quedan preguntas en este tema; Rekordbox ya tiene estos cues.`
+  return `${undone}Listo. No quedan preguntas en este tema.`
+}

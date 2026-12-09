@@ -7,6 +7,7 @@
 // per track (that loop ran with no server-side lock at all; the same queue now also serves the lone "Analyze"
 // button, so the two can never race each other into running Melody/Vocal twice at once, which alone uses ~4GB).
 // Progress is shown by the shared AnalysisRunsBar.tsx (bottom of the app, visible from any section) - not here.
+import { trackLabel as joinTrackLabel } from '../app/trackLabel'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { colors, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
@@ -18,7 +19,7 @@ const smallBtn = buttonSmall
 type UnanalyzedTrack = UnanalyzedTrackData
 
 function trackLabel(t: UnanalyzedTrack): string {
-  return t.artist ? `${t.artist} — ${t.title}` : t.title
+  return joinTrackLabel(t.artist, t.title)
 }
 
 export default function UnanalyzedTracksSection() {

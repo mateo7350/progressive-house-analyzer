@@ -1,6 +1,7 @@
 // GAME 1: QUADRATURE COUNT - main UI. Orchestrates loading real data
 // (waveform + quadrature grid + PSSI boundaries), drives the game loop via
 // quadratureCountEngine.ts, and renders the CDJ-trainer-styled screen.
+import { artistLabel } from '../../../app/trackLabel'
 import { useEffect, useRef, useState } from 'react'
 import { loadRealTrackWaveform, type RealTrackWaveform } from '../../../data/realWaveformData'
 import { loadEligibleTracks, loadPssiBoundaries, loadQuadratureGrid, pickRandom, type EligibleTrack } from '../../shared/gameData'
@@ -209,7 +210,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                 >
                   {eligibleTracks.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name} — {t.artist}
+                      {t.name} — {artistLabel(t.artist)}
                     </option>
                   ))}
                 </select>

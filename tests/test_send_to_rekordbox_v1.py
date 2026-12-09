@@ -496,5 +496,18 @@ class SendToRekordboxTestCase(unittest.TestCase):
             sync._release_db(db)
 
 
+class RealTagTests(unittest.TestCase):
+    """2026-12-09: a WAV tagged IART="undefined" became an artist named "undefined" in the real master.db. What a program makes of a
+    MISSING value is never an artist or a title."""
+
+    def test_undefined_and_null_are_not_tags(self):
+        for v in (None, "", "  ", "undefined", "null", 5):
+            self.assertIsNone(s2r._real_tag(v), repr(v))
+
+    def test_a_real_tag_is_kept_trimmed(self):
+        self.assertEqual(s2r._real_tag("  Guy J "), "Guy J")
+        self.assertEqual(s2r._real_tag("Undefined Soul"), "Undefined Soul")  # only the whole text counts
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -506,13 +506,22 @@ def _recompute_after_answer(content_id: str) -> dict:
     return out
 
 
+# the internal plan states in words a person reads (never "vigente" / "desactualizado" on screen)
+STATUS_WORDS = {"vigente": "al día", "bloqueado": "bloqueado: falta resolver el compás", "desactualizado": "recalculándose",
+                "pendiente_de_reanalisis": "pendiente de análisis", "no_importado_a_rekordbox": "sin importar a Rekordbox", "fallo": "con un error"}
+
+
+def status_words(status) -> str:
+    return STATUS_WORDS.get(str(status), "actualizado")
+
+
 def _with_recompute(req: dict, content_id: str, response: dict) -> dict:
     if not req.get("recompute"):
         return response
     r = _recompute_after_answer(content_id)
     response["recompute"] = r
     if r["ok"]:
-        response["message"] = f"Guardado y recalculado - ahora está: {r['status']}."
+        response["message"] = f"Guardado y recalculado: el tema está {status_words(r['status'])}."
     else:
         response["message"] = f"Guardado, pero no se pudo recalcular el tema ({r['error']}). Probá de nuevo o corré el Bloque D."
     return response
@@ -708,7 +717,7 @@ def cmd_fix_grid(req: dict) -> dict:
                        "en pantalla en este momento."),
            "status": entry["status"], "eligible": entry["eligible"],
            "eligibilityReason": entry["eligibilityReason"],
-           "message": f"Grilla re-exportada y tema recalculado - ahora está: {entry['status']}."}
+           "message": f"Grilla re-exportada y tema recalculado: el tema está {status_words(entry['status'])}."}
 
 
 

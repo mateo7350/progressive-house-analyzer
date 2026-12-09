@@ -3,6 +3,7 @@
 // Trainer internals: MixTrainerApp is imported and rendered as it exists in
 // mix-trainer/ (visual chrome per the design system; games/CDJ untouched).
 // Visual language: design-export-v1 "Visual System.dc.html".
+import { trackLabel } from './trackLabel'
 import { useEffect, useRef, useState } from 'react'
 import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import LibraryView, { type LibraryFilter } from '../library/LibraryView'
@@ -163,7 +164,7 @@ export default function AppShell() {
       // confirm here - auto-enqueue "Enviar a Rekordbox" straight away, no extra click. Fire-and-forget: the send
       // queue bar (SendToRekordboxBar.tsx) is what actually shows progress/errors, never this call site.
       if (result.registryTrackId) {
-        const label = `${result.artist} — ${result.title}`
+        const label = trackLabel(result.artist, result.title)
         void apiTry('/api/tracks/send-queue/add', QueueAddSchema, { method: 'POST', body: { items: [{ registryTrackId: result.registryTrackId, label }] } }) // best-effort - a transient fetch failure here just means the user falls back to the
         // existing manual "Enviar a Rekordbox" button in Library, never a silently lost track
       }

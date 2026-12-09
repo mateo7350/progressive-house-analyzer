@@ -257,7 +257,7 @@ async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string,
   const t0 = Date.now()
   await how.click()
   const notice = page.locator('[data-testid="dudas-result"]').first()
-  await expect(notice, `«${t.name}» ${kind}:${option} - the answer must be recalculated in the same interaction`).toContainText(/recalculado|ahora está/, { timeout: 600_000 })
+  await expect(notice, `«${t.name}» ${kind}:${option} - the answer must be recalculated in the same interaction`).toContainText(/Listo\.|Quedan \d+ pregunta|recalculado/, { timeout: 600_000 })
   const text = await notice.innerText()
   expect(text, 'the recalculation must not fail').not.toMatch(/no se pudo recalcular/)
   const seconds = Math.round((Date.now() - t0) / 1000)
@@ -339,7 +339,7 @@ test('Deshacer: the last answer is undone (button and Ctrl+Z), the track recalcu
     const undo = page.locator('[data-undo]')
     await expect(undo, `${kind}: the result line offers «Deshacer»`).toBeVisible()
     if (how === 'button') await undo.click(); else { await page.locator('body').click({ position: { x: 5, y: 5 } }); await page.keyboard.press('Control+z') }
-    await expect(page.locator('[data-testid="dudas-result"]').first(), `${kind}: undone and recalculated`).toContainText(/Deshecho/, { timeout: 600_000 })
+    await expect(page.locator('[data-testid="dudas-result"]').first(), `${kind}: undone and recalculated`).toContainText(/Deshecho|Listo\.|Quedan \d+ pregunta/, { timeout: 600_000 })
     // the recalculation may re-derive the track's other windows, so what must hold is that THE question that was answered is open again
     await expect.poll(async () => (await questionsOf(t, kind)).some((q) => closedByAnswer.includes(q.id)), { timeout: 60_000, message: `${kind}: the question is asked again` }).toBe(true)
     out.push({ kind, how, track: t.name })
@@ -353,7 +353,7 @@ test('Deshacer: the last answer is undone (button and Ctrl+Z), the track recalcu
   await openReview(page)
   await answerOnce(page, w, 'compas', 'candidate:0', base, 'candidate-0')
   await page.locator('[data-undo]').click()
-  await expect(page.locator('[data-testid="dudas-result"]').first()).toContainText(/Deshecho/, { timeout: 600_000 })
+  await expect(page.locator('[data-testid="dudas-result"]').first()).toContainText(/Deshecho|Listo\.|Quedan \d+ pregunta/, { timeout: 600_000 })
   // the block was FABRICATED (not a real doubt of the audio), so after the undo the recalculation may settle on its own: what must hold is
   // that the answer is gone and the track is recalculated, never left stale
   const afterUndo = ((await apiJson(page, 'review-list')).tracks as Row[]).find((x) => x.contentId === base.contentId)
@@ -546,7 +546,7 @@ test('Secciones: a DRAFT until «Guardar secciones»; marked from the player, or
   await expect(save, 'all four decided and in order: saveable').toBeEnabled()
   await page.screenshot({ path: `${SHOTS}/sections-ready.png` })
   await save.click()
-  await expect(page.locator('[data-sections-result]')).toContainText(/recalculado|ahora está/, { timeout: 600_000 })
+  await expect(page.locator('[data-sections-result]')).toContainText(/Listo\.|Quedan \d+ pregunta|recalculado/, { timeout: 600_000 })
   expect(await page.locator('[data-sections-result]').innerText()).not.toMatch(/no se pudo/i)
   const after = ((await apiJson(page, 'review-list')).tracks as Array<Row & { sectionsState?: string }>).find((r) => r.contentId === first.contentId)
   expect(after?.sectionsState, 'the four decisions were stored').toBe('completas')

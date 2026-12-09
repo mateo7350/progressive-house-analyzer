@@ -18,6 +18,7 @@
 // No checkout/claim/purchase is ever automated: "Open in Bandcamp" just
 // opens the real release URL in a new tab (provider.acquire()) - the user
 // completes name-your-price/email/claim entirely by hand.
+import { artistLabel, isMissingArtist } from '../app/trackLabel'
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Square, ExternalLink, Download, RefreshCw, Check, Upload, Search as SearchIcon } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonSecondary, buttonDisabled, pageContentStyle, segmentedTrack, segmentedItem, pillStyle, tagStyle, FONT_MONO } from '../app/theme'
@@ -449,7 +450,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           'Content-Type': 'application/octet-stream',
           'X-PHA-Filename': encodeURIComponent(file.name),
           'X-PHA-Title': encodeURIComponent(result.title),
-          'X-PHA-Artist': encodeURIComponent(result.artist),
+          'X-PHA-Artist': encodeURIComponent(isMissingArtist(result.artist) ? '' : result.artist), // never the text "undefined"
           'X-PHA-Release': encodeURIComponent(result.release ?? ''),
           'X-PHA-Source-Url': encodeURIComponent(result.sourceUrl),
           'X-PHA-Pricing-Status': result.pricing.status,
@@ -794,7 +795,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 <div key={d.url} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', borderBottom: `1px solid ${colors.rowDivider}`, fontSize: 12 }}>
                   <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     <span style={{ fontWeight: 600 }}>{d.title}</span>
-                    <span style={{ color: colors.textFaint }}> — {d.artist}</span>
+                    <span style={{ color: colors.textFaint }}> — {artistLabel(d.artist)}</span>
                   </div>
                   <button onClick={() => void handleUndiscard(d.url)} style={{ ...buttonSecondary, fontSize: 11, padding: '3px 8px' }}>
                     Deshacer

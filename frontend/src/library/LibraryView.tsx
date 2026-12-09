@@ -9,6 +9,7 @@
 // pipeline produced this track's proposed cues) - that tag is never shown here at all, on purpose: it's plumbing,
 // not something the user organizes by. Libraries are the opposite: entirely user-owned, starting empty (every
 // track "Unassigned" until the user sorts them). See track_libraries.py and libraryState.ts.
+import { artistLabel, isMissingArtist, trackLabel } from '../app/trackLabel'
 import { useEffect, useState, type ReactNode, type CSSProperties } from 'react'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, pageContentStyle, segmentedItem, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
@@ -548,7 +549,7 @@ export default function LibraryView({
           'Content-Type': 'application/octet-stream',
           'X-PHA-Filename': encodeURIComponent(current.file.name),
           'X-PHA-Title': encodeURIComponent(localTitle),
-          'X-PHA-Artist': encodeURIComponent(localArtist),
+          'X-PHA-Artist': encodeURIComponent(isMissingArtist(localArtist) ? '' : localArtist),
           'X-PHA-Rating': encodeURIComponent(String(localRating)),
           'X-PHA-Color': encodeURIComponent(localColor),
         },
@@ -560,7 +561,7 @@ export default function LibraryView({
       // "Agregar archivos" is just another way a track enters PHA, point B.5 of the approved design.
       const registryTrackId = body.registry?.registryTrackId ?? null
       if (registryTrackId) {
-        const label = `${localArtist || 'Unknown Artist'} — ${localTitle || 'Untitled'}`
+        const label = trackLabel(localArtist, localTitle)
         void apiTry('/api/tracks/send-queue/add', QueueAddSchema, { method: 'POST', body: { items: [{ registryTrackId, label }] } })
       }
       void review.refresh()
@@ -972,7 +973,7 @@ export default function LibraryView({
                   <td style={{ ...td, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={e.name}>
                     {title}
                   </td>
-                  <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artist || '—'}</td>
+                  <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artistLabel(artist)}</td>
                   <td style={tdSecondary}>{e.proposedCues}</td>
                   <td style={td}>
                     <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1020,7 +1021,7 @@ export default function LibraryView({
                   <td style={{ ...td, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={name}>
                     {t.title || '—'}
                   </td>
-                  <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.artist || '—'}</td>
+                  <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artistLabel(t.artist)}</td>
                   <td style={{ ...tdSecondary, fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={legend}>
                     {legend}
                   </td>

@@ -4,6 +4,7 @@
 // Game 4, not a Mix Trainer game, and not wired into MixTrainerApp.tsx.
 // Games 1/2/3 and every shared CDJ component are imported unmodified;
 // nothing here edits them.
+import { artistLabel } from '../app/trackLabel'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Move, Save } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
@@ -237,7 +238,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
 
   return (
     <div style={pageContentStyle}>
-      <SectionHeader title="Section Ground Truth Editor" subtitle={`${title} — ${artist} · half-quadrature (0.5Q) resolution`} />
+      <SectionHeader title="Section Ground Truth Editor" subtitle={`${title} — ${artistLabel(artist)} · half-quadrature (0.5Q) resolution`} />
       <button onClick={onClose} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, marginBottom: 16 }}>
         ← Back to Prepare
       </button>

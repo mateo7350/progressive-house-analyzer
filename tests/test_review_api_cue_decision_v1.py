@@ -123,7 +123,7 @@ class AnswerRecalculatesAtOnceTests(unittest.TestCase):
             out, rc = self._decide(req)
             rc.assert_called_once_with("1")
             self.assertEqual(out["recompute"]["status"], "vigente")
-            self.assertIn("ahora está: vigente", out["message"])
+            self.assertIn("el tema está al día", out["message"])
 
     def test_a_group_of_voice_stretches_is_recorded_one_by_one_and_recalculated_once(self):
         with patch.object(api.rqv, "answer_vocal_question", side_effect=[{"decision_id": "a", "answer": "si"}, {"decision_id": "b", "answer": "si"}]) as ans,              patch.object(api, "_recompute_after_answer", return_value={"attempted": True, "ok": True, "seconds": 0.5, "status": "vigente", "proposedCues": 9, "error": None}) as rc:
@@ -132,7 +132,7 @@ class AnswerRecalculatesAtOnceTests(unittest.TestCase):
         self.assertEqual(out["decisionIds"], ["a", "b"])
         self.assertEqual(ans.call_count, 2)
         rc.assert_called_once_with("1")                                           # ONE recalculation for the whole group
-        self.assertIn("ahora está: vigente", out["message"])
+        self.assertIn("el tema está al día", out["message"])
 
     def test_undo_revokes_the_last_answer_recalculates_once_and_says_what_it_was(self):
         revoked = [{"kind": "voz", "tipo": "respuesta", "answer": "si", "seconds": 10.0, "end_seconds": 26.0}]

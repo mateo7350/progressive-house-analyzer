@@ -118,8 +118,8 @@ def resolve(session, tables, registry: TrackRegistry, registry_track_ids: list[s
         # a tag is missing/unreadable does this fall back to the registry's own title/artist, with
         # strip_artist_prefix applied so a pre-existing "<artist> - <title>" registry title is never sent as-is.
         wav_tags = wit.read_wav_info_tags(audio_path)
-        title = wav_tags.get("INAM") or strip_artist_prefix(entry.metadata.title, entry.metadata.artist) or "Untitled"
-        artist = wav_tags.get("IART") or entry.metadata.artist or None
+        title = _real_tag(wav_tags.get("INAM")) or strip_artist_prefix(entry.metadata.title, entry.metadata.artist) or "Untitled"
+        artist = _real_tag(wav_tags.get("IART")) or _real_tag(entry.metadata.artist) or None
         actions.append({
             "registry_track_id": rid, "title": title, "artist": artist,
             "title_source": "wav_tag" if wav_tags.get("INAM") else "registry", "audio_path": str(audio_path),
@@ -135,6 +135,15 @@ def _find_or_create_playlist(db, tables, name: str, folder_id: str | None):
     if existing is not None:
         return existing
     return db.create_playlist(name, parent=folder_id)
+
+
+def _real_tag(value):
+    """None for a tag that is just what a program makes of a missing value ("undefined", "null"): never an artist/title in Rekordbox.
+    (2026-12-09: a WAV with the artist tag "undefined" became an artist named "undefined" in the real master.db.)"""
+    if not isinstance(value, str):
+        return None
+    v = value.strip()
+    return None if v in ("", "undefined", "null") else v
 
 
 def _get_or_create_artist(db, tables, name: str):

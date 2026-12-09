@@ -1171,3 +1171,15 @@ test('zoneCounts: the numbers of the three cards, by the same classification the
   assert.equal(z.avisos.tracks, 3)
   assert.deepEqual(Object.keys(z.revisar.byKind).sort(), [...QUEUE_KINDS].sort())
 })
+
+// resultNotice: plain-language result line after answering (no "vigente" jargon).
+{
+  const { resultNotice } = require('../../src/prepare/reviewLogic') as typeof import('../../src/prepare/reviewLogic')
+  const base = { serverMessage: 'Guardado y recalculado: el tema está al día.', status: 'vigente' }
+  assert.equal(resultNotice({ ...base, remaining: 2, wouldWrite: true }), 'Quedan 2 preguntas en este tema.')
+  assert.equal(resultNotice({ ...base, remaining: 1, wouldWrite: true }), 'Quedan 1 pregunta en este tema.')
+  assert.equal(resultNotice({ ...base, remaining: 0, wouldWrite: true }), 'Listo. No quedan preguntas en este tema: pasó a Listos para escribir.')
+  assert.ok(!/vigente/.test(resultNotice({ ...base, remaining: 0, wouldWrite: undefined })))
+  assert.equal(resultNotice({ ...base, remaining: 0, wouldWrite: true, serverMessage: 'No se pudo recalcular' }), 'No se pudo recalcular')
+  assert.ok(resultNotice({ ...base, remaining: 0, wouldWrite: true, serverMessage: 'Deshecho y recalculado' }).startsWith('Deshecho. '))
+}

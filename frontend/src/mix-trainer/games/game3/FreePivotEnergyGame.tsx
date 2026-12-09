@@ -30,6 +30,7 @@
 // an oversight: inventing scoring semantics that weren't specified would
 // violate the same "don't invent thresholds/rules" principle the spec
 // applies to ENERGY CONTINUITY's categories.
+import { artistLabel } from '../../../app/trackLabel'
 import { useEffect, useRef, useState } from 'react'
 import { loadRealTrackWaveform, type RealTrackWaveform } from '../../../data/realWaveformData'
 import { loadEligibleTracks, pickTwoDistinct, type EligibleTrack } from '../../shared/gameData'
@@ -305,7 +306,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                   >
                     {eligibleTracks.map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.name} — {t.artist}
+                        {t.name} — {artistLabel(t.artist)}
                       </option>
                     ))}
                   </select>
@@ -320,7 +321,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                   >
                     {eligibleTracks.map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.name} — {t.artist}
+                        {t.name} — {artistLabel(t.artist)}
                       </option>
                     ))}
                   </select>

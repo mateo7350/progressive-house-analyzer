@@ -14,7 +14,10 @@ import { recordDownload, type RecordResult } from './downloadPlaylists'
 
 /** A tag value from request data: a trimmed string, or '' for anything else. */
 export function cleanTag(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : ''
+  const s = typeof value === 'string' ? value.trim() : ''
+  // exactly what JavaScript makes of a missing value (String(undefined), String(null)): never a tag. Found 2026-12-09: a WAV carried
+  // the artist tag "undefined", Rekordbox read it at import and created an artist with that name.
+  return s === 'undefined' || s === 'null' ? '' : s
 }
 
 /** Some Bandcamp releases store a track's own title as "<artist> - <real title>" (the artist typed it that way

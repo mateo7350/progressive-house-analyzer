@@ -35,7 +35,7 @@ import {
   ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, libraryCounts, unassignedCount,
   SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapToBlock, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo,
   openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind,
-  type Severity,
+  type Severity, resultNotice,
 } from './reviewLogic'
 import type { LibraryState } from '../library/libraryState'
 
@@ -1408,7 +1408,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
           {/* what the last answer did to this track: outside the question card on purpose (answering closes the card) */}
           {entry.contentId && dudas.notices[entry.contentId] && (
             <div data-testid="dudas-result" style={{ fontSize: 12, color: colors.textDim, padding: '8px 10px', marginBottom: 10, borderRadius: 8, background: colors.accentWash }}>
-              {dudas.notices[entry.contentId]}
+              {resultNotice({ serverMessage: dudas.notices[entry.contentId] ?? '', remaining: dudas.questions.filter((q) => q.contentId === entry.contentId).length + (entry.status === 'vigente' && entry.flags.some((f) => f.code === 'OVER_LIMIT') ? 1 : 0), status: entry.status, wouldWrite: entry.wouldWrite })}
               {dudas.undoStack[dudas.undoStack.length - 1] === entry.contentId && (
                 <button data-undo disabled={!!dudas.answering} style={{ ...smallBtn, marginLeft: 10 }} title="Quita tu última respuesta y vuelve a preguntar (Ctrl+Z)" onClick={() => void dudas.undoLast()}>Deshacer <span style={{ opacity: 0.6 }}>Ctrl+Z</span></button>
               )}

@@ -22,6 +22,7 @@
     "src/discover/energyChangeDetector.ts",
     "src/prepare/reviewLogic.ts",
     "src/prepare/questionQueue.ts",
+    "src/app/trackLabel.ts",
     "src/prepare/editModeLogic.ts",
     "src/app/playbackRate.ts",
     "src/app/importNoticesStore.ts",

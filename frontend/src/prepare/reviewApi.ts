@@ -1,6 +1,7 @@
 // Thin client for /api/rekordbox-review/* (frontend/devserver/rekordboxReviewPlugin.ts).
 // Every failure is turned into a plain-Spanish message; nothing here decides
 // anything about cues or Rekordbox - the backend is the only authority.
+import { normalizeTrackName } from '../app/trackLabel'
 import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
@@ -49,7 +50,11 @@ export type DecisionPayload = Omit<DecisionData, 'decided_at'>
 
 export const reviewApi = {
   health: () => call('GET', 'health', HealthSchema),
-  list: () => call('GET', 'review-list', ReviewListSchema),
+  // a track whose artist is missing (or the text "undefined") is always shown as «Sin artista — Título»
+  list: async () => {
+    const res = await call('GET', 'review-list', ReviewListSchema)
+    return res.ok ? { ...res, data: { ...res.data, tracks: res.data.tracks.map((t) => ({ ...t, name: normalizeTrackName(t.name) })) } } : res
+  },
   status: (trackId: string) => call('GET', `status?trackId=${encodeURIComponent(trackId)}`, StatusSchema),
   /** `quadratures` ("Editar cuadraturas") adds every quadrature on the grid to the answer; without it the request is
    * exactly the one it always was. */
