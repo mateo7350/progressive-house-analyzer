@@ -18,7 +18,7 @@ import harm_preview_panel_v1 as hpp  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
 
 PANEL_KEYS = {"after", "proposal", "afterStatus", "afterReasons", "afterWarnings", "currentInRekordbox", "vocalBefore", "phases",
-              "firstAudible", "analyzerBeat1", "bar1Ms", "grid", "firstAudibleMs", "manualCues", "quadratures", "quadratureInfo"}
+              "firstAudible", "analyzerBeat1", "bar1Ms", "grid", "firstAudibleMs", "manualCues", "quadratures", "quadratureInfo", "sections", "phaDecided"}
 
 
 def grid(n=64, start_ms=500, step_ms=500, first_bib=2):
@@ -79,13 +79,19 @@ class AfterStatusIsTheDryRun(unittest.TestCase):
 
 
 class PanelShape(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self._tmp = Path(self._td.name)
+
     def test_every_field_is_present_with_a_plan(self):
         g = grid()
-        panel = hpp.build_panel(content_id="1", plan=plan(), grid=g, live_cues=[], write_report={"status": "WOULD_WRITE", "reasons": []})
+        panel = hpp.build_panel(content_id="1", plan=plan(), grid=g, live_cues=[], write_report={"status": "WOULD_WRITE", "reasons": []}, decisions_dir=self._tmp)
         self.assertEqual(set(panel), PANEL_KEYS)
 
     def test_every_field_is_present_without_a_plan(self):
-        panel = hpp.build_panel(content_id="1", plan=None, grid=None, live_cues=[], write_report=None)
+        panel = hpp.build_panel(content_id="1", plan=None, grid=None, live_cues=[], write_report=None, decisions_dir=self._tmp)
         self.assertEqual(set(panel), PANEL_KEYS)
         self.assertEqual((panel["after"], panel["proposal"], panel["grid"], panel["currentInRekordbox"]), ([], [], [], []))
         self.assertIsNone(panel["firstAudible"])
@@ -147,3 +153,66 @@ class PanelShape(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SectionsAndPhaDecidedPanel(unittest.TestCase):
+    """2026-12-09: the 4 energy-section transitions as answered + the plan's own informational notes."""
+
+    def setUp(self):
+        import tempfile
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self.dec = Path(self._td.name)
+
+    def test_unmarked_track_has_four_slots_in_the_fixed_order_and_is_not_complete(self):
+        panel = hpp.build_panel(content_id="1", plan=plan(), grid=grid(), live_cues=[], write_report=None, decisions_dir=self.dec)
+        sec = panel["sections"]
+        self.assertEqual([s["tipo"] for s in sec["slots"]], ["intro_buildup", "buildup_main", "main_builddown", "builddown_outro"])
+        self.assertTrue(all(s["status"] == "sin_marcar" for s in sec["slots"]))
+        self.assertFalse(sec["complete"])
+        self.assertEqual(sec["names"], ["Intro", "Build Up", "Main", "Build Down", "Outro"])
+
+    def test_marked_no_existe_and_snapped_positions_are_reported(self):
+        import human_decisions_v1 as hd
+        hd.record("1", "seccion", 0, 11.0, 0, "q", "marcado", tipo="intro_buildup", directory=self.dec)
+        hd.record("1", "seccion", 0, 0.0, 0, "q", "no_existe", tipo="buildup_main", directory=self.dec)
+        pl = plan()
+        pl["section_plan"] = {"boundaries": [{"tipo": "intro_buildup", "seconds": 11.0, "quadrature": 2, "window_start_seconds": 10.0}],
+                              "order_conflict": False, "forced_quadratures": [2]}
+        sec = hpp.build_panel(content_id="1", plan=pl, grid=grid(), live_cues=[], write_report=None, decisions_dir=self.dec)["sections"]
+        by = {s["tipo"]: s for s in sec["slots"]}
+        self.assertEqual(by["intro_buildup"]["status"], "marcado")
+        self.assertEqual(by["intro_buildup"]["snappedMs"], 10000)
+        self.assertEqual(by["buildup_main"]["status"], "no_existe")
+        self.assertEqual(by["main_builddown"]["status"], "sin_marcar")
+        self.assertFalse(sec["complete"])
+
+    def test_pha_decided_lists_replaced_voice_cue_notes_deletes_kept_ties_and_compression(self):
+        pl = plan()
+        pl["human_vocal_replaced"] = [{"answers": [{"start": 144.0, "end": 160.0}], "reason": "criterio anterior a HARM; reemplazada según la muestra escuchada el 7/12."}]
+        pl["human_cue_replaced"] = [{"kind": "move_or_pin_not_reconciled", "reason": "Un cue que moviste no se usa."}]
+        pl["human_cue_deletes_kept"] = [{"human_time": 100.0, "removed_cue_time": 103.0}]
+        pl["harm_review_flags"] = {"nonadjacent_tie": [{"start_seconds": 130.0}, {"start_seconds": 290.0}]}
+        pl["harm_compressed"] = True
+        kinds = [n["kind"] for n in hpp.build_panel(content_id="1", plan=pl, grid=grid(), live_cues=[], write_report=None, decisions_dir=self.dec)["phaDecided"]]
+        self.assertEqual(kinds, ["voz_reemplazada", "cue_reemplazado", "borrado_mantenido", "empate_lejano", "compresion"])
+
+    def test_pha_decided_gives_the_real_reasons(self):
+        pl = plan()
+        pl["human_vocal_replaced"] = [{"answers": [{"start": 144.0, "end": 160.0}], "reason": "no llega al 30 % de cobertura"}]
+        pl["human_cue_replaced"] = [{"kind": "move_or_pin_not_reconciled", "reason": "texto viejo de un plan anterior"}]
+        pl["harm_compressed"] = True
+        pl["rows"] = [{"state_bits": b} for b in ("100", "100", "200", "300", "100")]
+        pl["projected_cues"] = pl.get("projected_cues") or []
+        notes = {n["kind"]: n["text"] for n in hpp.build_panel(content_id="1", plan=pl, grid=grid(), live_cues=[], write_report=None, decisions_dir=self.dec)["phaDecided"]}
+        self.assertIn("HARM no admite cues fijados a mano", notes["cue_reemplazado"])      # the real reason, never the stored old wording
+        self.assertNotIn("texto viejo", notes["cue_reemplazado"])
+        self.assertIn("definición oficial", notes["voz_reemplazada"])                       # the 7/12 definition of «voz»
+        self.assertIn("4 cambios de color", notes["compresion"])                            # what the compression hid, counted from the rows
+
+    def test_pha_decided_has_the_tie_note_in_plain_words_and_never_asks_anything(self):
+        pl = plan()
+        pl["harm_review_flags"] = {"nonadjacent_tie": [{"start_seconds": 130.0}]}
+        note = hpp.build_panel(content_id="1", plan=pl, grid=grid(), live_cues=[], write_report=None, decisions_dir=self.dec)["phaDecided"][0]["text"]
+        self.assertIn("no pudo decidir entre dos colores lejanos", note)
+        self.assertIn("Neutro", note)

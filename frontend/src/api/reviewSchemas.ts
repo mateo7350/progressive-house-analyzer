@@ -65,6 +65,8 @@ const ReviewEntryObject = z.object({
   vocalChanged: z.boolean().optional(),
   manualCues: num.optional(),
   groups: z.array(str).optional(),
+  sectionsState: z.enum(['sin_marcar', 'parciales', 'completas']).optional(),
+  wouldWrite: z.boolean().nullable().optional(),
 })
 
 export const ReviewEntrySchema: z.ZodType<ReviewEntry> = ReviewEntryObject
@@ -114,6 +116,11 @@ export const ReviewPreviewSchema: z.ZodType<ReviewPreview> = ReviewEntryObject.o
   rekordboxOpen: z.boolean(),
   quadratures: z.array(PreviewQuadratureSchema).nullable().optional(),
   quadratureInfo: QuadratureInfoSchema.nullable().optional(),
+  sections: z.object({
+    slots: z.array(z.object({ tipo: str, label: str, status: z.enum(['sin_marcar', 'marcado', 'no_existe']), ms: numNull, bar: numNull, snappedMs: numNull, snappedBar: numNull })),
+    names: z.array(str), orderConflict: z.boolean(), complete: z.boolean(),
+  }).optional(),
+  phaDecided: z.array(z.object({ kind: str, text: str })).optional(),
   writePreview: z.looseObject({ status: str, reasons: z.array(str) }),
 })
 
@@ -124,9 +131,6 @@ export const ReviewListSchema = z.object({
   groups: z.array(PlaylistGroupSchema),
   playlistsAvailable: z.boolean(),
   masterDbUnchanged: z.boolean(),
-  unreadableContextsCount: num,
-  melodyPendingCount: num,
-  rhythmBandsPendingCount: num,
 })
 export type ReviewListResponse = z.infer<typeof ReviewListSchema>
 
@@ -194,6 +198,8 @@ export const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   pulse: numNull,
   barLabel: str,
   message: str,
+  closeLabel: strNull,
+  detail: strNull.optional(),
   candidates: z.array(DudaCandidateSchema).optional(),
   barStatus: str.optional(),
   fixGridOption: z.object({ label: str, explanation: str }).nullable().optional(),
@@ -203,6 +209,8 @@ export const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   realCoverage: numNull.optional(),
   context: str.optional(),
   conflictKind: str.optional(),
+  humanTime: num.optional(),
+  newCueSeconds: num.optional(),
 })
 /** `optionsByKind`: what a person can DO with each kind of question, declared by the backend (review_questions_v1.QUESTION_OPTIONS). */
 export const DudasListSchema = z.object({ questions: z.array(DudaQuestionSchema), optionsByKind: z.record(z.string(), z.array(str)) })

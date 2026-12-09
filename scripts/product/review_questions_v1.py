@@ -337,12 +337,34 @@ def open_cue_conflict_questions(store_dir: Path | None = None) -> list[dict]:
         doc = hps.load(content_id, store_dir)
         if not doc or not doc.get("plan"):
             continue
-        conflicts = doc["plan"].get("human_cue_decision_conflicts") or []
+        # 2026-12-09: only a DELETE can be answered (keep my delete / accept the new cue). A hand-moved cue or an old phase
+        # shift is a note in plan["human_cue_replaced"], never a question.
+        conflicts = [c for c in (doc["plan"].get("human_cue_decision_conflicts") or []) if c["kind"] == "delete_overridden"]
         if not conflicts:
             continue
         out.append({"content_id": content_id, "kind": "cue_conflict",
                    "conflicts": [{**c, "label": _CUE_CONFLICT_LABEL.get(c["kind"], c["kind"])} for c in conflicts]})
     return out
+
+
+def answer_cue_conflict(content_id: str, human_time: float, choice: str,
+                        store_dir: Path | None = None, decisions_dir: Path | None = None) -> dict:
+    """Answers "the new plan puts a cue where you had deleted one": ``choice`` = "mantener_borrado" | "aceptar_nuevo".
+    The ONE writer is human_decisions_v1.record(); the next recompute of the track reads it (harm_library_batch_v1.
+    _cue_consumption). ``human_time`` must be one of the track's real open delete conflicts."""
+    if choice not in hd.CUE_CONFLICT_ANSWERS:
+        raise ValueError(f"respuesta {choice!r} no es una de {hd.CUE_CONFLICT_ANSWERS}")
+    doc = hps.load(content_id, store_dir)
+    plan = (doc or {}).get("plan") or {}
+    open_ = [c for c in (plan.get("human_cue_decision_conflicts") or []) if c["kind"] == "delete_overridden"]
+    chosen = next((c for c in open_ if abs(float(c["human_time"]) - float(human_time)) <= 1.0), None)
+    if chosen is None:
+        raise ValueError("ese conflicto de cue ya no está abierto")
+    fp = (doc or {}).get("fingerprints") or {}
+    return hd.record(content_id, "cue", grid_beat_index=0, seconds=float(chosen["human_time"]),
+                     plan_origin=((plan.get("unified_phase") or {}).get("origin", 0)), tipo=hd.CUE_CONFLICT_TIPO,
+                     question="El plan nuevo pone un cue donde habías borrado uno antes", answer=choice,
+                     grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
 
 
 VOCAL_UNCERTAIN_MARGIN = 0.10  # around post_vocal_v2's own 0.40 real-coverage threshold
@@ -524,7 +546,22 @@ QUESTION_OPTIONS: dict[str, tuple[str, ...]] = {
     "compas": ("candidate", "fix_grid", "no_se_puede"),
     "frase": ("candidate", "no_se_puede"),
     "voz": ("si", "no", "no_se_puede"),
-    "cue_conflict": ("shown",),
+    "cue_conflict": ("mantener_borrado", "aceptar_nuevo"),
+}
+
+# 2026-12-09: the words the screen shows for each question and for the button that closes it WITHOUT choosing - ONE place, never
+# retyped in the frontend. Compás and frase are different questions: compás is "where does beat 1 fall", frase is "where does a
+# 4-bar block start". The voice text is vocal_conflict_policy_v1's own (the official definition of "voz").
+QUESTION_PROMPT = {
+    "compas": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
+    "frase": "¿Dónde arranca un bloque de 4 compases?",
+    "voz": vcp.VOICE_QUESTION_TEXT,
+}
+# What "close it without choosing" does, said as its consequence (never a bare "No sé"). cue_conflict has no such button.
+QUESTION_CLOSE_LABEL = {
+    "compas": "Usá la grilla de Rekordbox",
+    "frase": "Dejá las frases como están",
+    "voz": "Que decida PHA",
 }
 
 # The one envelope every question, of any kind, must carry - validate_dudas_question() is the single
@@ -533,6 +570,7 @@ QUESTION_OPTIONS: dict[str, tuple[str, ...]] = {
 _ENVELOPE_FIELDS: dict[str, tuple] = {
     "id": (str,), "kind": (str,), "contentId": (str,), "seconds": (float, int, type(None)),
     "bar": (int, type(None)), "pulse": (int, type(None)), "barLabel": (str,), "message": (str,),
+    "closeLabel": (str, type(None)),
 }
 
 
@@ -554,6 +592,7 @@ def _bar_position(content_id: str, seconds: float | None, grid_cache_dir: Path |
 def _envelope(kind: str, content_id: str, seconds: float | None, message: str,
              grid_cache_dir: Path | None, **extra) -> dict:
     return {"kind": kind, "contentId": str(content_id), "seconds": seconds, "message": message,
+           "closeLabel": QUESTION_CLOSE_LABEL.get(kind),
            **_bar_position(content_id, seconds, grid_cache_dir), **extra}
 
 
@@ -581,19 +620,17 @@ def open_dudas_questions(store_dir: Path | None = None, decisions_dir: Path | No
     for q in open_compas_questions(store_dir, grid_cache_dir):
         candidates = q.get("candidates") or []
         seconds = candidates[0].get("seconds") if candidates else None
-        out.append(_envelope("compas", q["content_id"], seconds,
-                             q.get("message") or "Compás sin resolver - escuchá y confirmá.", grid_cache_dir,
-                             id=f"compas:{q['content_id']}", barStatus=q.get("bar_status"),
+        out.append(_envelope("compas", q["content_id"], seconds, QUESTION_PROMPT["compas"], grid_cache_dir,
+                             id=f"compas:{q['content_id']}", barStatus=q.get("bar_status"), detail=q.get("message"),
                              candidates=candidates, fixGridOption=q.get("fix_grid_option")))
     for q in open_frase_questions(store_dir, grid_cache_dir):
         candidates = q.get("candidates") or []
         seconds = candidates[0].get("seconds") if candidates else None
-        out.append(_envelope("frase", q["content_id"], seconds,
-                             q.get("message") or "Frase sin resolver - escuchá y confirmá.", grid_cache_dir,
-                             id=f"frase:{q['content_id']}", candidates=candidates))
+        out.append(_envelope("frase", q["content_id"], seconds, QUESTION_PROMPT["frase"], grid_cache_dir,
+                             id=f"frase:{q['content_id']}", candidates=candidates, detail=q.get("message")))
     for q in open_vocal_questions(store_dir, decisions_dir):
         extra = {"context": q["context"]} if q.get("context") else {}
-        out.append(_envelope("voz", q["content_id"], q["start_seconds"], vcp.VOICE_QUESTION_TEXT,
+        out.append(_envelope("voz", q["content_id"], q["start_seconds"], QUESTION_PROMPT["voz"],
                              grid_cache_dir, id=f"voz:{q['content_id']}:{q['quadrature']}",
                              endSeconds=q["end_seconds"], quadrature=q["quadrature"],
                              currentVocal=q.get("current_vocal"), realCoverage=q.get("real_coverage"), **extra))
@@ -602,7 +639,8 @@ def open_dudas_questions(store_dir: Path | None = None, decisions_dir: Path | No
             seconds = c.get("human_time", c.get("new_cue_time"))
             out.append(_envelope("cue_conflict", q["content_id"], seconds, c.get("label") or c["kind"],
                                  grid_cache_dir, id=f"cue_conflict:{q['content_id']}:{i}",
-                                 conflictKind=c["kind"]))
+                                 conflictKind=c["kind"], humanTime=float(c["human_time"]),
+                                 newCueSeconds=float(c["new_cue_time"])))
     if kind is not None:
         out = [q for q in out if q["kind"] == kind]
     out.sort(key=lambda q: (q["contentId"], q["seconds"] if q["seconds"] is not None else -1.0))

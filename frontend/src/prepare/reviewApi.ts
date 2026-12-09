@@ -77,6 +77,14 @@ export const reviewApi = {
   answerCompasUnknown: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'compas', contentId, answer: 'no_se_puede' }),
   answerFraseUnknown: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'frase', contentId, answer: 'no_se_puede' }),
   answerFrase: (contentId: string, phraseResidue: number) => call('POST', 'decision', AnswerOkSchema, { kind: 'frase', contentId, phraseResidue }),
+  answerCueConflict: (contentId: string, humanTime: number, answer: 'mantener_borrado' | 'aceptar_nuevo') =>
+    call('POST', 'decision', AnswerOkSchema, { kind: 'cue_conflict', contentId, humanTime, answer }),
+  /** The 4 transitions of one track, saved together; the track is recalculated once, in the same call. */
+  saveSections: (contentId: string, items: Array<{ tipo: string; answer: 'marcado' | 'no_existe'; seconds?: number }>) =>
+    call('POST', 'decision', AnswerOkSchema, { kind: 'secciones', contentId, items }),
+  /** Several adjacent voice stretches answered the same way - recorded one by one, the track recalculated once. */
+  answerVozGroup: (contentId: string, spans: Array<{ startSeconds: number; endSeconds: number }>, answer: 'si' | 'no' | 'no_se_puede') =>
+    call('POST', 'decision', AnswerOkSchema, { kind: 'voz_grupo', contentId, spans, answer }),
   answerVoz: (contentId: string, startSeconds: number, endSeconds: number, answer: 'si' | 'no' | 'no_se_puede') =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'voz', contentId, startSeconds, endSeconds, answer }),
   /** Mono envelope (blueDetail/overviewPreview) - kept working, currently unused: "Para revisar" draws mode='threeBand'. */

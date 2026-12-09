@@ -53,7 +53,12 @@ export interface DudaQuestion {
   bar: number | null
   pulse: number | null
   barLabel: string
+  /** THE question, in the backend's own words (review_questions_v1.QUESTION_PROMPT) - the screen never retypes it. */
   message: string
+  /** What the button that closes the question without choosing does, said as its consequence; null = the kind has no such button. */
+  closeLabel: string | null
+  /** compás/frase: the technical reason PHA asks (collapsed on screen, never the question itself). */
+  detail?: string | null
   // compás/frase only
   candidates?: DudaCandidate[]
   barStatus?: string
@@ -67,11 +72,20 @@ export interface DudaQuestion {
   context?: string
   // cue_conflict only
   conflictKind?: string
+  /** when you deleted a cue here (seconds), and where the new plan wants one */
+  humanTime?: number
+  newCueSeconds?: number
 }
 
 export const DUDA_KIND_LABEL: Record<DudaKind, string> = {
   compas: 'Compás', frase: 'Frase', voz: 'Voz', cue_conflict: 'Conflicto de cue',
 }
+
+/** Every kind of question the person can be asked: the backend's four, plus the one the compression could not solve
+ * (a track that still has more cues than Rekordbox admits - it is answered by choosing which cue to remove). */
+export type QueueKind = DudaKind | 'over_limit'
+export const QUEUE_KINDS: readonly QueueKind[] = ['compas', 'frase', 'voz', 'cue_conflict', 'over_limit']
+export const QUEUE_KIND_LABEL: Record<QueueKind, string> = { ...DUDA_KIND_LABEL, over_limit: 'Demasiados cues' }
 
 export interface DecisionData {
   status: DecisionStatus
@@ -119,6 +133,10 @@ export function classifyStatus(status: PlanStatus): StatusClass {
 }
 
 export interface ReviewEntry {
+  /** Energy sections (the 4 transitions): nothing marked / some / all four decided. Only for tracks with a plan. */
+  sectionsState?: 'sin_marcar' | 'parciales' | 'completas'
+  /** Writing this track WOULD change Rekordbox (dry_run's WOULD_WRITE); false = Rekordbox already has these cues; null = unknown. */
+  wouldWrite?: boolean | null
   key: string
   contentId: string | null
   trackId: string | null
@@ -283,43 +301,25 @@ export interface ReviewPreview extends Omit<ReviewEntry, 'groups'> {
    * editor needs to turn a colour into answers. ``quadratureInfo`` null = the track has no stored analysis context. */
   quadratures?: PreviewQuadrature[] | null
   quadratureInfo?: QuadratureInfo | null
+  /** The 4 energy-section transitions as last answered, with where the plan snapped each (see SectionsPanelData). */
+  sections?: SectionsPanelData
+  /** "Qué decidió PHA": informational notes (replaced answers, hidden cues, ties left Neutral...). Never questions, never a counter. */
+  phaDecided?: PhaDecidedNote[]
 }
 
 // ---------------------------------------------------------------- labels / chips
+// Every code here is one the backend can REALLY produce through the HARM pipeline (harm_review_v1.track_entry ->
+// review_flags.compute_flags). The two-way contract test (tests/test_review_flag_labels_contract.py writes
+// devserver/__tests__/fixtures/producible_flag_codes.json; reviewLogic.test.ts compares it with these two lists) fails if a
+// label exists for a code nobody produces, or a produced code has no label.
 export const REASON_LABEL: Record<string, string> = {
-  // UNIFIED_PHASE (2026-10-21, FRENTE 2) replaces PHASE_DISAGREEMENT, PHRASE_NO_ANCHOR, EMPTY_INTRO and
-  // PHRASE_UNCERTAIN with one decision (scripts/product/unified_phase_v1.py) - compás (mod 4) then frase
-  // (mod 16), only ever moved when >=2 independent anchors agree.
-  UNIFIED_PHASE: 'Compás/frase',
-  SHIFT_AMBIGUOUS: 'Compás ambiguo',
-  LARGE_OFFSET: 'Desfase grande',
-  OVER_LIMIT: 'Más de 10 cues',
   NO_GRID: 'Sin grilla',
-  NOT_IN_REKORDBOX: 'No está en Rekordbox',
-  SNAP_FAILED: 'No alinea',
-  VOCAL_ANSWER_CHANGED: 'Cambió por tu respuesta de voz',
-  VOCAL_QUESTIONS_PENDING: 'Preguntas de voz sin responder',
-  QUESTION_ANSWER_CHANGED: 'Cambió por tus respuestas',
-  MELODY_CONFUSION: 'Posible confusión de melodía',
-  MELODY_BRIEF: 'Evidencia breve de melodía',
-  // "Human ear" rhythm flags (docs/REVIEW_FLAGS_HUMAN_EAR_V1.md) - never a blocker, never part of the decision fingerprint.
-  KICK_FILTER_POSSIBLE: 'Posible filtro de kick',
-  RHYTHM_EDGE: 'Cambio de ritmo al borde',
-  // docs/PENDIENTES.md (2026-10-02): the track's own analysis file could not be read - its cues are frozen/old, never a silent fallback.
-  CONTEXT_UNREADABLE: 'No se pudo leer el análisis',
-  // 2026-10-05: the chained Melody/other-bands auto-pipeline stages failed for this track - never confused with "sin melodía" (no flag at all).
-  MELODY_PENDING: 'Melodía pendiente (falló el análisis automático)',
-  RHYTHM_BANDS_PENDING: 'Bandas de percusión pendientes (falló el análisis automático)',
-  // Harmonic Compatibility's own doubts (2026-10-16) - only on HARM-scheme tracks (Melody/Rhythm flags above are
-  // suppressed for those instead, see review_flags.py's is_harm guard).
-  ARC_LOW_CONFIDENCE: 'Confianza baja en el color',
-  ARC_NONADJACENT_TIE: 'Empate entre arcos no vecinos',
-  ARC_COMPRESSED: 'Cues comprimidos',
+  OVER_LIMIT: 'Más de 10 cues',
+  UNIFIED_PHASE: 'Compás/frase',
   ARC_LOW_BAND_FALLBACK: 'Color por banda grave',
-  // KICK_ANCHOR_UNCONFIRMED removed entirely (2026-10-24, proven subset of UNIFIED_PHASE - see review_flags.py).
 }
 
-export const REASON_ORDER = ['NOT_IN_REKORDBOX', 'NO_GRID', 'SNAP_FAILED', 'CONTEXT_UNREADABLE', 'MELODY_PENDING', 'RHYTHM_BANDS_PENDING', 'VOCAL_ANSWER_CHANGED', 'QUESTION_ANSWER_CHANGED', 'VOCAL_QUESTIONS_PENDING', 'OVER_LIMIT', 'UNIFIED_PHASE', 'SHIFT_AMBIGUOUS', 'MELODY_CONFUSION', 'MELODY_BRIEF', 'KICK_FILTER_POSSIBLE', 'RHYTHM_EDGE', 'ARC_LOW_CONFIDENCE', 'ARC_NONADJACENT_TIE', 'ARC_COMPRESSED', 'ARC_LOW_BAND_FALLBACK', 'LARGE_OFFSET']
+export const REASON_ORDER = ['NO_GRID', 'OVER_LIMIT', 'UNIFIED_PHASE', 'ARC_LOW_BAND_FALLBACK']
 
 export function reasonLabel(code: string): string {
   return REASON_LABEL[code] ?? code
@@ -345,13 +345,6 @@ const STATUS_CHIP: Record<StatusClass, 'blocker' | 'review' | 'info' | null> = {
 const STATUS_LABEL: Record<PlanStatus, string> = {
   vigente: 'Al día', bloqueado: 'Compás sin resolver', desactualizado: 'Recalculando…',
   pendiente_de_reanalisis: 'Importá o analizá en Rekordbox', fallo: 'Error del sistema', no_importado_a_rekordbox: 'No está en Rekordbox',
-}
-
-/** Appends a live count to the "Preguntas de voz sin responder" chip specifically - it's built from entry.flags
- * alone (a static boolean, set server-side) and never carried a number; VocalState.questions is the only place
- * that count actually lives (a separate fetch, joined here by contentId). Every other chip is returned unchanged. */
-export function chipLabel(chip: Chip, vocalPendingCount: number | undefined): string {
-  return chip.code === 'VOCAL_QUESTIONS_PENDING' && vocalPendingCount ? `${chip.label} (${vocalPendingCount})` : chip.label
 }
 
 /** "Alineado a la frase, compás N" (high confidence, applied automatically) or why the rule could not decide; null when not relevant. */
@@ -412,40 +405,6 @@ export function questionContentId(entry: Pick<ReviewEntry, 'source' | 'trackId' 
   return entry.contentId
 }
 
-/** One doubt window a review flag carries in its `data.windows` (MELODY_CONFUSION, MELODY_BRIEF,
- * KICK_FILTER_POSSIBLE, RHYTHM_EDGE - see review_flags.py) - always {start_seconds, end_seconds, quadratures[]} in
- * the raw Python data, camelCased here. Any flag without a `windows` array (most of them) yields []. */
-export interface FlagWindow {
-  startSeconds: number
-  endSeconds: number | null
-  quadratures: number[]
-}
-
-export function flagWindows(flag: Pick<ReviewFlag, 'data'>): FlagWindow[] {
-  const raw = flag.data?.windows
-  if (!Array.isArray(raw)) return []
-  const out: FlagWindow[] = []
-  for (const w of raw) {
-    if (!w || typeof w !== 'object') continue
-    const start = Number((w as Record<string, unknown>).start_seconds)
-    if (!Number.isFinite(start)) continue
-    const endRaw = (w as Record<string, unknown>).end_seconds
-    const end = endRaw === undefined || endRaw === null ? null : Number(endRaw)
-    const quadsRaw = (w as Record<string, unknown>).quadratures
-    const quadratures = Array.isArray(quadsRaw) ? quadsRaw.map(Number).filter(Number.isFinite) : []
-    out.push({ startSeconds: start, endSeconds: Number.isFinite(end as number) ? end : null, quadratures })
-  }
-  return out
-}
-
-/** Which "Preguntas" kind a flag's windows belong to - so a clickable time can offer a "Responder" button straight
- * to the right kind. Flags without windows (most of REASON_ORDER) simply never ask. */
-export function flagQuestionKind(code: string): 'melody' | 'rhythm' | null {
-  if (code === 'MELODY_CONFUSION' || code === 'MELODY_BRIEF') return 'melody'
-  if (code === 'KICK_FILTER_POSSIBLE' || code === 'RHYTHM_EDGE') return 'rhythm'
-  return null
-}
-
 /** m:ss, truncated to whole seconds - mirrors review_flags.py's own `_mm_ss` exactly, so a clickable time button
  * reads the same as the flag's own Spanish text ("en 1:18, 6:49, 7:04"). */
 export function mmSs(seconds: number): string {
@@ -476,9 +435,11 @@ export function questionIndex(questions: ReadonlyArray<Pick<DudaQuestion, 'conte
   return out
 }
 
-export function openKinds(e: Pick<ReviewEntry, 'contentId' | 'status'>, qi: QuestionIndex): DudaKind[] {
-  const kinds = [...((e.contentId ? qi[e.contentId] : undefined) ?? [])]
+export function openKinds(e: Pick<ReviewEntry, 'contentId' | 'status'> & { flags?: ReviewFlag[] }, qi: QuestionIndex): QueueKind[] {
+  const kinds: QueueKind[] = [...((e.contentId ? qi[e.contentId] : undefined) ?? [])]
   if (classifyStatus(e.status) === 'duda' && !kinds.includes('compas')) kinds.push('compas')
+  // OVER_LIMIT is only ever raised when compression found no fit: that IS a question (which cue to remove), not a notice
+  if (e.status === 'vigente' && (e.flags ?? []).some((f) => f.code === 'OVER_LIMIT')) kinds.push('over_limit')
   return kinds
 }
 
@@ -489,7 +450,7 @@ export function openKinds(e: Pick<ReviewEntry, 'contentId' | 'status'>, qi: Ques
  *  - al_dia: nothing is waiting on the person. */
 export type ReviewCategory = 'duda' | 'proceso' | 'error' | 'al_dia'
 
-export function categoryOf(e: Pick<ReviewEntry, 'contentId' | 'status'>, qi: QuestionIndex): ReviewCategory {
+export function categoryOf(e: Pick<ReviewEntry, 'contentId' | 'status'> & { flags?: ReviewFlag[] }, qi: QuestionIndex): ReviewCategory {
   const asked = openKinds(e, qi).length > 0
   const cls = classifyStatus(e.status)
   switch (cls) {
@@ -524,21 +485,17 @@ export function withPendingApprovals(entries: ReviewEntry[], saves: Record<strin
   })
 }
 
-/** Flag codes that are purely about "Vocales" doubts, not about the cues themselves - VOCAL_ANSWER_CHANGED means
- * the cues WERE already recomputed from an answer and need re-approval, so it still counts as a cue doubt (the
- * "Corregir cues" tab has something to do); only VOCAL_QUESTIONS_PENDING is excluded. */
-const VOCAL_ONLY_FLAG = 'VOCAL_QUESTIONS_PENDING'
 
 /** Whether the "Corregir cues" tab has anything to actually correct - the tab always renders (never removed), but
  * a track whose only flag is "preguntas de voz sin responder" has nothing wrong with its cues specifically; used to
  * show that tab in a muted style instead of hiding it. */
 export function hasCueDoubts(e: Pick<ReviewEntry, 'flags' | 'stale'>): boolean {
-  return e.stale || e.flags.some((f) => f.code !== VOCAL_ONLY_FLAG)
+  return e.stale || e.flags.length > 0
 }
 
 /** "Para revisar": TODOS (con dudas) + Q_<kind> (one kind of question) + PROCESO + ERRORES + AL_DIA.
  * "Escribir": PENDIENTES_ESCRIBIR + APROBADOS + ESCRIBIBLES. Any other value is a flag code (a chip). */
-export type ReviewFilter = 'TODOS' | 'PROCESO' | 'ERRORES' | 'AL_DIA' | 'PENDIENTES_ESCRIBIR' | 'APROBADOS' | 'ESCRIBIBLES' | `Q_${DudaKind}` | string
+export type ReviewFilter = `SECC_${'sin_marcar' | 'parciales' | 'completas'}` | 'TODOS' | 'PROCESO' | 'ERRORES' | 'AL_DIA' | 'PENDIENTES_ESCRIBIR' | 'APROBADOS' | 'ESCRIBIBLES' | `Q_${DudaKind}` | string
 
 export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, query = '', qi: QuestionIndex = {}): ReviewEntry[] {
   const q = query.trim().toLowerCase()
@@ -547,6 +504,7 @@ export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, quer
     const cat = categoryOf(e, qi)
     if (filter === 'TODOS') return cat === 'duda'
     if (filter.startsWith('Q_')) return openKinds(e, qi).some((k) => `Q_${k}` === filter)
+    if (filter.startsWith('SECC_')) return e.status === 'vigente' && e.sectionsState === filter.slice(5)
     if (filter === 'PROCESO') return cat === 'proceso'
     if (filter === 'ERRORES') return cat === 'error'
     if (filter === 'AL_DIA') return cat === 'al_dia'
@@ -1481,4 +1439,171 @@ export function succeededKeys(rows: Array<{ ok: boolean; key: string }>): string
 /** One line per failed row, for a plain-Spanish summary after a batch runs partway - never silently swallowed. */
 export function failureLines(rows: Array<{ ok: boolean; key: string; message?: string }>, nameByKey: Map<string, string>): string[] {
   return rows.filter((r) => !r.ok).map((r) => `${nameByKey.get(r.key) ?? r.key}: ${r.message ?? 'no se pudo completar'}`)
+}
+
+// ---------------------------------------------------------------- "Secciones": the 5 energy sections (Intro → Build Up → Main → Build Down → Outro)
+/** The 4 transitions between the 5 sections, in their FIXED order (the same one the backend validates - human_decisions_v1.SECCION_TIPOS). */
+export const SECTION_TRANSITIONS = [
+  { tipo: 'intro_buildup', label: 'Intro → Build Up' },
+  { tipo: 'buildup_main', label: 'Build Up → Main' },
+  { tipo: 'main_builddown', label: 'Main → Build Down' },
+  { tipo: 'builddown_outro', label: 'Build Down → Outro' },
+] as const
+export type SectionTipo = (typeof SECTION_TRANSITIONS)[number]['tipo']
+export const SECTION_NAMES = ['Intro', 'Build Up', 'Main', 'Build Down', 'Outro'] as const
+/** Neutral greys, NEVER the harmonic palette: colour on this waveform means harmony. Light = quiet (Intro/Outro), mid = Build Up/Down, dark = Main. */
+export const SECTION_GREY = ['#c9c9c9', '#8e8e8e', '#555555', '#8e8e8e', '#c9c9c9'] as const
+
+/** One slot of the 4: not marked yet, "this track does not have it", or a mark already carried to its 8-bar block. */
+export type SectionSlot = { status: 'sin_marcar' } | { status: 'no_existe' } | { status: 'marcado'; ms: number; block: number }
+export type SectionDraft = Record<SectionTipo, SectionSlot>
+
+export const emptySectionDraft = (): SectionDraft =>
+  ({ intro_buildup: { status: 'sin_marcar' }, buildup_main: { status: 'sin_marcar' }, main_builddown: { status: 'sin_marcar' }, builddown_outro: { status: 'sin_marcar' } })
+
+/** Carries a position to the START of the nearest 8-bar block (cuadratura) - the same snapping the plan does (map_section_boundaries). */
+export function snapToBlock(ms: number, blockStartsMs: number[]): { ms: number; block: number } | null {
+  if (blockStartsMs.length === 0) return null
+  let best = 0
+  for (let i = 1; i < blockStartsMs.length; i++) if (Math.abs(blockStartsMs[i]! - ms) < Math.abs(blockStartsMs[best]! - ms)) best = i
+  return { ms: blockStartsMs[best]!, block: best }
+}
+
+/** Live order check: the marked transitions must go strictly forward in block order. Returns a message per slot that breaks it (null = fine). */
+export function sectionOrderErrors(draft: SectionDraft): Record<SectionTipo, string | null> {
+  const out = { intro_buildup: null, buildup_main: null, main_builddown: null, builddown_outro: null } as Record<SectionTipo, string | null>
+  const marked = SECTION_TRANSITIONS.map((t, i) => ({ t, i, s: draft[t.tipo] })).filter((x): x is { t: (typeof SECTION_TRANSITIONS)[number]; i: number; s: Extract<SectionSlot, { status: 'marcado' }> } => x.s.status === 'marcado')
+  for (let a = 0; a < marked.length; a++) {
+    for (let b = a + 1; b < marked.length; b++) {
+      if (marked[b]!.s.block <= marked[a]!.s.block) {
+        out[marked[b]!.t.tipo] ??= `Tiene que ir después de «${marked[a]!.t.label}» (${mmSs(marked[a]!.s.ms / 1000)})`
+        out[marked[a]!.t.tipo] ??= `Tiene que ir antes de «${marked[b]!.t.label}» (${mmSs(marked[b]!.s.ms / 1000)})`
+      }
+    }
+  }
+  return out
+}
+
+export const sectionsHaveOrderError = (draft: SectionDraft): boolean => Object.values(sectionOrderErrors(draft)).some((e) => e !== null)
+/** All four decided (marked or "no la tiene"): only then can they be saved together. */
+export const sectionsComplete = (draft: SectionDraft): boolean => SECTION_TRANSITIONS.every((t) => draft[t.tipo].status !== 'sin_marcar')
+
+/** The bands the marks draw: each marked transition ends the section before it. A band is only NAMED when it is certain which section it is
+ * (the transition right before it was marked, or the one right after it, and nothing in between is undecided). */
+export function sectionBands(draft: SectionDraft, durationMs: number): Array<{ name: string | null; startMs: number; endMs: number; grey: string | null }> {
+  const marks = SECTION_TRANSITIONS.map((t, i) => ({ i, s: draft[t.tipo] })).filter((x): x is { i: number; s: Extract<SectionSlot, { status: 'marcado' }> } => x.s.status === 'marcado' && !sectionsHaveOrderErrorFor(draft, x.i))
+    .sort((a, b) => a.s.ms - b.s.ms)
+  if (marks.length === 0 || durationMs <= 0) return []
+  const out: Array<{ name: string | null; startMs: number; endMs: number; grey: string | null }> = []
+  const nameFor = (afterIdx: number | null, beforeIdx: number | null): number | null => {
+    // section k lies between transition k-1 (before it) and transition k (after it)
+    if (afterIdx !== null && beforeIdx !== null) return afterIdx + 1 === beforeIdx ? beforeIdx : null
+    if (afterIdx !== null) return afterIdx + 1
+    if (beforeIdx !== null) return beforeIdx
+    return null
+  }
+  let start = 0
+  let prev: number | null = null
+  for (const m of marks) {
+    const k = nameFor(prev, m.i)
+    out.push({ name: k === null ? null : SECTION_NAMES[k]!, startMs: start, endMs: m.s.ms, grey: k === null ? null : SECTION_GREY[k]! })
+    start = m.s.ms
+    prev = m.i
+  }
+  const kLast = prev === null ? null : prev + 1
+  out.push({ name: kLast === null ? null : SECTION_NAMES[kLast]!, startMs: start, endMs: durationMs, grey: kLast === null ? null : SECTION_GREY[kLast]! })
+  return out.filter((b) => b.endMs > b.startMs)
+}
+const sectionsHaveOrderErrorFor = (draft: SectionDraft, i: number): boolean => sectionOrderErrors(draft)[SECTION_TRANSITIONS[i]!.tipo] !== null
+
+/** "Marcado: quedó en 3:12 (compás 97)" - shown the instant a mark is taken, so the person sees WHERE it landed. */
+export function sectionLandedMessage(tipoLabel: string, ms: number, bar: number | null): string {
+  return `${tipoLabel}: quedó en ${mmSs(ms / 1000)}${bar !== null ? ` (compás ${bar})` : ''}, el bloque de 8 compases más cercano.`
+}
+
+/** The saved state the backend reports (preview.sections.slots) turned into a draft; marks are carried to their block with the given starts. */
+export function sectionDraftFromSaved(slots: SectionSavedSlot[], blockStartsMs: number[]): SectionDraft {
+  const d = emptySectionDraft()
+  for (const s of slots) {
+    if (s.status === 'no_existe') d[s.tipo as SectionTipo] = { status: 'no_existe' }
+    else if (s.status === 'marcado') {
+      const snapped = snapToBlock(s.snappedMs ?? s.ms ?? 0, blockStartsMs)
+      if (snapped) d[s.tipo as SectionTipo] = { status: 'marcado', ms: snapped.ms, block: snapped.block }
+    }
+  }
+  return d
+}
+export interface SectionSavedSlot { tipo: string; label: string; status: 'sin_marcar' | 'marcado' | 'no_existe'; ms: number | null; bar: number | null; snappedMs: number | null; snappedBar: number | null }
+export interface SectionsPanelData { slots: SectionSavedSlot[]; names: string[]; orderConflict: boolean; complete: boolean }
+export interface PhaDecidedNote { kind: string; text: string }
+
+/** The bar number (1 = the first downbeat of the grid) a time falls in - the same count the backend's bar_positions.Locator uses. */
+export function barAtMs(grid: Array<[number, number]>, ms: number): number | null {
+  if (grid.length === 0) return null
+  let idx = 0
+  let best = Infinity
+  for (let i = 0; i < grid.length; i++) {
+    const d = Math.abs(grid[i]![0] - ms)
+    if (d < best) { best = d; idx = i }
+  }
+  let bar = 0
+  for (let i = 0; i <= idx; i++) if (grid[i]![1] === 1) bar++
+  return bar > 0 ? bar : null
+}
+
+// ---------------------------------------------------------------- the three zones: Para revisar / Listos para escribir / Avisos
+/** What a track in "Avisos" needs: something OUTSIDE PHA (import / analyze in Rekordbox) or a real system error - never a question.
+ * What the compression resolved is NOT an aviso (it is told in «Qué decidió PHA»), and what it could not resolve is a question. */
+export type AvisoCode = 'error' | 'sin_grilla' | 'sin_importar' | 'sin_analizar'
+export const AVISO_CODES: readonly AvisoCode[] = ['error', 'sin_grilla', 'sin_importar', 'sin_analizar']
+/** tone: red is ONLY for a real system error; "sin grilla" is orange (warn); the rest is grey. */
+export const AVISO_META: Record<AvisoCode, { label: string; tone: 'danger' | 'warn' | 'neutral'; why: string }> = {
+  error: { label: 'Error del sistema', tone: 'danger', why: 'PHA falló al calcular este tema. Si se repite, avisá: no hay nada que responder acá.' },
+  sin_grilla: { label: 'Sin grilla', tone: 'warn', why: 'Rekordbox no tiene la grilla de este tema: analizalo en Rekordbox y volvé.' },
+  sin_importar: { label: 'Sin importar', tone: 'neutral', why: 'Todavía no está en Rekordbox: importalo y analizalo ahí.' },
+  sin_analizar: { label: 'Sin analizar', tone: 'neutral', why: 'PHA todavía no calculó este tema: se calcula desde Prepare ▸ Pipeline.' },
+}
+
+/** The aviso a track carries, or null. A track with an open question is never an aviso (the question comes first). */
+export function avisoOf(e: Pick<ReviewEntry, 'contentId' | 'status' | 'flags' | 'hasGrid'>, qi: QuestionIndex): AvisoCode | null {
+  if (categoryOf(e, qi) === 'duda') return null
+  switch (e.status) {
+    case 'fallo': return 'error'
+    case 'no_importado_a_rekordbox': return 'sin_importar'
+    case 'pendiente_de_reanalisis': return e.hasGrid ? 'sin_analizar' : 'sin_grilla'
+    case 'vigente': return e.flags.some((f) => f.code === 'NO_GRID') ? 'sin_grilla' : null
+    default: return null // bloqueado is a question; desactualizado is a transitory recalculation
+  }
+}
+
+/** "Listos para escribir": tracks whose writing WOULD change Rekordbox (dry_run's WOULD_WRITE) - never merely "has no questions":
+ * a track already written and up to date is not ready to write. */
+export function isReadyToWrite(e: Pick<ReviewEntry, 'contentId' | 'status' | 'flags' | 'eligible' | 'wouldWrite'>, qi: QuestionIndex): boolean {
+  return categoryOf(e, qi) === 'al_dia' && e.eligible && e.wouldWrite === true
+}
+
+export interface ZoneCounts {
+  revisar: { questions: number; tracks: number; byKind: Record<QueueKind, number> }
+  escribir: number
+  avisos: { tracks: number; byCode: Record<AvisoCode, number> }
+}
+
+/** The numbers on the three zone cards - the same classification the lists use, so a card and its list can never disagree. */
+export function zoneCounts(entries: ReviewEntry[], questions: ReadonlyArray<Pick<DudaQuestion, 'contentId' | 'kind'>>): ZoneCounts {
+  const qi = questionIndex(questions)
+  const known = new Set(entries.map((e) => e.contentId).filter((c): c is string => c !== null))
+  const byKind: Record<QueueKind, number> = { compas: 0, frase: 0, voz: 0, cue_conflict: 0, over_limit: 0 }
+  for (const q of questions) if (known.has(q.contentId)) byKind[q.kind]++
+  let tracks = 0
+  const byCode: Record<AvisoCode, number> = { error: 0, sin_grilla: 0, sin_importar: 0, sin_analizar: 0 }
+  let escribir = 0
+  for (const e of entries) {
+    const cat = categoryOf(e, qi)
+    if (cat === 'duda') tracks++
+    if (e.status === 'vigente' && e.flags.some((f) => f.code === 'OVER_LIMIT')) byKind.over_limit++
+    const aviso = avisoOf(e, qi)
+    if (aviso) byCode[aviso]++
+    if (isReadyToWrite(e, qi)) escribir++
+  }
+  return { revisar: { questions: Object.values(byKind).reduce((a, b) => a + b, 0), tracks, byKind }, escribir, avisos: { tracks: Object.values(byCode).reduce((a, b) => a + b, 0), byCode } }
 }

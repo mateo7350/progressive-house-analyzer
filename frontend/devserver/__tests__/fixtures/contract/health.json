@@ -11,7 +11,7 @@
   "health": {
    "ok": true,
    "ready_to_write": true,
-   "generated_at": "2026-12-07T16:06:57",
+   "generated_at": "2026-12-09T12:34:28",
    "checks": [
     {
      "id": "venv_rekordbox",
@@ -66,14 +66,14 @@
      "id": "disk_space",
      "label": "Espacio para la copia de seguridad",
      "status": "ok",
-     "message": "Hay 271.7 GB libres; una copia necesita ~208 MB.",
+     "message": "Hay 281.5 GB libres; una copia necesita ~208 MB.",
      "fix": ""
     },
     {
      "id": "backups",
      "label": "Copias de seguridad acumuladas",
      "status": "ok",
-     "message": "Hay 0 copias (.bak) que ocupan 0 MB.",
+     "message": "Hay 8 copias (.bak) que ocupan 66 MB.",
      "fix": "Nunca las borro sola."
     },
     {
@@ -85,9 +85,50 @@
     }
    ],
    "backups": {
-    "count": 0,
-    "total_mb": 0,
-    "files": []
+    "count": 8,
+    "total_mb": 65.6,
+    "files": [
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261209_111105-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-09 11:10"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261209_111110-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-09 11:11"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261209_111658-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-09 11:16"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261209_111702-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-09 11:16"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261209_111938-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-09 11:18"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261209_111942-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-09 11:19"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261209_112220-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-09 11:21"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261209_112225-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-09 11:22"
+     }
+    ]
    },
    "summary": "Todo listo para escribir."
   }

@@ -101,6 +101,14 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(r["silent_by_kind"], {"voz": 2})
         self.assertEqual({s["content_id"] for s in r["silent"]}, {"b"})
 
+    def test_a_moved_cue_replaced_by_the_plan_is_visible_as_replaced(self):
+        fp = {"content_id": "x", "audio_sha256": "a", "grid_fingerprint": "g", "code_fingerprint": "c", "decisions_fingerprint": "d"}
+        plan = {"blocked": False, "human_cue_decision_conflicts": [],
+                "human_cue_replaced": [{"kind": "move_or_pin_not_reconciled", "reason": "no se usa"}]}
+        hps.save_plan("a", plan, fp, self.store)
+        self._conflict("a", "cue")
+        self.assertEqual(dv.sweep(self.store, self.dec)["visible"], {("cue", "replaced"): 1})
+
 
 if __name__ == "__main__":
     unittest.main()

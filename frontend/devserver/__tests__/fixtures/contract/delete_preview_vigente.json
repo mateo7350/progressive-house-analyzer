@@ -2,39 +2,40 @@
  "name": "delete-preview--vigente",
  "state": "vigente, no doubts, decision approved",
  "method": "GET",
- "url": "/api/rekordbox-review/delete-preview?key=73721745",
+ "url": "/api/rekordbox-review/delete-preview?key=252022882",
  "request": null,
  "schema": "DeletePreview",
  "httpStatus": 200,
  "body": {
   "ok": true,
-  "contentId": "73721745",
-  "title": "Closer To You (Extended Mix)",
-  "path": "C:/MediaHuman/Segunda tanda/Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
+  "contentId": "252022882",
+  "title": "Sweep (Extended Mix)",
+  "path": "C:/MediaHuman/Segunda tanda/Lost Miracle, Sébastien Léger - Sweep (Extended Mix).wav",
   "playlists": [
-   "Groove"
+   "Groove",
+   "Test Armonía"
   ],
-  "cueCount": 9,
+  "cueCount": 7,
   "cascadeCounts": {
    "ContentActiveCensor": 0,
    "ContentCue": 1,
    "ContentFile": 4,
    "DjmdActiveCensor": 0,
-   "DjmdCue": 9,
+   "DjmdCue": 7,
    "DjmdMixerParam": 1,
-   "DjmdSongHistory": 6,
+   "DjmdSongHistory": 10,
    "DjmdSongHotCueBanklist": 0,
    "DjmdSongMyTag": 1,
-   "DjmdSongPlaylist": 1,
+   "DjmdSongPlaylist": 2,
    "DjmdSongRelatedTracks": 0,
    "DjmdSongSampler": 0,
    "DjmdSongTagList": 0
   },
   "hasDecision": true,
-  "hasVocalAnswers": true,
+  "hasVocalAnswers": false,
   "inTrackRegistry": true,
   "rekordboxOpen": false,
-  "key": "73721745"
+  "key": "252022882"
  },
  "note": null
 }

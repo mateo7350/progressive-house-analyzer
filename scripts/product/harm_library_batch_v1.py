@@ -274,6 +274,38 @@ def _mark_voz_consumption(content_id: str, voz_decisions: list[dict], plan: dict
     return report
 
 
+CUE_REPLACED_REASON = hd.CUE_REPLACED_REASON
+
+
+def drop_cue_near(projected_cues: list[dict], human_time: float, tol_seconds: float = 8.0) -> float | None:
+    """Honours "Mantener mi borrado": removes IN PLACE the cue closest to ``human_time`` (within tol, the same window the
+    conflict was detected with) and returns its time, or None when nothing could be removed. The track's first cue (the
+    implicit first run) is never removed: without it the track would have no starting point. Lives here, not in
+    build_harm_plan_v1, on purpose: that file is part of the plan's code fingerprint (a change there would mark every
+    stored plan stale)."""
+    best = None
+    for c in projected_cues:
+        d = abs(float(c["start_seconds"]) - human_time)
+        if d <= tol_seconds and not c.get("is_first_section") and (best is None or d < best[0]):
+            best = (d, c)
+    if best is None:
+        return None
+    projected_cues.remove(best[1])
+    return float(best[1]["start_seconds"])
+
+
+def _mark_cue_resolutions(content_id: str, resolutions: list[dict], unresolved_ids: set[str],
+                          directory: Path | None = None) -> None:
+    """The person's own answers to cue conflicts (tipo conflicto_borrado) are consumed by the batch the moment it runs:
+    "respetada" when the answer was applied, "conflicto" when it could not be (nothing droppable: the question stays
+    visible). Without this the A2 alarm reported every such answer as a system error (exit code 1) - found by the
+    browser walk: the answer was saved but the same-interaction recalculation looked failed."""
+    for d in resolutions:
+        if d["consumed_status"] == "unconsumed":
+            hd.mark_consumption(content_id, d["decision_id"], "conflicto" if d["decision_id"] in unresolved_ids else "respetada",
+                                directory)
+
+
 def _cue_consumption(content_id: str, old_row: dict | None, plan: dict, already_marked_decision_ids: set[str],
                      decisions_dir: Path | None = None, hd_directory: Path | None = None) -> dict:
     """'cue' decisions (and the legacy-migrated 'compas' entries from global_shift/phase_offset_beats) are
@@ -290,19 +322,48 @@ def _cue_consumption(content_id: str, old_row: dict | None, plan: dict, already_
     ``already_marked_decision_ids``: a legacy-compas decision that _latest_closed() already picked as the
     ACTUAL human_bar_residue fed to the resolver gets its own precise mark from
     _mark_bar_phrase_consumption() - never overwritten here with this function's coarser guess."""
-    closed_cue = [d for d in hd.load(content_id, hd_directory) if d["kind"] == "cue" and d["closes"]]
+    resolutions = hd.cue_conflict_resolutions(content_id, hd_directory)
+    closed_cue = [d for d in hd.load(content_id, hd_directory)
+                  if d["kind"] == "cue" and d["closes"] and d["tipo"] != hd.CUE_CONFLICT_TIPO]
     closed_legacy_compas = [d for d in hd.load(content_id, hd_directory)
                             if d["kind"] == "compas" and d["closes"] and (d.get("tipo") or "").endswith("_legacy_unverified")]
     targets = [d for d in closed_cue + closed_legacy_compas if d["decision_id"] not in already_marked_decision_ids]
     if not targets or not old_row:
+        _mark_cue_resolutions(content_id, resolutions, set(), hd_directory)
         return {"respetada": 0, "conflicto": 0, "n": len(targets)}
     old_cues = old_row.get("projected_cues") or []
     human_cue_decision = bhp.load_human_cue_decision(content_id, old_cues, decisions_dir)
-    conflicts = bhp.human_cue_decision_conflicts(plan["projected_cues"], human_cue_decision)
-    status = "conflicto" if conflicts else "respetada"
+    # 2026-12-09: a person's answer to each "you deleted a cue here" conflict. "mantener_borrado" drops the plan's cue
+    # (their delete is honoured); "aceptar_nuevo" revokes their old delete. Either way that delete stops being a conflict.
+    kept, still_open, unresolved_ids = [], [], set()
+    for t in human_cue_decision["deleted_times"]:
+        r = hd.resolution_for(resolutions, t)
+        if r is None:
+            still_open.append(t)
+        elif r["answer"] == "mantener_borrado":
+            removed = drop_cue_near(plan["projected_cues"], t)
+            if removed is None:
+                still_open.append(t)  # nothing droppable (e.g. it is the first cue): it stays a question, never silent
+                unresolved_ids.add(r["decision_id"])
+            else:
+                kept.append({"human_time": t, "removed_cue_time": removed})
+    human_cue_decision = {**human_cue_decision, "deleted_times": still_open}
+    found = bhp.human_cue_decision_conflicts(plan["projected_cues"], human_cue_decision)
+    # Only a delete can be answered with a choice; a hand-moved cue or an old phase shift is REPLACED by the new plan,
+    # with the reason on record (it is shown as a note, never asked).
+    first_times = [float(c["start_seconds"]) for c in plan["projected_cues"] if c.get("is_first_section")]
+    # A delete of the FIRST cue can never be honoured (drop_cue_near never removes it): asking "keep my delete?" would be an
+    # impossible question, so it is a note with its reason instead - never silent.
+    def _first_cue_delete(c):
+        return c["kind"] == "delete_overridden" and any(abs(float(c["new_cue_time"]) - t) < 0.01 for t in first_times)
+    conflicts = [c for c in found if c["kind"] == "delete_overridden" and not _first_cue_delete(c)]
+    replaced = [{**c, "kind": "delete_first_cue", "reason": CUE_REPLACED_REASON["delete_first_cue"]} if _first_cue_delete(c)
+                else {**c, "reason": CUE_REPLACED_REASON[c["kind"]]} for c in found if c["kind"] != "delete_overridden" or _first_cue_delete(c)]
+    status = "conflicto" if found else "respetada"
     for d in targets:
         hd.mark_consumption(content_id, d["decision_id"], status, hd_directory)
-    return {status: len(targets), "n": len(targets), "conflicts": conflicts}
+    _mark_cue_resolutions(content_id, resolutions, unresolved_ids, hd_directory)
+    return {status: len(targets), "n": len(targets), "conflicts": conflicts, "replaced": replaced, "kept": kept}
 
 
 def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None = None,
@@ -392,12 +453,14 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
     already = {residues[k]["decision"]["decision_id"] for k in ("compas", "frase") if residues[k]["decision"]}
     cue_result = _cue_consumption(content_id, old_row, plan, already, hd_directory=decisions_dir)
     if cue_result["n"]:
-        consumption["cue"] = {k: v for k, v in cue_result.items() if k != "conflicts"}
+        consumption["cue"] = {k: v for k, v in cue_result.items() if k not in ("conflicts", "replaced", "kept")}
     # 2026-11-11 (Opus checkpoint, point 2): a non-empty conflicts list used to only ever flip a
     # decision's own consumed_status to "conflicto" (invisible bookkeeping, hd.load() only) - persisted
     # here as a real plan field (same role human_vocal_conflicts already plays) so Review can actually
     # show "the new plan wants a cue where you deleted one" instead of resolving it in silence.
     plan["human_cue_decision_conflicts"] = cue_result.get("conflicts", [])
+    plan["human_cue_replaced"] = cue_result.get("replaced", [])      # moved/pinned cue, old phase shift: note, not a question
+    plan["human_cue_deletes_kept"] = cue_result.get("kept", [])      # "Mantener mi borrado": the cue the plan dropped
     if plan.get("blocked"):
         # 2026-11-04 (Bloque D point 1b): a real, valid resolver outcome - anchors disagreeing with each
         # other or with Rekordbox's own grid - is NOT a system error. Saved WITH fingerprints (unlike a

@@ -20,7 +20,7 @@ const REPORT = join(process.cwd(), 'e2e', 'report.json')
 // question and every ANSWER OPTION the backend declares for it (question-list -> optionsByKind, review_questions_v1.
 // QUESTION_OPTIONS) must be exercised with a real click by this file, or the last test fails. The only thing written here
 // is HOW to exercise an option: if the backend declares an option this file has no case for, the last test fails by itself.
-const HANDLED_OPTIONS = ['si', 'no', 'no_se_puede', 'candidate', 'fix_grid', 'shown'] as const
+const HANDLED_OPTIONS = ['si', 'no', 'no_se_puede', 'candidate', 'fix_grid', 'mantener_borrado', 'aceptar_nuevo'] as const
 /** "candidate" means "pick one of the offered candidates": every question offers at most 2, so both are required. */
 const expandOption = (option: string): string[] => (option === 'candidate' ? ['candidate:0', 'candidate:1'] : [option])
 // persisted to a file (not memory): Playwright restarts the worker after a failed test and would lose the set
@@ -28,7 +28,6 @@ const COVERAGE_FILE = join(process.cwd(), 'e2e', 'exercised.json')
 const readExercised = (): Set<string> => new Set<string>(existsSync(COVERAGE_FILE) ? (JSON.parse(readFileSync(COVERAGE_FILE, 'utf8')) as string[]) : [])
 const exercised = { add: (k: string): void => { const s = readExercised(); s.add(k); writeFileSync(COVERAGE_FILE, JSON.stringify([...s])) }, has: (k: string): boolean => readExercised().has(k) }
 const unknownOptions = new Set<string>()
-const KNOWN_BUTTON = /^(Escuchar|Sí hay voz|No hay voz|No se puede saber)$|\banclas?\b|Corregí la grilla/
 const PY_ROOT = 'C:/progressive-house-analyzer'
 const sandboxEnv = { ...process.env, APPDATA: join(SANDBOX, 'appdata'), PHA_SANDBOX_DIR: SANDBOX }
 const fabricate = (...args: string[]): Record<string, unknown> =>
@@ -59,30 +58,15 @@ function watch(page: Page): { problems: string[]; check: () => Promise<string[]>
   return { problems, check }
 }
 
-const KIND_BY_LABEL: Record<string, string> = { 'Compás': 'compas', 'Frase': 'frase', 'Voz': 'voz', 'Conflicto de cue': 'cue_conflict' }
-/** The kind of the question card a button belongs to, read from the card's own badge. */
-const cardKindOf = (btn: Locator): Promise<string | null> => btn.evaluate((el, labels) => {
-  for (let n: HTMLElement | null = el as HTMLElement; n; n = n.parentElement) {
-    const badge = [...n.querySelectorAll(':scope > div > span')].map((x) => (x as HTMLElement).innerText.trim()).find((t) => t in labels)
-    if (badge) return (labels as Record<string, string>)[badge] ?? null
-  }
-  return null
-}, KIND_BY_LABEL)
-/** Marks display-only kinds as seen and flags any button on a question card that the coverage table does not know. */
+const KNOWN_ANSWER = /^(si|no|close|candidate-\d+|fix_grid|mantener_borrado|aceptar_nuevo|listen|replay|open_cues|split)$/
+/** Flags any button of the question card on screen whose data-answer the coverage table does not know. */
 async function scanCards(page: Page): Promise<void> {
-  const found = await page.evaluate((labels) => {
-    const out: { kind: string; buttons: string[] }[] = []
-    for (const badge of document.querySelectorAll('main span')) {
-      const t = (badge as HTMLElement).innerText.trim()
-      if (!(t in labels) || (badge as HTMLElement).style.pointerEvents !== 'none') continue
-      const card = badge.parentElement?.parentElement
-      if (card) out.push({ kind: (labels as Record<string, string>)[t] ?? '?', buttons: [...card.querySelectorAll('button')].map((b) => (b as HTMLElement).innerText.trim()) })
-    }
-    return out
-  }, KIND_BY_LABEL)
+  const found = await page.evaluate(() => [...document.querySelectorAll('[data-question-card]')].map((c) => ({
+    kind: (c as HTMLElement).dataset.kind ?? '?', answers: [...c.querySelectorAll('button[data-answer]')].map((b) => (b as HTMLElement).dataset.answer ?? ''),
+    buttons: [...c.querySelectorAll('button:not([data-answer]):not([data-frase-sections])')].map((b) => (b as HTMLElement).innerText.trim()) })))
   for (const c of found) {
-    if (c.kind === 'cue_conflict') exercised.add('cue_conflict:shown')
-    for (const b of c.buttons) if (b && !KNOWN_BUTTON.test(b)) unknownOptions.add(`${c.kind}: «${b}»`)
+    for (const x of c.answers) if (!KNOWN_ANSWER.test(x)) unknownOptions.add(`${c.kind}: «${x}»`)
+    for (const x of c.buttons) if (x) unknownOptions.add(`${c.kind}: button without data-answer «${x}»`)
   }
 }
 
@@ -92,27 +76,31 @@ const settle = async (page: Page, ms = 700): Promise<void> => {
 }
 const nav = (page: Page, label: string): Locator => page.locator('nav button', { hasText: label }).first()
 
-async function openReview(page: Page): Promise<void> {
-  await nav(page, 'Prepare').click()
-  await page.locator('main button', { hasText: 'Review' }).first().click()
-  // review-list is slow on the full library (~1 min): wait for it to stop saying "Actualizando"
+const zoneCard = (page: Page, z: 'revisar' | 'escribir' | 'avisos'): Locator => page.locator(`[data-zone="${z}"]`)
+const waitLoaded = async (page: Page): Promise<void> => {
   await page.waitForFunction(() => ![...document.querySelectorAll('main button')].some((b) => (b as HTMLElement).innerText.includes('Actualizando')), null, { timeout: 300_000 })
-  // the counts of the review categories depend on the Dudas list: they show "…" until it has loaded
-  await page.waitForFunction(() => !document.body.innerText.includes('Para revisar (…)'), null, { timeout: 300_000 })
-  await page.waitForTimeout(1200)
+  await page.waitForFunction(() => { const n = document.querySelector('[data-zone="revisar"] [data-zone-count]'); return !!n && n.textContent !== '…' }, null, { timeout: 300_000 })
+  await page.waitForTimeout(1000)
 }
-
-async function chooseStatusFilter(page: Page, label: string): Promise<number> {
-  const toggle = page.locator('main button', { hasText: 'Filtros' }).first()
-  if ((await page.locator('main button', { hasText: new RegExp(`^${label} \\(\\d+\\)$`) }).count()) === 0) await toggle.click()
-  const opt = page.locator('main button', { hasText: new RegExp(`^${label} \\(\\d+\\)$`) }).first()
-  const n = Number(((await opt.innerText()).match(/\((\d+)\)/) ?? [])[1] ?? 0)
-  await opt.click()
-  await page.waitForTimeout(600)
-  return n
+async function openZone(page: Page, z: 'revisar' | 'escribir' | 'avisos'): Promise<void> {
+  if ((await zoneCard(page, z).count()) === 0) await nav(page, 'Prepare').click()
+  await zoneCard(page, z).click()
+  await waitLoaded(page)
+  await expect(page.locator(`[data-review-view="${z}"]`)).toBeVisible()
 }
-
-const rows = (page: Page): Locator => page.locator('main button', { hasText: /\d+ cues/ })
+const openReview = async (page: Page): Promise<void> => { await nav(page, 'Prepare').click(); await openZone(page, 'revisar') }
+const rows = (page: Page): Locator => page.locator('[data-track-row]')
+const search = async (page: Page, text: string): Promise<void> => { await page.locator('main input[placeholder="Buscar…"]').fill(text); await page.waitForTimeout(300) }
+const pills = (page: Page, group: 'kind' | 'aviso'): Locator => page.locator(`[data-${group}-pills] [data-filter-pill]`)
+/** The track's row in whichever zone lists it; opens it. */
+async function openTrackAnywhere(page: Page, name: string): Promise<'revisar' | 'escribir' | 'avisos'> {
+  for (const z of ['revisar', 'escribir', 'avisos'] as const) {
+    await openZone(page, z); await search(page, name.trim())
+    const row = rows(page).filter({ hasText: name.trim() }).first()
+    if (await row.count()) { await row.click(); await settle(page, 700); return z }
+  }
+  throw new Error(`track «${name}» is in no zone`)
+}
 
 test.beforeAll(() => {
   if (!existsSync(join(SANDBOX, '.gate_sandbox'))) throw new Error('the sandbox marker is missing: this is not the quality-gate sandbox')
@@ -136,80 +124,74 @@ test('the five sections open without a single error', async ({ page }) => {
   flush()
 })
 
-test('Prepare > Review: every track (all 213), every tab, panels and the cue list', async ({ page }) => {
+test('Prepare: 3 zones (Para revisar / Listos para escribir / Avisos), every track of every zone opens, no approve step', async ({ page }) => {
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await openReview(page)
+  await nav(page, 'Prepare').click()
+  await waitLoaded(page)
+  // the old tabs are gone: only Finder / Pipeline remain next to the zones
+  for (const stale of ['Review', 'Escribir']) expect(await page.locator('main button', { hasText: new RegExp(`^${stale}$`) }).count(), `«${stale}» is no longer a tab`).toBe(0)
+  for (const z of ['revisar', 'escribir', 'avisos'] as const) await expect(zoneCard(page, z)).toBeVisible()
+  await expect(zoneCard(page, 'avisos')).toContainText(/temas? que necesitan? algo fuera de PHA/)
   const visited = new Set<string>()
-  const perFilter: Record<string, number> = {}
-  // the four categories of the review list PARTITION the library: every track is in exactly one of them
-  for (const filter of ['Con dudas', 'Para procesar', 'Errores del sistema', 'Al día']) {
-    const expected = await chooseStatusFilter(page, filter)
+  const perZone: Record<string, number> = {}
+  for (const z of ['revisar', 'escribir', 'avisos'] as const) {
+    await openZone(page, z)
+    const shown = Number(((await zoneCard(page, z).locator('[data-zone-count]').first().innerText()).match(/\d+/) ?? ['0'])[0])
     const n = await rows(page).count()
-    perFilter[filter] = n
-    expect(Math.abs(n - expected), `${filter}: list shows ${n} rows but the filter says ${expected}`).toBeLessThanOrEqual(1)
+    perZone[z] = n
+    if (z === 'escribir') expect(n, 'Listos para escribir = the tracks whose writing would change Rekordbox (wouldWrite)').toBe(shown)
+    if (z === 'avisos') expect(n).toBe(shown)
     for (let i = 0; i < n; i++) {
       const row = rows(page).nth(i)
       const name = ((await row.innerText()).split('\n')[0] ?? `#${i}`).trim()
-      await row.click()
-      await settle(page, 900)
-      for (const tab of ['Corregir cues', 'Dudas']) {
-        const t = page.locator('main button', { hasText: new RegExp(`^${tab}`) }).first()
-        if ((await t.count()) && (await t.isEnabled())) { await t.click(); await page.waitForTimeout(250) }
-      }
-      const back = page.locator('main button', { hasText: /^Corregir cues/ }).first()
-      if ((await back.count()) && (await back.isEnabled())) await back.click()
-      // the cue list panel ("⋯ Cues") and the quadrature view, when this track has a preview
+      await row.click(); await settle(page, 700)
+      await expect(page.locator('[data-track-name]').first(), `${z} #${i} «${name}» opens its detail`).toBeVisible()
+      expect(await page.locator('main button', { hasText: /^(Aprobar|Aprobado)/ }).count(), 'there is no approve step').toBe(0)
+      expect(await page.locator('main button', { hasText: /Editar cuadraturas/ }).count(), 'no "Editar cuadraturas"').toBe(0)
+      if (z === 'revisar') { await expect(page.locator('[data-question-queue], [data-no-questions]').first()).toBeVisible(); await scanCards(page) }
+      if (z === 'avisos') await expect(page.locator('[data-aviso-why]').first(), 'an aviso says why').toBeVisible()
       const panel = page.locator('main button', { hasText: '⋯ Cues' }).first()
-      if (await panel.count()) {
-        await panel.click()
-        await page.waitForTimeout(200)
-        const table = page.locator('button', { hasText: /Ajustar un cue en particular|Cues del track/ }).first()
-        if (await table.count()) await table.click().catch(() => undefined)
-        await page.locator('button', { hasText: '✕ Cerrar' }).first().click().catch(() => undefined)
-      }
-      const edit = page.locator('main button[title^="Ver cada cuadratura"], main button[title^="Salir del modo edición"]').first()
-      if (await edit.count()) { await edit.click(); await page.waitForTimeout(300); await edit.click() }
+      if (await panel.count()) { await panel.click(); await page.waitForTimeout(200); await page.locator('button', { hasText: '✕ Cerrar' }).first().click().catch(() => undefined) }
       const issues = await w.check()
-      if (issues.length) {
-        ;(report.problems as unknown[]).push({ track: name, filter, issues })
-        flush()
-      }
-      expect(issues, `${filter} #${i} «${name}»: ${issues.join(' | ')}`).toEqual([])
+      if (issues.length) { (report.problems as unknown[]).push({ track: name, zone: z, issues }); flush() }
+      expect(issues, `${z} #${i} «${name}»: ${issues.join(' | ')}`).toEqual([])
       visited.add(name)
-      ;(report.tracks as Record<string, unknown>)[name] = { filter }
+      ;(report.tracks as Record<string, unknown>)[name] = { zone: z }
     }
   }
-  report.reviewFilters = perFilter
-  report.reviewTracksVisited = visited.size
+  // Avisos: no "Más de 8 cues" aviso; "Sin grilla" is warn-toned, never danger; red is only for system errors
+  await openZone(page, 'avisos')
+  expect(await page.locator('main').innerText()).not.toMatch(/Más de 8 cues/)
+  const labels = await page.locator('[data-aviso-pills] [data-filter-pill]').allInnerTexts()
+  report.avisoPills = labels
+  report.zoneRows = perZone
+  report.zoneTracksVisited = visited.size
   flush()
   const total = ((await apiJson(page, 'review-list')).tracks as unknown[]).length
-  expect(Object.values(perFilter).reduce((a, b) => a + b, 0), 'each track is in exactly ONE category (the counts add up to the whole library)').toBe(total)
-  expect(visited.size, 'distinct tracks visited').toBeGreaterThanOrEqual(total - 1)
   expect(total).toBeGreaterThanOrEqual(213)
 })
 
-test('Prepare > Escribir: the writing screen has pending / approved / writable, and the batch write button lives only there', async ({ page }) => {
+test('Listos para escribir: staged write dialog with the names, backup checkbox required, nothing is written', async ({ page }) => {
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await openReview(page)
-  const batch = page.locator('main button', { hasText: /^Escribir los \d+ pendientes/ })
-  expect(await batch.count(), 'the batch write button is NOT on the review screen').toBe(0)
-  for (const stale of ['Decisión vieja', 'Estado inválido', 'Aprobados', 'Pendientes de escribir']) {
-    expect(await page.locator('main button', { hasText: new RegExp(`^${stale}`) }).count(), `«${stale}» is not a filter of the review screen`).toBe(0)
-  }
-  await page.locator('main button', { hasText: /^Escribir$/ }).first().click()
-  await page.waitForFunction(() => ![...document.querySelectorAll('main button')].some((b) => (b as HTMLElement).innerText.includes('Actualizando')), null, { timeout: 300_000 })
-  await settle(page, 1200)
-  expect(await batch.count(), 'the batch write button IS on the writing screen').toBeGreaterThan(0)
-  const counts: Record<string, number> = {}
-  for (const label of ['Pendientes de escribir', 'Aprobados', 'Todos los escribibles']) counts[label] = await chooseStatusFilter(page, label)
-  report.escribirCounts = counts
-  await chooseStatusFilter(page, 'Pendientes de escribir')
-  const first = rows(page).first()
-  if (await first.count()) { await first.click(); await settle(page, 900) }
-  const issues = await w.check()
-  expect(issues, issues.join(' | ')).toEqual([])
+  await nav(page, 'Prepare').click()
+  await waitLoaded(page)
+  await openZone(page, 'escribir')
+  expect(await page.locator('main button', { hasText: /^Escribir los \d+ pendientes/ }).count()).toBe(0)
+  const all = page.locator('[data-write-all]')
+  await expect(all).toBeVisible()
+  if (await all.isEnabled()) {
+    await all.click()
+    await expect(page.locator('[data-write-list]'), 'the dialog lists the tracks by name').toBeVisible()
+    for (const s of ['uno', 'diez', 'todos']) await expect(page.locator(`[data-write-stage="${s}"]`)).toHaveCount(1)
+    await expect(page.locator('[data-write-confirm]'), 'cannot confirm before ticking the Rekordbox backup').toBeDisabled()
+    await page.locator('[data-write-backup]').check()
+    await expect(page.locator('[data-write-confirm]')).toBeEnabled()
+    await page.locator('main button, [role="dialog"] button', { hasText: /^Cancelar$/ }).first().click()
+    report.writeDialog = 'opened, backup required, cancelled'
+  } else report.writeDialog = 'write button disabled (Rekordbox open or nothing to write): dialog not exercised'
+  expect(await w.check()).toEqual([])
   flush()
 })
 
@@ -217,34 +199,61 @@ async function apiJson(page: Page, route: string): Promise<Record<string, any>> 
   return page.evaluate(async (r) => (await fetch(`/api/rekordbox-review/${r}`)).json() as Promise<Record<string, any>>, route) // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 type Row = { contentId: string; name: string; status: string; proposedCues: number; hasGrid: boolean }
-type Q = { id: string; kind: string; contentId: string }
+type Q = { id: string; kind: string; contentId: string; message?: string; closeLabel?: string | null; newCueSeconds?: number; seconds?: number | null }
+
+/** The walk answers (and so recomputes away) frase and cue-conflict questions: put back, from the REAL store (only read), the stored
+ * plans that carry them, so every run starts with the same questions to answer. */
+function restoreQuestionPlans(): void {
+  const real = 'C:/progressive-house-analyzer/data/harm_plans'
+  for (const f of readdirSync(real)) {
+    if (!f.endsWith('.json') || f.includes('.bak.')) continue
+    const plan = (JSON.parse(readFileSync(join(real, f), 'utf8')) as { plan?: { unified_phase?: { phrase_status?: string }; human_cue_decision_conflicts?: Array<{ kind: string }> } }).plan
+    if (plan?.unified_phase?.phrase_status === 'conflicto' || (plan?.human_cue_decision_conflicts ?? []).some((c) => c.kind === 'delete_overridden')) cpSync(join(real, f), join(SANDBOX, 'data', 'harm_plans', f))
+  }
+}
 
 function restoreDecisions(): void {
   rmSync(DECISIONS, { recursive: true, force: true }); mkdirSync(DECISIONS, { recursive: true })
   for (const f of readdirSync(DECISIONS_BACKUP)) cpSync(join(DECISIONS_BACKUP, f), join(DECISIONS, f), { recursive: true })
 }
 
-/** Selects a track in Review by name (whichever of the two lists it is in), opens its Dudas tab and reads the cards. */
-async function openDudas(page: Page, name: string): Promise<void> {
-  for (const filter of ['Con dudas', 'Al día']) {
-    await chooseStatusFilter(page, filter)
-    const row = rows(page).filter({ hasText: name.trim() }).first()
-    if (await row.count()) {
-      await row.click(); await settle(page, 700)
-      await page.locator('main button', { hasText: /^Dudas \(\d+\)/ }).first().click(); await page.waitForTimeout(400)
-      await scanCards(page)
-      return
-    }
+/** Opens the track in «Para revisar», walks its one-at-a-time queue to the first card of `kind`, and returns that card. */
+async function openQuestion(page: Page, name: string, kind: string): Promise<Locator> {
+  await openZone(page, 'revisar')
+  const all = pills(page, 'kind').first()
+  if (await all.count()) await all.click()
+  await search(page, name.trim())
+  await rows(page).filter({ hasText: name.trim() }).first().click()
+  await settle(page, 700)
+  const card = page.locator(`[data-question-card][data-kind="${kind}"]`)
+  for (let i = 0; i < 14 && (await card.count()) === 0; i++) {
+    const next = page.locator('[data-queue-next]')
+    if (!(await next.count()) || !(await next.isEnabled())) break
+    await next.click(); await page.waitForTimeout(250)
   }
-  throw new Error(`track «${name}» is in neither Review list`)
+  await expect(card.first(), `«${name}»: a ${kind} card is in its queue`).toBeVisible()
+  await scanCards(page)
+  return card.first()
 }
 
-/** One real click on one option of one question, then: the answer is recalculated IN THE SAME interaction (a result line
- * saying so, the question gone from the backend list, the track's status as the backend now reports it). */
-async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string, option: string, t: Row, how: Locator): Promise<Record<string, unknown>> {
-  await openDudas(page, t.name)
+/** One real click on one option of one question, then: recalculated IN THE SAME interaction (a result line saying so, the question
+ * gone from the backend list, the track's status as the backend now reports it). */
+async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string, option: string, t: Row, answer: string): Promise<Record<string, unknown>> {
+  const card = await openQuestion(page, t.name, kind)
+  const how = card.locator(`button[data-answer="${answer}"]`)
   await expect(how, `«${t.name}»: the "${option}" button of a ${kind} question is on screen`).toBeVisible()
+  // the wording on the card is the backend's own, and only that (voice: the official 7/12 definition, never "o hablada")
+  const api = ((await apiJson(page, 'question-list')).questions as Q[]).filter((q) => q.contentId === t.contentId && q.kind === kind)
+  const shown = (await card.locator('[data-question-text]').first().innerText()).trim()
+  if (kind !== 'cue_conflict') expect(api.some((q) => q.message && shown.includes(q.message.trim())), `«${t.name}» ${kind}: card text «${shown.slice(0, 80)}» is the backend's message`).toBe(true)
+  if (kind === 'voz') expect(shown).not.toMatch(/hablada/i)
+  if (answer === 'close') {
+    const close = api.find((q) => q.closeLabel)?.closeLabel
+    expect(close, `${kind}: the backend declares what closing does`).toBeTruthy()
+    await expect(how).toContainText(close as string)
+  }
   exercised.add(`${kind}:${option}`)
+  const conflictBefore = kind === 'cue_conflict' ? api : []
   const t0 = Date.now()
   await how.click()
   const notice = page.locator('[data-testid="dudas-result"]').first()
@@ -254,12 +263,17 @@ async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string,
   const seconds = Math.round((Date.now() - t0) / 1000)
   const entry = ((await apiJson(page, 'review-list')).tracks as Row[]).find((x) => x.contentId === t.contentId)
   expect(entry?.status, `«${t.name}» must not be left "desactualizado" after ${kind}:${option}`).not.toBe('desactualizado')
+  if (kind === 'cue_conflict') {
+    const after = ((await apiJson(page, 'question-list')).questions as Q[]).filter((q) => q.kind === 'cue_conflict' && q.contentId === t.contentId)
+    expect(after.length, `«${t.name}» ${option}: one conflict less after answering (${conflictBefore.length} before)`).toBeLessThan(conflictBefore.length)
+  }
   expect(await w.check()).toEqual([])
   return { track: t.name, option: `${kind}:${option}`, seconds, notice: text, statusAfter: entry?.status }
 }
 
-test('Dudas · voz and frase: every option the backend declares, clicked for real on a different track, recalculated at once', async ({ page }) => {
+test('Dudas · voz, frase, conflicto: every option the backend declares, clicked for real on a different track, recalculated at once', async ({ page }) => {
   restoreDecisions()
+  restoreQuestionPlans()
   const w = watch(page)
   const results: Record<string, unknown>[] = []
   report.dudasAnswers = results
@@ -268,36 +282,56 @@ test('Dudas · voz and frase: every option the backend declares, clicked for rea
   const list = await apiJson(page, 'review-list')
   const qs = (await apiJson(page, 'question-list')).questions as Q[]
   const byId = new Map((list.tracks as Row[]).map((r) => [r.contentId, r]))
-  // one DIFFERENT track per (kind, option): answering recalculates its track, so tracks must not be shared
+  // a conflict whose cue is the track's FIRST one is not a question any more (PHA never removes it): the walk needs a real one
+  const farConflicts = (id: string): boolean => qs.filter((q) => q.kind === 'cue_conflict' && q.contentId === id).every((q) => (q.newCueSeconds ?? 0) > 5)
   const used = new Set<string>()
   const pick = (kind: string): Row => {
-    const q = qs.find((x) => x.kind === kind && !used.has(x.contentId) && byId.has(x.contentId))
+    const q = qs.find((x) => x.kind === kind && !used.has(x.contentId) && byId.has(x.contentId) && (kind !== 'cue_conflict' || farConflicts(x.contentId)))
     if (!q) throw new Error(`no open ${kind} question on a track not used yet: the sample needs one per option (fabricate it on the sandbox)`)
     used.add(q.contentId)
     return byId.get(q.contentId) as Row
   }
   await openReview(page)
-  const voz = (re: RegExp): Locator => page.locator('main button', { hasText: re })
-  const cands = page.locator('main button', { hasText: /\banclas?\b/ })
-  const cases: [string, string, () => Locator][] = [
-    ['voz', 'si', () => voz(/^Sí hay voz$/).first()], ['voz', 'no', () => voz(/^No hay voz$/).first()], ['voz', 'no_se_puede', () => voz(/^No se puede saber$/).first()],
-    ['frase', 'candidate:0', () => cands.nth(0)], ['frase', 'candidate:1', () => cands.nth(1)], ['frase', 'no_se_puede', () => voz(/^No se puede saber$/).first()],
+  const cases: [string, string, string][] = [
+    ['voz', 'si', 'si'], ['voz', 'no', 'no'], ['voz', 'no_se_puede', 'close'],
+    ['frase', 'candidate:0', 'candidate-0'], ['frase', 'candidate:1', 'candidate-1'], ['frase', 'no_se_puede', 'close'],
+    ['cue_conflict', 'mantener_borrado', 'mantener_borrado'], ['cue_conflict', 'aceptar_nuevo', 'aceptar_nuevo'],
   ]
-  for (const [kind, option, locator] of cases) {
-    const t = pick(kind)
-    results.push(await answerOnce(page, w, kind, option, t, locator()))
+  for (const [kind, option, answer] of cases) {
+    results.push(await answerOnce(page, w, kind, option, pick(kind), answer))
     flush()
   }
-  // conflicts of cues are display-only: they must be on screen for at least one track
-  const conflict = qs.find((q) => q.kind === 'cue_conflict' && byId.has(q.contentId))
-  expect(conflict, 'the sample has a cue_conflict question').toBeTruthy()
-  await openDudas(page, (byId.get((conflict as Q).contentId) as Row).name)
   expect(await w.check()).toEqual([])
   restoreDecisions()
   flush()
 })
 
-test('Dudas · compás (blocked tracks): listed in Review, every option clicked for real, blocked -> vigente at once', async ({ page }) => {
+test('Dudas · progress and skipping: "Pregunta N de M de este tema · X de Y", → Saltear moves on, voice groups offer "Uno por uno"', async ({ page }) => {
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await openReview(page)
+  let sawGroup = false, sawProgress = false, skipped = false
+  const n = await rows(page).count()
+  for (let i = 0; i < Math.min(n, 40) && !(sawGroup && skipped); i++) {
+    await rows(page).nth(i).click(); await settle(page, 500)
+    const prog = page.locator('[data-question-progress]')
+    if (await prog.count()) {
+      sawProgress = true
+      expect(await prog.first().innerText()).toMatch(/Pregunta \d+ de \d+ de este tema/)
+      const next = page.locator('[data-queue-next]')
+      if (await next.count() && await next.isEnabled() && !skipped) { const before = await prog.first().innerText(); await next.click(); await page.waitForTimeout(250); expect(await prog.first().innerText()).not.toBe(before); skipped = true }
+    }
+    const group = page.locator('[data-question-card][data-group]').first()
+    if (await group.count()) { sawGroup = true; await expect(group.locator('button[data-answer="split"]'), 'a voice group card offers "Uno por uno"').toBeVisible(); report.voiceGroup = (await group.innerText()).slice(0, 200) }
+  }
+  expect(sawProgress, 'a track with questions shows its progress').toBe(true)
+  report.queue = { sawGroup, skipped }
+  expect(await w.check()).toEqual([])
+  flush()
+})
+
+test('Dudas · compás (blocked tracks): listed in «Para revisar», every option clicked for real, blocked -> vigente at once', async ({ page }) => {
+  restoreDecisions() // never inherit the answers another test left behind
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await settle(page, 1500)
@@ -311,31 +345,30 @@ test('Dudas · compás (blocked tracks): listed in Review, every option clicked 
   const compas: Record<string, unknown> = {}
   report.compas = compas
 
-  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' }) // Dudas is fetched once at mount: reload to see the fabricated blocks
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' }) // questions are fetched once at mount: reload to see the fabricated blocks
   await openReview(page)
   const mid = await apiJson(page, 'review-list')
   for (const t of [a, b, c, d]) {
     const e = (mid.tracks as Row[]).find((x) => x.contentId === t.contentId)
-    expect(e?.status, `blocked track «${t.name}» must be IN the Review list with status bloqueado`).toBe('bloqueado')
+    expect(e?.status, `blocked track «${t.name}» must be IN the list with status bloqueado`).toBe('bloqueado')
   }
-  // a blocked track is a DOUBT: it is listed under "Con dudas", never under "Al día"
-  await chooseStatusFilter(page, 'Con dudas')
-  for (const t of [a, b, c, d]) expect(await rows(page).filter({ hasText: t.name.trim() }).count(), `«${t.name}» listed in "Con dudas"`).toBeGreaterThan(0)
-  await chooseStatusFilter(page, 'Al día')
-  for (const t of [a, b, c, d]) expect(await rows(page).filter({ hasText: t.name.trim() }).count(), `«${t.name}» must NOT be in "Al día"`).toBe(0)
+  // a blocked track is a QUESTION: it is in «Para revisar», never in «Listos para escribir»
+  await openZone(page, 'revisar')
+  for (const t of [a, b, c, d]) { await search(page, t.name.trim()); expect(await rows(page).filter({ hasText: t.name.trim() }).count(), `«${t.name}» listed in "Para revisar"`).toBeGreaterThan(0) }
+  await openZone(page, 'escribir')
+  for (const t of [a, b, c, d]) { await search(page, t.name.trim()); expect(await rows(page).filter({ hasText: t.name.trim() }).count(), `«${t.name}» must NOT be in "Listos para escribir"`).toBe(0) }
 
-  const cands = page.locator('main button', { hasText: /\banclas?\b/ })
   const out: Record<string, unknown>[] = []
-  for (const [t, option, loc] of [
-    [a, 'candidate:0', cands.nth(0)], [b, 'candidate:1', cands.nth(1)],
-    [c, 'fix_grid', page.locator('main button', { hasText: /^Corregí la grilla/ }).first()],
-    [d, 'no_se_puede', page.locator('main button', { hasText: /^No se puede saber$/ }).first()],
-  ] as const) {
-    const r = await answerOnce(page, w, 'compas', option, t, loc)
+  for (const [t, option, answer] of [[a, 'candidate:0', 'candidate-0'], [b, 'candidate:1', 'candidate-1'], [c, 'fix_grid', 'fix_grid'], [d, 'no_se_puede', 'close']] as const) {
+    const card = await openQuestion(page, t.name, 'compas')
+    await expect(card.locator('[data-question-text]').first()).toContainText('¿En cuál de estos puntos cae el primer tiempo fuerte?')
+    await expect(card, 'compás is not the frase question').not.toContainText('¿Dónde arranca un bloque de 4 compases?')
+    if (answer === 'fix_grid') await expect(card.locator('button[data-answer="fix_grid"]')).toContainText(/Corregí la grilla en Rekordbox/)
+    if (answer === 'close') await expect(card.locator('button[data-answer="close"]')).toContainText('Usá la grilla de Rekordbox')
+    const r = await answerOnce(page, w, 'compas', option, t, answer)
     compas[t.contentId] = { ...r, before: 'bloqueado' }
     out.push(r)
   }
-  // the Review list refreshed by itself (nobody pressed "Actualizar") and the plans are really recomputed
   await page.waitForTimeout(1500)
   await openReview(page)
   const after = await apiJson(page, 'review-list')
@@ -350,6 +383,117 @@ test('Dudas · compás (blocked tracks): listed in Review, every option clicked 
   report.compasAnswers = out
   flush()
   restoreDecisions()
+})
+
+test('«Qué decidió PHA»: real reasons on tracks where PHA replaced or compressed something', async ({ page }) => {
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await openReview(page)
+  const found: Record<string, string> = {}
+  for (const z of ['avisos', 'escribir', 'revisar'] as const) {
+    await openZone(page, z)
+    const n = Math.min(await rows(page).count(), 60)
+    if (Object.keys(found).length >= 3) break
+    for (let i = 0; i < n; i++) {
+      await rows(page).nth(i).click(); await settle(page, 300)
+      const toggle = page.locator('[data-pha-toggle]').first()
+      await toggle.waitFor({ timeout: 4000 }).catch(() => undefined) // the preview loads after the row opens
+      if (!(await toggle.count())) continue
+      if ((await page.locator('[data-pha-note]').count()) === 0) await toggle.click().catch(() => undefined)
+      for (const note of await page.locator('[data-pha-note]').all()) {
+        const kind = (await note.getAttribute('data-pha-note')) ?? '?'
+        found[kind] ??= (await note.innerText()).trim()
+      }
+    }
+  }
+  report.phaDecided = found
+  expect(Object.keys(found).length, 'at least one real «Qué decidió PHA» note exists in the sandbox library').toBeGreaterThan(0)
+  for (const [k, text] of Object.entries(found)) expect(text.length, `note ${k} has a real reason`).toBeGreaterThan(25)
+  expect(await w.check()).toEqual([])
+  flush()
+})
+
+const SHOTS = 'C:/Users/mateh/AppData/Local/Temp/claude/06672e25b4987047/dde032d9-cad7-4297-bf66-3b7abf22cb3d/scratchpad/shots'
+
+test('Secciones: a DRAFT until «Guardar secciones»; marked from the player, order-checked live, "No tiene" (N), unsaved-marks warning, saved together', async ({ page }) => {
+  restoreDecisions()
+  mkdirSync(SHOTS, { recursive: true })
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await settle(page, 1500)
+  const list = await apiJson(page, 'review-list')
+  const candidates = (list.tracks as Array<Row & { sectionsState?: string }>).filter((r) => r.status === 'vigente' && r.hasGrid && r.contentId && r.sectionsState === 'sin_marcar')
+  expect(candidates.length, 'the sandbox library has tracks with no sections marked').toBeGreaterThan(1)
+  await nav(page, 'Prepare').click(); await waitLoaded(page)
+  await openZone(page, 'revisar')
+  // a track with nothing to review is in no zone: Secciones is reached through «Marcar secciones», which opens the first unmarked track
+  await page.locator('[data-sections-session]').click()
+  await settle(page, 900)
+  const openName = (await page.locator('[data-track-name]').first().innerText()).trim()
+  const first = candidates.find((c) => openName.includes(c.name.trim())) ?? (candidates[0] as Row)
+  expect(first, `the track opened by «Marcar secciones» («${openName}») is one with no sections marked`).toBeTruthy()
+  await expect(page.locator('[data-rail="detail"]')).toBeVisible({ timeout: 60_000 })
+  if (!(await page.locator('[data-sections-panel]').count())) await page.locator('[data-sections-toggle]').click()
+  await expect(page.locator('[data-sections-panel]')).toBeVisible()
+  await expect(page.locator('[data-rail="detail"]'), 'the same waveform stays on screen').toBeVisible()
+  await expect(page.locator('[data-rail="overview"]')).toBeVisible()
+  const slot = (tipo: string): Locator => page.locator(`[data-section-slot="${tipo}"]`)
+  const value = async (tipo: string): Promise<string> => (await slot(tipo).locator('[data-section-value]').innerText()).trim()
+  await expect(slot('intro_buildup').locator('button', { hasText: /^Marcar acá/ }), 'the 8-bar blocks have loaded').toBeEnabled({ timeout: 90_000 })
+  for (const t of ['intro_buildup', 'buildup_main', 'main_builddown', 'builddown_outro']) expect(await value(t)).toBe('sin marcar')
+  // the player must have the audio (a duration), or the keyboard jumps have nowhere to go
+  await page.waitForFunction(() => { const m = [...document.body.innerText.matchAll(/(\d+:\d{2}) \/ (\d+:\d{2})/g)]; return m.length > 0 && m.every((x) => x[2] !== '0:00') }, null, { timeout: 180_000 })
+  report.playerText = ((await page.locator('main').innerText()).match(/\d+:\d{2} \/ \d+:\d{2}/g) ?? []).join(' | '); flush()
+  const save = page.locator('[data-sections-save]')
+  await expect(save).toContainText('Guardar secciones')
+  await expect(save, 'nothing can be saved with 4 slots undecided').toBeDisabled()
+  await page.locator('[data-rail="overview"]').click({ position: { x: 300, y: 20 } })
+  await page.waitForTimeout(500)
+  for (const t of ['intro_buildup', 'buildup_main', 'main_builddown', 'builddown_outro']) expect(await value(t), 'an overview click does not mark').toBe('sin marcar')
+
+  const jump = async (key: 'ArrowLeft' | 'ArrowRight', n: number): Promise<void> => { for (let i = 0; i < n; i++) { await page.keyboard.press(key); await page.waitForTimeout(40) } }
+  await page.keyboard.press('1')
+  await expect(page.locator('[data-section-landed]')).toContainText(/quedó en \d+:\d{2}.*compás \d+/)
+  const v1 = await value('intro_buildup')
+  expect(v1).toMatch(/^\d+:\d{2} \(compás \d+\)$/)
+  await expect(page.locator('[data-sections-draft]'), 'marks are a draft until saved').toBeVisible()
+  // leaving with unsaved marks asks first: dismiss it (stay), the marks survive
+  let asked = ''
+  page.once('dialog', (d) => { asked = d.message(); void d.dismiss() })
+  await search(page, '') // the list showed only the searched track
+  await rows(page).filter({ hasNotText: first.name.trim() }).first().click()
+  await page.waitForTimeout(500)
+  expect(asked, 'a warning about the unsaved marks').toMatch(/sin guardar/)
+  expect(await value('intro_buildup'), 'dismissing keeps the draft').toBe(v1)
+  await page.locator('[data-rail="overview"]').click({ position: { x: 200, y: 20 } }) // give the keyboard back to the player
+  await page.waitForTimeout(400)
+  await jump('ArrowRight', 8)
+  await page.keyboard.press('2')
+  const v2 = await value('buildup_main')
+  expect(v2).not.toBe(v1)
+  await jump('ArrowLeft', 4)
+  await page.keyboard.press('3')
+  await expect(slot('main_builddown').locator('[data-section-error]')).toContainText(/Tiene que ir después de «[^»]+»/)
+  await expect(save).toBeDisabled()
+  await jump('ArrowRight', 8)
+  await page.keyboard.press('3')
+  await expect(slot('main_builddown').locator('[data-section-error]')).toHaveCount(0)
+  // "No tiene" (N) is a valid decision for the last transition
+  await slot('builddown_outro').locator('[data-section-value]').click() // N acts on the SELECTED transition
+  await page.keyboard.press('n')
+  expect(await value('builddown_outro'), 'N = this transition does not exist in the track').toMatch(/no la tiene/i)
+  await expect(save, 'all four decided and in order: saveable').toBeEnabled()
+  await page.screenshot({ path: `${SHOTS}/sections-ready.png` })
+  await save.click()
+  await expect(page.locator('[data-sections-result]')).toContainText(/recalculado|ahora está/, { timeout: 600_000 })
+  expect(await page.locator('[data-sections-result]').innerText()).not.toMatch(/no se pudo/i)
+  const after = ((await apiJson(page, 'review-list')).tracks as Array<Row & { sectionsState?: string }>).find((r) => r.contentId === first.contentId)
+  expect(after?.sectionsState, 'the four decisions were stored').toBe('completas')
+  expect(after?.status, 'recalculated at once, never left desactualizado').not.toBe('desactualizado')
+  report.sections2 = { first: first.name, sectionsStateAfter: after?.sectionsState, statusAfter: after?.status }
+  expect(await w.check()).toEqual([])
+  restoreDecisions()
+  flush()
 })
 
 test('COVERAGE: every kind of question and every option the BACKEND declares was exercised with a real click', async ({ request }) => {

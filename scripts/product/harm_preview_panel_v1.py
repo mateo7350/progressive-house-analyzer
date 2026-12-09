@@ -97,8 +97,82 @@ def _quadratures(plan: dict, loc: Locator) -> list[dict]:
     return out
 
 
+SECTION_NAMES = ("Intro", "Build Up", "Main", "Build Down", "Outro")
+SECTION_TRANSITION_LABEL = {"intro_buildup": "Intro → Build Up", "buildup_main": "Build Up → Main",
+                            "main_builddown": "Main → Build Down", "builddown_outro": "Build Down → Outro"}
+
+
+def _bar_of(loc, ms: float):
+    i = loc.nearest_index(round(ms))
+    return None if i is None else int(loc.bar[i])
+
+
+def _sections_panel(content_id: str, plan: dict | None, loc, decisions_dir=None) -> dict:
+    """The 4 transitions between the 5 energy sections as a person last answered them, with where the plan SNAPPED each one
+    (the cuadratura start it was carried to) - the screen shows both, and the order check the plan already did."""
+    import human_decisions_v1 as hd
+    decided = hd.section_decisions(str(content_id), decisions_dir)
+    sp = (plan or {}).get("section_plan") or {}
+    snapped = {b["tipo"]: b for b in sp.get("boundaries") or []}
+    slots = []
+    for tipo in hd.SECCION_TIPOS:
+        d, s = decided.get(tipo), snapped.get(tipo)
+        slot = {"tipo": tipo, "label": SECTION_TRANSITION_LABEL[tipo], "status": "sin_marcar",
+                "ms": None, "bar": None, "snappedMs": None, "snappedBar": None}
+        if d is not None and d["answer"] == "no_existe":
+            slot["status"] = "no_existe"
+        elif d is not None:
+            slot.update(status="marcado", ms=round(float(d["seconds"]) * 1000), bar=_bar_of(loc, float(d["seconds"]) * 1000))
+            if s is not None:
+                sm = float(s["window_start_seconds"]) * 1000
+                slot.update(snappedMs=round(sm), snappedBar=_bar_of(loc, sm))
+        slots.append(slot)
+    return {"slots": slots, "names": list(SECTION_NAMES), "orderConflict": bool(sp.get("order_conflict")),
+            "complete": all(s["status"] != "sin_marcar" for s in slots)}
+
+
+def _pha_decided(plan: dict | None, loc) -> list[dict]:
+    """"Qué decidió PHA por su cuenta": informational notes, never questions and never a counter. One entry per thing the
+    plan did that overrode, replaced or hid something - each with the reason in plain Spanish."""
+    import human_decisions_v1 as hd
+    p = plan or {}
+    out: list[dict] = []
+    for r in p.get("human_vocal_replaced") or []:
+        spans = ", ".join(f"{_mmss(a['start'])}–{_mmss(a['end'])}" for e in [r] for a in e.get("answers") or [])
+        reason = str(r.get("reason") or "criterio anterior a la definición oficial").rstrip(". ")
+        out.append({"kind": "voz_reemplazada", "text": f"Una respuesta de voz tuya{f' ({spans})' if spans else ''} se reemplazó por el detector: "
+                    f"desde el 7/12 «voz» tiene una definición oficial (algo cantado que chocaría con otra vocal; los recortes cortos no cuentan) "
+                    f"y esa respuesta no la cumplía ({reason})."})
+    replaced = list(p.get("human_cue_replaced") or [])
+    if not replaced:  # a plan stored before 2026-12-09 only lists them among its conflicts
+        replaced = [c for c in p.get("human_cue_decision_conflicts") or [] if c.get("kind") != "delete_overridden"]
+    for r in replaced:
+        # by KIND, never the reason stored in an older plan: those carried the previous (wrong) wording
+        out.append({"kind": "cue_reemplazado", "text": hd.CUE_REPLACED_REASON.get(r.get("kind"), "Un cue fijado a mano se reemplazó: HARM no admite cues fijados a mano.")})
+    for r in p.get("human_cue_deletes_kept") or []:
+        out.append({"kind": "borrado_mantenido", "text": f"Mantuvimos tu borrado: no hay cue cerca de {_mmss(r['human_time'])}."})
+    ties = (p.get("harm_review_flags") or {}).get("nonadjacent_tie") or []
+    if ties:
+        when = ", ".join(_mmss(w["start_seconds"]) for w in ties[:6]) + (" …" if len(ties) > 6 else "")
+        out.append({"kind": "empate_lejano", "text": f"En {len(ties)} {'bloque' if len(ties) == 1 else 'bloques'} ({when}) el análisis "
+                    "no pudo decidir entre dos colores lejanos: quedaron en Neutro. No hace falta que respondas nada."})
+    if p.get("harm_compressed"):
+        bits = [str(r.get("state_bits")) for r in p.get("rows") or [] if isinstance(r, dict) and r.get("state_bits") is not None]
+        changes = sum(1 for a, b in zip(bits, bits[1:]) if a != b) + 1 if bits else None
+        kept = len(p.get("projected_cues") or [])
+        how = (f"El tema tenía {changes} cambios de color y Rekordbox admite 10 cues: se ocultaron los más chicos (quedaron {kept}). "
+               if changes else "El tema pasaba de 10 cues: se ocultaron cambios de color chicos. ")
+        out.append({"kind": "compresion", "text": how + "La voz y los límites de sección no se tocaron. Esto lo resolvió PHA solo: no hay nada que responder."})
+    return out
+
+
+def _mmss(seconds: float) -> str:
+    s = int(round(float(seconds)))
+    return f"{s // 60}:{s % 60:02d}"
+
+
 def build_panel(*, content_id: str, plan: dict | None, grid: list[dict] | None, live_cues: list[dict], write_report: dict | None,
-                include_quadratures: bool = False) -> dict:
+                include_quadratures: bool = False, decisions_dir=None) -> dict:
     """The panel fields for ONE track. ``plan`` None (no vigente plan) gives the same keys with empty values, so the
     frontend never meets a missing field. ``live_cues`` = rekordbox_adapter_v1 ``get_memory_cues()``'s own shape."""
     from rekordbox_adapter_v1 import is_pha_cue  # imported lazily: it pulls pyrekordbox-adjacent modules
@@ -130,6 +204,8 @@ def build_panel(*, content_id: str, plan: dict | None, grid: list[dict] | None, 
         "quadratures": None,
         "quadratureInfo": None,
     }
+    panel["sections"] = _sections_panel(content_id, plan, loc, decisions_dir)
+    panel["phaDecided"] = _pha_decided(plan, loc)
     if include_quadratures:
         rows = _quadratures(plan, loc) if plan and not plan.get("blocked") else []
         panel["quadratures"] = rows

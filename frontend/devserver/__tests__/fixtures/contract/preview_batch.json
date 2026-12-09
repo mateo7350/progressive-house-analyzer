@@ -5,9 +5,9 @@
  "url": "/api/rekordbox-review/preview",
  "request": {
   "keys": [
-   "46876478",
-   "73721745",
-   "106719059"
+   "155254467",
+   "252022882",
+   "129074150"
   ]
  },
  "schema": "BatchPreview",
@@ -16,35 +16,35 @@
   "ok": true,
   "tracks": [
    {
-    "key": "46876478",
-    "name": " — Babasónicos - Cómo Eran Las Cosas",
+    "key": "155254467",
+    "name": " — Mago (MoM and Hot TuneiK Remix)",
     "status": "vigente",
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "stateHash": "f77f83283f7b069c64de2b393b824e23c9c3cb041f325b0f5d922110ef805397",
+    "stateHash": "0a69f191cc457b1495e312e9e7e30c86feba88d218e42eb3bfa5cfbca64a6855",
     "dbMatchesDecision": null,
     "manualCues": 0
    },
    {
-    "key": "73721745",
-    "name": " — Closer To You (Extended Mix)",
+    "key": "252022882",
+    "name": " — Sweep (Extended Mix)",
     "status": "vigente",
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "stateHash": "0993c8d04a12c9b2b45aa9c0677c02d5d16c887b18414090932c1d36ccd08f6c",
+    "stateHash": "b25c94e5a74fad7dc5e76bcba362b2329b2fd3093639e6a8e82d9269847df167",
     "dbMatchesDecision": null,
     "manualCues": 0
    },
    {
-    "key": "106719059",
-    "name": " — Golden Flow (Berdu Remix)",
+    "key": "129074150",
+    "name": " — Tempest (Gai Barone & Aubrey Fry Remix)",
     "status": "vigente",
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "stateHash": "41bc7079e217eef1ece52bee022ebf7d46a0f113c0baf8b06dcad66b5e568af0",
+    "stateHash": "daedd3c4bb67dd0ff7e4af5d089983657057094fe7ba9ec213895f5d0b4b15c2",
     "dbMatchesDecision": null,
     "manualCues": 0
    }

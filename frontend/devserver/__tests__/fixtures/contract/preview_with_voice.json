@@ -21,14 +21,15 @@
   "eligible": true,
   "eligibilityReason": null,
   "manualEdit": false,
-  "proposedCues": 8,
+  "proposedCues": 10,
   "stale": true,
   "dbMatchesDecision": null,
-  "stateHash": "addd00f52f91cbeb8038b946b2b4a1ffd7a50decd546ade02a7960b62427cb99",
+  "stateHash": "a5fadee1985bebcaa484b64b7136e73bed68d6de24b030f351611e732ca2b8cb",
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
   "blockedInfo": null,
+  "wouldWrite": true,
   "decision": {
    "schema": "pha_review_decision_v1",
    "key": "102974150",
@@ -53,10 +54,62 @@
    "auto_eligible": true,
    "doubt_score": 0
   },
+  "sectionsState": "sin_marcar",
   "writePreview": {
    "content_id": "102974150",
-   "status": "NOOP_ALREADY_CURRENT",
-   "would_write": [],
+   "status": "WOULD_WRITE",
+   "would_write": [
+    {
+     "in_ms": 48,
+     "color": 5,
+     "comment": "PHA 400"
+    },
+    {
+     "in_ms": 15532,
+     "color": 4,
+     "comment": "PHA 000"
+    },
+    {
+     "in_ms": 31015,
+     "color": 5,
+     "comment": "PHA 400"
+    },
+    {
+     "in_ms": 123918,
+     "color": 0,
+     "comment": "PHA 010"
+    },
+    {
+     "in_ms": 216821,
+     "color": 5,
+     "comment": "PHA 400"
+    },
+    {
+     "in_ms": 278757,
+     "color": 0,
+     "comment": "PHA 010"
+    },
+    {
+     "in_ms": 402627,
+     "color": 5,
+     "comment": "PHA 400"
+    },
+    {
+     "in_ms": 418111,
+     "color": 0,
+     "comment": "PHA 010"
+    },
+    {
+     "in_ms": 464563,
+     "color": 4,
+     "comment": "PHA 000"
+    },
+    {
+     "in_ms": 495530,
+     "color": 5,
+     "comment": "PHA 400"
+    }
+   ],
    "reasons": []
   },
   "key": "102974150",
@@ -186,6 +239,46 @@
    },
    {
     "index": 6,
+    "cue": "PHA 400",
+    "state_bits": "400",
+    "color_label": "AQUAMARINE",
+    "color": 5,
+    "analyzer_ms": 402627,
+    "ms": 402627,
+    "simple_ms": 402627,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 209,
+    "pulse": 1,
+    "absolutePulse": 833,
+    "quadrature": 27,
+    "state_scheme": "HARM",
+    "analyzer_bar": 209,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 7,
+    "cue": "PHA 010",
+    "state_bits": "010",
+    "color_label": "PINK",
+    "color": 0,
+    "analyzer_ms": 418111,
+    "ms": 418111,
+    "simple_ms": 418111,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 217,
+    "pulse": 1,
+    "absolutePulse": 865,
+    "quadrature": 28,
+    "state_scheme": "HARM",
+    "analyzer_bar": 217,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 8,
     "cue": "PHA 000",
     "state_bits": "000",
     "color_label": "GREEN",
@@ -205,7 +298,7 @@
     "analyzer_pulse": 1
    },
    {
-    "index": 7,
+    "index": 9,
     "cue": "PHA 400",
     "state_bits": "400",
     "color_label": "AQUAMARINE",
@@ -348,6 +441,46 @@
    },
    {
     "index": 6,
+    "cue": "PHA 400",
+    "state_bits": "400",
+    "color_label": "AQUAMARINE",
+    "color": 5,
+    "analyzer_ms": 402627,
+    "ms": 402627,
+    "simple_ms": 402627,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 209,
+    "pulse": 1,
+    "absolutePulse": 833,
+    "quadrature": 27,
+    "state_scheme": "HARM",
+    "analyzer_bar": 209,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 7,
+    "cue": "PHA 010",
+    "state_bits": "010",
+    "color_label": "PINK",
+    "color": 0,
+    "analyzer_ms": 418111,
+    "ms": 418111,
+    "simple_ms": 418111,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 217,
+    "pulse": 1,
+    "absolutePulse": 865,
+    "quadrature": 28,
+    "state_scheme": "HARM",
+    "analyzer_bar": 217,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 8,
     "cue": "PHA 000",
     "state_bits": "000",
     "color_label": "GREEN",
@@ -367,7 +500,7 @@
     "analyzer_pulse": 1
    },
    {
-    "index": 7,
+    "index": 9,
     "cue": "PHA 400",
     "state_bits": "400",
     "color_label": "AQUAMARINE",
@@ -387,10 +520,8 @@
     "analyzer_pulse": 1
    }
   ],
-  "afterStatus": "NOOP",
-  "afterReasons": [
-   "Ya está al día: Rekordbox ya tiene exactamente estos cues."
-  ],
+  "afterStatus": "OK",
+  "afterReasons": [],
   "afterWarnings": [],
   "currentInRekordbox": [
    {
@@ -4856,7 +4987,62 @@
   ],
   "firstAudibleMs": 48,
   "quadratures": null,
-  "quadratureInfo": null
+  "quadratureInfo": null,
+  "sections": {
+   "slots": [
+    {
+     "tipo": "intro_buildup",
+     "label": "Intro → Build Up",
+     "status": "sin_marcar",
+     "ms": null,
+     "bar": null,
+     "snappedMs": null,
+     "snappedBar": null
+    },
+    {
+     "tipo": "buildup_main",
+     "label": "Build Up → Main",
+     "status": "sin_marcar",
+     "ms": null,
+     "bar": null,
+     "snappedMs": null,
+     "snappedBar": null
+    },
+    {
+     "tipo": "main_builddown",
+     "label": "Main → Build Down",
+     "status": "sin_marcar",
+     "ms": null,
+     "bar": null,
+     "snappedMs": null,
+     "snappedBar": null
+    },
+    {
+     "tipo": "builddown_outro",
+     "label": "Build Down → Outro",
+     "status": "sin_marcar",
+     "ms": null,
+     "bar": null,
+     "snappedMs": null,
+     "snappedBar": null
+    }
+   ],
+   "names": [
+    "Intro",
+    "Build Up",
+    "Main",
+    "Build Down",
+    "Outro"
+   ],
+   "orderConflict": false,
+   "complete": false
+  },
+  "phaDecided": [
+   {
+    "kind": "voz_reemplazada",
+    "text": "Una respuesta de voz tuya (6:27–6:43, 6:43–6:58) se reemplazó por el detector: desde el 7/12 «voz» tiene una definición oficial (algo cantado que chocaría con otra vocal; los recortes cortos no cuentan) y esa respuesta no la cumplía (criterio anterior a HARM; reemplazada según la muestra escuchada el 7/12)."
+   }
+  ]
  },
  "note": null
 }

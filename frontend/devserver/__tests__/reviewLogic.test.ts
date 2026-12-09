@@ -7,13 +7,15 @@
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  NO_CHANGE_MESSAGE, REASON_ORDER, categoryOf, openKinds, questionIndex, staleApprovalNote, type QuestionIndex, type DudaKind, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
+  NO_CHANGE_MESSAGE, REASON_ORDER, categoryOf, openKinds, questionIndex, staleApprovalNote, type QuestionIndex, type DudaKind, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
   failureLines, libraryCounts, splitBatchTargets, ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, cueSectionSpans, succeededKeys, toggleKeySelection, unassignedCount,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueMarkersWithTrimDimming, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry, initialDraftFor, staleDecisionSummary,
-  draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, flagQuestionKind, flagWindows, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, mmSs, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, questionContentId, resetCue,
+  draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, mmSs, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, questionContentId, resetCue,
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
+  SECTION_GREY, SECTION_TRANSITIONS, barAtMs, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapToBlock, type SectionDraft,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
+import { AVISO_CODES, AVISO_META, QUEUE_KINDS, avisoOf, isReadyToWrite, zoneCounts, type DudaQuestion } from '../../src/prepare/reviewLogic'
 import { oldCuesStayWarning, saveBlockReason, withPendingApprovals, startHereDraft, vocalChangeDiff, writeMark, writeState as writeStateFn } from '../../src/prepare/reviewLogic'
 
 let passed = 0
@@ -49,28 +51,6 @@ test('questionContentId: a "new" track always uses pha_<trackId>, even once entr
   assert.equal(questionContentId(entry({ source: 'dev', trackId: null, contentId: 'dev1' })), 'dev1')
 })
 
-test('flagWindows: extracts {startSeconds, endSeconds, quadratures} from a flag\'s raw data.windows, ignoring flags without one', () => {
-  const withWindows = flag('MELODY_CONFUSION')
-  withWindows.data = { windows: [{ start_seconds: 78.7, end_seconds: 94.4, quadratures: [6], reasons: ['nota_fija'] }, { start_seconds: 409.2, end_seconds: 424.9, quadratures: [27] }] }
-  assert.deepEqual(flagWindows(withWindows), [
-    { startSeconds: 78.7, endSeconds: 94.4, quadratures: [6] },
-    { startSeconds: 409.2, endSeconds: 424.9, quadratures: [27] },
-  ])
-  assert.deepEqual(flagWindows(flag('FEW_CUES')), []) // no data.windows at all
-  const malformed = flag('MELODY_BRIEF')
-  malformed.data = { windows: [{ quadratures: [1] }, { start_seconds: 'nope' }, null, { start_seconds: 10 }] } // no usable start_seconds -> dropped; a missing end/quadratures -> null/[]
-  assert.deepEqual(flagWindows(malformed), [{ startSeconds: 10, endSeconds: null, quadratures: [] }])
-})
-
-test('flagQuestionKind: only the flag codes that actually carry quadrature windows map to a Preguntas kind', () => {
-  assert.equal(flagQuestionKind('MELODY_CONFUSION'), 'melody')
-  assert.equal(flagQuestionKind('MELODY_BRIEF'), 'melody')
-  assert.equal(flagQuestionKind('KICK_FILTER_POSSIBLE'), 'rhythm')
-  assert.equal(flagQuestionKind('RHYTHM_EDGE'), 'rhythm')
-  assert.equal(flagQuestionKind('LARGE_OFFSET'), null)
-  assert.equal(flagQuestionKind('VOCAL_QUESTIONS_PENDING'), null) // real vocal doubts, but not window-shaped - no clickable time to attach a kind to
-})
-
 test('mmSs: matches review_flags.py\'s own _mm_ss exactly (truncated whole seconds, not rounded)', () => {
   assert.equal(mmSs(78.7), '1:18')
   assert.equal(mmSs(409.99), '6:49')
@@ -80,31 +60,16 @@ test('mmSs: matches review_flags.py\'s own _mm_ss exactly (truncated whole secon
 })
 
 test('chips are plain-language, blockers and doubts keep their severity, ordered by relevance', () => {
-  const e = entry({ flags: [flag('LARGE_OFFSET'), flag('NOT_IN_REKORDBOX', 'blocker'), flag('UNIFIED_PHASE')] })
+  const e = entry({ flags: [flag('ARC_LOW_BAND_FALLBACK'), flag('NO_GRID', 'blocker'), flag('UNIFIED_PHASE')] })
   const chips = chipsFor(e)
-  assert.deepEqual(chips.map((c) => c.label), ['No está en Rekordbox', 'Compás/frase', 'Desfase grande'])
+  assert.deepEqual(chips.map((c) => c.label), ['Sin grilla', 'Compás/frase', 'Color por banda grave'])
   assert.equal(chips[0]!.severity, 'blocker')
   assert.match(chips[1]!.title, /motivo/)
 })
 
-test('chipLabel: appends a live count only to the VOCAL_QUESTIONS_PENDING chip - the flag itself never carries a number, that only comes from VocalState.questions, joined by contentId elsewhere', () => {
-  const e = entry({ flags: [flag('VOCAL_QUESTIONS_PENDING'), flag('LARGE_OFFSET')] })
-  const [vocalChip, offsetChip] = chipsFor(e)
-  assert.equal(chipLabel(vocalChip!, 3), 'Preguntas de voz sin responder (3)')
-  assert.equal(chipLabel(vocalChip!, undefined), 'Preguntas de voz sin responder') // no count known yet - static label, no "(undefined)"
-  assert.equal(chipLabel(vocalChip!, 0), 'Preguntas de voz sin responder') // 0 pending - never happens in practice (the flag itself implies >=1), but must not render "(0)"
-  assert.equal(chipLabel(offsetChip!, 5), 'Desfase grande') // any other chip code ignores the count entirely
-})
-
-test('hasCueDoubts: VOCAL_QUESTIONS_PENDING alone means nothing wrong with the cues themselves - the "Corregir cues" tab has nothing to do', () => {
-  assert.equal(hasCueDoubts(entry({ flags: [flag('VOCAL_QUESTIONS_PENDING')] })), false)
+test('hasCueDoubts: a flag or a stale decision means the cues need a look; nothing flagged means nothing to do', () => {
   assert.equal(hasCueDoubts(entry({ flags: [] })), false)
-  assert.equal(hasCueDoubts(entry({ flags: [flag('FEW_CUES')] })), true)
-  // both flags together - still true, the cue-side flag alone is enough
-  assert.equal(hasCueDoubts(entry({ flags: [flag('VOCAL_QUESTIONS_PENDING'), flag('FEW_CUES')] })), true)
-  // VOCAL_ANSWER_CHANGED means the cues WERE recomputed and need re-approval - that IS a cue doubt, not vocal-only
-  assert.equal(hasCueDoubts(entry({ flags: [flag('VOCAL_ANSWER_CHANGED')] })), true)
-  // a stale decision always needs re-review regardless of flags
+  assert.equal(hasCueDoubts(entry({ flags: [flag('OVER_LIMIT')] })), true)
   assert.equal(hasCueDoubts(entry({ flags: [], stale: true })), true)
 })
 
@@ -126,7 +91,7 @@ test('every track is in exactly ONE category, decided by status + open questions
 
 test('"Con dudas" is ONLY real questions: compás, frase, voz, conflicto de cue - not flags, not old approvals, not stale decisions', () => {
   const asked = entry({ key: 'q', contentId: 'q', name: 'Asked' })
-  const flagged = entry({ key: 'f', contentId: 'f', name: 'Flagged', flags: [flag('SHIFT_AMBIGUOUS')] })                 // a chip, not a question
+  const flagged = entry({ key: 'f', contentId: 'f', name: 'Flagged', flags: [flag('UNIFIED_PHASE')] })                 // a chip, not a question
   const staleApproval = entry({ key: 's', contentId: 's', name: 'Old approval', stale: true, decision: { ...approved } })    // information, not a doubt
   const qi = withQuestions('q', 'voz', 'cue_conflict')
   assert.deepEqual(filterEntries([asked, flagged, staleApproval], 'TODOS', '', qi).map((e) => e.key), ['q'])
@@ -157,7 +122,7 @@ test('the writing screen: pending / approved / all writable - and a stale approv
 })
 
 test('«Con dudas» drops a track the moment its question is answered; a pending approval does not change the writable set', () => {
-  const d = entry({ key: 'd', contentId: 'd', flags: [flag('SHIFT_AMBIGUOUS')] })
+  const d = entry({ key: 'd', contentId: 'd', flags: [flag('OVER_LIMIT')] })
   const saving = withPendingApprovals([d], { d: { name: 'D', status: 'saving', optimisticStatus: 'approved' as const, draft: { ...approved } } })
   assert.equal(saving.find((e) => e.key === 'd')?.eligible, d.eligible, 'never made writable by the optimistic view')
   assert.equal(withPendingApprovals([d], {}).length, 1)
@@ -201,9 +166,22 @@ test('"Pendientes de escribir" lists exactly what "Escribir los N pendientes" wr
   assert.equal(writeMark(entry({ dbMatchesDecision: true })), null, 'not approved: no mark')
 })
 
+// ---- two-way label contract (2026-12-09): every label on screen is a code the backend can produce, and vice versa ----------
+// producible_flag_codes.json is written by tests/test_review_flag_labels_contract.py (Python: what compute_flags can really emit
+// through harm_review_v1.track_entry). Labels with no producer ("ghost" labels) or producers with no label both fail here.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { REASON_LABEL } from '../../src/prepare/reviewLogic'
+test('REASON_LABEL and REASON_ORDER match exactly the flag codes the backend can produce', () => {
+  const producible = (JSON.parse(readFileSync(join(process.cwd(), 'devserver', '__tests__', 'fixtures', 'producible_flag_codes.json'), 'utf8')) as { codes: string[] }).codes
+  assert.deepEqual(Object.keys(REASON_LABEL).sort(), [...producible].sort(), 'a label exists for a code nobody produces, or a produced code has no label')
+  assert.deepEqual([...REASON_ORDER].sort(), [...producible].sort())
+  for (const c of producible) assert.ok(REASON_LABEL[c]!.length > 0)
+})
+
 test('countByReason counts each flag once per track', () => {
-  const list = [entry({ flags: [flag('LARGE_OFFSET'), flag('UNIFIED_PHASE')] }), entry({ flags: [flag('LARGE_OFFSET')] })]
-  assert.deepEqual(countByReason(list), [{ code: 'UNIFIED_PHASE', count: 1 }, { code: 'LARGE_OFFSET', count: 2 }])
+  const list = [entry({ flags: [flag('ARC_LOW_BAND_FALLBACK'), flag('UNIFIED_PHASE')] }), entry({ flags: [flag('ARC_LOW_BAND_FALLBACK')] })]
+  assert.deepEqual(countByReason(list), [{ code: 'UNIFIED_PHASE', count: 1 }, { code: 'ARC_LOW_BAND_FALLBACK', count: 2 }])
 })
 
 test('findEntryByPath ignores slash direction and case', () => {
@@ -276,7 +254,7 @@ test('writeState: every condition disables the button with a visible Spanish rea
   assert.match(writeState({ ...ok, dirty: true }).reason!, /cambios sin guardar/)
   const pending = entry({ eligible: false })
   assert.match(writeState({ ...ok, entry: pending, preview: preview(pending) }).reason!, /todavía no se puede escribir/)
-  const pendingDoubt = entry({ flags: [flag('FEW_CUES')] })
+  const pendingDoubt = entry({ flags: [flag('OVER_LIMIT')] })
   assert.match(writeState({ ...ok, entry: pendingDoubt, preview: preview(pendingDoubt) }).reason!, /todavía no se puede escribir/)
   const stale = entry({ decision: { ...approved }, stale: true })
   assert.match(writeState({ ...ok, entry: stale, preview: preview(stale) }).reason!, /vieja/)
@@ -300,7 +278,7 @@ test('batch buttons: only approved+eligible tracks that differ from Rekordbox; c
   const a = entry({ key: 'a', eligible: true, dbMatchesDecision: false })
   const b = entry({ key: 'b', eligible: true, dbMatchesDecision: true })
   const c = entry({ key: 'c', eligible: false })
-  const d = entry({ key: 'd', flags: [flag('FEW_CUES')] })
+  const d = entry({ key: 'd', flags: [flag('OVER_LIMIT')] })
   const e = entry({ key: 'e', inRekordbox: false })
   assert.deepEqual(batchWritable([a, b, c]).map((x) => x.key), ['a'])
   assert.deepEqual(cleanPending([a, c, d, e]).map((x) => x.key), ['a', 'c'])
@@ -537,11 +515,11 @@ test('canApproveEntry: needs Rekordbox+grid, no blocker flag, not writing, and n
   assert.equal(canApproveEntry({ entry: clean, writing: false, blockedByNoChange: true }), false)
   assert.equal(canApproveEntry({ entry: { ...clean, inRekordbox: false }, writing: false, blockedByNoChange: false }), false)
   assert.equal(canApproveEntry({ entry: { ...clean, hasGrid: false }, writing: false, blockedByNoChange: false }), false)
-  assert.equal(canApproveEntry({ entry: entry({ flags: [flag('NOT_IN_REKORDBOX', 'blocker')] }), writing: false, blockedByNoChange: false }), false)
+  assert.equal(canApproveEntry({ entry: entry({ flags: [flag('NO_GRID', 'blocker')] }), writing: false, blockedByNoChange: false }), false)
 })
 
 test('canApproveEntry ignores non-blocker (review) flags - a doubt alone never disables approving', () => {
-  const e = entry({ inRekordbox: true, hasGrid: true, flags: [flag('SHIFT_AMBIGUOUS')] })
+  const e = entry({ inRekordbox: true, hasGrid: true, flags: [flag('OVER_LIMIT')] })
   assert.equal(canApproveEntry({ entry: e, writing: false, blockedByNoChange: false }), true)
 })
 
@@ -592,16 +570,6 @@ test('phrase rule is visible in plain Spanish', () => {
   assert.equal(phraseLabel({ phrase: { status: 'NO_DATA', reason: '', anchorBar: null, shiftBeats: null, confidence: null } }), null)
   assert.equal(phraseLabel({}), null)
   assert.equal(reasonLabel('UNIFIED_PHASE'), 'Compás/frase')
-})
-
-// ---- "human ear" rhythm flags (docs/REVIEW_FLAGS_HUMAN_EAR_V1.md) --------------------------------------------
-test('rhythm human-ear flags have labels and sit in REASON_ORDER, next to the melody windows', () => {
-  assert.equal(reasonLabel('KICK_FILTER_POSSIBLE'), 'Posible filtro de kick')
-  assert.equal(reasonLabel('RHYTHM_EDGE'), 'Cambio de ritmo al borde')
-  assert.ok(REASON_ORDER.includes('KICK_FILTER_POSSIBLE'))
-  assert.ok(REASON_ORDER.includes('RHYTHM_EDGE'))
-  const chips = chipsFor(entry({ flags: [flag('RHYTHM_EDGE'), flag('KICK_FILTER_POSSIBLE'), flag('MELODY_BRIEF')] }))
-  assert.deepEqual(chips.map((c) => c.code), ['MELODY_BRIEF', 'KICK_FILTER_POSSIBLE', 'RHYTHM_EDGE']) // REASON_ORDER, not insertion order
 })
 
 // ---- "this option changes nothing" guard (dreams: content 340282166) ------------------------------------------
@@ -1062,3 +1030,144 @@ test('staleDecisionSummary: a short reference line for the old (no-longer-applie
 })
 
 console.log(`\n${passed} tests passed`)
+
+// ---- "Secciones" (the 4 energy-section transitions) ---------------------------------------------------------------
+const BLOCKS = [0, 32000, 64000, 96000, 128000, 160000, 192000] // block starts (ms), 8 bars each
+
+test('snapToBlock carries a position to the START of the nearest 8-bar block and reports which block', () => {
+  assert.deepEqual(snapToBlock(70500, BLOCKS), { ms: 64000, block: 2 })
+  assert.deepEqual(snapToBlock(81000, BLOCKS), { ms: 96000, block: 3 }) // 81 s is closer to 96 s than to 64 s
+  assert.equal(snapToBlock(5, []), null)
+})
+
+test('the 4 slots keep their FIXED order and the SECTION_GREY colours are neutral greys (never the harmonic palette)', () => {
+  assert.deepEqual(SECTION_TRANSITIONS.map((t) => t.tipo), ['intro_buildup', 'buildup_main', 'main_builddown', 'builddown_outro'])
+  for (const g of SECTION_GREY) { const [r, gg, b] = [1, 3, 5].map((i) => parseInt(g.slice(i, i + 2), 16)); assert.ok(Math.max(r!, gg!, b!) - Math.min(r!, gg!, b!) <= 12, `${g} is not neutral`) }
+  // intensity by energy: Main is the darkest, Intro/Outro the lightest
+  const lum = (g: string) => parseInt(g.slice(1, 3), 16)
+  assert.ok(lum(SECTION_GREY[2]) < lum(SECTION_GREY[1]) && lum(SECTION_GREY[1]) < lum(SECTION_GREY[0]))
+})
+
+const marked = (over: Partial<Record<string, number>>): SectionDraft => {
+  const d = emptySectionDraft()
+  for (const [tipo, block] of Object.entries(over)) (d as Record<string, unknown>)[tipo] = { status: 'marcado', ms: BLOCKS[block as number]!, block }
+  return d
+}
+
+test('order validation is live: a mark that breaks the order names its neighbour, and saving is not possible', () => {
+  const ok = marked({ intro_buildup: 1, buildup_main: 2, main_builddown: 4, builddown_outro: 5 })
+  assert.equal(sectionsHaveOrderError(ok), false)
+  assert.equal(sectionsComplete(ok), true)
+  const bad = marked({ intro_buildup: 1, buildup_main: 4, main_builddown: 3, builddown_outro: 5 })
+  const errs = sectionOrderErrors(bad)
+  assert.match(errs.main_builddown!, /después de «Build Up → Main»/)
+  assert.match(errs.buildup_main!, /antes de «Main → Build Down»/)
+  assert.equal(errs.intro_buildup, null)
+  assert.equal(sectionsHaveOrderError(bad), true)
+  // two transitions in the SAME block are also out of order (a section cannot be 0 bars long)
+  assert.equal(sectionsHaveOrderError(marked({ intro_buildup: 2, buildup_main: 2 })), true)
+})
+
+test('"no la tiene" counts as decided; nothing is saveable until all 4 are decided', () => {
+  const d = marked({ intro_buildup: 1, buildup_main: 2 })
+  assert.equal(sectionsComplete(d), false)
+  d.main_builddown = { status: 'no_existe' }
+  d.builddown_outro = { status: 'no_existe' }
+  assert.equal(sectionsComplete(d), true)
+  assert.equal(sectionsHaveOrderError(d), false)
+})
+
+test('sectionBands names a band only when it is certain which section it is', () => {
+  const full = marked({ intro_buildup: 1, buildup_main: 2, main_builddown: 4, builddown_outro: 5 })
+  assert.deepEqual(sectionBands(full, 224000).map((b) => b.name), ['Intro', 'Build Up', 'Main', 'Build Down', 'Outro'])
+  assert.deepEqual(sectionBands(full, 224000).map((b) => [b.startMs, b.endMs]), [[0, 32000], [32000, 64000], [64000, 128000], [128000, 160000], [160000, 224000]])
+  // only Build Up -> Main marked: the band before it is Build Up, the one after it is Main
+  assert.deepEqual(sectionBands(marked({ buildup_main: 3 }), 224000).map((b) => b.name), ['Build Up', 'Main'])
+  // a gap (Build Up -> Main undecided between two marked ones) leaves the middle band without a name instead of guessing
+  assert.deepEqual(sectionBands(marked({ intro_buildup: 1, main_builddown: 4 }), 224000).map((b) => b.name), ['Intro', null, 'Build Down'])
+  assert.deepEqual(sectionBands(emptySectionDraft(), 224000), [])
+  // greys come from the section, never a harmonic colour
+  assert.deepEqual(sectionBands(full, 224000).map((b) => b.grey), [...SECTION_GREY])
+})
+
+test('a draft built from what was saved lands each mark on its block', () => {
+  const d = sectionDraftFromSaved([
+    { tipo: 'intro_buildup', label: 'x', status: 'marcado', ms: 33000, bar: 9, snappedMs: 32000, snappedBar: 9 },
+    { tipo: 'buildup_main', label: 'x', status: 'no_existe', ms: null, bar: null, snappedMs: null, snappedBar: null },
+    { tipo: 'main_builddown', label: 'x', status: 'sin_marcar', ms: null, bar: null, snappedMs: null, snappedBar: null },
+    { tipo: 'builddown_outro', label: 'x', status: 'sin_marcar', ms: null, bar: null, snappedMs: null, snappedBar: null },
+  ], BLOCKS)
+  assert.deepEqual(d.intro_buildup, { status: 'marcado', ms: 32000, block: 1 })
+  assert.deepEqual(d.buildup_main, { status: 'no_existe' })
+  assert.deepEqual(d.main_builddown, { status: 'sin_marcar' })
+})
+
+test('the landing message says where the mark ended up', () => {
+  assert.equal(sectionLandedMessage('Build Up → Main', 192000, 97), 'Build Up → Main: quedó en 3:12 (compás 97), el bloque de 8 compases más cercano.')
+})
+
+test('barAtMs counts downbeats on the real grid', () => {
+  const grid: Array<[number, number]> = Array.from({ length: 16 }, (_, i) => [1000 + i * 500, (i % 4) + 1])
+  assert.equal(barAtMs(grid, 1000), 1)
+  assert.equal(barAtMs(grid, 3000), 2) // pulse index 4 = first beat of bar 2
+  assert.equal(barAtMs(grid, 7000), 4)
+  assert.equal(barAtMs([], 1000), null)
+})
+
+// ---------------------------------------------------------------- the three zones
+const dq = (contentId: string, kind: DudaQuestion['kind'], id = `${kind}:${contentId}`): DudaQuestion => ({ id, kind, contentId, seconds: 10, bar: 1, pulse: 1, barLabel: 'Compás 1', message: 'm', closeLabel: null })
+const overLimit = flag('OVER_LIMIT')
+
+test('openKinds: a vigente track with the OVER_LIMIT flag has the "demasiados cues" question; a track without it does not', () => {
+  assert.deepEqual(openKinds(entry({ flags: [overLimit] }), {}), ['over_limit'])
+  assert.deepEqual(openKinds(entry({ flags: [] }), {}), [])
+  assert.deepEqual(openKinds(entry({ status: 'fallo', flags: [overLimit] }), {}), [])
+  assert.equal(categoryOf(entry({ flags: [overLimit] }), {}), 'duda')
+})
+
+test('avisoOf: only what needs something OUTSIDE PHA; red is only the system error; a track with a question is never an aviso', () => {
+  const qi = questionIndex([dq('9', 'voz')])
+  assert.equal(avisoOf(entry({ status: 'fallo' }), {}), 'error')
+  assert.equal(avisoOf(entry({ status: 'no_importado_a_rekordbox' }), {}), 'sin_importar')
+  assert.equal(avisoOf(entry({ status: 'pendiente_de_reanalisis', hasGrid: true }), {}), 'sin_analizar')
+  assert.equal(avisoOf(entry({ status: 'pendiente_de_reanalisis', hasGrid: false }), {}), 'sin_grilla')
+  assert.equal(avisoOf(entry({ flags: [flag('NO_GRID', 'blocker')] }), {}), 'sin_grilla')
+  assert.equal(avisoOf(entry({ contentId: '9' }), qi), null)                         // it has a question: the question comes first
+  assert.equal(avisoOf(entry({ status: 'desactualizado' }), {}), null)               // a transitory recalculation is not an aviso
+  assert.equal(avisoOf(entry({ flags: [flag('UNIFIED_PHASE')] }), {}), null)
+  assert.equal(avisoOf(entry({ flags: [overLimit] }), {}), null)                     // what compression could not solve is a QUESTION, never an aviso
+  assert.deepEqual(AVISO_CODES.filter((c) => AVISO_META[c].tone === 'danger'), ['error']) // red only for a real system error
+  assert.equal(AVISO_META.sin_grilla.tone, 'warn')
+})
+
+test('isReadyToWrite: only a track whose writing WOULD change Rekordbox - not merely "has no questions"', () => {
+  const base = { eligible: true, wouldWrite: true as boolean | null }
+  assert.equal(isReadyToWrite(entry(base), {}), true)
+  assert.equal(isReadyToWrite(entry({ ...base, wouldWrite: false }), {}), false)   // already written and up to date
+  assert.equal(isReadyToWrite(entry({ ...base, wouldWrite: null }), {}), false)    // unknown is never "ready"
+  assert.equal(isReadyToWrite(entry({ ...base, eligible: false }), {}), false)
+  assert.equal(isReadyToWrite(entry({ ...base, contentId: '9' }), questionIndex([dq('9', 'frase')])), false) // a question is still open
+})
+
+test('zoneCounts: the numbers of the three cards, by the same classification the lists use', () => {
+  const entries = [
+    entry({ key: 'a', contentId: 'a', eligible: true, wouldWrite: true }),
+    entry({ key: 'b', contentId: 'b', eligible: true, wouldWrite: false }),
+    entry({ key: 'c', contentId: 'c' }),
+    entry({ key: 'd', contentId: 'd', flags: [overLimit] }),
+    entry({ key: 'e', contentId: 'e', status: 'fallo' }),
+    entry({ key: 'f', contentId: 'f', status: 'no_importado_a_rekordbox' }),
+    entry({ key: 'g', contentId: 'g', flags: [flag('NO_GRID', 'blocker')] }),
+  ]
+  const z = zoneCounts(entries, [dq('c', 'voz', 'v1'), dq('c', 'voz', 'v2'), dq('c', 'frase'), dq('zzz', 'compas')])
+  assert.equal(z.revisar.byKind.voz, 2)
+  assert.equal(z.revisar.byKind.frase, 1)
+  assert.equal(z.revisar.byKind.compas, 0)            // that question belongs to a track that is not in the list
+  assert.equal(z.revisar.byKind.over_limit, 1)
+  assert.equal(z.revisar.questions, 4)
+  assert.equal(z.revisar.tracks, 2)                   // c (questions) + d (over limit)
+  assert.equal(z.escribir, 1)                         // only a: b is already written, c/d have questions
+  assert.deepEqual(z.avisos.byCode, { error: 1, sin_grilla: 1, sin_importar: 1, sin_analizar: 0 })
+  assert.equal(z.avisos.tracks, 3)
+  assert.deepEqual(Object.keys(z.revisar.byKind).sort(), [...QUEUE_KINDS].sort())
+})

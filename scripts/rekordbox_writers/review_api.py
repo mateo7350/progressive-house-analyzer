@@ -321,6 +321,7 @@ def cmd_review_list(req: dict) -> dict:
                      "eligible": False, "eligibilityReason": "Importá y analizá el track en Rekordbox.", "manualEdit": False,
                      "proposedCues": 0, "stale": False, "dbMatchesDecision": None, "stateHash": None,
                      "phrase": None, "vocalChanged": False, "manualCues": 0, "blockedInfo": None,
+                     "sectionsState": "sin_marcar", "wouldWrite": None,
                      "decision": {"status": "pending", "phase_offset_beats": 0, "global_shift": {"bars": 0, "beats": 0},
                                  "cue_overrides": {}, "decided_at": None},
                      "summary": {"blockers": [], "reviews": [], "auto_eligible": False, "doubt_score": 0}}
@@ -340,18 +341,9 @@ def cmd_review_list(req: dict) -> dict:
     status_counts = {}
     for e in out:
         status_counts[e["status"]] = status_counts.get(e["status"], 0) + 1
-    def _flagged(code: str) -> int:
-        return sum(1 for e in out if any(f.get("code") == code for f in (e.get("flags") or [])))
-
-    # Quality gate 2026-11-13: these three banner counters are READ by the frontend (ReviewSection's global notices)
-    # and used to be missing from the response altogether - undefined > 0 is false, so the banners silently never
-    # showed. Every field the frontend reads is always present now (0 when nothing is flagged, never absent).
     return {"ok": True, "rekordboxOpen": bool(pid()), "generatedAt": datetime.now().isoformat(), "tracks": out,
             "groups": groups, "playlistsAvailable": available, "masterDbUnchanged": sync.sha256(DB) == sha_before,
-            "statusCounts": status_counts,
-            "unreadableContextsCount": _flagged("CONTEXT_UNREADABLE"),
-            "melodyPendingCount": _flagged("MELODY_PENDING"),
-            "rhythmBandsPendingCount": _flagged("RHYTHM_BANDS_PENDING")}
+            "statusCounts": status_counts}
 
 
 def cmd_unanalyzed_tracks(req: dict) -> dict:
@@ -583,6 +575,32 @@ def cmd_decision(req: dict) -> dict:
             raise ApiError("BAD_REQUEST", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
                "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+    if kind == "voz_grupo":
+        # several adjacent voice stretches answered the same way, recorded one by one and recalculated ONCE
+        content_id = str(req.get("contentId") or "")
+        spans, answer = req.get("spans"), req.get("answer")
+        if not content_id or not isinstance(spans, list) or not spans or answer not in ("si", "no", "no_se_puede"):
+            raise ApiError("BAD_REQUEST", "Falta contentId, spans (tramos) o answer ('si'/'no'/'no_se_puede').")
+        ids = []
+        try:
+            for sp in spans:
+                e = rqv.answer_vocal_question(content_id, float(sp["startSeconds"]), float(sp["endSeconds"]), answer)
+                ids.append(e["decision_id"])
+        except (ValueError, TypeError, KeyError) as exc:
+            raise ApiError("BAD_REQUEST", str(exc))
+        return _with_recompute(req, content_id, {"ok": True, "decisionIds": ids, "answer": answer,
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+    if kind == "cue_conflict":
+        content_id = str(req.get("contentId") or "")
+        human_time, answer = req.get("humanTime"), req.get("answer")
+        if not content_id or human_time is None or answer not in rqv.hd.CUE_CONFLICT_ANSWERS:
+            raise ApiError("BAD_REQUEST", "Falta contentId, humanTime o answer ('mantener_borrado'/'aceptar_nuevo').")
+        try:
+            entry = rqv.answer_cue_conflict(content_id, float(human_time), answer)
+        except ValueError as exc:
+            raise ApiError("BAD_REQUEST", str(exc))
+        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
     if kind in ("cue", "cue_restore"):
         key = str(req.get("key") or "")
         if not key:
@@ -598,6 +616,30 @@ def cmd_decision(req: dict) -> dict:
                 raise ApiError("BAD_REQUEST", str(exc))
             message = "Decisión guardada."
         return {"ok": True, "decision": saved, "key": key, "message": message}
+    if kind == "secciones":
+        # the 4 transitions of one track, saved TOGETHER and recalculated ONCE (a track's sections only make sense as a set)
+        content_id = str(req.get("contentId") or "")
+        items = req.get("items")
+        if not content_id or not isinstance(items, list) or len(items) != len(rqv.hd.SECCION_TIPOS):
+            raise ApiError("BAD_REQUEST", "Falta contentId o las 4 transiciones.")
+        ids = []
+        try:
+            for it in items:
+                e = rqv.answer_section_question(content_id, it.get("tipo"), it.get("answer"),
+                                                seconds=float(it["seconds"]) if it.get("seconds") is not None else None)
+                ids.append(e["decision_id"])
+        except (ValueError, TypeError) as exc:
+            raise ApiError("BAD_REQUEST", str(exc))
+        def _phrase_open() -> bool:
+            doc = hps.load(content_id)
+            return ((((doc or {}).get("plan") or {}).get("unified_phase") or {}).get("phrase_status")) == "conflicto"
+        had_phrase_question = _phrase_open()
+        out = _with_recompute(req, content_id, {"ok": True, "decisionIds": ids,
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+        if had_phrase_question and out.get("recompute", {}).get("ok") and not _phrase_open():
+            out["message"] += " La pregunta de frase de este tema se resolvió con tus secciones."
+            out["phraseResolvedBySections"] = True
+        return out
     if kind == "seccion":
         content_id = str(req.get("contentId") or "")
         tipo, answer = req.get("tipo"), req.get("answer")
@@ -610,8 +652,8 @@ def cmd_decision(req: dict) -> dict:
                                                 seconds=float(seconds) if seconds is not None else None)
         except ValueError as exc:
             raise ApiError("BAD_REQUEST", str(exc))
-        return {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."}
+        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
+               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
     return _pasa_a_bloque_c("decision")
 
 

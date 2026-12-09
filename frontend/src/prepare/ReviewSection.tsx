@@ -12,6 +12,9 @@ import { SkeletonRows } from '../app/LoadingSkeleton'
 import { reviewApi, type ThreeBandWaveformResponse, type WriteResponse } from './reviewApi'
 import { ALL_GROUP, filterByGroup, groupLabel, loadPersistedPlaylistFilter, resolveInitialGroup, savePersistedPlaylistFilter } from './playlistLogic'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
+import SectionsPanel from './SectionsPanel'
+import QuestionCard, { type QuestionActions } from './QuestionCard'
+import { buildQueue, clampIndex, progressText, type QueueItem } from './questionQueue'
 import { AudioExclusivityContext } from './audioExclusivity'
 import CDJWaveform from '../dj-ui/CDJWaveform'
 import CDJOverview from '../dj-ui/CDJOverview'
@@ -24,13 +27,14 @@ import {
   type EditSpan, type GridShift, type PreviewQuadrature, type QuadratureInfo,
 } from './editModeLogic'
 import {
-  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipLabel, chipsFor, hasCueDoubts,
+  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipsFor, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry, initialDraftFor, staleDecisionSummary,
   draftToPayload, filterEntries, firstCueMs, formatMs, gridMarkers, hasCorrections, isDirty, jumpByPulses, categoryOf, questionIndex, staleApprovalNote, overviewMsAtFrac, withPendingApprovals, phraseLabel, reasonLabel, resetCue, triggerMarker,
   shiftText, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
-  type DecisionData, type DudaQuestion, DUDA_KIND_LABEL, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
+  type DecisionData, type DudaQuestion, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
   ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, libraryCounts, unassignedCount,
-  flagQuestionKind, flagWindows, openKinds,
+  SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapToBlock, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo,
+  openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind,
   type Severity,
 } from './reviewLogic'
 import type { LibraryState } from '../library/libraryState'
@@ -42,10 +46,7 @@ export interface ReviewState {
   playlistsAvailable: boolean
   rekordboxOpen: boolean
   /** docs/PENDIENTES.md: tracks whose analysis could not be read (shown with frozen/old cues) - 0 once backfilled/fixed. */
-  unreadableContextsCount: number
   /** 2026-10-05: tracks whose own chained Melody / other-bands auto-analysis stage failed - 0 once re-analyzed. */
-  melodyPendingCount: number
-  rhythmBandsPendingCount: number
   loading: boolean
   error: string | null
   notice: string | null
@@ -90,9 +91,6 @@ export function useReviewState(): ReviewState {
   const [groups, setGroups] = useState<PlaylistGroup[]>([])
   const [playlistsAvailable, setPlaylistsAvailable] = useState(true)
   const [rekordboxOpen, setRekordboxOpen] = useState(false)
-  const [unreadableContextsCount, setUnreadableContextsCount] = useState(0)
-  const [melodyPendingCount, setMelodyPendingCount] = useState(0)
-  const [rhythmBandsPendingCount, setRhythmBandsPendingCount] = useState(0)
   // 2026-10-07: starts true (never false) - the real fetch only starts inside the mount effect below, which runs
   // AFTER the first paint. Starting at false left exactly one render (entries=[], loading=false) where Library and
   // Prepare's own "nothing matches" branch (entries.length === 0 && !loading) rendered as a false "confirmed
@@ -124,9 +122,6 @@ export function useReviewState(): ReviewState {
       setGroups(res.data.groups)
       setPlaylistsAvailable(res.data.playlistsAvailable)
       setRekordboxOpen(res.data.rekordboxOpen)
-      setUnreadableContextsCount(res.data.unreadableContextsCount)
-      setMelodyPendingCount(res.data.melodyPendingCount)
-      setRhythmBandsPendingCount(res.data.rhythmBandsPendingCount)
     } else setError(res.message)
     setLoading(false)
   }, [])
@@ -254,7 +249,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, unreadableContextsCount, melodyPendingCount, rhythmBandsPendingCount, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
 }
 
 // ------------------------------------------------------------------ "Dudas" (2026-11-13, contrato único)
@@ -271,6 +266,9 @@ export interface DudasState {
   answerCompas: (q: DudaQuestion, c: { bar_residue: number }) => Promise<void>
   answerFrase: (q: DudaQuestion, c: { phrase_residue: number }) => Promise<void>
   answerVoz: (q: DudaQuestion, answer: 'si' | 'no') => Promise<void>
+  /** Adjacent voice stretches answered the same way: recorded one by one, the track recalculated ONCE. */
+  answerVozGroup: (qs: DudaQuestion[], answer: 'si' | 'no' | 'no_se_puede') => Promise<void>
+  answerCueConflict: (q: DudaQuestion, answer: 'mantener_borrado' | 'aceptar_nuevo') => Promise<void>
   /** "No se puede saber": closes the question with the conservative default (compás / frase / voz). */
   answerUnknown: (q: DudaQuestion) => Promise<void>
   /** "Corregí la grilla": re-reads the real grid + recomputes the plan; the result line lands in `notices`. */
@@ -304,13 +302,15 @@ export function useDudasState(onChanged?: () => void): DudasState {
   // Every answer is recorded AND the track is recalculated in the same call (the server does both): the result line
   // says what the track is now, the question leaves the list, the other questions of that track are re-read (an answer
   // can open or close others) and the Review list refreshes by itself - nobody has to press "Actualizar".
-  const settle = async (q: DudaQuestion, call: Promise<{ ok: true; data: { message?: string | undefined } } | { ok: false; message: string }>) => {
-    setAnswering(q.id)
+  const settle = async (q: DudaQuestion | DudaQuestion[], call: Promise<{ ok: true; data: { message?: string | undefined } } | { ok: false; message: string }>) => {
+    const closed = Array.isArray(q) ? q : [q]
+    const first = closed[0]!
+    setAnswering(first.id)
     const res = await call
     setAnswering(null)
     if (!res.ok) { setError(res.message); return }
-    setNotices((n) => ({ ...n, [q.contentId]: res.data.message ?? 'Guardado.' }))
-    setQuestions((qs) => qs.filter((x) => x.id !== q.id))
+    setNotices((n) => ({ ...n, [first.contentId]: res.data.message ?? 'Guardado.' }))
+    setQuestions((qs) => qs.filter((x) => !closed.some((c) => c.id === x.id)))
     void refresh(true)
     onChanged?.()
   }
@@ -321,6 +321,10 @@ export function useDudasState(onChanged?: () => void): DudasState {
     settle(q, reviewApi.answerFrase(q.contentId, c.phrase_residue)), [onChanged])
   const answerVoz = useCallback(async (q: DudaQuestion, answer: 'si' | 'no') =>
     settle(q, reviewApi.answerVoz(q.contentId, q.seconds ?? 0, q.endSeconds ?? (q.seconds ?? 0) + 16, answer)), [onChanged])
+  const answerVozGroup = useCallback(async (qs: DudaQuestion[], answer: 'si' | 'no' | 'no_se_puede') =>
+    settle(qs, reviewApi.answerVozGroup(qs[0]!.contentId, qs.map((q) => ({ startSeconds: q.seconds ?? 0, endSeconds: q.endSeconds ?? (q.seconds ?? 0) + 16 })), answer)), [onChanged])
+  const answerCueConflict = useCallback(async (q: DudaQuestion, answer: 'mantener_borrado' | 'aceptar_nuevo') =>
+    settle(q, reviewApi.answerCueConflict(q.contentId, q.humanTime ?? q.seconds ?? 0, answer)), [onChanged])
   const answerUnknown = useCallback(async (q: DudaQuestion) => {
     if (q.kind === 'compas') return settle(q, reviewApi.answerCompasUnknown(q.contentId))
     if (q.kind === 'frase') return settle(q, reviewApi.answerFraseUnknown(q.contentId))
@@ -337,7 +341,7 @@ export function useDudasState(onChanged?: () => void): DudasState {
     onChanged?.()
   }, [refresh, onChanged])
 
-  return { questions, loading, error, answering, refresh, answerCompas, answerFrase, answerVoz, answerUnknown, fixGrid, optionsByKind, notices }
+  return { questions, loading, error, answering, refresh, answerCompas, answerFrase, answerVoz, answerVozGroup, answerCueConflict, answerUnknown, fixGrid, optionsByKind, notices }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -462,32 +466,60 @@ function ApproveStatus({ pending, saved, onRetry }: { pending: PendingSave | und
   return null
 }
 
+/** "Editar cuadraturas" is HIDDEN (2026-12-09), not deleted. Verified: nothing it does is consumed by anything - the card it opens
+ * (QuadratureEditor) is read-only since the quality gate, dragging a block moves nothing (editDragTo), and no decision kind
+ * "color" exists, so there is nothing for a hand-picked colour to be written to. The code stays (as a viewer of each quadrature's
+ * colour + a mini player it could come back as part of the single-track timeline); flip this to bring the button back. */
+const QUADRATURE_INSPECTOR_VISIBLE = false
+
 // ------------------------------------------------------------------ "Escribir todos": confirm with the names
 /** Lists, by name, every track "Escribir todos" is about to write - nothing is written until "Escribir" here. */
-function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: ReviewEntry[]; scope: string; onCancel: () => void; onConfirm: () => void }) {
-  const withForeign = tracks.filter((e) => (e.manualCues ?? 0) > 0)
+function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: ReviewEntry[]; scope: string; onCancel: () => void; onConfirm: (keys: string[]) => void }) {
+  // Staged writing: first ONE track (preferably one that has cues of the person's own, which are replaced), then about ten, then the rest.
+  // Nothing is written until the box about the Rekordbox backup is ticked and the button pressed.
+  const first = tracks.find((e) => (e.manualCues ?? 0) > 0) ?? tracks[0]
+  const stages: Array<{ id: 'uno' | 'diez' | 'todos'; label: string; tracks: ReviewEntry[] }> = [
+    { id: 'uno', label: 'Solo uno (para probar)', tracks: first ? [first] : [] },
+    { id: 'diez', label: 'Unos diez', tracks: tracks.slice(0, 10) },
+    { id: 'todos', label: `Todos (${tracks.length})`, tracks },
+  ]
+  const [stage, setStage] = useState<'uno' | 'diez' | 'todos'>(tracks.length > 1 ? 'uno' : 'todos')
+  const [backupOk, setBackupOk] = useState(false)
+  const chosen = stages.find((x) => x.id === stage)!.tracks
+  const withForeign = chosen.filter((e) => (e.manualCues ?? 0) > 0)
   const nForeign = withForeign.reduce((s, e) => s + (e.manualCues ?? 0), 0)
   return (
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div style={{ background: colors.card, border: `1px solid ${colors.inputBorder}`, borderRadius: 10, padding: 18, width: 'min(560px, 92vw)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>Se van a escribir {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'} de {scope} en Rekordbox</div>
-        <div style={{ fontSize: 12, color: colors.textDim }}>Es todo o nada y antes se hace una copia de seguridad de la base de Rekordbox. Revisá la lista:</div>
-        {nForeign > 0 && (
-          <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>
-            Se van a reemplazar {nForeign} {nForeign === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en {withForeign.length} {withForeign.length === 1 ? 'track' : 'tracks'} (marcados abajo). Quedan registrados en output/ antes de escribir. Los hot cues no se tocan.
+        <div style={{ fontWeight: 700, fontSize: 14 }}>Se van a escribir {chosen.length} {chosen.length === 1 ? 'tema' : 'temas'} de {scope} en Rekordbox</div>
+        <div style={{ fontSize: 12, color: colors.textDim }}>Es todo o nada. Revisá la lista por nombre:</div>
+        {tracks.length > 1 && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {stages.map((x) => (
+              <button key={x.id} data-write-stage={x.id} style={{ ...smallBtn, ...(stage === x.id ? { background: colors.accent, color: colors.accentText } : {}) }} onClick={() => setStage(x.id)}>{x.label}</button>
+            ))}
           </div>
         )}
-        <ol style={{ margin: 0, paddingLeft: 22, overflowY: 'auto', fontSize: 12, lineHeight: 1.6, border: `1px solid ${colors.rowDivider}`, borderRadius: 6, padding: '6px 6px 6px 28px' }}>
-          {tracks.map((e) => (
+        {nForeign > 0 && (
+          <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>
+            Se van a reemplazar {nForeign} {nForeign === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en {withForeign.length} {withForeign.length === 1 ? 'tema' : 'temas'} (marcados abajo). Quedan registrados en output/ antes de escribir. Los hot cues no se tocan.
+          </div>
+        )}
+        <ol data-write-list style={{ margin: 0, paddingLeft: 22, overflowY: 'auto', fontSize: 12, lineHeight: 1.6, border: `1px solid ${colors.rowDivider}`, borderRadius: 6, padding: '6px 6px 6px 28px' }}>
+          {chosen.map((e) => (
             <li key={e.key}>
               {e.name || e.key}
               {(e.manualCues ?? 0) > 0 && <span style={{ color: colors.warn, fontWeight: 600 }}> — reemplaza {e.manualCues} {e.manualCues === 1 ? 'cue que no es' : 'cues que no son'} de PHA</span>}
             </li>
           ))}
         </ol>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: colors.text, cursor: 'pointer', lineHeight: 1.5 }}>
+          <input data-write-backup type="checkbox" checked={backupOk} onChange={(e) => setBackupOk(e.target.checked)} style={{ marginTop: 2 }} />
+          <span>Entiendo que PHA hace una copia de seguridad de la base de Rekordbox antes de escribir, y que la escritura se puede deshacer desde esa copia.</span>
+        </label>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button style={smallBtn} onClick={onCancel}>Cancelar</button>
-          <button style={{ ...buttonPrimary, background: colors.dangerSolid }} onClick={onConfirm}>Escribir estos {tracks.length} en Rekordbox</button>
+          <button data-write-confirm disabled={!backupOk || chosen.length === 0} style={backupOk && chosen.length > 0 ? { ...buttonPrimary, background: colors.dangerSolid } : buttonDisabled} onClick={() => onConfirm(chosen.map((e) => e.key))}>Escribir {chosen.length === 1 ? 'este tema' : `estos ${chosen.length}`} en Rekordbox</button>
         </div>
       </div>
     </div>
@@ -555,7 +587,7 @@ interface TimelineEdit {
 const EDIT_OPACITY = { detail: { rest: 0.26, dim: 0.07, ghost: 0.36 }, overview: { rest: 0.6, dim: 0.18, ghost: 0.8 } } as const
 const EDIT_CLICK_SLOP_PX = 4
 
-function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform, threeBand, currentTimeSeconds, triggerCenterMs, onSeek, onJumpPulses, edit, focusSpans, trimCandidates, trimFlickerBright }: {
+function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform, threeBand, currentTimeSeconds, triggerCenterMs, onSeek, onJumpPulses, edit, focusSpans, trimCandidates, trimFlickerBright, sections }: {
   entryKey: string
   trackName: string
   preview: ReviewPreview
@@ -591,6 +623,9 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
    * ReviewDetail) - forces the trim-candidate markers back to their normal bright look for an instant, so the
    * dimming reads as a deliberate flicker/flash rather than just quietly appearing. */
   trimFlickerBright?: boolean
+  /** "Secciones" mode: the 5 named bands in neutral greys (instead of the cues' colour blocks - the cue MARKERS stay) and a line at each
+   * marked transition. Undefined = the waveform is exactly what it always was. */
+  sections?: { bands: ReturnType<typeof sectionBands>; marksMs: number[] }
 }) {
   const real = useMemo(() => toRealTrackWaveform(entryKey, trackName, threeBand, waveform), [entryKey, trackName, threeBand, waveform])
   const source = useMemo(() => silentWaveformSource(real.meta.durationSeconds || 1), [real])
@@ -622,6 +657,8 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
   // completely. The same white line again as the LAST marker keeps "where the audio is now" on top of everything.
   // Hidden entirely while dragPreviewMs is set (point 4's "la línea de posición real desaparece mientras se
   // arrastra, y vuelve a aparecer al soltar") - it would otherwise point at a position the rail isn't even showing.
+  const sectionSpans2 = useMemo(() => (sections ? sections.bands.filter((b) => b.grey !== null).map((b) => ({ startSeconds: b.startMs / 1000, endSeconds: b.endMs / 1000, color: b.grey as string, opacity: 0.34 })) : null), [sections])
+  const sectionMks = useMemo((): WaveformMarker[] => (sections ? sections.marksMs.map((ms) => ({ timeSeconds: ms / 1000, label: '', color: '#e9ebee', style: 'solid' as const, glow: 9 })) : []), [sections])
   const positionMks = useMemo(() => dragPreviewMs !== null ? [] : [{ timeSeconds: currentTimeSeconds, label: '', color: '#ffffff', style: 'solid' as const, glow: 4 }], [currentTimeSeconds, dragPreviewMs])
 
   // Drag-to-scrub (point 1): a continuous gesture, not just a click. The tap itself (pointerdown) still jumps to
@@ -805,8 +842,8 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
           mode="threeBand"
           pxPerSecond={CDJ_PX_PER_SECOND}
           playheadRatio={CDJ_PLAYHEAD_RATIO}
-          markers={[...gridMks, ...shownCueMks, ...audibleMks, ...triggerMks, ...positionMks]}
-          spans={editSpans ? editSpans.detail : focusSpans ?? sectionSpans}
+          markers={[...gridMks, ...shownCueMks, ...sectionMks, ...audibleMks, ...triggerMks, ...positionMks]}
+          spans={editSpans ? editSpans.detail : sectionSpans2 ?? (focusSpans ? [...sectionSpans, ...focusSpans] : sectionSpans)}
         />
       </div>
       <div style={{ display: 'flex', gap: 6, margin: '6px 0', flexWrap: 'wrap' }}>
@@ -823,11 +860,21 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
           mode="threeBand"
           pxPerSecond={CDJ_PX_PER_SECOND}
           playheadRatio={CDJ_PLAYHEAD_RATIO}
-          markers={[...shownCueMks, ...audibleMks, ...triggerMks]}
+          markers={[...shownCueMks, ...sectionMks, ...audibleMks, ...triggerMks]}
           onOverviewPointer={edit ? handleEditOverviewPointer : handleOverviewPointer}
-          spans={editSpans ? editSpans.overview : focusSpans}
+          spans={editSpans ? editSpans.overview : sectionSpans2 ?? focusSpans}
         />
       </div>
+      {sections && durationMs > 0 && (
+        // the named bands, to the same scale as the full-track rail right above (the canvas draws no text)
+        <div data-sections-strip style={{ position: 'relative', height: 18, marginTop: 3, borderRadius: 4, overflow: 'hidden', background: colors.neutralWash }}>
+          {sections.bands.map((b, i) => (
+            <div key={i} title={b.name ?? 'Sin nombre: falta marcar una transición vecina'} style={{ position: 'absolute', top: 0, bottom: 0, left: `${(b.startMs / durationMs) * 100}%`, width: `${((b.endMs - b.startMs) / durationMs) * 100}%`, background: b.grey ?? 'transparent', opacity: 0.85, color: b.grey && b.grey !== SECTION_GREY[2] ? '#15181c' : '#f3f4f6', fontSize: 10.5, fontWeight: 700, lineHeight: '18px', paddingLeft: 5, whiteSpace: 'nowrap', overflow: 'hidden', borderLeft: i > 0 ? '1px solid #0b0d0f' : undefined }}>
+              {b.name ?? ''}
+            </div>
+          ))}
+        </div>
+      )}
       {focus && (
         <div style={{ ...grey, marginTop: 3 }}>
           <span style={{ color: colors.text }}>Cue {(focus.index ?? 0) + 1}: {barPulseLabel((preview.after.find((c) => c.index === selectedIndex) ?? focus).bar, (preview.after.find((c) => c.index === selectedIndex) ?? focus).pulse)} <span style={grey}>({formatMs(focus.ms ?? focus.simple_ms)})</span></span>
@@ -862,8 +909,11 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
    * (unmounted) "Corregir cues" tab's own shared `editMode` state with no visible effect in this tab. Defaults to
    * true (shown) - "Corregir cues" is unaffected. */
   showEditToggle?: boolean
+  /** "Secciones" mode toggle (the 4 energy-section transitions). Absent = no button. */
+  sectionsMode?: boolean
+  onSectionsModeChange?: (on: boolean) => void
 }>(
-  function CueAudioPlayer({ entryKey, preview, onTimeUpdate, onPlayingChange, mode, onModeChange, editMode, onEditModeChange, showEditToggle = true }, handleRef) {
+  function CueAudioPlayer({ entryKey, preview, onTimeUpdate, onPlayingChange, mode, onModeChange, editMode, onEditModeChange, showEditToggle = true, sectionsMode = false, onSectionsModeChange }, handleRef) {
     const playerRef = useRef<ScrubbablePlayerHandle>(null)
     const exclusivity = useContext(AudioExclusivityContext)
     const centerMs = preview ? firstCueMs(preview) : null
@@ -933,6 +983,16 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
           >
             {full ? 'Volver al fragmento' : 'Escuchar completo'}
           </button>
+          {onSectionsModeChange && (
+            <button
+              data-sections-toggle
+              title={sectionsMode ? 'Volver al waveform de siempre' : 'Marcar dónde cambia la energía: Intro, Build Up, Main, Build Down, Outro'}
+              style={sectionsMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
+              onClick={() => onSectionsModeChange(!sectionsMode)}
+            >
+              {sectionsMode ? 'Salir de Secciones' : 'Secciones'}
+            </button>
+          )}
           {showEditToggle && (
           <button
             data-edit-toggle
@@ -965,65 +1025,52 @@ function NoChangeGuard({ entry, noChangeConfirmed, onConfirm }: { entry: ReviewE
 }
 
 // ------------------------------------------------------------------ detail panel
-function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntry; state: ReviewState; dudas: DudasState; onNext?: () => void; view: ReviewView }) {
-  // Two tabs: this track's cue corrections (unchanged, everything below), and its "Preguntas" (voice, melody and
-  // rhythm doubts - VocalTab) - previously a whole separate, standalone, cross-track section; now scoped to this track.
-  const [tab, setTab] = useState<'cues' | 'foco'>('cues')
-  // "Dudas" nuevo (2026-11-13): compás/frase/voz/conflictos de cues de ESTE track, por su contentId real
-  // (nunca qcid - esas preguntas solo existen para un plan HARM vigente/bloqueado, que ya está en
-  // Rekordbox con un contentId real).
+function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode, setSectionsMode, progress, onSectionsDirty, avisoWhy }: {
+  entry: ReviewEntry; state: ReviewState; dudas: DudasState; onNext?: () => void; onPrev?: () => void; view: ReviewView
+  sectionsMode: boolean; setSectionsMode: (on: boolean) => void
+  /** How far through the whole session the person is: questions at the start of it, and how many are still open now. */
+  progress: { sessionTotal: number; remaining: number }
+  /** Tells the section whether this track has energy-section marks that are not saved yet (it asks before leaving them). */
+  onSectionsDirty: (dirty: boolean) => void
+  /** Only in «Avisos»: what this track needs, outside PHA. */
+  avisoWhy: string | null
+}) {
+  // ONE view for the track: player + waveform, its open questions one at a time, what PHA decided on its own, the energy sections
+  // (a layer over the same waveform) and the cue panel. No tabs and no "approve" step: answering is what changes the track.
   const trackDudas = useMemo(() => dudas.questions.filter((q) => q.contentId === entry.contentId), [dudas.questions, entry.contentId])
-  const questionsPendingCount = trackDudas.length
-  const cueHasDoubts = hasCueDoubts(entry)
-  // The track is genuinely done - nothing left in either tab - only once it's actually been approved/written, not
-  // merely "no flags right now": a track with 0 open questions and 0 cue flags but still decision.status==='pending'
-  // still has one real action left (approve it), so "Corregir cues" stays the right place to be, not a dead end.
-  const taskComplete = !cueHasDoubts && questionsPendingCount === 0 && !entry.stale && entry.decision.status !== 'pending'
+  const overLimit = entry.status === 'vigente' && entry.flags.some((f) => f.code === 'OVER_LIMIT')
+  const [splitGroups, setSplitGroups] = useState<ReadonlySet<string>>(new Set())
+  const queue = useMemo(() => buildQueue(trackDudas, overLimit, splitGroups), [trackDudas, overLimit, splitGroups])
+  const [queueIndex, setQueueIndex] = useState(0)
+  const shownIndex = clampIndex(queueIndex, queue.length)
+  const current: QueueItem | null = queue[shownIndex] ?? null
+  const [phaOpen, setPhaOpen] = useState(false)
   const [draft, setDraft] = useState<DecisionData>(() => initialDraftFor(entry))
   const [selected, setSelected] = useState<number | null>(null)
-  // 2026-10-09 (rediseño de Review, paso 3): "¿Está bien así?"/Aprobar now ALWAYS shows (no more two mutually
-  // exclusive blocks) - `adjustPanelOpen` only opens a side panel ("⋯") with the rarely-needed raw controls
-  // (fase/corrimiento/tabla de cues), entirely outside the main view, never replacing the primary approve flow.
+  // "⋯ Cues": the panel that removes a cue (the way a cue is deleted from PHA without going through Rekordbox) - it only opens on request.
   const [adjustPanelOpen, setAdjustPanelOpen] = useState(false)
   const [cueTableOpen, setCueTableOpen] = useState(false)
-  // "Cambios por tus respuestas de voz" (2026-10-11 minimalismo): collapsed by default - a "Ver cambios (N)" line
-  // expands it, same spirit as cueTableOpen above. Reset to closed whenever the track changes, below.
   const [vocalChangesOpen, setVocalChangesOpen] = useState(false)
-  // The +10-cues trim suggestions list: same pattern - the warning + count always show (it explains why writing is
-  // blocked), only the per-cue rows collapse behind "Ver sugerencias (N)".
   const preview = state.previews[entry.key] ?? null
   const previewError = state.previewErrors[entry.key] ?? null
   const saved = useMemo(() => initialDraftFor(entry), [entry])
   const dirty = isDirty(draft, saved)
   const { loadPreview } = state
 
-  // Real waveform: fetched once per track and cached server-side, not per zoom/phase change (the timeline just
-  // resamples/redraws for whatever window it's showing). `threeBand` (real Rekordbox PWV6/PWV7 via pyrekordbox,
-  // frontend/devserver's /waveform-3band route) is what the timeline actually draws - both CDJWaveform and
-  // CDJOverview below are hardcoded to mode="threeBand". `waveform` (the mono envelope, feeding
-  // blueDetail/overviewPreview) used to also be fetched here "to keep RealTrackWaveform fully populated", but
-  // nothing ever reads those fields in this mode: that was a whole extra Python process spawn (~1s) wasted on
-  // every track selection (point 3's investigation) - toRealTrackWaveform() already gives valid placeholders when
-  // no mono envelope is passed at all, so it's simply never requested any more. reviewApi.waveform() itself is
-  // left in place (unused here now) in case a future mode needs it.
   const [threeBand, setThreeBand] = useState<ThreeBandWaveform | null>(null)
   const cuePlayerRef = useRef<ScrubbablePlayerHandle>(null)
   const [playheadSeconds, setPlayheadSeconds] = useState(0)
-  // The waveform's playhead/scroll looked jumpy during playback: <audio>'s own `timeupdate` (driving
-  // onTimeUpdate/setPlayheadSeconds below) only fires a few times a second, but CDJWaveform.tsx (never edited -
-  // shared with Mix Trainer) redraws on every `currentTimeSeconds` change, so it visibly stepped between updates.
-  // While playing, a requestAnimationFrame loop samples the <audio> element's real currentTime every frame instead
-  // (ScrubbablePlayer.getCurrentTime(), bypassing the throttled event) for a properly smooth ~60fps redraw.
-  // onTimeUpdate above stays wired too, so pausing/scrubbing/seeking still update the playhead when the loop isn't running.
   const [cuePlaying, setCuePlaying] = useState(false)
-  // 'clip' (small fragment around the first proposed cue) or 'full' (the whole track) - "Escuchar completo" in
-  // CueAudioPlayer below. Affects the seek math here too: in 'full' mode the clip's own start is 0 (it IS the
-  // track), so clicking the waveform/overview or "jump N pulsos" seeks to the absolute position directly.
   const [audioMode, setAudioMode] = useState<'clip' | 'full'>('clip')
-  // "Editar cuadraturas": the rails stop seeking and show one block per quadrature (the preview brings them only while
-  // this is on). Everything it changes is a local draft: a colour marks answers (applied with the global "Aplicar"),
-  // a drag edits `draft` like the phase/shift buttons do.
   const [editMode, setEditMode] = useState(false)
+  // "Secciones": the 4 energy-section transitions (see SectionsPanel). The mode survives going to the next track (a marking session).
+  const [sectionDraft, setSectionDraft] = useState<SectionDraft>(emptySectionDraft)
+  const [sectionSel, setSectionSel] = useState(0)
+  const [sectionMsg, setSectionMsg] = useState<string | null>(null)
+  const [sectionSaving, setSectionSaving] = useState(false)
+  const [sectionResult, setSectionResult] = useState<string | null>(null)
+  const sectionInitFor = useRef<string | null>(null)
+  const sectionBaseline = useRef<string | null>(null)
   const [editing, setEditing] = useState<number | null>(null) // quadrature whose colour popup is open
   const [gridShift, setGridShift] = useState<{ n: number; quadrature: number; result: GridShift | null; dropped: boolean } | null>(null)
   const { setQuadratureMode } = state
@@ -1035,18 +1082,6 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
     if (on && entry.inRekordbox) void loadPreview(entry.key, draft)
   }
   useEffect(() => () => setQuadratureMode(entry.key, false), [entry.key, setQuadratureMode])
-  // "Foco" (2026-10-08) needs the same per-quadrature palette "Editar cuadraturas" does, but never flips `editMode`
-  // itself (its own waveform never enters drag/colour-popup mode) - so this turns quadratureMode on independently
-  // whenever that tab is open, and back off on leaving it (unless "Editar cuadraturas" is ALSO on, in which case
-  // the other tab still needs it). Loads once on entering, same as changeEditMode(true) does - the existing
-  // debounced draft-change effect below keeps it fresh afterwards (loadPreview always re-checks quadratureKeys).
-  useEffect(() => {
-    if (tab !== 'foco' || !entry.inRekordbox) return
-    setQuadratureMode(entry.key, true)
-    void loadPreview(entry.key, draft)
-    return () => { if (!editMode) setQuadratureMode(entry.key, false) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, entry.key])
   useEffect(() => {
     if (!cuePlaying) return
     let raf = 0
@@ -1059,9 +1094,7 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
   }, [cuePlaying])
 
   useEffect(() => {
-    // NOT setTab here: this runs again when the decision/stale flag changes, which is exactly what happens right after
-    // answering a question (the plan was recalculated) - it used to throw the person out of "Dudas" back to "Corregir
-    // cues" and hide the result line. The tab is chosen once per track, by the effect below.
+    // answering recalculated the plan (decision/stale changed): the draft follows it, the queue keeps its own position
     setDraft(initialDraftFor(entry))
     setAdjustPanelOpen(false)
     setCueTableOpen(false)
@@ -1072,16 +1105,6 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.key, entry.decision.decided_at, entry.stale])
 
-  // Picks whichever tab actually has something to do, but ONLY ONCE per track - not a live recomputation.
-  // Answering the track's last question used to yank the view straight to "Corregir cues" the instant the count
-  // hit 0, mid-answer, before the user asked for it; this only runs again when entry.key changes (a different track).
-  useEffect(() => {
-    setTab(view === 'revisar' && questionsPendingCount > 0 ? 'foco' : 'cues')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entry.key])
-
-  // Cleared only when the TRACK changes (same deps as this fetch): clearing it in the reset effect above, which also
-  // runs when the decision changes, emptied the waveform on every approval with nothing to fetch it again.
   useEffect(() => {
     setThreeBand(null)
     if (!entry.inRekordbox) return
@@ -1098,13 +1121,105 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
     return () => clearTimeout(t)
   }, [entry.key, entry.inRekordbox, draft, loadPreview])
 
-  // A dropped drag keeps the blocks at their new place until the real preview of the new draft arrives (or 6 s pass).
   useEffect(() => { setGridShift((g) => (g && g.dropped ? null : g)) }, [preview])
   useEffect(() => {
     if (!gridShift?.dropped) return
     const t = setTimeout(() => setGridShift(null), 6000)
     return () => clearTimeout(t)
   }, [gridShift])
+
+  // ---- "Secciones" ---------------------------------------------------------------------------------------------
+  const blockStartsMs = useMemo(() => (preview?.quadratures ?? []).map((q) => q.startMs), [preview?.quadratures])
+  const changeSectionsMode = (on: boolean) => {
+    if (!on && sectionsDirty && !window.confirm('Tenés marcas de secciones sin guardar. Si salís de Secciones se pierden. ¿Salir igual?')) return
+    setSectionsMode(on)
+    setSectionResult(null)
+    setSectionMsg(null)
+    if (on) {
+      if (editMode) changeEditMode(false)
+      setAudioMode('full')
+      if (entry.inRekordbox) { setQuadratureMode(entry.key, true); void loadPreview(entry.key, draft) }
+    } else setQuadratureMode(entry.key, false)
+  }
+  useEffect(() => {
+    if (!sectionsMode) return
+    setQuadratureMode(entry.key, true)
+    if (entry.inRekordbox) void loadPreview(entry.key, draft)
+    return () => { if (!editMode) setQuadratureMode(entry.key, false) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sectionsMode, entry.key])
+  useEffect(() => {
+    if (!sectionsMode) { sectionInitFor.current = null; sectionBaseline.current = null; return }
+    if (audioMode !== 'full') setAudioMode('full')
+    // the saved marks become the draft ONCE per track (never overwriting marks being taken); marks are carried to their block
+    if (sectionInitFor.current === entry.key || !preview?.sections || blockStartsMs.length === 0) return
+    sectionInitFor.current = entry.key
+    const fromSaved = sectionDraftFromSaved(preview.sections.slots, blockStartsMs)
+    sectionBaseline.current = JSON.stringify(fromSaved)
+    setSectionDraft(fromSaved)
+    setSectionSel(0)
+    setSectionMsg(null)
+    setSectionResult(null)
+  }, [sectionsMode, entry.key, preview?.sections, blockStartsMs, audioMode])
+  // marks are a DRAFT until "Guardar secciones": the section asks before the person leaves with marks that are not saved
+  const sectionsDirty = sectionsMode && sectionBaseline.current !== null && JSON.stringify(sectionDraft) !== sectionBaseline.current
+  useEffect(() => { onSectionsDirty(sectionsDirty) }, [sectionsDirty, onSectionsDirty])
+  useEffect(() => () => onSectionsDirty(false), [onSectionsDirty])
+  useEffect(() => {
+    if (!sectionsDirty) return
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [sectionsDirty])
+  const markSection = (i: number) => {
+    if (!sectionsMode || !preview) return
+    const snapped = snapToBlock(playheadMs ?? 0, blockStartsMs)
+    if (!snapped) { setSectionMsg('Todavía no están los bloques de 8 compases de este tema: esperá un momento.'); return }
+    const tr = SECTION_TRANSITIONS[i]!
+    setSectionDraft((d) => ({ ...d, [tr.tipo]: { status: 'marcado', ms: snapped.ms, block: snapped.block } }))
+    setSectionSel(i)
+    setSectionResult(null)
+    setSectionMsg(sectionLandedMessage(tr.label, snapped.ms, barAtMs(preview.grid, snapped.ms)))
+  }
+  const noExisteSection = (i: number) => {
+    const tr = SECTION_TRANSITIONS[i]!
+    setSectionDraft((d) => ({ ...d, [tr.tipo]: { status: 'no_existe' } }))
+    setSectionSel(i)
+    setSectionResult(null)
+    setSectionMsg(`${tr.label}: este tema no la tiene.`)
+  }
+  const clearSection = (i: number) => {
+    const tr = SECTION_TRANSITIONS[i]!
+    setSectionDraft((d) => ({ ...d, [tr.tipo]: { status: 'sin_marcar' } }))
+    setSectionMsg(null)
+  }
+  const togglePlaySections = () => {
+    if (cuePlaying) cuePlayerRef.current?.pause()
+    else cuePlayerRef.current?.seekTo(cuePlayerRef.current.getCurrentTime())
+  }
+  const saveSections = async (andNext: boolean) => {
+    if (!entry.contentId || !sectionsComplete(sectionDraft) || sectionsHaveOrderError(sectionDraft)) return
+    setSectionSaving(true)
+    setSectionResult(null)
+    const items = SECTION_TRANSITIONS.map((tr) => {
+      const s = sectionDraft[tr.tipo as SectionTipo]
+      return s.status === 'marcado' ? { tipo: tr.tipo, answer: 'marcado' as const, seconds: s.ms / 1000 } : { tipo: tr.tipo, answer: 'no_existe' as const }
+    })
+    const res = await reviewApi.saveSections(entry.contentId, items)
+    setSectionSaving(false)
+    if (!res.ok) { setSectionResult(`No se pudo guardar: ${res.message}`); return }
+    sectionBaseline.current = JSON.stringify(sectionDraft) // saved: no longer a draft
+    onSectionsDirty(false)
+    setSectionResult(res.data.message ?? 'Guardado.')
+    void state.refresh()
+    void dudas.refresh()
+    if (andNext && onNext) onNext()
+    else void loadPreview(entry.key, draft)
+  }
+  const sectionsLayer = sectionsMode ? {
+    bands: sectionBands(sectionDraft, (preview?.grid.length ? preview.grid[preview.grid.length - 1]![0] : 0)),
+    marksMs: SECTION_TRANSITIONS.flatMap((tr) => { const s = sectionDraft[tr.tipo as SectionTipo]; return s.status === 'marcado' ? [s.ms] : [] }),
+  } : undefined
   const quadInfo = preview?.quadratureInfo ?? null
   const quadratures = preview?.quadratures ?? []
   const timelineEdit = editMode && preview && quadInfo ? {
@@ -1116,55 +1231,70 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
   } : undefined
   const editingQuad = editMode && quadInfo && editing !== null ? quadratures.find((q) => q.quadrature === editing) ?? null : null
 
-  // ---- "Dudas" (2026-11-13, contrato único - reemplaza por completo la versión mixedDoubts/melody/rhythm,
-  // que dependía de endpoints ya retirados server-side). Lista simple de compás/frase/voz/conflictos de
-  // cues de ESTE track (trackDudas, calculado más arriba), ordenada por tiempo real - sin color-picking,
-  // sin índice de cuadratura: cada ítem ya trae su segundos + "Compás N · pulso M" reales
-  // (review_questions_v1.open_dudas_questions()), y "Escuchar" salta ahí de verdad (seekToFlagTime, abajo).
-  const dudasAnswering = dudas.answering
-
   const centerMs = preview ? firstCueMs(preview) : null
   const playheadMs = centerMs !== null ? cueClipStartSeconds(centerMs, REVIEW_CLIP_PAD_SECONDS, audioMode === 'full') * 1000 + playheadSeconds * 1000 : null
   const currentTimeSeconds = playheadMs !== null ? playheadMs / 1000 : centerMs !== null ? centerMs / 1000 : 0
 
-  // Repositioning (drag/click on either waveform rail, "jump N pulsos") must never itself start playback - only
-  // an explicit tap on Play should. seekTo always calls play(), which was fine back when the only way to reach it
-  // was a single click meant as "jump there and listen", but dragging while paused (to just look around) started
-  // audio the moment you released the drag. Keeps play() only when playback was already running (seek-while-
-  // playing still tracks continuously, same as before); otherwise moves the position without touching play state.
   const seekPreservingPlayState = (seconds: number) => {
     if (cuePlaying) cuePlayerRef.current?.seekTo(seconds)
     else cuePlayerRef.current?.seekToSilent(seconds)
   }
-
   const handleJumpPulses = (delta: number) => {
     if (!preview || centerMs === null) return
     const target = jumpByPulses(preview.grid, playheadMs ?? centerMs, delta)
     if (target !== null) seekPreservingPlayState(audioMode === 'full' ? target / 1000 : target / 1000 - cueClipStartSeconds(centerMs))
   }
-
-  // A cue flag's clickable time (e.g. "Posible confusión de melodía en 1:18") gives an ABSOLUTE position in the
-  // whole track - almost always well outside the small "clip" fragment CueAudioPlayer plays by default (that one
-  // only covers a few seconds around the first proposed cue). So this always switches to "full" first (same mode
-  // "Escuchar completo" already offers by hand) and seeks once that mode has actually taken effect, rather than
-  // assuming the switch is synchronous. Unlike seekPreservingPlayState, this ALWAYS plays - the whole point of a
-  // "jump here" button is to listen, not just to reposition silently.
+  // "Escuchar el tramo": always the whole track (a question's stretch is almost never inside the small clip), starting a few seconds before
+  // it and stopping by itself at its end.
   const [pendingFlagSeek, setPendingFlagSeek] = useState<number | null>(null)
+  const [stopAtSeconds, setStopAtSeconds] = useState<number | null>(null)
   useEffect(() => {
     if (pendingFlagSeek === null || audioMode !== 'full') return
     cuePlayerRef.current?.seekTo(pendingFlagSeek)
     setCuePlaying(true)
     setPendingFlagSeek(null)
   }, [pendingFlagSeek, audioMode])
-  const seekToFlagTime = (absoluteSeconds: number) => {
+  useEffect(() => {
+    if (stopAtSeconds === null || !cuePlaying || playheadMs === null || pendingFlagSeek !== null) return
+    if (playheadMs / 1000 >= stopAtSeconds) { cuePlayerRef.current?.pause(); setStopAtSeconds(null) }
+  }, [stopAtSeconds, cuePlaying, playheadMs, pendingFlagSeek])
+  const tramo = current ? tramoOf(current) : null
+  const replayTramo = () => {
+    if (!tramo) return
     setAudioMode('full')
-    setPendingFlagSeek(absoluteSeconds)
+    setStopAtSeconds(tramo.end)
+    setPendingFlagSeek(Math.max(0, tramo.start - REVIEW_CLIP_PAD_SECONDS))
+  }
+  const listenTramo = () => { if (cuePlaying) { cuePlayerRef.current?.pause(); setStopAtSeconds(null) } else replayTramo() }
+  // the highlighted stretch is NEUTRAL (white): on this waveform pink means voice, so it must never point at a compás/frase question
+  const focusSpans = useMemo(() => (tramo && !sectionsMode ? [{ startSeconds: tramo.start, endSeconds: tramo.end, color: '#ffffff', opacity: 0.24 }] : undefined), [tramo, sectionsMode])
+
+  const busyId = dudas.answering
+  const busy = !!current && (busyId === current.id || current.questions.some((q) => busyId === q.id))
+  const closeAvailable = !!current && (dudas.optionsByKind[current.kind] ?? []).includes('no_se_puede')
+  const q0 = current?.questions[0]
+  const actions: QuestionActions = {
+    answerVoz: (answer) => { if (current && current.kind === 'voz' && !busy) void (current.questions.length > 1 ? dudas.answerVozGroup(current.questions, answer) : dudas.answerVoz(current.questions[0]!, answer)) },
+    splitGroup: () => { if (current && current.questions.length > 1) setSplitGroups((s) => new Set([...s, current.id])) },
+    answerCandidate: (i) => {
+      const c = q0?.candidates?.[i]
+      if (!q0 || !c || busy) return
+      void (q0.kind === 'compas' ? dudas.answerCompas(q0, { bar_residue: c.bar_residue as number }) : dudas.answerFrase(q0, { phrase_residue: c.phrase_residue as number }))
+    },
+    fixGrid: () => { if (q0 && q0.kind === 'compas' && q0.fixGridOption && !busy) void dudas.fixGrid(q0) },
+    close: () => {
+      if (!current || busy || !closeAvailable) return
+      if (current.kind === 'voz' && current.questions.length > 1) void dudas.answerVozGroup(current.questions, 'no_se_puede')
+      else if (q0) void dudas.answerUnknown(q0)
+    },
+    conflict: (answer) => { if (q0 && q0.kind === 'cue_conflict' && !busy) void dudas.answerCueConflict(q0, answer) },
+    openSections: () => { if (!busy) changeSectionsMode(true) },
+    openCues: () => setAdjustPanelOpen(true),
+    listen: listenTramo,
+    replay: replayTramo,
   }
 
   const rows = preview ? cueComparison(preview) : []
-  // 2026-11-13 (contrato único, point 4): "Aprobar" ya no existe como concepto separado - este es el
-  // ÚNICO botón de guardar, y lo que guarda siempre son los cue_overrides reales (hoy solo "Quitar").
-  const approveLabel = 'Guardar cambios'
   const summary = changeSummary(preview)
   const noChangeConfirmed = !!preview && state.noChangeOk[entry.key] === preview.stateHash
   const blockedByNoChange = !!summary?.noChange && !noChangeConfirmed
@@ -1175,160 +1305,34 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
   const td = { padding: '4px 6px', verticalAlign: 'top' } as const
 
   // Saved in the background: the button shows it at once, and nothing else on screen waits for the server.
-  const handleApprove = () => {
+  const handleSaveCues = () => {
     const note = summary ? changeText(summary) : ''
     void state.approve(entry.key, entry.name, draft, note)
   }
-  const approveButton = (label: string) => (
-    <>
-      <ApproveButton label={label} canApprove={canApprove} blockedByNoChange={blockedByNoChange} saving={pendingSave?.status === 'saving'} onApprove={handleApprove} />
-      {/* Never waits for the save: the result (or a failure) follows the track, and a failure shows at the top. */}
-      {onNext && <button style={smallBtn} onClick={onNext} title="Pasar al track siguiente de la lista (no espera a que termine de guardar)">Siguiente track ▶</button>}
-    </>
-  )
-  const approveStatus = (
-    <ApproveStatus pending={pendingSave} saved={!!state.justSaved[entry.key]} onRetry={() => pendingSave && void state.approve(entry.key, entry.name, pendingSave.draft)} />
-  )
+  const noteCount = preview?.phaDecided?.length ?? 0
+  const canShowPlayer = entry.inRekordbox && entry.hasGrid
+  const nQuestions = trackDudas.length + (overLimit ? 1 : 0)
 
   return (
     <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 16, background: colors.card }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         <div>
-          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{entry.name}</div>
+          <div data-track-name style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{entry.name}</div>
           <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>
-            {entry.source === 'old' ? 'Biblioteca vieja' : entry.source === 'new' ? 'Biblioteca nueva' : 'Track de desarrollo'} · {decisionLabel(entry)} · {entry.proposedCues} cues propuestos
+            {entry.source === 'old' ? 'Biblioteca vieja' : entry.source === 'new' ? 'Biblioteca nueva' : 'Track de desarrollo'} · {entry.proposedCues} cues propuestos
+            {nQuestions > 0 ? ` · ${nQuestions} ${nQuestions === 1 ? 'pregunta' : 'preguntas'}` : ''}
           </div>
         </div>
-        <DeleteTrackDialog
-          entryKey={entry.key}
-          onDeleted={(key) => {
-            state.removeEntry(key)
-          }}
-        />
-      </div>
-
-      <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-        <button
-          disabled={taskComplete}
-          title={taskComplete ? 'Este track no tiene correcciones pendientes' : cueHasDoubts ? undefined : 'Sin dudas de cues para este track'}
-          style={taskComplete ? smallBtnDisabled : tabBtnStyle(tab === 'cues', cueHasDoubts)}
-          onClick={() => setTab('cues')}
-        >
-          Corregir cues
-        </button>
-        <button
-          disabled={taskComplete}
-          title={taskComplete ? 'Este track no tiene correcciones pendientes' : 'Recorré las dudas de voz, melodía y ritmo mezcladas, con el waveform enfocado en cada una'}
-          style={taskComplete ? smallBtnDisabled : tabBtnStyle(tab === 'foco', questionsPendingCount > 0)}
-          onClick={() => setTab('foco')}
-        >
-          Dudas{questionsPendingCount > 0 ? ` (${questionsPendingCount})` : ''}
-        </button>
-      </div>
-
-      {taskComplete && (
-        <div style={{ display: 'flex', gap: 8, padding: '10px 12px', borderRadius: 8, background: colors.goodWash, color: colors.good, fontSize: 12.5, marginBottom: 12, fontWeight: 600 }}>
-          <Check size={14} style={{ flex: 'none', marginTop: 1 }} />
-          Este track no tiene correcciones pendientes: ya está aprobado, sin dudas de cues ni de voz/melodía/ritmo.
+        <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+          <button data-nav-prev disabled={!onPrev} style={onPrev ? smallBtn : smallBtnDisabled} onClick={onPrev}>‹ Anterior</button>
+          <button data-nav-next disabled={!onNext} style={onNext ? smallBtn : smallBtnDisabled} onClick={onNext}>Siguiente ›</button>
+          <DeleteTrackDialog entryKey={entry.key} onDeleted={(key) => { state.removeEntry(key) }} />
         </div>
+      </div>
+
+      {avisoWhy && (
+        <div data-aviso-why style={{ padding: '8px 10px', borderRadius: 8, background: colors.neutralWash, color: colors.textDim, fontSize: 12.5, marginBottom: 10, lineHeight: 1.5 }}>{avisoWhy}</div>
       )}
-
-      {taskComplete ? null : (
-      <div key={tab} className="pha-enter">
-      {tab === 'foco' ? (
-        <>
-          {!entry.inRekordbox || !entry.hasGrid ? (
-            <div style={{ fontSize: 12, color: colors.textDim }}>{entry.flags.find((f) => f.severity === 'blocker')?.reason_es}</div>
-          ) : (
-            <>
-              {!preview && previewError && (
-                <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12, marginBottom: 10 }}>
-                  <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
-                  <span>No se pudo cargar el reproductor: {previewError}</span>
-                </div>
-              )}
-              <CueAudioPlayer ref={cuePlayerRef} entryKey={entry.key} preview={preview} onTimeUpdate={setPlayheadSeconds} onPlayingChange={setCuePlaying} mode={audioMode} onModeChange={setAudioMode} editMode={false} onEditModeChange={() => {}} showEditToggle={false} />
-
-              {/* 2026-11-13 (contrato único): "Dudas" nuevo - compás/frase/voz/conflictos de cues, en
-                  lista simple ordenada por tiempo real (nunca índice de cuadratura). "Escuchar" salta el
-                  reproductor de arriba a la posición real de cada una. Reemplaza por completo la versión
-                  anterior (voz/melodía/ritmo mezclados con selector de color) - esos dos endpoints están
-                  retirados server-side. */}
-              {/* outside the question card on purpose: a successful "Corregí la grilla" closes its question (the card goes away) */}
-              {entry.contentId && dudas.notices[entry.contentId] && (
-                <div data-testid="dudas-result" style={{ fontSize: 12, color: colors.textDim, padding: '8px 10px', marginBottom: 10, borderRadius: 8, background: colors.accentWash }}>{dudas.notices[entry.contentId]}</div>
-              )}
-              {dudas.error ? (
-                <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12, marginBottom: 10 }}>
-                  <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
-                  <span>No se pudieron leer las preguntas: {dudas.error}</span>
-                </div>
-              ) : dudas.loading ? (
-                <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Cargando preguntas…</div>
-              ) : trackDudas.length === 0 ? (
-                <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Este track no tiene dudas de compás, frase, voz ni conflictos de cues.</div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {trackDudas.map((q) => {
-                    const busy = dudasAnswering === q.id
-                    return (
-                      <div key={q.id} style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 14, background: colors.card }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-                          <span style={{ ...smallBtn, cursor: 'default', background: colors.accentWash, color: colors.text, pointerEvents: 'none' }}>{DUDA_KIND_LABEL[q.kind]}</span>
-                          <span style={{ fontSize: 11, color: colors.textFaint }}>{q.barLabel}</span>
-                          {q.seconds !== null && (
-                            <button style={smallBtn} onClick={() => seekToFlagTime(q.seconds as number)}>Escuchar</button>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 12.5, color: colors.textDim, marginBottom: 10 }}>{q.message}</div>
-                        {q.context && <div style={{ fontSize: 12, color: colors.textFaint, marginBottom: 10 }}>{q.context}</div>}
-                        {q.kind === 'compas' && q.fixGridOption && (
-                          <div style={{ marginBottom: 10 }}>
-                            <div style={{ fontSize: 11.5, color: colors.textFaint, marginBottom: 6 }}>{q.fixGridOption.explanation}</div>
-                            <button disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void dudas.fixGrid(q)}>{q.fixGridOption.label}</button>
-                          </div>
-                        )}
-                        {(q.kind === 'compas' || q.kind === 'frase') && (
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {(q.candidates ?? []).map((c, i) => (
-                              <button
-                                key={i}
-                                disabled={busy}
-                                style={busy ? buttonDisabled : smallBtn}
-                                onClick={() => void (q.kind === 'compas'
-                                  ? dudas.answerCompas(q, { bar_residue: c.bar_residue as number })
-                                  : dudas.answerFrase(q, { phrase_residue: c.phrase_residue as number }))}
-                              >
-                                {c.label}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        {q.kind === 'voz' && (
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            <button disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void dudas.answerVoz(q, 'si')}>Sí hay voz</button>
-                            <button disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void dudas.answerVoz(q, 'no')}>No hay voz</button>
-                          </div>
-                        )}
-                        {(dudas.optionsByKind[q.kind] ?? []).includes('no_se_puede') && (
-                          <div style={{ marginTop: 8 }}>
-                            <button disabled={busy} style={busy ? buttonDisabled : smallBtn} title="Cierra la pregunta y se queda con el valor conservador por defecto" onClick={() => void dudas.answerUnknown(q)}>No se puede saber</button>
-                          </div>
-                        )}
-                        {busy && <div data-testid="dudas-busy" style={{ fontSize: 11.5, color: colors.textFaint, marginTop: 8 }}>Guardando y recalculando el tema… (la primera vez que se calcula un tema puede tardar un par de minutos)</div>}
-                        {q.kind === 'cue_conflict' && (
-                          <div style={{ fontSize: 11, color: colors.textFaint }}>Sin acción acá - escuchá y, si no estás de acuerdo con el plan nuevo, corregí el cue directamente en Rekordbox.</div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </>
-          )}
-        </>
-      ) : (
-        <>
       {entry.stale && (
         <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, marginBottom: 10 }}>
           <AlertTriangle size={14} style={{ flex: 'none', marginTop: 2 }} />
@@ -1340,20 +1344,15 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
           </div>
         </div>
       )}
-
-      {/* 2026-10-11 (minimalismo de "Corregir cues"): banderas de melodía/ritmo ya están en "Dudas" con su propio
-          "Responder" - repetirlas acá con el mismo texto y el mismo botón era pura duplicación. Solo quedan las
-          banderas que "Dudas" no cubre (fase, track viejo, sin cues, etc.), en una línea corta, sin viñetas ni
-          párrafos - el motivo completo de cada una sigue en su `title` (tooltip), no fijo en pantalla. */}
-      {chipsFor(entry).filter((c) => flagQuestionKind(c.code) === null).length > 0 && (
+      {chipsFor(entry).length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-          {chipsFor(entry).filter((c) => flagQuestionKind(c.code) === null).map((c) => (
-            <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, undefined)} />
+          {chipsFor(entry).map((c) => (
+            <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={c.label} />
           ))}
         </div>
       )}
 
-      {!entry.inRekordbox || !entry.hasGrid ? (
+      {!canShowPlayer ? (
         <div style={{ fontSize: 12, color: colors.textDim }}>{entry.flags.find((f) => f.severity === 'blocker')?.reason_es}</div>
       ) : (
         <>
@@ -1363,7 +1362,7 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
               <span>No se pudo cargar el reproductor: {previewError}</span>
             </div>
           )}
-          <CueAudioPlayer ref={cuePlayerRef} entryKey={entry.key} preview={preview} onTimeUpdate={setPlayheadSeconds} onPlayingChange={setCuePlaying} mode={audioMode} onModeChange={setAudioMode} editMode={editMode} onEditModeChange={changeEditMode} />
+          <CueAudioPlayer ref={cuePlayerRef} entryKey={entry.key} preview={preview} onTimeUpdate={setPlayheadSeconds} onPlayingChange={setCuePlaying} mode={audioMode} onModeChange={setAudioMode} editMode={editMode} onEditModeChange={changeEditMode} showEditToggle={QUADRATURE_INSPECTOR_VISIBLE} sectionsMode={sectionsMode} onSectionsModeChange={changeSectionsMode} />
           {editMode && preview && !quadInfo && (
             <div data-edit-unavailable style={{ fontSize: 11.5, color: colors.warn, marginBottom: 8 }}>
               {preview.quadratures === undefined ? 'Cargando las cuadraturas…' : 'Este tema no tiene guardado el análisis por cuadratura: no hay cuadraturas para editar.'}
@@ -1382,7 +1381,79 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
             onSeek={centerMs !== null ? (ms) => seekPreservingPlayState(audioMode === 'full' ? ms / 1000 : ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
             onJumpPulses={handleJumpPulses}
             edit={timelineEdit}
+            sections={sectionsLayer}
+            focusSpans={focusSpans}
           />
+
+          {/* what the last answer did to this track: outside the question card on purpose (answering closes the card) */}
+          {entry.contentId && dudas.notices[entry.contentId] && (
+            <div data-testid="dudas-result" style={{ fontSize: 12, color: colors.textDim, padding: '8px 10px', marginBottom: 10, borderRadius: 8, background: colors.accentWash }}>{dudas.notices[entry.contentId]}</div>
+          )}
+
+          {sectionsMode ? (
+            <SectionsPanel
+              draft={sectionDraft}
+              selected={sectionSel}
+              grid={preview?.grid ?? []}
+              playheadMs={playheadMs ?? 0}
+              unavailable={!preview ? 'Cargando el tema…' : blockStartsMs.length === 0 ? (preview.quadratures === undefined ? 'Cargando los bloques de 8 compases…' : 'Este tema no tiene guardado el análisis por bloques: no se puede marcar.') : null}
+              message={sectionMsg}
+              saving={sectionSaving}
+              result={sectionResult}
+              hasNext={!!onNext}
+              dirty={sectionsDirty}
+              onSelect={setSectionSel}
+              onMark={markSection}
+              onNoExiste={noExisteSection}
+              onClear={clearSection}
+              onJump8Bars={(dir) => handleJumpPulses(dir * 32)}
+              onTogglePlay={togglePlaySections}
+              onSave={(andNext) => void saveSections(andNext)}
+              onClose={() => changeSectionsMode(false)}
+            />
+          ) : (
+            <div data-question-queue style={{ marginBottom: 12 }}>
+              {dudas.error ? (
+                <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12 }}>
+                  <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
+                  <span>No se pudieron leer las preguntas: {dudas.error}</span>
+                </div>
+              ) : dudas.loading && queue.length === 0 ? (
+                <div style={{ fontSize: 12, color: colors.textFaint, padding: 8 }}>Cargando preguntas…</div>
+              ) : !current ? (
+                <div data-no-questions style={{ fontSize: 12, color: colors.textFaint, padding: '8px 2px' }}>
+                  Este tema no tiene preguntas.{view === 'revisar' ? ' Si no quedó nada por responder, pasa solo a «Listos para escribir».' : ''}
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                    <span data-question-progress style={{ fontSize: 12, color: colors.textDim, fontWeight: 600 }}>{progressText(shownIndex, queue.length, progress.sessionTotal, progress.remaining)}</span>
+                    <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+                      <button data-queue-prev disabled={shownIndex === 0} style={shownIndex === 0 ? smallBtnDisabled : smallBtn} onClick={() => setQueueIndex(shownIndex - 1)} title="Pregunta anterior de este tema">←</button>
+                      <button data-queue-next disabled={shownIndex >= queue.length - 1} style={shownIndex >= queue.length - 1 ? smallBtnDisabled : smallBtn} onClick={() => setQueueIndex(shownIndex + 1)} title="Saltear: pasa a la pregunta siguiente de este tema (queda abierta)">→ Saltear</button>
+                    </span>
+                  </div>
+                  <QuestionCard item={current} busy={busy} closeAvailable={closeAvailable} overLimitCount={entry.proposedCues} actions={actions} keysEnabled={!adjustPanelOpen} />
+                </>
+              )}
+            </div>
+          )}
+
+          {!sectionsMode && noteCount > 0 && (
+            <div style={{ marginBottom: 10 }}>
+              <button data-pha-toggle aria-expanded={phaOpen} style={{ ...smallBtn, display: 'flex', alignItems: 'center', gap: 4 }} onClick={() => setPhaOpen((v) => !v)}>
+                {phaOpen ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />}
+                Qué decidió PHA ({noteCount})
+              </button>
+              {phaOpen && (
+                <div data-pha-decided style={{ marginTop: 6, padding: '10px 12px', background: colors.inputBg, borderRadius: 8, fontSize: 12, color: colors.textDim, lineHeight: 1.6 }}>
+                  <div style={{ ...grey, marginBottom: 4 }}>Cosas que PHA resolvió por su cuenta. No hay nada que responder acá.</div>
+                  {(preview?.phaDecided ?? []).map((n, i) => <div key={i} data-pha-note={n.kind} style={{ marginBottom: 3 }}>• {n.text}</div>)}
+                </div>
+              )}
+            </div>
+          )}
+
           {editingQuad && quadInfo && preview && (
             <QuadratureEditor
               inline
@@ -1397,14 +1468,12 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
           {preview && preview.afterStatus !== 'OK' && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 8 }}>Con estos cambios no se puede escribir: {preview.afterReasons.join('; ')}</div>}
           {preview && replacedCuesWarning(preview.manualCues) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginBottom: 8 }}>{replacedCuesWarning(preview.manualCues)}</div>}
 
-          {preview && preview.vocalBefore && (() => {
-            // "Cambió por tu respuesta de voz": what the vocal answers changed, cue by cue (before the answers -> now).
+          {!sectionsMode && preview && preview.vocalBefore && (() => {
             const changes = vocalChangeDiff(preview.vocalBefore, preview.after)
             const neverWritten = preview.currentInRekordbox.length === 0
             const KIND: Record<VocalChangeKind, string> = { appeared: 'apareció', disappeared: 'desapareció', recolored: 'cambió de color', moved: 'se movió' }
             const pos = (c: PreviewCue) => [c.bar != null ? `Compás ${c.bar}` : null, c.absolutePulse != null ? `pulso ${c.absolutePulse}` : null].filter(Boolean).join(' · ') || formatMs(c.ms ?? c.simple_ms)
             const dot = (c: PreviewCue | null) => c && <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: swatch(c.color_label), margin: '0 4px', verticalAlign: -1 }} title={c.color_label ?? ''} />
-            // Nothing to show when the vocal answers changed nothing - no reassurance text needed, just quiet.
             if (changes.length === 0 && preview.after.length > 0) return null
             return (
               <div style={{ marginBottom: 10 }}>
@@ -1433,16 +1502,16 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
             )
           })()}
 
-          <div style={{ marginBottom: 4 }}>
-            {summary && summary.noChange && <NoChangeGuard entry={entry} noChangeConfirmed={noChangeConfirmed} onConfirm={confirmNoChange} />}
-            {summary && !summary.noChange && <div style={{ ...grey, marginBottom: 8 }}>Con esta opción: {changeText(summary)}.</div>}
-            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>¿Está bien así?</div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-              {approveButton(approveLabel)}
-              <button style={smallBtn} onClick={() => setAdjustPanelOpen(true)} title="Ver y quitar cues de este track, o volver a la propuesta">⋯ Cues</button>
-            </div>
-            {approveStatus}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+            <button data-cues-panel-open style={smallBtn} onClick={() => setAdjustPanelOpen(true)} title="Ver y quitar cues de este track, o volver a la propuesta">⋯ Cues</button>
+            {dirty && (
+              <>
+                {summary && summary.noChange && <NoChangeGuard entry={entry} noChangeConfirmed={noChangeConfirmed} onConfirm={confirmNoChange} />}
+                <ApproveButton label="Guardar cambios de cues" canApprove={canApprove} blockedByNoChange={blockedByNoChange} saving={pendingSave?.status === 'saving'} onApprove={handleSaveCues} />
+              </>
+            )}
           </div>
+          <ApproveStatus pending={pendingSave} saved={!!state.justSaved[entry.key]} onRetry={() => pendingSave && void state.approve(entry.key, entry.name, pendingSave.draft)} />
 
           {adjustPanelOpen && (
             <div
@@ -1461,9 +1530,6 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
                 </div>
 
                 {preview && (
-                  // 2026-10-11 (minimalismo de "Corregir cues"): este detalle técnico vivía fijo en la pantalla
-                  // principal; movido acá porque es justo el dato que explica POR QUÉ elegir un pulso distinto
-                  // arriba (compás 1 real vs. lo que cuenta el análisis), no algo que haga falta ver siempre.
                   <div style={{ fontSize: 11.5, color: colors.textDim, lineHeight: 1.7, marginBottom: 12, padding: '8px 10px', background: colors.inputBg, borderRadius: 8 }}>
                     <div>En la grilla de Rekordbox, el <b>compás 1</b> empieza en {formatMs(preview.bar1Ms)}.</div>
                     {phraseLabel(preview) && <div style={{ color: preview.phrase?.status === 'ALIGNED' ? colors.good : colors.warn, fontWeight: 600 }}>{phraseLabel(preview)}</div>}
@@ -1514,45 +1580,45 @@ function ReviewDetail({ entry, state, dudas, onNext, view }: { entry: ReviewEntr
         </>
       )}
 
-      <WriteBox entry={entry} state={state} dirty={dirty} />
-        </>
-      )}
-      </div>
-      )}
+      {view === 'escribir' && <WriteBox entry={entry} state={state} dirty={dirty} />}
     </div>
   )
 }
 
-// ------------------------------------------------------------------ the section
-/** The same list component serves two screens: "revisar" (only things the person has to answer) and "escribir" (what can be
- * written to Rekordbox: pending / approved). Splitting them is what keeps the review list to REAL doubts. */
-export type ReviewView = 'revisar' | 'escribir'
+/** The stretch of the track a question is about, to listen to and highlight: a voice stretch is its own span; a compás/frase point gets a short window. */
+function tramoOf(item: QueueItem): { start: number; end: number } | null {
+  if (item.startSeconds === null) return null
+  const end = item.kind === 'voz' ? (item.endSeconds ?? item.startSeconds + 16) : item.startSeconds + 8
+  return { start: item.startSeconds, end }
+}
 
-export default function ReviewSection({ state, dudas, libraries, view = 'revisar' }: { state: ReviewState; dudas: DudasState; libraries?: LibraryState; view?: ReviewView }) {
+// ------------------------------------------------------------------ the section
+/** The same list component serves the three zones: "revisar" (only things the person has to answer), "escribir" (tracks whose writing would
+ * change Rekordbox) and "avisos" (what needs something outside PHA). Splitting them is what keeps the review list to REAL questions. */
+export type ReviewView = 'revisar' | 'escribir' | 'avisos'
+
+export default function ReviewSection({ state, dudas, libraries, view = 'revisar', kindFilter = null, onKindFilter, avisoFilter = null, onAvisoFilter }: {
+  state: ReviewState; dudas: DudasState; libraries?: LibraryState; view?: ReviewView
+  /** The question type the list is narrowed to (a pill of the «Para revisar» zone); null = every track with questions. */
+  kindFilter?: QueueKind | null
+  onKindFilter?: (k: QueueKind | null) => void
+  avisoFilter?: AvisoCode | null
+  onAvisoFilter?: (k: AvisoCode | null) => void
+}) {
   const sectionRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listMaxHeight = useAvailableListHeight(sectionRef, listRef)
-  const [filter, setFilter] = useState<ReviewFilter>(view === 'revisar' ? 'TODOS' : 'PENDIENTES_ESCRIBIR')
+  const [seccFilter, setSeccFilter] = useState<'sin_marcar' | 'parciales' | 'completas' | null>(null)
   const [query, setQuery] = useState('')
-  // 2026-10-11 (minimalismo): the library/playlist/reason chip rows below used to always sit between the header
-  // and the list, pushing a selected track's own detail panel well past the fold on anything but a tall monitor -
-  // collapsed by default now; the active picks stay visible on the toggle itself (see filterSummary below) so
-  // closing it never hides WHAT you're looking at, only the picker.
   const [filtersOpen, setFiltersOpen] = useState(false)
+  // "Marcar secciones": a marking SESSION across tracks (survives going to the next track, which remounts the detail)
+  const [sectionsSession, setSectionsSession] = useState(false)
   const [playlist, setPlaylist] = useState<string>(ALL_GROUP)
-  // PHA library (data/track_libraries.json, same data as the Library view). Applied BEFORE the playlist tab, so every
-  // count and batch action below ("Escribir los N pendientes", reasons, writable) is scoped to the chosen library too.
   const [library, setLibrary] = useState<string>(ALL_LIBRARIES)
-  // Multi-select "Eliminar/olvidar seleccionados": OFF by default, the list behaves exactly as always (a row's
-  // own click opens it, no checkbox visible anywhere). "Seleccionar" turns select mode ON: a row's click now
-  // toggles it into/out of the marked set instead of opening it (the touch itself IS the mark - no checkbox), and
-  // the row is highlighted while marked. Independent of state.selectedKey (which track's detail panel is open),
-  // so picking a batch never disturbs whatever you're currently reviewing. Turning select mode back off always
-  // clears the selection - there's no way to see who's marked once the highlight goes away.
   const [selectMode, setSelectMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
   const [batchDialogOpen, setBatchDialogOpen] = useState(false)
-  // "Escribir todos": the exact tracks about to be written, shown by name before anything is written (null = closed).
+  // "Escribir": the exact tracks about to be written, shown by name before anything is written (null = closed).
   const [writeConfirm, setWriteConfirm] = useState<ReviewEntry[] | null>(null)
   const toggleSelectMode = () => {
     setSelectMode((v) => !v)
@@ -1573,65 +1639,90 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
   useEffect(() => {  // the chosen library was deleted in the Library view: back to every track, never an empty list
     if (library !== ALL_LIBRARIES && library !== UNASSIGNED_LIBRARY && !libraryList.some((l) => l.id === library)) setLibrary(ALL_LIBRARIES)
   }, [library, libraryList])
-  // What the list SHOWS: approvals still being saved already count as approved (they leave «Con dudas» at once);
-  // what gets WRITTEN (writable, below) keeps following the server's own eligibility only.
   const listed = useMemo(() => withPendingApprovals(byPlaylist, state.saves), [byPlaylist, state.saves])
-  // ONE classification for the whole screen: what each track IS comes from its status and its open questions, never from
-  // "whatever the other filters did not catch".
+  // ONE classification for the whole screen: what each track IS comes from its status and its open questions.
   const qi = useMemo(() => questionIndex(dudas.questions), [dudas.questions])
-  const inCategory = (c: ReturnType<typeof categoryOf>) => listed.filter((e) => categoryOf(e, qi) === c).length
-  // Until Dudas has loaded, a track that HAS questions would be counted as "al día": show "…" instead of a wrong number.
   const questionsReady = !dudas.loading && (Object.keys(dudas.optionsByKind).length > 0 || dudas.error !== null)
-  const reviewCount = inCategory('duda')
-  const kindCount = (k: string) => listed.filter((e) => openKinds(e, qi).some((x) => x === k)).length
-  const visible = useMemo(() => filterEntries(listed, filter, query, qi), [listed, filter, query, qi])
+  const counts = useMemo(() => zoneCounts(listed, dudas.questions), [listed, dudas.questions])
+  const questionsOf = (e: ReviewEntry) => dudas.questions.filter((q) => q.contentId === e.contentId).length + (e.status === 'vigente' && e.flags.some((f) => f.code === 'OVER_LIMIT') ? 1 : 0)
+
+  const q = query.trim().toLowerCase()
+  const visible = useMemo(() => listed.filter((e) => {
+    if (q && !e.name.toLowerCase().includes(q)) return false
+    if (view === 'revisar') {
+      if (categoryOf(e, qi) !== 'duda') return false
+      if (kindFilter && !openKinds(e, qi).includes(kindFilter)) return false
+      return seccFilter === null || (e.status === 'vigente' && e.sectionsState === seccFilter)
+    }
+    if (view === 'escribir') return isReadyToWrite(e, qi)
+    const a = avisoOf(e, qi)
+    return a !== null && (!avisoFilter || a === avisoFilter)
+  }), [listed, qi, q, view, kindFilter, avisoFilter, seccFilter])
+
   const selected = entries.find((e) => e.key === state.selectedKey) ?? null
   const selectedIndex = selected ? visible.findIndex((e) => e.key === selected.key) : -1
-  // An approved track can leave the current filter: "next" is then whichever track slid into its place.
+  // An answered track can leave the current list: "next" is then whichever track slid into its place.
   const lastIndexRef = useRef(0)
   if (selectedIndex >= 0) lastIndexRef.current = selectedIndex
-  const nextKey = (selectedIndex >= 0 ? visible[selectedIndex + 1] : visible[Math.min(lastIndexRef.current, visible.length - 1)])?.key ?? null
+  const sessionPool = sectionsSession ? visible.filter((e) => e.status === 'vigente' && e.sectionsState !== 'completas' && e.key !== selected?.key) : null
+  const nextKey = sessionPool ? (sessionPool[0]?.key ?? null) : (selectedIndex >= 0 ? visible[selectedIndex + 1] : visible[Math.min(lastIndexRef.current, visible.length - 1)])?.key ?? null
+  const prevKey = selectedIndex > 0 ? visible[selectedIndex - 1]?.key ?? null : null
+
+  // Marks of the energy sections are a draft until saved: leaving the track (list, Anterior/Siguiente) asks first.
+  const sectionsDirtyRef = useRef(false)
+  const onSectionsDirty = useCallback((dirty: boolean) => { sectionsDirtyRef.current = dirty }, [])
+  const goTo = (key: string | null) => {
+    if (key !== null && key === state.selectedKey) return
+    if (sectionsDirtyRef.current && !window.confirm('Tenés marcas de secciones sin guardar. Si salís de este tema se pierden. ¿Salir igual?')) return
+    sectionsDirtyRef.current = false
+    state.select(key)
+  }
+
+  // "12 de 34": the session's own total only grows while there are questions; it starts again once everything is answered
+  const remainingTotal = counts.revisar.questions
+  const [sessionTotal, setSessionTotal] = useState(0)
+  useEffect(() => { setSessionTotal((t) => (remainingTotal === 0 ? 0 : Math.max(t, remainingTotal))) }, [remainingTotal])
+
   const saveBlock = saveBlockReason(state.saves)
   const failedSaves = Object.entries(state.saves).filter(([, sv]) => sv.status === 'failed')
-  const writable = batchWritable(byPlaylist)
-  // Which tab the batch buttons act on: every count and action below is for the chosen playlist only.
+  const writable = useMemo(() => batchWritable(byPlaylist).filter((e) => isReadyToWrite(e, qi)), [byPlaylist, qi])
   const scopeGroup = playlist === ALL_GROUP ? null : groups.find((g) => g.id === playlist) ?? null
   const scopeLibrary = library === UNASSIGNED_LIBRARY ? 'sin librería' : libraryList.find((l) => l.id === library)?.name ?? null
   const scopeLabel = (scopeGroup ? `«${groupLabel(scopeGroup)}»` : 'todas las playlists') + (scopeLibrary ? ` · librería «${scopeLibrary}»` : '')
-  const FILTER_LABELS: Partial<Record<ReviewFilter, string>> = {
-    TODOS: 'Con dudas', Q_compas: 'Compás', Q_frase: 'Frase', Q_voz: 'Voz', Q_cue_conflict: 'Conflicto de cue', PROCESO: 'Para procesar', ERRORES: 'Errores del sistema', AL_DIA: 'Al día',
-    PENDIENTES_ESCRIBIR: 'Pendientes de escribir', APROBADOS: 'Aprobados', ESCRIBIBLES: 'Todos los escribibles',
-  }
-  // What shows next to "Filtros ▾" while the picker itself is collapsed - library and playlist only when not
-  // "todas", the reason filter always (its own default, 'TODOS'/"Con dudas", is itself a real, non-trivial pick).
   const filterSummary = [
     scopeLibrary ? (library === UNASSIGNED_LIBRARY ? 'Sin librería' : scopeLibrary) : null,
     scopeGroup ? groupLabel(scopeGroup) : null,
-    FILTER_LABELS[filter] ?? reasonLabel(filter),
+    seccFilter ? `Secciones: ${seccFilter.replace('_', ' ')}` : null,
   ].filter(Boolean).join(' · ')
-  const filterBtn = (id: ReviewFilter, label: string, n: number, waitsForQuestions = false) => (
-    <button key={id} onClick={() => setFilter(id)} style={{ ...smallBtn, ...(filter === id ? { background: colors.accent, color: colors.accentText } : {}) }}>
-      {label} ({waitsForQuestions && !questionsReady ? '…' : n})
+  const pill = (active: boolean, label: string, n: number | string, onClick: () => void, testId?: string) => (
+    <button key={label} data-filter-pill={testId} onClick={onClick} style={{ ...smallBtn, ...(active ? { background: colors.accent, color: colors.accentText } : {}) }}>
+      {label} ({n})
     </button>
   )
+  const progress = { sessionTotal, remaining: remainingTotal }
+  const avisoWhy = view === 'avisos' && selected ? (() => { const a = avisoOf(selected, qi); return a ? AVISO_META[a].why : null })() : null
+  const emptyText = view === 'revisar' ? 'No hay temas con preguntas en este filtro.' : view === 'escribir' ? 'No hay temas listos para escribir: ninguno tiene cambios pendientes para Rekordbox.' : 'No hay avisos.'
 
   return (
-    <div ref={sectionRef} id={REVIEW_SECTION_ANCHOR_ID} style={{ marginBottom: 24, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16, background: colors.bg }}>
+    <div ref={sectionRef} id={REVIEW_SECTION_ANCHOR_ID} data-review-view={view} style={{ marginBottom: 24, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16, background: colors.bg }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>
-          {view === 'revisar' ? <>Para revisar <span style={{ color: colors.warn }}>({questionsReady ? reviewCount : '…'})</span></> : <>Escribir en Rekordbox <span style={{ color: colors.textFaint }}>({writable.length} pendientes)</span></>}
+          {view === 'revisar' ? <>Para revisar <span style={{ color: colors.warn }}>({questionsReady ? `${counts.revisar.questions} ${counts.revisar.questions === 1 ? 'pregunta' : 'preguntas'} en ${counts.revisar.tracks} ${counts.revisar.tracks === 1 ? 'tema' : 'temas'}` : '…'})</span></>
+            : view === 'escribir' ? <>Listos para escribir <span style={{ color: colors.good }}>({counts.escribir})</span></>
+            : <>Avisos <span style={{ color: colors.textFaint }}>({counts.avisos.tracks})</span></>}
         </div>
         <span style={{ fontSize: 11, color: state.rekordboxOpen ? colors.warn : colors.textFaint }}>{state.rekordboxOpen ? 'Rekordbox está abierto: cerralo para escribir.' : 'Rekordbox cerrado'}</span>
         <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => void state.refresh()} disabled={state.loading}>
           <RefreshCw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />{state.loading ? 'Actualizando…' : 'Actualizar'}
         </button>
         {view === 'escribir' && <button
+          data-write-all
           style={writable.length && !state.rekordboxOpen && !saveBlock ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
           disabled={!writable.length || state.rekordboxOpen || state.writing || !!saveBlock}
           title={state.rekordboxOpen ? 'Cerrá Rekordbox para escribir.' : undefined}
           onClick={() => setWriteConfirm(writable)}
         >
-          Escribir los {writable.length} pendientes de {scopeLabel}
+          Escribir los {writable.length} listos de {scopeLabel}…
         </button>}
         <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
           {selectMode ? 'Cancelar selección' : 'Seleccionar'}
@@ -1643,7 +1734,6 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
         )}
       </div>
       {view === 'escribir' && (state.writing || state.rekordboxOpen || !writable.length || saveBlock) && (
-        // Why "Escribir los N pendientes" can't be used right now - always visible, not only on hover.
         <div style={{ fontSize: 11.5, color: state.rekordboxOpen ? colors.warn : colors.textFaint, fontWeight: state.rekordboxOpen ? 600 : 400, marginBottom: 8 }}>
           {state.writing
             ? 'Escribiendo en Rekordbox…'
@@ -1651,35 +1741,59 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
               ? saveBlock
             : state.rekordboxOpen
               ? 'Para escribir, cerrá Rekordbox (y su Agent, el ícono junto al reloj).'
-              : `No hay tracks pendientes de escribir en ${scopeLabel}.`}
+              : `No hay temas listos para escribir en ${scopeLabel}.`}
+        </div>
+      )}
+      {view === 'escribir' && (
+        <div style={{ fontSize: 11.5, color: colors.textFaint, marginBottom: 8 }}>
+          «Listo» = escribirlo cambiaría algo en Rekordbox. Un tema ya escrito y al día no aparece acá. Abrí cualquiera para ver su vista previa antes de escribir.
         </div>
       )}
       {failedSaves.map(([key, sv]) => (
-        // Persistent on purpose: stays (whatever track is open) until retried successfully or closed by the user.
         <div key={key} role="alert" data-save-failed={key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12.5, marginBottom: 8, lineHeight: 1.5 }}>
           <AlertTriangle size={15} style={{ flex: 'none', marginTop: 2 }} />
           <div style={{ flex: 1 }}>
-            <b>No se guardó la aprobación de «{sv.name}».</b> {sv.message} Nada se escribió en Rekordbox. Mientras este aviso siga abierto, no se puede escribir en Rekordbox. Si lo cerrás, ese track queda como estaba antes de aprobarlo.
+            <b>No se guardaron los cambios de «{sv.name}».</b> {sv.message} Nada se escribió en Rekordbox. Mientras este aviso siga abierto, no se puede escribir en Rekordbox.
           </div>
           <button style={smallBtn} onClick={() => void state.approve(key, sv.name, sv.draft)}>Reintentar</button>
           <button style={smallBtn} onClick={() => state.dismissSave(key)}>Cerrar aviso</button>
         </div>
       ))}
-      {/* 2026-10-11 (minimalismo): la elección de librería/playlist/filtro queda siempre visible acá (filterSummary),
-          pero el picker en sí (tres filas de chips) solo se abre a pedido - antes estaba siempre desplegado,
-          empujando el panel de detalle del track elegido bien debajo del borde visible en cualquier monitor que no
-          fuera grande. */}
+
+      {/* the sub-filter of each zone: the question types of «Para revisar» / the aviso types of «Avisos» (the same numbers as the zone cards) */}
+      {view === 'revisar' && (
+        <div data-kind-pills style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+          {pill(kindFilter === null, 'Todas', questionsReady ? counts.revisar.questions : '…', () => onKindFilter?.(null), 'all')}
+          {QUEUE_KINDS.map((k) => pill(kindFilter === k, QUEUE_KIND_LABEL[k], questionsReady ? counts.revisar.byKind[k] : '…', () => onKindFilter?.(kindFilter === k ? null : k), k))}
+        </div>
+      )}
+      {view === 'avisos' && (
+        <div data-aviso-pills style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+          {pill(avisoFilter === null, 'Todos', counts.avisos.tracks, () => onAvisoFilter?.(null), 'all')}
+          {AVISO_CODES.map((c) => pill(avisoFilter === c, AVISO_META[c].label, counts.avisos.byCode[c], () => onAvisoFilter?.(avisoFilter === c ? null : c), c))}
+        </div>
+      )}
+
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
         <button style={smallBtn} onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen}>
           {filtersOpen ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />}
           {' '}Filtros{filterSummary ? ` (${filterSummary})` : ''}
+        </button>
+        <button data-sections-session style={sectionsSession ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
+          title="Recorre los temas que todavía no tienen sus secciones marcadas, uno tras otro"
+          onClick={() => {
+            if (sectionsSession) { setSectionsSession(false); return }
+            const first = listed.find((e) => e.status === 'vigente' && e.sectionsState !== 'completas')
+            setSectionsSession(true)
+            if (first) { setSeccFilter('sin_marcar'); goTo(first.key) }
+          }}>
+          {sectionsSession ? 'Terminar de marcar secciones' : 'Marcar secciones'}
         </button>
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar…" style={{ marginLeft: 'auto', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '3px 8px', fontSize: 11 }} />
       </div>
       {filtersOpen && (
       <>
       {libraryList.length > 0 && (
-        // PHA libraries (read-only here; created/assigned in the Library view). Same look as the playlist tabs below.
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 11, color: colors.textFaint }}>Librería PHA:</span>
           {[
@@ -1694,34 +1808,6 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
         </div>
       )}
       {!state.playlistsAvailable && <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>Cerrá Rekordbox para ver las playlists de Rekordbox (por ahora solo se agrupa por descargas sin importar).</div>}
-      {state.unreadableContextsCount > 0 && (
-        // docs/PENDIENTES.md: never a silent fallback - a global count on top of each affected track's own
-        // "No se pudo leer el análisis" chip, so the problem is visible even before opening any one track.
-        <div data-unreadable-contexts-banner style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, fontWeight: 600, marginBottom: 8 }}>
-          <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
-          <span>
-            No se pudo leer el análisis de {state.unreadableContextsCount} {state.unreadableContextsCount === 1 ? 'tema' : 'temas'}: {state.unreadableContextsCount === 1 ? 'muestra' : 'muestran'} cues guardadas, sin tus respuestas ni la regla actual.
-            Filtrá por «{reasonLabel('CONTEXT_UNREADABLE')}» para verlos.
-          </span>
-        </div>
-      )}
-      {(state.melodyPendingCount > 0 || state.rhythmBandsPendingCount > 0) && (
-        // 2026-10-05: the chained Melody/other-bands auto-analysis stages are not guaranteed to succeed (torch/CFP
-        // worker, HPSS over three bands) - this banner makes a failed attempt visible, never confused with "sin
-        // melodía" (which has no flag at all, by design).
-        <div data-evidence-pending-banner style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, fontWeight: 600, marginBottom: 8 }}>
-          <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
-          <span>
-            {state.melodyPendingCount > 0 && (
-              <>Falló el análisis automático de Melodía en {state.melodyPendingCount} {state.melodyPendingCount === 1 ? 'tema' : 'temas'} (filtrá por «{reasonLabel('MELODY_PENDING')}»). </>
-            )}
-            {state.rhythmBandsPendingCount > 0 && (
-              <>Falló el análisis automático de bandas de percusión en {state.rhythmBandsPendingCount} {state.rhythmBandsPendingCount === 1 ? 'tema' : 'temas'} (filtrá por «{reasonLabel('RHYTHM_BANDS_PENDING')}»). </>
-            )}
-            Podés reintentar re-analizando esos temas.
-          </span>
-        </div>
-      )}
       {groups.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
           <button onClick={() => choosePlaylist(ALL_GROUP)} style={{ ...smallBtn, ...(playlist === ALL_GROUP ? { background: colors.accent, color: colors.accentText } : {}) }}>Todas</button>
@@ -1732,38 +1818,17 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
           ))}
         </div>
       )}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+        <span style={{ fontSize: 11, color: colors.textFaint }}>Secciones de energía:</span>
+        {pill(seccFilter === null, 'Todas', listed.filter((e) => e.status === 'vigente').length, () => setSeccFilter(null))}
+        {(['sin_marcar', 'parciales', 'completas'] as const).map((k) => pill(seccFilter === k, k.replace('_', ' '), listed.filter((e) => e.status === 'vigente' && e.sectionsState === k).length, () => setSeccFilter(seccFilter === k ? null : k)))}
+      </div>
       </>
       )}
       {state.error && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 8 }}>{state.error}</div>}
       {state.notice && <div style={{ color: colors.textDim, fontSize: 12, marginBottom: 8 }}>{state.notice}</div>}
       {state.lastWrite && state.lastWrite.keys.length > 1 && <WriteResult result={state.lastWrite} />}
 
-      {filtersOpen && (
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
-        {view === 'revisar' ? (
-          <>
-            {filterBtn('TODOS', 'Con dudas', reviewCount, true)}
-            {(['compas', 'frase', 'voz', 'cue_conflict'] as const).map((k) => filterBtn(`Q_${k}`, DUDA_KIND_LABEL[k], kindCount(k), true))}
-            {filterBtn('PROCESO', 'Para procesar', inCategory('proceso'), true)}
-            {filterBtn('ERRORES', 'Errores del sistema', inCategory('error'))}
-            {filterBtn('AL_DIA', 'Al día', inCategory('al_dia'), true)}
-          </>
-        ) : (
-          <>
-            {filterBtn('PENDIENTES_ESCRIBIR', 'Pendientes de escribir', writable.length)}
-            {filterBtn('APROBADOS', 'Aprobados', filterEntries(listed, 'APROBADOS', '', qi).length)}
-            {filterBtn('ESCRIBIBLES', 'Todos los escribibles', filterEntries(listed, 'ESCRIBIBLES', '', qi).length)}
-          </>
-        )}
-      </div>
-      )}
-
-      {/* The list was capped at a hardcoded maxHeight:520 regardless of how much real screen space was actually
-          available below it - left a visibly empty gap under the list's own border on a taller window (per a
-          screenshot with the empty area marked). listMaxHeight (useAvailableListHeight) measures the real gap to
-          the bottom of the window instead of guessing a fixed number, while keeping a fixed height (not stretched
-          to match the detail pane - the list keeps its own scrollbar/overflowY:auto and doesn't resize just
-          because a different track's detail happens to be taller or shorter). */}
       <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
         <div ref={listRef} style={{ width: 380, flex: 'none', maxHeight: listMaxHeight, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
           {visible.length === 0 && state.loading && (
@@ -1771,14 +1836,17 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
               <SkeletonRows rows={7} height={44} gap={6} />
             </div>
           )}
-          {visible.length === 0 && !state.loading && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>No hay tracks en este filtro.</div>}
+          {visible.length === 0 && !state.loading && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>{emptyText}</div>}
           {visible.map((e) => {
             const marked = selectMode && selectedKeys.has(e.key)
             const openHere = !selectMode && e.key === state.selectedKey
+            const nq = questionsOf(e)
+            const aviso = view === 'avisos' ? avisoOf(e, qi) : null
             return (
               <button
                 key={e.key}
-                onClick={() => (selectMode ? setSelectedKeys((s) => toggleKeySelection(s, e.key)) : state.select(e.key))}
+                data-track-row
+                onClick={() => (selectMode ? setSelectedKeys((s) => toggleKeySelection(s, e.key)) : goTo(e.key))}
                 style={{
                   display: 'block', width: '100%', textAlign: 'left', padding: '9px 12px', border: 'none',
                   borderBottom: `1px solid ${colors.rowDivider}`, borderLeft: `2px solid ${marked || openHere ? colors.accent : 'transparent'}`,
@@ -1790,12 +1858,14 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
                   <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
                 </div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
-                  {chipsFor(e).map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={chipLabel(c, undefined)} />)}
-                  <span style={{ fontSize: 10, color: colors.textFaint, marginLeft: 'auto' }} title={staleApprovalNote(e) ?? undefined}>
-                    {view === 'escribir' ? `${decisionLabel(e)}${staleApprovalNote(e) ? ` (${staleApprovalNote(e)})` : ''} · ` : ''}{e.proposedCues} cues
+                  {view === 'revisar' && nq > 0 && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: colors.warnWash, color: colors.warn, whiteSpace: 'nowrap' }}>{nq} {nq === 1 ? 'pregunta' : 'preguntas'}</span>}
+                  {aviso && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, whiteSpace: 'nowrap', background: AVISO_META[aviso].tone === 'danger' ? colors.dangerWash : AVISO_META[aviso].tone === 'warn' ? colors.warnWash : colors.neutralWash, color: AVISO_META[aviso].tone === 'danger' ? colors.danger : AVISO_META[aviso].tone === 'warn' ? colors.warn : colors.textDim }}>{AVISO_META[aviso].label}</span>}
+                  {view !== 'avisos' && chipsFor(e).filter((c) => c.code !== 'OVER_LIMIT').map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={c.label} />)}
+                  <span style={{ fontSize: 10, color: colors.textFaint, marginLeft: 'auto' }}>
+                    {e.status === 'vigente' ? `Secciones: ${(e.sectionsState ?? 'sin_marcar').replace('_', ' ')} · ` : ''}{e.proposedCues} cues
                   </span>
                   {view === 'escribir' && <WriteMarkPill entry={e} />}
-                  {view === 'revisar' && categoryOf(e, qi) === 'proceso' && (
+                  {view === 'avisos' && avisoOf(e, qi) === 'sin_importar' && (
                     <span
                       role="button" tabIndex={0} title="Sacar este track de PHA (si no lo querés acá)"
                       style={{ ...smallBtn, fontSize: 10, padding: '1px 6px' }}
@@ -1808,11 +1878,18 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
             )
           })}
         </div>
-        {/* 2026-10-11 (minimalismo): same listMaxHeight the list itself uses (real space to the bottom of the
-            window, from this row's own top) - a track with many flags/suggestions no longer stretches the whole
-            PAGE taller; only this panel scrolls, same as the list beside it already did. */}
         <div style={{ flex: 1, minWidth: 0, maxHeight: listMaxHeight, overflowY: 'auto' }}>
-          {selected ? <ReviewDetail key={selected.key} entry={selected} state={state} dudas={dudas} view={view} onNext={nextKey ? () => state.select(nextKey) : undefined} /> : <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>Elegí un track de la lista para ver sus cues, corregirlos y aprobarlos.</div>}
+          {selected ? (
+            <ReviewDetail key={selected.key} entry={selected} state={state} dudas={dudas} view={view} sectionsMode={sectionsSession} setSectionsMode={setSectionsSession}
+              progress={progress} onSectionsDirty={onSectionsDirty} avisoWhy={avisoWhy}
+              onPrev={prevKey ? () => goTo(prevKey) : undefined} onNext={nextKey ? () => goTo(nextKey) : undefined} />
+          ) : (
+            <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>
+              {view === 'revisar' && visible.length > 0
+                ? <button data-start-queue style={smallBtn} onClick={() => goTo(visible[0]!.key)}>Empezar a responder: {visible[0]!.name}</button>
+                : 'Elegí un tema de la lista.'}
+            </div>
+          )}
         </div>
       </div>
 
@@ -1837,7 +1914,7 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
           tracks={writeConfirm}
           scope={scopeLabel}
           onCancel={() => setWriteConfirm(null)}
-          onConfirm={() => { const keys = writeConfirm.map((e) => e.key); setWriteConfirm(null); void state.writeKeys(keys) }}
+          onConfirm={(keys) => { setWriteConfirm(null); void state.writeKeys(keys) }}
         />
       )}
     </div>

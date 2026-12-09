@@ -200,6 +200,29 @@ class TrackEntryTests(unittest.TestCase):
         finally:
             Path(path).unlink()
 
+    def test_would_write_says_whether_writing_would_change_rekordbox(self):
+        """"Listos para escribir" counts tracks with something to write: Rekordbox already holding exactly the plan's cues is NOT ready."""
+        import harm_write_v1 as hw
+        import track_fingerprint_v1 as tf
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(b"x")
+            path = f.name
+        try:
+            fp = tf.compute_fingerprints("1", path, GRID, self.decisions_dir)
+            hps.save_plan("1", VALID_PLAN, fp, self.store_dir)
+            entry = lambda: hr.track_entry("1", "Track", path, GRID, self.adapter, self.store_dir, self.decisions_dir, self.snapshot_dir)
+            self.assertTrue(entry()["wouldWrite"])                                      # nothing in Rekordbox yet
+            plan_cues = hw.plan_to_cues(VALID_PLAN, [])
+            ra.save_write_snapshot("1", plan_cues, self.snapshot_dir)                    # what PHA wrote last time...
+            self.adapter.seed_cues("1", plan_cues)                                       # ...and what Rekordbox holds now
+            self.assertFalse(entry()["wouldWrite"])                                     # already current: not ready to write
+        finally:
+            Path(path).unlink()
+
+    def test_would_write_is_unknown_when_there_is_no_vigente_plan(self):
+        entry = hr.track_entry("1", "Track", "/no/such/file.wav", None, self.adapter, self.store_dir, self.decisions_dir, self.snapshot_dir)
+        self.assertIsNone(entry["wouldWrite"])
+
     def test_manual_edit_makes_the_track_ineligible(self):
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
             f.write(b"x")

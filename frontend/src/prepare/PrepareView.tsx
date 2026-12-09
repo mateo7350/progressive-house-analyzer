@@ -11,7 +11,7 @@
 // the detailed checklist below stays for per-artifact granularity, now
 // color-coded by tier (computed/blue, approved/amber, written/green) so
 // those three states never read as visually equal.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, RefreshCw } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
@@ -24,7 +24,8 @@ import { AudioExclusivityContext, useAudioExclusivity } from './audioExclusivity
 import { runPhaAnalysis, type RealAnalysisSummary } from './phaAnalysis'
 import UnanalyzedTracksSection from './UnanalyzedTracksSection'
 import BatchAnalyzeDialog from './BatchAnalyzeDialog'
-import { splitArtistTitle, toggleKeySelection, type ReviewEntry } from './reviewLogic'
+import { splitArtistTitle, toggleKeySelection, zoneCounts, type AvisoCode, type QueueKind, type ReviewEntry } from './reviewLogic'
+import ZonesBar, { type Zone } from './ZonesBar'
 import { apiGet } from '../api/client'
 import { ByPathSchema } from '../api/phaSchemas'
 
@@ -107,19 +108,25 @@ function StageTracker({ entry }: { entry: ReviewEntry }) {
   )
 }
 
-const PREP_TABS: Array<{ id: 'finder' | 'review' | 'escribir' | 'pipeline'; label: string }> = [
+type PrepTab = 'finder' | 'review' | 'escribir' | 'avisos' | 'pipeline'
+// The three zones (Para revisar / Listos para escribir / Avisos) are always on screen as cards (ZonesBar); these two are the tools around them.
+const PREP_TABS: Array<{ id: 'finder' | 'pipeline'; label: string }> = [
   { id: 'finder', label: 'Finder' },
-  { id: 'review', label: 'Review' },
-  { id: 'escribir', label: 'Escribir' },
   { id: 'pipeline', label: 'Pipeline' },
 ]
+const ZONE_OF_TAB: Partial<Record<PrepTab, Zone>> = { review: 'revisar', escribir: 'escribir', avisos: 'avisos' }
 
 export default function PrepareView({ review, dudas, libraries }: { review: ReviewState; dudas: DudasState; libraries?: LibraryState }) {
   // Puramente de presentación - agrupa los 4 bloques ya existentes (scan header + Tracks sin analizar, Para
   // revisar, y el rail Tracks(N)+StageTracker) bajo pestañas; ninguno cambió de lógica, solo de dónde se
   // renderiza. `review`/`vocal` ahora vienen de AppShell.tsx (nunca se desmonta), no de un hook local acá - así
   // salir de Prepare y volver no vuelve a pagar el fetch costoso (ambos spawnean Python, ver ReviewSection.tsx).
-  const [prepTab, setPrepTab] = useState<'finder' | 'review' | 'escribir' | 'pipeline'>('review')
+  const [prepTab, setPrepTab] = useState<PrepTab>('review')
+  // what the list of each zone is narrowed to (a pill of its card)
+  const [kindFilter, setKindFilter] = useState<QueueKind | null>(null)
+  const [avisoFilter, setAvisoFilter] = useState<AvisoCode | null>(null)
+  const zoneCountsNow = useMemo(() => zoneCounts(review.entries, dudas.questions), [review.entries, dudas.questions])
+  const questionsReady = !dudas.loading && (Object.keys(dudas.optionsByKind).length > 0 || dudas.error !== null)
   // Pipeline used to keep its own `tracks: Track[]` (mock Old Library + the New Official scan result) - now it
   // lists review.entries directly (the same real ~249 tracks "Para revisar" already has), selection by `key`.
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -230,6 +237,15 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
     <div style={pageContentStyle}>
       <SectionHeader title="Prepare" subtitle="Analyze never implies Write to Rekordbox — each stage is a separate, explicit action" />
 
+      <ZonesBar
+        counts={zoneCountsNow}
+        active={ZONE_OF_TAB[prepTab] ?? null}
+        ready={questionsReady}
+        onZone={(z) => setPrepTab(z === 'revisar' ? 'review' : z)}
+        onKind={(k) => { setKindFilter(k); setPrepTab('review') }}
+        onAviso={(c) => { setAvisoFilter(c); setPrepTab('avisos') }}
+      />
+
       <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
         {PREP_TABS.map((t) => (
           <button
@@ -285,13 +301,19 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
 
       {prepTab === 'review' && (
         <AudioExclusivityContext.Provider value={audioExclusivity}>
-          <ReviewSection state={review} dudas={dudas} libraries={libraries} />
+          <ReviewSection state={review} dudas={dudas} libraries={libraries} kindFilter={kindFilter} onKindFilter={setKindFilter} />
         </AudioExclusivityContext.Provider>
       )}
 
       {prepTab === 'escribir' && (
         <AudioExclusivityContext.Provider value={audioExclusivity}>
           <ReviewSection state={review} dudas={dudas} libraries={libraries} view="escribir" />
+        </AudioExclusivityContext.Provider>
+      )}
+
+      {prepTab === 'avisos' && (
+        <AudioExclusivityContext.Provider value={audioExclusivity}>
+          <ReviewSection state={review} dudas={dudas} libraries={libraries} view="avisos" avisoFilter={avisoFilter} onAvisoFilter={setAvisoFilter} />
         </AudioExclusivityContext.Provider>
       )}
 

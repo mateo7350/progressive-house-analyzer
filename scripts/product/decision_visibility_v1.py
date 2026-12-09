@@ -11,7 +11,9 @@ A conflict with none of the three is a MUTE conflict: a final state nobody can s
 (a new kind in human_decisions_v1.KINDS fails the test until it has a handler here).
 
 What each kind's destination is TODAY:
-  cue     -> question (cue_conflict) while the plan carries ``human_cue_decision_conflicts``.
+  cue     -> question (cue_conflict: "Mantener mi borrado" / "Aceptar el cue nuevo") while the plan carries
+             ``human_cue_decision_conflicts``; replaced (``human_cue_replaced``, with reason) for a hand-moved/pinned cue
+             or an old phase shift.
   compas  -> question while the track still has a blocked compás question.
   frase   -> question while the plan still has an open phrase conflict.
   seccion -> question while the plan reports ``section_plan.order_conflict`` (the section screen shows it).
@@ -54,7 +56,12 @@ def _voz_destination(decision: dict, plan: dict, doc: dict) -> str | None:
 
 
 def _cue_destination(decision: dict, plan: dict, doc: dict) -> str | None:
-    return QUESTION if plan.get("human_cue_decision_conflicts") else None
+    conflicts = plan.get("human_cue_decision_conflicts") or []
+    if any(c.get("kind") == "delete_overridden" for c in conflicts):
+        return QUESTION
+    # a hand-moved/pinned cue or an old phase shift: replaced by the new plan, with its reason on the plan (a plan stored
+    # before 2026-12-09 only lists them as conflicts: they are shown as replaced too, never asked)
+    return REPLACED if (plan.get("human_cue_replaced") or conflicts) else None
 
 
 def _compas_destination(decision: dict, plan: dict, doc: dict) -> str | None:

@@ -2,16 +2,18 @@
  "name": "delete-preview--stale",
  "state": "decision stale vs current analysis",
  "method": "GET",
- "url": "/api/rekordbox-review/delete-preview?key=46876478",
+ "url": "/api/rekordbox-review/delete-preview?key=155254467",
  "request": null,
  "schema": "DeletePreview",
  "httpStatus": 200,
  "body": {
   "ok": true,
-  "contentId": "46876478",
-  "title": "Babasónicos - Cómo Eran Las Cosas",
-  "path": "C:/MediaHuman/Warm up/Babasónicos - Cómo Eran Las Cosas.wav",
-  "playlists": [],
+  "contentId": "155254467",
+  "title": "Mago (MoM and Hot TuneiK Remix)",
+  "path": "C:/MediaHuman/Segunda tanda/ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
+  "playlists": [
+   "Peak"
+  ],
   "cueCount": 10,
   "cascadeCounts": {
    "ContentActiveCensor": 0,
@@ -20,19 +22,19 @@
    "DjmdActiveCensor": 0,
    "DjmdCue": 10,
    "DjmdMixerParam": 1,
-   "DjmdSongHistory": 3,
+   "DjmdSongHistory": 4,
    "DjmdSongHotCueBanklist": 0,
-   "DjmdSongMyTag": 0,
-   "DjmdSongPlaylist": 0,
+   "DjmdSongMyTag": 1,
+   "DjmdSongPlaylist": 1,
    "DjmdSongRelatedTracks": 0,
    "DjmdSongSampler": 0,
    "DjmdSongTagList": 0
   },
   "hasDecision": true,
   "hasVocalAnswers": true,
-  "inTrackRegistry": false,
+  "inTrackRegistry": true,
   "rekordboxOpen": false,
-  "key": "46876478"
+  "key": "155254467"
  },
  "note": null
 }

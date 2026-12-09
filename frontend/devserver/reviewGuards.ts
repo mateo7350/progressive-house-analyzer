@@ -249,6 +249,43 @@ export function validateDecisionRequest(body: Record<string, unknown>): { ok: tr
     if (body.answer !== 'si' && body.answer !== 'no' && body.answer !== 'no_se_puede') return bad('BAD_REQUEST', "answer debe ser 'si', 'no' o 'no_se_puede'.")
     return { ok: true, payload: { kind, contentId, startSeconds: body.startSeconds, endSeconds: body.endSeconds, answer: body.answer, recompute: true } }
   }
+  if (kind === 'voz_grupo') {
+    // adjacent voice stretches answered together: one request, one recalculation
+    const e = needContentId()
+    if (e) return e
+    const spans = body.spans
+    if (!Array.isArray(spans) || spans.length === 0 || spans.length > 64) return bad('BAD_REQUEST', 'Faltan los tramos de voz.')
+    const clean: { startSeconds: number; endSeconds: number }[] = []
+    for (const sp of spans as Record<string, unknown>[]) {
+      if (!sp || !isFiniteNumber(sp.startSeconds) || !isFiniteNumber(sp.endSeconds) || sp.startSeconds < 0 || sp.endSeconds <= sp.startSeconds) return bad('BAD_REQUEST', 'Tramo de voz inválido.')
+      clean.push({ startSeconds: sp.startSeconds, endSeconds: sp.endSeconds })
+    }
+    if (body.answer !== 'si' && body.answer !== 'no' && body.answer !== 'no_se_puede') return bad('BAD_REQUEST', "answer debe ser 'si', 'no' o 'no_se_puede'.")
+    return { ok: true, payload: { kind, contentId, spans: clean, answer: body.answer, recompute: true } }
+  }
+  if (kind === 'cue_conflict') {
+    const e = needContentId()
+    if (e) return e
+    if (!isFiniteNumber(body.humanTime)) return bad('BAD_REQUEST', 'Falta humanTime (segundos).')
+    if (body.answer !== 'mantener_borrado' && body.answer !== 'aceptar_nuevo') return bad('BAD_REQUEST', "answer debe ser 'mantener_borrado' o 'aceptar_nuevo'.")
+    return { ok: true, payload: { kind, contentId, humanTime: body.humanTime, answer: body.answer, recompute: true } }
+  }
+  if (kind === 'secciones') {
+    // the 4 transitions of one track saved TOGETHER: one request, one recalculation
+    const e = needContentId()
+    if (e) return e
+    const items = body.items
+    if (!Array.isArray(items) || items.length !== SECCION_TIPOS.length) return bad('BAD_REQUEST', 'Hay que mandar las 4 transiciones.')
+    const clean: { tipo: string; answer: string; seconds?: number }[] = []
+    for (const it of items as Record<string, unknown>[]) {
+      if (!it || !(SECCION_TIPOS as readonly unknown[]).includes(it.tipo)) return bad('BAD_REQUEST', 'tipo de sección inválido.')
+      if (!(SECCION_ANSWERS as readonly unknown[]).includes(it.answer)) return bad('BAD_REQUEST', "answer debe ser 'marcado' o 'no_existe'.")
+      if (it.answer === 'marcado' && !isFiniteNumber(it.seconds)) return bad('BAD_REQUEST', 'Una transición marcada necesita seconds.')
+      clean.push({ tipo: it.tipo as string, answer: it.answer as string, ...(it.answer === 'marcado' ? { seconds: it.seconds as number } : {}) })
+    }
+    if (new Set(clean.map((c) => c.tipo)).size !== clean.length) return bad('BAD_REQUEST', 'Una transición está repetida.')
+    return { ok: true, payload: { kind, contentId, items: clean, recompute: true } }
+  }
   if (kind === 'seccion') {
     const e = needContentId()
     if (e) return e

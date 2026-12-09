@@ -7,10 +7,10 @@
  "schema": "ReviewEntry",
  "httpStatus": 200,
  "body": {
-  "contentId": "106719059",
-  "trackId": "106719059",
-  "name": " — Golden Flow (Berdu Remix)",
-  "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
+  "contentId": "129074150",
+  "trackId": "129074150",
+  "name": " — Tempest (Gai Barone & Aubrey Fry Remix)",
+  "path": "C:\\MediaHuman\\Primera tanda\\Agustin Pengov & Tirso Enríquez (AR) - Tempest (Gai Barone & Aubrey Fry Remix).wav",
   "hasGrid": true,
   "status": "vigente",
   "statusDetail": null,
@@ -21,17 +21,18 @@
   "proposedCues": 10,
   "stale": true,
   "dbMatchesDecision": null,
-  "stateHash": "41bc7079e217eef1ece52bee022ebf7d46a0f113c0baf8b06dcad66b5e568af0",
+  "stateHash": "daedd3c4bb67dd0ff7e4af5d089983657057094fe7ba9ec213895f5d0b4b15c2",
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
   "blockedInfo": null,
+  "wouldWrite": true,
   "decision": {
    "schema": "pha_review_decision_v1",
-   "key": "106719059",
-   "content_id": "106719059",
+   "key": "129074150",
+   "content_id": "129074150",
    "track_id": null,
-   "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
+   "path": "C:\\MediaHuman\\Primera tanda\\Agustin Pengov & Tirso Enríquez (AR) - Tempest (Gai Barone & Aubrey Fry Remix).wav",
    "status": "approved",
    "phase_offset_beats": 0,
    "global_shift": {
@@ -39,8 +40,8 @@
     "beats": 0
    },
    "cue_overrides": {},
-   "decided_at": "2026-09-26T17:51:21.723041+00:00",
-   "fingerprint": "49e899a7e6b3a58e19d4db4a2c8a8df23ffe23c5f248da1fb8317d26e866cc43",
+   "decided_at": "2026-09-26T17:51:23.907149+00:00",
+   "fingerprint": "f0c9a724cb2fd2cc1978ab4683712cc18fab7ff40fdcab85eeef77e79c5541f1",
    "history": []
   },
   "summary": {
@@ -50,11 +51,12 @@
    "auto_eligible": true,
    "doubt_score": 0
   },
-  "key": "106719059",
+  "sectionsState": "sin_marcar",
+  "key": "129074150",
   "source": "old",
   "inRekordbox": true,
   "groups": [
-   "rb:2872838642"
+   "rb:101613225"
   ]
  },
  "note": null

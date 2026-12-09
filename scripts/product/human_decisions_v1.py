@@ -64,6 +64,19 @@ CONSUMED_STATUSES = ("unconsumed", "respetada", "conflicto")
 SECCION_TIPOS = ("intro_buildup", "buildup_main", "main_builddown", "builddown_outro")
 SECCION_ANSWERS = ("marcado", "no_existe")
 
+# 2026-12-09: a person's answer to "the new plan puts a cue where you had deleted one" (tipo CUE_CONFLICT_TIPO, kind "cue").
+# "mantener_borrado": the plan drops that cue (their delete is honoured); "aceptar_nuevo": their old delete is revoked
+# (the legacy review_decisions document is NOT edited - this newer decision is what overrides it, and it is append-only).
+CUE_CONFLICT_TIPO = "conflicto_borrado"
+CUE_CONFLICT_ANSWERS = ("mantener_borrado", "aceptar_nuevo")
+# Why a hand-moved/pinned cue or an old phase shift is REPLACED by the new plan (shown in "Qué decidió PHA", never asked). The real reason:
+# HARM does not admit cues pinned by hand - it derives every cue from the track's structure, so there is nothing for a hand-placed cue to attach to.
+CUE_REPLACED_REASON = {
+    "move_or_pin_not_reconciled": "Un cue que moviste o fijaste a mano se reemplazó: HARM no admite cues fijados a mano, calcula cada cue desde la estructura del tema.",
+    "delete_first_cue": "Habías borrado el primer cue del tema: PHA no lo quita, es el punto de partida (sin él el tema no tendría dónde empezar).",
+    "legacy_phase_override_not_reconciled": "Un corrimiento de fase manual de la versión vieja no se usa: HARM no admite correcciones fijadas a mano, la fase la decide con los puntos de apoyo del audio.",
+}
+
 
 def store_dir(override: Path | None = None) -> Path:
     d = override or DEFAULT_STORE_DIR
@@ -118,7 +131,7 @@ def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, pla
     if kind not in KINDS:
         raise ValueError(f"unknown decision kind: {kind!r} (expected one of {KINDS})")
     if (answer not in CLOSING_ANSWERS and answer not in PENDING_ANSWERS
-            and answer not in ("si", "no") and answer not in SECCION_ANSWERS):
+            and answer not in ("si", "no") and answer not in SECCION_ANSWERS and answer not in CUE_CONFLICT_ANSWERS):
         raise ValueError(f"unknown answer: {answer!r}")
     decisions = load(content_id, directory)
     entry = {"decision_id": uuid.uuid4().hex, "kind": kind, "tipo": tipo,
@@ -126,7 +139,8 @@ def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, pla
               "end_seconds": float(end_seconds) if end_seconds is not None else None,
               "grid_fingerprint": grid_fingerprint_value,
               "asked_against_origin": int(plan_origin), "question": question, "answer": answer,
-              "closes": answer in CLOSING_ANSWERS or answer in ("si", "no") or answer in SECCION_ANSWERS,
+              "closes": answer in CLOSING_ANSWERS or answer in ("si", "no") or answer in SECCION_ANSWERS
+              or answer in CUE_CONFLICT_ANSWERS,
               "conservative_default": conservative_default, "consumed_status": "unconsumed",
               "source": source, "answered_at": datetime.now().isoformat(timespec="seconds")}
     decisions.append(entry)
@@ -187,6 +201,18 @@ def section_decisions(content_id: str, directory: Path | None = None) -> dict:
         matching = [d for d in decisions if d["tipo"] == tipo]
         out[tipo] = matching[-1] if matching else None
     return out
+
+
+def cue_conflict_resolutions(content_id: str, directory: Path | None = None) -> list[dict]:
+    """Closed answers to cue conflicts, oldest first (the latest one per position wins - see resolution_for())."""
+    return [d for d in load(content_id, directory)
+            if d["kind"] == "cue" and d["tipo"] == CUE_CONFLICT_TIPO and d["closes"]]
+
+
+def resolution_for(resolutions: list[dict], human_time: float, tol: float = 1.0) -> dict | None:
+    """The latest answer given for the delete the person made at ``human_time`` (matched by TIME, never by number)."""
+    match = [r for r in resolutions if abs(float(r["seconds"]) - float(human_time)) <= tol]
+    return match[-1] if match else None
 
 
 def resolved_voice_for_window(content_id: str, window: dict, directory: Path | None = None,

@@ -198,6 +198,35 @@ async function main() {
     assert.equal(calls.length, before)
   })
 
+  await test('decision: the cue-conflict answer and the 4 energy sections saved together are validated and always recalculate at once', async () => {
+    const { handler, calls } = makeHandler({ decision: { ok: true } })
+    const post = (body: Record<string, unknown>) => handler.handle('POST', '/api/rekordbox-review/decision', q(), body)
+    assert.equal((await post({ kind: 'cue_conflict', contentId: '123', humanTime: 247.8, answer: 'mantener_borrado' }))!.status, 200)
+    assert.deepEqual(calls[0]!.payload, { kind: 'cue_conflict', contentId: '123', humanTime: 247.8, answer: 'mantener_borrado', recompute: true })
+    assert.equal((await post({ kind: 'cue_conflict', contentId: '123', humanTime: 1, answer: 'aceptar_nuevo' }))!.status, 200)
+    for (const bad of [{ humanTime: 'x', answer: 'aceptar_nuevo' }, { humanTime: 1, answer: 'quizas' }, { answer: 'aceptar_nuevo' }]) {
+      assert.equal((await post({ kind: 'cue_conflict', contentId: '123', ...bad }))!.status, 400)
+    }
+    // adjacent voice stretches answered together: validated, and one request (= one recalculation) for the whole group
+    const spans = [{ startSeconds: 10, endSeconds: 26 }, { startSeconds: 26, endSeconds: 42 }]
+    assert.equal((await post({ kind: 'voz_grupo', contentId: '123', answer: 'si', spans, junk: 1 }))!.status, 200)
+    assert.deepEqual(calls[calls.length - 1]!.payload, { kind: 'voz_grupo', contentId: '123', spans, answer: 'si', recompute: true })
+    for (const bad of [{ spans: [], answer: 'si' }, { spans, answer: 'quizas' }, { spans: [{ startSeconds: 5, endSeconds: 5 }], answer: 'no' }, { answer: 'no' }]) {
+      assert.equal((await post({ kind: 'voz_grupo', contentId: '123', ...bad }))!.status, 400)
+    }
+    const items = [
+      { tipo: 'intro_buildup', answer: 'marcado', seconds: 32 }, { tipo: 'buildup_main', answer: 'marcado', seconds: 96 },
+      { tipo: 'main_builddown', answer: 'no_existe' }, { tipo: 'builddown_outro', answer: 'marcado', seconds: 300 },
+    ]
+    assert.equal((await post({ kind: 'secciones', contentId: '123', items }))!.status, 200)
+    assert.deepEqual(calls[calls.length - 1]!.payload, { kind: 'secciones', contentId: '123', items, recompute: true })
+    const before = calls.length
+    assert.equal((await post({ kind: 'secciones', contentId: '123', items: items.slice(0, 3) }))!.status, 400) // all four, always
+    assert.equal((await post({ kind: 'secciones', contentId: '123', items: [...items.slice(0, 3), items[0]] }))!.status, 400) // no repeated transition
+    assert.equal((await post({ kind: 'secciones', contentId: '123', items: [{ ...items[0], seconds: undefined }, ...items.slice(1)] }))!.status, 400) // a mark needs its position
+    assert.equal(calls.length, before)
+  })
+
   await test('health check route is a read-only GET relayed to Python', async () => {
     const report = { ok: true, health: { ok: true, ready_to_write: true, checks: [] } }
     const { handler, calls } = makeHandler({ health: report })

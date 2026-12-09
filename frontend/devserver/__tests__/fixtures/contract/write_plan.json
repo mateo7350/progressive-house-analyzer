@@ -5,10 +5,10 @@
  "url": "/api/rekordbox-review/write",
  "request": {
   "keys": [
-   "46876478"
+   "155254467"
   ],
   "previewHashes": {
-   "46876478": "f77f83283f7b069c64de2b393b824e23c9c3cb041f325b0f5d922110ef805397"
+   "155254467": "0a69f191cc457b1495e312e9e7e30c86feba88d218e42eb3bfa5cfbca64a6855"
   }
  },
  "schema": "WritePlan",
@@ -18,113 +18,108 @@
   "confirmRequired": true,
   "dryRun": true,
   "results": {
-   "46876478": {
+   "155254467": {
     "status": "WOULD_WRITE",
     "reasons": [],
     "write_plan": {
-     "content_id": "46876478",
+     "content_id": "155254467",
      "delete": [
       {
-       "in_ms": 117981,
-       "color": 3,
-       "comment": "PHA 100"
+       "in_ms": 31209,
+       "color": 6,
+       "comment": "PHA 101"
       },
       {
-       "in_ms": 134824,
+       "in_ms": 124868,
        "color": 1,
        "comment": "PHA 111"
       },
       {
-       "in_ms": 151666,
+       "in_ms": 140478,
        "color": 6,
        "comment": "PHA 101"
       },
       {
-       "in_ms": 185350,
+       "in_ms": 202917,
        "color": 7,
        "comment": "PHA 110"
       },
       {
-       "in_ms": 202192,
+       "in_ms": 234137,
        "color": 6,
        "comment": "PHA 101"
       },
       {
-       "in_ms": 235877,
-       "color": 7,
-       "comment": "PHA 110"
+       "in_ms": 265357,
+       "color": 1,
+       "comment": "PHA 111"
       },
       {
-       "in_ms": 269561,
-       "color": 7,
-       "comment": "PHA 110"
-      },
-      {
-       "in_ms": 286403,
+       "in_ms": 312186,
        "color": 3,
        "comment": "PHA 100"
       },
       {
-       "in_ms": 303245,
+       "in_ms": 343406,
+       "color": 7,
+       "comment": "PHA 110"
+      },
+      {
+       "in_ms": 374625,
        "color": 6,
        "comment": "PHA 101"
       },
       {
-       "in_ms": 370614,
-       "color": 6,
-       "comment": "PHA 101"
+       "in_ms": 515114,
+       "color": 3,
+       "comment": "PHA 100"
       }
      ],
      "insert": [
       {
-       "in_ms": 86,
+       "in_ms": 30721,
        "color": 4,
        "comment": "PHA 000"
       },
       {
-       "in_ms": 33771,
-       "color": 6,
-       "comment": "PHA 500"
+       "in_ms": 77551,
+       "color": 2,
+       "comment": "PHA 200"
       },
       {
-       "in_ms": 134824,
+       "in_ms": 233649,
+       "color": 4,
+       "comment": "PHA 000"
+      },
+      {
+       "in_ms": 249259,
+       "color": 2,
+       "comment": "PHA 200"
+      },
+      {
+       "in_ms": 264869,
+       "color": 1,
+       "comment": "PHA 100"
+      },
+      {
+       "in_ms": 296088,
+       "color": 2,
+       "comment": "PHA 200"
+      },
+      {
+       "in_ms": 342918,
        "color": 0,
        "comment": "PHA 010"
       },
       {
-       "in_ms": 151666,
-       "color": 6,
-       "comment": "PHA 500"
+       "in_ms": 374138,
+       "color": 2,
+       "comment": "PHA 200"
       },
       {
-       "in_ms": 185350,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 202192,
-       "color": 5,
-       "comment": "PHA 400"
-      },
-      {
-       "in_ms": 235877,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 286403,
-       "color": 5,
-       "comment": "PHA 400"
-      },
-      {
-       "in_ms": 320088,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 370614,
-       "color": 6,
-       "comment": "PHA 500"
+       "in_ms": 545846,
+       "color": 4,
+       "comment": "PHA 000"
       }
      ]
     },
@@ -133,10 +128,10 @@
   },
   "summary": [
    {
-    "key": "46876478",
+    "key": "155254467",
     "status": "WOULD_WRITE",
     "deleteCount": 10,
-    "insertCount": 10,
+    "insertCount": 9,
     "keptUnrecognizedCount": 0,
     "reasons": []
    }

@@ -125,6 +125,19 @@ class AnswerRecalculatesAtOnceTests(unittest.TestCase):
             self.assertEqual(out["recompute"]["status"], "vigente")
             self.assertIn("ahora está: vigente", out["message"])
 
+    def test_a_group_of_voice_stretches_is_recorded_one_by_one_and_recalculated_once(self):
+        with patch.object(api.rqv, "answer_vocal_question", side_effect=[{"decision_id": "a", "answer": "si"}, {"decision_id": "b", "answer": "si"}]) as ans,              patch.object(api, "_recompute_after_answer", return_value={"attempted": True, "ok": True, "seconds": 0.5, "status": "vigente", "proposedCues": 9, "error": None}) as rc:
+            out = api.cmd_decision({"kind": "voz_grupo", "contentId": "1", "answer": "si", "recompute": True,
+                                    "spans": [{"startSeconds": 10, "endSeconds": 26}, {"startSeconds": 26, "endSeconds": 42}]})
+        self.assertEqual(out["decisionIds"], ["a", "b"])
+        self.assertEqual(ans.call_count, 2)
+        rc.assert_called_once_with("1")                                           # ONE recalculation for the whole group
+        self.assertIn("ahora está: vigente", out["message"])
+
+    def test_a_voice_group_without_stretches_is_refused(self):
+        with self.assertRaises(api.ApiError):
+            api.cmd_decision({"kind": "voz_grupo", "contentId": "1", "answer": "si", "spans": []})
+
     def test_a_failed_recalculation_never_loses_the_answer_and_says_so(self):
         out, _ = self._decide({"kind": "compas", "contentId": "1", "answer": "no_se_puede", "recompute": True},
                               {"attempted": True, "ok": False, "seconds": 1.0, "status": None, "proposedCues": None, "error": "boom"})

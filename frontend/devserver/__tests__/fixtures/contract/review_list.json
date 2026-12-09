@@ -9,266 +9,8 @@
  "body": {
   "ok": true,
   "rekordboxOpen": false,
-  "generatedAt": "2026-12-07T16:06:38.839668",
+  "generatedAt": "2026-12-09T12:33:36.582850",
   "tracks": [
-   {
-    "contentId": "46876478",
-    "trackId": "46876478",
-    "name": " — Babasónicos - Cómo Eran Las Cosas",
-    "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "f77f83283f7b069c64de2b393b824e23c9c3cb041f325b0f5d922110ef805397",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "46876478",
-     "content_id": "46876478",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
-     "status": "corrected",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {
-      "5": {
-       "action": "delete"
-      },
-      "7": {
-       "action": "delete"
-      },
-      "11": {
-       "action": "delete"
-      },
-      "13": {
-       "action": "delete"
-      }
-     },
-     "decided_at": "2026-09-30T17:12:30.107801+00:00",
-     "fingerprint": "d5d95b5ec8bbbe7d00376f641007ac83adebc0f2b58ffc7f15510b6970c1c9d3",
-     "history": [
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "46876478",
-       "content_id": "46876478",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
-       "status": "corrected",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {
-        "5": {
-         "action": "delete"
-        },
-        "11": {
-         "action": "delete"
-        }
-       },
-       "decided_at": "2026-09-30T12:32:05.801892+00:00",
-       "fingerprint": "5280f6750d2f03565ff47649fa88ce688557ebd6d8f5154a98d3ec99640a8035"
-      }
-     ]
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "46876478",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "none"
-    ]
-   },
-   {
-    "contentId": "73721745",
-    "trackId": "73721745",
-    "name": " — Closer To You (Extended Mix)",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "0993c8d04a12c9b2b45aa9c0677c02d5d16c887b18414090932c1d36ccd08f6c",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "73721745",
-     "content_id": "73721745",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-30T18:13:34.382847+00:00",
-     "fingerprint": "916ecf09bbb284f9e822f6588af79b36aec74c7813cedb48b8ce1ccea22351d8",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "73721745",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "106719059",
-    "trackId": "106719059",
-    "name": " — Golden Flow (Berdu Remix)",
-    "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "41bc7079e217eef1ece52bee022ebf7d46a0f113c0baf8b06dcad66b5e568af0",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "106719059",
-     "content_id": "106719059",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-26T17:51:21.723041+00:00",
-     "fingerprint": "49e899a7e6b3a58e19d4db4a2c8a8df23ffe23c5f248da1fb8317d26e866cc43",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "106719059",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:2872838642"
-    ]
-   },
-   {
-    "contentId": "76372739",
-    "trackId": "76372739",
-    "name": " — Insanity",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 6,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "e4fbb1324f3268a4cc0ab488843d8f2ce279f6361f3f0f3e3d685bea971935ad",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "76372739",
-     "content_id": "76372739",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-30T17:21:41.750941+00:00",
-     "fingerprint": "15efba2f3d0a34cfabf9d330a03f8418dbed4e668899c929e3a9543bdbdb17a3",
-     "history": [
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "76372739",
-       "content_id": "76372739",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
-       "status": "approved",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {},
-       "decided_at": "2026-09-26T17:51:19.898312+00:00",
-       "fingerprint": "ae8555707b48a2d1df6ae408299ff45a63157d3839e12a2543fdeddfa2b988b7"
-      }
-     ]
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "76372739",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:101613225"
-    ]
-   },
    {
     "contentId": "155254467",
     "trackId": "155254467",
@@ -281,14 +23,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "a99a269d4b091a65eacbeacd287ffa2c6292e0490d79689ac733d4579eff64e9",
+    "stateHash": "0a69f191cc457b1495e312e9e7e30c86feba88d218e42eb3bfa5cfbca64a6855",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "155254467",
@@ -360,6 +103,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "155254467",
     "source": "old",
     "inRekordbox": true,
@@ -379,14 +123,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 7,
+    "proposedCues": 3,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "1e23caa7a2c993ae98d748e71c4ca52790bc45e4e936671b0a266cfe7adb6c9d",
+    "stateHash": "b25c94e5a74fad7dc5e76bcba362b2329b2fd3093639e6a8e82d9269847df167",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "252022882",
@@ -411,6 +156,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "252022882",
     "source": "old",
     "inRekordbox": true,
@@ -439,6 +185,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "129074150",
@@ -463,6 +210,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "129074150",
     "source": "old",
     "inRekordbox": true,
@@ -485,11 +233,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "d4f90ea35a0b073f7616798d8829b673d46a11bf178eba89cd0b9d39e1e4edde",
+    "stateHash": "0895c680a65dae34b2240214092a43cda8e10dffa179e1d77e0d6852b8c5d857",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "108424102",
@@ -650,6 +399,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "108424102",
     "source": "old",
     "inRekordbox": true,
@@ -672,11 +422,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "301b5544fa56a41f827c31bda190175e26de9b6c2f05ae18acbbd3c24278b74d",
+    "stateHash": "243c4558f3fa47203c893bcdb208308995ea975cd51026375b376551a2b6285d",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "267684948",
@@ -718,6 +469,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "267684948",
     "source": "old",
     "inRekordbox": true,
@@ -745,6 +497,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "175203761",
@@ -769,6 +522,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "175203761",
     "source": "old",
     "inRekordbox": true,
@@ -791,11 +545,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "b8eca695afb6fbf764ed8a8abd4b0fefaca2cf1aaee1655ddd854ec78d3100a4",
+    "stateHash": "d60e900ca87507a64b68e8613eb99bf70a0b944ed289d8e6e6cc9a2d538e350b",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "261679069",
@@ -820,6 +575,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "261679069",
     "source": "old",
     "inRekordbox": true,
@@ -840,14 +596,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 9,
+    "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "c2ec5ff760c2e446a7fc7fce40bdfb7942f603857d39d5b198e4e6146d807f95",
+    "stateHash": "020d9570253b5c0b11a86e48f39b0d291eb04b5769ee0cfe2b34b3106df148a0",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "12941114",
@@ -893,6 +650,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "12941114",
     "source": "old",
     "inRekordbox": true,
@@ -920,6 +678,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "213603649",
@@ -977,6 +736,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "213603649",
     "source": "old",
     "inRekordbox": true,
@@ -999,11 +759,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "1a85e5ad6ae569a45f8f0517481cb937bb7d709ba611a85aa46918f7d73d7174",
+    "stateHash": "e413de463b2c8369868246c973b5597b0ea1fe979f5fca44b3cc5c9be4ef28c6",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "209886777",
@@ -1045,6 +806,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "209886777",
     "source": "old",
     "inRekordbox": true,
@@ -1072,6 +834,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "65348814",
@@ -1096,6 +859,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "65348814",
     "source": "old",
     "inRekordbox": true,
@@ -1115,14 +879,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 9,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "1a620e7d1aeab17b969d4b2f69ae5d1288e101590b2e4731f9682d51c15df0ac",
+    "stateHash": "7d455652c567dae3213ddd799c389c6a4570b2f6da36d5b2b2b30f5d45c09613",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "113002289",
@@ -1137,7 +902,7 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "1a620e7d1aeab17b969d4b2f69ae5d1288e101590b2e4731f9682d51c15df0ac",
+     "fingerprint": "7d455652c567dae3213ddd799c389c6a4570b2f6da36d5b2b2b30f5d45c09613",
      "history": []
     },
     "summary": {
@@ -1147,6 +912,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "113002289",
     "source": "old",
     "inRekordbox": true,
@@ -1166,14 +932,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "684068bc0711f07bb5d0cf0904bdc1166a9a8d49f642778ef55f2103de8929a4",
+    "stateHash": "cd7129ca030e0cc89e9f621d7a46c9a925bdcea970b2a9ec49e9e7c156e06533",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "96246335",
@@ -1198,6 +965,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "96246335",
     "source": "old",
     "inRekordbox": true,
@@ -1225,6 +993,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "211882462",
@@ -1266,6 +1035,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "211882462",
     "source": "old",
     "inRekordbox": true,
@@ -1293,6 +1063,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "215312925",
@@ -1317,6 +1088,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "215312925",
     "source": "old",
     "inRekordbox": true,
@@ -1336,14 +1108,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 8,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "f4ce036d4133ed9c32219802e83e0fc70e744e784b180262add8771781f556db",
+    "stateHash": "e340368fdf38ed35ff830cc6d8abc24cd295ca5881798732e3e060b86e494622",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "26116378",
@@ -1372,6 +1145,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "26116378",
     "source": "old",
     "inRekordbox": true,
@@ -1394,11 +1168,12 @@
     "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "f7f252499777fb4f539c21fde8072ace814998ee29eee62b31344d1ec1e47253",
+    "stateHash": "5ec261ec56e1e24698d3f3e4d9211d3df0a05e321b16125a923d8f1b8e8ab948",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "161857426",
@@ -1448,6 +1223,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "161857426",
     "source": "old",
     "inRekordbox": true,
@@ -1467,14 +1243,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 6,
+    "proposedCues": 4,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "f2674b4e22d00b941b7a14c20f7cd410bdd068dcc61831ca12f4eb5fe20b73c7",
+    "stateHash": "7a2dd385ef96ea3228b691fa3ca9292790746c945b78d8e6b6773e89c2b28d75",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "247272859",
@@ -1499,6 +1276,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "247272859",
     "source": "old",
     "inRekordbox": true,
@@ -1519,14 +1297,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 7,
+    "proposedCues": 5,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "1c28ce0154ec81771bfd553ddfcd777f17556e0cc4010323f25878a03d903197",
+    "stateHash": "768377bbecbfcc4f80c444ea5985180870f556f6a1d77130538adc0c86353203",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "23479637",
@@ -1551,6 +1330,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "23479637",
     "source": "old",
     "inRekordbox": true,
@@ -1579,6 +1359,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "296198380",
@@ -1620,6 +1401,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "296198380",
     "source": "old",
     "inRekordbox": true,
@@ -1639,14 +1421,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "d4df99ee5184d497dc53acfc28eb2ce60d174e166b536ce6c29ae780325d9279",
+    "stateHash": "93cddfee9ec4c20e330946872d284944e1a8bf6c591577a90015368c498ca5dc",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "109113690",
@@ -1671,6 +1454,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "109113690",
     "source": "old",
     "inRekordbox": true,
@@ -1698,6 +1482,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "108006757",
@@ -1722,6 +1507,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "108006757",
     "source": "old",
     "inRekordbox": true,
@@ -1749,6 +1535,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "84528596",
@@ -1773,6 +1560,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "84528596",
     "source": "old",
     "inRekordbox": true,
@@ -1795,11 +1583,12 @@
     "proposedCues": 8,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "9aca5458af2bfb7ad8d89f2c03faec4310322fb525d3f97496821feba2ab6486",
+    "stateHash": "ca5c48bb2fe76d98f450ae2f8ed1aff4caefed2724614197d458adb79c8f2579",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "709006175",
@@ -1848,6 +1637,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "709006175",
     "source": "old",
     "inRekordbox": true,
@@ -1875,6 +1665,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "228952200",
@@ -1899,6 +1690,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "228952200",
     "source": "old",
     "inRekordbox": true,
@@ -1926,6 +1718,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "288360882",
@@ -1950,6 +1743,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "288360882",
     "source": "old",
     "inRekordbox": true,
@@ -1977,6 +1771,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "204327021",
@@ -2018,6 +1813,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "204327021",
     "source": "old",
     "inRekordbox": true,
@@ -2045,6 +1841,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "496248770",
@@ -2086,6 +1883,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "496248770",
     "source": "old",
     "inRekordbox": true,
@@ -2113,6 +1911,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "151529063",
@@ -2137,6 +1936,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "151529063",
     "source": "old",
     "inRekordbox": true,
@@ -2164,6 +1964,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "5205001",
@@ -2205,6 +2006,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "5205001",
     "source": "old",
     "inRekordbox": true,
@@ -2232,6 +2034,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "250178521",
@@ -2273,6 +2076,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "250178521",
     "source": "old",
     "inRekordbox": true,
@@ -2292,14 +2096,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 9,
+    "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "2605ec644f77d90c56dc9745aa1fd01fcdfd15a08ff78786964abab722d238d5",
+    "stateHash": "826e4525c696104087233ffb059793054961ac0cf0884dd153fc0c1eaa7092bb",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "338288414",
@@ -2324,91 +2129,8 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "338288414",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "164847509",
-    "trackId": "164847509",
-    "name": "Christian Hornbostel — Out of the Matrix",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 7,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": "83088d65a7da763850935e39cf5742a4e822ba5a9695e980631e1e08556420d5",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "164847509",
-     "content_id": "164847509",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-10-03T06:38:39.988923+00:00",
-     "fingerprint": "85ce16cfc6ffe8aba5442d04f7acf454558fa94fe492731646a967607ef71ae2",
-     "history": [
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "164847509",
-       "content_id": "164847509",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
-       "status": "approved",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {},
-       "decided_at": "2026-09-30T11:59:12.008965+00:00",
-       "fingerprint": "092f3c2aeefd8115b791aa1e389391af28a824b36c80a49e0e8d427d1c9338ab"
-      },
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "164847509",
-       "content_id": "164847509",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
-       "status": "approved",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {},
-       "decided_at": "2026-09-30T17:11:20.281059+00:00",
-       "fingerprint": "388eb00b3045ab02164c05b0a948116b9b406805b3822cfc39095d5c08f4e4a3"
-      }
-     ]
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "164847509",
     "source": "old",
     "inRekordbox": true,
     "groups": [
@@ -2435,6 +2157,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "216702514",
@@ -2459,87 +2182,8 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "216702514",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "181009759",
-    "trackId": "181009759",
-    "name": "Claudio Cornejo (AR) — Infinity (Extended Mix)",
-    "path": "C:\\MediaHuman\\Primera tanda\\Claudio Cornejo (AR) - Infinity (Extended Mix).wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [
-     {
-      "code": "UNIFIED_PHASE",
-      "severity": "review",
-      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
-      "data": {
-       "bar_status": "confirmado",
-       "phrase_status": "conflicto"
-      }
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "76401d8341df7c8d4531387e74a45edd6b38140580e3fddc5c21fae3d04ee4fb",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "181009759",
-     "content_id": "181009759",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Primera tanda\\Claudio Cornejo (AR) - Infinity (Extended Mix).wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-30T17:28:33.488105+00:00",
-     "fingerprint": "dc7982778f4c548eb91f273ca12f4a1929aa72e6460a2d4bf7df8fb5eb90e25b",
-     "history": [
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "181009759",
-       "content_id": "181009759",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Primera tanda\\Claudio Cornejo (AR) - Infinity (Extended Mix).wav",
-       "status": "approved",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {},
-       "decided_at": "2026-09-26T17:51:23.437762+00:00",
-       "fingerprint": "6998697937d9a42fd191ff30c0ff6a36393603ca44b0226d920bbd32ae70f92a"
-      }
-     ]
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [
-      "UNIFIED_PHASE"
-     ],
-     "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 10
-    },
-    "key": "181009759",
     "source": "old",
     "inRekordbox": true,
     "groups": [
@@ -2566,6 +2210,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "250483682",
@@ -2590,6 +2235,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "250483682",
     "source": "old",
     "inRekordbox": true,
@@ -2618,6 +2264,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "296019180",
@@ -2675,142 +2322,12 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "296019180",
     "source": "old",
     "inRekordbox": true,
     "groups": [
      "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "122051854",
-    "trackId": "122051854",
-    "name": "DJ Ruby — Goldrake",
-    "path": "C:\\MediaHuman\\Primera tanda\\DJ Ruby - Goldrake.wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [
-     {
-      "code": "UNIFIED_PHASE",
-      "severity": "review",
-      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
-      "data": {
-       "bar_status": "confirmado",
-       "phrase_status": "conflicto"
-      }
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "0a6912ebb8a04ad7867d05e21349114a03d8de06705dac149ead7f1bd2fcb09e",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "122051854",
-     "content_id": "122051854",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Primera tanda\\DJ Ruby - Goldrake.wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-30T17:29:23.427728+00:00",
-     "fingerprint": "69440b8e1c7f4450a1462e68cfdb419afd196eb8f6522f0dab41bd42cf2b9076",
-     "history": [
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "122051854",
-       "content_id": "122051854",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Primera tanda\\DJ Ruby - Goldrake.wav",
-       "status": "approved",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {},
-       "decided_at": "2026-09-26T17:51:22.542582+00:00",
-       "fingerprint": "3fc09440a775995a2208c1e34427f9c1e1bfb7d016be76cfb063f7a25960b551"
-      }
-     ]
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [
-      "UNIFIED_PHASE"
-     ],
-     "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 10
-    },
-    "key": "122051854",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "207426366",
-    "trackId": "207426366",
-    "name": "Dabeat & Kamilo Sanclemente — Interstellar Pulse",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Dabeat & Kamilo Sanclemente - Interstellar Pulse.wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 9,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": "e294986d9111967432df1fbd72dc57165ed6dd76941c53adf56d17afae49572c",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "207426366",
-     "content_id": "207426366",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": "e294986d9111967432df1fbd72dc57165ed6dd76941c53adf56d17afae49572c",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "207426366",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:2872838642"
     ]
    },
    {
@@ -2833,6 +2350,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "209890436",
@@ -2857,6 +2375,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "209890436",
     "source": "old",
     "inRekordbox": true,
@@ -2895,6 +2414,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "91626644",
@@ -2921,6 +2441,7 @@
      "auto_eligible": false,
      "doubt_score": 10
     },
+    "sectionsState": "sin_marcar",
     "key": "91626644",
     "source": "old",
     "inRekordbox": true,
@@ -2948,6 +2469,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "76479893",
@@ -2972,6 +2494,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "76479893",
     "source": "old",
     "inRekordbox": true,
@@ -2999,6 +2522,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "63033281",
@@ -3056,6 +2580,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "63033281",
     "source": "old",
     "inRekordbox": true,
@@ -3083,6 +2608,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "64700225",
@@ -3124,6 +2650,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "64700225",
     "source": "old",
     "inRekordbox": true,
@@ -3146,11 +2673,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "ce090107d2d2f21adfd0fba650caa5a74add5fa8c4e871180f991ad9a82c6db6",
+    "stateHash": "b3593de8ca8b02db19151bf14a595613005a7d2c98d90f78153b0f0cb29a981e",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "256072792",
@@ -3175,6 +2703,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "256072792",
     "source": "old",
     "inRekordbox": true,
@@ -3202,6 +2731,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "51829056",
@@ -3226,6 +2756,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "51829056",
     "source": "old",
     "inRekordbox": true,
@@ -3253,6 +2784,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "240032134",
@@ -3294,6 +2826,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "240032134",
     "source": "old",
     "inRekordbox": true,
@@ -3316,11 +2849,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "56608c302f2711fa64a4cdcacb7e2dc6638a5bb4641ae9dae724277c40789fee",
+    "stateHash": "35f5c6c80d249c1689aaa8ec42b712c269c1be584f8984035982b5de3ce7fa1e",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "226218022",
@@ -3362,6 +2896,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "226218022",
     "source": "old",
     "inRekordbox": true,
@@ -3389,6 +2924,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "236244727",
@@ -3413,6 +2949,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "236244727",
     "source": "old",
     "inRekordbox": true,
@@ -3440,6 +2977,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "149937502",
@@ -3481,6 +3019,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "149937502",
     "source": "old",
     "inRekordbox": true,
@@ -3508,6 +3047,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "17257082",
@@ -3532,6 +3072,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "17257082",
     "source": "old",
     "inRekordbox": true,
@@ -3551,14 +3092,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 8,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "453f3a404a4a98438896efb3908d713c39d1c08d6bfa1d3af0ab7561fc7714f5",
+    "stateHash": "7511a918903e2a3d91be2749f1469fd6a60738a11678f3f6dd8df914b3c96a04",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "178962150",
@@ -3600,6 +3142,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "178962150",
     "source": "old",
     "inRekordbox": true,
@@ -3627,6 +3170,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "808660277",
@@ -3651,6 +3195,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "808660277",
     "source": "old",
     "inRekordbox": true,
@@ -3679,6 +3224,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "259751971",
@@ -3720,6 +3266,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "259751971",
     "source": "old",
     "inRekordbox": true,
@@ -3747,6 +3294,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "58573656",
@@ -3771,6 +3319,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "58573656",
     "source": "old",
     "inRekordbox": true,
@@ -3786,28 +3335,19 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "UNIFIED_PHASE",
-      "severity": "review",
-      "reason_es": "Corregido automáticamente: origen movido -1 pulsos (respaldado por 2 fuentes en compás). No pude confirmar dónde arranca la frase: escuchá y confirmá.",
-      "data": {
-       "bar_status": "autocorregido",
-       "phrase_status": "conflicto"
-      }
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 3,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "d2d929153a77a3effd63172cf1f819e36f463d469bfb693fb2738295b742161a",
+    "stateHash": "bb8bc93fc49826fcae98bad0c549cae53ca545a20ff8e0ca55a425a1e325fa50",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "303271594",
@@ -3844,69 +3384,17 @@
     },
     "summary": {
      "blockers": [],
-     "reviews": [
-      "UNIFIED_PHASE"
-     ],
-     "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 10
-    },
-    "key": "303271594",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:2507341152"
-    ]
-   },
-   {
-    "contentId": "273392073",
-    "trackId": "273392073",
-    "name": "Gai Barone, Cary Crank — You Are Becoming (Extended Mix)",
-    "path": "C:\\DJ_Ingestion\\you_are_becoming__extended_mix_.mp3",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 9,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": "3bf2e65665deb76ca702937c059e5a9377537072cdb50b71dfc180a015fabed7",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "273392073",
-     "content_id": "273392073",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": "3bf2e65665deb76ca702937c059e5a9377537072cdb50b71dfc180a015fabed7",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
      "reviews": [],
      "retained": [],
      "auto_eligible": true,
      "doubt_score": 0
     },
-    "key": "273392073",
+    "sectionsState": "sin_marcar",
+    "key": "303271594",
     "source": "old",
     "inRekordbox": true,
     "groups": [
-     "rb:1762552478"
+     "rb:2507341152"
     ]
    },
    {
@@ -3929,6 +3417,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "91021750",
@@ -3953,6 +3442,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "91021750",
     "source": "old",
     "inRekordbox": true,
@@ -3973,14 +3463,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 8,
+    "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "8948cb838fda175bf015831c3842fc4bfd7d9a53ea047af18a95c396e16af6a1",
+    "stateHash": "39e6d828695a9e9cd91018e44f40cabac14cb921b1ec94108c5aa7387ae259e6",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "298358265",
@@ -4022,6 +3513,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "298358265",
     "source": "old",
     "inRekordbox": true,
@@ -4049,6 +3541,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "265604481",
@@ -4073,63 +3566,13 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "265604481",
     "source": "old",
     "inRekordbox": true,
     "groups": [
      "rb:6623570",
      "rb:2872838642"
-    ]
-   },
-   {
-    "contentId": "204076606",
-    "trackId": "204076606",
-    "name": "Gustin, Around Us — The Cause (Original Mix)",
-    "path": "C:\\DJ_Ingestion\\the_cause__original_mix_.mp3",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 9,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": "1f8df9621d3e2dc2503b2e93829b507fa0544f1d981fcba8d5eaf366ddb4129d",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "204076606",
-     "content_id": "204076606",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": "1f8df9621d3e2dc2503b2e93829b507fa0544f1d981fcba8d5eaf366ddb4129d",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "204076606",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
     ]
    },
    {
@@ -4147,11 +3590,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "cb0543ab7206343c0c2145c840a8c2026e4eca01492fd7bf0a160090f0e8d18b",
+    "stateHash": "0aa1632ddf3b211d5c168846820344ef7239dffb21c7fd2425cc7fcd96159d47",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "62087872",
@@ -4225,6 +3669,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "62087872",
     "source": "old",
     "inRekordbox": true,
@@ -4244,14 +3689,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 8,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "193e9bafa57946d98c6241f199c50c46e489ff1adcca006ee5c46509c06bc42b",
+    "stateHash": "caf7ba5679fc941c87ad6645e91e6fe1286a81158e08bc24524a4d7bbfb36a91",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "115785887",
@@ -4280,6 +3726,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "115785887",
     "source": "old",
     "inRekordbox": true,
@@ -4307,6 +3754,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "139291053",
@@ -4331,6 +3779,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "139291053",
     "source": "old",
     "inRekordbox": true,
@@ -4358,6 +3807,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "59216092",
@@ -4399,6 +3849,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "59216092",
     "source": "old",
     "inRekordbox": true,
@@ -4426,6 +3877,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "256111877",
@@ -4450,6 +3902,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "256111877",
     "source": "old",
     "inRekordbox": true,
@@ -4470,14 +3923,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 9,
+    "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "7ec79c6c5ef5b7efa7c09af13d5bb7f5c295aded0dbf463203033185edca8a78",
+    "stateHash": "e8d86f25330c6f78a559438505fec0b2ad51fc17fdb6945c2bb99111ffeda7e6",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "248501944",
@@ -4502,58 +3956,8 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "248501944",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "95112220",
-    "trackId": "95112220",
-    "name": "Guy J — No Drama",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Guy J - No Drama.wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 9,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": "9b968f2b4699d418494f20350b393a532f4ab9a8e8f5f27daf8f61f711734f5e",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "95112220",
-     "content_id": "95112220",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": "9b968f2b4699d418494f20350b393a532f4ab9a8e8f5f27daf8f61f711734f5e",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "95112220",
     "source": "old",
     "inRekordbox": true,
     "groups": [
@@ -4568,19 +3972,9 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "UNIFIED_PHASE",
-      "severity": "review",
-      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
-      "data": {
-       "bar_status": "confirmado",
-       "phrase_status": "conflicto"
-      }
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
@@ -4590,6 +3984,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "83960053",
@@ -4609,13 +4004,12 @@
     },
     "summary": {
      "blockers": [],
-     "reviews": [
-      "UNIFIED_PHASE"
-     ],
+     "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 10
+     "auto_eligible": true,
+     "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "83960053",
     "source": "old",
     "inRekordbox": true,
@@ -4643,6 +4037,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "251366017",
@@ -4667,6 +4062,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "251366017",
     "source": "old",
     "inRekordbox": true,
@@ -4694,6 +4090,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "223054828",
@@ -4751,6 +4148,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "223054828",
     "source": "old",
     "inRekordbox": true,
@@ -4778,6 +4176,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "140582139",
@@ -4819,6 +4218,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "140582139",
     "source": "old",
     "inRekordbox": true,
@@ -4846,6 +4246,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "305855816",
@@ -4887,6 +4288,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "305855816",
     "source": "old",
     "inRekordbox": true,
@@ -4914,6 +4316,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "131988189",
@@ -4938,6 +4341,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "131988189",
     "source": "old",
     "inRekordbox": true,
@@ -4965,6 +4369,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "238219373",
@@ -4989,6 +4394,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "238219373",
     "source": "old",
     "inRekordbox": true,
@@ -5016,6 +4422,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "225606451",
@@ -5040,6 +4447,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "225606451",
     "source": "old",
     "inRekordbox": true,
@@ -5067,6 +4475,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "111735578",
@@ -5091,6 +4500,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "111735578",
     "source": "old",
     "inRekordbox": true,
@@ -5118,6 +4528,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "227502212",
@@ -5142,62 +4553,12 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "227502212",
     "source": "old",
     "inRekordbox": true,
     "groups": [
      "none"
-    ]
-   },
-   {
-    "contentId": "278163048",
-    "trackId": "278163048",
-    "name": "Ilias Katelanos, Plecta, Anonimat — Coaster  (Durante Remix)",
-    "path": "C:\\DJ_Ingestion\\coaster___durante_remix_.mp3",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 9,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": "b1224dc4f235379dd135889d14d22970e41d3444ebd64532c7b218202e821449",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "278163048",
-     "content_id": "278163048",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": "b1224dc4f235379dd135889d14d22970e41d3444ebd64532c7b218202e821449",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "278163048",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
     ]
    },
    {
@@ -5220,6 +4581,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "150079402",
@@ -5261,6 +4623,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "150079402",
     "source": "old",
     "inRekordbox": true,
@@ -5288,6 +4651,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "174621864",
@@ -5382,6 +4746,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "174621864",
     "source": "old",
     "inRekordbox": true,
@@ -5409,6 +4774,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "6976011",
@@ -5433,6 +4799,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "6976011",
     "source": "old",
     "inRekordbox": true,
@@ -5460,6 +4827,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "18312288",
@@ -5484,62 +4852,12 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "18312288",
     "source": "old",
     "inRekordbox": true,
     "groups": [
      "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "71250442",
-    "trackId": "71250442",
-    "name": "Jamie Stevens — Dust (Hernan Cattaneo & Mercurio Remix) (feat. French For Rabbits)",
-    "path": "C:\\MediaHuman\\Primera tanda\\Jamie Stevens - Dust (Hernan Cattaneo & Mercurio Remix) (feat. French For Rabbits).wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": "03b91cbdba905d91903fff8f381dacb94afa5fe99953a5b882c0b895b517a62a",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "71250442",
-     "content_id": "71250442",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": "03b91cbdba905d91903fff8f381dacb94afa5fe99953a5b882c0b895b517a62a",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "71250442",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:101613225"
     ]
    },
    {
@@ -5557,11 +4875,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "fe8f5f735a15495008f071c9c1b48cc240fa0244c9dac067ef74421dc738a4ad",
+    "stateHash": "c673774c840e2edfecb4d4e031bbeee8941f998aa3f90868b198421ea840d456",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "190050909",
@@ -5586,6 +4905,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "190050909",
     "source": "old",
     "inRekordbox": true,
@@ -5605,14 +4925,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "54afecbfc3eb83f3efbb56ff73e6bc0634a91fca9d0d439fe422f2393339451e",
+    "stateHash": "eb0aa5f605230b62a85336e34a736b93210a329ad82f02d3aa7a4916ee128372",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "184982914",
@@ -5637,58 +4958,8 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "184982914",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:2507341152"
-    ]
-   },
-   {
-    "contentId": "822148238",
-    "trackId": "822148238",
-    "name": "Jamie Stevens, Guy J — Tassolem (Don't Worry 'bout Me) (Guy J Remix)",
-    "path": "C:\\DJ_Ingestion\\tassolem__don_t_worry__bout_me___guy_j_remix_.mp3",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": "1e1da0c7345922fcf6d051ebd9daae84ed080b036dc27562a94a2921594bb1b3",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "822148238",
-     "content_id": "822148238",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": "1e1da0c7345922fcf6d051ebd9daae84ed080b036dc27562a94a2921594bb1b3",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "key": "822148238",
     "source": "old",
     "inRekordbox": true,
     "groups": [
@@ -5715,6 +4986,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "616078770",
@@ -5739,6 +5011,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "616078770",
     "source": "old",
     "inRekordbox": true,
@@ -5767,6 +5040,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "151047327",
@@ -5791,6 +5065,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "151047327",
     "source": "old",
     "inRekordbox": true,
@@ -5813,11 +5088,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "ebb1b6e8aec6883c9f08bd72bc82737b952cdf5be34b213a241e8e0bf44a80d0",
+    "stateHash": "95bb0d049d331ce6b9b0860f968fe243647eedecd66bad22f6bc21d5beb628e1",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "146409327",
@@ -5863,6 +5139,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "146409327",
     "source": "old",
     "inRekordbox": true,
@@ -5882,14 +5159,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 7,
+    "proposedCues": 0,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "4905ecc849c7a2439c11fd3d4a016d6de0aa03f1735e83c1f41d9d0f66aeaa28",
+    "stateHash": "816186ce8c957f1932af97f3feb649edb2137963a83a0ba5febff28d52f76a98",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "197332567",
@@ -5904,7 +5182,7 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "4905ecc849c7a2439c11fd3d4a016d6de0aa03f1735e83c1f41d9d0f66aeaa28",
+     "fingerprint": "816186ce8c957f1932af97f3feb649edb2137963a83a0ba5febff28d52f76a98",
      "history": []
     },
     "summary": {
@@ -5914,6 +5192,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "197332567",
     "source": "old",
     "inRekordbox": true,
@@ -5941,6 +5220,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "260895994",
@@ -5965,6 +5245,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "260895994",
     "source": "old",
     "inRekordbox": true,
@@ -5992,6 +5273,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "267522164",
@@ -6016,6 +5298,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "267522164",
     "source": "old",
     "inRekordbox": true,
@@ -6044,6 +5327,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "267136888",
@@ -6101,6 +5385,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "267136888",
     "source": "old",
     "inRekordbox": true,
@@ -6128,6 +5413,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "126130494",
@@ -6152,6 +5438,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "126130494",
     "source": "old",
     "inRekordbox": true,
@@ -6179,6 +5466,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "107218331",
@@ -6220,6 +5508,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "107218331",
     "source": "old",
     "inRekordbox": true,
@@ -6247,6 +5536,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "174550395",
@@ -6271,6 +5561,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "174550395",
     "source": "old",
     "inRekordbox": true,
@@ -6299,6 +5590,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "826208157",
@@ -6323,6 +5615,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "826208157",
     "source": "old",
     "inRekordbox": true,
@@ -6350,6 +5643,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "606691724",
@@ -6391,6 +5685,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "606691724",
     "source": "old",
     "inRekordbox": true,
@@ -6418,6 +5713,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "71735242",
@@ -6442,6 +5738,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "71735242",
     "source": "old",
     "inRekordbox": true,
@@ -6469,6 +5766,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "199952926",
@@ -6493,6 +5791,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "199952926",
     "source": "old",
     "inRekordbox": true,
@@ -6512,14 +5811,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 8,
+    "proposedCues": 6,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "ec4f315ff629d1cb73f5f19a518256af7e939adefcef9c7ebaa65e5909cf850a",
+    "stateHash": "29484cd1387aff67d7d781695285cd5e58d39ab80ccf06116a136373ef449fe4",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "948461238",
@@ -6544,6 +5844,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "948461238",
     "source": "old",
     "inRekordbox": true,
@@ -6567,11 +5868,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "de3e34134b8d7a55c75d0965f658295ae74dd3ab55bad142c7ae9655c77f1fcc",
+    "stateHash": "3e9417b480f98f69ce6f8c4a5ca2cb625c10ae84d57f7a0642f7a0871d04ff44",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "309048519",
@@ -6596,6 +5898,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "309048519",
     "source": "old",
     "inRekordbox": true,
@@ -6615,14 +5918,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 8,
+    "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "0c86e4080460b798b5e0c8ab9cb04fd39a8db709c6608d546bbad3454b833c96",
+    "stateHash": "8c7600b3dce6160ccc371b7298eee1ae7b000c00d3bc4f800f342f5e8ad6e0d5",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "994643736",
@@ -6647,6 +5951,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "994643736",
     "source": "old",
     "inRekordbox": true,
@@ -6674,6 +5979,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "257014405",
@@ -6698,6 +6004,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "257014405",
     "source": "old",
     "inRekordbox": true,
@@ -6725,6 +6032,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "324553210",
@@ -6749,6 +6057,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "324553210",
     "source": "old",
     "inRekordbox": true,
@@ -6768,14 +6077,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 7,
+    "proposedCues": 5,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "5f833b17dedc54b9e849c7ea8fdaa6e5d6c31a061c6f615e39a05f8a68032f86",
+    "stateHash": "25f56d7cf3ee2f9d6c6409d3c171ba6bb6735053d2661446e6fb8cf9ef72f69a",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "137865808",
@@ -6817,6 +6127,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "137865808",
     "source": "old",
     "inRekordbox": true,
@@ -6844,6 +6155,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "125590215",
@@ -6868,6 +6180,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "125590215",
     "source": "old",
     "inRekordbox": true,
@@ -6895,6 +6208,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "97687618",
@@ -6919,6 +6233,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "97687618",
     "source": "old",
     "inRekordbox": true,
@@ -6938,14 +6253,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 1,
-    "stale": false,
+    "proposedCues": 7,
+    "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "b718d9658b4d3f332d8a19d14d9fb5c6b0daaaf7be28649368595d15664fdb51",
+    "stateHash": "5fe891501fe47f7e1214116081ea630f6c47b83373144ca39b8a84a197d5b38a",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "13668148",
@@ -6970,6 +6286,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "13668148",
     "source": "old",
     "inRekordbox": true,
@@ -6998,6 +6315,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "212186868",
@@ -7022,6 +6340,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "212186868",
     "source": "old",
     "inRekordbox": true,
@@ -7041,14 +6360,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 9,
+    "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "2d5a2a2bf5ae2067bc9a8410591996c0fbb1a5527fdc20332faca4b124a052fc",
+    "stateHash": "2c043920bfce4a5df871969466ce03877d5c3ff887ee88f7dc86c1d23753521b",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "64427427",
@@ -7090,74 +6410,12 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "64427427",
     "source": "old",
     "inRekordbox": true,
     "groups": [
      "rb:2507341152"
-    ]
-   },
-   {
-    "contentId": "159853505",
-    "trackId": "159853505",
-    "name": "Lonya — Sadness (Ziger Remix)",
-    "path": "C:\\MediaHuman\\Primera tanda\\Lonya - Sadness (Ziger Remix).wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [
-     {
-      "code": "UNIFIED_PHASE",
-      "severity": "review",
-      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
-      "data": {
-       "bar_status": "confirmado",
-       "phrase_status": "conflicto"
-      }
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
-    "manualEdit": false,
-    "proposedCues": 9,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "7cfa2642e86901262b10d8b3f9e72dc69822da726ba205175c95a0fb61a39f06",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "159853505",
-     "content_id": "159853505",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Primera tanda\\Lonya - Sadness (Ziger Remix).wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-26T17:51:20.442048+00:00",
-     "fingerprint": "c5102a2c38c3b794a65acd26ec32097a31e0bb16ada5837ef34a74d2ffb0372d",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [
-      "UNIFIED_PHASE"
-     ],
-     "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 10
-    },
-    "key": "159853505",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:101613225"
     ]
    },
    {
@@ -7180,6 +6438,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "254362120",
@@ -7204,6 +6463,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "254362120",
     "source": "old",
     "inRekordbox": true,
@@ -7223,14 +6483,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 9,
+    "proposedCues": 8,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "425f492b202b2686bbabdebd15422eee849a3be2025038f877d67ec46bf90e01",
+    "stateHash": "3bbfb1b12226223a13a30b5afb4c5455e4e6ef72666203996f3324058f12f3fe",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "109260677",
@@ -7245,7 +6506,7 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "425f492b202b2686bbabdebd15422eee849a3be2025038f877d67ec46bf90e01",
+     "fingerprint": "3bbfb1b12226223a13a30b5afb4c5455e4e6ef72666203996f3324058f12f3fe",
      "history": []
     },
     "summary": {
@@ -7255,6 +6516,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "109260677",
     "source": "old",
     "inRekordbox": true,
@@ -7282,6 +6544,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "30210812",
@@ -7323,6 +6586,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "30210812",
     "source": "old",
     "inRekordbox": true,
@@ -7350,6 +6614,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "71487978",
@@ -7374,6 +6639,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "71487978",
     "source": "old",
     "inRekordbox": true,
@@ -7401,6 +6667,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "536124026",
@@ -7442,6 +6709,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "536124026",
     "source": "old",
     "inRekordbox": true,
@@ -7464,11 +6732,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "8394259c2e8b9d46c6c59c484105ecfa212e2ac8e3e9bf4386b025e5fbd65e5d",
+    "stateHash": "0dbb69f5d7026cca8b6eab3b460b04efaaf399ef3ad7d2332cacfea55de1770a",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "132714786",
@@ -7571,6 +6840,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "132714786",
     "source": "old",
     "inRekordbox": true,
@@ -7598,6 +6868,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "267113639",
@@ -7622,6 +6893,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "267113639",
     "source": "old",
     "inRekordbox": true,
@@ -7649,6 +6921,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "287522618",
@@ -7690,6 +6963,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "287522618",
     "source": "old",
     "inRekordbox": true,
@@ -7717,6 +6991,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "220139152",
@@ -7758,6 +7033,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "220139152",
     "source": "old",
     "inRekordbox": true,
@@ -7785,6 +7061,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "255435146",
@@ -7809,6 +7086,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "255435146",
     "source": "old",
     "inRekordbox": true,
@@ -7836,6 +7114,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "220526404",
@@ -7881,6 +7160,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "220526404",
     "source": "old",
     "inRekordbox": true,
@@ -7908,6 +7188,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "190209968",
@@ -7949,6 +7230,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "190209968",
     "source": "old",
     "inRekordbox": true,
@@ -7976,6 +7258,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "49006566",
@@ -8017,6 +7300,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "49006566",
     "source": "old",
     "inRekordbox": true,
@@ -8044,6 +7328,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "176949103",
@@ -8068,6 +7353,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "176949103",
     "source": "old",
     "inRekordbox": true,
@@ -8096,6 +7382,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "178895511",
@@ -8120,6 +7407,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "178895511",
     "source": "old",
     "inRekordbox": true,
@@ -8147,6 +7435,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "177587760",
@@ -8171,6 +7460,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "177587760",
     "source": "old",
     "inRekordbox": true,
@@ -8198,6 +7488,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "306935407",
@@ -8222,6 +7513,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "306935407",
     "source": "old",
     "inRekordbox": true,
@@ -8249,6 +7541,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "287811539",
@@ -8273,6 +7566,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "287811539",
     "source": "old",
     "inRekordbox": true,
@@ -8292,14 +7586,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "c30feb528c183dfa0ca0c227df6d8e8d03d7c69d4ffac3ba1a92ab0f707ad76d",
+    "stateHash": "a0caa4f4754bda7b780b6eba9b0cd1bbde01978c270a13e9ed21fbf01fdbdc1e",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "93204209",
@@ -8324,6 +7619,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "93204209",
     "source": "old",
     "inRekordbox": true,
@@ -8351,6 +7647,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "61677323",
@@ -8375,6 +7672,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "61677323",
     "source": "old",
     "inRekordbox": true,
@@ -8394,14 +7692,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "c5318544fbb5bd6fe3c6891fd88e86f6fe75378dedab304c53cf5a799849fe5c",
+    "stateHash": "6bb262463980b2e3f7de99b6bc5eaaf3a624c4ea41f5dac82d39838f127be2f5",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "334987008",
@@ -8430,6 +7729,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "334987008",
     "source": "old",
     "inRekordbox": true,
@@ -8457,6 +7757,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "222004983",
@@ -8522,6 +7823,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "222004983",
     "source": "old",
     "inRekordbox": true,
@@ -8549,6 +7851,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "177411067",
@@ -8573,6 +7876,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "177411067",
     "source": "old",
     "inRekordbox": true,
@@ -8600,6 +7904,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "47818268",
@@ -8624,6 +7929,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "47818268",
     "source": "old",
     "inRekordbox": true,
@@ -8643,14 +7949,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 7,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "8218321c10abcfa6e85a90755d136abbcd2de4e4abd6978e74e9cb9867b07d6f",
+    "stateHash": "fc59715de1ff83ddb26dc0fba29d8653a1351e53614be868e64350fb9d96a09a",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "186323791",
@@ -8703,6 +8010,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "186323791",
     "source": "old",
     "inRekordbox": true,
@@ -8730,6 +8038,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "221586493",
@@ -8754,6 +8063,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "221586493",
     "source": "old",
     "inRekordbox": true,
@@ -8781,6 +8091,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "186920533",
@@ -8805,6 +8116,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "186920533",
     "source": "old",
     "inRekordbox": true,
@@ -8824,14 +8136,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 9,
+    "proposedCues": 5,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "a733b9c5906a44a5181864ea5f7b28a5110b274b4b9f9684e100669d833093ef",
+    "stateHash": "d7798ee60b39379c17d71639d958099fad5a1d8c84d5b7606b16a1c98eea67c6",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "216411193",
@@ -8856,6 +8169,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "216411193",
     "source": "old",
     "inRekordbox": true,
@@ -8883,6 +8197,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "225256069",
@@ -8907,6 +8222,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "225256069",
     "source": "old",
     "inRekordbox": true,
@@ -8934,6 +8250,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "147065937",
@@ -8958,6 +8275,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "147065937",
     "source": "old",
     "inRekordbox": true,
@@ -8985,6 +8303,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "67289614",
@@ -9009,6 +8328,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "67289614",
     "source": "old",
     "inRekordbox": true,
@@ -9024,19 +8344,9 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [
-     {
-      "code": "UNIFIED_PHASE",
-      "severity": "review",
-      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
-      "data": {
-       "bar_status": "confirmado",
-       "phrase_status": "conflicto"
-      }
-     }
-    ],
-    "eligible": false,
-    "eligibilityReason": "Tiene dudas: revisalas.",
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
     "manualEdit": false,
     "proposedCues": 7,
     "stale": true,
@@ -9046,6 +8356,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "295983914",
@@ -9065,13 +8376,12 @@
     },
     "summary": {
      "blockers": [],
-     "reviews": [
-      "UNIFIED_PHASE"
-     ],
+     "reviews": [],
      "retained": [],
-     "auto_eligible": false,
-     "doubt_score": 10
+     "auto_eligible": true,
+     "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "295983914",
     "source": "old",
     "inRekordbox": true,
@@ -9099,6 +8409,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "137127251",
@@ -9184,6 +8495,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "137127251",
     "source": "old",
     "inRekordbox": true,
@@ -9206,11 +8518,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "ed221e71f99fd235ea2bc4c806579c07ee7bc4090f5eb96b8f19b55a30d06ddf",
+    "stateHash": "f76789ac8f3834d803b1af73124eab0d83e265c32d419f9d7f84e69e58e90706",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "52729345",
@@ -9239,6 +8552,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "52729345",
     "source": "old",
     "inRekordbox": true,
@@ -9258,14 +8572,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "f03eddbbae986f3be86fae65b6741b0f7373a511f7928c44b82e304ea509abc4",
+    "stateHash": "c8a8ca40efabeff140aa178b657372684e7cebe990a00e11faf9e572cc2d640d",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "67680444",
@@ -9307,6 +8622,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "67680444",
     "source": "old",
     "inRekordbox": true,
@@ -9334,6 +8650,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "195172233",
@@ -9391,6 +8708,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "195172233",
     "source": "old",
     "inRekordbox": true,
@@ -9418,6 +8736,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "165172491",
@@ -9442,6 +8761,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "165172491",
     "source": "old",
     "inRekordbox": true,
@@ -9469,6 +8789,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "41978304",
@@ -9493,6 +8814,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "41978304",
     "source": "old",
     "inRekordbox": true,
@@ -9520,6 +8842,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "147044248",
@@ -9544,6 +8867,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "147044248",
     "source": "old",
     "inRekordbox": true,
@@ -9571,6 +8895,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "6406958",
@@ -9612,6 +8937,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "6406958",
     "source": "old",
     "inRekordbox": true,
@@ -9639,6 +8965,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "88456727",
@@ -9663,6 +8990,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "88456727",
     "source": "old",
     "inRekordbox": true,
@@ -9685,11 +9013,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "b4b96ab87918cef3fdb751ef384bde7b2c255cae7a6f8588f02e552b1bc9f54a",
+    "stateHash": "54b6fa0fc54783e7ac0afe0363fe3d981c93cc460933bfae244cc6b665899bdf",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "132269919",
@@ -9714,6 +9043,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "132269919",
     "source": "old",
     "inRekordbox": true,
@@ -9741,6 +9071,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "34953003",
@@ -9782,6 +9113,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "34953003",
     "source": "old",
     "inRekordbox": true,
@@ -9809,6 +9141,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "130996054",
@@ -9833,6 +9166,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "130996054",
     "source": "old",
     "inRekordbox": true,
@@ -9860,6 +9194,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "30645449",
@@ -9884,6 +9219,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "30645449",
     "source": "old",
     "inRekordbox": true,
@@ -9911,6 +9247,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "131536830",
@@ -9935,6 +9272,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "131536830",
     "source": "old",
     "inRekordbox": true,
@@ -9962,6 +9300,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "523140149",
@@ -10035,6 +9374,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "523140149",
     "source": "old",
     "inRekordbox": true,
@@ -10062,6 +9402,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "196325851",
@@ -10086,6 +9427,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "196325851",
     "source": "old",
     "inRekordbox": true,
@@ -10113,6 +9455,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "454252404",
@@ -10137,6 +9480,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "454252404",
     "source": "old",
     "inRekordbox": true,
@@ -10164,6 +9508,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "14112346",
@@ -10205,6 +9550,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "14112346",
     "source": "old",
     "inRekordbox": true,
@@ -10232,6 +9578,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "150441921",
@@ -10256,6 +9603,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "150441921",
     "source": "old",
     "inRekordbox": true,
@@ -10284,6 +9632,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "33809381",
@@ -10325,6 +9674,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "33809381",
     "source": "old",
     "inRekordbox": true,
@@ -10352,6 +9702,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "258400716",
@@ -10376,6 +9727,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "258400716",
     "source": "old",
     "inRekordbox": true,
@@ -10403,6 +9755,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "179335466",
@@ -10427,6 +9780,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "179335466",
     "source": "old",
     "inRekordbox": true,
@@ -10454,6 +9808,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "128606484",
@@ -10478,6 +9833,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "128606484",
     "source": "old",
     "inRekordbox": true,
@@ -10505,6 +9861,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "75682617",
@@ -10529,6 +9886,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "75682617",
     "source": "old",
     "inRekordbox": true,
@@ -10556,6 +9914,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "174984092",
@@ -10580,6 +9939,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "174984092",
     "source": "old",
     "inRekordbox": true,
@@ -10599,14 +9959,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 8,
+    "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "addd00f52f91cbeb8038b946b2b4a1ffd7a50decd546ade02a7960b62427cb99",
+    "stateHash": "a5fadee1985bebcaa484b64b7136e73bed68d6de24b030f351611e732ca2b8cb",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "102974150",
@@ -10631,6 +9992,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "102974150",
     "source": "old",
     "inRekordbox": true,
@@ -10651,14 +10013,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 8,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "326acbe6c6859af1858557eb27229d01344ec9ac7a57d395196d27dfc7442811",
+    "stateHash": "c8eb86f54eb70b1c1d5b7b866c83ecd7f5d796aeb8832d9e10168ea9319148f0",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "49008435",
@@ -10700,6 +10063,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "49008435",
     "source": "old",
     "inRekordbox": true,
@@ -10727,6 +10091,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "145398320",
@@ -10768,6 +10133,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "145398320",
     "source": "old",
     "inRekordbox": true,
@@ -10795,6 +10161,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "825063159",
@@ -10819,6 +10186,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "825063159",
     "source": "old",
     "inRekordbox": true,
@@ -10838,14 +10206,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 7,
+    "proposedCues": 6,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "4688134cc05df69bff0209169ed82b0241afa32e66b5bdc8fae7c5ee6f4e198b",
+    "stateHash": "390ab9549ce99dd8e89f4fb6b4b1e786db3ce462718f55920ce39f70e9d2e9a9",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "334665148",
@@ -10895,6 +10264,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "334665148",
     "source": "old",
     "inRekordbox": true,
@@ -10922,6 +10292,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "265053653",
@@ -10946,6 +10317,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "265053653",
     "source": "old",
     "inRekordbox": true,
@@ -10969,11 +10341,12 @@
     "proposedCues": 10,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "9ad35c592929ebaad9f589d7d55288932dad722eb0c1d333c3c7a3d5c2be5991",
+    "stateHash": "863b283701de88aa224bc3b27c90f068a60d78c4cbbe13fd7108e09bb9fa4e6d",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "220616421",
@@ -10988,7 +10361,7 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "9ad35c592929ebaad9f589d7d55288932dad722eb0c1d333c3c7a3d5c2be5991",
+     "fingerprint": "863b283701de88aa224bc3b27c90f068a60d78c4cbbe13fd7108e09bb9fa4e6d",
      "history": []
     },
     "summary": {
@@ -10998,6 +10371,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "220616421",
     "source": "old",
     "inRekordbox": true,
@@ -11020,11 +10394,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "b0a5f8fb818b8b346beb9fcd17b0b02ffb3e78db45ff770d17b6a9cc917b5143",
+    "stateHash": "7a2a56b8fce615ce3489a066798c1c3c60a2b0248350b1a920024a31f122d110",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "829613779",
@@ -11132,6 +10507,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "829613779",
     "source": "old",
     "inRekordbox": true,
@@ -11154,11 +10530,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "7d3909eb0dbdf1ed2cd880031c43fbc8408011bcfa06181125727300788e84dd",
+    "stateHash": "5bc0482818f6e85ab0b2950f45766c02482499157c53485fc5ab934c93ff350b",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "248845745",
@@ -11187,6 +10564,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "248845745",
     "source": "old",
     "inRekordbox": true,
@@ -11214,6 +10592,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "131082997",
@@ -11238,6 +10617,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "131082997",
     "source": "old",
     "inRekordbox": true,
@@ -11265,6 +10645,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "121895210",
@@ -11289,6 +10670,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "121895210",
     "source": "old",
     "inRekordbox": true,
@@ -11316,6 +10698,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "155203788",
@@ -11340,6 +10723,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "155203788",
     "source": "old",
     "inRekordbox": true,
@@ -11367,6 +10751,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "328999441",
@@ -11391,6 +10776,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "328999441",
     "source": "old",
     "inRekordbox": true,
@@ -11419,6 +10805,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "221225848",
@@ -11443,6 +10830,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "221225848",
     "source": "old",
     "inRekordbox": true,
@@ -11471,6 +10859,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "113804395",
@@ -11495,6 +10884,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "113804395",
     "source": "old",
     "inRekordbox": true,
@@ -11515,14 +10905,15 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 10,
+    "proposedCues": 9,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "5c1e63924836d3982022045494846eb0b9bcf7b2faf023631c41ca004efadb23",
+    "stateHash": "716fa979a621a44fc145be05ed10ed191d9c9fb3e14f5adf469064b67559ad0d",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "129975164",
@@ -11537,7 +10928,7 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "5c1e63924836d3982022045494846eb0b9bcf7b2faf023631c41ca004efadb23",
+     "fingerprint": "716fa979a621a44fc145be05ed10ed191d9c9fb3e14f5adf469064b67559ad0d",
      "history": []
     },
     "summary": {
@@ -11547,6 +10938,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "129975164",
     "source": "old",
     "inRekordbox": true,
@@ -11569,11 +10961,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "f580d3757367650bbca57d6af2b3b2ace1937fb728af2d58f239395b3be6887a",
+    "stateHash": "921fef152a8774686efa4af179f7c2cd5776dae614578cb9414de4e9d8d0e787",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "469085094",
@@ -11598,6 +10991,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "469085094",
     "source": "old",
     "inRekordbox": true,
@@ -11626,6 +11020,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "196326859",
@@ -11691,6 +11086,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "196326859",
     "source": "old",
     "inRekordbox": true,
@@ -11713,11 +11109,12 @@
     "proposedCues": 10,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "7c197a3ba8d754fab99164f9c8bc10c09fba42f24c3765caca0f7e899ded797c",
+    "stateHash": "97887edb43d6a59994e5157e0e0877f875c9c7a5c1f962c526e4ad282d272fcf",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "57911377",
@@ -11732,7 +11129,7 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "7c197a3ba8d754fab99164f9c8bc10c09fba42f24c3765caca0f7e899ded797c",
+     "fingerprint": "97887edb43d6a59994e5157e0e0877f875c9c7a5c1f962c526e4ad282d272fcf",
      "history": []
     },
     "summary": {
@@ -11742,6 +11139,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "57911377",
     "source": "old",
     "inRekordbox": true,
@@ -11769,6 +11167,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "162700902",
@@ -11793,6 +11192,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "162700902",
     "source": "old",
     "inRekordbox": true,
@@ -11820,6 +11220,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "39644967",
@@ -11844,6 +11245,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "39644967",
     "source": "old",
     "inRekordbox": true,
@@ -11871,6 +11273,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "151375374",
@@ -11895,6 +11298,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "151375374",
     "source": "old",
     "inRekordbox": true,
@@ -11922,6 +11326,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "82237742",
@@ -11946,6 +11351,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "82237742",
     "source": "old",
     "inRekordbox": true,
@@ -11973,6 +11379,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "100980813",
@@ -11997,6 +11404,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "100980813",
     "source": "old",
     "inRekordbox": true,
@@ -12024,6 +11432,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "209090523",
@@ -12065,6 +11474,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "209090523",
     "source": "old",
     "inRekordbox": true,
@@ -12087,11 +11497,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "e7500889cccd43438afdc81e1e7ecd7f56bce372acc84ee4b83f0c22c64d3b6f",
+    "stateHash": "a9e35f2860d2f7ecddcde49521b16fed9c0e6d59904aaa66b4719780e831dd63",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "268160986",
@@ -12166,6 +11577,7 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "268160986",
     "source": "old",
     "inRekordbox": true,
@@ -12193,6 +11605,7 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "392309904",
@@ -12217,11 +11630,491 @@
      "auto_eligible": true,
      "doubt_score": 0
     },
+    "sectionsState": "sin_marcar",
     "key": "392309904",
     "source": "old",
     "inRekordbox": true,
     "groups": [
      "rb:1762552478"
+    ]
+   },
+   {
+    "contentId": "46876478",
+    "trackId": "46876478",
+    "name": " — Babasónicos - Cómo Eran Las Cosas",
+    "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
+    "hasGrid": true,
+    "status": "desactualizado",
+    "statusDetail": "cambió: decisions_fingerprint",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Plan desactualizado (cambió: decisions_fingerprint) - hace falta recalcular.",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "46876478",
+     "content_id": "46876478",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "46876478",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "none"
+    ]
+   },
+   {
+    "contentId": "73721745",
+    "trackId": "73721745",
+    "name": " — Closer To You (Extended Mix)",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
+    "hasGrid": true,
+    "status": "desactualizado",
+    "statusDetail": "cambió: decisions_fingerprint",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Plan desactualizado (cambió: decisions_fingerprint) - hace falta recalcular.",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "73721745",
+     "content_id": "73721745",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "73721745",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
+    "contentId": "106719059",
+    "trackId": "106719059",
+    "name": " — Golden Flow (Berdu Remix)",
+    "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
+    "hasGrid": true,
+    "status": "bloqueado",
+    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": {
+     "origin": 2,
+     "delta": 0,
+     "production_delta": 0,
+     "bar_status": "conflicto",
+     "phrase_status": "no_evaluada",
+     "severity": "bloqueante",
+     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+     "support": {
+      "compás": 2,
+      "bar_candidate_rb": 2,
+      "bar_candidate_anchor": null,
+      "bar_votes": [
+       2,
+       3
+      ]
+     },
+     "rb_bar_residue": 2,
+     "o_cur": 2,
+     "n_anchors": 2,
+     "origin_source": "resolver"
+    },
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "106719059",
+     "content_id": "106719059",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "106719059",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:2872838642"
+    ]
+   },
+   {
+    "contentId": "76372739",
+    "trackId": "76372739",
+    "name": " — Insanity",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
+    "hasGrid": true,
+    "status": "bloqueado",
+    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": {
+     "origin": 2,
+     "delta": 0,
+     "production_delta": 0,
+     "bar_status": "conflicto",
+     "phrase_status": "no_evaluada",
+     "severity": "bloqueante",
+     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+     "support": {
+      "compás": 2,
+      "bar_candidate_rb": 2,
+      "bar_candidate_anchor": null,
+      "bar_votes": [
+       2,
+       3
+      ]
+     },
+     "rb_bar_residue": 2,
+     "o_cur": 2,
+     "n_anchors": 2,
+     "origin_source": "resolver"
+    },
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "76372739",
+     "content_id": "76372739",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "76372739",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:101613225"
+    ]
+   },
+   {
+    "contentId": "164847509",
+    "trackId": "164847509",
+    "name": "Christian Hornbostel — Out of the Matrix",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
+    "hasGrid": true,
+    "status": "bloqueado",
+    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": {
+     "origin": 2,
+     "delta": 0,
+     "production_delta": 0,
+     "bar_status": "conflicto",
+     "phrase_status": "no_evaluada",
+     "severity": "bloqueante",
+     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+     "support": {
+      "compás": 2,
+      "bar_candidate_rb": 2,
+      "bar_candidate_anchor": null,
+      "bar_votes": [
+       2,
+       3
+      ]
+     },
+     "rb_bar_residue": 2,
+     "o_cur": 2,
+     "n_anchors": 2,
+     "origin_source": "resolver"
+    },
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "164847509",
+     "content_id": "164847509",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "164847509",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
+    "contentId": "181009759",
+    "trackId": "181009759",
+    "name": "Claudio Cornejo (AR) — Infinity (Extended Mix)",
+    "path": "C:\\MediaHuman\\Primera tanda\\Claudio Cornejo (AR) - Infinity (Extended Mix).wav",
+    "hasGrid": true,
+    "status": "desactualizado",
+    "statusDetail": "cambió: decisions_fingerprint",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Plan desactualizado (cambió: decisions_fingerprint) - hace falta recalcular.",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "181009759",
+     "content_id": "181009759",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "181009759",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
+    "contentId": "122051854",
+    "trackId": "122051854",
+    "name": "DJ Ruby — Goldrake",
+    "path": "C:\\MediaHuman\\Primera tanda\\DJ Ruby - Goldrake.wav",
+    "hasGrid": true,
+    "status": "desactualizado",
+    "statusDetail": "cambió: decisions_fingerprint",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Plan desactualizado (cambió: decisions_fingerprint) - hace falta recalcular.",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "122051854",
+     "content_id": "122051854",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "122051854",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
+    "contentId": "207426366",
+    "trackId": "207426366",
+    "name": "Dabeat & Kamilo Sanclemente — Interstellar Pulse",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Dabeat & Kamilo Sanclemente - Interstellar Pulse.wav",
+    "hasGrid": true,
+    "status": "pendiente_de_reanalisis",
+    "statusDetail": "sin plan HARM calculado todavía",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "207426366",
+     "content_id": "207426366",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "207426366",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:2872838642"
     ]
    },
    {
@@ -12244,6 +12137,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12287,6 +12182,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12311,6 +12208,79 @@
     ]
    },
    {
+    "contentId": "273392073",
+    "trackId": "273392073",
+    "name": "Gai Barone, Cary Crank — You Are Becoming (Extended Mix)",
+    "path": "C:\\DJ_Ingestion\\you_are_becoming__extended_mix_.mp3",
+    "hasGrid": true,
+    "status": "bloqueado",
+    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": {
+     "origin": 2,
+     "delta": 0,
+     "production_delta": 0,
+     "bar_status": "conflicto",
+     "phrase_status": "no_evaluada",
+     "severity": "bloqueante",
+     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+     "support": {
+      "compás": 2,
+      "bar_candidate_rb": 2,
+      "bar_candidate_anchor": null,
+      "bar_votes": [
+       2,
+       3
+      ]
+     },
+     "rb_bar_residue": 2,
+     "o_cur": 2,
+     "n_anchors": 2,
+     "origin_source": "resolver"
+    },
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "273392073",
+     "content_id": "273392073",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "273392073",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
     "contentId": null,
     "trackId": null,
     "name": "George Alhabel - Xfalls",
@@ -12330,6 +12300,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12354,6 +12326,131 @@
     ]
    },
    {
+    "contentId": "204076606",
+    "trackId": "204076606",
+    "name": "Gustin, Around Us — The Cause (Original Mix)",
+    "path": "C:\\DJ_Ingestion\\the_cause__original_mix_.mp3",
+    "hasGrid": true,
+    "status": "pendiente_de_reanalisis",
+    "statusDetail": "sin plan HARM calculado todavía",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "204076606",
+     "content_id": "204076606",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "204076606",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
+    "contentId": "95112220",
+    "trackId": "95112220",
+    "name": "Guy J — No Drama",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Guy J - No Drama.wav",
+    "hasGrid": true,
+    "status": "bloqueado",
+    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": {
+     "origin": 2,
+     "delta": 0,
+     "production_delta": 0,
+     "bar_status": "conflicto",
+     "phrase_status": "no_evaluada",
+     "severity": "bloqueante",
+     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+     "support": {
+      "compás": 2,
+      "bar_candidate_rb": 2,
+      "bar_candidate_anchor": null,
+      "bar_votes": [
+       2,
+       3
+      ]
+     },
+     "rb_bar_residue": 2,
+     "o_cur": 2,
+     "n_anchors": 2,
+     "origin_source": "resolver"
+    },
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "95112220",
+     "content_id": "95112220",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "95112220",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
     "contentId": null,
     "trackId": null,
     "name": "Hyunji-A - Memories in Sepia (Jhonny LP & Andrea a Remix)",
@@ -12373,6 +12470,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12397,6 +12496,183 @@
     ]
    },
    {
+    "contentId": "278163048",
+    "trackId": "278163048",
+    "name": "Ilias Katelanos, Plecta, Anonimat — Coaster  (Durante Remix)",
+    "path": "C:\\DJ_Ingestion\\coaster___durante_remix_.mp3",
+    "hasGrid": true,
+    "status": "pendiente_de_reanalisis",
+    "statusDetail": "sin plan HARM calculado todavía",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "278163048",
+     "content_id": "278163048",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "278163048",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
+    "contentId": "71250442",
+    "trackId": "71250442",
+    "name": "Jamie Stevens — Dust (Hernan Cattaneo & Mercurio Remix) (feat. French For Rabbits)",
+    "path": "C:\\MediaHuman\\Primera tanda\\Jamie Stevens - Dust (Hernan Cattaneo & Mercurio Remix) (feat. French For Rabbits).wav",
+    "hasGrid": true,
+    "status": "bloqueado",
+    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": {
+     "origin": 2,
+     "delta": 0,
+     "production_delta": 0,
+     "bar_status": "conflicto",
+     "phrase_status": "no_evaluada",
+     "severity": "bloqueante",
+     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+     "support": {
+      "compás": 2,
+      "bar_candidate_rb": 2,
+      "bar_candidate_anchor": null,
+      "bar_votes": [
+       2,
+       3
+      ]
+     },
+     "rb_bar_residue": 2,
+     "o_cur": 2,
+     "n_anchors": 2,
+     "origin_source": "resolver"
+    },
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "71250442",
+     "content_id": "71250442",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "71250442",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:101613225"
+    ]
+   },
+   {
+    "contentId": "822148238",
+    "trackId": "822148238",
+    "name": "Jamie Stevens, Guy J — Tassolem (Don't Worry 'bout Me) (Guy J Remix)",
+    "path": "C:\\DJ_Ingestion\\tassolem__don_t_worry__bout_me___guy_j_remix_.mp3",
+    "hasGrid": true,
+    "status": "pendiente_de_reanalisis",
+    "statusDetail": "sin plan HARM calculado todavía",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "822148238",
+     "content_id": "822148238",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "822148238",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:2507341152"
+    ]
+   },
+   {
     "contentId": null,
     "trackId": null,
     "name": "Khetouin, Orange & Indigo - Robot Meditation (Nico Szabo Remix)",
@@ -12416,6 +12692,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12440,6 +12718,58 @@
     ]
    },
    {
+    "contentId": "159853505",
+    "trackId": "159853505",
+    "name": "Lonya — Sadness (Ziger Remix)",
+    "path": "C:\\MediaHuman\\Primera tanda\\Lonya - Sadness (Ziger Remix).wav",
+    "hasGrid": true,
+    "status": "desactualizado",
+    "statusDetail": "cambió: decisions_fingerprint",
+    "flags": [],
+    "eligible": false,
+    "eligibilityReason": "Plan desactualizado (cambió: decisions_fingerprint) - hace falta recalcular.",
+    "manualEdit": false,
+    "proposedCues": 0,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": null,
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": null,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "159853505",
+     "content_id": "159853505",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "auto_eligible": false,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "159853505",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:101613225"
+    ]
+   },
+   {
     "contentId": null,
     "trackId": null,
     "name": "Madloch - Closure",
@@ -12459,6 +12789,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12502,6 +12834,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12545,6 +12879,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12588,6 +12924,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12631,6 +12969,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12674,6 +13014,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12717,6 +13059,8 @@
     "vocalChanged": false,
     "manualCues": 0,
     "blockedInfo": null,
+    "sectionsState": "sin_marcar",
+    "wouldWrite": null,
     "decision": {
      "status": "pending",
      "phase_offset_beats": 0,
@@ -12816,12 +13160,12 @@
   "playlistsAvailable": true,
   "masterDbUnchanged": true,
   "statusCounts": {
-   "vigente": 201,
+   "vigente": 186,
+   "desactualizado": 5,
+   "bloqueado": 6,
+   "pendiente_de_reanalisis": 4,
    "no_importado_a_rekordbox": 12
-  },
-  "unreadableContextsCount": 0,
-  "melodyPendingCount": 0,
-  "rhythmBandsPendingCount": 0
+  }
  },
  "note": null
 }

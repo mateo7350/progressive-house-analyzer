@@ -105,6 +105,7 @@ const MAY_BE_ABSENT: Record<string, string> = {
   '.quadratureInfo': 'only sent together with quadratures',
   // Dudas questions: the fields that apply depend on the question kind (the frontend narrows on `kind` first)
   '.questions[].barStatus': 'compás questions only',
+  '.questions[].detail': 'compás/frase questions only (the technical reason, never the question itself)',
   '.questions[].candidates': 'compás/frase questions only',
   '.questions[].candidates[].bar_residue': 'compás candidates only',
   '.questions[].candidates[].phrase_residue': 'frase candidates only',
@@ -112,6 +113,8 @@ const MAY_BE_ABSENT: Record<string, string> = {
   '.questions[].candidates[].mmss': 'only when the candidate has a real time',
   '.questions[].conflictKind': 'cue_conflict questions only',
   '.questions[].context': 'voz questions about an old-era answer only',
+  '.questions[].humanTime': 'cue_conflict questions only',
+  '.questions[].newCueSeconds': 'cue_conflict questions only',
   '.questions[].currentVocal': 'voz questions only',
   '.questions[].endSeconds': 'voz questions only',
   '.questions[].fixGridOption': 'compás questions only',

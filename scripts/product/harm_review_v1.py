@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 
 import harm_plan_store_v1 as hps  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
+import human_decisions_v1 as hd  # noqa: E402
 import rekordbox_adapter_v1 as ra  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
 import review_decisions as rd  # noqa: E402
@@ -107,12 +108,19 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
              # the old "cues changed because of a vocal answer" marker, manualCues = memory cues Rekordbox holds that PHA
              # does not recognise, blockedInfo = the unresolved compás question (only for a BLOQUEADO plan).
              "phrase": None, "vocalChanged": False, "manualCues": 0, "blockedInfo": None,
+             # True = writing this track WOULD change Rekordbox (harm_write_v1.dry_run's own WOULD_WRITE); False = Rekordbox already
+             # has exactly these cues (NOOP_ALREADY_CURRENT); None = not known (no vigente plan / a manual edit blocks it).
+             "wouldWrite": None,
              "decision": rd.empty_decision(str(content_id), {"content_id": content_id}, None),
              # 2026-11-13 (second real crash found running the app for real, same pattern: entry.summary.
              # auto_eligible read unconditionally in TrackReviewActions - ReviewSection.tsx - with no
              # optional-chaining, for ANY selected track, not only VIGENTE ones). A non-VIGENTE track
              # trivially has no doubts to summarize and is never auto_eligible.
              "summary": {"blockers": [], "reviews": [], "auto_eligible": False, "doubt_score": 0}}
+    # the 4 energy-section transitions: nothing marked / some / all four decided (marked or "this track
+    # does not have it"). Decisions exist independently of the plan, so EVERY entry carries it.
+    decided = [d is not None for d in hd.section_decisions(str(content_id)).values()]
+    entry["sectionsState"] = "completas" if all(decided) else ("parciales" if any(decided) else "sin_marcar")
     if st["status"] != hps.VIGENTE:
         entry["eligibilityReason"] = {
             hps.PENDIENTE: "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
@@ -146,7 +154,11 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     # here (same value a non-VIGENTE entry already carries, never a crash risk per the contract fix) -
     # the ACCURATE, real dry_run() comparison still runs, unchanged, in preview() for one track at a time,
     # which is the only place that ever needed it precisely.
-    entry.update({"flags": flags, "summary": summary, "manualEdit": manual_edit["manual_edit"],
+    would_write = None
+    if not plan.get("blocked") and not manual_edit["manual_edit"]:
+        # the SAME comparison dry_run() makes, on the PHA cues the manual-edit check already read - no second Rekordbox read
+        would_write = not hw.is_idempotent_noop(hw.plan_to_cues(plan, []), manual_edit.get("live") or [])
+    entry.update({"wouldWrite": would_write, "flags": flags, "summary": summary, "manualEdit": manual_edit["manual_edit"],
                  "manualCues": len(manual_edit.get("kept_unrecognized") or []),
                  "proposedCues": len(plan["projected_cues"]), "stateHash": state_hash, "decision": decision,
                  "stale": rd.is_stale(decision, state_hash),

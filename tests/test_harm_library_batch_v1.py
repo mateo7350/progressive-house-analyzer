@@ -180,6 +180,58 @@ class ProcessTrackRespectsDecisionsDirTests(unittest.TestCase):
         saved = hps.load("1", self.store_dir)
         self.assertEqual(saved["plan"]["human_cue_decision_conflicts"], conflict)
 
+    def _process_with_delete_conflict(self, answer=None, human_cue_decision=None):
+        hd.record("1", "cue", grid_beat_index=10, seconds=5.0, plan_origin=10, question="q", answer="si",
+                 directory=self.decisions_dir)
+        if answer:
+            hd.record("1", "cue", grid_beat_index=0, seconds=100.0, plan_origin=10, question="q", answer=answer,
+                     tipo=hd.CUE_CONFLICT_TIPO, directory=self.decisions_dir)
+        self.old_rows["1"] = {"projected_cues": []}
+
+        def fake_build_harm_plan(*args, **kwargs):
+            return {"blocked": False, "unified_phase": {"bar_status": "confirmado", "origin": 10, "production_delta": 0},
+                    "projected_cues": [{"start_seconds": 4.0, "state_bits": "100", "state_scheme": "HARM", "is_first_section": True},
+                                       {"start_seconds": 103.0, "state_bits": "100", "state_scheme": "HARM"}],
+                    "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
+
+        decision = human_cue_decision or {"deleted_times": [100.0], "moved": [], "has_legacy_phase_override": False}
+        entry = {"content_id": "1", "track": "T", "path": __file__, "source": "old"}
+        with patch.object(hlb, "GRID_CACHE_DIR", self.grid_dir), \
+             patch.object(hlb, "_native_vocal", return_value=[{"time_start": 0, "time_end": 1, "vocal_score": 0.0}]), \
+             patch.object(hlb.ap, "first_audible_ms", return_value=None), \
+             patch.object(hlb.bhp, "build_harm_plan", side_effect=fake_build_harm_plan), \
+             patch.object(hlb.hfc, "get_or_compute", return_value=(object(), True)), \
+             patch.object(hlb.bhp, "load_human_cue_decision", return_value=decision):
+            hlb.process_track(entry, self.old_rows, self.store_dir, self.decisions_dir)
+        return hps.load("1", self.store_dir)["plan"]
+
+    def test_an_unanswered_delete_conflict_stays_a_question(self):
+        plan = self._process_with_delete_conflict()
+        self.assertEqual([c["kind"] for c in plan["human_cue_decision_conflicts"]], ["delete_overridden"])
+        self.assertEqual(len(plan["projected_cues"]), 2)
+
+    def test_mantener_borrado_drops_the_cue_and_closes_the_conflict(self):
+        plan = self._process_with_delete_conflict("mantener_borrado")
+        self.assertEqual(plan["human_cue_decision_conflicts"], [])
+        self.assertEqual([c["start_seconds"] for c in plan["projected_cues"]], [4.0])
+        self.assertEqual(plan["human_cue_deletes_kept"], [{"human_time": 100.0, "removed_cue_time": 103.0}])
+        # the answer itself is consumed: the A2 alarm (batch exit code 1) must stay silent for it
+        self.assertEqual(hd.unconsumed_decisions("1", self.decisions_dir), [])
+
+    def test_aceptar_nuevo_revokes_the_old_delete_and_keeps_the_cue(self):
+        plan = self._process_with_delete_conflict("aceptar_nuevo")
+        self.assertEqual(plan["human_cue_decision_conflicts"], [])
+        self.assertEqual(len(plan["projected_cues"]), 2)
+        self.assertEqual(plan["human_cue_deletes_kept"], [])
+        self.assertEqual(hd.unconsumed_decisions("1", self.decisions_dir), [])
+
+    def test_a_moved_cue_is_replaced_with_a_reason_never_asked(self):
+        plan = self._process_with_delete_conflict(human_cue_decision={
+            "deleted_times": [], "moved": [{"time": 50.0, "override": {"action": "move"}}], "has_legacy_phase_override": False})
+        self.assertEqual(plan["human_cue_decision_conflicts"], [])
+        self.assertEqual([r["kind"] for r in plan["human_cue_replaced"]], ["move_or_pin_not_reconciled"])
+        self.assertTrue(plan["human_cue_replaced"][0]["reason"])
+
 
     def test_an_invalid_plan_is_a_system_error_never_published_as_a_plan(self):
         """2026-12-07: the only plan validator is HARM's. A plan that fails it is recorded as a real error (D12: plan status

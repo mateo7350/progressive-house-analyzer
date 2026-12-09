@@ -252,6 +252,24 @@ class OpenCueConflictQuestionsTests(unittest.TestCase):
         hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
         self.assertEqual(rq.open_cue_conflict_questions(self.store_dir), [])
 
+    def test_a_moved_cue_or_old_phase_shift_is_a_note_never_a_question(self):
+        conflicts = [{"kind": "move_or_pin_not_reconciled", "human_time": 50.0, "override": {}},
+                     {"kind": "legacy_phase_override_not_reconciled"}]
+        hps.save_plan("1", {"blocked": False, "human_cue_decision_conflicts": conflicts}, FP, self.store_dir)
+        self.assertEqual(rq.open_cue_conflict_questions(self.store_dir), [])
+
+    def test_answering_records_one_closed_cue_decision_per_choice(self):
+        conflict = [{"kind": "delete_overridden", "human_time": 100.0, "new_cue_time": 103.0}]
+        hps.save_plan("1", {"blocked": False, "human_cue_decision_conflicts": conflict}, FP, self.store_dir)
+        with tempfile.TemporaryDirectory() as d:
+            entry = rq.answer_cue_conflict("1", 100.0, "mantener_borrado", self.store_dir, Path(d))
+            self.assertTrue(entry["closes"])
+            self.assertEqual(rq.hd.cue_conflict_resolutions("1", Path(d))[0]["answer"], "mantener_borrado")
+            with self.assertRaises(ValueError):
+                rq.answer_cue_conflict("1", 100.0, "no_se", self.store_dir, Path(d))
+            with self.assertRaises(ValueError):
+                rq.answer_cue_conflict("1", 777.0, "aceptar_nuevo", self.store_dir, Path(d))  # not an open conflict
+
 
 VOCAL_PLAN = {"blocked": False,
              "windows": [{"quadrature": 1, "start_seconds": 0.0, "end_seconds": 16.0},
@@ -576,6 +594,19 @@ class OpenDudasQuestionsContractTests(unittest.TestCase):
         self.assertIsInstance(q["pulse"], int)
         self.assertIn("Compás", q["barLabel"])
 
+    def test_each_kind_carries_its_own_official_question_and_closing_button(self):
+        """Compás and frase are different questions; the voice text is the policy module's own; every closing button names its consequence."""
+        hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
+        hps.save_plan("3", VOCAL_PLAN, FP, self.store_dir)
+        by_kind = {q["kind"]: q for q in rq.open_dudas_questions(self.store_dir, self.decisions_dir, self.grid_dir)}
+        self.assertEqual(by_kind["compas"]["message"], "¿En cuál de estos puntos cae el primer tiempo fuerte?")
+        self.assertEqual(by_kind["compas"]["closeLabel"], "Usá la grilla de Rekordbox")
+        self.assertEqual(by_kind["voz"]["message"], rq.vcp.VOICE_QUESTION_TEXT)
+        self.assertEqual(by_kind["voz"]["closeLabel"], "Que decida PHA")
+        self.assertEqual(rq.QUESTION_PROMPT["frase"], "¿Dónde arranca un bloque de 4 compases?")
+        self.assertEqual(rq.QUESTION_CLOSE_LABEL["frase"], "Dejá las frases como están")
+        self.assertNotEqual(rq.QUESTION_PROMPT["compas"], rq.QUESTION_PROMPT["frase"])
+
     def test_filtering_by_a_real_kind_only_returns_that_kind(self):
         hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
         hps.save_plan("3", VOCAL_PLAN, FP, self.store_dir)
@@ -598,7 +629,8 @@ class OpenDudasQuestionsContractTests(unittest.TestCase):
 
 class ValidateDudasQuestionTests(unittest.TestCase):
     VALID = {"id": "voz:1:2", "kind": "voz", "contentId": "1", "seconds": 16.0, "bar": 3, "pulse": 1,
-            "barLabel": "Compás 3 · pulso 1", "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)"}
+            "barLabel": "Compás 3 · pulso 1", "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+            "closeLabel": "Que decida PHA"}
 
     def test_a_real_shaped_question_passes(self):
         rq.validate_dudas_question(dict(self.VALID))  # never raises
