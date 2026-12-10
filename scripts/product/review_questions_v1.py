@@ -234,7 +234,69 @@ def candidates_for_phrase_conflict(unified_phase: dict, content_id: str,
     return out
 
 
-def open_frase_questions(store_dir: Path | None = None, grid_cache_dir: Path | None = None) -> list[dict]:
+def candidates_for_section_vote(vote: dict, content_id: str, grid_cache_dir: Path | None = None) -> list[dict]:
+    """2026-12-10 (Secciones con hot cues, step 1): the two answers to "¿la frase arranca acá?" when ONE section mark disagrees
+    with the others about where the phrase starts: where the OTHER marks put it, or where this odd mark puts it. Each is a normal
+    frase candidate (phrase_residue / origin_beat / seconds), so answering goes through the SAME frase decision as any other
+    frase question - no new decision kind, no new consumer. Built only from the plan's own ``section_phrase_vote``."""
+    from harm_preview_panel_v1 import SECTION_TRANSITION_LABEL
+    grid_seconds = _grid_seconds(content_id, grid_cache_dir)
+    residue = vote["residue"]
+    marks = vote.get("marks") or []
+    agreeing = [m for m in marks if m["beat_index"] % up.PHRASE == residue]
+    out = []
+
+    def entry(residue_, beat, fallback_seconds, label):
+        e = {"phrase_residue": residue_, "origin_beat": beat, "label": label}
+        sec = grid_seconds[beat] if grid_seconds is not None and 0 <= beat < len(grid_seconds) else fallback_seconds
+        if sec is not None:
+            e["seconds"], e["mmss"] = sec, _mmss(sec)
+            e["label"] = f"{label} (en {e['mmss']})"
+        return e
+
+    if agreeing:
+        out.append(entry(residue, agreeing[0]["beat_index"], agreeing[0]["seconds"],
+                         f"Donde la ponen las otras {len(agreeing)} marcas"))
+    for dis in vote.get("dissenters") or []:
+        out.append(entry(dis["beat_index"] % up.PHRASE, dis["beat_index"], dis.get("seconds"),
+                         f"Acá, en la marca «{SECTION_TRANSITION_LABEL.get(dis.get('tipo'), 'sección')}»"))
+    return out
+
+
+def frase_question_state(content_id: str, store_dir: Path | None = None, decisions_dir: Path | None = None,
+                         grid_cache_dir: Path | None = None) -> dict | None:
+    """THE one place that says whether a track has an open frase question and what it offers: ``{"source", "message",
+    "candidates", "origin"}`` or None. Two sources, never both at once (a real conflict wins):
+      * "conflicto": unified_phase.phrase_status == "conflicto" (kick votes disagree) - the original question;
+      * "marcas": the section marks voted the phrase with ONE odd mark (plan["section_phrase_vote"], 2026-12-10) and the
+        person has not answered 'frase' yet - the odd mark is asked about, never moved. A real closed 'frase' decision
+        (this answer, or any earlier one) closes it; Deshacer revokes it and the question comes back."""
+    doc = hps.load(content_id, store_dir)
+    if not doc or not doc.get("plan"):
+        return None
+    plan = doc["plan"]
+    unified_phase = plan.get("unified_phase") or {}
+    if unified_phase.get("phrase_status") == "conflicto":
+        return {"source": "conflicto", "message": unified_phase.get("message"), "origin": unified_phase.get("origin"),
+                "candidates": candidates_for_phrase_conflict(unified_phase, content_id, grid_cache_dir)}
+    vote = plan.get("section_phrase_vote") or {}
+    if vote.get("status") == "majority" and vote.get("dissenters"):
+        if any(d["kind"] == "frase" and d["closes"] for d in hd.load(content_id, decisions_dir)):
+            return None
+        candidates = candidates_for_section_vote(vote, content_id, grid_cache_dir)
+        if len(candidates) >= 2:
+            from harm_preview_panel_v1 import SECTION_TRANSITION_LABEL
+            dis = vote["dissenters"][0]
+            n = int(dis.get("bars_from_phrase_start") or 0)
+            context = (f"La marca «{SECTION_TRANSITION_LABEL.get(dis.get('tipo'), 'sección')}» ({_mmss(dis['seconds'])}) está a {n} "
+                       f"{'compás' if n == 1 else 'compases'} de un inicio de frase, según las otras marcas. ¿La frase arranca acá?")
+            return {"source": "marcas", "message": dis["question"], "context": context, "origin": unified_phase.get("origin"),
+                    "candidates": candidates}
+    return None
+
+
+def open_frase_questions(store_dir: Path | None = None, grid_cache_dir: Path | None = None,
+                         decisions_dir: Path | None = None) -> list[dict]:
     """2026-11-11 (Opus checkpoint, points 1/6): every track whose CURRENT stored HARM plan is VIGENTE
     (never BLOQUEADO - a frase "conflicto" does NOT block building the plan, see build_harm_plan_v1's own
     docstring: windows only depend on the already-resolved compás, never on frase grouping) but whose
@@ -247,15 +309,12 @@ def open_frase_questions(store_dir: Path | None = None, grid_cache_dir: Path | N
         if ".bak." in path.name:
             continue
         content_id = path.stem
-        doc = hps.load(content_id, store_dir)
-        if not doc or not doc.get("plan"):
+        state = frase_question_state(content_id, store_dir, decisions_dir, grid_cache_dir)
+        if state is None:
             continue
-        unified_phase = doc["plan"].get("unified_phase") or {}
-        if unified_phase.get("phrase_status") != "conflicto":
-            continue
-        out.append({"content_id": content_id, "kind": "frase", "message": unified_phase.get("message"),
-                   "origin": unified_phase.get("origin"),
-                   "candidates": candidates_for_phrase_conflict(unified_phase, content_id, grid_cache_dir)})
+        out.append({"content_id": content_id, "kind": "frase", "message": state["message"], "origin": state["origin"],
+                   "candidates": state["candidates"], "source": state["source"],
+                   "context": state.get("context")})
     return out
 
 
@@ -284,7 +343,7 @@ def answer_frase_unknown(content_id: str, store_dir: Path | None = None, decisio
     grid_beat_index=0 for frase, which the resolver would read as "residue 0" - a real answer nobody gave."""
     doc = hps.load(content_id, store_dir)
     unified_phase = ((doc or {}).get("plan") or {}).get("unified_phase") or {}
-    if unified_phase.get("phrase_status") != "conflicto":
+    if frase_question_state(content_id, store_dir, decisions_dir) is None:
         raise ValueError("este track no tiene una pregunta de frase abierta")
     fp = (doc or {}).get("fingerprints") or {}
     origin = int(unified_phase.get("origin", 0))
@@ -623,11 +682,12 @@ def open_dudas_questions(store_dir: Path | None = None, decisions_dir: Path | No
         out.append(_envelope("compas", q["content_id"], seconds, QUESTION_PROMPT["compas"], grid_cache_dir,
                              id=f"compas:{q['content_id']}", barStatus=q.get("bar_status"), detail=q.get("message"),
                              candidates=candidates, fixGridOption=q.get("fix_grid_option")))
-    for q in open_frase_questions(store_dir, grid_cache_dir):
+    for q in open_frase_questions(store_dir, grid_cache_dir, decisions_dir):
         candidates = q.get("candidates") or []
         seconds = candidates[0].get("seconds") if candidates else None
+        extra = {"context": q["context"]} if q.get("context") else {}  # the odd section mark, said in plain words
         out.append(_envelope("frase", q["content_id"], seconds, QUESTION_PROMPT["frase"], grid_cache_dir,
-                             id=f"frase:{q['content_id']}", candidates=candidates, detail=q.get("message")))
+                             id=f"frase:{q['content_id']}", candidates=candidates, detail=q.get("message"), **extra))
     for q in open_vocal_questions(store_dir, decisions_dir):
         extra = {"context": q["context"]} if q.get("context") else {}
         out.append(_envelope("voz", q["content_id"], q["start_seconds"], QUESTION_PROMPT["voz"],

@@ -559,14 +559,13 @@ def cmd_decision(req: dict) -> dict:
         unknown = req.get("answer") == "no_se_puede"
         if not content_id or (phrase_residue is None and not unknown):
             raise ApiError("BAD_REQUEST", "Falta contentId o phraseResidue.")
-        doc = hps.load(content_id)
-        unified_phase = ((doc or {}).get("plan") or {}).get("unified_phase") or {}
-        if unified_phase.get("phrase_status") != "conflicto":
+        state = rqv.frase_question_state(content_id)  # a real phrase conflict OR the section marks' odd-mark question
+        if state is None:
             raise ApiError("NOT_BLOCKED", "Este track no tiene una pregunta de frase abierta.")
         if unknown:
             entry = rqv.answer_frase_unknown(content_id)
         else:
-            candidates = rqv.candidates_for_phrase_conflict(unified_phase, content_id)
+            candidates = state["candidates"]
             try:
                 entry = rqv.answer_frase_question(content_id, int(phrase_residue), candidates)
             except ValueError as exc:

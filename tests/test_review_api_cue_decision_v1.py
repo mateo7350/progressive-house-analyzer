@@ -125,6 +125,21 @@ class AnswerRecalculatesAtOnceTests(unittest.TestCase):
             self.assertEqual(out["recompute"]["status"], "vigente")
             self.assertIn("el tema está al día", out["message"])
 
+    def test_a_frase_answer_for_the_odd_section_mark_goes_through_the_ordinary_frase_decision(self):
+        cands = [{"phrase_residue": 4, "origin_beat": 36}, {"phrase_residue": 8, "origin_beat": 120}]
+        state = {"source": "marcas", "message": "m", "candidates": cands, "origin": 8}
+        with patch.object(api.rqv, "frase_question_state", return_value=state),              patch.object(api.rqv, "answer_frase_question", return_value={"decision_id": "d9", "answer": "no"}) as ans,              patch.object(api, "_recompute_after_answer", return_value={"attempted": True, "ok": True, "seconds": 0.5, "status": "vigente", "proposedCues": 8, "error": None}) as rc:
+            out = api.cmd_decision({"kind": "frase", "contentId": "1", "phraseResidue": 8, "recompute": True})
+        ans.assert_called_once_with("1", 8, cands)  # the candidates offered by THAT question, not the kick-conflict ones
+        rc.assert_called_once_with("1")
+        self.assertEqual(out["decisionId"], "d9")
+
+    def test_a_frase_answer_with_no_open_frase_question_is_refused(self):
+        with patch.object(api.rqv, "frase_question_state", return_value=None):
+            with self.assertRaises(api.ApiError) as cm:
+                api.cmd_decision({"kind": "frase", "contentId": "1", "phraseResidue": 8})
+        self.assertEqual(cm.exception.code, "NOT_BLOCKED")
+
     def test_a_group_of_voice_stretches_is_recorded_one_by_one_and_recalculated_once(self):
         with patch.object(api.rqv, "answer_vocal_question", side_effect=[{"decision_id": "a", "answer": "si"}, {"decision_id": "b", "answer": "si"}]) as ans,              patch.object(api, "_recompute_after_answer", return_value={"attempted": True, "ok": True, "seconds": 0.5, "status": "vigente", "proposedCues": 9, "error": None}) as rc:
             out = api.cmd_decision({"kind": "voz_grupo", "contentId": "1", "answer": "si", "recompute": True,

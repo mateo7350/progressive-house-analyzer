@@ -141,3 +141,43 @@ def plan_(tagged):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StampOnlyTests(unittest.TestCase):
+    """2026-12-10: a change that moves no computed value for most plans (the section-marks phrase vote) only needs the stored
+    code fingerprint swapped - without re-running the older migrations (cue tagging, voice-sliver release)."""
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store = Path(self._tmp.name) / "store"
+        self.decisions = Path(self._tmp.name) / "decisions"
+        hps.save_plan("plain", plan(True), fp(OLD), self.store)
+        hps.save_plan("compressed", plan(False), fp(OLD), self.store)  # untagged cues: the OLD migration would tag them
+        hps.save_plan("voted", plan(True), fp(OLD), self.store)
+        hps.save_blocked("blocked", {"bar_status": "conflicto"}, fp(OLD), self.store)
+        for tipo, sec in zip(("intro_buildup", "buildup_main", "main_builddown"), (10.0, 40.0, 70.0)):
+            hd.record("voted", "seccion", grid_beat_index=0, seconds=sec, plan_origin=0, tipo=tipo, question="q", answer="marcado",
+                      directory=self.decisions)
+
+    def _fp(self, cid):
+        return hps.load(cid, self.store)["fingerprints"]["code_fingerprint"]
+
+    def test_a_dry_run_reports_and_writes_nothing(self):
+        report = rs.restamp_store(OLD, NEW, self.store, apply=False, decisions_dir=self.decisions, stamp_only=True)
+        self.assertEqual((report["restamped"], report["needs_recompute"]), (3, ["voted"]))
+        self.assertEqual({self._fp(c) for c in ("plain", "compressed", "voted", "blocked")}, {OLD})
+
+    def test_apply_swaps_only_the_fingerprint_and_leaves_tracks_with_section_votes_for_a_recompute(self):
+        before = hps.load("compressed", self.store)["plan"]
+        rs.restamp_store(OLD, NEW, self.store, apply=True, decisions_dir=self.decisions, stamp_only=True)
+        self.assertEqual([self._fp(c) for c in ("plain", "compressed", "blocked")], [NEW] * 3)
+        self.assertEqual(self._fp("voted"), OLD)  # stays "desactualizado": the batch recomputes it
+        self.assertEqual(hps.load("compressed", self.store)["plan"], before)  # the older migration did NOT run (cues stay untagged)
+        self.assertEqual(hps.load("blocked", self.store)["blocked_info"], {"bar_status": "conflicto"})
+
+    def test_it_never_touches_a_decision(self):
+        path = next(self.decisions.glob("voted.json"))
+        raw = path.read_bytes()
+        rs.restamp_store(OLD, NEW, self.store, apply=True, decisions_dir=self.decisions, stamp_only=True)
+        self.assertEqual(path.read_bytes(), raw)
+

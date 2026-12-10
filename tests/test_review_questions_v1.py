@@ -220,6 +220,88 @@ class AnswerFraseQuestionTests(unittest.TestCase):
             rq.answer_frase_question("1", 999, candidates, self.store_dir, self.decisions_dir)
 
 
+SECTION_VOTE = {"status": "majority", "residue": 4, "marks": [
+    {"tipo": "intro_buildup", "seconds": 24.0, "beat_index": 36}, {"tipo": "buildup_main", "seconds": 56.0, "beat_index": 68},
+    {"tipo": "main_builddown", "seconds": 88.0, "beat_index": 100}, {"tipo": "builddown_outro", "seconds": 124.0, "beat_index": 120}],
+    "dissenters": [{"index": 3, "tipo": "builddown_outro", "seconds": 124.0, "beat_index": 120, "bars_from_phrase_start": 2,
+                    "question": "Esta marca está a 2 compases de un inicio de frase, ¿la frase arranca acá?"}]}
+CONFIRMADO = {"origin": 8, "o_cur": 8, "bar_status": "confirmado", "phrase_status": "confirmado", "message": "", "support": {}}
+
+
+class SectionMarksFraseQuestionTests(unittest.TestCase):
+    """2026-12-10 (Secciones con hot cues, step 1): ONE section mark disagrees with the other marks about where the phrase starts ->
+    a normal frase question ("¿la frase arranca acá?"): same decision kind, same consumer, same close/undo as any frase question."""
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name) / "store"
+        self.decisions_dir = Path(self._tmp.name) / "decisions"
+        self.nogrid = Path("/does/not/exist")
+
+    def _save(self, vote=SECTION_VOTE, unified=CONFIRMADO):
+        plan = {"blocked": False, "unified_phase": unified}
+        if vote is not None:
+            plan["section_phrase_vote"] = vote
+        hps.save_plan("1", plan, FP, self.store_dir)
+
+    def _qs(self):
+        return rq.open_frase_questions(self.store_dir, self.nogrid, self.decisions_dir)
+
+    def test_the_odd_mark_opens_a_frase_question_with_both_answers(self):
+        self._save()
+        qs = self._qs()
+        self.assertEqual((len(qs), qs[0]["kind"], qs[0]["source"]), (1, "frase", "marcas"))
+        self.assertIn("¿la frase arranca acá?", qs[0]["message"])
+        self.assertEqual(sorted(c["phrase_residue"] for c in qs[0]["candidates"]), [4, 8])  # the others' residue / the odd mark's (120 % 16)
+        self.assertEqual({c["origin_beat"] for c in qs[0]["candidates"]}, {36, 120})
+        labels = " | ".join(c["label"] for c in qs[0]["candidates"])
+        self.assertIn("las otras 3 marcas", labels)
+        self.assertIn("Build Down", labels)
+
+    def test_no_odd_mark_means_no_question(self):
+        self._save({"status": "agree", "residue": 4, "dissenters": [], "marks": []})
+        self.assertEqual(self._qs(), [])
+        self._save(None)
+        self.assertEqual(self._qs(), [])
+
+    def test_a_real_phrase_conflict_wins_and_keeps_its_own_candidates(self):
+        self._save(unified=PHRASE_CONFLICT_UNIFIED_PHASE)
+        qs = self._qs()
+        self.assertEqual((len(qs), qs[0]["source"]), (1, "conflicto"))
+        self.assertEqual(sorted(c["phrase_residue"] for c in qs[0]["candidates"]), [0, 8])
+
+    def test_answering_closes_it_through_the_ordinary_frase_decision_and_undo_reopens_it(self):
+        self._save()
+        cands = self._qs()[0]["candidates"]
+        entry = rq.answer_frase_question("1", 8, cands, self.store_dir, self.decisions_dir)  # "yes, the phrase starts at the odd mark"
+        stored = hd.load("1", self.decisions_dir)
+        self.assertEqual((entry["kind"], stored[0]["kind"], stored[0]["grid_beat_index"] % 16), ("frase", "frase", 8))
+        self.assertEqual(self._qs(), [])  # closed by the answer
+        hd.revoke_last("1", self.decisions_dir)
+        self.assertEqual(len(self._qs()), 1)  # Deshacer: the question comes back
+
+    def test_no_se_puede_closes_it_without_moving_anything(self):
+        self._save()
+        entry = rq.answer_frase_unknown("1", self.store_dir, self.decisions_dir)
+        self.assertEqual(entry["answer"], "no_se_puede")
+        self.assertEqual(self._qs(), [])
+
+    def test_a_track_with_neither_source_cannot_be_answered_as_unknown(self):
+        self._save(None)
+        with self.assertRaises(ValueError):
+            rq.answer_frase_unknown("1", self.store_dir, self.decisions_dir)
+
+    def test_the_dudas_envelope_carries_it_as_a_frase_question_with_the_message(self):
+        self._save()
+        qs = rq.open_dudas_questions(self.store_dir, self.decisions_dir, self.nogrid, kind="frase")
+        self.assertEqual((len(qs), qs[0]["kind"]), (1, "frase"))
+        self.assertIn("la frase arranca acá", qs[0]["detail"])
+        self.assertEqual(qs[0]["message"], rq.QUESTION_PROMPT["frase"])  # the usual frase question...
+        self.assertIn("Build Down", qs[0]["context"])  # ...explained by WHICH mark is the odd one
+        self.assertIn("2 compases", qs[0]["context"])
+        self.assertEqual(len(qs[0]["candidates"]), 2)
+
+
 class OpenCueConflictQuestionsTests(unittest.TestCase):
     """2026-11-11 (Opus checkpoint, point 2 - real gap found: Behind The Wheel/108424102 had 3 real
     cue-decision conflicts that only ever flipped a decision's consumed_status to "conflicto" - invisible
