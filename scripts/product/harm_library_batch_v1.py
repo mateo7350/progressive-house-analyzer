@@ -430,7 +430,7 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
             # never overrides a real 'frase' decision - fed through the exact same reconcile_frase_with_bar
             # check below as any other frase residue, so the already-fixed bar-vs-frase silent-override
             # guard (point 3, 2026-11-10) applies to this source too, no new bypass.
-            bonus = bhp.section_phrase_bonus_residue(section_decisions)
+            bonus = bhp.section_phrase_bonus_residue(section_decisions, grid)
             if bonus is not None:
                 residues = {**residues, "frase": {"decision": None, "residue": bonus, "stale": False,
                                                    "from_section_bonus": True}}
@@ -477,6 +477,9 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
     plan["human_cue_replaced"] = cue_result.get("replaced", [])      # moved/pinned cue, old phase shift: note, not a question
     plan["human_cue_deletes_kept"] = cue_result.get("kept", [])      # "Mantener mi borrado": the cue the plan dropped
     plan["human_phase_replaced"] = phase_replaced_notes(residues)    # compás/frase answers the new plan could not follow: note with reason
+    sec_vote = bhp.section_phrase_vote(section_decisions, grid)      # 2026-12-10: how the section marks voted the phrase (info + dissenting marks)
+    if sec_vote["status"] != "insufficient":
+        plan["section_phrase_vote"] = sec_vote
     if plan.get("blocked"):
         # 2026-11-04 (Bloque D point 1b): a real, valid resolver outcome - anchors disagreeing with each
         # other or with Rekordbox's own grid - is NOT a system error. Saved WITH fingerprints (unlike a

@@ -19,23 +19,18 @@
    Cada respuesta **recalcula el tema en el momento**. Debajo de cada tema, **Qué decidió PHA** lista lo que PHA resolvió por su cuenta y por qué (un cue fijado a mano que reemplazó, respuestas de voz viejas que quedaron fuera, qué ocultó la compresión de cues). No hay nada que responder ahí.
 6. **Secciones de energía** (opcional, por tema): *Marcar secciones* abre las 4 transiciones sobre la misma onda. Se marcan desde la posición del reproductor (**1–4**), **N** = «este tema no la tiene». Las marcas son un **borrador** hasta tocar **Guardar secciones**; si salís del tema con marcas sin guardar, te avisa. Marcarlas puede cerrar solo la pregunta de frase de ese tema (el aviso de resultado lo dice).
 7. **Cerrá Rekordbox** (y fijate que no quede su Agent en el área de notificaciones, junto al reloj).
-8. Entrá a **Listos para escribir**. Abrí cualquier tema para ver su vista previa y tocá **Escribir los N listos…**. La escritura es **escalonada**: primero *Solo uno (para probar)* —elegí uno que tenga cues tuyos—, después *Unos diez*, después *Todos*. El cuadro lista los temas por nombre y exige tildar que entendés que PHA hace una copia de seguridad de Rekordbox antes de escribir. Es todo o nada.
-9. **Verificá**: debe decir «Guardado en disco: confirmado». Abrí Rekordbox y mirá los cues del track.
+8. Entrá a **Listos para escribir**. Abrí cualquier tema para ver su vista previa y tocá **Escribir los N listos…**. La escritura es **escalonada**: primero *Solo uno (para probar)* —elegí uno que tenga cues tuyos—, después *Unos diez*, después *Todos*. El cuadro lista los temas por nombre y exige tildar que entendés que PHA hace una copia de seguridad de Rekordbox antes de escribir. Es todo o nada. **Verificá**: debe decir «Guardado en disco: confirmado». Abrí Rekordbox y mirá los cues del track.
 
 ## Avisos: qué significa cada uno
-- **Sin importar**: el track no está en Rekordbox. Importalo (o *Olvidar* si no lo querés en PHA).
-- **Sin analizar**: está en Rekordbox pero PHA todavía no lo calculó: Prepare → Pipeline.
-- **Sin grilla** (gris/naranja): Rekordbox todavía no analizó el track. Esperá a que termine (aparece la onda y el BPM).
+- **Sin importar**: el track no está en Rekordbox. Importalo (o *Olvidar* si no lo querés en PHA). **Sin analizar**: está en Rekordbox pero PHA todavía no lo calculó: Prepare → Pipeline. **Sin grilla** (gris/naranja): Rekordbox todavía no analizó el track. Esperá a que termine (aparece la onda y el BPM).
 - **Error del sistema** (rojo, solo errores reales): algo falló al calcular ese tema. Anotá el mensaje y no sigas escribiendo ese tema.
 - Más de 10 cues: si PHA logra comprimir, lo cuenta en *Qué decidió PHA*; si no puede, es una **pregunta** (qué cues quitar), no un aviso.
 
 ## Qué significan los chips de cada tema
 - **Compás corrido / ambiguo**: los cues del análisis no caen en el pulso 1 de Rekordbox. Elegí en qué pulso empieza el compás de verdad.
 - **Intro vacío**: el audio empieza después del primer pulso de la grilla. Suele resolverse solo con la regla de frase.
-- **Alineado a la frase** (no es problema): la app movió todos los cues juntos a inicios de frase (cada 8 compases desde el primer sonido).
-- **Frase incierta / Sin ancla de frase**: la app no pudo decidir sola; te la pregunta.
-- **Desfase grande**: los cues están lejos del pulso de Rekordbox. Revisá que la grilla de Rekordbox sea correcta.
-- **Pocos cues / Sin cues**: revisá que no falte ninguno.
+- **Alineado a la frase** (no es problema): la app movió todos los cues juntos a inicios de frase (cada 8 compases desde el primer sonido). **Frase incierta / Sin ancla de frase**: la app no pudo decidir sola; te la pregunta.
+- **Desfase grande**: los cues están lejos del pulso de Rekordbox. Revisá que la grilla de Rekordbox sea correcta. **Pocos cues / Sin cues**: revisá que no falte ninguno.
 
 ## Voz
 Cuando el sistema no está seguro de si una cuadratura tiene voz, te lo pregunta en **Para revisar**. La definición vale siempre: voz = una persona que *canta o habla con palabras*; no cuentan sintetizadores ni fragmentos sin palabras. «Que decida PHA» deja el resultado automático; Sí/No manda siempre.
@@ -45,15 +40,13 @@ Antes de cada escritura se guarda `master.db.pha_sync_…bak` en `%APPDATA%\Pion
 
 ## Modo rápido de Prepare (PHA_PYTHON_WORKERS)
 La app puede dejar **un proceso de Python siempre abierto** para las consultas de Para revisar (listas, vistas previas, formas de onda): no tiene que arrancar Python en cada clic, así que casi todo responde mucho más rápido. Las escrituras (en Rekordbox, decisiones, respuestas de voz, librerías) siguen **exactamente como antes**, una por una.
-- **Dónde se prende**: en `frontend\.env.local`, la línea `PHA_PYTHON_WORKERS=on`. Cambios en ese archivo se aplican al reiniciar la app (cerrá la ventana negra y abrí `iniciar_pha.bat` de nuevo).
-- **Cómo volver atrás**: cambiá esa línea a `PHA_PYTHON_WORKERS=off` (o borrala) y reiniciá la app. Todo vuelve a funcionar como antes.
+- **Dónde se prende**: en `frontend\.env.local`, la línea `PHA_PYTHON_WORKERS=on`. Cambios en ese archivo se aplican al reiniciar la app (cerrá la ventana negra y abrí `iniciar_pha.bat` de nuevo). **Cómo volver atrás**: cambiá esa línea a `PHA_PYTHON_WORKERS=off` (o borrala) y reiniciá la app. Todo vuelve a funcionar como antes.
 - **Memoria**: ese proceso usa **alrededor de 1 GB** mientras la app está abierta (guarda cargados los datos de voz). Se reinicia solo si pasa de 2 GB o después de 5000 consultas, y también si cambia el código de Python.
-- **Protección automática**: si ese proceso falla **3 veces en 5 minutos** (se cuelga, se cae o responde algo inválido), la app vuelve sola al modo de antes hasta que la reinicies, y lo avisa en la ventana negra («se desactiva el proceso permanente por el resto de la sesión»). Cada consulta que falla se repite automáticamente por el camino de antes: la pantalla recibe la respuesta correcta, con algo más de demora.
-- Al cerrar la app, ese proceso se cierra solo.
+- **Protección automática**: si ese proceso falla **3 veces en 5 minutos** (se cuelga, se cae o responde algo inválido), la app vuelve sola al modo de antes hasta que la reinicies, y lo avisa en la ventana negra («se desactiva el proceso permanente por el resto de la sesión»). Cada consulta que falla se repite automáticamente por el camino de antes: la pantalla recibe la respuesta correcta, con algo más de demora. Al cerrar la app, ese proceso se cierra solo.
 
 ## Dónde está cada cosa
 - Tus respuestas (voz, compás, frase, cues, secciones): `data\human_decisions\` (una por track; sobreviven a los re-análisis; *Deshacer* marca la respuesta como revocada, nunca la borra).
-- Decisiones y respuestas de la versión vieja: `dataeview_decisions\` y `dataocal_answers\` (solo historia).
+- Decisiones y respuestas de la versión vieja: `data\review_decisions\` y `data\vocal_answers\` (solo historia).
 - Resultados de cada escritura: `output\rekordbox_sync_ui_v1\`.
 - Chequeo del sistema: **Configuración → Revisar el sistema** (venv, ffmpeg, master.db, Rekordbox cerrado, espacio, copias acumuladas).
 
@@ -62,7 +55,4 @@ La app puede dejar **un proceso de Python siempre abierto** para las consultas d
 - No borres ni muevas `master.db` ni las copias `.bak` mientras no estés segura/o.
 - No cambies cues a mano en Rekordbox y después escribas desde la app sin mirar la vista previa: la escritura reemplaza los cues «PHA …» de ese track (los manuales y los hot cues se respetan).
 - Si algo sale raro, **no sigas escribiendo**: mirá el mensaje, corré el chequeo del sistema y pedí ayuda con el mensaje a mano.
-
-## Si aparece «Tipo de decisión desconocido»
-
-Significa que la app que tenés abierta es **más vieja que el código**: se prendió antes de una actualización y no conoce las respuestas nuevas (Deshacer, grupos de voz, conflictos de cues). No hay datos dañados. Cerrá la ventana negra y abrí `iniciar_pha.bat` de nuevo: las preguntas vuelven a estar disponibles tal cual estaban.
+- Si aparece «Tipo de decisión desconocido»: la app abierta es más vieja que el código (no hay datos dañados). Cerrá la ventana negra y abrí `iniciar_pha.bat` de nuevo; las preguntas siguen donde estaban.

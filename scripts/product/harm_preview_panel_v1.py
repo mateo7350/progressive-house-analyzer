@@ -153,6 +153,11 @@ def _pha_decided(plan: dict | None, loc) -> list[dict]:
         out.append({"kind": "fase_reemplazada", "text": str(r.get("reason") or "Una respuesta tuya sobre el compás o la frase ya no aplicaba y se reemplazó.")})
     for r in p.get("human_cue_deletes_kept") or []:
         out.append({"kind": "borrado_mantenido", "text": f"Mantuvimos tu borrado: no hay cue cerca de {_mmss(r['human_time'])}."})
+    for dis in (p.get("section_phrase_vote") or {}).get("dissenters") or []:
+        # the odd mark is never moved: it is shown so mate can see which one disagrees with the other marks
+        n = int(dis.get("bars_from_phrase_start") or 0)
+        out.append({"kind": "marca_seccion_discrepa", "text": f"La marca «{SECTION_TRANSITION_LABEL.get(dis.get('tipo'), 'sección')}» ({_mmss(dis['seconds'])}) "
+                    f"está a {n} {'compás' if n == 1 else 'compases'} de un inicio de frase, según las otras marcas. No la movimos."})
     ties = (p.get("harm_review_flags") or {}).get("nonadjacent_tie") or []
     if ties:
         when = ", ".join(_mmss(w["start_seconds"]) for w in ties[:6]) + (" …" if len(ties) > 6 else "")

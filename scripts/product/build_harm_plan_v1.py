@@ -50,6 +50,7 @@ import harmonic_compat_color_v1 as hc  # noqa: E402
 from post_vocal_v2 import post_vocal_v2  # noqa: E402
 from src.memory_cue_projection import project_state_runs  # noqa: E402
 import cue_plan_adapter_v1 as cpa  # noqa: E402
+import section_marks_v1 as sm  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
 import vocal_conflict_policy_v1 as vcp  # noqa: E402 - the final policy for old-era voice answers
 
@@ -318,28 +319,43 @@ PHRASE = 4 * BAR  # 16 beats / 4 compases - the frase unit (matches CLAUDE.md's 
 QUADRATURE_BEATS = 2 * PHRASE  # 32 beats / 8 compases - one full cuadratura
 
 
-def section_phrase_bonus_residue(section_decisions: dict) -> int | None:
-    """2026-11-11 (Secciones de energía, Fase 1, point 4 - "resolver frase gratis"): if mate's own 4
-    section-boundary marks all agree on the SAME residue mod QUADRATURE_BEATS (32 pulses - one full
-    cuadratura - mate's own accepted granularity for these marks), that is real human evidence for frase
-    too, with no separate question needed: PHRASE (16) divides QUADRATURE_BEATS (32) exactly, so a mod-32
-    agreement is automatically a mod-16 agreement as well. Only triggers when all 4 SECCION_TIPOS are
-    "marcado" (closed, real positions) - a track missing any one transition (e.g. no clear Build Up) simply
-    has nothing to agree on for this bonus, which is not an error, just not applicable. The caller is
-    responsible for feeding the result through the SAME bar-vs-frase reconciliation every other frase
-    residue goes through (harm_library_batch_v1.reconcile_frase_with_bar) - this function only computes the
-    candidate value, it never resolves anything on its own (same dependency-injection rule as every other
-    human source build_harm_plan_v1 reads)."""
-    marks = []
-    for tipo in hd.SECCION_TIPOS:
-        d = (section_decisions or {}).get(tipo)
-        if d is None or d.get("answer") != "marcado":
-            return None
-        marks.append(int(d["grid_beat_index"]))
-    residues = {m % QUADRATURE_BEATS for m in marks}
-    if len(residues) != 1:
-        return None
-    return next(iter(residues)) % PHRASE
+def section_phrase_vote(section_decisions: dict, grid: list[dict] | None = None) -> dict:
+    """2026-12-10 (round "Secciones con hot cues", step 1): mate's by-ear section marks vote the phrase origin
+    (section_marks_v1 holds the pure rules). Each "marcado" mark is carried ONLY to the nearest bar-1 of the real grid
+    (from its ``seconds``) - never to the phrase grid the system already assumes, which would make the vote circular.
+    ``grid`` is the track's real grid; without one (decisions recorded before a grid existed) the stored
+    ``grid_beat_index`` is used as is. Needs at least 3 marks: fewer is "insufficient" (a track with no clear Build Up
+    simply has less to vote with - not an error). Returns section_marks_v1.phrase_vote()'s dict plus ``marks`` and, on
+    each dissenter, its ``tipo``/``seconds`` so a screen can say WHICH mark is the odd one. Never moves anything."""
+    items = [(tipo, d) for tipo in hd.SECCION_TIPOS
+             for d in [(section_decisions or {}).get(tipo)] if d is not None and d.get("answer") == "marcado"]
+    insufficient = {"status": "insufficient", "residue": None, "dissenters": [], "marks": []}
+    if len(items) < 3:
+        return insufficient
+    idxs = None
+    if grid:
+        loc = Locator(grid)
+        idxs = [loc.nearest_downbeat_index(float(d.get("seconds", 0.0)) * 1000.0) for _t, d in items]
+        if any(i is None for i in idxs):
+            idxs = None
+    if idxs is None:
+        idxs = [int(d["grid_beat_index"]) for _t, d in items]
+    vote = sm.phrase_vote(idxs)
+    for dis in vote["dissenters"]:
+        tipo, d = items[dis["index"]]
+        dis["tipo"], dis["seconds"] = tipo, float(d.get("seconds", 0.0))
+    vote["marks"] = [{"tipo": t, "seconds": float(d.get("seconds", 0.0)), "beat_index": i} for (t, d), i in zip(items, idxs)]
+    return vote
+
+
+def section_phrase_bonus_residue(section_decisions: dict, grid: list[dict] | None = None) -> int | None:
+    """The phrase residue (mod PHRASE) the section marks vote for, or None when they decide nothing: all marks agree
+    ("agree") or all but one do ("majority" - the odd mark is a QUESTION for mate, see section_phrase_vote, never
+    moved silently). A candidate only: the caller feeds it through the SAME bar-vs-frase reconciliation every other
+    frase residue goes through (harm_library_batch_v1.reconcile_frase_with_bar) and never over a real 'frase'
+    decision. 2026-12-10: replaces the older "all 4 must agree mod 32 on any-phase pulses" rule."""
+    vote = section_phrase_vote(section_decisions, grid)
+    return vote["residue"] if vote["status"] in ("agree", "majority") else None
 
 
 def map_section_boundaries(section_decisions: dict, windows: list[dict]) -> dict:

@@ -508,23 +508,56 @@ class SectionPhraseBonusResidueTests(unittest.TestCase):
         decisions = {tipo: self._marcado(100 + i * 32) for i, tipo in enumerate(hd.SECCION_TIPOS)}
         self.assertEqual(bhp.section_phrase_bonus_residue(decisions), 100 % bhp.PHRASE)
 
-    def test_a_single_disagreement_yields_none(self):
+    def test_a_single_disagreement_keeps_the_majority_and_names_the_odd_mark(self):
         import human_decisions_v1 as hd
         decisions = {tipo: self._marcado(100 + i * 32) for i, tipo in enumerate(hd.SECCION_TIPOS)}
-        decisions["builddown_outro"] = self._marcado(101 + 3 * 32)  # off by one pulse
+        decisions["builddown_outro"] = self._marcado(108 + 3 * 32)  # 2 compases off the others' phrase origin
+        vote = bhp.section_phrase_vote(decisions)
+        self.assertEqual((vote["status"], vote["residue"]), ("majority", 100 % bhp.PHRASE))
+        self.assertEqual([(d["tipo"], d["bars_from_phrase_start"]) for d in vote["dissenters"]], [("builddown_outro", 2)])
+        self.assertEqual(bhp.section_phrase_bonus_residue(decisions), 100 % bhp.PHRASE)  # the odd mark never moves anything
+
+    def test_a_half_cuadratura_difference_is_still_the_same_phrase_origin(self):
+        # old rule needed mod 32; marks every 4 compases (16 pulses) now agree mod 16
+        import human_decisions_v1 as hd
+        decisions = {tipo: self._marcado(100 + i * 16) for i, tipo in enumerate(hd.SECCION_TIPOS)}
+        self.assertEqual(bhp.section_phrase_bonus_residue(decisions), 100 % bhp.PHRASE)
+
+    def test_no_clear_majority_yields_none(self):
+        import human_decisions_v1 as hd
+        decisions = {tipo: self._marcado(100 + i * 4) for i, tipo in enumerate(hd.SECCION_TIPOS)}  # 4 different residues
         self.assertIsNone(bhp.section_phrase_bonus_residue(decisions))
 
-    def test_a_missing_tipo_yields_none(self):
+    def test_three_agreeing_marks_are_enough_when_a_tipo_is_missing(self):
         import human_decisions_v1 as hd
         decisions = {tipo: self._marcado(100 + i * 32) for i, tipo in enumerate(hd.SECCION_TIPOS)}
         decisions["main_builddown"] = None  # e.g. this track has no clear Build Down
-        self.assertIsNone(bhp.section_phrase_bonus_residue(decisions))
+        self.assertEqual(bhp.section_phrase_bonus_residue(decisions), 100 % bhp.PHRASE)
 
-    def test_a_no_existe_tipo_yields_none(self):
+    def test_a_no_existe_tipo_does_not_vote(self):
         import human_decisions_v1 as hd
         decisions = {tipo: self._marcado(100 + i * 32) for i, tipo in enumerate(hd.SECCION_TIPOS)}
         decisions["main_builddown"] = {"answer": "no_existe", "grid_beat_index": 0}
+        self.assertEqual(bhp.section_phrase_bonus_residue(decisions), 100 % bhp.PHRASE)
+
+    def test_fewer_than_three_marks_decide_nothing(self):
+        import human_decisions_v1 as hd
+        decisions = {tipo: None for tipo in hd.SECCION_TIPOS}
+        decisions["intro_buildup"], decisions["buildup_main"] = self._marcado(100), self._marcado(132)
         self.assertIsNone(bhp.section_phrase_bonus_residue(decisions))
+
+    def test_with_a_real_grid_marks_are_carried_to_the_nearest_bar1_not_to_the_phrase_grid(self):
+        import human_decisions_v1 as hd
+        # 0.5 s per pulse, beat_in_bar cycles 1..4 -> bar-1 every 2 s (pulse index multiple of 4)
+        grid = [{"time_ms": i * 500, "beat_in_bar": i % 4 + 1} for i in range(400)]
+        # marks at 24.4 s / 56.6 s / 88.4 s (nearest bar-1: 24 s, 56 s... = pulses 48, 112, 176) + one 4-beat-off mark
+        sec = {"intro_buildup": 24.4, "buildup_main": 56.6, "main_builddown": 88.4, "builddown_outro": 121.2}
+        decisions = {t: {"answer": "marcado", "seconds": s, "grid_beat_index": 0} for t, s in sec.items()}
+        vote = bhp.section_phrase_vote(decisions, grid)
+        self.assertEqual([m["beat_index"] for m in vote["marks"]], [48, 112, 176, 244])
+        self.assertTrue(all(m["beat_index"] % 4 == 0 for m in vote["marks"]))
+        self.assertEqual((vote["status"], vote["residue"]), ("majority", 0))
+        self.assertEqual([d["tipo"] for d in vote["dissenters"]], ["builddown_outro"])
 
 
 class MapSectionBoundariesTests(unittest.TestCase):

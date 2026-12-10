@@ -148,12 +148,16 @@ class PermanenceFilesTests(unittest.TestCase):
         text = (ROOT / "docs" / "USO_DIARIO.md").read_text(encoding="utf-8")
         self.assertLessEqual(len(text.splitlines()), 60)  # one page
         low = text.lower()
-        for topic in ("iniciar_pha.bat", "Para revisar", "Aprobar", "Cerrá Rekordbox", "Escribir en Rekordbox", "Guardado en disco",
+        for topic in ("iniciar_pha.bat", "Para revisar", "Aprobar", "Cerrá Rekordbox", "Escribir los", "Qué decidió PHA", "Guardado en disco",
                       "copias de seguridad", "restaurar", "data\\review_decisions", "Revisar el sistema", "NO hacer", "Rekordbox abierto"):
             self.assertIn(topic.lower(), low, topic)
-        for flag in ("Compás corrido", "Intro vacío", "Frase incierta", "No está en Rekordbox", "Decisión vieja", "Desfase grande"):
+        for flag in ("Compás corrido", "Intro vacío", "Frase incierta", "Sin importar", "Sin analizar", "Desfase grande"):
             self.assertIn(flag, text, flag)
         self.assertIn("nunca se borran solas", low)
+        # control characters once sneaked into the paths (a backslash-r / backslash-v written as real CR/VT bytes)
+        raw = (ROOT / "docs" / "USO_DIARIO.md").read_bytes().replace(bytes([13, 10]), bytes([10]))
+        self.assertNotIn(bytes([13]), raw)  # a lone CR
+        self.assertNotIn(bytes([11]), raw)  # a vertical tab
 
     def test_settings_screen_has_the_health_button(self):
         settings = (ROOT / "frontend" / "src" / "settings" / "SettingsView.tsx").read_text(encoding="utf-8")

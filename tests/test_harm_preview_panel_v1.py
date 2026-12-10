@@ -124,6 +124,17 @@ class PanelShape(unittest.TestCase):
         panel = hpp.build_panel(content_id="1", plan=plan(), grid=grid(), live_cues=live, write_report={"status": "WOULD_WRITE", "reasons": []})
         self.assertEqual(panel["manualCues"], 1)
 
+    def test_a_dissenting_section_mark_is_shown_as_a_note_and_never_moved(self):
+        pl = plan()
+        pl["section_phrase_vote"] = {"status": "majority", "residue": 4, "marks": [], "dissenters": [
+            {"tipo": "builddown_outro", "seconds": 192.0, "beat_index": 96, "bars_from_phrase_start": 2, "index": 3,
+             "question": "Esta marca está a 2 compases de un inicio de frase, ¿la frase arranca acá?"}]}
+        panel = hpp.build_panel(content_id="1", plan=pl, grid=grid(), live_cues=[], write_report={"status": "WOULD_WRITE", "reasons": []})
+        notes = [n for n in panel["phaDecided"] if n["kind"] == "marca_seccion_discrepa"]
+        self.assertEqual(len(notes), 1)
+        self.assertIn("2 compases", notes[0]["text"])
+        self.assertIn("No la movimos", notes[0]["text"])
+
     def test_bars_come_from_the_grid_never_a_fixed_length(self):
         g = grid(first_bib=2)  # first beat is pulse 2: the first real downbeat is the 4th beat of the grid
         panel = hpp.build_panel(content_id="1", plan=plan(origin=3), grid=g, live_cues=[], write_report={"status": "WOULD_WRITE", "reasons": []})
