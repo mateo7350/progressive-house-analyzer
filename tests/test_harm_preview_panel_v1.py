@@ -119,6 +119,11 @@ class PanelShape(unittest.TestCase):
         self.assertEqual([c["ms"] for c in panel["currentInRekordbox"]], [1000, 2000, 9000])
         self.assertEqual(panel["manualCues"], 1)
 
+    def test_a_hand_edited_pha_comment_counts_as_a_manual_cue(self):
+        live = [{"in_ms": 1000, "color": 3, "comment": "PHA algo"}, {"in_ms": 2000, "color": 4, "comment": "PHA 000"}]
+        panel = hpp.build_panel(content_id="1", plan=plan(), grid=grid(), live_cues=live, write_report={"status": "WOULD_WRITE", "reasons": []})
+        self.assertEqual(panel["manualCues"], 1)
+
     def test_bars_come_from_the_grid_never_a_fixed_length(self):
         g = grid(first_bib=2)  # first beat is pulse 2: the first real downbeat is the 4th beat of the grid
         panel = hpp.build_panel(content_id="1", plan=plan(origin=3), grid=g, live_cues=[], write_report={"status": "WOULD_WRITE", "reasons": []})

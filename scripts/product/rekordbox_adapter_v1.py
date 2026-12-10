@@ -26,11 +26,11 @@ sys.path.insert(0, str(ROOT / "scripts" / "product"))
 from pha_data_paths_v1 import REKORDBOX_WRITE_SNAPSHOT_DIR as SNAPSHOT_DIR  # noqa: E402
 from pha_data_paths_v1 import OLD_LIBRARY_HISTORY_PATH  # noqa: E402
 
-PHA_COMMENT_RE = re.compile(r"^PHA ")
+from pha_cue_identity_v1 import es_cue_de_pha  # noqa: E402 - one rule, one module (strict, 2026-12-10)
 
 
 def is_pha_cue(comment: str | None) -> bool:
-    return bool(comment) and bool(PHA_COMMENT_RE.match(comment))
+    return es_cue_de_pha(comment)
 
 
 class RealRekordboxAdapter:

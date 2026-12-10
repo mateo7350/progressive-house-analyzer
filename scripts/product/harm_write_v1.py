@@ -56,6 +56,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 from pha_data_paths_v1 import HARM_WRITE_LOCK_PATH as LOCK_PATH  # noqa: E402
+import pha_cue_identity_v1 as pci  # noqa: E402
 from pha_data_paths_v1 import HARM_WRITE_INTENT_LOG_PATH as INTENT_LOG_PATH  # noqa: E402
 
 # Inlined rather than imported from build_harm_plan_v1 (2026-11-02): that module pulls in librosa just to
@@ -244,7 +245,7 @@ def _live_pha_cues(db, tables, content_id: str) -> list[dict]:
     import rekordbox_sync as rs
     rows = db.session.query(tables.DjmdCue).filter_by(ContentID=str(content_id), Kind=0).all()
     return [{"in_ms": int(c.InMsec), "color": int(c.Color), "comment": c.Comment}
-            for c in rows if c.Comment and rs.PHA_RE.fullmatch(c.Comment)]
+            for c in rows if pci.es_cue_de_pha(c.Comment)]
 
 
 def build_write_plan(content_id: str, plan: dict, live_cues: list[dict],
@@ -263,7 +264,7 @@ def _snapshot_other_cues(db, tables, track) -> list:
     import rekordbox_sync as rs
     rows = db.session.query(tables.DjmdCue).filter_by(ContentID=track.ID).all()
     return sorted((int(c.ID), int(c.Kind), int(c.InMsec), int(c.Color), c.Comment) for c in rows
-                 if c.Kind != 0 or not (c.Comment and rs.PHA_RE.fullmatch(c.Comment)))
+                 if c.Kind != 0 or not (pci.es_cue_de_pha(c.Comment)))
 
 
 def _apply_and_verify_write(db, tables, write_plans: list[dict]) -> list[dict]:
@@ -316,7 +317,7 @@ def _verify_write(db, tables, audit: list[dict]) -> None:
     for a in audit:
         track = db.session.query(tables.DjmdContent).filter_by(ID=a["content_id"]).one()
         live_pha = sorted(([c for c in db.session.query(tables.DjmdCue).filter_by(ContentID=track.ID, Kind=0).all()
-                           if c.Comment and rs.PHA_RE.fullmatch(c.Comment)]), key=lambda c: int(c.InMsec))
+                           if pci.es_cue_de_pha(c.Comment)]), key=lambda c: int(c.InMsec))
         exp = sorted(a["expected_insert"], key=lambda x: x["in_ms"])
         cues_ok = len(live_pha) == len(exp) and all(
             int(c.InMsec) == x["in_ms"] and int(c.InFrame) == rs.frame_from_ms(x["in_ms"])
@@ -369,7 +370,7 @@ def recover_pending_write_intent(db_path: Path | None = None, adapter=None,
     results = []
     for wp in intent["write_plans"]:
         content_id = wp["content_id"]
-        live = [c for c in adapter.get_memory_cues(content_id) if rs.PHA_RE.fullmatch(c["comment"] or "")]
+        live = [c for c in adapter.get_memory_cues(content_id) if pci.es_cue_de_pha(c["comment"])]
         live_key = sorted((c["in_ms"], c["color"], c["comment"]) for c in live)
         after_key = sorted((x["in_ms"], x["color"], x["comment"]) for x in wp["insert"])
         before_key = sorted((x["in_ms"], x["color"], x["comment"]) for x in wp["delete"])
@@ -407,7 +408,7 @@ def _confirm_persisted(db_path: Path, audit: list[dict]) -> None:
         for a in audit:
             live_pha = sorted(([c for c in db.session.query(tables.DjmdCue)
                                .filter_by(ContentID=a["content_id"], Kind=0).all()
-                               if c.Comment and rs.PHA_RE.fullmatch(c.Comment)]), key=lambda c: int(c.InMsec))
+                               if pci.es_cue_de_pha(c.Comment)]), key=lambda c: int(c.InMsec))
             exp = sorted(a["expected_insert"], key=lambda x: x["in_ms"])
             if not (len(live_pha) == len(exp) and all(
                     int(c.InMsec) == x["in_ms"] and int(c.Color) == x["color"] and c.Comment == x["comment"]

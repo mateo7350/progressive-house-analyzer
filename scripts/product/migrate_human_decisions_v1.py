@@ -34,8 +34,8 @@ import review_decisions as rd  # noqa: E402
 import vocal_questions as vq  # noqa: E402
 from bar_positions import Locator  # noqa: E402
 from phase_anchors_v1 import BAR  # noqa: E402
+import pha_cue_identity_v1 as pci  # noqa: E402
 
-PHA_RE_PREFIX = "PHA "
 
 
 def _grid_for(content_id: str, db) -> list[dict] | None:
@@ -54,7 +54,7 @@ def _live_cue_times_ms(content_id: str, db) -> list[float]:
     tables = rs._db_modules()[1]
     cues = (db.session.query(tables.DjmdCue).filter_by(ContentID=str(content_id), Kind=0)
             .order_by(tables.DjmdCue.InMsec).all())
-    return [float(c.InMsec) for c in cues if c.Comment and c.Comment.startswith(PHA_RE_PREFIX)]
+    return [float(c.InMsec) for c in cues if pci.es_cue_de_pha(c.Comment)]
 
 
 def migrate_vocal_answers(content_id: str, grid: list[dict], answers_doc: dict,

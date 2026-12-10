@@ -57,6 +57,16 @@ class IsPhaCueTests(unittest.TestCase):
     def test_user_comment_is_not(self):
         self.assertFalse(ra.is_pha_cue("Drop"))
 
+    def test_a_hand_edited_pha_comment_is_not_pha(self):
+        self.assertFalse(ra.is_pha_cue("PHA algo"))  # strict rule (2026-12-10): a manual edit, kept like any foreign cue
+
+    def test_a_hand_edited_pha_comment_is_kept_and_never_blocks_or_gets_replaced(self):
+        adapter = ra.FakeRekordboxAdapter()
+        adapter.seed_cues("1", [{"in_ms": 5000, "color": 6, "comment": "PHA algo"}])
+        result = ra.classify_live_cues("1", adapter, history_override=[{"in_ms": 1000, "color": 6, "comment": "PHA 101"}])
+        self.assertEqual(result["kept_unrecognized"], [{"in_ms": 5000, "color": 6, "comment": "PHA algo"}])
+        self.assertEqual((result["recognized"], result["manual_edits"]), ([], []))
+
     def test_none_comment_is_not(self):
         self.assertFalse(ra.is_pha_cue(None))
 

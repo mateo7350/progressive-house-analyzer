@@ -148,6 +148,29 @@ class HotAndForeignCuesAreUntouchedTests(RealRunContractTestBase):
         self.assertEqual(before, after)
 
 
+class HandEditedPhaComment(RealRunContractTestBase):
+    def test_a_pha_algo_cue_is_never_touched_by_a_real_write(self):
+        content_id = self._a_real_content_id()
+        _set_live_pha_cues(self.db_path, content_id, [])
+        Rekordbox6Database, tables, _ = rs._db_modules()
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.db_path.parent)
+        try:
+            track = db.session.query(tables.DjmdContent).filter_by(ID=str(content_id)).one()
+            import uuid
+            db.session.add(tables.DjmdCue(
+                ID=str(db.generate_unused_id(tables.DjmdCue, is_28_bit=False)), UUID=str(uuid.uuid4()),
+                ContentID=track.ID, ContentUUID=track.UUID, InMsec=777, InFrame=rs.frame_from_ms(777),
+                Kind=0, Color=2, Comment="PHA algo"))
+            db.commit()
+        finally:
+            rs._release_db(db)
+        before = self._non_pha_cues(content_id)
+        self.assertTrue(any("PHA algo" in str(row) for row in before))  # it IS counted as a foreign cue
+        self._give_vigente_plan(content_id)
+        hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
+        self.assertEqual(before, self._non_pha_cues(content_id))
+
+
 class SecondRunIsIdempotentTests(RealRunContractTestBase):
     def test_running_twice_writes_nothing_the_second_time(self):
         content_id = self._a_real_content_id()

@@ -45,9 +45,7 @@ OLD_LIBRARY = ROOT / "output" / "memory_cue_library_preparation_v1" / "full_froz
 NEW_LIBRARY = ROOT / "data" / "new_library_analysis"
 DEV_PROJECTION = ROOT / "output" / "memory_cue_projection_v1" / "summary.json"
 DEV_WRITE_PLAN = ROOT / "output" / "mvp_end_to_end_dryrun_v1" / "rekordbox_write_plan.json"
-PHA_RE = re.compile(r"^PHA [0-6][01][01]$")  # HARM scheme (2026-10-16) widens position 0 from a bit to a digit
-# 0-6 (Neutral + 6 circle-of-fifths arcs); positions 1-2 stay plain bits for every scheme (HVR/MVR keep "000".."111",
-# unaffected - this is a strict superset, never narrower, of the old r"^PHA [01]{3}$").
+from pha_cue_identity_v1 import PHA_RE  # noqa: E402,F401 - the ONE definition lives in pha_cue_identity_v1; same name kept for callers/tests
 _LABEL_BY_INT = {v: k for k, v in MEMORY_CUE_COLOR_BY_LABEL.items()}
 
 
