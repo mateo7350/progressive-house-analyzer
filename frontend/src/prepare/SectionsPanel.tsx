@@ -23,6 +23,10 @@ export interface SectionsPanelProps {
   /** Why marking is not possible right now (no blocks yet, still loading), or null. */
   unavailable: string | null
   message: string | null
+  /** A mark that landed too close to another one: it is not placed until confirmed. */
+  confirmText: string | null
+  onConfirmMark: () => void
+  onCancelMark: () => void
   saving: boolean
   result: string | null
   hasNext: boolean
@@ -50,6 +54,7 @@ function useSectionKeys(p: SectionsPanelProps): void {
       else if (e.key === 'ArrowLeft') { e.preventDefault(); p.onJump8Bars(-1) }
       else if (e.key === 'ArrowRight') { e.preventDefault(); p.onJump8Bars(1) }
       else if (e.key >= '1' && e.key <= '4') { e.preventDefault(); p.onMark(Number(e.key) - 1) }
+      else if (e.key === 'Escape' && p.confirmText) { e.preventDefault(); p.onCancelMark() }
       else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); p.onNoExiste(p.selected) }
       else if (e.key === 'Enter') {
         if (t && t.tagName === 'BUTTON') return // Enter on a focused button presses that button
@@ -61,7 +66,7 @@ function useSectionKeys(p: SectionsPanelProps): void {
   })
 }
 
-const canSave = (p: SectionsPanelProps): boolean => sectionsComplete(p.draft) && !sectionsHaveOrderError(p.draft) && !p.saving
+const canSave = (p: SectionsPanelProps): boolean => sectionsComplete(p.draft) && !sectionsHaveOrderError(p.draft) && !p.saving && !p.confirmText
 
 export default function SectionsPanel(p: SectionsPanelProps) {
   useSectionKeys(p)
@@ -99,6 +104,13 @@ export default function SectionsPanel(p: SectionsPanelProps) {
           )
         })}
       </div>
+      {p.confirmText && (
+        <div data-section-confirm role="alertdialog" aria-label="Marcas muy juntas" style={{ marginTop: 8, fontSize: 12.5, fontWeight: 600, color: colors.warn, background: colors.warnWash, padding: '6px 9px', borderRadius: 6, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span>{p.confirmText}</span>
+          <button data-section-confirm-yes style={btn} onClick={p.onConfirmMark}>Sí, marcar ahí</button>
+          <button data-section-confirm-no style={btn} onClick={p.onCancelMark}>No <span style={{ opacity: 0.6 }}>[Esc]</span></button>
+        </div>
+      )}
       {p.message && <div data-section-landed role="status" style={{ marginTop: 8, fontSize: 12.5, fontWeight: 600, color: colors.text, background: colors.accentWash, padding: '6px 9px', borderRadius: 6 }}>{p.message}</div>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
         <button data-sections-save disabled={!canSave(p)} style={canSave(p) ? { ...btn, background: colors.accent, color: colors.accentText, border: `1px solid ${colors.accent}` } : btnOff}

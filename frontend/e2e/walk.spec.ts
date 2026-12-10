@@ -217,6 +217,13 @@ function restoreDecisions(): void {
   for (const f of readdirSync(DECISIONS_BACKUP)) cpSync(join(DECISIONS_BACKUP, f), join(DECISIONS, f), { recursive: true })
 }
 
+/** A track with voice answers given on screen. A compás block is never fabricated on one: it borrows ANOTHER track's compás, which shifts
+ * the windows away from those answers (the recompute then rightly reports them as not followed). */
+function answeredVoice(id: string): boolean {
+  const f = join(DECISIONS, `${id}.json`)
+  return existsSync(f) && (JSON.parse(readFileSync(f, 'utf8')).decisions as Array<{ kind: string; source: string | null }>).some((d) => d.kind === 'voz' && d.source === null)
+}
+
 /** Opens the track in «Para revisar», walks its one-at-a-time queue to the first card of `kind`, and returns that card. */
 async function openQuestion(page: Page, name: string, kind: string): Promise<Locator> {
   await openZone(page, 'revisar')
@@ -346,7 +353,7 @@ test('Deshacer: the last answer is undone (button and Ctrl+Z), the track recalcu
     expect(await w.check()).toEqual([])
   }
   // compás: fabricate a blocked track, answer, undo -> blocked again
-  const base = (list.tracks as Row[]).find((r) => r.status === 'vigente' && r.hasGrid && r.contentId && r.proposedCues > 0 && !used.has(r.contentId)) as Row
+  const base = (list.tracks as Row[]).find((r) => r.status === 'vigente' && r.hasGrid && r.contentId && r.proposedCues > 0 && !used.has(r.contentId) && !answeredVoice(r.contentId)) as Row
   const donor = fabricate('donor').contentId as string
   expect(fabricate('block', base.contentId, donor).ok).toBe(true)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
@@ -397,7 +404,7 @@ test('Dudas · compás (blocked tracks): listed in «Para revisar», every optio
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await settle(page, 1500)
   const before = await apiJson(page, 'review-list')
-  const picks = (before.tracks as Row[]).filter((t) => t.status === 'vigente' && t.hasGrid && t.contentId && t.proposedCues > 0).slice(0, 4)
+  const picks = (before.tracks as Row[]).filter((t) => t.status === 'vigente' && t.hasGrid && t.contentId && t.proposedCues > 0 && !answeredVoice(t.contentId)).slice(0, 4)
   expect(picks.length, 'need 4 vigente tracks to fabricate blocked ones').toBe(4)
   const donor = fabricate('donor').contentId as string
   expect(donor, 'a donor plan with blocked_info').toBeTruthy()
@@ -532,6 +539,12 @@ test('Secciones: a DRAFT until «Guardar secciones»; marked from the player, or
   await page.keyboard.press('2')
   const v2 = await value('buildup_main')
   expect(v2).not.toBe(v1)
+  // a mark on top of another one asks first, and Esc leaves the slot as it was
+  await page.keyboard.press('3')
+  await expect(page.locator('[data-section-confirm]')).toContainText('Quedan muy juntas')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-section-confirm]')).toHaveCount(0)
+  expect(await value('main_builddown'), 'not marked until confirmed').toBe('sin marcar')
   await jump('ArrowLeft', 4)
   await page.keyboard.press('3')
   await expect(slot('main_builddown').locator('[data-section-error]')).toContainText(/Tiene que ir después de «[^»]+»/)

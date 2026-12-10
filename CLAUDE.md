@@ -70,6 +70,10 @@ do not self-assign one.
   mirar pads, colores y memory cues (ahí se termina de confirmar la tabla letra→`Kind`) → abrir en Rekordbox, exportar
   al USB, cerrar y recargar Prepare: el tema NO puede aparecer como edición manual (la propiedad es por ID de fila; si
   Rekordbox reescribe las filas, **frenar y no escribir más temas**) → deshacer → volver a escribir.
+- **Marcas muy juntas:** al marcar a menos de 4 compases de otra marca, la pantalla pide confirmación en el momento
+  (`closeMarkWarning`); no es una pregunta de Review ni un aviso que quede.
+- **A futuro, fase 2 (anotado, no ahora):** con ~30-40 temas marcados por mate, evaluar un detector que proponga marcas
+  en temas nuevos aprendiendo de las suyas, medido contra sus correcciones.
 - **A futuro (no construido):** para destrabar un tema frenado por un hot cue movido, un botón «Tomar mi cambio como la
   nueva marca» que convierta la posición nueva en la decisión de sección.
 - **Las secciones ya no cortan ni protegen memory cues** (`cue_plan` volvió a ser solo armonía). Siguen votando la frase

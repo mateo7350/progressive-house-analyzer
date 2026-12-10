@@ -34,7 +34,7 @@ import {
   shiftText, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type DudaQuestion, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
   ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, libraryCounts, unassignedCount,
-  SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo,
+  SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, closeMarkWarning, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo,
   openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind,
   type Severity, resultNotice,
 } from './reviewLogic'
@@ -992,6 +992,7 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
           ref={playerRef}
           src={cueClipUrl(entryKey, urlCenterMs ?? centerMs, REVIEW_CLIP_PAD_SECONDS, full)}
           duration={cueClipDuration(centerMs, REVIEW_CLIP_PAD_SECONDS, full)}
+          startAt={full ? 0 : centerMs / 1000 - cueClipStartSeconds(centerMs, REVIEW_CLIP_PAD_SECONDS) /* exactly on the cue */}
           onPlayingChange={(p) => { if (p) exclusivity?.notifyPlaying(id); setPlaying(p); onPlayingChange?.(p) }}
           onTimeUpdate={onTimeUpdate}
         />
@@ -1098,6 +1099,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   const [sectionDraft, setSectionDraft] = useState<SectionDraft>(emptySectionDraft)
   const [sectionSel, setSectionSel] = useState(0)
   const [sectionMsg, setSectionMsg] = useState<string | null>(null)
+  const [closeMark, setCloseMark] = useState<{ key: string; i: number; ms: number; text: string } | null>(null) // waiting for "¿seguro?"
   const [sectionSaving, setSectionSaving] = useState(false)
   const [sectionResult, setSectionResult] = useState<string | null>(null)
   const sectionInitFor = useRef<string | null>(null)
@@ -1205,14 +1207,21 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
     if (!sectionsMode || !preview) return
     const snapped = snapMark(playheadMs ?? 0, preview.grid)
     if (!snapped) { setSectionMsg('Este tema no tiene grilla de Rekordbox: no se puede marcar.'); return }
-    const tr = SECTION_TRANSITIONS[i]!
-    setSectionDraft((d) => ({ ...d, [tr.tipo]: { status: 'marcado', ms: snapped.ms } }))
+    const text = closeMarkWarning(sectionDraft, SECTION_TRANSITIONS[i]!.tipo, snapped.ms, preview.grid)
     setSectionSel(i)
     setSectionResult(null)
-    setSectionMsg(sectionLandedMessage(tr.label, snapped.ms, barAtMs(preview.grid, snapped.ms)))
+    if (text) { setSectionMsg(null); setCloseMark({ key: entry.key, i, ms: snapped.ms, text }) }
+    else placeMark(i, snapped.ms)
+  }
+  const placeMark = (i: number, ms: number) => {
+    const tr = SECTION_TRANSITIONS[i]!
+    setCloseMark(null)
+    setSectionDraft((d) => ({ ...d, [tr.tipo]: { status: 'marcado', ms } }))
+    setSectionMsg(sectionLandedMessage(tr.label, ms, barAtMs(preview?.grid ?? [], ms)))
   }
   const noExisteSection = (i: number) => {
     const tr = SECTION_TRANSITIONS[i]!
+    setCloseMark(null)
     setSectionDraft((d) => ({ ...d, [tr.tipo]: { status: 'no_existe' } }))
     setSectionSel(i)
     setSectionResult(null)
@@ -1220,6 +1229,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   }
   const clearSection = (i: number) => {
     const tr = SECTION_TRANSITIONS[i]!
+    setCloseMark(null)
     setSectionDraft((d) => ({ ...d, [tr.tipo]: { status: 'sin_marcar' } }))
     setSectionMsg(null)
   }
@@ -1435,6 +1445,9 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
               playheadMs={playheadMs ?? 0}
               unavailable={!preview ? 'Cargando el tema…' : preview.grid.length === 0 ? 'Este tema no tiene grilla de Rekordbox: no se puede marcar.' : null}
               message={sectionMsg}
+              confirmText={closeMark?.key === entry.key ? closeMark.text : null}
+              onConfirmMark={() => { if (closeMark?.key === entry.key) placeMark(closeMark.i, closeMark.ms) }}
+              onCancelMark={() => setCloseMark(null)}
               saving={sectionSaving}
               result={sectionResult}
               hasNext={!!onNext}

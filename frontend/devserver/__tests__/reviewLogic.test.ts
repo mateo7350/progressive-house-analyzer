@@ -12,7 +12,7 @@ import {
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueMarkersWithTrimDimming, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry, initialDraftFor, staleDecisionSummary,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, mmSs, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, questionContentId, resetCue,
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
-  SECTION_GREY, SECTION_TRANSITIONS, barAtMs, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type SectionDraft,
+  SECTION_GREY, SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type SectionDraft,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
 import { AVISO_CODES, AVISO_META, QUEUE_KINDS, avisoOf, isReadyToWrite, zoneCounts, type DudaQuestion } from '../../src/prepare/reviewLogic'
@@ -1086,6 +1086,16 @@ test('sectionBands names a band only when it is certain which section it is', ()
 
 // one beat every 500 ms from 0: a bar-1 every 2 s
 const MARK_GRID: Array<[number, number]> = Array.from({ length: 448 }, (_, i) => [i * 500, (i % 4) + 1])
+
+test('a mark closer than 4 bars to another one asks first; 4 bars or more, and re-marking the same slot, do not', () => {
+  const grid: Array<[number, number]> = Array.from({ length: 64 }, (_, i) => [i * 500, (i % 4) + 1]) // one bar = 2 s
+  const draft: SectionDraft = { ...emptySectionDraft(), intro_buildup: { status: 'marcado', ms: 8000 } }
+  assert.match(closeMarkWarning(draft, 'buildup_main', 12000, grid)!, /a 2 compases de «Intro → Build Up»/)
+  assert.match(closeMarkWarning(draft, 'buildup_main', 8000, grid)!, /en el mismo compás que/)
+  assert.match(closeMarkWarning(draft, 'buildup_main', 2000, grid)!, /a 3 compases/)
+  assert.equal(closeMarkWarning(draft, 'buildup_main', 16000, grid), null)
+  assert.equal(closeMarkWarning(draft, 'intro_buildup', 10000, grid), null)
+})
 
 test('a mark stays on the nearest bar-1 where it was put, not on an 8-bar block', () => {
   assert.deepEqual(snapMark(34400, MARK_GRID), { ms: 34000 })

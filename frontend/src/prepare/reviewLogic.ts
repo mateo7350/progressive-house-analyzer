@@ -1500,6 +1500,24 @@ export function snapMark(ms: number, grid: Array<[number, number]>): { ms: numbe
   return at === null ? null : { ms: at }
 }
 
+export const MIN_SECTION_GAP_BARS = 4
+
+/** The "are you sure?" shown the moment a mark lands closer than 4 bars to another one (a slipped click or key); null
+ * when it is far enough. Never a Review question or a lasting warning: the person can keep it. */
+export function closeMarkWarning(draft: SectionDraft, tipo: SectionTipo, ms: number, grid: Array<[number, number]>): string | null {
+  const bar = barAtMs(grid, ms)
+  if (bar === null) return null
+  for (const other of SECTION_TRANSITIONS) {
+    const s = draft[other.tipo]
+    if (other.tipo === tipo || s.status !== 'marcado') continue
+    const gap = Math.abs((barAtMs(grid, s.ms) ?? bar) - bar)
+    if (gap < MIN_SECTION_GAP_BARS) {
+      return `¿Seguro? Quedan muy juntas: ${gap === 0 ? 'en el mismo compás que' : `a ${gap} ${gap === 1 ? 'compás' : 'compases'} de`} «${other.label}».`
+    }
+  }
+  return null
+}
+
 /** The bands the marks draw: each marked transition ends the section before it. A band is only NAMED when it is certain which section it is
  * (the transition right before it was marked, or the one right after it, and nothing in between is undecided). */
 export function sectionBands(draft: SectionDraft, durationMs: number): Array<{ name: string | null; startMs: number; endMs: number; grey: string | null }> {

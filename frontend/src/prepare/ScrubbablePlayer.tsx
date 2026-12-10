@@ -28,13 +28,16 @@ interface Props {
    * A piped/streamed clip's own container often has no reliable duration, so <audio>'s `loadedmetadata` value is
    * NOT trusted once this is given - it is only used as a fallback while this prop is absent. */
   duration?: number
+  /** Where playback starts (seconds into the clip), the first time and again after it ends. The part before it stays
+   * reachable with the bar. */
+  startAt?: number
   onPlayingChange?: (playing: boolean) => void
   /** Current playback position (seconds into the clip) on every `timeupdate` - e.g. so a waveform can draw a
    * playhead in sync with this player, without duplicating its own `<audio>` element. */
   onTimeUpdate?: (seconds: number) => void
 }
 
-const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function ScrubbablePlayer({ src, duration: knownDuration, onPlayingChange, onTimeUpdate }, handleRef) {
+const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function ScrubbablePlayer({ src, duration: knownDuration, startAt = 0, onPlayingChange, onTimeUpdate }, handleRef) {
   const ref = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState(0)
@@ -46,6 +49,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
 
   const playPromiseRef = useRef<Promise<void> | null>(null)
   const wantsPlayRef = useRef(false)
+  const soughtRef = useRef(false) // someone already placed the playhead in this source: startAt must not move it
 
   // Playback speed (x1 / x1.5 / x2): shared by every player and kept outside this component, so a new question or cue
   // (a remount, or a new `src`) keeps the speed that was chosen. Re-applied on every source load, since the browser
@@ -60,6 +64,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   useEffect(() => {
     if (lastSrcRef.current === src) return
     lastSrcRef.current = src
+    soughtRef.current = false
     setPlaying(false)
     setCurrent(0)
     setBrowserDuration(0)
@@ -105,6 +110,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       const a = ref.current
       if (!a) return
       const target = Math.max(0, seconds)
+      soughtRef.current = true
       a.currentTime = target
       setCurrent(target) // instant feedback; the next `timeupdate` will confirm it
       requestPlay(a)
@@ -113,6 +119,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       const a = ref.current
       if (!a) return
       const target = Math.max(0, seconds)
+      soughtRef.current = true
       a.currentTime = target
       setCurrent(target)
     },
@@ -183,11 +190,16 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
           setPlaying(false)
           onPlayingChange?.(false)
         }}
-        onEnded={() => {
+        onEnded={(e) => {
+          if (startAt > 0) e.currentTarget.currentTime = startAt
           setPlaying(false)
           onPlayingChange?.(false)
         }}
-        onLoadedMetadata={(e) => { applyPlaybackRate(e.currentTarget, rate); setBrowserDuration(e.currentTarget.duration) }}
+        onLoadedMetadata={(e) => {
+          applyPlaybackRate(e.currentTarget, rate)
+          setBrowserDuration(e.currentTarget.duration)
+          if (startAt > 0 && !soughtRef.current) e.currentTarget.currentTime = startAt
+        }}
         onCanPlay={(e) => { if (wantsPlayRef.current) safePlay(e.currentTarget) }}
         onTimeUpdate={(e) => {
           const t = e.currentTarget.currentTime
