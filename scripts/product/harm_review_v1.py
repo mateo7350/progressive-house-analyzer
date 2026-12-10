@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 
+import decision_visibility_v1 as dvz  # noqa: E402
 import harm_plan_store_v1 as hps  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
@@ -136,6 +137,7 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
             entry["blockedInfo"] = st.get("blocked_info")
         return entry
     plan = st["plan"]
+    entry["padNotes"] = entry["padNotes"] + dvz.unapplied_voice_notes(plan)  # a voice answer not applied is never silent
     mini_plan = {"content_id": content_id, "cues": plan["projected_cues"],
                  "hot_pads": hw.section_pads_signature(str(content_id))}
     state_hash = rd.fingerprint(mini_plan, grid)

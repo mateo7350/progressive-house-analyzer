@@ -279,7 +279,9 @@ def _mark_voz_consumption(content_id: str, voz_decisions: list[dict], plan: dict
         # 2026-12-07: "in conflict" = this very answer is one of the SUBSTANTIVE answers a conflict is about - not merely
         # "overlaps a conflict window by any amount" (a sliver on a neighbour window is not a conflict of this answer)
         in_conflict = any(
-            any(abs(a["start"] - d["seconds"]) < 1e-6 and abs(a["end"] - d["end_seconds"]) < 1e-6 for a in c["touching_answers"])
+            any(abs(a["start"] - d["seconds"]) < 1e-6 and abs(a["end"] - d["end_seconds"]) < 1e-6
+                # an answer that AGREES with what the block got was followed, even if another answer there was not
+                and (a.get("vocal") is None or a["vocal"] != c.get("automatic_vocal")) for a in c["touching_answers"])
             if c.get("touching_answers") is not None  # every real conflict names the answers it is about
             else _overlap(d["seconds"], d["end_seconds"], c["start_seconds"], c["end_seconds"]) > 0  # a bare window (older shape)
             for c in conflicts)

@@ -1523,7 +1523,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
 
           {preview && preview.afterStatus !== 'OK' && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 8 }}>Con estos cambios no se puede escribir: {preview.afterReasons.join('; ')}</div>}
           {preview && replacedCuesWarning(preview.manualCues) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginBottom: 8 }}>{replacedCuesWarning(preview.manualCues)}</div>}
-          {preview?.padNotes?.map((n) => <div key={n} data-pad-note style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginBottom: 8 }}>{n}</div>)}
 
           {!sectionsMode && preview && preview.vocalBefore && (() => {
             const changes = vocalChangeDiff(preview.vocalBefore, preview.after)

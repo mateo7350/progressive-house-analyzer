@@ -156,6 +156,23 @@ class TrackEntryTests(unittest.TestCase):
         finally:
             Path(path).unlink()
 
+    def test_a_voice_answer_the_plan_did_not_apply_is_a_note_on_the_track(self):
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(b"x")
+            path = f.name
+        try:
+            import track_fingerprint_v1 as tf
+            fp = tf.compute_fingerprints("1", path, GRID, self.decisions_dir)
+            conflict = {"start_seconds": 0.0, "end_seconds": 16.0, "automatic_vocal": 0,
+                        "touching_answers": [{"start": 8.0, "end": 24.0, "vocal": 1}]}
+            hps.save_plan("1", {**VALID_PLAN, "human_vocal_conflicts": [conflict]}, fp, self.store_dir)
+            entry = hr.track_entry("1", "Track", path, GRID, self.adapter, self.store_dir,
+                                   self.decisions_dir, self.snapshot_dir)
+            self.assertEqual(len(entry["padNotes"]), 1)
+            self.assertIn("«hay voz» (0:08–0:24) no se aplicó en 0:00–0:16", entry["padNotes"][0])
+        finally:
+            Path(path).unlink()
+
     def test_vigente_entry_carries_the_fields_reviewentry_needs(self):
         # 2026-11-13 (contract fix): decision/proposedCues/stale/dbMatchesDecision/stateHash/trackId used
         # to be entirely missing - the real cause of "Para revisar" and Library crashing on every real

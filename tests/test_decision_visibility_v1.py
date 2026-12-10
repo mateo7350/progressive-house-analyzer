@@ -82,6 +82,24 @@ class ConflictsHaveAVisibleDestinationTests(unittest.TestCase):
         other = {"plan": {"human_vocal_replaced": [{"answers": [{"start": 99.0, "end": 115.0, "vocal": 1}]}]}}
         self.assertEqual(len(dv.silent_conflicts("1", other, [decision("voz")])), 1)
 
+    def test_a_voice_answer_the_moved_blocks_could_not_take_is_retained_and_named(self):
+        """2026-12-10: the compás/grid moved the blocks, the answer only covers part of one and the detector disagrees."""
+        plan = {"human_vocal_conflicts": [
+            {"start_seconds": s, "end_seconds": s + 16.0, "automatic_vocal": 0,
+             "touching_answers": [{"start": 10.0, "end": 26.0, "vocal": 1}]} for s in (9.0, 25.0)]}
+        d = decision("voz")
+        self.assertEqual(dv.destination_of(d, {"plan": plan}), dv.RETAINED)
+        self.assertEqual(dv.silent_conflicts("1", {"plan": plan}, [d]), [])
+        self.assertEqual(dv.unapplied_voice_notes(plan), [
+            "Tu respuesta «hay voz» (0:10–0:26) no se aplicó en 0:09–0:25, 0:25–0:41: ahí quedó «sin voz», según el "
+            "detector. Tu respuesta sigue guardada."])
+
+    def test_an_answer_that_agrees_with_the_block_is_not_listed_as_unapplied(self):
+        plan = {"human_vocal_conflicts": [{"start_seconds": 0.0, "end_seconds": 16.0, "automatic_vocal": 0, "touching_answers": [
+            {"start": 0.0, "end": 8.0, "vocal": 0}, {"start": 8.0, "end": 24.0, "vocal": 1}]}]}
+        self.assertEqual([a["start"] for a in dv.unapplied_voice_answers(plan)], [8.0])
+        self.assertEqual(dv.unapplied_voice_notes({}), [])
+
     def test_no_kind_is_a_known_gap_any_more(self):
         """The voice policy is applied: every kind with a mute conflict is a real error (the batch alarm fails the run)."""
         self.assertEqual(dv.KNOWN_UNRESOLVED_KINDS, frozenset())

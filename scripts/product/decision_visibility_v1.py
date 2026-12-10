@@ -17,9 +17,9 @@ What each kind's destination is TODAY:
   compas  -> question while the track still has a blocked compás question.
   frase   -> question while the plan still has an open phrase conflict.
   seccion -> question while the plan reports ``section_plan.order_conflict`` (the section screen shows it).
-  voz     -> NONE YET: the policy for voice answers that disagree with the automatic voice is waiting on a listening test
-             (vocal_conflict_policy_v1.py has both candidate policies, unwired). Until it is applied, a substantive voice
-             conflict is a known mute conflict and is reported as such, never hidden.
+  voz     -> replaced (``human_vocal_replaced``) or question (``human_vocal_questions``) for an old Vocales-era answer;
+             retained for an answer the plan could not apply to a block (``human_vocal_conflicts``: the windows moved and
+             it only covers part of one) - the track carries a note naming it (``unapplied_voice_notes``).
 """
 from __future__ import annotations
 
@@ -45,6 +45,33 @@ def _names(answer_entries: list, decision: dict) -> bool:
                for e in answer_entries for a in e.get("answers") or [])
 
 
+def unapplied_voice_answers(plan: dict | None) -> list[dict]:
+    """The human voice answers that say the OPPOSITE of what a block of this plan ended up with. One item per answer:
+    {"start", "end", "vocal", "windows": [(start, end), ...]}. An answer that agrees with the block was not lost."""
+    out: dict[tuple, dict] = {}
+    for c in (plan or {}).get("human_vocal_conflicts") or []:
+        for a in c.get("touching_answers") or []:
+            if a.get("vocal") == c.get("automatic_vocal"):
+                continue
+            item = out.setdefault((a["start"], a["end"], a.get("vocal")),
+                                  {"start": a["start"], "end": a["end"], "vocal": a.get("vocal"), "windows": []})
+            item["windows"].append((c["start_seconds"], c["end_seconds"]))
+    return sorted(out.values(), key=lambda i: i["start"])
+
+
+def _span(start: float, end: float) -> str:
+    return "–".join(f"{int(round(s)) // 60}:{int(round(s)) % 60:02d}" for s in (start, end))
+
+
+def unapplied_voice_notes(plan: dict | None) -> list[str]:
+    """What the track screen says, one line per answer that was not applied."""
+    said = {1: ("hay voz", "sin voz"), 0: ("no hay voz", "con voz")}
+    return [f"Tu respuesta «{said[a['vocal']][0]}» ({_span(a['start'], a['end'])}) no se aplicó en "
+            f"{', '.join(_span(*w) for w in a['windows'])}: ahí quedó «{said[a['vocal']][1]}», según el detector. "
+            "Tu respuesta sigue guardada."
+            for a in unapplied_voice_answers(plan)]
+
+
 def _voz_destination(decision: dict, plan: dict, doc: dict) -> str | None:
     """2026-12-07 final voice policy: an old answer the plan replaced is kept on record in plan["human_vocal_replaced"] (with
     its reason); one that became a Dudas question is in plan["human_vocal_questions"]. Anything else in conflict is mute."""
@@ -52,6 +79,8 @@ def _voz_destination(decision: dict, plan: dict, doc: dict) -> str | None:
         return REPLACED
     if _names(plan.get("human_vocal_questions") or [], decision):
         return QUESTION
+    if _names([{"answers": unapplied_voice_answers(plan)}], decision):
+        return RETAINED
     return None
 
 

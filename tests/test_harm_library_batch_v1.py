@@ -331,6 +331,10 @@ class VozConsumptionIsPerAnswerTests(unittest.TestCase):
             plan = {"human_vocal_conflicts": [{"quadrature": 6, "start_seconds": 116.0, "end_seconds": 132.0, "automatic_vocal": 0,
                                                "touching_answers": [{"start": 120.0, "end": 136.0, "vocal": 1}]}]}
             report = hlb._mark_voz_consumption("1", [real, sliver_owner], plan, d)
+            agreeing = {**plan["human_vocal_conflicts"][0], "automatic_vocal": 1}
+            self.assertEqual(hlb._mark_voz_consumption("1", [real], {"human_vocal_conflicts": [agreeing]}, d),
+                             {"respetada": 1, "conflicto": 0})  # it says what the block got: followed
+            hlb._mark_voz_consumption("1", [real, sliver_owner], plan, d)
             self.assertEqual(report, {"respetada": 1, "conflicto": 1})
             status = {x["decision_id"]: x["consumed_status"] for x in hd.load("1", d)}
             self.assertEqual((status[real["decision_id"]], status[sliver_owner["decision_id"]]), ("conflicto", "respetada"))

@@ -217,13 +217,6 @@ function restoreDecisions(): void {
   for (const f of readdirSync(DECISIONS_BACKUP)) cpSync(join(DECISIONS_BACKUP, f), join(DECISIONS, f), { recursive: true })
 }
 
-/** A track with voice answers given on screen. A compás block is never fabricated on one: it borrows ANOTHER track's compás, which shifts
- * the windows away from those answers (the recompute then rightly reports them as not followed). */
-function answeredVoice(id: string): boolean {
-  const f = join(DECISIONS, `${id}.json`)
-  return existsSync(f) && (JSON.parse(readFileSync(f, 'utf8')).decisions as Array<{ kind: string; source: string | null }>).some((d) => d.kind === 'voz' && d.source === null)
-}
-
 /** Opens the track in «Para revisar», walks its one-at-a-time queue to the first card of `kind`, and returns that card. */
 async function openQuestion(page: Page, name: string, kind: string): Promise<Locator> {
   await openZone(page, 'revisar')
@@ -353,7 +346,7 @@ test('Deshacer: the last answer is undone (button and Ctrl+Z), the track recalcu
     expect(await w.check()).toEqual([])
   }
   // compás: fabricate a blocked track, answer, undo -> blocked again
-  const base = (list.tracks as Row[]).find((r) => r.status === 'vigente' && r.hasGrid && r.contentId && r.proposedCues > 0 && !used.has(r.contentId) && !answeredVoice(r.contentId)) as Row
+  const base = (list.tracks as Row[]).find((r) => r.status === 'vigente' && r.hasGrid && r.contentId && r.proposedCues > 0 && !used.has(r.contentId)) as Row
   const donor = fabricate('donor').contentId as string
   expect(fabricate('block', base.contentId, donor).ok).toBe(true)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
@@ -404,7 +397,7 @@ test('Dudas · compás (blocked tracks): listed in «Para revisar», every optio
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await settle(page, 1500)
   const before = await apiJson(page, 'review-list')
-  const picks = (before.tracks as Row[]).filter((t) => t.status === 'vigente' && t.hasGrid && t.contentId && t.proposedCues > 0 && !answeredVoice(t.contentId)).slice(0, 4)
+  const picks = (before.tracks as Row[]).filter((t) => t.status === 'vigente' && t.hasGrid && t.contentId && t.proposedCues > 0).slice(0, 4)
   expect(picks.length, 'need 4 vigente tracks to fabricate blocked ones').toBe(4)
   const donor = fabricate('donor').contentId as string
   expect(donor, 'a donor plan with blocked_info').toBeTruthy()
@@ -446,6 +439,25 @@ test('Dudas · compás (blocked tracks): listed in «Para revisar», every optio
     expect(e?.status, `«${t.name}» after its answer`).toBe('vigente')
     expect(e?.proposedCues ?? 0, `«${t.name}» plan really recomputed (cues projected)`).toBeGreaterThan(0)
     expect(questions.some((q) => q.contentId === t.contentId && q.kind === 'compas'), `no open compás question left for «${t.name}»`).toBe(false)
+  }
+  // the fabricated compás moves the windows: a voice answer given on screen that no longer fits a block is NAMED on the track, never
+  // silent (and the recalculation above did not report a failure)
+  const unapplied: Record<string, string[]> = {}
+  report.unappliedVoice = unapplied
+  for (const t of [a, b, c, d]) {
+    const notes = ((after.tracks as (Row & { padNotes?: string[] })[]).find((x) => x.contentId === t.contentId)?.padNotes ?? []).filter((n) => n.includes('no se aplicó'))
+    if (!notes.length) continue
+    unapplied[t.name] = notes
+    for (const zone of ['escribir', 'revisar'] as const) {
+      await openZone(page, zone)
+      await search(page, t.name.trim())
+      const row = rows(page).filter({ hasText: t.name.trim() }).first()
+      if (!(await row.count())) continue
+      await row.click(); await settle(page, 700)
+      await expect(page.locator('[data-pad-note]', { hasText: 'no se aplicó' }).first(), `«${t.name}»: the unapplied voice answer is on screen`).toBeVisible()
+      await page.screenshot({ path: 'C:/phc/unapplied_voice.png', fullPage: true })
+      break
+    }
   }
   expect(await w.check()).toEqual([])
   report.compasAnswers = out
@@ -520,6 +532,13 @@ test('Secciones: a DRAFT until «Guardar secciones»; marked from the player, or
   for (const t of ['intro_buildup', 'buildup_main', 'main_builddown', 'builddown_outro']) expect(await value(t), 'an overview click does not mark').toBe('sin marcar')
 
   const jump = async (key: 'ArrowLeft' | 'ArrowRight', n: number): Promise<void> => { for (let i = 0; i < n; i++) { await page.keyboard.press(key); await page.waitForTimeout(40) } }
+  // where the jumps land depends on the track: a mark can also fall close to another one, and then the screen asks first
+  const mark = async (key: '2' | '3'): Promise<void> => {
+    await page.keyboard.press(key)
+    await page.waitForTimeout(300)
+    const yes = page.locator('[data-section-confirm-yes]')
+    if (await yes.count()) await yes.click()
+  }
   await page.keyboard.press('1')
   await expect(page.locator('[data-section-landed]')).toContainText(/quedó en \d+:\d{2}.*compás \d+/)
   const v1 = await value('intro_buildup')
@@ -536,7 +555,7 @@ test('Secciones: a DRAFT until «Guardar secciones»; marked from the player, or
   await page.locator('[data-rail="overview"]').click({ position: { x: 200, y: 20 } }) // give the keyboard back to the player
   await page.waitForTimeout(400)
   await jump('ArrowRight', 8)
-  await page.keyboard.press('2')
+  await mark('2')
   const v2 = await value('buildup_main')
   expect(v2).not.toBe(v1)
   // a mark on top of another one asks first, and Esc leaves the slot as it was
@@ -546,11 +565,11 @@ test('Secciones: a DRAFT until «Guardar secciones»; marked from the player, or
   await expect(page.locator('[data-section-confirm]')).toHaveCount(0)
   expect(await value('main_builddown'), 'not marked until confirmed').toBe('sin marcar')
   await jump('ArrowLeft', 4)
-  await page.keyboard.press('3')
+  await mark('3')
   await expect(slot('main_builddown').locator('[data-section-error]')).toContainText(/Tiene que ir después de «[^»]+»/)
   await expect(save).toBeDisabled()
   await jump('ArrowRight', 8)
-  await page.keyboard.press('3')
+  await mark('3')
   await expect(slot('main_builddown').locator('[data-section-error]')).toHaveCount(0)
   // "No tiene" (N) is a valid decision for the last transition
   await slot('builddown_outro').locator('[data-section-value]').click() // N acts on the SELECTED transition
