@@ -401,6 +401,10 @@ class FakeUndoAdapter:
     def read_backup_pha_cues(self, backup_path, content_id):
         return list(self.backup_cues.get(content_id, []))
 
+    def replace_many(self, backup, cues_by_content):
+        for content_id, cues in cues_by_content.items():
+            self.replace_pha_cues(content_id, cues)
+
     def replace_pha_cues(self, content_id, cues):
         self.replace_calls.append(content_id)
         self.live.setdefault(content_id, {"hot": [], "memory_pha": [], "memory_other": []})

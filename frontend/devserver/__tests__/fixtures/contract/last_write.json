@@ -1,0 +1,22 @@
+{
+ "name": "last-write",
+ "state": "right after a write: what \"Deshacer la última escritura\" would undo",
+ "method": "GET",
+ "url": "/api/rekordbox-review/last-write",
+ "request": null,
+ "schema": "LastWrite",
+ "httpStatus": 200,
+ "body": {
+  "ok": true,
+  "lastWrite": {
+   "writtenAt": "2026-12-10T13:16:00.040339",
+   "tracks": [
+    {
+     "contentId": "46876478",
+     "name": "Babasónicos - Cómo Eran Las Cosas"
+    }
+   ]
+  }
+ },
+ "note": null
+}

@@ -6,12 +6,12 @@ import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
   AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, BatchPreviewSchema, DeletePreviewSchema, DeleteResultSchema,
-  DudasListSchema, ForgetSchema, HealthSchema, LibraryAssignSchema, LibraryDeleteSchema, LibraryListSchema, LibraryOneSchema, ReviewListSchema,
+  DudasListSchema, ForgetSchema, HealthSchema, LastWriteSchema, UndoWriteSchema, LibraryAssignSchema, LibraryDeleteSchema, LibraryListSchema, LibraryOneSchema, ReviewListSchema,
   ReviewPreviewSchema, SaveDecisionSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
 } from '../api/reviewSchemas'
 import type { DecisionData } from './reviewLogic'
 
-export type { BatchPreviewRow, HealthCheckItem, HealthReport, ReviewListResponse, ThreeBandWaveformResponse, WritePlan, WriteResponse } from '../api/reviewSchemas'
+export type { BatchPreviewRow, HealthCheckItem, HealthReport, LastWrite, ReviewListResponse, ThreeBandWaveformResponse, WritePlan, WriteResponse } from '../api/reviewSchemas'
 
 const BASE = '/api/rekordbox-review'
 const NO_SERVER = 'No pude comunicarme con el servidor local. ¿Está corriendo el dev server?'
@@ -72,6 +72,10 @@ export const reviewApi = {
   writePlan: (keys: string[], previewHashes: Record<string, string>) => call('POST', 'write', WritePlanSchema, { keys, previewHashes }),
   /** Phase 2: the real write (harm_write_v1.real_run) - same fingerprints, plus confirm. */
   write: (keys: string[], previewHashes: Record<string, string>) => call('POST', 'write', WriteResponseSchema, { keys, previewHashes, confirm: true }),
+  /** What "Deshacer la última escritura" would undo (read-only). */
+  lastWrite: () => call('GET', 'last-write', LastWriteSchema),
+  /** Writes Rekordbox: puts back what the last write replaced. `writtenAt` = the one the person was shown. */
+  undoWrite: (writtenAt: string) => call('POST', 'undo-write', UndoWriteSchema, { confirm: true, writtenAt }),
   /** 2026-11-13 (contrato único): "Dudas" nuevo - compás/frase/voz/conflictos de cues, mezclados por
    * tiempo real. Sin kind: todas; con un kind viejo ('vocal'/'melody'/'rhythm') el backend lo rechaza con
    * un error claro (RETIRED_KIND), nunca en silencio. */

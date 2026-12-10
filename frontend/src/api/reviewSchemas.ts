@@ -171,6 +171,13 @@ export const WriteResponseSchema = z.object({
 })
 export type WriteResponse = z.infer<typeof WriteResponseSchema>
 
+// "Deshacer la última escritura": what it would undo (null = nothing), and the result
+export const LastWriteSchema = z.object({
+  lastWrite: z.object({ writtenAt: str, tracks: z.array(z.object({ contentId: str, name: str })) }).nullable(),
+})
+export type LastWrite = NonNullable<z.infer<typeof LastWriteSchema>['lastWrite']>
+export const UndoWriteSchema = z.object({ restoredCount: num, skippedCount: num, message: str })
+
 export const HealthCheckItemSchema = z.object({ id: str, label: str, status: z.enum(['ok', 'warn', 'fail']), message: str, fix: str })
 export type HealthCheckItem = z.infer<typeof HealthCheckItemSchema>
 export const HealthReportSchema = z.object({

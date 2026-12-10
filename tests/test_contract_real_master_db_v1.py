@@ -74,10 +74,10 @@ class RealDbContractTestBase(ProductionPathsMustStayUntouched, unittest.TestCase
     def setUp(self):
         super().setUp()
         # Each test gets its OWN fresh copy of the real master.db (never the original) so a mutating test
-        # (replace_pha_cues) can never leak into another test's assertions.
+        # (replace_many) can never leak into another test's assertions.
         self.db_path, cleanup = dbcopy.make_copy()
         self.addCleanup(cleanup)
-        # 2026-11-10 (real bug found and fixed): RealUndoAdapter.replace_pha_cues() writes a post-write
+        # 2026-11-10 (real bug found and fixed): RealUndoAdapter writes a post-write
         # snapshot - without an isolated directory here, it landed in the REAL default snapshot store.
         self.snapshot_dir = Path(tempfile.mkdtemp(prefix="pha_f17_snap_"))
         self.addCleanup(lambda: shutil.rmtree(self.snapshot_dir, ignore_errors=True))
@@ -102,7 +102,7 @@ class RealDbContractTestBase(ProductionPathsMustStayUntouched, unittest.TestCase
 
 class RealAdapterNeverTouchesHotCuesOrForeignMemoryCuesTests(RealDbContractTestBase):
     """Point b/c of F17: hot cues (Kind!=0) and non-PHA memory cues (any Comment not matching PHA_RE) for
-    the track being touched must be byte-identical before and after a real replace_pha_cues() call -
+    the track being touched must be byte-identical before and after a real replace_many() call -
     tested against test_harm_write_v1.py's FakeUndoAdapter already; this proves the REAL one does the same
     thing against a real schema."""
 
@@ -114,7 +114,7 @@ class RealAdapterNeverTouchesHotCuesOrForeignMemoryCuesTests(RealDbContractTestB
         # replace with whatever PHA cues already exist for this track - a representative, non-destructive
         # real call (never invents cues that weren't already there)
         existing_pha = adapter.read_backup_pha_cues(self.db_path, content_id)
-        adapter.replace_pha_cues(content_id, existing_pha)
+        adapter.replace_many(self.db_path, {content_id: existing_pha})
         self.db.session.expire_all()
         after = [(int(c.ID), int(c.Kind), c.Comment) for c in self._all_cues(content_id)
                 if c.Kind != 0 or not rs.PHA_RE.fullmatch(c.Comment or "")]
@@ -130,7 +130,7 @@ class RealAdapterOnlyTouchesTheGivenTrackTests(RealDbContractTestBase):
         before_other = [(int(c.ID), int(c.Kind), int(c.InMsec), c.Comment) for c in self._all_cues(other_id)]
         adapter = hw.RealUndoAdapter(self.db_path, self.snapshot_dir)
         existing_pha = adapter.read_backup_pha_cues(self.db_path, content_id)
-        adapter.replace_pha_cues(content_id, existing_pha)
+        adapter.replace_many(self.db_path, {content_id: existing_pha})
         self.db.session.expire_all()
         after_other = [(int(c.ID), int(c.Kind), int(c.InMsec), c.Comment) for c in self._all_cues(other_id)]
         self.assertEqual(before_other, after_other)

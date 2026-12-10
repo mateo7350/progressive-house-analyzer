@@ -121,6 +121,8 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     # does not have it"). Decisions exist independently of the plan, so EVERY entry carries it.
     decided = [d is not None for d in hd.section_decisions(str(content_id)).values()]
     entry["sectionsState"] = "completas" if all(decided) else ("parciales" if any(decided) else "sin_marcar")
+    remark = hd.sections_to_remark(str(content_id))
+    entry["padNotes"] = [remark] if remark else []
     if st["status"] != hps.VIGENTE:
         entry["eligibilityReason"] = {
             hps.PENDIENTE: "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
@@ -163,9 +165,9 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     hot = hw.plan_track_hot_cues(str(content_id), adapter, snapshot_dir) if not manual_edit["manual_edit"] else None
     if hot:
         would_write = would_write or (not plan.get("blocked") and bool(hot["insert"] or hot["delete"]))
-        entry.update({"sectionPads": len(hot["insert"]), "padNotes": [c["message"] for c in hot["conflicts"]]})
+        entry.update({"sectionPads": len(hot["insert"]), "padNotes": entry["padNotes"] + [c["message"] for c in hot["conflicts"]]})
     if manual_edit.get("hot_edits"):
-        entry["padNotes"] = manual_edit["hot_edits"]
+        entry["padNotes"] = entry["padNotes"] + manual_edit["hot_edits"]
     entry.update({"wouldWrite": would_write, "flags": flags, "summary": summary, "manualEdit": manual_edit["manual_edit"],
                  "manualCues": len(manual_edit.get("kept_unrecognized") or []),
                  "proposedCues": len(plan["projected_cues"]), "stateHash": state_hash, "decision": decision,

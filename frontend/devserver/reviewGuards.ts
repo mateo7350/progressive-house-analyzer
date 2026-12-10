@@ -50,6 +50,8 @@ const ERROR_STATUS: Record<string, number> = {
   DELETE_FAILED: 500,
   NO_DB: 500,
   CONFIRM_REQUIRED: 400,
+  NOTHING_TO_UNDO: 409,
+  PLAN_CHANGED: 409,
   PERSISTENCE_UNCONFIRMED: 500,
 }
 
@@ -351,6 +353,7 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'playlist-folders' && method === 'GET') return safe('playlist-folders', {})
       if (route === 'playlists' && method === 'GET') return safe('playlists', {})
       if (route === 'health' && method === 'GET') return safe('health', {})
+      if (route === 'last-write' && method === 'GET') return safe('last-write', {})
       if (route === 'question-list' && method === 'GET') {
         // 2026-11-13 (contrato único, real bug found running the app for real after today's backend
         // rewrite): this used to default an ABSENT kind to 'vocal' via parseQuestionKind() - correct for
@@ -446,6 +449,11 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         if (typeof body.literalConfirmation === 'string') payload.literalConfirmation = body.literalConfirmation
         if (body.confirmedRekordboxBackup === true) payload.confirmedRekordboxBackup = true
         return safe('write', payload)
+      }
+      if (route === 'undo-write') {
+        // Writes master.db: the explicit flag is REQUIRED here too, plus which write the person was shown
+        if (body.confirm !== true || typeof body.writtenAt !== 'string') return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: 'Falta la confirmación explícita: no se deshizo nada.' } }
+        return safe('undo-write', { confirm: true, writtenAt: body.writtenAt })
       }
       if (route === 'delete-preview-batch') {
         const keys = validateKeyList(body.keys)

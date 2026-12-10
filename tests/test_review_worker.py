@@ -25,8 +25,10 @@ sys.path.insert(0, str(WRITERS))
 
 import review_worker as rw  # noqa: E402
 
+# fix-grid spawns a recompute and writes the plan store (never Rekordbox): never a worker command
 WRITE_COMMANDS = {"write", "delete", "delete-batch", "decision", "forget-track", "forget-batch", "library-create",
-                  "library-rename", "library-delete", "library-assign", "confirm-write-reviewed", "fix-grid"}  # fix-grid: spawns a recompute + writes the plan store (never Rekordbox) - never a worker command
+                  "library-rename", "library-delete", "library-assign", "confirm-write-reviewed", "fix-grid",
+                  "undo-write", "last-write"}  # last-write only reads: kept out of the worker, it is asked once per write
 RB_PYTHON = ROOT / ".venv-rekordbox-audit" / "Scripts" / "python.exe"
 try:
     import psutil  # noqa: F401  (the worker's parent watchdog needs it; present in .venv-rekordbox-audit)

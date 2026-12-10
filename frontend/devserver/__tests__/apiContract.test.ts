@@ -14,7 +14,7 @@ import {
 } from '../../src/api/phaSchemas'
 import {
   BatchDeletePreviewSchema, BatchPreviewSchema, DeletePreviewSchema, DudasListSchema, HealthSchema, LibraryListSchema, ReviewEntrySchema, ReviewListSchema,
-  ReviewPreviewSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
+  ReviewPreviewSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema, LastWriteSchema,
 } from '../../src/api/reviewSchemas'
 import { DiscardedListSchema } from '../../src/api/discoverSchemas'
 import {
@@ -30,7 +30,7 @@ const SCHEMAS: Record<string, z.ZodType> = {
   TrackList: TrackListSchema, TrainerEligible: TrainerEligibleSchema, AnalysisQueue: AnalysisQueueSchema, SendQueue: SendQueueSchema,
   AnalyzedPoll: AnalyzedPollSchema, BackfillJob: BackfillJobSchema, LocalConfig: LocalConfigSchema, SubsonicStatus: SubsonicStatusSchema,
   DownloadPlaylistState: DownloadPlaylistStateSchema, DiscardedList: DiscardedListSchema, LibraryScan: LibraryScanSchema, PrepareStatus: PrepareStatusSchema,
-  ReviewEntry: ReviewEntrySchema, WritePlan: WritePlanSchema, WriteDone: WriteResponseSchema,
+  ReviewEntry: ReviewEntrySchema, WritePlan: WritePlanSchema, WriteDone: WriteResponseSchema, LastWrite: LastWriteSchema,
   ByPath: ByPathSchema, RemovePreview: RemovePreviewResponseSchema, SectionGroundTruthGet: SectionGroundTruthGetSchema, MemoryCues: MemoryCuesSchema,
 }
 

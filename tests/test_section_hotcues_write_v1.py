@@ -47,7 +47,7 @@ def setUpModule():
 
 GRID = [{"beat_in_bar": i % 4 + 1, "time_ms": 250 + i * 500} for i in range(400)]
 MARKS = {"intro_buildup": 32.25, "buildup_main": 64.25, "main_builddown": 96.25, "builddown_outro": 128.25}
-FULL = {2: (32250, 26, "Build Up"), 3: (64250, 14, "Main"), 5: (96250, 26, "Build Down"),
+FULL = {1: (250, 32, "Intro"), 2: (32250, 26, "Build Up"), 3: (64250, 14, "Main"), 5: (96250, 26, "Build Down"),
         6: (128250, 32, "Outro")}
 
 
@@ -170,7 +170,7 @@ class WriteTests(SectionHotCueBase):
         self.write()
         self.mark({"main_builddown": None})
         self.write()
-        self.assertEqual(sorted(self.hot()), [2, 3, 6])
+        self.assertEqual(sorted(self.hot()), [1, 2, 3, 6])
 
 
 class MateOwnsThePadTests(SectionHotCueBase):
@@ -225,7 +225,7 @@ class ShownPlanFingerprintTests(SectionHotCueBase):
     def test_a_mark_moved_after_the_preview_changes_the_fingerprint(self):
         sig = lambda: hw.section_pads_signature(self.cid, self.decisions_dir, self.grid_dir)
         before = sig()
-        self.assertEqual(len(before), 4)
+        self.assertEqual(len(before), 5)
         self.mark({"buildup_main": 80.25})
         self.assertNotEqual(sig(), before)
         import review_decisions as rd
@@ -262,6 +262,75 @@ class UndoTests(SectionHotCueBase):
         self.mate_changes(3, InMsec=70000)
         self.undo()
         self.assertEqual(self.hot(), {3: (70000, 14, "Main")})
+
+
+class RecordedUndoTests(SectionHotCueBase):
+    """The "Deshacer la última escritura" button: harm_write_v1.undo_recorded_write()."""
+
+    def memory(self) -> list:
+        return self._db(lambda db, t: sorted(
+            (int(c.InMsec), int(c.Color), c.Comment)
+            for c in db.session.query(self.tables.DjmdCue).filter_by(ContentID=t.ID, Kind=0).all()))
+
+    def record(self):
+        return hw.last_write_info(self.db_path, self.snapshot_dir)
+
+    def undo(self, written_at=None):
+        return hw.undo_recorded_write(self.db_path, written_at or self.record()["written_at"], self.snapshot_dir)
+
+    def test_nothing_written_nothing_to_undo(self):
+        self.assertIsNone(self.record())
+        self.assertEqual(self.undo("x")["reason"], "NOTHING_TO_UNDO")
+
+    def test_it_brings_back_what_was_there_once_and_the_track_can_be_written_again(self):
+        self.mate_adds(kind=7)
+        before = (self.hot(), self.memory())
+        self.write()
+        written = (self.hot(), self.memory())
+        self.assertEqual(self.record()["content_ids"], [self.cid])
+        self.assertTrue(self.undo()["restored"])
+        self.assertEqual((self.hot(), self.memory()), before)
+        self.assertIsNone(self.record())  # a second press cannot redo the write
+        self.assertEqual(self.write()["status"], "WRITTEN")
+        self.assertEqual((self.hot(), self.memory()), written)
+        self.assertEqual(self.write()["status"], "NOOP_ALREADY_CURRENT")
+
+    def test_a_run_that_writes_nothing_keeps_the_previous_record(self):
+        self.write()
+        first = self.record()
+        self.write()
+        self.assertEqual(self.record(), first)
+
+    def test_a_track_changed_by_hand_since_the_write_is_left_alone(self):
+        self.write()
+        self.mate_changes(3, InMsec=70000)
+        kept = (self.hot(), self.memory())
+        out = self.undo()
+        self.assertEqual((out["reason"], out["skipped"]), ("ALL_EDITED_BY_HAND", [self.cid]))
+        self.assertEqual((self.hot(), self.memory()), kept)
+        self.assertIsNotNone(self.record())
+
+    def test_only_the_write_the_person_was_shown(self):
+        self.write()
+        self.assertEqual(self.undo("2020-01-01T00:00:00")["reason"], "LAST_WRITE_CHANGED")
+        self.assertEqual(self.hot(), FULL)
+
+    def test_a_write_of_two_tracks_is_undone_on_both(self):
+        first = self.cid
+        other = self._db(lambda db, t: str(db.session.query(self.tables.DjmdContent)
+                                           .filter(self.tables.DjmdContent.ID != t.ID).first().ID))
+        self.cid = other
+        (self.grid_dir / f"{other}.json").write_text(json.dumps({"grid": GRID}), encoding="utf-8")
+        _set_live_pha_cues(self.db_path, other, [])
+        self._clear_hot()
+        self._give_vigente_plan(other)
+        self.mark(MARKS)
+        out = hw.real_run([first, other], **self._kw())
+        self.assertEqual({v["status"] for v in out.values()}, {"WRITTEN"})
+        self.assertEqual(self.undo()["restored_tracks"], [first, other])
+        for cid in (first, other):
+            self.cid = cid
+            self.assertEqual((self.hot(), self.memory()), ({}, []))
 
 
 class InterruptedWriteTests(SectionHotCueBase):

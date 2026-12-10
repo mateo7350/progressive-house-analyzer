@@ -248,6 +248,28 @@ def section_decisions(content_id: str, directory: Path | None = None) -> dict:
     return out
 
 
+def request_section_remark(content_id: str, reason: str, directory: Path | None = None) -> int:
+    """Section marks whose real position was lost (saved snapped to the 8-bar block): they stay in the file as history,
+    stop existing for every consumer, and the track says why until they are marked again. Returns how many."""
+    decisions = _load_raw(content_id, directory)
+    live = [d for d in decisions if d["kind"] == "seccion" and not d.get("revoked_at")]
+    for d in live:
+        d["revoked_at"] = datetime.now().isoformat(timespec="seconds")
+        d["needs_remark"] = reason
+    if live:
+        _write(content_id, decisions, directory)
+    return len(live)
+
+
+def sections_to_remark(content_id: str, directory: Path | None = None) -> str | None:
+    """The reason, while some transition flagged for re-marking has no newer answer."""
+    answered = section_decisions(content_id, directory)
+    for d in load(content_id, directory, include_revoked=True):
+        if d["kind"] == "seccion" and d.get("needs_remark") and answered.get(d["tipo"]) is None:
+            return d["needs_remark"]
+    return None
+
+
 def cue_conflict_resolutions(content_id: str, directory: Path | None = None) -> list[dict]:
     """Closed answers to cue conflicts, oldest first (the latest one per position wins - see resolution_for())."""
     return [d for d in load(content_id, directory)

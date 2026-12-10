@@ -135,7 +135,7 @@
         "in_ms": 86,
         "color_table_index": 32,
         "comment": "Intro",
-        "uuid": "9138b2d4-7dfc-451c-989e-8a044a09fb77"
+        "uuid": "cd3bfab0-7ff5-45ad-b31d-ca1d339c9de5"
        },
        {
         "kind": 2,
@@ -143,7 +143,7 @@
         "in_ms": 33771,
         "color_table_index": 26,
         "comment": "Build Up",
-        "uuid": "33802d02-7a61-4a32-9c3e-6296281d26c2"
+        "uuid": "bd8f1f46-5b41-4373-8b00-631beb53a79d"
        },
        {
         "kind": 3,
@@ -151,7 +151,7 @@
         "in_ms": 134824,
         "color_table_index": 14,
         "comment": "Main",
-        "uuid": "3fdc59fa-bfec-49f9-8ff4-c12a82b5aed2"
+        "uuid": "48025acb-56ea-4403-94d6-498f85d6fb3b"
        },
        {
         "kind": 5,
@@ -159,7 +159,7 @@
         "in_ms": 353772,
         "color_table_index": 26,
         "comment": "Build Down",
-        "uuid": "2338aa3b-537d-4224-958f-61f8d6e32a2d"
+        "uuid": "ad538509-af0a-48cf-b6d6-c184f2fc6a0d"
        },
        {
         "kind": 6,
@@ -167,7 +167,7 @@
         "in_ms": 454825,
         "color_table_index": 32,
         "comment": "Outro",
-        "uuid": "511e5f66-b48a-429a-8d3a-5cf4d178fcc3"
+        "uuid": "7a465c00-2f38-457c-b90e-8e0007fcc431"
        }
       ],
       "delete": [],

@@ -68,11 +68,11 @@ class PlanPadsTests(unittest.TestCase):
     def _plan(self, decisions):
         return shc.plan_pads_on_grid(decisions, _grid())
 
-    def test_the_four_marks_give_pads_b_to_e_and_nothing_is_inferred_for_the_intro(self):
+    def test_the_four_marks_give_all_five_pads_with_the_track_start_as_the_intro(self):
         got = self._plan(_marks(intro_buildup=32.25, buildup_main=64.25, main_builddown=96.25, builddown_outro=128.25))
         self.assertEqual(got["status"], "ok")
         self.assertEqual({p: (v["section"], v["in_ms"], v["color_table_index"], v["comment"]) for p, v in got["pads"].items()},
-                         {"B": ("Build Up", 32250, 26, "Build Up"), "C": ("Main", 64250, 14, "Main"),
+                         {"A": ("Intro", 250, 32, "Intro"), "B": ("Build Up", 32250, 26, "Build Up"), "C": ("Main", 64250, 14, "Main"),
                           "D": ("Build Down", 96250, 26, "Build Down"), "E": ("Outro", 128250, 32, "Outro")})
 
     def test_a_mark_goes_to_the_nearest_bar_one_not_to_the_phrase_grid(self):
@@ -83,7 +83,12 @@ class PlanPadsTests(unittest.TestCase):
     def test_only_marked_sections_get_a_pad(self):
         self.assertEqual(list(self._plan(_marks(intro_buildup=None, buildup_main=64.25))["pads"]), ["C"])
         got = self._plan(_marks(intro_buildup=32.25, buildup_main=64.25, main_builddown=None, builddown_outro=128.25))
-        self.assertEqual(list(got["pads"]), ["B", "C", "E"])
+        self.assertEqual(list(got["pads"]), ["A", "B", "C", "E"])
+
+    def test_no_intro_pad_without_the_intro_mark_or_with_a_transition_still_unanswered(self):
+        self.assertEqual(list(self._plan(_marks(intro_buildup=32.25, buildup_main=64.25))["pads"]), ["B", "C"])
+        got = self._plan(_marks(intro_buildup=None, buildup_main=64.25, main_builddown=96.25, builddown_outro=128.25))
+        self.assertEqual(list(got["pads"]), ["C", "D", "E"])
 
     def test_marks_out_of_order_give_no_pads_at_all(self):
         got = self._plan(_marks(intro_buildup=96.25, buildup_main=64.25))
@@ -153,6 +158,27 @@ class SnapshotKeepsHotCuesTests(unittest.TestCase):
     def test_a_snapshot_that_never_had_hot_cues_stays_as_before(self):
         ra.save_write_snapshot("1", [], self.dir)
         self.assertNotIn("hot_cues", ra.load_write_snapshot("1", self.dir))
+
+
+class RemarkRequestTests(unittest.TestCase):
+    """Marks whose position was lost: invisible to the pads, and the track asks for them until redone."""
+
+    def test_flagged_marks_stop_counting_until_every_one_is_marked_again(self):
+        import human_decisions_v1 as hd
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            record = lambda tipo, s: hd.record("1", "seccion", 0, s, 0, "q", "marcado", tipo=tipo, directory=d)
+            record("intro_buildup", 30.0)
+            record("buildup_main", 60.0)
+            self.assertIsNone(hd.sections_to_remark("1", d))
+            self.assertEqual(hd.request_section_remark("1", "volvé a marcar", d), 2)
+            self.assertEqual(set(hd.section_decisions("1", d).values()), {None})
+            self.assertEqual(len(hd.load("1", d, include_revoked=True)), 2)
+            record("intro_buildup", 32.0)
+            self.assertEqual(hd.sections_to_remark("1", d), "volvé a marcar")
+            record("buildup_main", 64.0)
+            self.assertIsNone(hd.sections_to_remark("1", d))
+            self.assertEqual(hd.request_section_remark("2", "x", d), 0)
 
 
 if __name__ == "__main__":

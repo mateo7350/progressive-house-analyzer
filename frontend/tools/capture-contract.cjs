@@ -233,6 +233,7 @@ async function statesSection(tracks) {
     save({ name: 'write-plan', state: 'dry-run summary before writing (nothing written)', method: 'POST', url: API + '/write', request: { keys: [writable.key], previewHashes: hashes }, schema: 'WritePlan', response: plan })
     const done = await call('POST', API + '/write', { keys: [writable.key], previewHashes: hashes, confirm: true })
     save({ name: 'write-done', state: 'JUST WRITTEN to the sandbox master.db copy', method: 'POST', url: API + '/write', request: { keys: [writable.key], previewHashes: hashes, confirm: true }, schema: 'WriteDone', response: done, expectOk: !!(done.json && done.json.ok) })
+    save({ name: 'last-write', state: 'right after a write: what "Deshacer la última escritura" would undo', method: 'GET', url: API + '/last-write', schema: 'LastWrite', response: await call('GET', API + '/last-write') })
     const after = await call('POST', API + '/preview', { key: writable.key })
     save({ name: 'preview--just-written', state: 'just written: Rekordbox now equals the plan (afterStatus NOOP)', method: 'POST', url: API + '/preview', request: { key: writable.key }, schema: 'ReviewPreview', response: after })
     fabricate('undo', writable.contentId)

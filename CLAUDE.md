@@ -40,27 +40,41 @@ None pending. The bass-swap low-end quality investigation (see below) closed
 on 2026-09-15 with no productized outcome. No new investigation is open;
 do not self-assign one.
 
-## Secciones = hot cues (decisión de mate, 2026-12-10) — construido, APAGADO en la biblioteca real
+## Secciones = hot cues (decisión de mate, 2026-12-10) — ENCENDIDO en la biblioteca real
 
 - **Decisión:** las secciones van a **hot cues en pads fijos** (A=Intro, B=Build Up, C=Main, D=Build Down, E=Outro) y los
   memory cues quedan **solo para armonía**. Reemplaza la regla inicial de "no usar hot cues". No revertir.
-- **Interruptor:** nada de hot cues se planifica ni se escribe salvo que exista `data/section_hotcues_enabled`
-  (o `PHA_SECTION_HOTCUES=1`, solo tests/sandbox). Crearlo en la data real requiere aprobación aparte de mate.
+- **Interruptor:** los hot cues se planifican y escriben solo si existe `data/section_hotcues_enabled` (o
+  `PHA_SECTION_HOTCUES=1`, tests/sandbox). **Encendido en la data real el 2026-12-10** con aprobación de mate; borrar
+  ese archivo lo apaga. Escribir sigue pasando solo cuando mate aprieta "Escribir en Rekordbox".
 - **Reglas** (`scripts/product/section_hotcues_v1.py`, puro): comentario = nombre de la sección; `Color=-1` y
   `ColorTableIndex` 32 (Intro/Outro), 26 (Build Up/Down), 14 (Main); letra→`Kind`: A=1, B=2, C=3, D=5, E=6. Cada marca va
-  al compás 1 más cercano de donde mate la puso (nunca a la grilla de frase ni a la cuadratura). Falta que mate confirme a
-  ojo que esos 3 colores no se confunden con la paleta armónica ni con el rosa de voz.
-- **Solo lo marcado:** una sección sin marca no recibe hot cue; no se infiere nada. Las 4 marcas son transiciones, así que
-  ninguna dice dónde arranca el Intro y el **pad A queda vacío**.
+  al compás 1 más cercano de donde mate la puso (nunca a la grilla de frase ni a la cuadratura). Mate confirmó a ojo
+  (2026-12-10) que esos 3 colores se distinguen entre sí, de la paleta armónica y del rosa de voz.
+- **Solo lo marcado:** una sección sin marca no recibe hot cue. Excepción decidida por mate: con las 4 transiciones
+  respondidas y "Intro → Build Up" marcada, **el principio del track (primer compás) es la marca del Intro** (pad A).
 - **Propiedad por ID + UUID de la foto de escritura**, nunca por texto. Un hot cue de PHA movido, reemplazado o borrado
   por mate es una **edición manual, igual que en memory cues**: el tema entero no se escribe y no se repone nada. Un pad
   que PHA nunca escribió y tiene un hot cue ajeno no se toca; el resto del tema sí se escribe. Pads F en adelante:
   invisibles para PHA.
 - **Caché de cues** (`ContentCue`): las entradas de hot cues se conservan tal cual; antes un write de memory cues las
   borraba de la caché.
+- **Visibilidad en el XDJ-AZ: cerrado por decisión de mate (2026-12-10), no por verificación de hardware.** Si los
+  colores y marcadores están bien en Rekordbox, se dan por buenos en el equipo. No volver a pedir esa prueba.
+- **Intro = primer compás 1 de la grilla**, nunca 0:00 del audio. Coincide con el primer memory cue de PHA en 189 de 201
+  planes (medido 2026-12-10); en los otros 12 el primer cue está en otro lado y el Intro sigue en el compás 1.
+- **Deshacer la última escritura** (botón en «Listos para escribir», `harm_write_v1.undo_recorded_write`): cada
+  escritura deja `_last_write.json` junto a las fotos; deshace en una sola transacción, desde SU backup, una sola vez.
+  Un tema cuyos cues de PHA se cambiaron a mano después de escribir no se toca.
+- **Pendiente: primera escritura real de hot cues** (un tema, la hace mate): backup desde Rekordbox → escribir →
+  mirar pads, colores y memory cues (ahí se termina de confirmar la tabla letra→`Kind`) → abrir en Rekordbox, exportar
+  al USB, cerrar y recargar Prepare: el tema NO puede aparecer como edición manual (la propiedad es por ID de fila; si
+  Rekordbox reescribe las filas, **frenar y no escribir más temas**) → deshacer → volver a escribir.
+- **A futuro (no construido):** para destrabar un tema frenado por un hot cue movido, un botón «Tomar mi cambio como la
+  nueva marca» que convierta la posición nueva en la decisión de sección.
 - **Las secciones ya no cortan ni protegen memory cues** (`cue_plan` volvió a ser solo armonía). Siguen votando la frase
-  (`section_marks_v1`, pregunta si una marca discrepa). Las marcas hechas antes del 2026-12-10 quedaron guardadas en el
-  bloque de 8 compases (así guardaba la pantalla), así que su voto no es evidencia independiente.
+  (`section_marks_v1`, pregunta si una marca discrepa). Las 4 marcas hechas antes del 2026-12-10 (Babasónicos, `46876478`)
+  habían quedado en el bloque de 8 compases: están anuladas con `needs_remark` y la pantalla pide marcarlas de nuevo.
 - **Marca de PHA en memory cues:** una sola función, `es_cue_de_pha()` en
   `scripts/rekordbox_writers/pha_cue_identity_v1.py`, criterio **estricto** `^PHA [0-6][01][01]$` para lector, escritor y
   migración. Un comentario como "PHA algo" es una edición manual: se conserva, nunca se reemplaza. No volver a declarar

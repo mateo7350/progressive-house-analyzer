@@ -29,14 +29,15 @@ _COMPARED = ("in_ms", "color_table_index", "comment")
 TRANSITIONS = ("intro_buildup", "buildup_main", "main_builddown", "builddown_outro")
 
 
-def plan_pads(decisions: dict, nearest_downbeat_ms: Callable[[float], int]) -> dict:
+def plan_pads(decisions: dict, nearest_downbeat_ms: Callable[[float], int], track_start_ms: int) -> dict:
     """The hot cues mate's section marks ask for: {"status": "ok"|"sin_marcas"|"orden_inconsistente", "pads":
     {pad: {"kind","section","in_ms","color_table_index","comment"}}}.
 
     ``decisions``: human_decisions_v1.section_decisions() ({tipo: latest decision or None}). A mark opens the
     section on its right, at the nearest bar-1 of where mate put it (never the phrase grid). A section mate did not
-    mark gets NO hot cue - nothing is inferred or filled in. So pad A stays empty: the 4 marks are transitions, and
-    none of them says where the Intro starts. Marks out of order: no pads at all, never half of them."""
+    mark gets no hot cue. The Intro is the one that starts with the track (``track_start_ms``, its first bar): once all
+    4 transitions are answered and "Intro -> Build Up" is marked, the start of the track counts as the Intro's mark.
+    Marks out of order: no pads at all, never half of them."""
     marks = []
     for i, tipo in enumerate(TRANSITIONS):
         d = (decisions or {}).get(tipo)
@@ -46,9 +47,14 @@ def plan_pads(decisions: dict, nearest_downbeat_ms: Callable[[float], int]) -> d
         return {"status": "sin_marcas", "pads": {}}
     if any(a[1] >= b[1] for a, b in zip(marks, marks[1:])):
         return {"status": "orden_inconsistente", "pads": {}}
+    starts = {i + 1: ms for i, ms in marks}
+    first, first_ms = marks[0]
+    all_answered = all((decisions or {}).get(t) is not None for t in TRANSITIONS)
+    if all_answered and first == 0 and track_start_ms < first_ms:
+        starts[0] = int(track_start_ms)
     pads = {}
-    for i, ms in marks:
-        pad = PADS[i + 1]
+    for k in sorted(starts):
+        pad, ms = PADS[k], starts[k]
         section = PAD_SECTION[pad]
         pads[pad] = {"kind": PAD_KIND[pad], "section": section, "in_ms": ms,
                      "color_table_index": SECTION_COLOR_INDEX[section], "comment": section}
@@ -61,7 +67,7 @@ def plan_pads_on_grid(decisions: dict, grid: list[dict]) -> dict:
     loc = Locator(grid)
     if 1 not in loc.bib:
         return {"status": "sin_grilla", "pads": {}}
-    return plan_pads(decisions, lambda ms: loc.times[loc.nearest_downbeat_index(ms)])
+    return plan_pads(decisions, lambda ms: loc.times[loc.nearest_downbeat_index(ms)], loc.times[loc.bib.index(1)])
 
 
 def classify_pads(live_hot_cues: list[dict], snapshot_hot_cues: list[dict] | None) -> dict:

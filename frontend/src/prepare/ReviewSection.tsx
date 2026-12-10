@@ -10,6 +10,7 @@ import WriteMarkPill from './WriteMarkPill'
 import { useAvailableListHeight } from '../app/useAvailableListHeight'
 import { SkeletonRows } from '../app/LoadingSkeleton'
 import { reviewApi, type ThreeBandWaveformResponse, type WriteResponse } from './reviewApi'
+import { UndoLastWrite } from './UndoLastWrite'
 import { ALL_GROUP, filterByGroup, groupLabel, loadPersistedPlaylistFilter, resolveInitialGroup, savePersistedPlaylistFilter } from './playlistLogic'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
 import SectionsPanel from './SectionsPanel'
@@ -77,6 +78,8 @@ export interface ReviewState {
   writeKeys: (keys: string[]) => Promise<void>
   writing: boolean
   lastWrite: (WriteResponse & { keys: string[] }) | null
+  /** Drops the "Escrito en Rekordbox" box once that write has been undone. */
+  clearLastWrite: () => void
   /** key -> state hash of the preview for which the user confirmed "save anyway, nothing moves". */
   noChangeOk: Record<string, string>
   confirmNoChange: (key: string, hash: string | null) => void
@@ -234,6 +237,8 @@ export function useReviewState(): ReviewState {
     }
   }, [previews, refresh, loadPreview])
 
+  const clearLastWrite = useCallback(() => setLastWrite(null), [])
+
   // "Eliminar track": the track is already gone (verified) by the time this runs - just drop it from the local
   // list, like every other mutation here, instead of a full refresh() (spawns Python, re-reads everything).
   const removeEntry = useCallback((key: string) => {
@@ -249,7 +254,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, writeKeys, writing, lastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, writeKeys, writing, lastWrite, clearLastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
 }
 
 // ------------------------------------------------------------------ "Dudas" (2026-11-13, contrato único)
@@ -1618,6 +1623,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
       )}
 
       {view === 'escribir' && <WriteBox entry={entry} state={state} dirty={dirty} />}
+      {view !== 'escribir' && (entry.padNotes ?? []).map((n) => <div key={n} data-pad-note style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginTop: 6, lineHeight: 1.5 }}>{n}</div>)}
     </div>
   )
 }
@@ -1785,6 +1791,10 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
           </button>
         )}
       </div>
+      {view === 'escribir' && (
+        <UndoLastWrite rekordboxOpen={state.rekordboxOpen} writing={state.writing} writeMarker={state.lastWrite}
+          onUndone={(ids) => { state.clearLastWrite(); void state.refresh().then(() => Promise.all(ids.map((k) => state.loadPreview(k)))) }} />
+      )}
       {view === 'escribir' && (state.writing || state.rekordboxOpen || !writable.length || saveBlock) && (
         <div style={{ fontSize: 11.5, color: state.rekordboxOpen ? colors.warn : colors.textFaint, fontWeight: state.rekordboxOpen ? 600 : 400, marginBottom: 8 }}>
           {state.writing

@@ -833,6 +833,51 @@ def cmd_write(req: dict) -> dict:
                         "Nada se escribió - ningún tema quedó elegible.")}
 
 
+def _track_names(content_ids: list[str]) -> dict[str, str]:
+    db, tables, _ = _open_db()
+    try:
+        rows = {str(c): db.session.query(tables.DjmdContent).filter_by(ID=str(c)).first() for c in content_ids}
+        return {c: (r.Title if r is not None and r.Title else c) for c, r in rows.items()}
+    finally:
+        _close(db)
+
+
+def cmd_last_write(req: dict) -> dict:
+    """Read-only: what "Deshacer la última escritura" would undo (null = nothing)."""
+    record = hw.last_write_info(DB)
+    if record is None:
+        return {"ok": True, "lastWrite": None}
+    names = _track_names(record["content_ids"])
+    return {"ok": True, "lastWrite": {"writtenAt": record["written_at"],
+                                      "tracks": [{"contentId": c, "name": names[c]} for c in record["content_ids"]]}}
+
+
+def cmd_undo_write(req: dict) -> dict:
+    """Undoes the last write (harm_write_v1.undo_recorded_write): only PHA's own cues and section hot cues, only on
+    the tracks that write touched. Needs ``confirm: true`` and the ``writtenAt`` the person was shown."""
+    if req.get("confirm") is not True:
+        raise ApiError("CONFIRM_REQUIRED", "Falta la confirmación explícita: no se deshizo nada.")
+    db, tables, pid = _open_db()
+    try:
+        _need_closed_for_write(pid)
+    finally:
+        _close(db)
+    result = hw.undo_recorded_write(DB, str(req.get("writtenAt") or ""))
+    if result.get("reason") == "BLOCKED_REKORDBOX_OPEN":
+        raise ApiError("REKORDBOX_OPEN", "Cerrá Rekordbox para deshacer.")
+    if result.get("reason") == "NOTHING_TO_UNDO":
+        raise ApiError("NOTHING_TO_UNDO", "No hay ninguna escritura para deshacer.")
+    if result.get("reason") == "LAST_WRITE_CHANGED":
+        raise ApiError("PLAN_CHANGED", "Hubo otra escritura desde que viste este botón: revisá y volvé a intentar "
+                       "(no se deshizo nada).")
+    names = _track_names(result["skipped"])
+    left = (f" Sin tocar porque cambiaste sus cues en Rekordbox después de escribir: {', '.join(names.values())}."
+            if result["skipped"] else "")
+    done = len(result["restored_tracks"])
+    return {"ok": True, "restoredCount": done, "skippedCount": len(result["skipped"]),
+            "message": (f"Se deshizo la escritura en {done} tema(s)." if done else "No se deshizo nada.") + left}
+
+
 def cmd_health(req: dict) -> dict:
     """Read-only health check for the Settings screen (never deletes or repairs anything)."""
     import health_check
@@ -1275,6 +1320,7 @@ COMMANDS = {"vocal-audio-info": cmd_vocal_audio_info,
             "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
             "decision": cmd_decision, "fix-grid": cmd_fix_grid, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
+            "last-write": cmd_last_write, "undo-write": cmd_undo_write,
             "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
             "waveform-3band": cmd_waveform_3band, "unanalyzed-tracks": cmd_unanalyzed_tracks,

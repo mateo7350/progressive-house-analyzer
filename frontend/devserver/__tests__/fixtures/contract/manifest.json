@@ -1,5 +1,5 @@
 {
- "capturedAt": "2026-12-10T11:59:49.581Z",
+ "capturedAt": "2026-12-10T16:14:08.592Z",
  "source": "sandbox copy of the real library (C:\\phc\\gate)",
  "fixtures": [
   {
@@ -543,6 +543,14 @@
    "name": "write-done",
    "state": "JUST WRITTEN to the sandbox master.db copy",
    "schema": "WriteDone",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
+   "file": "last_write.json",
+   "name": "last-write",
+   "state": "right after a write: what \"Deshacer la última escritura\" would undo",
+   "schema": "LastWrite",
    "httpStatus": 200,
    "expectOk": true
   },
