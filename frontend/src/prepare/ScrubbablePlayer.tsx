@@ -53,8 +53,13 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   const rate = usePlaybackRate()
   useEffect(() => applyPlaybackRate(ref.current, rate), [rate, src])
 
-  // A new fragment (different question) always starts paused, at the beginning.
+  // A new fragment (different question) always starts paused, at the beginning. Only when `src` really CHANGES: on mount
+  // everything is already fresh, and React's development double-run of this effect used to wipe a play request made right
+  // after mounting - "Escuchar el tramo" sought to the spot and stayed paused (2026-12-10).
+  const lastSrcRef = useRef(src)
   useEffect(() => {
+    if (lastSrcRef.current === src) return
+    lastSrcRef.current = src
     setPlaying(false)
     setCurrent(0)
     setBrowserDuration(0)

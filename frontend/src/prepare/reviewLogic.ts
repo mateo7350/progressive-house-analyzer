@@ -706,7 +706,9 @@ export function writeState(i: WriteInput): { enabled: boolean; reason: string | 
   // checked below. A 'pending' decision.status no longer blocks writing by itself - it never had a real
   // consumer at write time (confirmed: harm_write_v1 never reads review_decisions.usable()).
   if (i.dirty) return no('Tenés cambios sin guardar: guardalos y mirá la vista previa de nuevo.')
-  if (e.stale) return no('Tu decisión quedó vieja porque cambió el análisis o la grilla de Rekordbox: revisala y guardala de nuevo.')
+  // a `stale` decision (made on an older plan) never blocks: the write does not read it, and the screen has no way to
+  // renew it - it left 145 of 170 writable tracks stuck (2026-12-10). The preview-hash check below is what protects
+  // "what you see is what gets written".
   if (!i.preview) return no('Abrí la vista previa antes de escribir.')
   if (i.preview.stateHash !== e.stateHash) return no('La vista previa quedó vieja: volvé a abrirla antes de escribir.')
   if (i.preview.afterStatus === 'NOOP') return no('Ya está al día: Rekordbox ya tiene exactamente estos cues.')

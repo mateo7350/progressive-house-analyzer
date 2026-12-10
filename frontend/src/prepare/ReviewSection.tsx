@@ -1274,13 +1274,16 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
     const target = jumpByPulses(preview.grid, playheadMs ?? centerMs, delta)
     if (target !== null) seekPreservingPlayState(audioMode === 'full' ? target / 1000 : target / 1000 - cueClipStartSeconds(centerMs))
   }
-  // "Escuchar el tramo": always the whole track (a question's stretch is almost never inside the small clip), starting a few seconds before
-  // it and stopping by itself at its end.
+  // "Escuchar el tramo": always the whole track (a question's stretch is almost never inside the small clip), starting exactly where the
+  // stretch starts (mate's report, 2026-12-10: no lead-in) and stopping by itself at its end.
   const [pendingFlagSeek, setPendingFlagSeek] = useState<number | null>(null)
   const [stopAtSeconds, setStopAtSeconds] = useState<number | null>(null)
   useEffect(() => {
     if (pendingFlagSeek === null || audioMode !== 'full') return
     cuePlayerRef.current?.seekTo(pendingFlagSeek)
+    // the playhead moves NOW: until the audio's own timeupdate it still said "at the end of the stretch", and a second
+    // listen paused itself on the spot
+    setPlayheadSeconds(pendingFlagSeek)
     setCuePlaying(true)
     setPendingFlagSeek(null)
   }, [pendingFlagSeek, audioMode])
@@ -1293,7 +1296,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
     if (!tramo) return
     setAudioMode('full')
     setStopAtSeconds(tramo.end)
-    setPendingFlagSeek(Math.max(0, tramo.start - REVIEW_CLIP_PAD_SECONDS))
+    setPendingFlagSeek(Math.max(0, tramo.start))
   }
   const listenTramo = () => { if (cuePlaying) { cuePlayerRef.current?.pause(); setStopAtSeconds(null) } else replayTramo() }
   // the highlighted stretch is NEUTRAL (white): on this waveform pink means voice, so it must never point at a compás/frase question
@@ -1364,10 +1367,9 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
         <div data-aviso-why style={{ padding: '8px 10px', borderRadius: 8, background: colors.neutralWash, color: colors.textDim, fontSize: 12.5, marginBottom: 10, lineHeight: 1.5 }}>{avisoWhy}</div>
       )}
       {entry.stale && (
-        <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, marginBottom: 10 }}>
-          <AlertTriangle size={14} style={{ flex: 'none', marginTop: 2 }} />
+        <div style={{ padding: '8px 10px', borderRadius: 8, background: colors.neutralWash, color: colors.textDim, fontSize: 12, marginBottom: 10 }}>
           <div>
-            <div>Tu decisión quedó vieja porque cambió el análisis o la grilla de Rekordbox. No se aplica sola: decidí de nuevo contra los cues actuales.</div>
+            <div>Tenés una decisión tomada sobre un plan anterior. No frena la escritura: se escriben los cues que ves ahora.</div>
             {staleDecisionSummary(draftFromEntry(entry)) && (
               <div style={{ marginTop: 2, color: colors.textDim }}>Tu decisión anterior (solo de referencia, ya no vigente): {staleDecisionSummary(draftFromEntry(entry))}</div>
             )}
