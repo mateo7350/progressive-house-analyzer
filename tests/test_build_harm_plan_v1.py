@@ -560,116 +560,59 @@ class SectionPhraseBonusResidueTests(unittest.TestCase):
         self.assertEqual([d["tipo"] for d in vote["dissenters"]], ["builddown_outro"])
 
 
+def _marks(**seconds):
+    """tipo=seconds for a mark, tipo=None for "no_existe"; the rest unanswered."""
+    import human_decisions_v1 as hd
+    out = {tipo: None for tipo in hd.SECCION_TIPOS}
+    for tipo, s in seconds.items():
+        out[tipo] = {"answer": "no_existe", "seconds": 0.0} if s is None else {"answer": "marcado", "seconds": s}
+    return out
+
+
+def _bar_grid(beats=400):
+    return [{"beat_in_bar": i % 4 + 1, "time_ms": i * 500} for i in range(beats)]  # a bar every 2 s
+
+
 class MapSectionBoundariesTests(unittest.TestCase):
-    """2026-11-11 (Secciones de energía, Fase 1, points 1/3)."""
-
-    def _windows(self, n=8, sec_per_q=16.0):
-        return [{"quadrature": i + 1, "start_seconds": i * sec_per_q, "end_seconds": (i + 1) * sec_per_q}
-                for i in range(n)]
-
-    def test_marcado_snaps_to_the_nearest_window_start(self):
-        import human_decisions_v1 as hd
-        decisions = {"intro_buildup": {"answer": "marcado", "seconds": 33.0}}
-        for tipo in hd.SECCION_TIPOS:
-            decisions.setdefault(tipo, None)
-        result = bhp.map_section_boundaries(decisions, self._windows())
-        self.assertEqual(result["forced_quadratures"], [3])  # window 3 starts at 32.0, nearest to 33.0
+    def test_a_mark_goes_to_the_nearest_bar_one(self):
+        result = bhp.map_section_boundaries(_marks(intro_buildup=34.4, buildup_main=None), _bar_grid())
+        self.assertEqual(result["boundaries"], [{"tipo": "intro_buildup", "seconds": 34.4, "bar_seconds": 34.0}])
         self.assertFalse(result["order_conflict"])
 
-    def test_no_existe_contributes_no_forced_cut(self):
-        import human_decisions_v1 as hd
-        decisions = {tipo: None for tipo in hd.SECCION_TIPOS}
-        decisions["buildup_main"] = {"answer": "no_existe", "seconds": 0.0}
-        result = bhp.map_section_boundaries(decisions, self._windows())
-        self.assertEqual(result["forced_quadratures"], [])
-        self.assertEqual(result["boundaries"], [])
+    def test_out_of_order_marks_are_flagged(self):
+        self.assertTrue(bhp.map_section_boundaries(_marks(intro_buildup=80.0, buildup_main=16.0), _bar_grid())["order_conflict"])
 
-    def test_out_of_order_marks_are_flagged_and_none_are_trusted(self):
-        import human_decisions_v1 as hd
-        decisions = {tipo: None for tipo in hd.SECCION_TIPOS}
-        decisions["intro_buildup"] = {"answer": "marcado", "seconds": 80.0}   # later than buildup_main!
-        decisions["buildup_main"] = {"answer": "marcado", "seconds": 16.0}
-        result = bhp.map_section_boundaries(decisions, self._windows())
-        self.assertTrue(result["order_conflict"])
-        self.assertEqual(result["forced_quadratures"], [])
-
-    def test_empty_windows_never_raises(self):
-        import human_decisions_v1 as hd
-        decisions = {tipo: {"answer": "marcado", "seconds": 10.0} for tipo in hd.SECCION_TIPOS}
-        result = bhp.map_section_boundaries(decisions, [])
-        self.assertEqual(result["boundaries"], [])
-        self.assertEqual(result["forced_quadratures"], [])
+    def test_no_decisions_or_no_grid(self):
+        empty = {"boundaries": [], "order_conflict": False}
+        self.assertEqual(bhp.map_section_boundaries(None, _bar_grid()), empty)
+        self.assertEqual(bhp.map_section_boundaries(_marks(intro_buildup=10.0), []), empty)
 
 
-class SectionForcedCutRoundTripTests(unittest.TestCase):
-    """2026-11-11 (Secciones de energía, Fase 1, point 5): mark -> plan -> cues exactly at the marked
-    limits, including the explicit "break inside Main is never its own section" case (point: a break
-    colored differently than the rest of Main gets its OWN ordinary color-change cue, same as any internal
-    armonic change always would - it is never promoted to or confused with an energy-section boundary)."""
+class SectionMarksNeverCutMemoryCuesTests(unittest.TestCase):
+    """Sections are hot cues now: memory cues follow the harmony alone, marked or not."""
 
-    def _rows(self, state_bits_list, sec_per_q=16.0):
-        return [{"quadrature": i + 1, "start_seconds": i * sec_per_q, "end_seconds": (i + 1) * sec_per_q,
-                 "state_bits": sb} for i, sb in enumerate(state_bits_list)]
-
-    def test_forced_cut_creates_an_ambiguous_cue_the_break_stays_internal(self):
-        import human_decisions_v1 as hd
-        # q1-2 Intro (100), q3-5 would be ONE run (200) without forcing, q6 a break (400), q7 back to 200.
-        rows = self._rows(["100", "100", "200", "200", "200", "400", "200"])
+    def _plan(self, section_decisions):
+        rows = [{"quadrature": i + 1, "start_seconds": i * 16.0, "end_seconds": (i + 1) * 16.0, "state_bits": sb}
+                for i, sb in enumerate(["100", "100", "200", "200", "200", "400", "200"])]
         grid = _grid()
         decision = up.Decision(origin=0, delta=0, bar_status="confirmado", phrase_status="confirmado",
                                severity="ok", message="", support={})
-        windows = [{"quadrature": r["quadrature"], "start_seconds": r["start_seconds"],
-                   "end_seconds": r["end_seconds"]} for r in rows]
-        section_decisions = {tipo: None for tipo in hd.SECCION_TIPOS}
-        section_decisions["buildup_main"] = {"answer": "marcado", "seconds": 48.0}  # q4's own start
+        windows = [{k: r[k] for k in ("quadrature", "start_seconds", "end_seconds")} for r in rows]
         with patch.object(bhp, "resolve_phase", return_value=(decision, [], 0, 1, grid)), \
              patch.object(bhp, "quadrature_windows", return_value=windows), \
              patch.object(bhp, "color_and_vocal", return_value={"rows": rows, "vocal_meta": [],
                           "nonadjacent_tie": [], "low_band_fallback": [], "human_vocal_conflicts": []}):
-            plan = bhp.build_harm_plan("x.wav", grid, 0.0, len(rows), [],
-                                       human_section_decisions=section_decisions)
-        self.assertFalse(plan["blocked"])
-        self.assertEqual(plan["section_plan"]["forced_quadratures"], [4])
-        cue_quadratures = sorted(c["quadrature"] for c in plan["projected_cues"])
-        # without the forced cut, q3-5 would be one cue (starting at q3) - with it, q3 AND q4 both start
-        # their own cue (same color "200" on both - the accepted ambiguity), the break (q6) and its
-        # resolution (q7) each still get their own ordinary cue, never merged into "Main".
-        self.assertEqual(cue_quadratures, [1, 3, 4, 6, 7])
-        by_q = {c["quadrature"]: c["state_bits"] for c in plan["projected_cues"]}
-        self.assertEqual(by_q[3], "200")
-        self.assertEqual(by_q[4], "200")  # the ambiguous, mate-accepted forced cue
-        self.assertEqual(by_q[6], "400")  # the break - never treated as a section boundary itself
+            return bhp.build_harm_plan("x.wav", grid, 0.0, len(rows), [], human_section_decisions=section_decisions)
 
-    def test_no_human_section_decisions_behaves_exactly_as_before(self):
-        rows = self._rows(["100", "100", "200", "200", "200"])
-        grid = _grid()
-        decision = up.Decision(origin=0, delta=0, bar_status="confirmado", phrase_status="confirmado",
-                               severity="ok", message="", support={})
-        windows = [{"quadrature": r["quadrature"], "start_seconds": r["start_seconds"],
-                   "end_seconds": r["end_seconds"]} for r in rows]
-        with patch.object(bhp, "resolve_phase", return_value=(decision, [], 0, 1, grid)), \
-             patch.object(bhp, "quadrature_windows", return_value=windows), \
-             patch.object(bhp, "color_and_vocal", return_value={"rows": rows, "vocal_meta": [],
-                          "nonadjacent_tie": [], "low_band_fallback": [], "human_vocal_conflicts": []}):
-            plan = bhp.build_harm_plan("x.wav", grid, 0.0, len(rows), [])
-        self.assertEqual(plan["section_plan"], {"boundaries": [], "order_conflict": False, "forced_quadratures": []})
-        self.assertEqual(sorted(c["quadrature"] for c in plan["projected_cues"]), [1, 3])
+    def test_a_mark_inside_a_run_of_one_colour_adds_no_cue(self):
+        marked, plain = self._plan(_marks(buildup_main=48.0)), self._plan(None)
+        self.assertEqual(marked["projected_cues"], plain["projected_cues"])
+        self.assertEqual(sorted(c["quadrature"] for c in marked["projected_cues"]), [1, 3, 6, 7])
+        self.assertEqual([b["tipo"] for b in marked["section_plan"]["boundaries"]], ["buildup_main"])
 
 
-class CompressIfOverLimitSectionsTests(unittest.TestCase):
-    """2026-11-11 (Secciones de energía, point 3 - "nunca en silencio"): irresoluble_por_secciones is a
-    distinct, honest reason from plain irresoluble - never folded into the generic voice message."""
-
-    def test_forced_cuts_alone_pushing_past_the_cap_is_irresoluble_por_secciones(self):
-        rows = _rows_from_labels([0] * 22)
-        forced = tuple(range(2, 22, 2))  # 10 forced cuts -> 11 sections, over the cap of 10
-        projected_cues, _ = bhp.plan_from_rows(rows, forced_starts=forced)
-        self.assertGreater(len(projected_cues), bhp.MAX_REKORDBOX_MEMORY_CUES)
-        cues, status, detail = bhp._compress_if_over_limit(rows, projected_cues, forced_starts=forced)
-        self.assertEqual(status, "irresoluble_por_secciones")
-        self.assertIsNotNone(detail)
-
-    def test_without_forced_cuts_the_same_voice_case_still_reports_plain_irresoluble(self):
+class CompressIfOverLimitVoiceTests(unittest.TestCase):
+    def test_a_voice_dense_case_reports_irresoluble(self):
         from cue_budget_v1 import VOICE as V
         labels = [0]
         for _ in range(6):
@@ -677,7 +620,7 @@ class CompressIfOverLimitSectionsTests(unittest.TestCase):
         rows = _rows_from_labels(labels)
         projected_cues, _ = bhp.plan_from_rows(rows)
         cues, status, _ = bhp._compress_if_over_limit(rows, projected_cues)
-        self.assertEqual(status, "irresoluble")  # unchanged - no forced_starts involved at all
+        self.assertEqual(status, "irresoluble")
 
 
     def test_build_harm_plan_full_pipeline_wires_rows_and_status_through(self):

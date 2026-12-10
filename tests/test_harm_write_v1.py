@@ -380,49 +380,6 @@ class DynamicKRecompressionTests(unittest.TestCase):
         self.assertEqual(results["1"]["reason_code"], "no_rows_recompute_pending")
 
 
-class DynamicKRecompressionSectionsTests(unittest.TestCase):
-    """2026-11-11 (Secciones de energía, Fase 1, point 3): _dynamic_insert_cues() must re-apply the plan's
-    own section_plan.forced_quadratures at the REDUCED cap too - a forced section boundary must never be
-    silently dropped just because K dinámico made the budget smaller than the full 10."""
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.store_dir = Path(self._tmp.name) / "store"
-        self.snapshot_dir = Path(self._tmp.name) / "snap"
-
-    def test_forced_cuts_that_no_longer_fit_once_reserved_report_the_sections_reason(self):
-        import cue_plan_adapter_v1 as cpa
-        rows = _rows_from_labels([0] * 22)
-        forced = tuple(range(2, 22, 2))  # 10 forced cuts -> 11 sections at full cap, already over 10
-        plain = cpa.compress_harm_quadratures(rows, cap=10 ** 6, forced_cuts=forced)  # never compresses
-        plan = _plan_from_rows(rows)  # irrelevant content besides "rows" - overwritten right below
-        plan["rows"] = rows
-        plan["section_plan"] = {"boundaries": [], "order_conflict": False, "forced_quadratures": list(forced)}
-        plan["cue_plan_status"] = "irresoluble_por_secciones"
-        plan["projected_cues"] = plain["cues"]
-        hps.save_plan("1", plan, {"audio_sha256": "x"}, self.store_dir)
-        adapter = ra.FakeRekordboxAdapter()
-        results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
-        self.assertEqual(results["1"]["status"], "REVIEW_TOO_MANY_CUES")
-        self.assertEqual(results["1"]["reason_code"], "irresoluble_por_secciones")
-        self.assertEqual(write_plans, [])
-
-    def test_forced_cuts_that_still_fit_at_the_reduced_cap_recompress_normally(self):
-        from cue_budget_v1 import VOICE as V
-        # 13 natural sections (comprimible with voice bridges at cap=10), plus one forced cut that still
-        # fits once 1 slot is reserved for the user's own kept cue.
-        rows = _rows_from_labels([0] + [V, 0] * 6 + [V] + [0])
-        plan = _plan_from_rows(rows)
-        plan["section_plan"] = {"boundaries": [], "order_conflict": False, "forced_quadratures": [1]}
-        hps.save_plan("1", plan, {"audio_sha256": "x"}, self.store_dir)
-        adapter = ra.FakeRekordboxAdapter()
-        adapter.seed_cues("1", [{"in_ms": 0, "color": 3, "comment": "Drop"}])  # 1 kept
-        results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
-        self.assertEqual(results["1"]["status"], "WOULD_WRITE")
-        self.assertLessEqual(len(results["1"]["write_plan"]["insert"]), 9)
-
-
 class FakeUndoAdapter:
     """2026-11-02 (point 4): models the live DB as {content_id: {"hot": [...], "memory_pha": [...],
     "memory_other": [...]}} and the backup as a separate, same-shaped dict - so a test can assert hot

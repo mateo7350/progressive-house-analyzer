@@ -1,0 +1,159 @@
+"""Section hot cues: whose pad is it, and the snapshot that remembers it. Pure + fake adapter; the real-database
+checks live in test_harm_write_real_run_v1."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "product"))
+sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+
+import rekordbox_adapter_v1 as ra  # noqa: E402
+import section_hotcues_v1 as shc  # noqa: E402
+
+
+def _cue(pad="C", id="10", uuid="u10", in_ms=1000, cti=14, comment="Main"):
+    return {"id": id, "uuid": uuid, "kind": shc.PAD_KIND[pad], "in_ms": in_ms, "color_table_index": cti,
+            "comment": comment}
+
+
+class PadTableTests(unittest.TestCase):
+    def test_five_fixed_pads_and_kind_four_is_skipped(self):
+        self.assertEqual([shc.PAD_KIND[p] for p in shc.PADS], [1, 2, 3, 5, 6])
+
+    def test_intro_and_outro_share_a_colour_as_do_the_two_builds_and_main_differs(self):
+        c = shc.SECTION_COLOR_INDEX
+        self.assertEqual((c["Intro"], c["Build Up"], c["Main"]), (32, 26, 14))
+        self.assertEqual((c["Outro"], c["Build Down"]), (c["Intro"], c["Build Up"]))
+
+
+class ClassifyPadsTests(unittest.TestCase):
+    def _state(self, live, snap):
+        return shc.classify_pads(live, snap)["C"]["state"]
+
+    def test_empty_pad(self):
+        self.assertEqual(self._state([], None), shc.LIBRE)
+
+    def test_exactly_what_pha_wrote(self):
+        self.assertEqual(self._state([_cue()], [_cue()]), shc.PHA)
+
+    def test_a_hot_cue_pha_never_wrote_is_foreign_even_with_the_same_text_place_and_colour(self):
+        self.assertEqual(self._state([_cue()], None), shc.AJENO)
+        self.assertEqual(self._state([_cue(id="99", uuid="u99")], [_cue()]), shc.AJENO)
+
+    def test_pha_row_moved_recoloured_or_renamed(self):
+        for edit in (_cue(in_ms=2000), _cue(cti=45), _cue(comment="mio")):
+            self.assertEqual(self._state([edit], [_cue()]), shc.PHA_EDITADO)
+
+    def test_pha_row_deleted_by_hand(self):
+        self.assertEqual(self._state([], [_cue()]), shc.PHA_BORRADO)
+
+    def test_pads_beyond_e_are_ignored(self):
+        live = [{**_cue(), "kind": 7}]
+        self.assertTrue(all(v["state"] == shc.LIBRE for v in shc.classify_pads(live, None).values()))
+
+
+def _grid(beats=400, ms_per_beat=500, offset=250):
+    return [{"beat_in_bar": i % 4 + 1, "time_ms": offset + i * ms_per_beat} for i in range(beats)]
+
+
+def _marks(**answers):
+    """tipo=seconds for a mark, tipo=None for "no_existe"; tipos left out are unanswered."""
+    return {t: ({"answer": "no_existe", "seconds": 0.0} if v is None else {"answer": "marcado", "seconds": v})
+            for t, v in answers.items()}
+
+
+class PlanPadsTests(unittest.TestCase):
+    def _plan(self, decisions):
+        return shc.plan_pads_on_grid(decisions, _grid())
+
+    def test_the_four_marks_give_pads_b_to_e_and_nothing_is_inferred_for_the_intro(self):
+        got = self._plan(_marks(intro_buildup=32.25, buildup_main=64.25, main_builddown=96.25, builddown_outro=128.25))
+        self.assertEqual(got["status"], "ok")
+        self.assertEqual({p: (v["section"], v["in_ms"], v["color_table_index"], v["comment"]) for p, v in got["pads"].items()},
+                         {"B": ("Build Up", 32250, 26, "Build Up"), "C": ("Main", 64250, 14, "Main"),
+                          "D": ("Build Down", 96250, 26, "Build Down"), "E": ("Outro", 128250, 32, "Outro")})
+
+    def test_a_mark_goes_to_the_nearest_bar_one_not_to_the_phrase_grid(self):
+        # bars start at 0.25 + 2n s; 34.4 s is 0.15 s past the bar at 34.25 s, which is one bar off the 8-bar grid
+        got = self._plan(_marks(intro_buildup=34.4))
+        self.assertEqual(got["pads"]["B"]["in_ms"], 34250)
+
+    def test_only_marked_sections_get_a_pad(self):
+        self.assertEqual(list(self._plan(_marks(intro_buildup=None, buildup_main=64.25))["pads"]), ["C"])
+        got = self._plan(_marks(intro_buildup=32.25, buildup_main=64.25, main_builddown=None, builddown_outro=128.25))
+        self.assertEqual(list(got["pads"]), ["B", "C", "E"])
+
+    def test_marks_out_of_order_give_no_pads_at_all(self):
+        got = self._plan(_marks(intro_buildup=96.25, buildup_main=64.25))
+        self.assertEqual(got, {"status": "orden_inconsistente", "pads": {}})
+
+    def test_no_marks(self):
+        self.assertEqual(self._plan(_marks(intro_buildup=None))["status"], "sin_marcas")
+
+
+class PadActionsTests(unittest.TestCase):
+    WANT = {"C": {"kind": 3, "section": "Main", "in_ms": 1000, "color_table_index": 14, "comment": "Main"}}
+
+    def test_only_an_empty_pad_or_phas_own_is_written(self):
+        self.assertEqual(len(shc.pad_actions(self.WANT, [], None)["insert"]), 1)
+        foreign = shc.pad_actions(self.WANT, [_cue()], None)
+        self.assertEqual((foreign["insert"], foreign["delete"], foreign["keep"]), ([], [], []))
+        self.assertEqual(foreign["conflicts"][0]["state"], shc.AJENO)
+
+    def test_a_pad_nobody_wants_is_emptied_only_when_it_is_exactly_phas(self):
+        self.assertEqual(shc.pad_actions({}, [_cue()], [_cue()])["delete"], [_cue()])
+        for live in ([_cue(in_ms=5)], [_cue(id="9", uuid="u9")]):
+            got = shc.pad_actions({}, live, [_cue()])
+            self.assertEqual((got["delete"], got["conflicts"]), ([], []))
+
+
+class ManualEditTests(unittest.TestCase):
+    def test_moved_replaced_or_deleted_is_an_edit_and_a_foreign_pad_is_not(self):
+        for live in ([], [_cue(in_ms=5)], [_cue(id="9", uuid="u9")]):
+            self.assertEqual(len(shc.manual_edits(live, [_cue()])), 1)
+        self.assertEqual(shc.manual_edits([_cue()], [_cue()]), [])
+        self.assertEqual(shc.manual_edits([_cue()], None), [])
+
+    def test_a_deleted_hot_cue_is_never_put_back(self):
+        want = {"C": {"kind": 3, "section": "Main", "in_ms": 2000, "color_table_index": 14, "comment": "Main"}}
+        got = shc.pad_actions(want, [], [_cue()])
+        self.assertEqual((got["insert"], got["keep"]), ([], [_cue()]))
+
+    def test_the_memory_cue_detector_reports_it(self):
+        adapter = ra.FakeRekordboxAdapter()
+        with tempfile.TemporaryDirectory() as tmp:
+            ra.save_write_snapshot("1", [], Path(tmp), hot_cues=[_cue()])
+            got = ra.detect_manual_edit("1", adapter, Path(tmp))
+            self.assertEqual((got["manual_edit"], got["reason"]), (True, "hot_cue_edited"))
+            adapter.seed_hot_cues("1", [_cue()])
+            self.assertFalse(ra.detect_manual_edit("1", adapter, Path(tmp))["manual_edit"])
+
+
+class SnapshotKeepsHotCuesTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def _hot(self):
+        return ra.load_write_snapshot("1", self.dir).get("hot_cues")
+
+    def test_a_memory_only_write_does_not_forget_the_hot_cues(self):
+        ra.save_write_snapshot("1", [], self.dir, hot_cues=[_cue()])
+        ra.save_write_snapshot("1", [{"in_ms": 5, "color": 1, "comment": "PHA 100"}], self.dir)
+        self.assertEqual(self._hot(), [_cue()])
+
+    def test_an_empty_list_means_pha_owns_none(self):
+        ra.save_write_snapshot("1", [], self.dir, hot_cues=[_cue()])
+        ra.save_write_snapshot("1", [], self.dir, hot_cues=[])
+        self.assertEqual(self._hot(), [])
+
+    def test_a_snapshot_that_never_had_hot_cues_stays_as_before(self):
+        ra.save_write_snapshot("1", [], self.dir)
+        self.assertNotIn("hot_cues", ra.load_write_snapshot("1", self.dir))
+
+
+if __name__ == "__main__":
+    unittest.main()

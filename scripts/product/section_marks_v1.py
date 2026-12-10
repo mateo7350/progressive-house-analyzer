@@ -1,13 +1,9 @@
-"""section_marks_v1 (2026-12-10, round "Secciones con hot cues", step 1): pure rules
-
-*** NOT CONNECTED to the real pipeline (2026-12-10). Nothing imports this module. The forced section cuts in cue_plan
-*** (build_harm_plan_v1.map_section_boundaries / section_phrase_bonus_residue / cue_plan forced_cuts) stay ACTIVE and
-*** unchanged. Do not wire this in before the hot-cue writer exists: the switch is ONE change (remove the forced cuts
-*** from cue_plan AND write the section hot cues at the same moment). See CLAUDE.md "Secciones = hot cues".
-
-Pure rules for turning mate's by-ear
+"""section_marks_v1 (2026-12-10, round "Secciones con hot cues", step 1): pure rules for turning mate's by-ear
 section marks into (a) positions and (b) evidence about where the phrase starts. No audio, no Rekordbox, no I/O -
 the caller injects the grid lookup, same dependency-injection rule as the rest of build_harm_plan_v1.
+
+Used by build_harm_plan_v1.section_phrase_vote() (the marks vote the phrase) and, for the question about an odd mark,
+by review_questions_v1.
 
 Rules (Opus + mate, 2026-12-09/10):
   * A mark is carried ONLY to the nearest bar-1 (beat_in_bar == 1) pulse - NEVER to the current phrase grid. Snapping

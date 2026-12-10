@@ -70,7 +70,10 @@ def fingerprint(plan: dict, grid: list[dict] | None) -> str:
     cues = [[round(float(c["start_seconds"]), 3), c.get("state_bits")] + ([c["state_scheme"]] if c.get("state_scheme") else [])
             for c in plan.get("cues") or [] if not c.get("is_first_section")]
     g = [[int(b["time_ms"]), int(b["beat_in_bar"])] for b in (grid or [])]
-    return hashlib.sha256(json.dumps({"cues": cues, "grid": g}, separators=(",", ":")).encode()).hexdigest()
+    payload = {"cues": cues, "grid": g}
+    if plan.get("hot_pads"):  # section hot cues; tracks without them keep the fingerprint they always had
+        payload["pads"] = plan["hot_pads"]
+    return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
 
 
 def empty_decision(key: str, plan: dict, fp: str | None) -> dict:

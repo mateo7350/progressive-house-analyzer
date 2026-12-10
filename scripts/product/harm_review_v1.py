@@ -107,7 +107,7 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
              # never a missing key - phrase = the old per-track phrase rule (gone with the HARM rewrite), vocalChanged =
              # the old "cues changed because of a vocal answer" marker, manualCues = memory cues Rekordbox holds that PHA
              # does not recognise, blockedInfo = the unresolved compás question (only for a BLOQUEADO plan).
-             "phrase": None, "vocalChanged": False, "manualCues": 0, "blockedInfo": None,
+             "phrase": None, "vocalChanged": False, "manualCues": 0, "sectionPads": 0, "padNotes": [], "blockedInfo": None,
              # True = writing this track WOULD change Rekordbox (harm_write_v1.dry_run's own WOULD_WRITE); False = Rekordbox already
              # has exactly these cues (NOOP_ALREADY_CURRENT); None = not known (no vigente plan / a manual edit blocks it).
              "wouldWrite": None,
@@ -134,7 +134,8 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
             entry["blockedInfo"] = st.get("blocked_info")
         return entry
     plan = st["plan"]
-    mini_plan = {"content_id": content_id, "cues": plan["projected_cues"]}
+    mini_plan = {"content_id": content_id, "cues": plan["projected_cues"],
+                 "hot_pads": hw.section_pads_signature(str(content_id))}
     state_hash = rd.fingerprint(mini_plan, grid)
     decision = rd.load_decision(str(content_id), decisions_dir) or rd.empty_decision(str(content_id), mini_plan, state_hash)
     cue_plan = {"cues": plan["projected_cues"], "unified_phase": plan.get("unified_phase"),
@@ -158,6 +159,13 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     if not plan.get("blocked") and not manual_edit["manual_edit"]:
         # the SAME comparison dry_run() makes, on the PHA cues the manual-edit check already read - no second Rekordbox read
         would_write = not hw.is_idempotent_noop(hw.plan_to_cues(plan, []), manual_edit.get("live") or [])
+    # Section hot cues (a Rekordbox read only for tracks that have section answers, and only when switched on)
+    hot = hw.plan_track_hot_cues(str(content_id), adapter, snapshot_dir) if not manual_edit["manual_edit"] else None
+    if hot:
+        would_write = would_write or (not plan.get("blocked") and bool(hot["insert"] or hot["delete"]))
+        entry.update({"sectionPads": len(hot["insert"]), "padNotes": [c["message"] for c in hot["conflicts"]]})
+    if manual_edit.get("hot_edits"):
+        entry["padNotes"] = manual_edit["hot_edits"]
     entry.update({"wouldWrite": would_write, "flags": flags, "summary": summary, "manualEdit": manual_edit["manual_edit"],
                  "manualCues": len(manual_edit.get("kept_unrecognized") or []),
                  "proposedCues": len(plan["projected_cues"]), "stateHash": state_hash, "decision": decision,
@@ -183,6 +191,8 @@ def preview(content_id: str, track_name: str, audio_path: str, grid: list[dict] 
     manual_edit = ra.detect_manual_edit_with_bootstrap(content_id, adapter, directory=snapshot_dir)
     grid_seconds = sorted(b["time_ms"] / 1000.0 for b in (grid or []))
     entry["writePreview"] = hw.dry_run(content_id, plan, live_cues, grid_seconds, manual_edit=manual_edit)
+    if entry["writePreview"]["status"] == "NOOP_ALREADY_CURRENT" and entry.get("wouldWrite"):
+        entry["writePreview"]["status"] = "WOULD_WRITE"  # only the section hot cues change
     return entry
 
 

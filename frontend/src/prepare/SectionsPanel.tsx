@@ -74,7 +74,7 @@ export default function SectionsPanel(p: SectionsPanelProps) {
         <button style={btn} onClick={p.onClose} title="Volver al waveform de siempre">Salir de Secciones</button>
       </div>
       <div style={{ fontSize: 11.5, color: colors.textDim, marginBottom: 8 }}>
-        Poné la línea blanca donde cambia la sección y tocá el número de la transición. Se lleva al bloque de 8 compases más cercano y te digo dónde quedó.
+        Poné la línea blanca donde cambia la sección y tocá el número de la transición. Se lleva al compás más cercano y te digo dónde quedó.
         Un clic en el carril de abajo solo te mueve ahí: la marca siempre sale de la línea blanca.
         {' '}Atajos: <b>Espacio</b> reproducir/pausar · <b>←</b>/<b>→</b> 8 compases · <b>1</b>–<b>4</b> marcar · <b>N</b> «no la tiene» · <b>Enter</b> guardar y pasar al siguiente. Las marcas son un borrador hasta «Guardar secciones»; para cambiar de tema usá Anterior/Siguiente.
       </div>

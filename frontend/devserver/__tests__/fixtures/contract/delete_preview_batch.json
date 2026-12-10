@@ -5,9 +5,9 @@
  "url": "/api/rekordbox-review/delete-preview-batch",
  "request": {
   "keys": [
-   "155254467",
-   "252022882",
-   "129074150"
+   "46876478",
+   "73721745",
+   "106719059"
   ]
  },
  "schema": "BatchDeletePreview",
@@ -17,12 +17,10 @@
   "tracks": [
    {
     "ok": true,
-    "contentId": "155254467",
-    "title": "Mago (MoM and Hot TuneiK Remix)",
-    "path": "C:/MediaHuman/Segunda tanda/ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
-    "playlists": [
-     "Peak"
-    ],
+    "contentId": "46876478",
+    "title": "Babasónicos - Cómo Eran Las Cosas",
+    "path": "C:/MediaHuman/Warm up/Babasónicos - Cómo Eran Las Cosas.wav",
+    "playlists": [],
     "cueCount": 10,
     "cascadeCounts": {
      "ContentActiveCensor": 0,
@@ -31,7 +29,37 @@
      "DjmdActiveCensor": 0,
      "DjmdCue": 10,
      "DjmdMixerParam": 1,
-     "DjmdSongHistory": 4,
+     "DjmdSongHistory": 3,
+     "DjmdSongHotCueBanklist": 0,
+     "DjmdSongMyTag": 0,
+     "DjmdSongPlaylist": 0,
+     "DjmdSongRelatedTracks": 0,
+     "DjmdSongSampler": 0,
+     "DjmdSongTagList": 0
+    },
+    "hasDecision": true,
+    "hasVocalAnswers": true,
+    "inTrackRegistry": false,
+    "rekordboxOpen": false,
+    "key": "46876478"
+   },
+   {
+    "ok": true,
+    "contentId": "73721745",
+    "title": "Closer To You (Extended Mix)",
+    "path": "C:/MediaHuman/Segunda tanda/Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
+    "playlists": [
+     "Groove"
+    ],
+    "cueCount": 9,
+    "cascadeCounts": {
+     "ContentActiveCensor": 0,
+     "ContentCue": 1,
+     "ContentFile": 4,
+     "DjmdActiveCensor": 0,
+     "DjmdCue": 9,
+     "DjmdMixerParam": 1,
+     "DjmdSongHistory": 6,
      "DjmdSongHotCueBanklist": 0,
      "DjmdSongMyTag": 1,
      "DjmdSongPlaylist": 1,
@@ -43,56 +71,25 @@
     "hasVocalAnswers": true,
     "inTrackRegistry": true,
     "rekordboxOpen": false,
-    "key": "155254467"
+    "key": "73721745"
    },
    {
     "ok": true,
-    "contentId": "252022882",
-    "title": "Sweep (Extended Mix)",
-    "path": "C:/MediaHuman/Segunda tanda/Lost Miracle, Sébastien Léger - Sweep (Extended Mix).wav",
+    "contentId": "106719059",
+    "title": "Golden Flow (Berdu Remix)",
+    "path": "C:/MediaHuman/Primera tanda/IGCIØ - Golden Flow (Berdu Remix).wav",
     "playlists": [
-     "Groove",
-     "Test Armonía"
+     "Warm"
     ],
-    "cueCount": 7,
+    "cueCount": 10,
     "cascadeCounts": {
      "ContentActiveCensor": 0,
      "ContentCue": 1,
      "ContentFile": 4,
      "DjmdActiveCensor": 0,
-     "DjmdCue": 7,
+     "DjmdCue": 10,
      "DjmdMixerParam": 1,
      "DjmdSongHistory": 10,
-     "DjmdSongHotCueBanklist": 0,
-     "DjmdSongMyTag": 1,
-     "DjmdSongPlaylist": 2,
-     "DjmdSongRelatedTracks": 0,
-     "DjmdSongSampler": 0,
-     "DjmdSongTagList": 0
-    },
-    "hasDecision": true,
-    "hasVocalAnswers": false,
-    "inTrackRegistry": true,
-    "rekordboxOpen": false,
-    "key": "252022882"
-   },
-   {
-    "ok": true,
-    "contentId": "129074150",
-    "title": "Tempest (Gai Barone & Aubrey Fry Remix)",
-    "path": "C:/MediaHuman/Primera tanda/Agustin Pengov & Tirso Enríquez (AR) - Tempest (Gai Barone & Aubrey Fry Remix).wav",
-    "playlists": [
-     "Peak"
-    ],
-    "cueCount": 3,
-    "cascadeCounts": {
-     "ContentActiveCensor": 0,
-     "ContentCue": 1,
-     "ContentFile": 4,
-     "DjmdActiveCensor": 0,
-     "DjmdCue": 3,
-     "DjmdMixerParam": 1,
-     "DjmdSongHistory": 4,
      "DjmdSongHotCueBanklist": 0,
      "DjmdSongMyTag": 1,
      "DjmdSongPlaylist": 1,
@@ -104,7 +101,7 @@
     "hasVocalAnswers": false,
     "inTrackRegistry": true,
     "rekordboxOpen": false,
-    "key": "129074150"
+    "key": "106719059"
    }
   ],
   "rekordboxOpen": false

@@ -28,6 +28,22 @@
    {
     "kind": "voz",
     "contentId": "102974150",
+    "seconds": 139.402,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 73,
+    "pulse": 1,
+    "barLabel": "Compás 73 · pulso 1",
+    "id": "voz:102974150:10",
+    "endSeconds": 154.886,
+    "quadrature": 10,
+    "currentVocal": 1,
+    "realCoverage": 0.3703,
+    "context": "el 28/9 dijiste «hay voz» en 2:03–2:19; el 28/9 dijiste «hay voz» en 2:19–2:34"
+   },
+   {
+    "kind": "voz",
+    "contentId": "102974150",
     "seconds": 154.886,
     "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
     "closeLabel": "Que decida PHA",
@@ -167,71 +183,52 @@
     "context": "el 28/9 dijiste «hay voz» en 7:29–7:44"
    },
    {
-    "kind": "compas",
-    "contentId": "106719059",
-    "seconds": 1.012,
-    "message": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
-    "closeLabel": "Usá la grilla de Rekordbox",
-    "bar": 1,
-    "pulse": 3,
-    "barLabel": "Compás 1 · pulso 3",
-    "id": "compas:106719059",
-    "barStatus": "conflicto",
-    "detail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "candidates": [
-     {
-      "bar_residue": 2,
-      "origin_beat": 2,
-      "is_rekordbox": true,
-      "is_anchor": false,
-      "label": "Rekordbox + 1 ancla (en 0:01)",
-      "seconds": 1.012,
-      "mmss": "0:01"
-     },
-     {
-      "bar_residue": 3,
-      "origin_beat": 3,
-      "is_rekordbox": false,
-      "is_anchor": false,
-      "label": "1 ancla (en 0:02)",
-      "seconds": 1.516,
-      "mmss": "0:02"
-     }
-    ],
-    "fixGridOption": {
-     "label": "Corregí la grilla en Rekordbox",
-     "explanation": "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
-    }
+    "kind": "voz",
+    "contentId": "108424102",
+    "seconds": 143.296,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 75,
+    "pulse": 1,
+    "barLabel": "Compás 75 · pulso 1",
+    "id": "voz:108424102:10",
+    "endSeconds": 158.78,
+    "quadrature": 10,
+    "currentVocal": 0,
+    "realCoverage": 0.3746,
+    "context": "el 28/9 dijiste «hay voz» en 2:19–2:34"
    },
    {
     "kind": "voz",
     "contentId": "108424102",
-    "seconds": 142.329,
+    "seconds": 189.748,
     "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
     "closeLabel": "Que decida PHA",
-    "bar": 74,
-    "pulse": 3,
-    "barLabel": "Compás 74 · pulso 3",
-    "id": "voz:108424102:10",
-    "endSeconds": 157.812,
-    "quadrature": 10,
-    "currentVocal": 0,
-    "realCoverage": 0.3273,
-    "context": "el 28/9 dijiste «hay voz» en 2:19–2:34"
+    "bar": 99,
+    "pulse": 1,
+    "barLabel": "Compás 99 · pulso 1",
+    "id": "voz:108424102:13",
+    "endSeconds": 205.232,
+    "quadrature": 13,
+    "currentVocal": 1,
+    "realCoverage": 0.3996,
+    "context": "el 28/9 dijiste «hay voz» en 3:05–3:21; el 28/9 dijiste «hay voz» en 3:21–3:36"
    },
    {
-    "kind": "cue_conflict",
+    "kind": "voz",
     "contentId": "108424102",
-    "seconds": 170.3888166137235,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
-    "closeLabel": null,
-    "bar": 89,
+    "seconds": 205.232,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 107,
     "pulse": 1,
-    "barLabel": "Compás 89 · pulso 1",
-    "id": "cue_conflict:108424102:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 170.3888166137235,
-    "newCueSeconds": 173.296
+    "barLabel": "Compás 107 · pulso 1",
+    "id": "voz:108424102:14",
+    "endSeconds": 220.716,
+    "quadrature": 14,
+    "currentVocal": 1,
+    "realCoverage": 0.3625,
+    "context": "el 28/9 dijiste «hay voz» en 3:21–3:36; el 28/9 dijiste «hay voz» en 3:36–3:52"
    },
    {
     "kind": "cue_conflict",
@@ -242,40 +239,102 @@
     "bar": 129,
     "pulse": 1,
     "barLabel": "Compás 129 · pulso 1",
-    "id": "cue_conflict:108424102:1",
+    "id": "cue_conflict:108424102:0",
     "conflictKind": "delete_overridden",
     "humanTime": 247.80824949621498,
-    "newCueSeconds": 250.716
+    "newCueSeconds": 251.684
    },
    {
     "kind": "voz",
     "contentId": "108424102",
-    "seconds": 266.2,
+    "seconds": 251.684,
     "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
     "closeLabel": "Que decida PHA",
-    "bar": 138,
-    "pulse": 3,
-    "barLabel": "Compás 138 · pulso 3",
+    "bar": 131,
+    "pulse": 1,
+    "barLabel": "Compás 131 · pulso 1",
+    "id": "voz:108424102:17",
+    "endSeconds": 267.167,
+    "quadrature": 17,
+    "currentVocal": 0,
+    "realCoverage": 0.3276,
+    "context": "el 28/9 dijiste «hay voz» en 4:07–4:23"
+   },
+   {
+    "kind": "voz",
+    "contentId": "108424102",
+    "seconds": 267.167,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 139,
+    "pulse": 1,
+    "barLabel": "Compás 139 · pulso 1",
     "id": "voz:108424102:18",
-    "endSeconds": 281.684,
+    "endSeconds": 282.651,
     "quadrature": 18,
     "currentVocal": 0,
-    "realCoverage": 0.3703,
+    "realCoverage": 0.3893,
     "context": "el 28/9 dijiste «hay voz» en 4:38–4:54"
    },
    {
-    "kind": "cue_conflict",
+    "kind": "voz",
+    "contentId": "108424102",
+    "seconds": 329.103,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 171,
+    "pulse": 1,
+    "barLabel": "Compás 171 · pulso 1",
+    "id": "voz:108424102:22",
+    "endSeconds": 344.587,
+    "quadrature": 22,
+    "currentVocal": 1,
+    "realCoverage": 0.3095,
+    "context": "el 28/9 dijiste «hay voz» en 5:25–5:40; el 28/9 dijiste «hay voz» en 5:40–5:56"
+   },
+   {
+    "kind": "voz",
     "contentId": "115785887",
-    "seconds": 0.09134911649861946,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
-    "closeLabel": null,
+    "seconds": 78.751,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 41,
+    "pulse": 1,
+    "barLabel": "Compás 41 · pulso 1",
+    "id": "voz:115785887:6",
+    "endSeconds": 94.489,
+    "quadrature": 6,
+    "currentVocal": 1,
+    "realCoverage": 0.3042,
+    "context": "el 28/9 dijiste «hay voz» en 1:18–1:34"
+   },
+   {
+    "kind": "frase",
+    "contentId": "122051854",
+    "seconds": 0,
+    "message": "¿Dónde arranca un bloque de 4 compases?",
+    "closeLabel": "Dejá las frases como están",
     "bar": 1,
     "pulse": 1,
     "barLabel": "Compás 1 · pulso 1",
-    "id": "cue_conflict:115785887:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 0.09134911649861946,
-    "newCueSeconds": 0.063
+    "id": "frase:122051854",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "3 anclas (en 0:00)",
+      "seconds": 0,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 8,
+      "origin_beat": 8,
+      "label": "1 ancla (en 0:04)",
+      "seconds": 3.903,
+      "mmss": "0:04"
+     }
+    ],
+    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
    },
    {
     "kind": "voz",
@@ -374,20 +433,6 @@
     "context": "el 28/9 dijiste «hay voz» en 2:50–3:06; el 28/9 dijiste «hay voz» en 3:06–3:21"
    },
    {
-    "kind": "cue_conflict",
-    "contentId": "132714786",
-    "seconds": 0.2098095991063231,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
-    "closeLabel": null,
-    "bar": 1,
-    "pulse": 1,
-    "barLabel": "Compás 1 · pulso 1",
-    "id": "cue_conflict:132714786:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 0.2098095991063231,
-    "newCueSeconds": 0.2
-   },
-   {
     "kind": "voz",
     "contentId": "132714786",
     "seconds": 63.671,
@@ -412,7 +457,7 @@
     "bar": 41,
     "pulse": 1,
     "barLabel": "Compás 41 · pulso 1",
-    "id": "cue_conflict:132714786:1",
+    "id": "cue_conflict:132714786:0",
     "conflictKind": "delete_overridden",
     "humanTime": 79.5507378850829,
     "newCueSeconds": 79.539
@@ -442,7 +487,7 @@
     "bar": 177,
     "pulse": 1,
     "barLabel": "Compás 177 · pulso 1",
-    "id": "cue_conflict:132714786:2",
+    "id": "cue_conflict:132714786:1",
     "conflictKind": "delete_overridden",
     "humanTime": 349.30989405740326,
     "newCueSeconds": 349.291
@@ -590,17 +635,17 @@
    {
     "kind": "voz",
     "contentId": "155254467",
-    "seconds": 124.38,
+    "seconds": 124.868,
     "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
     "closeLabel": "Que decida PHA",
-    "bar": 63,
-    "pulse": 4,
-    "barLabel": "Compás 63 · pulso 4",
+    "bar": 64,
+    "pulse": 1,
+    "barLabel": "Compás 64 · pulso 1",
     "id": "voz:155254467:7",
-    "endSeconds": 139.99,
+    "endSeconds": 140.478,
     "quadrature": 7,
     "currentVocal": 0,
-    "realCoverage": 0.3043,
+    "realCoverage": 0.3028,
     "context": "el 28/9 dijiste «hay voz» en 2:05–2:20"
    },
    {
@@ -615,7 +660,35 @@
     "id": "cue_conflict:155254467:0",
     "conflictKind": "delete_overridden",
     "humanTime": 297.08376457496007,
-    "newCueSeconds": 296.088
+    "newCueSeconds": 296.576
+   },
+   {
+    "kind": "frase",
+    "contentId": "159853505",
+    "seconds": 0.005,
+    "message": "¿Dónde arranca un bloque de 4 compases?",
+    "closeLabel": "Dejá las frases como están",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "frase:159853505",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "1 ancla (en 0:00)",
+      "seconds": 0.005,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 8,
+      "origin_beat": 8,
+      "label": "1 ancla (en 0:04)",
+      "seconds": 3.94,
+      "mmss": "0:04"
+     }
+    ],
+    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
    },
    {
     "kind": "voz",
@@ -649,43 +722,6 @@
     "realCoverage": 0.479
    },
    {
-    "kind": "compas",
-    "contentId": "164847509",
-    "seconds": 1.455,
-    "message": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
-    "closeLabel": "Usá la grilla de Rekordbox",
-    "bar": 0,
-    "pulse": 4,
-    "barLabel": "Antes del compás 1 · pulso 4",
-    "id": "compas:164847509",
-    "barStatus": "conflicto",
-    "detail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "candidates": [
-     {
-      "bar_residue": 2,
-      "origin_beat": 2,
-      "is_rekordbox": true,
-      "is_anchor": false,
-      "label": "Rekordbox + 1 ancla (en 0:01)",
-      "seconds": 1.455,
-      "mmss": "0:01"
-     },
-     {
-      "bar_residue": 3,
-      "origin_beat": 3,
-      "is_rekordbox": false,
-      "is_anchor": false,
-      "label": "1 ancla (en 0:02)",
-      "seconds": 1.943,
-      "mmss": "0:02"
-     }
-    ],
-    "fixGridOption": {
-     "label": "Corregí la grilla en Rekordbox",
-     "explanation": "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
-    }
-   },
-   {
     "kind": "voz",
     "contentId": "176949103",
     "seconds": 256,
@@ -700,6 +736,34 @@
     "currentVocal": 1,
     "realCoverage": 0.6625,
     "context": "el 28/9 dijiste «no hay voz» en 4:16–4:32"
+   },
+   {
+    "kind": "frase",
+    "contentId": "181009759",
+    "seconds": 0,
+    "message": "¿Dónde arranca un bloque de 4 compases?",
+    "closeLabel": "Dejá las frases como están",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "frase:181009759",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "1 ancla (en 0:00)",
+      "seconds": 0,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 8,
+      "origin_beat": 8,
+      "label": "1 ancla (en 0:04)",
+      "seconds": 3.935,
+      "mmss": "0:04"
+     }
+    ],
+    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
    },
    {
     "kind": "voz",
@@ -1012,41 +1076,20 @@
     "newCueSeconds": 374.654
    },
    {
-    "kind": "compas",
+    "kind": "voz",
     "contentId": "273392073",
-    "seconds": 1.044,
-    "message": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
-    "closeLabel": "Usá la grilla de Rekordbox",
-    "bar": 1,
-    "pulse": 3,
-    "barLabel": "Compás 1 · pulso 3",
-    "id": "compas:273392073",
-    "barStatus": "conflicto",
-    "detail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "candidates": [
-     {
-      "bar_residue": 2,
-      "origin_beat": 2,
-      "is_rekordbox": true,
-      "is_anchor": false,
-      "label": "Rekordbox + 1 ancla (en 0:01)",
-      "seconds": 1.044,
-      "mmss": "0:01"
-     },
-     {
-      "bar_residue": 3,
-      "origin_beat": 3,
-      "is_rekordbox": false,
-      "is_anchor": false,
-      "label": "1 ancla (en 0:02)",
-      "seconds": 1.536,
-      "mmss": "0:02"
-     }
-    ],
-    "fixGridOption": {
-     "label": "Corregí la grilla en Rekordbox",
-     "explanation": "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
-    }
+    "seconds": 220.389,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 113,
+    "pulse": 1,
+    "barLabel": "Compás 113 · pulso 1",
+    "id": "voz:273392073:15",
+    "endSeconds": 236.126,
+    "quadrature": 15,
+    "currentVocal": 1,
+    "realCoverage": 0.3304,
+    "context": "el 28/9 dijiste «hay voz» en 3:40–3:56"
    },
    {
     "kind": "voz",
@@ -1065,6 +1108,34 @@
     "context": "el 28/9 dijiste «hay voz» en 4:25–4:41"
    },
    {
+    "kind": "frase",
+    "contentId": "295983914",
+    "seconds": 0.268,
+    "message": "¿Dónde arranca un bloque de 4 compases?",
+    "closeLabel": "Dejá las frases como están",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "frase:295983914",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "1 ancla (en 0:00)",
+      "seconds": 0.268,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 8,
+      "origin_beat": 8,
+      "label": "1 ancla (en 0:04)",
+      "seconds": 4.171,
+      "mmss": "0:04"
+     }
+    ],
+    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
+   },
+   {
     "kind": "voz",
     "contentId": "295983914",
     "seconds": 187.585,
@@ -1078,6 +1149,34 @@
     "quadrature": 13,
     "currentVocal": 1,
     "realCoverage": 0.4875
+   },
+   {
+    "kind": "frase",
+    "contentId": "303271594",
+    "seconds": 1.327,
+    "message": "¿Dónde arranca un bloque de 4 compases?",
+    "closeLabel": "Dejá las frases como están",
+    "bar": 0,
+    "pulse": 4,
+    "barLabel": "Antes del compás 1 · pulso 4",
+    "id": "frase:303271594",
+    "candidates": [
+     {
+      "phrase_residue": 2,
+      "origin_beat": 2,
+      "label": "1 ancla (en 0:01)",
+      "seconds": 1.327,
+      "mmss": "0:01"
+     },
+     {
+      "phrase_residue": 10,
+      "origin_beat": 10,
+      "label": "1 ancla (en 0:05)",
+      "seconds": 5.167,
+      "mmss": "0:05"
+     }
+    ],
+    "detail": "Corregido automáticamente: origen movido -1 pulsos (respaldado por 2 fuentes en compás). No pude confirmar dónde arranca la frase: escuchá y confirmá."
    },
    {
     "kind": "voz",
@@ -1112,22 +1211,6 @@
     "context": "el 28/9 dijiste «hay voz» en 3:40–3:56"
    },
    {
-    "kind": "voz",
-    "contentId": "46876478",
-    "seconds": 135.876,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 65,
-    "pulse": 3,
-    "barLabel": "Compás 65 · pulso 3",
-    "id": "voz:46876478:9",
-    "endSeconds": 152.718,
-    "quadrature": 9,
-    "currentVocal": 0,
-    "realCoverage": 0.383,
-    "context": "el 28/9 dijiste «hay voz» en 2:14–2:31"
-   },
-   {
     "kind": "cue_conflict",
     "contentId": "46876478",
     "seconds": 202.20366262793073,
@@ -1139,38 +1222,38 @@
     "id": "cue_conflict:46876478:0",
     "conflictKind": "delete_overridden",
     "humanTime": 202.20366262793073,
-    "newCueSeconds": 203.245
+    "newCueSeconds": 202.192
    },
    {
     "kind": "voz",
     "contentId": "46876478",
-    "seconds": 236.929,
+    "seconds": 235.877,
     "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
     "closeLabel": "Que decida PHA",
     "bar": 113,
-    "pulse": 3,
-    "barLabel": "Compás 113 · pulso 3",
+    "pulse": 1,
+    "barLabel": "Compás 113 · pulso 1",
     "id": "voz:46876478:15",
-    "endSeconds": 253.772,
+    "endSeconds": 252.719,
     "quadrature": 15,
-    "currentVocal": 0,
-    "realCoverage": 0.3117,
+    "currentVocal": 1,
+    "realCoverage": 0.3206,
     "context": "el 28/9 dijiste «hay voz» en 3:55–4:12"
    },
    {
     "kind": "voz",
     "contentId": "46876478",
-    "seconds": 270.614,
+    "seconds": 269.561,
     "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
     "closeLabel": "Que decida PHA",
     "bar": 129,
-    "pulse": 3,
-    "barLabel": "Compás 129 · pulso 3",
+    "pulse": 1,
+    "barLabel": "Compás 129 · pulso 1",
     "id": "voz:46876478:17",
-    "endSeconds": 287.456,
+    "endSeconds": 286.403,
     "quadrature": 17,
-    "currentVocal": 0,
-    "realCoverage": 0.3759
+    "currentVocal": 1,
+    "realCoverage": 0.4325
    },
    {
     "kind": "cue_conflict",
@@ -1184,7 +1267,7 @@
     "id": "cue_conflict:46876478:1",
     "conflictKind": "delete_overridden",
     "humanTime": 286.41400427191746,
-    "newCueSeconds": 287.456
+    "newCueSeconds": 286.403
    },
    {
     "kind": "voz",
@@ -1201,20 +1284,6 @@
     "currentVocal": 1,
     "realCoverage": 0.3051,
     "context": "el 28/9 dijiste «hay voz» en 4:24–4:41"
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "62087872",
-    "seconds": 0.16709710090728136,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
-    "closeLabel": null,
-    "bar": 1,
-    "pulse": 1,
-    "barLabel": "Compás 1 · pulso 1",
-    "id": "cue_conflict:62087872:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 0.16709710090728136,
-    "newCueSeconds": 0.152
    },
    {
     "kind": "voz",
@@ -1385,41 +1454,35 @@
     "newCueSeconds": 204.908
    },
    {
-    "kind": "compas",
+    "kind": "voz",
     "contentId": "71250442",
-    "seconds": 1.001,
-    "message": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
-    "closeLabel": "Usá la grilla de Rekordbox",
-    "bar": 1,
-    "pulse": 3,
-    "barLabel": "Compás 1 · pulso 3",
-    "id": "compas:71250442",
-    "barStatus": "conflicto",
-    "detail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "candidates": [
-     {
-      "bar_residue": 2,
-      "origin_beat": 2,
-      "is_rekordbox": true,
-      "is_anchor": false,
-      "label": "Rekordbox + 1 ancla (en 0:01)",
-      "seconds": 1.001,
-      "mmss": "0:01"
-     },
-     {
-      "bar_residue": 3,
-      "origin_beat": 3,
-      "is_rekordbox": false,
-      "is_anchor": false,
-      "label": "1 ancla (en 0:02)",
-      "seconds": 1.501,
-      "mmss": "0:02"
-     }
-    ],
-    "fixGridOption": {
-     "label": "Corregí la grilla en Rekordbox",
-     "explanation": "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
-    }
+    "seconds": 64.001,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 33,
+    "pulse": 1,
+    "barLabel": "Compás 33 · pulso 1",
+    "id": "voz:71250442:5",
+    "endSeconds": 80.001,
+    "quadrature": 5,
+    "currentVocal": 0,
+    "realCoverage": 0.3309,
+    "context": "el 28/9 dijiste «hay voz» en 1:04–1:20"
+   },
+   {
+    "kind": "voz",
+    "contentId": "71250442",
+    "seconds": 96.001,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 49,
+    "pulse": 1,
+    "barLabel": "Compás 49 · pulso 1",
+    "id": "voz:71250442:7",
+    "endSeconds": 112.001,
+    "quadrature": 7,
+    "currentVocal": 0,
+    "realCoverage": 0.3906
    },
    {
     "kind": "voz",
@@ -1469,41 +1532,35 @@
     "context": "el 28/9 dijiste «hay voz» en 3:28–3:44"
    },
    {
-    "kind": "compas",
-    "contentId": "76372739",
-    "seconds": 1.013,
-    "message": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
-    "closeLabel": "Usá la grilla de Rekordbox",
-    "bar": 1,
-    "pulse": 3,
-    "barLabel": "Compás 1 · pulso 3",
-    "id": "compas:76372739",
-    "barStatus": "conflicto",
-    "detail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "candidates": [
-     {
-      "bar_residue": 2,
-      "origin_beat": 2,
-      "is_rekordbox": true,
-      "is_anchor": false,
-      "label": "Rekordbox + 1 ancla (en 0:01)",
-      "seconds": 1.013,
-      "mmss": "0:01"
-     },
-     {
-      "bar_residue": 3,
-      "origin_beat": 3,
-      "is_rekordbox": false,
-      "is_anchor": false,
-      "label": "1 ancla (en 0:02)",
-      "seconds": 1.501,
-      "mmss": "0:02"
-     }
-    ],
-    "fixGridOption": {
-     "label": "Corregí la grilla en Rekordbox",
-     "explanation": "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
-    }
+    "kind": "voz",
+    "contentId": "822148238",
+    "seconds": 96.296,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 49,
+    "pulse": 1,
+    "barLabel": "Compás 49 · pulso 1",
+    "id": "voz:822148238:7",
+    "endSeconds": 112.296,
+    "quadrature": 7,
+    "currentVocal": 0,
+    "realCoverage": 0.4282,
+    "context": "el 28/9 dijiste «no hay voz» en 1:36–1:52"
+   },
+   {
+    "kind": "voz",
+    "contentId": "822148238",
+    "seconds": 128.296,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 65,
+    "pulse": 1,
+    "barLabel": "Compás 65 · pulso 1",
+    "id": "voz:822148238:9",
+    "endSeconds": 144.296,
+    "quadrature": 9,
+    "currentVocal": 1,
+    "realCoverage": 0.45
    },
    {
     "kind": "voz",
@@ -1537,6 +1594,34 @@
    },
    {
     "kind": "frase",
+    "contentId": "83960053",
+    "seconds": 0.206,
+    "message": "¿Dónde arranca un bloque de 4 compases?",
+    "closeLabel": "Dejá las frases como están",
+    "bar": 1,
+    "pulse": 1,
+    "barLabel": "Compás 1 · pulso 1",
+    "id": "frase:83960053",
+    "candidates": [
+     {
+      "phrase_residue": 0,
+      "origin_beat": 0,
+      "label": "2 anclas (en 0:00)",
+      "seconds": 0.206,
+      "mmss": "0:00"
+     },
+     {
+      "phrase_residue": 4,
+      "origin_beat": 4,
+      "label": "2 anclas (en 0:02)",
+      "seconds": 2.189,
+      "mmss": "0:02"
+     }
+    ],
+    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
+   },
+   {
+    "kind": "frase",
     "contentId": "91626644",
     "seconds": 0.002,
     "message": "¿Dónde arranca un bloque de 4 compases?",
@@ -1562,43 +1647,6 @@
      }
     ],
     "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
-   },
-   {
-    "kind": "compas",
-    "contentId": "95112220",
-    "seconds": 1.028,
-    "message": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
-    "closeLabel": "Usá la grilla de Rekordbox",
-    "bar": 1,
-    "pulse": 3,
-    "barLabel": "Compás 1 · pulso 3",
-    "id": "compas:95112220",
-    "barStatus": "conflicto",
-    "detail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "candidates": [
-     {
-      "bar_residue": 2,
-      "origin_beat": 2,
-      "is_rekordbox": true,
-      "is_anchor": false,
-      "label": "Rekordbox + 1 ancla (en 0:01)",
-      "seconds": 1.028,
-      "mmss": "0:01"
-     },
-     {
-      "bar_residue": 3,
-      "origin_beat": 3,
-      "is_rekordbox": false,
-      "is_anchor": false,
-      "label": "1 ancla (en 0:02)",
-      "seconds": 1.515,
-      "mmss": "0:02"
-     }
-    ],
-    "fixGridOption": {
-     "label": "Corregí la grilla en Rekordbox",
-     "explanation": "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
-    }
    },
    {
     "kind": "voz",

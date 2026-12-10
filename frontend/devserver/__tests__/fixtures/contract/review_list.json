@@ -9,8 +9,282 @@
  "body": {
   "ok": true,
   "rekordboxOpen": false,
-  "generatedAt": "2026-12-09T12:33:36.582850",
+  "generatedAt": "2026-12-10T09:00:07.040181",
   "tracks": [
+   {
+    "contentId": "46876478",
+    "trackId": "46876478",
+    "name": " — Babasónicos - Cómo Eran Las Cosas",
+    "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "08f04fea952b0b6fefb7ac4d19efa6f24006c5b139861cc85cb67bdeeddcb682",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 5,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "46876478",
+     "content_id": "46876478",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
+     "status": "corrected",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {
+      "5": {
+       "action": "delete"
+      },
+      "7": {
+       "action": "delete"
+      },
+      "11": {
+       "action": "delete"
+      },
+      "13": {
+       "action": "delete"
+      }
+     },
+     "decided_at": "2026-09-30T17:12:30.107801+00:00",
+     "fingerprint": "d5d95b5ec8bbbe7d00376f641007ac83adebc0f2b58ffc7f15510b6970c1c9d3",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "46876478",
+       "content_id": "46876478",
+       "track_id": null,
+       "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
+       "status": "corrected",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {
+        "5": {
+         "action": "delete"
+        },
+        "11": {
+         "action": "delete"
+        }
+       },
+       "decided_at": "2026-09-30T12:32:05.801892+00:00",
+       "fingerprint": "5280f6750d2f03565ff47649fa88ce688557ebd6d8f5154a98d3ec99640a8035"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "completas",
+    "key": "46876478",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "none"
+    ]
+   },
+   {
+    "contentId": "73721745",
+    "trackId": "73721745",
+    "name": " — Closer To You (Extended Mix)",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "08b055e653124120bb966bcd1e26ab68df2e669137a53661411c3565bc44a291",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "73721745",
+     "content_id": "73721745",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-30T18:13:34.382847+00:00",
+     "fingerprint": "916ecf09bbb284f9e822f6588af79b36aec74c7813cedb48b8ce1ccea22351d8",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "73721745",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
+    "contentId": "106719059",
+    "trackId": "106719059",
+    "name": " — Golden Flow (Berdu Remix)",
+    "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "41bc7079e217eef1ece52bee022ebf7d46a0f113c0baf8b06dcad66b5e568af0",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "106719059",
+     "content_id": "106719059",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-26T17:51:21.723041+00:00",
+     "fingerprint": "49e899a7e6b3a58e19d4db4a2c8a8df23ffe23c5f248da1fb8317d26e866cc43",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "106719059",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:2872838642"
+    ]
+   },
+   {
+    "contentId": "76372739",
+    "trackId": "76372739",
+    "name": " — Insanity",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 6,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "e4fbb1324f3268a4cc0ab488843d8f2ce279f6361f3f0f3e3d685bea971935ad",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "76372739",
+     "content_id": "76372739",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-30T17:21:41.750941+00:00",
+     "fingerprint": "15efba2f3d0a34cfabf9d330a03f8418dbed4e668899c929e3a9543bdbdb17a3",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "76372739",
+       "content_id": "76372739",
+       "track_id": null,
+       "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-09-26T17:51:19.898312+00:00",
+       "fingerprint": "ae8555707b48a2d1df6ae408299ff45a63157d3839e12a2543fdeddfa2b988b7"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "76372739",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:101613225"
+    ]
+   },
    {
     "contentId": "155254467",
     "trackId": "155254467",
@@ -26,10 +300,12 @@
     "proposedCues": 9,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "0a69f191cc457b1495e312e9e7e30c86feba88d218e42eb3bfa5cfbca64a6855",
+    "stateHash": "08ef7e2d3ac266607d1c7224eff7fffcfc1846900650fc9d738953fe8ecb140b",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -123,15 +399,17 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 3,
+    "proposedCues": 7,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "b25c94e5a74fad7dc5e76bcba362b2329b2fd3093639e6a8e82d9269847df167",
+    "stateHash": "1e23caa7a2c993ae98d748e71c4ca52790bc45e4e936671b0a266cfe7adb6c9d",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
-    "wouldWrite": true,
+    "wouldWrite": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "252022882",
@@ -184,6 +462,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -233,10 +513,12 @@
     "proposedCues": 10,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "0895c680a65dae34b2240214092a43cda8e10dffa179e1d77e0d6852b8c5d857",
+    "stateHash": "8b575098a699bb53779ed76b8c66af1a80d944527cf98f20d157efd53f5ce428",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -426,6 +708,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -496,6 +780,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -549,6 +835,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -603,6 +891,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -677,6 +967,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -763,6 +1055,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -833,6 +1127,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -886,6 +1182,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -939,6 +1237,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -992,6 +1292,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1062,6 +1364,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1115,6 +1419,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1172,6 +1478,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1250,6 +1558,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1304,6 +1614,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1358,6 +1670,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1428,6 +1742,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1481,6 +1797,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1534,6 +1852,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1587,6 +1907,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1664,6 +1986,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1717,6 +2041,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1770,6 +2096,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -1840,6 +2168,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1910,6 +2240,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -1963,6 +2295,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2033,6 +2367,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2103,6 +2439,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2138,6 +2476,94 @@
     ]
    },
    {
+    "contentId": "164847509",
+    "trackId": "164847509",
+    "name": "Christian Hornbostel — Out of the Matrix",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 7,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "83088d65a7da763850935e39cf5742a4e822ba5a9695e980631e1e08556420d5",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "164847509",
+     "content_id": "164847509",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-03T06:38:39.988923+00:00",
+     "fingerprint": "85ce16cfc6ffe8aba5442d04f7acf454558fa94fe492731646a967607ef71ae2",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "164847509",
+       "content_id": "164847509",
+       "track_id": null,
+       "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-09-30T11:59:12.008965+00:00",
+       "fingerprint": "092f3c2aeefd8115b791aa1e389391af28a824b36c80a49e0e8d427d1c9338ab"
+      },
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "164847509",
+       "content_id": "164847509",
+       "track_id": null,
+       "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-09-30T17:11:20.281059+00:00",
+       "fingerprint": "388eb00b3045ab02164c05b0a948116b9b406805b3822cfc39095d5c08f4e4a3"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "164847509",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
     "contentId": "216702514",
     "trackId": "216702514",
     "name": "Circulation — Sun Angel  (Original Mix)",
@@ -2156,6 +2582,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2191,6 +2619,90 @@
     ]
    },
    {
+    "contentId": "181009759",
+    "trackId": "181009759",
+    "name": "Claudio Cornejo (AR) — Infinity (Extended Mix)",
+    "path": "C:\\MediaHuman\\Primera tanda\\Claudio Cornejo (AR) - Infinity (Extended Mix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [
+     {
+      "code": "UNIFIED_PHASE",
+      "severity": "review",
+      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+      "data": {
+       "bar_status": "confirmado",
+       "phrase_status": "conflicto"
+      }
+     }
+    ],
+    "eligible": false,
+    "eligibilityReason": "Tiene dudas: revisalas.",
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "76401d8341df7c8d4531387e74a45edd6b38140580e3fddc5c21fae3d04ee4fb",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "181009759",
+     "content_id": "181009759",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Primera tanda\\Claudio Cornejo (AR) - Infinity (Extended Mix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-30T17:28:33.488105+00:00",
+     "fingerprint": "dc7982778f4c548eb91f273ca12f4a1929aa72e6460a2d4bf7df8fb5eb90e25b",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "181009759",
+       "content_id": "181009759",
+       "track_id": null,
+       "path": "C:\\MediaHuman\\Primera tanda\\Claudio Cornejo (AR) - Infinity (Extended Mix).wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-09-26T17:51:23.437762+00:00",
+       "fingerprint": "6998697937d9a42fd191ff30c0ff6a36393603ca44b0226d920bbd32ae70f92a"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [
+      "UNIFIED_PHASE"
+     ],
+     "retained": [],
+     "auto_eligible": false,
+     "doubt_score": 10
+    },
+    "sectionsState": "sin_marcar",
+    "key": "181009759",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
     "contentId": "250483682",
     "trackId": "250483682",
     "name": "DEZ (AR) — Closure (Extended Mix)",
@@ -2209,6 +2721,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2263,6 +2777,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -2331,6 +2847,145 @@
     ]
    },
    {
+    "contentId": "122051854",
+    "trackId": "122051854",
+    "name": "DJ Ruby — Goldrake",
+    "path": "C:\\MediaHuman\\Primera tanda\\DJ Ruby - Goldrake.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [
+     {
+      "code": "UNIFIED_PHASE",
+      "severity": "review",
+      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+      "data": {
+       "bar_status": "confirmado",
+       "phrase_status": "conflicto"
+      }
+     }
+    ],
+    "eligible": false,
+    "eligibilityReason": "Tiene dudas: revisalas.",
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "0a6912ebb8a04ad7867d05e21349114a03d8de06705dac149ead7f1bd2fcb09e",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "122051854",
+     "content_id": "122051854",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Primera tanda\\DJ Ruby - Goldrake.wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-30T17:29:23.427728+00:00",
+     "fingerprint": "69440b8e1c7f4450a1462e68cfdb419afd196eb8f6522f0dab41bd42cf2b9076",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "122051854",
+       "content_id": "122051854",
+       "track_id": null,
+       "path": "C:\\MediaHuman\\Primera tanda\\DJ Ruby - Goldrake.wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-09-26T17:51:22.542582+00:00",
+       "fingerprint": "3fc09440a775995a2208c1e34427f9c1e1bfb7d016be76cfb063f7a25960b551"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [
+      "UNIFIED_PHASE"
+     ],
+     "retained": [],
+     "auto_eligible": false,
+     "doubt_score": 10
+    },
+    "sectionsState": "sin_marcar",
+    "key": "122051854",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
+    "contentId": "207426366",
+    "trackId": "207426366",
+    "name": "Dabeat & Kamilo Sanclemente — Interstellar Pulse",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Dabeat & Kamilo Sanclemente - Interstellar Pulse.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "e294986d9111967432df1fbd72dc57165ed6dd76941c53adf56d17afae49572c",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "207426366",
+     "content_id": "207426366",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": "e294986d9111967432df1fbd72dc57165ed6dd76941c53adf56d17afae49572c",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "207426366",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:2872838642"
+    ]
+   },
+   {
     "contentId": "209890436",
     "trackId": "209890436",
     "name": "Danjo (ITA) — Believe In Me (Original Mix)",
@@ -2349,6 +3004,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -2413,6 +3070,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2468,6 +3127,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2521,6 +3182,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2607,6 +3270,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2677,6 +3342,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2730,6 +3397,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2783,6 +3452,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2853,6 +3524,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2923,6 +3596,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -2976,6 +3651,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3046,6 +3723,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3099,6 +3778,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3169,6 +3850,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -3223,6 +3906,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3293,6 +3978,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3335,17 +4022,29 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
+    "flags": [
+     {
+      "code": "UNIFIED_PHASE",
+      "severity": "review",
+      "reason_es": "Corregido automáticamente: origen movido -1 pulsos (respaldado por 2 fuentes en compás). No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+      "data": {
+       "bar_status": "autocorregido",
+       "phrase_status": "conflicto"
+      }
+     }
+    ],
+    "eligible": false,
+    "eligibilityReason": "Tiene dudas: revisalas.",
     "manualEdit": false,
     "proposedCues": 3,
     "stale": true,
     "dbMatchesDecision": null,
-    "stateHash": "bb8bc93fc49826fcae98bad0c549cae53ca545a20ff8e0ca55a425a1e325fa50",
+    "stateHash": "d2d929153a77a3effd63172cf1f819e36f463d469bfb693fb2738295b742161a",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3384,10 +4083,12 @@
     },
     "summary": {
      "blockers": [],
-     "reviews": [],
+     "reviews": [
+      "UNIFIED_PHASE"
+     ],
      "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
+     "auto_eligible": false,
+     "doubt_score": 10
     },
     "sectionsState": "sin_marcar",
     "key": "303271594",
@@ -3395,6 +4096,61 @@
     "inRekordbox": true,
     "groups": [
      "rb:2507341152"
+    ]
+   },
+   {
+    "contentId": "273392073",
+    "trackId": "273392073",
+    "name": "Gai Barone, Cary Crank — You Are Becoming (Extended Mix)",
+    "path": "C:\\DJ_Ingestion\\you_are_becoming__extended_mix_.mp3",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "3bf2e65665deb76ca702937c059e5a9377537072cdb50b71dfc180a015fabed7",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "273392073",
+     "content_id": "273392073",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": "3bf2e65665deb76ca702937c059e5a9377537072cdb50b71dfc180a015fabed7",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "273392073",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
     ]
    },
    {
@@ -3416,6 +4172,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -3470,6 +4228,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3540,6 +4300,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -3576,6 +4338,61 @@
     ]
    },
    {
+    "contentId": "204076606",
+    "trackId": "204076606",
+    "name": "Gustin, Around Us — The Cause (Original Mix)",
+    "path": "C:\\DJ_Ingestion\\the_cause__original_mix_.mp3",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "1f8df9621d3e2dc2503b2e93829b507fa0544f1d981fcba8d5eaf366ddb4129d",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "204076606",
+     "content_id": "204076606",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": "1f8df9621d3e2dc2503b2e93829b507fa0544f1d981fcba8d5eaf366ddb4129d",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "204076606",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
     "contentId": "62087872",
     "trackId": "62087872",
     "name": "Gux Jimenez & Kurt Caesar — The Garden of Love (Night Mix)",
@@ -3594,6 +4411,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3696,6 +4515,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3753,6 +4574,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -3806,6 +4629,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3876,6 +4701,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -3930,6 +4757,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -3965,6 +4794,61 @@
     ]
    },
    {
+    "contentId": "95112220",
+    "trackId": "95112220",
+    "name": "Guy J — No Drama",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Guy J - No Drama.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "9b968f2b4699d418494f20350b393a532f4ab9a8e8f5f27daf8f61f711734f5e",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "95112220",
+     "content_id": "95112220",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": "9b968f2b4699d418494f20350b393a532f4ab9a8e8f5f27daf8f61f711734f5e",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "95112220",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
     "contentId": "83960053",
     "trackId": "83960053",
     "name": "Guy J — Surreal",
@@ -3972,9 +4856,19 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
+    "flags": [
+     {
+      "code": "UNIFIED_PHASE",
+      "severity": "review",
+      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+      "data": {
+       "bar_status": "confirmado",
+       "phrase_status": "conflicto"
+      }
+     }
+    ],
+    "eligible": false,
+    "eligibilityReason": "Tiene dudas: revisalas.",
     "manualEdit": false,
     "proposedCues": 10,
     "stale": true,
@@ -3983,6 +4877,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4004,10 +4900,12 @@
     },
     "summary": {
      "blockers": [],
-     "reviews": [],
+     "reviews": [
+      "UNIFIED_PHASE"
+     ],
      "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
+     "auto_eligible": false,
+     "doubt_score": 10
     },
     "sectionsState": "sin_marcar",
     "key": "83960053",
@@ -4036,6 +4934,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4089,6 +4989,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -4175,6 +5077,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4245,6 +5149,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4315,6 +5221,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4368,6 +5276,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4421,6 +5331,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4474,6 +5386,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4527,6 +5441,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4562,6 +5478,61 @@
     ]
    },
    {
+    "contentId": "278163048",
+    "trackId": "278163048",
+    "name": "Ilias Katelanos, Plecta, Anonimat — Coaster  (Durante Remix)",
+    "path": "C:\\DJ_Ingestion\\coaster___durante_remix_.mp3",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "b1224dc4f235379dd135889d14d22970e41d3444ebd64532c7b218202e821449",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "278163048",
+     "content_id": "278163048",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": "b1224dc4f235379dd135889d14d22970e41d3444ebd64532c7b218202e821449",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "278163048",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
     "contentId": "150079402",
     "trackId": "150079402",
     "name": "Indigo Man — Similarity (MAYRO Remix) [Undergroove Music]",
@@ -4580,6 +5551,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4650,6 +5623,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4773,6 +5748,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4826,6 +5803,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4861,6 +5840,61 @@
     ]
    },
    {
+    "contentId": "71250442",
+    "trackId": "71250442",
+    "name": "Jamie Stevens — Dust (Hernan Cattaneo & Mercurio Remix) (feat. French For Rabbits)",
+    "path": "C:\\MediaHuman\\Primera tanda\\Jamie Stevens - Dust (Hernan Cattaneo & Mercurio Remix) (feat. French For Rabbits).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "8fa9f48776d458b3311a0f155357398141d840a70e5b4ae9721a969874e24c38",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "71250442",
+     "content_id": "71250442",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": "8fa9f48776d458b3311a0f155357398141d840a70e5b4ae9721a969874e24c38",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "71250442",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:101613225"
+    ]
+   },
+   {
     "contentId": "190050909",
     "trackId": "190050909",
     "name": "Jamie Stevens — Tidings (Nick Warren & Nicolas Rada Remix)",
@@ -4879,6 +5913,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4932,6 +5968,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -4967,6 +6005,61 @@
     ]
    },
    {
+    "contentId": "822148238",
+    "trackId": "822148238",
+    "name": "Jamie Stevens, Guy J — Tassolem (Don't Worry 'bout Me) (Guy J Remix)",
+    "path": "C:\\DJ_Ingestion\\tassolem__don_t_worry__bout_me___guy_j_remix_.mp3",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "36e7359972b53943dc3c378d702aa4ca9e087e15b5543f9b99b656e7b7589386",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "822148238",
+     "content_id": "822148238",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": "36e7359972b53943dc3c378d702aa4ca9e087e15b5543f9b99b656e7b7589386",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "822148238",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:2507341152"
+    ]
+   },
+   {
     "contentId": "616078770",
     "trackId": "616078770",
     "name": "Jamie Stevens, Zankee Gulati — Running  (Original Mix)",
@@ -4985,6 +6078,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -5039,6 +6134,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5092,6 +6189,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5159,15 +6258,17 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 0,
+    "proposedCues": 7,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "816186ce8c957f1932af97f3feb649edb2137963a83a0ba5febff28d52f76a98",
+    "stateHash": "4905ecc849c7a2439c11fd3d4a016d6de0aa03f1735e83c1f41d9d0f66aeaa28",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
-    "wouldWrite": false,
+    "wouldWrite": true,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "197332567",
@@ -5182,7 +6283,7 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "816186ce8c957f1932af97f3feb649edb2137963a83a0ba5febff28d52f76a98",
+     "fingerprint": "4905ecc849c7a2439c11fd3d4a016d6de0aa03f1735e83c1f41d9d0f66aeaa28",
      "history": []
     },
     "summary": {
@@ -5219,6 +6320,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5272,6 +6375,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -5326,6 +6431,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -5412,6 +6519,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5465,6 +6574,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5535,6 +6646,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5589,6 +6702,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5642,6 +6757,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5712,6 +6829,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5765,6 +6884,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5818,6 +6939,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5872,6 +6995,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5925,6 +7050,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -5978,6 +7105,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6031,6 +7160,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6084,6 +7215,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6154,6 +7287,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6207,6 +7342,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6260,6 +7397,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6314,6 +7453,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6367,6 +7508,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6419,6 +7562,73 @@
     ]
    },
    {
+    "contentId": "159853505",
+    "trackId": "159853505",
+    "name": "Lonya — Sadness (Ziger Remix)",
+    "path": "C:\\MediaHuman\\Primera tanda\\Lonya - Sadness (Ziger Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [
+     {
+      "code": "UNIFIED_PHASE",
+      "severity": "review",
+      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+      "data": {
+       "bar_status": "confirmado",
+       "phrase_status": "conflicto"
+      }
+     }
+    ],
+    "eligible": false,
+    "eligibilityReason": "Tiene dudas: revisalas.",
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "7cfa2642e86901262b10d8b3f9e72dc69822da726ba205175c95a0fb61a39f06",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "159853505",
+     "content_id": "159853505",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Primera tanda\\Lonya - Sadness (Ziger Remix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-26T17:51:20.442048+00:00",
+     "fingerprint": "c5102a2c38c3b794a65acd26ec32097a31e0bb16ada5837ef34a74d2ffb0372d",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [
+      "UNIFIED_PHASE"
+     ],
+     "retained": [],
+     "auto_eligible": false,
+     "doubt_score": 10
+    },
+    "sectionsState": "sin_marcar",
+    "key": "159853505",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:101613225"
+    ]
+   },
+   {
     "contentId": "254362120",
     "trackId": "254362120",
     "name": "Luciano Scheffer — Inferno (Original Mix)",
@@ -6437,6 +7647,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6490,6 +7702,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6543,6 +7757,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -6613,6 +7829,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6666,6 +7884,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6736,6 +7956,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6867,6 +8089,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6920,6 +8144,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -6990,6 +8216,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7060,6 +8288,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7113,6 +8343,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7187,6 +8419,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7257,6 +8491,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7327,6 +8563,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7381,6 +8619,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7434,6 +8674,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7487,6 +8729,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7540,6 +8784,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7593,6 +8839,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7646,6 +8894,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7699,6 +8949,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7756,6 +9008,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7850,6 +9104,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7903,6 +9159,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -7956,6 +9214,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8037,6 +9297,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8090,6 +9352,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8143,6 +9407,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8196,6 +9462,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8249,6 +9517,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8302,6 +9572,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -8344,9 +9616,19 @@
     "hasGrid": true,
     "status": "vigente",
     "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
+    "flags": [
+     {
+      "code": "UNIFIED_PHASE",
+      "severity": "review",
+      "reason_es": "No pude confirmar dónde arranca la frase: escuchá y confirmá.",
+      "data": {
+       "bar_status": "confirmado",
+       "phrase_status": "conflicto"
+      }
+     }
+    ],
+    "eligible": false,
+    "eligibilityReason": "Tiene dudas: revisalas.",
     "manualEdit": false,
     "proposedCues": 7,
     "stale": true,
@@ -8355,6 +9637,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8376,10 +9660,12 @@
     },
     "summary": {
      "blockers": [],
-     "reviews": [],
+     "reviews": [
+      "UNIFIED_PHASE"
+     ],
      "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
+     "auto_eligible": false,
+     "doubt_score": 10
     },
     "sectionsState": "sin_marcar",
     "key": "295983914",
@@ -8408,6 +9694,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8522,6 +9810,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8579,6 +9869,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8649,6 +9941,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8735,6 +10029,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8788,6 +10084,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8841,6 +10139,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -8894,6 +10194,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -8964,6 +10266,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9017,6 +10321,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9070,6 +10376,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9140,6 +10448,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9193,6 +10503,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9246,6 +10558,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9299,6 +10613,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9401,6 +10717,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9454,6 +10772,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9507,6 +10827,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9577,6 +10899,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -9631,6 +10955,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9701,6 +11027,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9754,6 +11082,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9807,6 +11137,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9860,6 +11192,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9913,6 +11247,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -9966,6 +11302,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10020,6 +11358,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10090,6 +11430,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -10160,6 +11502,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10213,6 +11557,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10291,6 +11637,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -10345,6 +11693,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10398,6 +11748,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10534,6 +11886,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10591,6 +11945,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10644,6 +12000,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10697,6 +12055,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10750,6 +12110,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -10804,6 +12166,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -10858,6 +12222,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": false,
     "decision": {
@@ -10912,6 +12278,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -10965,6 +12333,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11019,6 +12389,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11113,6 +12485,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11166,6 +12540,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11219,6 +12595,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11272,6 +12650,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11325,6 +12705,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11378,6 +12760,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11431,6 +12815,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11501,6 +12887,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11604,6 +12992,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "wouldWrite": true,
     "decision": {
@@ -11639,485 +13029,6 @@
     ]
    },
    {
-    "contentId": "46876478",
-    "trackId": "46876478",
-    "name": " — Babasónicos - Cómo Eran Las Cosas",
-    "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
-    "hasGrid": true,
-    "status": "desactualizado",
-    "statusDetail": "cambió: decisions_fingerprint",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Plan desactualizado (cambió: decisions_fingerprint) - hace falta recalcular.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "46876478",
-     "content_id": "46876478",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "46876478",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "none"
-    ]
-   },
-   {
-    "contentId": "73721745",
-    "trackId": "73721745",
-    "name": " — Closer To You (Extended Mix)",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
-    "hasGrid": true,
-    "status": "desactualizado",
-    "statusDetail": "cambió: decisions_fingerprint",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Plan desactualizado (cambió: decisions_fingerprint) - hace falta recalcular.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "73721745",
-     "content_id": "73721745",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "73721745",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "106719059",
-    "trackId": "106719059",
-    "name": " — Golden Flow (Berdu Remix)",
-    "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
-    "hasGrid": true,
-    "status": "bloqueado",
-    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": {
-     "origin": 2,
-     "delta": 0,
-     "production_delta": 0,
-     "bar_status": "conflicto",
-     "phrase_status": "no_evaluada",
-     "severity": "bloqueante",
-     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-     "support": {
-      "compás": 2,
-      "bar_candidate_rb": 2,
-      "bar_candidate_anchor": null,
-      "bar_votes": [
-       2,
-       3
-      ]
-     },
-     "rb_bar_residue": 2,
-     "o_cur": 2,
-     "n_anchors": 2,
-     "origin_source": "resolver"
-    },
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "106719059",
-     "content_id": "106719059",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "106719059",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:2872838642"
-    ]
-   },
-   {
-    "contentId": "76372739",
-    "trackId": "76372739",
-    "name": " — Insanity",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
-    "hasGrid": true,
-    "status": "bloqueado",
-    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": {
-     "origin": 2,
-     "delta": 0,
-     "production_delta": 0,
-     "bar_status": "conflicto",
-     "phrase_status": "no_evaluada",
-     "severity": "bloqueante",
-     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-     "support": {
-      "compás": 2,
-      "bar_candidate_rb": 2,
-      "bar_candidate_anchor": null,
-      "bar_votes": [
-       2,
-       3
-      ]
-     },
-     "rb_bar_residue": 2,
-     "o_cur": 2,
-     "n_anchors": 2,
-     "origin_source": "resolver"
-    },
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "76372739",
-     "content_id": "76372739",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "76372739",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:101613225"
-    ]
-   },
-   {
-    "contentId": "164847509",
-    "trackId": "164847509",
-    "name": "Christian Hornbostel — Out of the Matrix",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
-    "hasGrid": true,
-    "status": "bloqueado",
-    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": {
-     "origin": 2,
-     "delta": 0,
-     "production_delta": 0,
-     "bar_status": "conflicto",
-     "phrase_status": "no_evaluada",
-     "severity": "bloqueante",
-     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-     "support": {
-      "compás": 2,
-      "bar_candidate_rb": 2,
-      "bar_candidate_anchor": null,
-      "bar_votes": [
-       2,
-       3
-      ]
-     },
-     "rb_bar_residue": 2,
-     "o_cur": 2,
-     "n_anchors": 2,
-     "origin_source": "resolver"
-    },
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "164847509",
-     "content_id": "164847509",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "164847509",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "181009759",
-    "trackId": "181009759",
-    "name": "Claudio Cornejo (AR) — Infinity (Extended Mix)",
-    "path": "C:\\MediaHuman\\Primera tanda\\Claudio Cornejo (AR) - Infinity (Extended Mix).wav",
-    "hasGrid": true,
-    "status": "desactualizado",
-    "statusDetail": "cambió: decisions_fingerprint",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Plan desactualizado (cambió: decisions_fingerprint) - hace falta recalcular.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "181009759",
-     "content_id": "181009759",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "181009759",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "122051854",
-    "trackId": "122051854",
-    "name": "DJ Ruby — Goldrake",
-    "path": "C:\\MediaHuman\\Primera tanda\\DJ Ruby - Goldrake.wav",
-    "hasGrid": true,
-    "status": "desactualizado",
-    "statusDetail": "cambió: decisions_fingerprint",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Plan desactualizado (cambió: decisions_fingerprint) - hace falta recalcular.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "122051854",
-     "content_id": "122051854",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "122051854",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "207426366",
-    "trackId": "207426366",
-    "name": "Dabeat & Kamilo Sanclemente — Interstellar Pulse",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Dabeat & Kamilo Sanclemente - Interstellar Pulse.wav",
-    "hasGrid": true,
-    "status": "pendiente_de_reanalisis",
-    "statusDetail": "sin plan HARM calculado todavía",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "207426366",
-     "content_id": "207426366",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "207426366",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:2872838642"
-    ]
-   },
-   {
     "contentId": null,
     "trackId": null,
     "name": "Deacon Cross - Fire in the Swamp feat. Sensi (Lemon8 _Inner Sanctuary_ Remix)",
@@ -12136,6 +13047,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -12181,6 +13094,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -12208,79 +13123,6 @@
     ]
    },
    {
-    "contentId": "273392073",
-    "trackId": "273392073",
-    "name": "Gai Barone, Cary Crank — You Are Becoming (Extended Mix)",
-    "path": "C:\\DJ_Ingestion\\you_are_becoming__extended_mix_.mp3",
-    "hasGrid": true,
-    "status": "bloqueado",
-    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": {
-     "origin": 2,
-     "delta": 0,
-     "production_delta": 0,
-     "bar_status": "conflicto",
-     "phrase_status": "no_evaluada",
-     "severity": "bloqueante",
-     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-     "support": {
-      "compás": 2,
-      "bar_candidate_rb": 2,
-      "bar_candidate_anchor": null,
-      "bar_votes": [
-       2,
-       3
-      ]
-     },
-     "rb_bar_residue": 2,
-     "o_cur": 2,
-     "n_anchors": 2,
-     "origin_source": "resolver"
-    },
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "273392073",
-     "content_id": "273392073",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "273392073",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
     "contentId": null,
     "trackId": null,
     "name": "George Alhabel - Xfalls",
@@ -12299,6 +13141,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -12326,131 +13170,6 @@
     ]
    },
    {
-    "contentId": "204076606",
-    "trackId": "204076606",
-    "name": "Gustin, Around Us — The Cause (Original Mix)",
-    "path": "C:\\DJ_Ingestion\\the_cause__original_mix_.mp3",
-    "hasGrid": true,
-    "status": "pendiente_de_reanalisis",
-    "statusDetail": "sin plan HARM calculado todavía",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "204076606",
-     "content_id": "204076606",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "204076606",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "95112220",
-    "trackId": "95112220",
-    "name": "Guy J — No Drama",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Guy J - No Drama.wav",
-    "hasGrid": true,
-    "status": "bloqueado",
-    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": {
-     "origin": 2,
-     "delta": 0,
-     "production_delta": 0,
-     "bar_status": "conflicto",
-     "phrase_status": "no_evaluada",
-     "severity": "bloqueante",
-     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-     "support": {
-      "compás": 2,
-      "bar_candidate_rb": 2,
-      "bar_candidate_anchor": null,
-      "bar_votes": [
-       2,
-       3
-      ]
-     },
-     "rb_bar_residue": 2,
-     "o_cur": 2,
-     "n_anchors": 2,
-     "origin_source": "resolver"
-    },
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "95112220",
-     "content_id": "95112220",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "95112220",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
     "contentId": null,
     "trackId": null,
     "name": "Hyunji-A - Memories in Sepia (Jhonny LP & Andrea a Remix)",
@@ -12469,6 +13188,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -12496,183 +13217,6 @@
     ]
    },
    {
-    "contentId": "278163048",
-    "trackId": "278163048",
-    "name": "Ilias Katelanos, Plecta, Anonimat — Coaster  (Durante Remix)",
-    "path": "C:\\DJ_Ingestion\\coaster___durante_remix_.mp3",
-    "hasGrid": true,
-    "status": "pendiente_de_reanalisis",
-    "statusDetail": "sin plan HARM calculado todavía",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "278163048",
-     "content_id": "278163048",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "278163048",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "71250442",
-    "trackId": "71250442",
-    "name": "Jamie Stevens — Dust (Hernan Cattaneo & Mercurio Remix) (feat. French For Rabbits)",
-    "path": "C:\\MediaHuman\\Primera tanda\\Jamie Stevens - Dust (Hernan Cattaneo & Mercurio Remix) (feat. French For Rabbits).wav",
-    "hasGrid": true,
-    "status": "bloqueado",
-    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": {
-     "origin": 2,
-     "delta": 0,
-     "production_delta": 0,
-     "bar_status": "conflicto",
-     "phrase_status": "no_evaluada",
-     "severity": "bloqueante",
-     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-     "support": {
-      "compás": 2,
-      "bar_candidate_rb": 2,
-      "bar_candidate_anchor": null,
-      "bar_votes": [
-       2,
-       3
-      ]
-     },
-     "rb_bar_residue": 2,
-     "o_cur": 2,
-     "n_anchors": 2,
-     "origin_source": "resolver"
-    },
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "71250442",
-     "content_id": "71250442",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "71250442",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:101613225"
-    ]
-   },
-   {
-    "contentId": "822148238",
-    "trackId": "822148238",
-    "name": "Jamie Stevens, Guy J — Tassolem (Don't Worry 'bout Me) (Guy J Remix)",
-    "path": "C:\\DJ_Ingestion\\tassolem__don_t_worry__bout_me___guy_j_remix_.mp3",
-    "hasGrid": true,
-    "status": "pendiente_de_reanalisis",
-    "statusDetail": "sin plan HARM calculado todavía",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "822148238",
-     "content_id": "822148238",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "822148238",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:2507341152"
-    ]
-   },
-   {
     "contentId": null,
     "trackId": null,
     "name": "Khetouin, Orange & Indigo - Robot Meditation (Nico Szabo Remix)",
@@ -12691,6 +13235,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -12718,58 +13264,6 @@
     ]
    },
    {
-    "contentId": "159853505",
-    "trackId": "159853505",
-    "name": "Lonya — Sadness (Ziger Remix)",
-    "path": "C:\\MediaHuman\\Primera tanda\\Lonya - Sadness (Ziger Remix).wav",
-    "hasGrid": true,
-    "status": "desactualizado",
-    "statusDetail": "cambió: decisions_fingerprint",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Plan desactualizado (cambió: decisions_fingerprint) - hace falta recalcular.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": null,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "159853505",
-     "content_id": "159853505",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": null,
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "159853505",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:101613225"
-    ]
-   },
-   {
     "contentId": null,
     "trackId": null,
     "name": "Madloch - Closure",
@@ -12788,6 +13282,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -12833,6 +13329,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -12878,6 +13376,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -12923,6 +13423,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -12968,6 +13470,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -13013,6 +13517,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -13058,6 +13564,8 @@
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
     "blockedInfo": null,
     "sectionsState": "sin_marcar",
     "wouldWrite": null,
@@ -13160,10 +13668,7 @@
   "playlistsAvailable": true,
   "masterDbUnchanged": true,
   "statusCounts": {
-   "vigente": 186,
-   "desactualizado": 5,
-   "bloqueado": 6,
-   "pendiente_de_reanalisis": 4,
+   "vigente": 201,
    "no_importado_a_rekordbox": 12
   }
  },

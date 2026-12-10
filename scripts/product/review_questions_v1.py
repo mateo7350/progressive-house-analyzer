@@ -510,12 +510,8 @@ def open_section_questions(store_dir: Path | None = None, decisions_dir: Path | 
     marcando a medida que descarga música nueva, no de una sola vez sobre toda la librería"). A track with
     all 4 tipos already answered (any mix of "marcado"/"no_existe") never shows up here again.
 
-    Each slot answered "marcado" already carries its real, SNAPPED position (build_harm_plan_v1.
-    map_section_boundaries()'s own ``section_plan.boundaries`` - the nearest real cuadratura start, never
-    the raw value mate typed) so the screen can show "quedó en el bloque que empieza en 3:12", per the
-    module's own "cada límite se lleva al bloque más cercano, mostralo" requirement. ``order_conflict``
-    (same field build_harm_plan_v1 computes) means none of this track's marks are being used as forced cuts
-    right now - shown so mate knows to re-check the order, never silently ignored."""
+    Each slot answered "marcado" also carries the bar-1 the plan put it on (``section_plan.boundaries``).
+    ``order_conflict`` means this track's marks are out of order and none of them is being used."""
     directory = hps.store_dir(store_dir)
     out = []
     for path in sorted(directory.glob("*.json")):
@@ -540,9 +536,8 @@ def open_section_questions(store_dir: Path | None = None, decisions_dir: Path | 
                 continue
             slot = {"tipo": tipo, "status": "marcado", "seconds": d["seconds"], "mmss": _mmss(d["seconds"])}
             b = by_tipo.get(tipo)
-            if b is not None:
-                slot.update({"quadrature": b["quadrature"], "snapped_seconds": b["window_start_seconds"],
-                            "snapped_mmss": _mmss(b["window_start_seconds"])})
+            if b is not None and b.get("bar_seconds") is not None:
+                slot.update({"snapped_seconds": b["bar_seconds"], "snapped_mmss": _mmss(b["bar_seconds"])})
             slots.append(slot)
         out.append({"content_id": content_id, "kind": "seccion", "slots": slots,
                    "order_conflict": bool((doc["plan"].get("section_plan") or {}).get("order_conflict"))})

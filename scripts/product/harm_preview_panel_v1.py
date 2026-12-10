@@ -108,8 +108,8 @@ def _bar_of(loc, ms: float):
 
 
 def _sections_panel(content_id: str, plan: dict | None, loc, decisions_dir=None) -> dict:
-    """The 4 transitions between the 5 energy sections as a person last answered them, with where the plan SNAPPED each one
-    (the cuadratura start it was carried to) - the screen shows both, and the order check the plan already did."""
+    """The 4 transitions between the 5 energy sections as a person last answered them, with the bar-1 the plan
+    puts each one on, and the order check the plan already did."""
     import human_decisions_v1 as hd
     decided = hd.section_decisions(str(content_id), decisions_dir)
     sp = (plan or {}).get("section_plan") or {}
@@ -123,8 +123,8 @@ def _sections_panel(content_id: str, plan: dict | None, loc, decisions_dir=None)
             slot["status"] = "no_existe"
         elif d is not None:
             slot.update(status="marcado", ms=round(float(d["seconds"]) * 1000), bar=_bar_of(loc, float(d["seconds"]) * 1000))
-            if s is not None:
-                sm = float(s["window_start_seconds"]) * 1000
+            if s is not None and s.get("bar_seconds") is not None:  # a plan from before bar-1 snapping has none
+                sm = float(s["bar_seconds"]) * 1000
                 slot.update(snappedMs=round(sm), snappedBar=_bar_of(loc, sm))
         slots.append(slot)
     return {"slots": slots, "names": list(SECTION_NAMES), "orderConflict": bool(sp.get("order_conflict")),

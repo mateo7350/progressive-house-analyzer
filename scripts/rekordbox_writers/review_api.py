@@ -320,7 +320,7 @@ def cmd_review_list(req: dict) -> dict:
                      "status": hps.NO_IMPORTADO, "statusDetail": "no está importado a Rekordbox", "flags": [],
                      "eligible": False, "eligibilityReason": "Importá y analizá el track en Rekordbox.", "manualEdit": False,
                      "proposedCues": 0, "stale": False, "dbMatchesDecision": None, "stateHash": None,
-                     "phrase": None, "vocalChanged": False, "manualCues": 0, "blockedInfo": None,
+                     "phrase": None, "vocalChanged": False, "manualCues": 0, "sectionPads": 0, "padNotes": [], "blockedInfo": None,
                      "sectionsState": "sin_marcar", "wouldWrite": None,
                      "decision": {"status": "pending", "phase_offset_beats": 0, "global_shift": {"bars": 0, "beats": 0},
                                  "cue_overrides": {}, "decided_at": None},
@@ -422,7 +422,8 @@ def cmd_preview(req: dict) -> dict:
                             # 2026-11-13 (contract fix): BatchPreviewRow.stateHash was never actually sent -
                             # every batch write silently failed its own `!t.stateHash` guard before this.
                             "stateHash": e.get("stateHash"), "dbMatchesDecision": e.get("dbMatchesDecision"),
-                            "manualCues": e.get("manualCues") or 0})
+                            "manualCues": e.get("manualCues") or 0,
+                            "sectionPads": e.get("sectionPads") or 0, "padNotes": e.get("padNotes") or []})
             return {"ok": True, "tracks": rows, "rekordboxOpen": bool(pid())}
         finally:
             _close(db)
@@ -475,7 +476,8 @@ def _cue_edit_context(key: str) -> tuple[dict, str | None]:
         grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
     finally:
         _close(db)
-    mini_plan = {"content_id": str(content_id), "path": t.get("path"), "cues": plan["projected_cues"]}
+    mini_plan = {"content_id": str(content_id), "path": t.get("path"), "cues": plan["projected_cues"],
+                 "hot_pads": hw.section_pads_signature(str(content_id))}
     return mini_plan, rd.fingerprint(mini_plan, grid)
 
 

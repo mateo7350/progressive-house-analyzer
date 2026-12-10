@@ -161,6 +161,9 @@ export interface ReviewEntry {
   vocalChanged?: boolean
   /** Memory cues in Rekordbox PHA does not recognise (no "PHA xxx" comment): writing REPLACES them. */
   manualCues?: number
+  /** Section hot cues the next write puts on pads A–E, and the pads it leaves alone and why. */
+  sectionPads?: number
+  padNotes?: string[]
   /** Playlist group ids this track belongs to (see playlistLogic.ts); ["none"] = "Sin playlist". */
   groups?: string[]
 }
@@ -779,6 +782,13 @@ export function oldCuesStayWarning(preview: Pick<ReviewPreview, 'after' | 'curre
 export function replacedCuesWarning(n: number | null | undefined): string | null {
   if (!n || n <= 0) return null
   return `Rekordbox tiene ${n} ${n === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en este track: al escribir se ${n === 1 ? 'conserva' : 'conservan'} (PHA nunca los borra) y ${n === 1 ? 'ocupa' : 'ocupan'} lugar de los 10 memory cues que admite Rekordbox. Los hot cues no se tocan.`
+}
+
+/** What the write-confirm list says about the section hot cues of one track. */
+export function sectionPadsSummary(pads: number | null | undefined, notes: string[] | null | undefined): string {
+  const parts = pads ? [`${pads} ${pads === 1 ? 'hot cue de sección' : 'hot cues de sección'}`] : []
+  if (notes?.length) parts.push(...notes)
+  return parts.join(' · ')
 }
 
 export type VocalChangeKind ='appeared' | 'disappeared' | 'recolored' | 'moved'
@@ -1455,27 +1465,19 @@ export const SECTION_NAMES = ['Intro', 'Build Up', 'Main', 'Build Down', 'Outro'
 export const SECTION_GREY = ['#c9c9c9', '#8e8e8e', '#555555', '#8e8e8e', '#c9c9c9'] as const
 
 /** One slot of the 4: not marked yet, "this track does not have it", or a mark already carried to its 8-bar block. */
-export type SectionSlot = { status: 'sin_marcar' } | { status: 'no_existe' } | { status: 'marcado'; ms: number; block: number }
+export type SectionSlot = { status: 'sin_marcar' } | { status: 'no_existe' } | { status: 'marcado'; ms: number }
 export type SectionDraft = Record<SectionTipo, SectionSlot>
 
 export const emptySectionDraft = (): SectionDraft =>
   ({ intro_buildup: { status: 'sin_marcar' }, buildup_main: { status: 'sin_marcar' }, main_builddown: { status: 'sin_marcar' }, builddown_outro: { status: 'sin_marcar' } })
 
-/** Carries a position to the START of the nearest 8-bar block (cuadratura) - the same snapping the plan does (map_section_boundaries). */
-export function snapToBlock(ms: number, blockStartsMs: number[]): { ms: number; block: number } | null {
-  if (blockStartsMs.length === 0) return null
-  let best = 0
-  for (let i = 1; i < blockStartsMs.length; i++) if (Math.abs(blockStartsMs[i]! - ms) < Math.abs(blockStartsMs[best]! - ms)) best = i
-  return { ms: blockStartsMs[best]!, block: best }
-}
-
-/** Live order check: the marked transitions must go strictly forward in block order. Returns a message per slot that breaks it (null = fine). */
+/** Live order check: the marked transitions must go strictly forward in time. Returns a message per slot that breaks it (null = fine). */
 export function sectionOrderErrors(draft: SectionDraft): Record<SectionTipo, string | null> {
   const out = { intro_buildup: null, buildup_main: null, main_builddown: null, builddown_outro: null } as Record<SectionTipo, string | null>
   const marked = SECTION_TRANSITIONS.map((t, i) => ({ t, i, s: draft[t.tipo] })).filter((x): x is { t: (typeof SECTION_TRANSITIONS)[number]; i: number; s: Extract<SectionSlot, { status: 'marcado' }> } => x.s.status === 'marcado')
   for (let a = 0; a < marked.length; a++) {
     for (let b = a + 1; b < marked.length; b++) {
-      if (marked[b]!.s.block <= marked[a]!.s.block) {
+      if (marked[b]!.s.ms <= marked[a]!.s.ms) {
         out[marked[b]!.t.tipo] ??= `Tiene que ir después de «${marked[a]!.t.label}» (${mmSs(marked[a]!.s.ms / 1000)})`
         out[marked[a]!.t.tipo] ??= `Tiene que ir antes de «${marked[b]!.t.label}» (${mmSs(marked[b]!.s.ms / 1000)})`
       }
@@ -1487,6 +1489,14 @@ export function sectionOrderErrors(draft: SectionDraft): Record<SectionTipo, str
 export const sectionsHaveOrderError = (draft: SectionDraft): boolean => Object.values(sectionOrderErrors(draft)).some((e) => e !== null)
 /** All four decided (marked or "no la tiene"): only then can they be saved together. */
 export const sectionsComplete = (draft: SectionDraft): boolean => SECTION_TRANSITIONS.every((t) => draft[t.tipo].status !== 'sin_marcar')
+
+/** A mark is kept on the nearest bar-1 pulse of where it was put - never on the 8-bar grid the system already assumes (that would
+ * make the marks' vote on the phrase confirm itself). */
+export function snapMark(ms: number, grid: Array<[number, number]>): { ms: number } | null {
+  let at: number | null = null
+  for (const [t, beat] of grid) if (beat === 1 && (at === null || Math.abs(t - ms) < Math.abs(at - ms))) at = t
+  return at === null ? null : { ms: at }
+}
 
 /** The bands the marks draw: each marked transition ends the section before it. A band is only NAMED when it is certain which section it is
  * (the transition right before it was marked, or the one right after it, and nothing in between is undecided). */
@@ -1518,17 +1528,17 @@ const sectionsHaveOrderErrorFor = (draft: SectionDraft, i: number): boolean => s
 
 /** "Marcado: quedó en 3:12 (compás 97)" - shown the instant a mark is taken, so the person sees WHERE it landed. */
 export function sectionLandedMessage(tipoLabel: string, ms: number, bar: number | null): string {
-  return `${tipoLabel}: quedó en ${mmSs(ms / 1000)}${bar !== null ? ` (compás ${bar})` : ''}, el bloque de 8 compases más cercano.`
+  return `${tipoLabel}: quedó en ${mmSs(ms / 1000)}${bar !== null ? ` (compás ${bar})` : ''}, el compás más cercano.`
 }
 
-/** The saved state the backend reports (preview.sections.slots) turned into a draft; marks are carried to their block with the given starts. */
-export function sectionDraftFromSaved(slots: SectionSavedSlot[], blockStartsMs: number[]): SectionDraft {
+/** The saved state the backend reports (preview.sections.slots) turned into a draft, each mark where it was saved. */
+export function sectionDraftFromSaved(slots: SectionSavedSlot[], grid: Array<[number, number]>): SectionDraft {
   const d = emptySectionDraft()
   for (const s of slots) {
     if (s.status === 'no_existe') d[s.tipo as SectionTipo] = { status: 'no_existe' }
     else if (s.status === 'marcado') {
-      const snapped = snapToBlock(s.snappedMs ?? s.ms ?? 0, blockStartsMs)
-      if (snapped) d[s.tipo as SectionTipo] = { status: 'marcado', ms: snapped.ms, block: snapped.block }
+      const snapped = snapMark(s.ms ?? s.snappedMs ?? 0, grid)
+      if (snapped) d[s.tipo as SectionTipo] = { status: 'marcado', ms: snapped.ms }
     }
   }
   return d

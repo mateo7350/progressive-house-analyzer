@@ -40,25 +40,28 @@ None pending. The bass-swap low-end quality investigation (see below) closed
 on 2026-09-15 with no productized outcome. No new investigation is open;
 do not self-assign one.
 
-## Secciones = hot cues (decisión de mate, 2026-12-10) — NO conectado todavía
+## Secciones = hot cues (decisión de mate, 2026-12-10) — construido, APAGADO en la biblioteca real
 
-- **Decisión:** las secciones (Intro, Build Up, Main, Build Down, Outro) van a **hot cues en los pads fijos A–E**;
-  los memory cues quedan **solo para armonía**. Esto **reemplaza la regla inicial del proyecto de "no usar hot cues"**
-  (estaban reservados para saltos en vivo; mate no los usa así, en progressive house con puntos de pivote
-  calculados). No revertir asumiendo la regla vieja.
-- **Estado real:** el escritor de hot cues **NO existe todavía**. Esta decisión **depende de la prueba de visibilidad en
-  el XDJ-AZ**: mate la hizo para los marcadores de hot cue (se ven en la forma de onda con letra y color) y la da por
-  cerrada; la de comentarios en el equipo no se hizo y no hace falta (la letra del pad ya alcanza). Mientras tanto
-  **los cortes forzados de sección siguen ACTIVOS** en `cue_plan` (`forced_cuts`, `map_section_boundaries`,
-  `section_phrase_bonus_residue`). `scripts/product/section_marks_v1.py` (marca → compás 1 más cercano, voto de frase
-  mod 16, pregunta si una marca discrepa) está implementado y testeado pero **no conectado a nada**: no cablearlo antes
-  de tiempo. El cambio futuro es UNO solo: sacar los cortes de `cue_plan` + escribir los hot cues, juntos. Las 11 marcas
-  ya guardadas (3 tracks) no se migran: son posiciones absolutas y se llevan solas al compás 1 más cercano.
-- **Escritor (cuando se construya):** PHA escribe solo sus propios hot cues, solo en los pads A–E, y nunca toca uno
-  ajeno; un pad asignado ocupado por un hot cue ajeno es un conflicto que va a Review. Reconocimiento por **ID de fila /
-  UUID de la foto de escritura**, no por texto. Los 16 hot cues de prueba de mate muestran: el color vive en
-  `ColorTableIndex` (`Color=-1`), el RGB no está en `master.db`; la letra es fija por posición (`Kind`).
-- **Marca de PHA en memory cues (2026-12-10):** una sola función, `es_cue_de_pha()` en
+- **Decisión:** las secciones van a **hot cues en pads fijos** (A=Intro, B=Build Up, C=Main, D=Build Down, E=Outro) y los
+  memory cues quedan **solo para armonía**. Reemplaza la regla inicial de "no usar hot cues". No revertir.
+- **Interruptor:** nada de hot cues se planifica ni se escribe salvo que exista `data/section_hotcues_enabled`
+  (o `PHA_SECTION_HOTCUES=1`, solo tests/sandbox). Crearlo en la data real requiere aprobación aparte de mate.
+- **Reglas** (`scripts/product/section_hotcues_v1.py`, puro): comentario = nombre de la sección; `Color=-1` y
+  `ColorTableIndex` 32 (Intro/Outro), 26 (Build Up/Down), 14 (Main); letra→`Kind`: A=1, B=2, C=3, D=5, E=6. Cada marca va
+  al compás 1 más cercano de donde mate la puso (nunca a la grilla de frase ni a la cuadratura). Falta que mate confirme a
+  ojo que esos 3 colores no se confunden con la paleta armónica ni con el rosa de voz.
+- **Solo lo marcado:** una sección sin marca no recibe hot cue; no se infiere nada. Las 4 marcas son transiciones, así que
+  ninguna dice dónde arranca el Intro y el **pad A queda vacío**.
+- **Propiedad por ID + UUID de la foto de escritura**, nunca por texto. Un hot cue de PHA movido, reemplazado o borrado
+  por mate es una **edición manual, igual que en memory cues**: el tema entero no se escribe y no se repone nada. Un pad
+  que PHA nunca escribió y tiene un hot cue ajeno no se toca; el resto del tema sí se escribe. Pads F en adelante:
+  invisibles para PHA.
+- **Caché de cues** (`ContentCue`): las entradas de hot cues se conservan tal cual; antes un write de memory cues las
+  borraba de la caché.
+- **Las secciones ya no cortan ni protegen memory cues** (`cue_plan` volvió a ser solo armonía). Siguen votando la frase
+  (`section_marks_v1`, pregunta si una marca discrepa). Las marcas hechas antes del 2026-12-10 quedaron guardadas en el
+  bloque de 8 compases (así guardaba la pantalla), así que su voto no es evidencia independiente.
+- **Marca de PHA en memory cues:** una sola función, `es_cue_de_pha()` en
   `scripts/rekordbox_writers/pha_cue_identity_v1.py`, criterio **estricto** `^PHA [0-6][01][01]$` para lector, escritor y
   migración. Un comentario como "PHA algo" es una edición manual: se conserva, nunca se reemplaza. No volver a declarar
   el patrón en otro lado (hay un test que lo vigila).

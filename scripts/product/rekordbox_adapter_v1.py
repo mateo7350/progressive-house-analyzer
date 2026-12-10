@@ -27,6 +27,7 @@ from pha_data_paths_v1 import REKORDBOX_WRITE_SNAPSHOT_DIR as SNAPSHOT_DIR  # no
 from pha_data_paths_v1 import OLD_LIBRARY_HISTORY_PATH  # noqa: E402
 
 from pha_cue_identity_v1 import es_cue_de_pha  # noqa: E402 - one rule, one module (strict, 2026-12-10)
+import section_hotcues_v1 as shc  # noqa: E402
 
 
 def is_pha_cue(comment: str | None) -> bool:
@@ -83,6 +84,21 @@ class RealRekordboxAdapter:
         finally:
             self._rs._release_db(db)
 
+    def get_hot_cues(self, content_id: str) -> list[dict]:
+        """Every hot cue (Kind != 0) of the track, with the row ID and UUID that ownership is decided by
+        (section_hotcues_v1.classify_pads)."""
+        Rekordbox6Database, tables, _ = self._rs._db_modules()
+        db = Rekordbox6Database(path=self._db_path, db_dir=self._db_path.parent, unlock=self._unlock)
+        try:
+            rows = (db.session.query(tables.DjmdCue)
+                    .filter(tables.DjmdCue.ContentID == str(content_id), tables.DjmdCue.Kind != 0)
+                    .order_by(tables.DjmdCue.Kind).all())
+            return [{"id": str(c.ID), "uuid": c.UUID, "kind": int(c.Kind), "in_ms": int(c.InMsec),
+                     "color_table_index": None if c.ColorTableIndex is None else int(c.ColorTableIndex),
+                     "comment": c.Comment or ""} for c in rows]
+        finally:
+            self._rs._release_db(db)
+
     def get_db_identity(self) -> dict | None:
         """2026-11-10 (point 1, real issue found - Rekordbox rewrites master.db on every save, even just
         opening a track, so size+mtime made EVERY snapshot look stale the moment the user next opened
@@ -115,11 +131,18 @@ class FakeRekordboxAdapter:
 
     def __init__(self):
         self._cues: dict[str, list[dict]] = {}
+        self._hot_cues: dict[str, list[dict]] = {}
         self._open = False
         self._db_identity = None  # tests set this directly to simulate a real library's stable identity
 
     def seed_cues(self, content_id: str, cues: list[dict]) -> None:
         self._cues[str(content_id)] = [dict(c) for c in cues]
+
+    def seed_hot_cues(self, content_id: str, cues: list[dict]) -> None:
+        self._hot_cues[str(content_id)] = [dict(c) for c in cues]
+
+    def get_hot_cues(self, content_id: str) -> list[dict]:
+        return [dict(c) for c in self._hot_cues.get(str(content_id), [])]
 
     def set_rekordbox_open(self, value: bool) -> None:
         self._open = value
@@ -141,7 +164,8 @@ def _snapshot_path(content_id: str, directory: Path | None = None) -> Path:
 
 
 def save_write_snapshot(content_id: str, written_cues: list[dict], directory: Path | None = None,
-                        db_identity: dict | None = None) -> None:
+                        db_identity: dict | None = None, hot_cues: list[dict] | None = None,
+                        undo_hot: dict | None = None) -> None:
     """Called right after a real write succeeds (never from this module - the caller, harm_write_v1's
     real_run(), is responsible for calling this exactly once per successful write). written_cues: the
     exact PHA cues just written, as {"in_ms", "color", "comment"}. Atomic write + backup, same pattern
@@ -149,14 +173,22 @@ def save_write_snapshot(content_id: str, written_cues: list[dict], directory: Pa
     follow-up safeguards round): records WHICH library this snapshot belongs to - detect_manual_edit()
     refuses to trust a snapshot whose recorded identity doesn't match the db it's being compared against
     now, rather than silently treating a snapshot from a DIFFERENT library (e.g. a test copy) as if it
-    were real production history."""
+    were real production history.
+
+    ``hot_cues``: the section hot cues PHA owns on this track, with row ID/UUID. None = "this write did not
+    touch them": the previous snapshot's list is carried over, so a memory-cue write never forgets which hot
+    cues are PHA's. [] = PHA owns none."""
     path = _snapshot_path(content_id, directory)
+    if hot_cues is None and path.is_file():
+        hot_cues = json.loads(path.read_text(encoding="utf-8")).get("hot_cues")
     if path.is_file():
         backup = path.with_name(f"{path.stem}.{datetime.now():%Y%m%d_%H%M%S}.bak{path.suffix}")
         shutil.copy2(path, backup)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps({"content_id": content_id, "written_at": datetime.now().isoformat(timespec="seconds"),
-                               "cues": written_cues, "db_identity": db_identity},
+                               "cues": written_cues, "db_identity": db_identity,
+                               **({"hot_cues": hot_cues} if hot_cues is not None else {}),
+                               **({"undo_hot": undo_hot} if undo_hot is not None else {})},
                               indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
 
@@ -389,6 +421,12 @@ def detect_manual_edit(content_id: str, adapter, directory: Path | None = None) 
         return {"manual_edit": True, "reason": "snapshot_db_mismatch", "live": live, "snapshot": snapshot["cues"]}
     want = sorted((c["in_ms"], c["color"], c["comment"]) for c in snapshot["cues"])
     have = sorted((c["in_ms"], c["color"], c["comment"]) for c in live)
+    # section hot cues PHA wrote count the same way: moved, replaced or deleted by hand = manual edit
+    owned = snapshot.get("hot_cues")
+    hot_edits = shc.manual_edits(adapter.get_hot_cues(content_id), owned) if owned else []
+    if hot_edits:
+        return {"manual_edit": True, "reason": "hot_cue_edited", "live": live, "snapshot": snapshot["cues"],
+                "hot_edits": hot_edits}
     return {"manual_edit": want != have, "reason": None, "live": live, "snapshot": snapshot["cues"]}
 
 

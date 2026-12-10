@@ -33,7 +33,7 @@ import {
   shiftText, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type DudaQuestion, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
   ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, libraryCounts, unassignedCount,
-  SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapToBlock, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo,
+  SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo,
   openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind,
   type Severity, resultNotice,
 } from './reviewLogic'
@@ -526,14 +526,15 @@ function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: Re
         )}
         {nForeign > 0 && (
           <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>
-            Se van a reemplazar {nForeign} {nForeign === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en {withForeign.length} {withForeign.length === 1 ? 'tema' : 'temas'} (marcados abajo). Quedan registrados en output/ antes de escribir. Los hot cues no se tocan.
+            Hay {nForeign} {nForeign === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en {withForeign.length} {withForeign.length === 1 ? 'tema' : 'temas'} (marcados abajo): se conservan, PHA nunca los borra. Tus hot cues tampoco se tocan.
           </div>
         )}
         <ol data-write-list style={{ margin: 0, paddingLeft: 22, overflowY: 'auto', fontSize: 12, lineHeight: 1.6, border: `1px solid ${colors.rowDivider}`, borderRadius: 6, padding: '6px 6px 6px 28px' }}>
           {chosen.map((e) => (
             <li key={e.key}>
               {e.name || e.key}
-              {(e.manualCues ?? 0) > 0 && <span style={{ color: colors.warn, fontWeight: 600 }}> — reemplaza {e.manualCues} {e.manualCues === 1 ? 'cue que no es' : 'cues que no son'} de PHA</span>}
+              {(e.manualCues ?? 0) > 0 && <span style={{ color: colors.warn, fontWeight: 600 }}> — conserva {e.manualCues} {e.manualCues === 1 ? 'cue que no es' : 'cues que no son'} de PHA</span>}
+              {sectionPadsSummary(e.sectionPads, e.padNotes) && <div data-pad-note style={{ color: e.padNotes?.length ? colors.warn : colors.textDim }}>{sectionPadsSummary(e.sectionPads, e.padNotes)}</div>}
             </li>
           ))}
         </ol>
@@ -566,6 +567,7 @@ export function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefin
       </button>
       {ws.reason && <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 6, lineHeight: 1.5 }}>{ws.reason}</div>}
       {replacedCuesWarning(preview?.manualCues ?? entry?.manualCues) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginTop: 6, lineHeight: 1.5 }}>{replacedCuesWarning(preview?.manualCues ?? entry?.manualCues)}</div>}
+      {(preview?.padNotes ?? entry?.padNotes ?? []).map((n) => <div key={n} data-pad-note style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginTop: 6, lineHeight: 1.5 }}>{n}</div>)}
       {oldCuesStayWarning(preview) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginTop: 6, lineHeight: 1.5 }}>{oldCuesStayWarning(preview)}</div>}
       {result && <WriteResult result={result} />}
     </div>
@@ -1153,7 +1155,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   }, [gridShift])
 
   // ---- "Secciones" ---------------------------------------------------------------------------------------------
-  const blockStartsMs = useMemo(() => (preview?.quadratures ?? []).map((q) => q.startMs), [preview?.quadratures])
   const changeSectionsMode = (on: boolean) => {
     if (!on && sectionsDirty && !window.confirm('Tenés marcas de secciones sin guardar. Si salís de Secciones se pierden. ¿Salir igual?')) return
     setSectionsMode(on)
@@ -1176,15 +1177,15 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
     if (!sectionsMode) { sectionInitFor.current = null; sectionBaseline.current = null; return }
     if (audioMode !== 'full') setAudioMode('full')
     // the saved marks become the draft ONCE per track (never overwriting marks being taken); marks are carried to their block
-    if (sectionInitFor.current === entry.key || !preview?.sections || blockStartsMs.length === 0) return
+    if (sectionInitFor.current === entry.key || !preview?.sections || preview.grid.length === 0) return
     sectionInitFor.current = entry.key
-    const fromSaved = sectionDraftFromSaved(preview.sections.slots, blockStartsMs)
+    const fromSaved = sectionDraftFromSaved(preview.sections.slots, preview.grid)
     sectionBaseline.current = JSON.stringify(fromSaved)
     setSectionDraft(fromSaved)
     setSectionSel(0)
     setSectionMsg(null)
     setSectionResult(null)
-  }, [sectionsMode, entry.key, preview?.sections, blockStartsMs, audioMode])
+  }, [sectionsMode, entry.key, preview?.sections, preview?.grid, audioMode])
   // marks are a DRAFT until "Guardar secciones": the section asks before the person leaves with marks that are not saved
   const sectionsDirty = sectionsMode && sectionBaseline.current !== null && JSON.stringify(sectionDraft) !== sectionBaseline.current
   useEffect(() => { onSectionsDirty(sectionsDirty) }, [sectionsDirty, onSectionsDirty])
@@ -1197,10 +1198,10 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   }, [sectionsDirty])
   const markSection = (i: number) => {
     if (!sectionsMode || !preview) return
-    const snapped = snapToBlock(playheadMs ?? 0, blockStartsMs)
-    if (!snapped) { setSectionMsg('Todavía no están los bloques de 8 compases de este tema: esperá un momento.'); return }
+    const snapped = snapMark(playheadMs ?? 0, preview.grid)
+    if (!snapped) { setSectionMsg('Este tema no tiene grilla de Rekordbox: no se puede marcar.'); return }
     const tr = SECTION_TRANSITIONS[i]!
-    setSectionDraft((d) => ({ ...d, [tr.tipo]: { status: 'marcado', ms: snapped.ms, block: snapped.block } }))
+    setSectionDraft((d) => ({ ...d, [tr.tipo]: { status: 'marcado', ms: snapped.ms } }))
     setSectionSel(i)
     setSectionResult(null)
     setSectionMsg(sectionLandedMessage(tr.label, snapped.ms, barAtMs(preview.grid, snapped.ms)))
@@ -1425,7 +1426,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
               selected={sectionSel}
               grid={preview?.grid ?? []}
               playheadMs={playheadMs ?? 0}
-              unavailable={!preview ? 'Cargando el tema…' : blockStartsMs.length === 0 ? (preview.quadratures === undefined ? 'Cargando los bloques de 8 compases…' : 'Este tema no tiene guardado el análisis por bloques: no se puede marcar.') : null}
+              unavailable={!preview ? 'Cargando el tema…' : preview.grid.length === 0 ? 'Este tema no tiene grilla de Rekordbox: no se puede marcar.' : null}
               message={sectionMsg}
               saving={sectionSaving}
               result={sectionResult}
@@ -1502,6 +1503,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
 
           {preview && preview.afterStatus !== 'OK' && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 8 }}>Con estos cambios no se puede escribir: {preview.afterReasons.join('; ')}</div>}
           {preview && replacedCuesWarning(preview.manualCues) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginBottom: 8 }}>{replacedCuesWarning(preview.manualCues)}</div>}
+          {preview?.padNotes?.map((n) => <div key={n} data-pad-note style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginBottom: 8 }}>{n}</div>)}
 
           {!sectionsMode && preview && preview.vocalBefore && (() => {
             const changes = vocalChangeDiff(preview.vocalBefore, preview.after)

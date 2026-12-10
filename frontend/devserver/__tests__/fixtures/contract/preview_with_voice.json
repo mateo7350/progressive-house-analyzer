@@ -28,6 +28,8 @@
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
+  "sectionPads": 0,
+  "padNotes": [],
   "blockedInfo": null,
   "wouldWrite": true,
   "decision": {

@@ -501,9 +501,8 @@ class AnswerVocalQuestionTests(unittest.TestCase):
 SECTION_PLAN = {"blocked": False,
                "windows": [{"quadrature": 1, "start_seconds": 0.0, "end_seconds": 16.0},
                           {"quadrature": 2, "start_seconds": 16.0, "end_seconds": 32.0}],
-               "section_plan": {"boundaries": [{"tipo": "intro_buildup", "seconds": 16.0, "quadrature": 2,
-                                               "window_start_seconds": 16.0}],
-                                "order_conflict": False, "forced_quadratures": [2]}}
+               "section_plan": {"boundaries": [{"tipo": "intro_buildup", "seconds": 16.0, "bar_seconds": 16.0}],
+                                "order_conflict": False}}
 
 
 class OpenSectionQuestionsTests(unittest.TestCase):
@@ -529,7 +528,6 @@ class OpenSectionQuestionsTests(unittest.TestCase):
         qs = rq.open_section_questions(self.store_dir, self.decisions_dir)
         slot = next(s for s in qs[0]["slots"] if s["tipo"] == "intro_buildup")
         self.assertEqual(slot["status"], "marcado")
-        self.assertEqual(slot["quadrature"], 2)
         self.assertEqual(slot["snapped_seconds"], 16.0)
 
     def test_a_no_existe_slot_shows_as_such(self):

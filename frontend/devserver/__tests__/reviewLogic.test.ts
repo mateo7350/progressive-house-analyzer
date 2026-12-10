@@ -12,7 +12,7 @@ import {
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueMarkersWithTrimDimming, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry, initialDraftFor, staleDecisionSummary,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, mmSs, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, questionContentId, resetCue,
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
-  SECTION_GREY, SECTION_TRANSITIONS, barAtMs, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapToBlock, type SectionDraft,
+  SECTION_GREY, SECTION_TRANSITIONS, barAtMs, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type SectionDraft,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
 import { AVISO_CODES, AVISO_META, QUEUE_KINDS, avisoOf, isReadyToWrite, zoneCounts, type DudaQuestion } from '../../src/prepare/reviewLogic'
@@ -1034,12 +1034,6 @@ console.log(`\n${passed} tests passed`)
 // ---- "Secciones" (the 4 energy-section transitions) ---------------------------------------------------------------
 const BLOCKS = [0, 32000, 64000, 96000, 128000, 160000, 192000] // block starts (ms), 8 bars each
 
-test('snapToBlock carries a position to the START of the nearest 8-bar block and reports which block', () => {
-  assert.deepEqual(snapToBlock(70500, BLOCKS), { ms: 64000, block: 2 })
-  assert.deepEqual(snapToBlock(81000, BLOCKS), { ms: 96000, block: 3 }) // 81 s is closer to 96 s than to 64 s
-  assert.equal(snapToBlock(5, []), null)
-})
-
 test('the 4 slots keep their FIXED order and the SECTION_GREY colours are neutral greys (never the harmonic palette)', () => {
   assert.deepEqual(SECTION_TRANSITIONS.map((t) => t.tipo), ['intro_buildup', 'buildup_main', 'main_builddown', 'builddown_outro'])
   for (const g of SECTION_GREY) { const [r, gg, b] = [1, 3, 5].map((i) => parseInt(g.slice(i, i + 2), 16)); assert.ok(Math.max(r!, gg!, b!) - Math.min(r!, gg!, b!) <= 12, `${g} is not neutral`) }
@@ -1050,7 +1044,7 @@ test('the 4 slots keep their FIXED order and the SECTION_GREY colours are neutra
 
 const marked = (over: Partial<Record<string, number>>): SectionDraft => {
   const d = emptySectionDraft()
-  for (const [tipo, block] of Object.entries(over)) (d as Record<string, unknown>)[tipo] = { status: 'marcado', ms: BLOCKS[block as number]!, block }
+  for (const [tipo, block] of Object.entries(over)) (d as Record<string, unknown>)[tipo] = { status: 'marcado', ms: BLOCKS[block as number]! }
   return d
 }
 
@@ -1064,7 +1058,7 @@ test('order validation is live: a mark that breaks the order names its neighbour
   assert.match(errs.buildup_main!, /antes de «Main → Build Down»/)
   assert.equal(errs.intro_buildup, null)
   assert.equal(sectionsHaveOrderError(bad), true)
-  // two transitions in the SAME block are also out of order (a section cannot be 0 bars long)
+  // two transitions on the SAME bar are also out of order (a section cannot be 0 bars long)
   assert.equal(sectionsHaveOrderError(marked({ intro_buildup: 2, buildup_main: 2 })), true)
 })
 
@@ -1090,20 +1084,29 @@ test('sectionBands names a band only when it is certain which section it is', ()
   assert.deepEqual(sectionBands(full, 224000).map((b) => b.grey), [...SECTION_GREY])
 })
 
-test('a draft built from what was saved lands each mark on its block', () => {
+// one beat every 500 ms from 0: a bar-1 every 2 s
+const MARK_GRID: Array<[number, number]> = Array.from({ length: 448 }, (_, i) => [i * 500, (i % 4) + 1])
+
+test('a mark stays on the nearest bar-1 where it was put, not on an 8-bar block', () => {
+  assert.deepEqual(snapMark(34400, MARK_GRID), { ms: 34000 })
+  assert.deepEqual(snapMark(81000, MARK_GRID), { ms: 80000 })
+  assert.equal(snapMark(5, []), null)
+})
+
+test('a draft built from what was saved keeps each mark where it was saved', () => {
   const d = sectionDraftFromSaved([
-    { tipo: 'intro_buildup', label: 'x', status: 'marcado', ms: 33000, bar: 9, snappedMs: 32000, snappedBar: 9 },
+    { tipo: 'intro_buildup', label: 'x', status: 'marcado', ms: 34000, bar: 18, snappedMs: 32000, snappedBar: 17 },
     { tipo: 'buildup_main', label: 'x', status: 'no_existe', ms: null, bar: null, snappedMs: null, snappedBar: null },
     { tipo: 'main_builddown', label: 'x', status: 'sin_marcar', ms: null, bar: null, snappedMs: null, snappedBar: null },
     { tipo: 'builddown_outro', label: 'x', status: 'sin_marcar', ms: null, bar: null, snappedMs: null, snappedBar: null },
-  ], BLOCKS)
-  assert.deepEqual(d.intro_buildup, { status: 'marcado', ms: 32000, block: 1 })
+  ], MARK_GRID)
+  assert.deepEqual(d.intro_buildup, { status: 'marcado', ms: 34000 })
   assert.deepEqual(d.buildup_main, { status: 'no_existe' })
   assert.deepEqual(d.main_builddown, { status: 'sin_marcar' })
 })
 
 test('the landing message says where the mark ended up', () => {
-  assert.equal(sectionLandedMessage('Build Up → Main', 192000, 97), 'Build Up → Main: quedó en 3:12 (compás 97), el bloque de 8 compases más cercano.')
+  assert.equal(sectionLandedMessage('Build Up → Main', 192000, 97), 'Build Up → Main: quedó en 3:12 (compás 97), el compás más cercano.')
 })
 
 test('barAtMs counts downbeats on the real grid', () => {

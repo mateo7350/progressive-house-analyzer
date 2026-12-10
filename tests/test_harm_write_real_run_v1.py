@@ -148,6 +148,76 @@ class HotAndForeignCuesAreUntouchedTests(RealRunContractTestBase):
         self.assertEqual(before, after)
 
 
+def _add_hot_cue(db_path, content_id, kind=1, ms=1500, cti=45):
+    """Test-only: a hot cue row shaped like a real one, plus its entry in the track's cue cache the way
+    Rekordbox keeps it (no Comment key, ColorTableIndex present). Returns the cache entry."""
+    import json
+    import uuid
+    Rekordbox6Database, tables, _ = rs._db_modules()
+    db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
+    try:
+        track = db.session.query(tables.DjmdContent).filter_by(ID=str(content_id)).one()
+        for old in db.session.query(tables.DjmdCue).filter_by(ContentID=track.ID, Kind=kind).all():
+            db.session.delete(old)
+        row_id = str(db.generate_unused_id(tables.DjmdCue, is_28_bit=False))
+        row_uuid = str(uuid.uuid4())
+        db.session.add(tables.DjmdCue(
+            ID=row_id, UUID=row_uuid, ContentID=track.ID, ContentUUID=track.UUID, InMsec=ms,
+            InFrame=rs.frame_from_ms(ms), InMpegFrame=0, InMpegAbs=0, OutMsec=-1, OutFrame=0, OutMpegFrame=0,
+            OutMpegAbs=0, Kind=kind, Color=-1, ColorTableIndex=cti, Comment="Test"))
+        item = {"ID": row_id, "ContentID": track.ID, "ContentUUID": track.UUID, "InMsec": ms,
+                "InFrame": rs.frame_from_ms(ms), "InMpegFrame": 0, "InMpegAbs": 0, "OutMsec": -1,
+                "OutFrame": 0, "OutMpegFrame": 0, "OutMpegAbs": 0, "Kind": kind, "Color": -1,
+                "ColorTableIndex": cti, "UUID": row_uuid, "created_at": "2026-12-09T10:00:00.000Z",
+                "updated_at": "2026-12-09T10:00:00.000Z"}
+        cache = db.session.query(tables.ContentCue).filter_by(ContentID=track.ID).one_or_none()
+        if cache is None:
+            cache = tables.ContentCue(ID=track.UUID, ContentID=track.ID, Cues="[]", rb_cue_count=0,
+                                      UUID=str(uuid.uuid4()))
+            db.session.add(cache)
+        items = [i for i in json.loads(cache.Cues or "[]") if i.get("Kind") != kind] + [item]
+        cache.Cues = json.dumps(items)
+        cache.rb_cue_count = len(items)
+        db.commit()
+    finally:
+        rs._release_db(db)
+    return item
+
+
+class HotCuesStayInTheCueCacheTests(RealRunContractTestBase):
+    def _cache(self, content_id):
+        import json
+        db = self._open()
+        try:
+            cache = db.session.query(self.tables.ContentCue).filter_by(ContentID=str(content_id)).one()
+            return json.loads(cache.Cues), int(cache.rb_cue_count)
+        finally:
+            rs._release_db(db)
+
+    def test_a_memory_cue_write_keeps_the_hot_cue_entries_exactly_as_they_were(self):
+        content_id = self._a_real_content_id()
+        _set_live_pha_cues(self.db_path, content_id, [])
+        item = _add_hot_cue(self.db_path, content_id)
+        hot_before = [i for i in self._cache(content_id)[0] if i["Kind"] != 0]
+        self.assertIn(item, hot_before)
+        self._give_vigente_plan(content_id)
+        results = hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
+                              db_path=self.db_path)
+        self.assertEqual(results[content_id]["status"], "WRITTEN")
+        items, count = self._cache(content_id)
+        self.assertEqual([i for i in items if i["Kind"] != 0], hot_before)
+        self.assertEqual(count, len(items))
+        self.assertGreaterEqual(len([i for i in items if i["Kind"] == 0]), len(VALID_PLAN["projected_cues"]))
+
+
+    def test_the_adapter_reads_the_hot_cue_with_its_row_id_and_uuid(self):
+        content_id = self._a_real_content_id()
+        item = _add_hot_cue(self.db_path, content_id, kind=3, ms=1500, cti=14)
+        got = [c for c in ra.RealRekordboxAdapter(self.db_path).get_hot_cues(content_id) if c["kind"] == 3]
+        self.assertEqual(got, [{"id": item["ID"], "uuid": item["UUID"], "kind": 3, "in_ms": 1500,
+                                "color_table_index": 14, "comment": "Test"}])
+
+
 class HandEditedPhaComment(RealRunContractTestBase):
     def test_a_pha_algo_cue_is_never_touched_by_a_real_write(self):
         content_id = self._a_real_content_id()

@@ -193,8 +193,8 @@ class SectionsAndPhaDecidedPanel(unittest.TestCase):
         hd.record("1", "seccion", 0, 11.0, 0, "q", "marcado", tipo="intro_buildup", directory=self.dec)
         hd.record("1", "seccion", 0, 0.0, 0, "q", "no_existe", tipo="buildup_main", directory=self.dec)
         pl = plan()
-        pl["section_plan"] = {"boundaries": [{"tipo": "intro_buildup", "seconds": 11.0, "quadrature": 2, "window_start_seconds": 10.0}],
-                              "order_conflict": False, "forced_quadratures": [2]}
+        pl["section_plan"] = {"boundaries": [{"tipo": "intro_buildup", "seconds": 11.0, "bar_seconds": 10.0}],
+                              "order_conflict": False}
         sec = hpp.build_panel(content_id="1", plan=pl, grid=grid(), live_cues=[], write_report=None, decisions_dir=self.dec)["sections"]
         by = {s["tipo"]: s for s in sec["slots"]}
         self.assertEqual(by["intro_buildup"]["status"], "marcado")

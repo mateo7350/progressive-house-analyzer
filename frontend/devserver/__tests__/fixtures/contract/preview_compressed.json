@@ -4,16 +4,16 @@
  "method": "POST",
  "url": "/api/rekordbox-review/preview",
  "request": {
-  "key": "155254467"
+  "key": "106719059"
  },
  "schema": "ReviewPreview",
  "httpStatus": 200,
  "body": {
   "ok": true,
-  "contentId": "155254467",
-  "trackId": "155254467",
-  "name": " — Mago (MoM and Hot TuneiK Remix)",
-  "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
+  "contentId": "106719059",
+  "trackId": "106719059",
+  "name": " — Golden Flow (Berdu Remix)",
+  "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
   "hasGrid": true,
   "status": "vigente",
   "statusDetail": null,
@@ -21,78 +21,33 @@
   "eligible": true,
   "eligibilityReason": null,
   "manualEdit": false,
-  "proposedCues": 9,
+  "proposedCues": 10,
   "stale": true,
   "dbMatchesDecision": null,
-  "stateHash": "0a69f191cc457b1495e312e9e7e30c86feba88d218e42eb3bfa5cfbca64a6855",
+  "stateHash": "41bc7079e217eef1ece52bee022ebf7d46a0f113c0baf8b06dcad66b5e568af0",
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
+  "sectionPads": 0,
+  "padNotes": [],
   "blockedInfo": null,
-  "wouldWrite": true,
+  "wouldWrite": false,
   "decision": {
    "schema": "pha_review_decision_v1",
-   "key": "155254467",
-   "content_id": "155254467",
+   "key": "106719059",
+   "content_id": "106719059",
    "track_id": null,
-   "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
-   "status": "corrected",
+   "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
+   "status": "approved",
    "phase_offset_beats": 0,
    "global_shift": {
     "bars": 0,
     "beats": 0
    },
-   "cue_overrides": {
-    "4": {
-     "action": "delete"
-    },
-    "7": {
-     "action": "delete"
-    }
-   },
-   "decided_at": "2026-09-30T17:08:44.607084+00:00",
-   "fingerprint": "925d686dc9d1525ec8eb89d3ea8e5e5215a0e3fa3a6c5bb94e1acef6c294349e",
-   "history": [
-    {
-     "schema": "pha_review_decision_v1",
-     "key": "155254467",
-     "content_id": "155254467",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-29T23:12:34.774397+00:00",
-     "fingerprint": "1fb954d1aae7b4ef1185a0f15c969cdee7fd11743acfd6604da8673a4e9f42d0"
-    },
-    {
-     "schema": "pha_review_decision_v1",
-     "key": "155254467",
-     "content_id": "155254467",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
-     "status": "corrected",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {
-      "4": {
-       "action": "delete"
-      },
-      "7": {
-       "action": "delete"
-      }
-     },
-     "decided_at": "2026-09-30T17:07:58.144948+00:00",
-     "fingerprint": "925d686dc9d1525ec8eb89d3ea8e5e5215a0e3fa3a6c5bb94e1acef6c294349e"
-    }
-   ]
+   "cue_overrides": {},
+   "decided_at": "2026-09-26T17:51:21.723041+00:00",
+   "fingerprint": "49e899a7e6b3a58e19d4db4a2c8a8df23ffe23c5f248da1fb8317d26e866cc43",
+   "history": []
   },
   "summary": {
    "blockers": [],
@@ -103,58 +58,12 @@
   },
   "sectionsState": "sin_marcar",
   "writePreview": {
-   "content_id": "155254467",
-   "status": "WOULD_WRITE",
-   "would_write": [
-    {
-     "in_ms": 30721,
-     "color": 4,
-     "comment": "PHA 000"
-    },
-    {
-     "in_ms": 77551,
-     "color": 2,
-     "comment": "PHA 200"
-    },
-    {
-     "in_ms": 233649,
-     "color": 4,
-     "comment": "PHA 000"
-    },
-    {
-     "in_ms": 249259,
-     "color": 2,
-     "comment": "PHA 200"
-    },
-    {
-     "in_ms": 264869,
-     "color": 1,
-     "comment": "PHA 100"
-    },
-    {
-     "in_ms": 296088,
-     "color": 2,
-     "comment": "PHA 200"
-    },
-    {
-     "in_ms": 342918,
-     "color": 0,
-     "comment": "PHA 010"
-    },
-    {
-     "in_ms": 374138,
-     "color": 2,
-     "comment": "PHA 200"
-    },
-    {
-     "in_ms": 545846,
-     "color": 4,
-     "comment": "PHA 000"
-    }
-   ],
+   "content_id": "106719059",
+   "status": "NOOP_ALREADY_CURRENT",
+   "would_write": [],
    "reasons": []
   },
-  "key": "155254467",
+  "key": "106719059",
   "source": "old",
   "inRekordbox": true,
   "rekordboxOpen": false,
@@ -165,39 +74,39 @@
     "state_bits": "000",
     "color_label": "GREEN",
     "color": 4,
-    "analyzer_ms": 30721,
-    "ms": 30721,
-    "simple_ms": 30721,
-    "beat_in_bar": 4,
+    "analyzer_ms": 3,
+    "ms": 3,
+    "simple_ms": 3,
+    "beat_in_bar": 1,
     "shift_beats": 0,
     "offset_ms": 0,
-    "bar": 15,
-    "pulse": 4,
-    "absolutePulse": 63,
+    "bar": 1,
+    "pulse": 1,
+    "absolutePulse": 1,
     "quadrature": 1,
     "state_scheme": "HARM",
-    "analyzer_bar": 15,
-    "analyzer_pulse": 4
+    "analyzer_bar": 1,
+    "analyzer_pulse": 1
    },
    {
     "index": 1,
-    "cue": "PHA 200",
-    "state_bits": "200",
-    "color_label": "ORANGE",
-    "color": 2,
-    "analyzer_ms": 77551,
-    "ms": 77551,
-    "simple_ms": 77551,
-    "beat_in_bar": 4,
+    "cue": "PHA 600",
+    "state_bits": "600",
+    "color_label": "PURPLE",
+    "color": 7,
+    "analyzer_ms": 32272,
+    "ms": 32272,
+    "simple_ms": 32272,
+    "beat_in_bar": 1,
     "shift_beats": 0,
     "offset_ms": 0,
-    "bar": 39,
-    "pulse": 4,
-    "absolutePulse": 159,
-    "quadrature": 4,
+    "bar": 17,
+    "pulse": 1,
+    "absolutePulse": 65,
+    "quadrature": 3,
     "state_scheme": "HARM",
-    "analyzer_bar": 39,
-    "analyzer_pulse": 4
+    "analyzer_bar": 17,
+    "analyzer_pulse": 1
    },
    {
     "index": 2,
@@ -205,19 +114,19 @@
     "state_bits": "000",
     "color_label": "GREEN",
     "color": 4,
-    "analyzer_ms": 233649,
-    "ms": 233649,
-    "simple_ms": 233649,
-    "beat_in_bar": 4,
+    "analyzer_ms": 64541,
+    "ms": 64541,
+    "simple_ms": 64541,
+    "beat_in_bar": 1,
     "shift_beats": 0,
     "offset_ms": 0,
-    "bar": 119,
-    "pulse": 4,
-    "absolutePulse": 479,
-    "quadrature": 14,
+    "bar": 33,
+    "pulse": 1,
+    "absolutePulse": 129,
+    "quadrature": 5,
     "state_scheme": "HARM",
-    "analyzer_bar": 119,
-    "analyzer_pulse": 4
+    "analyzer_bar": 33,
+    "analyzer_pulse": 1
    },
    {
     "index": 3,
@@ -225,119 +134,139 @@
     "state_bits": "200",
     "color_label": "ORANGE",
     "color": 2,
-    "analyzer_ms": 249259,
-    "ms": 249259,
-    "simple_ms": 249259,
-    "beat_in_bar": 4,
+    "analyzer_ms": 96810,
+    "ms": 96810,
+    "simple_ms": 96810,
+    "beat_in_bar": 1,
     "shift_beats": 0,
     "offset_ms": 0,
-    "bar": 127,
-    "pulse": 4,
-    "absolutePulse": 511,
-    "quadrature": 15,
+    "bar": 49,
+    "pulse": 1,
+    "absolutePulse": 193,
+    "quadrature": 7,
     "state_scheme": "HARM",
-    "analyzer_bar": 127,
-    "analyzer_pulse": 4
+    "analyzer_bar": 49,
+    "analyzer_pulse": 1
    },
    {
     "index": 4,
-    "cue": "PHA 100",
-    "state_bits": "100",
-    "color_label": "RED",
-    "color": 1,
-    "analyzer_ms": 264869,
-    "ms": 264869,
-    "simple_ms": 264869,
-    "beat_in_bar": 4,
-    "shift_beats": 0,
-    "offset_ms": 0,
-    "bar": 135,
-    "pulse": 4,
-    "absolutePulse": 543,
-    "quadrature": 16,
-    "state_scheme": "HARM",
-    "analyzer_bar": 135,
-    "analyzer_pulse": 4
-   },
-   {
-    "index": 5,
-    "cue": "PHA 200",
-    "state_bits": "200",
-    "color_label": "ORANGE",
-    "color": 2,
-    "analyzer_ms": 296088,
-    "ms": 296088,
-    "simple_ms": 296088,
-    "beat_in_bar": 4,
-    "shift_beats": 0,
-    "offset_ms": 0,
-    "bar": 151,
-    "pulse": 4,
-    "absolutePulse": 607,
-    "quadrature": 18,
-    "state_scheme": "HARM",
-    "analyzer_bar": 151,
-    "analyzer_pulse": 4
-   },
-   {
-    "index": 6,
-    "cue": "PHA 010",
-    "state_bits": "010",
-    "color_label": "PINK",
-    "color": 0,
-    "analyzer_ms": 342918,
-    "ms": 342918,
-    "simple_ms": 342918,
-    "beat_in_bar": 4,
-    "shift_beats": 0,
-    "offset_ms": 0,
-    "bar": 175,
-    "pulse": 4,
-    "absolutePulse": 703,
-    "quadrature": 21,
-    "state_scheme": "HARM",
-    "analyzer_bar": 175,
-    "analyzer_pulse": 4
-   },
-   {
-    "index": 7,
-    "cue": "PHA 200",
-    "state_bits": "200",
-    "color_label": "ORANGE",
-    "color": 2,
-    "analyzer_ms": 374138,
-    "ms": 374138,
-    "simple_ms": 374138,
-    "beat_in_bar": 4,
-    "shift_beats": 0,
-    "offset_ms": 0,
-    "bar": 191,
-    "pulse": 4,
-    "absolutePulse": 767,
-    "quadrature": 23,
-    "state_scheme": "HARM",
-    "analyzer_bar": 191,
-    "analyzer_pulse": 4
-   },
-   {
-    "index": 8,
     "cue": "PHA 000",
     "state_bits": "000",
     "color_label": "GREEN",
     "color": 4,
-    "analyzer_ms": 545846,
-    "ms": 545846,
-    "simple_ms": 545846,
-    "beat_in_bar": 4,
+    "analyzer_ms": 258156,
+    "ms": 258156,
+    "simple_ms": 258156,
+    "beat_in_bar": 1,
     "shift_beats": 0,
     "offset_ms": 0,
-    "bar": 279,
-    "pulse": 4,
-    "absolutePulse": 1119,
-    "quadrature": 34,
+    "bar": 129,
+    "pulse": 1,
+    "absolutePulse": 513,
+    "quadrature": 17,
     "state_scheme": "HARM",
-    "analyzer_bar": 279,
-    "analyzer_pulse": 4
+    "analyzer_bar": 129,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 5,
+    "cue": "PHA 600",
+    "state_bits": "600",
+    "color_label": "PURPLE",
+    "color": 7,
+    "analyzer_ms": 274290,
+    "ms": 274290,
+    "simple_ms": 274290,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 137,
+    "pulse": 1,
+    "absolutePulse": 545,
+    "quadrature": 18,
+    "state_scheme": "HARM",
+    "analyzer_bar": 137,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 6,
+    "cue": "PHA 300",
+    "state_bits": "300",
+    "color_label": "YELLOW",
+    "color": 3,
+    "analyzer_ms": 290425,
+    "ms": 290425,
+    "simple_ms": 290425,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 145,
+    "pulse": 1,
+    "absolutePulse": 577,
+    "quadrature": 19,
+    "state_scheme": "HARM",
+    "analyzer_bar": 145,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 7,
+    "cue": "PHA 100",
+    "state_bits": "100",
+    "color_label": "RED",
+    "color": 1,
+    "analyzer_ms": 306559,
+    "ms": 306559,
+    "simple_ms": 306559,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 153,
+    "pulse": 1,
+    "absolutePulse": 609,
+    "quadrature": 20,
+    "state_scheme": "HARM",
+    "analyzer_bar": 153,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 8,
+    "cue": "PHA 300",
+    "state_bits": "300",
+    "color_label": "YELLOW",
+    "color": 3,
+    "analyzer_ms": 338828,
+    "ms": 338828,
+    "simple_ms": 338828,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 169,
+    "pulse": 1,
+    "absolutePulse": 673,
+    "quadrature": 22,
+    "state_scheme": "HARM",
+    "analyzer_bar": 169,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 9,
+    "cue": "PHA 000",
+    "state_bits": "000",
+    "color_label": "GREEN",
+    "color": 4,
+    "analyzer_ms": 403366,
+    "ms": 403366,
+    "simple_ms": 403366,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 201,
+    "pulse": 1,
+    "absolutePulse": 801,
+    "quadrature": 26,
+    "state_scheme": "HARM",
+    "analyzer_bar": 201,
+    "analyzer_pulse": 1
    }
   ],
   "proposal": [
@@ -347,39 +276,39 @@
     "state_bits": "000",
     "color_label": "GREEN",
     "color": 4,
-    "analyzer_ms": 30721,
-    "ms": 30721,
-    "simple_ms": 30721,
-    "beat_in_bar": 4,
+    "analyzer_ms": 3,
+    "ms": 3,
+    "simple_ms": 3,
+    "beat_in_bar": 1,
     "shift_beats": 0,
     "offset_ms": 0,
-    "bar": 15,
-    "pulse": 4,
-    "absolutePulse": 63,
+    "bar": 1,
+    "pulse": 1,
+    "absolutePulse": 1,
     "quadrature": 1,
     "state_scheme": "HARM",
-    "analyzer_bar": 15,
-    "analyzer_pulse": 4
+    "analyzer_bar": 1,
+    "analyzer_pulse": 1
    },
    {
     "index": 1,
-    "cue": "PHA 200",
-    "state_bits": "200",
-    "color_label": "ORANGE",
-    "color": 2,
-    "analyzer_ms": 77551,
-    "ms": 77551,
-    "simple_ms": 77551,
-    "beat_in_bar": 4,
+    "cue": "PHA 600",
+    "state_bits": "600",
+    "color_label": "PURPLE",
+    "color": 7,
+    "analyzer_ms": 32272,
+    "ms": 32272,
+    "simple_ms": 32272,
+    "beat_in_bar": 1,
     "shift_beats": 0,
     "offset_ms": 0,
-    "bar": 39,
-    "pulse": 4,
-    "absolutePulse": 159,
-    "quadrature": 4,
+    "bar": 17,
+    "pulse": 1,
+    "absolutePulse": 65,
+    "quadrature": 3,
     "state_scheme": "HARM",
-    "analyzer_bar": 39,
-    "analyzer_pulse": 4
+    "analyzer_bar": 17,
+    "analyzer_pulse": 1
    },
    {
     "index": 2,
@@ -387,19 +316,19 @@
     "state_bits": "000",
     "color_label": "GREEN",
     "color": 4,
-    "analyzer_ms": 233649,
-    "ms": 233649,
-    "simple_ms": 233649,
-    "beat_in_bar": 4,
+    "analyzer_ms": 64541,
+    "ms": 64541,
+    "simple_ms": 64541,
+    "beat_in_bar": 1,
     "shift_beats": 0,
     "offset_ms": 0,
-    "bar": 119,
-    "pulse": 4,
-    "absolutePulse": 479,
-    "quadrature": 14,
+    "bar": 33,
+    "pulse": 1,
+    "absolutePulse": 129,
+    "quadrature": 5,
     "state_scheme": "HARM",
-    "analyzer_bar": 119,
-    "analyzer_pulse": 4
+    "analyzer_bar": 33,
+    "analyzer_pulse": 1
    },
    {
     "index": 3,
@@ -407,4817 +336,3847 @@
     "state_bits": "200",
     "color_label": "ORANGE",
     "color": 2,
-    "analyzer_ms": 249259,
-    "ms": 249259,
-    "simple_ms": 249259,
-    "beat_in_bar": 4,
+    "analyzer_ms": 96810,
+    "ms": 96810,
+    "simple_ms": 96810,
+    "beat_in_bar": 1,
     "shift_beats": 0,
     "offset_ms": 0,
-    "bar": 127,
-    "pulse": 4,
-    "absolutePulse": 511,
-    "quadrature": 15,
+    "bar": 49,
+    "pulse": 1,
+    "absolutePulse": 193,
+    "quadrature": 7,
     "state_scheme": "HARM",
-    "analyzer_bar": 127,
-    "analyzer_pulse": 4
+    "analyzer_bar": 49,
+    "analyzer_pulse": 1
    },
    {
     "index": 4,
-    "cue": "PHA 100",
-    "state_bits": "100",
-    "color_label": "RED",
-    "color": 1,
-    "analyzer_ms": 264869,
-    "ms": 264869,
-    "simple_ms": 264869,
-    "beat_in_bar": 4,
-    "shift_beats": 0,
-    "offset_ms": 0,
-    "bar": 135,
-    "pulse": 4,
-    "absolutePulse": 543,
-    "quadrature": 16,
-    "state_scheme": "HARM",
-    "analyzer_bar": 135,
-    "analyzer_pulse": 4
-   },
-   {
-    "index": 5,
-    "cue": "PHA 200",
-    "state_bits": "200",
-    "color_label": "ORANGE",
-    "color": 2,
-    "analyzer_ms": 296088,
-    "ms": 296088,
-    "simple_ms": 296088,
-    "beat_in_bar": 4,
-    "shift_beats": 0,
-    "offset_ms": 0,
-    "bar": 151,
-    "pulse": 4,
-    "absolutePulse": 607,
-    "quadrature": 18,
-    "state_scheme": "HARM",
-    "analyzer_bar": 151,
-    "analyzer_pulse": 4
-   },
-   {
-    "index": 6,
-    "cue": "PHA 010",
-    "state_bits": "010",
-    "color_label": "PINK",
-    "color": 0,
-    "analyzer_ms": 342918,
-    "ms": 342918,
-    "simple_ms": 342918,
-    "beat_in_bar": 4,
-    "shift_beats": 0,
-    "offset_ms": 0,
-    "bar": 175,
-    "pulse": 4,
-    "absolutePulse": 703,
-    "quadrature": 21,
-    "state_scheme": "HARM",
-    "analyzer_bar": 175,
-    "analyzer_pulse": 4
-   },
-   {
-    "index": 7,
-    "cue": "PHA 200",
-    "state_bits": "200",
-    "color_label": "ORANGE",
-    "color": 2,
-    "analyzer_ms": 374138,
-    "ms": 374138,
-    "simple_ms": 374138,
-    "beat_in_bar": 4,
-    "shift_beats": 0,
-    "offset_ms": 0,
-    "bar": 191,
-    "pulse": 4,
-    "absolutePulse": 767,
-    "quadrature": 23,
-    "state_scheme": "HARM",
-    "analyzer_bar": 191,
-    "analyzer_pulse": 4
-   },
-   {
-    "index": 8,
     "cue": "PHA 000",
     "state_bits": "000",
     "color_label": "GREEN",
     "color": 4,
-    "analyzer_ms": 545846,
-    "ms": 545846,
-    "simple_ms": 545846,
-    "beat_in_bar": 4,
+    "analyzer_ms": 258156,
+    "ms": 258156,
+    "simple_ms": 258156,
+    "beat_in_bar": 1,
     "shift_beats": 0,
     "offset_ms": 0,
-    "bar": 279,
-    "pulse": 4,
-    "absolutePulse": 1119,
-    "quadrature": 34,
+    "bar": 129,
+    "pulse": 1,
+    "absolutePulse": 513,
+    "quadrature": 17,
     "state_scheme": "HARM",
-    "analyzer_bar": 279,
-    "analyzer_pulse": 4
+    "analyzer_bar": 129,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 5,
+    "cue": "PHA 600",
+    "state_bits": "600",
+    "color_label": "PURPLE",
+    "color": 7,
+    "analyzer_ms": 274290,
+    "ms": 274290,
+    "simple_ms": 274290,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 137,
+    "pulse": 1,
+    "absolutePulse": 545,
+    "quadrature": 18,
+    "state_scheme": "HARM",
+    "analyzer_bar": 137,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 6,
+    "cue": "PHA 300",
+    "state_bits": "300",
+    "color_label": "YELLOW",
+    "color": 3,
+    "analyzer_ms": 290425,
+    "ms": 290425,
+    "simple_ms": 290425,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 145,
+    "pulse": 1,
+    "absolutePulse": 577,
+    "quadrature": 19,
+    "state_scheme": "HARM",
+    "analyzer_bar": 145,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 7,
+    "cue": "PHA 100",
+    "state_bits": "100",
+    "color_label": "RED",
+    "color": 1,
+    "analyzer_ms": 306559,
+    "ms": 306559,
+    "simple_ms": 306559,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 153,
+    "pulse": 1,
+    "absolutePulse": 609,
+    "quadrature": 20,
+    "state_scheme": "HARM",
+    "analyzer_bar": 153,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 8,
+    "cue": "PHA 300",
+    "state_bits": "300",
+    "color_label": "YELLOW",
+    "color": 3,
+    "analyzer_ms": 338828,
+    "ms": 338828,
+    "simple_ms": 338828,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 169,
+    "pulse": 1,
+    "absolutePulse": 673,
+    "quadrature": 22,
+    "state_scheme": "HARM",
+    "analyzer_bar": 169,
+    "analyzer_pulse": 1
+   },
+   {
+    "index": 9,
+    "cue": "PHA 000",
+    "state_bits": "000",
+    "color_label": "GREEN",
+    "color": 4,
+    "analyzer_ms": 403366,
+    "ms": 403366,
+    "simple_ms": 403366,
+    "beat_in_bar": 1,
+    "shift_beats": 0,
+    "offset_ms": 0,
+    "bar": 201,
+    "pulse": 1,
+    "absolutePulse": 801,
+    "quadrature": 26,
+    "state_scheme": "HARM",
+    "analyzer_bar": 201,
+    "analyzer_pulse": 1
    }
   ],
-  "afterStatus": "OK",
-  "afterReasons": [],
+  "afterStatus": "NOOP",
+  "afterReasons": [
+   "Ya está al día: Rekordbox ya tiene exactamente estos cues."
+  ],
   "afterWarnings": [],
   "currentInRekordbox": [
    {
-    "ms": 31209,
-    "color": 6,
-    "comment": "PHA 101",
-    "bar": 16,
+    "ms": 3,
+    "color": 4,
+    "comment": "PHA 000",
+    "bar": 1,
     "pulse": 1
    },
    {
-    "ms": 124868,
-    "color": 1,
-    "comment": "PHA 111",
-    "bar": 64,
-    "pulse": 1
-   },
-   {
-    "ms": 140478,
-    "color": 6,
-    "comment": "PHA 101",
-    "bar": 72,
-    "pulse": 1
-   },
-   {
-    "ms": 202917,
+    "ms": 32272,
     "color": 7,
-    "comment": "PHA 110",
-    "bar": 104,
+    "comment": "PHA 600",
+    "bar": 17,
     "pulse": 1
    },
    {
-    "ms": 234137,
-    "color": 6,
-    "comment": "PHA 101",
-    "bar": 120,
+    "ms": 64541,
+    "color": 4,
+    "comment": "PHA 000",
+    "bar": 33,
     "pulse": 1
    },
    {
-    "ms": 265357,
-    "color": 1,
-    "comment": "PHA 111",
-    "bar": 136,
+    "ms": 96810,
+    "color": 2,
+    "comment": "PHA 200",
+    "bar": 49,
     "pulse": 1
    },
    {
-    "ms": 312186,
-    "color": 3,
-    "comment": "PHA 100",
-    "bar": 160,
+    "ms": 258156,
+    "color": 4,
+    "comment": "PHA 000",
+    "bar": 129,
     "pulse": 1
    },
    {
-    "ms": 343406,
+    "ms": 274290,
     "color": 7,
-    "comment": "PHA 110",
-    "bar": 176,
+    "comment": "PHA 600",
+    "bar": 137,
     "pulse": 1
    },
    {
-    "ms": 374625,
-    "color": 6,
-    "comment": "PHA 101",
-    "bar": 192,
-    "pulse": 1
-   },
-   {
-    "ms": 515114,
+    "ms": 290425,
     "color": 3,
+    "comment": "PHA 300",
+    "bar": 145,
+    "pulse": 1
+   },
+   {
+    "ms": 306559,
+    "color": 1,
     "comment": "PHA 100",
-    "bar": 264,
+    "bar": 153,
+    "pulse": 1
+   },
+   {
+    "ms": 338828,
+    "color": 3,
+    "comment": "PHA 300",
+    "bar": 169,
+    "pulse": 1
+   },
+   {
+    "ms": 403366,
+    "color": 4,
+    "comment": "PHA 000",
+    "bar": 201,
     "pulse": 1
    }
   ],
   "vocalBefore": null,
   "phases": {},
   "firstAudible": {
-   "ms": 30721,
-   "bar": 15,
-   "pulse": 4,
+   "ms": 3,
+   "bar": 1,
+   "pulse": 1,
    "offset_ms": 0
   },
   "analyzerBeat1": null,
-  "bar1Ms": 1941,
+  "bar1Ms": 3,
   "grid": [
    [
-    477,
-    2
-   ],
-   [
-    965,
-    3
-   ],
-   [
-    1453,
-    4
-   ],
-   [
-    1941,
-    1
-   ],
-   [
-    2428,
-    2
-   ],
-   [
-    2916,
-    3
-   ],
-   [
-    3404,
-    4
-   ],
-   [
-    3892,
-    1
-   ],
-   [
-    4380,
-    2
-   ],
-   [
-    4868,
-    3
-   ],
-   [
-    5355,
-    4
-   ],
-   [
-    5843,
-    1
-   ],
-   [
-    6331,
-    2
-   ],
-   [
-    6819,
-    3
-   ],
-   [
-    7307,
-    4
-   ],
-   [
-    7794,
-    1
-   ],
-   [
-    8282,
-    2
-   ],
-   [
-    8770,
-    3
-   ],
-   [
-    9258,
-    4
-   ],
-   [
-    9746,
-    1
-   ],
-   [
-    10233,
-    2
-   ],
-   [
-    10721,
-    3
-   ],
-   [
-    11209,
-    4
-   ],
-   [
-    11697,
-    1
-   ],
-   [
-    12185,
-    2
-   ],
-   [
-    12672,
-    3
-   ],
-   [
-    13160,
-    4
-   ],
-   [
-    13648,
-    1
-   ],
-   [
-    14136,
-    2
-   ],
-   [
-    14624,
-    3
-   ],
-   [
-    15111,
-    4
-   ],
-   [
-    15599,
-    1
-   ],
-   [
-    16087,
-    2
-   ],
-   [
-    16575,
-    3
-   ],
-   [
-    17063,
-    4
-   ],
-   [
-    17550,
-    1
-   ],
-   [
-    18038,
-    2
-   ],
-   [
-    18526,
-    3
-   ],
-   [
-    19014,
-    4
-   ],
-   [
-    19502,
-    1
-   ],
-   [
-    19990,
-    2
-   ],
-   [
-    20477,
-    3
-   ],
-   [
-    20965,
-    4
-   ],
-   [
-    21453,
-    1
-   ],
-   [
-    21941,
-    2
-   ],
-   [
-    22429,
-    3
-   ],
-   [
-    22916,
-    4
-   ],
-   [
-    23404,
-    1
-   ],
-   [
-    23892,
-    2
-   ],
-   [
-    24380,
-    3
-   ],
-   [
-    24868,
-    4
-   ],
-   [
-    25355,
-    1
-   ],
-   [
-    25843,
-    2
-   ],
-   [
-    26331,
-    3
-   ],
-   [
-    26819,
-    4
-   ],
-   [
-    27307,
-    1
-   ],
-   [
-    27794,
-    2
-   ],
-   [
-    28282,
-    3
-   ],
-   [
-    28770,
-    4
-   ],
-   [
-    29258,
-    1
-   ],
-   [
-    29746,
-    2
-   ],
-   [
-    30233,
-    3
-   ],
-   [
-    30721,
-    4
-   ],
-   [
-    31209,
-    1
-   ],
-   [
-    31697,
-    2
-   ],
-   [
-    32185,
-    3
-   ],
-   [
-    32673,
-    4
-   ],
-   [
-    33160,
-    1
-   ],
-   [
-    33648,
-    2
-   ],
-   [
-    34136,
-    3
-   ],
-   [
-    34624,
-    4
-   ],
-   [
-    35112,
-    1
-   ],
-   [
-    35599,
-    2
-   ],
-   [
-    36087,
-    3
-   ],
-   [
-    36575,
-    4
-   ],
-   [
-    37063,
-    1
-   ],
-   [
-    37551,
-    2
-   ],
-   [
-    38038,
-    3
-   ],
-   [
-    38526,
-    4
-   ],
-   [
-    39014,
-    1
-   ],
-   [
-    39502,
-    2
-   ],
-   [
-    39990,
-    3
-   ],
-   [
-    40477,
-    4
-   ],
-   [
-    40965,
-    1
-   ],
-   [
-    41453,
-    2
-   ],
-   [
-    41941,
-    3
-   ],
-   [
-    42429,
-    4
-   ],
-   [
-    42916,
-    1
-   ],
-   [
-    43404,
-    2
-   ],
-   [
-    43892,
-    3
-   ],
-   [
-    44380,
-    4
-   ],
-   [
-    44868,
-    1
-   ],
-   [
-    45356,
-    2
-   ],
-   [
-    45843,
-    3
-   ],
-   [
-    46331,
-    4
-   ],
-   [
-    46819,
-    1
-   ],
-   [
-    47307,
-    2
-   ],
-   [
-    47795,
-    3
-   ],
-   [
-    48282,
-    4
-   ],
-   [
-    48770,
-    1
-   ],
-   [
-    49258,
-    2
-   ],
-   [
-    49746,
-    3
-   ],
-   [
-    50234,
-    4
-   ],
-   [
-    50721,
-    1
-   ],
-   [
-    51209,
-    2
-   ],
-   [
-    51697,
-    3
-   ],
-   [
-    52185,
-    4
-   ],
-   [
-    52673,
-    1
-   ],
-   [
-    53160,
-    2
-   ],
-   [
-    53648,
-    3
-   ],
-   [
-    54136,
-    4
-   ],
-   [
-    54624,
-    1
-   ],
-   [
-    55112,
-    2
-   ],
-   [
-    55599,
-    3
-   ],
-   [
-    56087,
-    4
-   ],
-   [
-    56575,
-    1
-   ],
-   [
-    57063,
-    2
-   ],
-   [
-    57551,
-    3
-   ],
-   [
-    58039,
-    4
-   ],
-   [
-    58526,
-    1
-   ],
-   [
-    59014,
-    2
-   ],
-   [
-    59502,
-    3
-   ],
-   [
-    59990,
-    4
-   ],
-   [
-    60478,
-    1
-   ],
-   [
-    60965,
-    2
-   ],
-   [
-    61453,
-    3
-   ],
-   [
-    61941,
-    4
-   ],
-   [
-    62429,
-    1
-   ],
-   [
-    62917,
-    2
-   ],
-   [
-    63404,
-    3
-   ],
-   [
-    63892,
-    4
-   ],
-   [
-    64380,
-    1
-   ],
-   [
-    64868,
-    2
-   ],
-   [
-    65356,
-    3
-   ],
-   [
-    65843,
-    4
-   ],
-   [
-    66331,
-    1
-   ],
-   [
-    66819,
-    2
-   ],
-   [
-    67307,
-    3
-   ],
-   [
-    67795,
-    4
-   ],
-   [
-    68282,
-    1
-   ],
-   [
-    68770,
-    2
-   ],
-   [
-    69258,
-    3
-   ],
-   [
-    69746,
-    4
-   ],
-   [
-    70234,
-    1
-   ],
-   [
-    70721,
-    2
-   ],
-   [
-    71209,
-    3
-   ],
-   [
-    71697,
-    4
-   ],
-   [
-    72185,
-    1
-   ],
-   [
-    72673,
-    2
-   ],
-   [
-    73161,
-    3
-   ],
-   [
-    73648,
-    4
-   ],
-   [
-    74136,
-    1
-   ],
-   [
-    74624,
-    2
-   ],
-   [
-    75112,
-    3
-   ],
-   [
-    75600,
-    4
-   ],
-   [
-    76087,
-    1
-   ],
-   [
-    76575,
-    2
-   ],
-   [
-    77063,
-    3
-   ],
-   [
-    77551,
-    4
-   ],
-   [
-    78039,
-    1
-   ],
-   [
-    78526,
-    2
-   ],
-   [
-    79014,
-    3
-   ],
-   [
-    79502,
-    4
-   ],
-   [
-    79990,
-    1
-   ],
-   [
-    80478,
-    2
-   ],
-   [
-    80965,
-    3
-   ],
-   [
-    81453,
-    4
-   ],
-   [
-    81941,
-    1
-   ],
-   [
-    82429,
-    2
-   ],
-   [
-    82917,
-    3
-   ],
-   [
-    83404,
-    4
-   ],
-   [
-    83892,
-    1
-   ],
-   [
-    84380,
-    2
-   ],
-   [
-    84868,
-    3
-   ],
-   [
-    85356,
-    4
-   ],
-   [
-    85844,
-    1
-   ],
-   [
-    86331,
-    2
-   ],
-   [
-    86819,
-    3
-   ],
-   [
-    87307,
-    4
-   ],
-   [
-    87795,
-    1
-   ],
-   [
-    88283,
-    2
-   ],
-   [
-    88770,
-    3
-   ],
-   [
-    89258,
-    4
-   ],
-   [
-    89746,
-    1
-   ],
-   [
-    90234,
-    2
-   ],
-   [
-    90722,
-    3
-   ],
-   [
-    91209,
-    4
-   ],
-   [
-    91697,
-    1
-   ],
-   [
-    92185,
-    2
-   ],
-   [
-    92673,
-    3
-   ],
-   [
-    93161,
-    4
-   ],
-   [
-    93648,
-    1
-   ],
-   [
-    94136,
-    2
-   ],
-   [
-    94624,
-    3
-   ],
-   [
-    95112,
-    4
-   ],
-   [
-    95600,
-    1
-   ],
-   [
-    96087,
-    2
-   ],
-   [
-    96575,
-    3
-   ],
-   [
-    97063,
-    4
-   ],
-   [
-    97551,
-    1
-   ],
-   [
-    98039,
-    2
-   ],
-   [
-    98527,
-    3
-   ],
-   [
-    99014,
-    4
-   ],
-   [
-    99502,
-    1
-   ],
-   [
-    99990,
-    2
-   ],
-   [
-    100478,
-    3
-   ],
-   [
-    100966,
-    4
-   ],
-   [
-    101453,
-    1
-   ],
-   [
-    101941,
-    2
-   ],
-   [
-    102429,
-    3
-   ],
-   [
-    102917,
-    4
-   ],
-   [
-    103405,
-    1
-   ],
-   [
-    103892,
-    2
-   ],
-   [
-    104380,
-    3
-   ],
-   [
-    104868,
-    4
-   ],
-   [
-    105356,
-    1
-   ],
-   [
-    105844,
-    2
-   ],
-   [
-    106331,
-    3
-   ],
-   [
-    106819,
-    4
-   ],
-   [
-    107307,
-    1
-   ],
-   [
-    107795,
-    2
-   ],
-   [
-    108283,
-    3
-   ],
-   [
-    108770,
-    4
-   ],
-   [
-    109258,
-    1
-   ],
-   [
-    109746,
-    2
-   ],
-   [
-    110234,
-    3
-   ],
-   [
-    110722,
-    4
-   ],
-   [
-    111210,
-    1
-   ],
-   [
-    111697,
-    2
-   ],
-   [
-    112185,
-    3
-   ],
-   [
-    112673,
-    4
-   ],
-   [
-    113161,
-    1
-   ],
-   [
-    113649,
-    2
-   ],
-   [
-    114136,
-    3
-   ],
-   [
-    114624,
-    4
-   ],
-   [
-    115112,
-    1
-   ],
-   [
-    115600,
-    2
-   ],
-   [
-    116088,
-    3
-   ],
-   [
-    116575,
-    4
-   ],
-   [
-    117063,
-    1
-   ],
-   [
-    117551,
-    2
-   ],
-   [
-    118039,
-    3
-   ],
-   [
-    118527,
-    4
-   ],
-   [
-    119014,
-    1
-   ],
-   [
-    119502,
-    2
-   ],
-   [
-    119990,
-    3
-   ],
-   [
-    120478,
-    4
-   ],
-   [
-    120966,
+    3,
     1
    ],
    [
-    121453,
+    507,
     2
    ],
    [
-    121941,
+    1012,
     3
    ],
    [
-    122429,
+    1516,
     4
    ],
    [
-    122917,
+    2020,
     1
    ],
    [
-    123405,
+    2524,
     2
    ],
    [
-    123892,
+    3028,
     3
    ],
    [
-    124380,
+    3533,
     4
    ],
    [
-    124868,
+    4037,
     1
    ],
    [
-    125356,
+    4541,
     2
    ],
    [
-    125844,
+    5045,
     3
    ],
    [
-    126332,
+    5549,
     4
    ],
    [
-    126819,
+    6054,
     1
    ],
    [
-    127307,
+    6558,
     2
    ],
    [
-    127795,
+    7062,
     3
    ],
    [
-    128283,
+    7566,
     4
    ],
    [
-    128771,
+    8071,
     1
    ],
    [
-    129258,
+    8575,
     2
    ],
    [
-    129746,
+    9079,
     3
    ],
    [
-    130234,
+    9583,
     4
    ],
    [
-    130722,
+    10087,
     1
    ],
    [
-    131210,
+    10592,
     2
    ],
    [
-    131697,
+    11096,
     3
    ],
    [
-    132185,
+    11600,
     4
    ],
    [
-    132673,
+    12104,
     1
    ],
    [
-    133161,
+    12608,
     2
    ],
    [
-    133649,
+    13113,
     3
    ],
    [
-    134136,
+    13617,
     4
    ],
    [
-    134624,
+    14121,
     1
    ],
    [
-    135112,
+    14625,
     2
    ],
    [
-    135600,
+    15129,
     3
    ],
    [
-    136088,
+    15634,
     4
    ],
    [
-    136575,
+    16138,
     1
    ],
    [
-    137063,
+    16642,
     2
    ],
    [
-    137551,
+    17146,
     3
    ],
    [
-    138039,
+    17650,
     4
    ],
    [
-    138527,
+    18155,
     1
    ],
    [
-    139015,
+    18659,
     2
    ],
    [
-    139502,
+    19163,
     3
    ],
    [
-    139990,
+    19667,
     4
    ],
    [
-    140478,
+    20171,
     1
    ],
    [
-    140966,
+    20676,
     2
    ],
    [
-    141454,
+    21180,
     3
    ],
    [
-    141941,
+    21684,
     4
    ],
    [
-    142429,
+    22188,
     1
    ],
    [
-    142917,
+    22692,
     2
    ],
    [
-    143405,
+    23197,
     3
    ],
    [
-    143893,
+    23701,
     4
    ],
    [
-    144380,
+    24205,
     1
    ],
    [
-    144868,
+    24709,
     2
    ],
    [
-    145356,
+    25213,
     3
    ],
    [
-    145844,
+    25718,
     4
    ],
    [
-    146332,
+    26222,
     1
    ],
    [
-    146819,
+    26726,
     2
    ],
    [
-    147307,
+    27230,
     3
    ],
    [
-    147795,
+    27734,
     4
    ],
    [
-    148283,
+    28239,
     1
    ],
    [
-    148771,
+    28743,
     2
    ],
    [
-    149258,
+    29247,
     3
    ],
    [
-    149746,
+    29751,
     4
    ],
    [
-    150234,
+    30255,
     1
    ],
    [
-    150722,
+    30760,
     2
    ],
    [
-    151210,
+    31264,
     3
    ],
    [
-    151698,
+    31768,
     4
    ],
    [
-    152185,
+    32272,
     1
    ],
    [
-    152673,
+    32776,
     2
    ],
    [
-    153161,
+    33281,
     3
    ],
    [
-    153649,
+    33785,
     4
    ],
    [
-    154137,
+    34289,
     1
    ],
    [
-    154624,
+    34793,
     2
    ],
    [
-    155112,
+    35298,
     3
    ],
    [
-    155600,
+    35802,
     4
    ],
    [
-    156088,
+    36306,
     1
    ],
    [
-    156576,
+    36810,
     2
    ],
    [
-    157063,
+    37314,
     3
    ],
    [
-    157551,
+    37819,
     4
    ],
    [
-    158039,
+    38323,
     1
    ],
    [
-    158527,
+    38827,
     2
    ],
    [
-    159015,
+    39331,
     3
    ],
    [
-    159502,
+    39835,
     4
    ],
    [
-    159990,
+    40340,
     1
    ],
    [
-    160478,
+    40844,
     2
    ],
    [
-    160966,
+    41348,
     3
    ],
    [
-    161454,
+    41852,
     4
    ],
    [
-    161941,
+    42356,
     1
    ],
    [
-    162429,
+    42861,
     2
    ],
    [
-    162917,
+    43365,
     3
    ],
    [
-    163405,
+    43869,
     4
    ],
    [
-    163893,
+    44373,
     1
    ],
    [
-    164380,
+    44877,
     2
    ],
    [
-    164868,
+    45382,
     3
    ],
    [
-    165356,
+    45886,
     4
    ],
    [
-    165844,
+    46390,
     1
    ],
    [
-    166332,
+    46894,
     2
    ],
    [
-    166820,
+    47398,
     3
    ],
    [
-    167307,
+    47903,
     4
    ],
    [
-    167795,
+    48407,
     1
    ],
    [
-    168283,
+    48911,
     2
    ],
    [
-    168771,
+    49415,
     3
    ],
    [
-    169259,
+    49919,
     4
    ],
    [
-    169746,
+    50424,
     1
    ],
    [
-    170234,
+    50928,
     2
    ],
    [
-    170722,
+    51432,
     3
    ],
    [
-    171210,
+    51936,
     4
    ],
    [
-    171698,
+    52440,
     1
    ],
    [
-    172185,
+    52945,
     2
    ],
    [
-    172673,
+    53449,
     3
    ],
    [
-    173161,
+    53953,
     4
    ],
    [
-    173649,
+    54457,
     1
    ],
    [
-    174137,
+    54961,
     2
    ],
    [
-    174624,
+    55466,
     3
    ],
    [
-    175112,
+    55970,
     4
    ],
    [
-    175600,
+    56474,
     1
    ],
    [
-    176088,
+    56978,
     2
    ],
    [
-    176576,
+    57482,
     3
    ],
    [
-    177063,
+    57987,
     4
    ],
    [
-    177551,
+    58491,
     1
    ],
    [
-    178039,
+    58995,
     2
    ],
    [
-    178527,
+    59499,
     3
    ],
    [
-    179015,
+    60003,
     4
    ],
    [
-    179503,
+    60508,
     1
    ],
    [
-    179990,
+    61012,
     2
    ],
    [
-    180478,
+    61516,
     3
    ],
    [
-    180966,
+    62020,
     4
    ],
    [
-    181454,
+    62524,
     1
    ],
    [
-    181942,
+    63029,
     2
    ],
    [
-    182429,
+    63533,
     3
    ],
    [
-    182917,
+    64037,
     4
    ],
    [
-    183405,
+    64541,
     1
    ],
    [
-    183893,
+    65046,
     2
    ],
    [
-    184381,
+    65550,
     3
    ],
    [
-    184868,
+    66054,
     4
    ],
    [
-    185356,
+    66558,
     1
    ],
    [
-    185844,
+    67062,
     2
    ],
    [
-    186332,
+    67567,
     3
    ],
    [
-    186820,
+    68071,
     4
    ],
    [
-    187307,
+    68575,
     1
    ],
    [
-    187795,
+    69079,
     2
    ],
    [
-    188283,
+    69583,
     3
    ],
    [
-    188771,
+    70088,
     4
    ],
    [
-    189259,
+    70592,
     1
    ],
    [
-    189746,
+    71096,
     2
    ],
    [
-    190234,
+    71600,
     3
    ],
    [
-    190722,
+    72104,
     4
    ],
    [
-    191210,
+    72609,
     1
    ],
    [
-    191698,
+    73113,
     2
    ],
    [
-    192186,
+    73617,
     3
    ],
    [
-    192673,
+    74121,
     4
    ],
    [
-    193161,
+    74625,
     1
    ],
    [
-    193649,
+    75130,
     2
    ],
    [
-    194137,
+    75634,
     3
    ],
    [
-    194625,
+    76138,
     4
    ],
    [
-    195112,
+    76642,
     1
    ],
    [
-    195600,
+    77146,
     2
    ],
    [
-    196088,
+    77651,
     3
    ],
    [
-    196576,
+    78155,
     4
    ],
    [
-    197064,
+    78659,
     1
    ],
    [
-    197551,
+    79163,
     2
    ],
    [
-    198039,
+    79667,
     3
    ],
    [
-    198527,
+    80172,
     4
    ],
    [
-    199015,
+    80676,
     1
    ],
    [
-    199503,
+    81180,
     2
    ],
    [
-    199990,
+    81684,
     3
    ],
    [
-    200478,
+    82189,
     4
    ],
    [
-    200966,
+    82693,
     1
    ],
    [
-    201454,
+    83197,
     2
    ],
    [
-    201942,
+    83701,
     3
    ],
    [
-    202429,
+    84205,
     4
    ],
    [
-    202917,
+    84710,
     1
    ],
    [
-    203405,
+    85214,
     2
    ],
    [
-    203893,
+    85718,
     3
    ],
    [
-    204381,
+    86222,
     4
    ],
    [
-    204869,
+    86726,
     1
    ],
    [
-    205356,
+    87231,
     2
    ],
    [
-    205844,
+    87735,
     3
    ],
    [
-    206332,
+    88239,
     4
    ],
    [
-    206820,
+    88743,
     1
    ],
    [
-    207308,
+    89247,
     2
    ],
    [
-    207795,
+    89752,
     3
    ],
    [
-    208283,
+    90256,
     4
    ],
    [
-    208771,
+    90760,
     1
    ],
    [
-    209259,
+    91264,
     2
    ],
    [
-    209747,
+    91768,
     3
    ],
    [
-    210234,
+    92273,
     4
    ],
    [
-    210722,
+    92777,
     1
    ],
    [
-    211210,
+    93281,
     2
    ],
    [
-    211698,
+    93785,
     3
    ],
    [
-    212186,
+    94289,
     4
    ],
    [
-    212673,
+    94794,
     1
    ],
    [
-    213161,
+    95298,
     2
    ],
    [
-    213649,
+    95802,
     3
    ],
    [
-    214137,
+    96306,
     4
    ],
    [
-    214625,
+    96810,
     1
    ],
    [
-    215112,
+    97315,
     2
    ],
    [
-    215600,
+    97819,
     3
    ],
    [
-    216088,
+    98323,
     4
    ],
    [
-    216576,
+    98827,
     1
    ],
    [
-    217064,
+    99331,
     2
    ],
    [
-    217551,
+    99836,
     3
    ],
    [
-    218039,
+    100340,
     4
    ],
    [
-    218527,
+    100844,
     1
    ],
    [
-    219015,
+    101348,
     2
    ],
    [
-    219503,
+    101852,
     3
    ],
    [
-    219991,
+    102357,
     4
    ],
    [
-    220478,
+    102861,
     1
    ],
    [
-    220966,
+    103365,
     2
    ],
    [
-    221454,
+    103869,
     3
    ],
    [
-    221942,
+    104373,
     4
    ],
    [
-    222430,
+    104878,
     1
    ],
    [
-    222917,
+    105382,
     2
    ],
    [
-    223405,
+    105886,
     3
    ],
    [
-    223893,
+    106390,
     4
    ],
    [
-    224381,
+    106894,
     1
    ],
    [
-    224869,
+    107399,
     2
    ],
    [
-    225356,
+    107903,
     3
    ],
    [
-    225844,
+    108407,
     4
    ],
    [
-    226332,
+    108911,
     1
    ],
    [
-    226820,
+    109416,
     2
    ],
    [
-    227308,
+    109920,
     3
    ],
    [
-    227795,
+    110424,
     4
    ],
    [
-    228283,
+    110928,
     1
    ],
    [
-    228771,
+    111432,
     2
    ],
    [
-    229259,
+    111937,
     3
    ],
    [
-    229747,
+    112441,
     4
    ],
    [
-    230234,
+    112945,
     1
    ],
    [
-    230722,
+    113449,
     2
    ],
    [
-    231210,
+    113953,
     3
    ],
    [
-    231698,
+    114458,
     4
    ],
    [
-    232186,
+    114962,
     1
    ],
    [
-    232674,
+    115466,
     2
    ],
    [
-    233161,
+    115970,
     3
    ],
    [
-    233649,
+    116474,
     4
    ],
    [
-    234137,
+    116979,
     1
    ],
    [
-    234625,
+    117483,
     2
    ],
    [
-    235113,
+    117987,
     3
    ],
    [
-    235600,
+    118491,
     4
    ],
    [
-    236088,
+    118995,
     1
    ],
    [
-    236576,
+    119500,
     2
    ],
    [
-    237064,
+    120004,
     3
    ],
    [
-    237552,
+    120508,
     4
    ],
    [
-    238039,
+    121012,
     1
    ],
    [
-    238527,
+    121516,
     2
    ],
    [
-    239015,
+    122021,
     3
    ],
    [
-    239503,
+    122525,
     4
    ],
    [
-    239991,
+    123029,
     1
    ],
    [
-    240478,
+    123533,
     2
    ],
    [
-    240966,
+    124037,
     3
    ],
    [
-    241454,
+    124542,
     4
    ],
    [
-    241942,
+    125046,
     1
    ],
    [
-    242430,
+    125550,
     2
    ],
    [
-    242917,
+    126054,
     3
    ],
    [
-    243405,
+    126558,
     4
    ],
    [
-    243893,
+    127063,
     1
    ],
    [
-    244381,
+    127567,
     2
    ],
    [
-    244869,
+    128071,
     3
    ],
    [
-    245357,
+    128575,
     4
    ],
    [
-    245844,
+    129080,
     1
    ],
    [
-    246332,
+    129584,
     2
    ],
    [
-    246820,
+    130088,
     3
    ],
    [
-    247308,
+    130592,
     4
    ],
    [
-    247796,
+    131096,
     1
    ],
    [
-    248283,
+    131600,
     2
    ],
    [
-    248771,
+    132105,
     3
    ],
    [
-    249259,
+    132609,
     4
    ],
    [
-    249747,
+    133113,
     1
    ],
    [
-    250235,
+    133617,
     2
    ],
    [
-    250722,
+    134121,
     3
    ],
    [
-    251210,
+    134626,
     4
    ],
    [
-    251698,
+    135130,
     1
    ],
    [
-    252186,
+    135634,
     2
    ],
    [
-    252674,
+    136138,
     3
    ],
    [
-    253161,
+    136642,
     4
    ],
    [
-    253649,
+    137147,
     1
    ],
    [
-    254137,
+    137651,
     2
    ],
    [
-    254625,
+    138155,
     3
    ],
    [
-    255113,
+    138659,
     4
    ],
    [
-    255600,
+    139164,
     1
    ],
    [
-    256088,
+    139668,
     2
    ],
    [
-    256576,
+    140172,
     3
    ],
    [
-    257064,
+    140676,
     4
    ],
    [
-    257552,
+    141180,
     1
    ],
    [
-    258040,
+    141685,
     2
    ],
    [
-    258527,
+    142189,
     3
    ],
    [
-    259015,
+    142693,
     4
    ],
    [
-    259503,
+    143197,
     1
    ],
    [
-    259991,
+    143701,
     2
    ],
    [
-    260479,
+    144206,
     3
    ],
    [
-    260966,
+    144710,
     4
    ],
    [
-    261454,
+    145214,
     1
    ],
    [
-    261942,
+    145718,
     2
    ],
    [
-    262430,
+    146222,
     3
    ],
    [
-    262918,
+    146727,
     4
    ],
    [
-    263405,
+    147231,
     1
    ],
    [
-    263893,
+    147735,
     2
    ],
    [
-    264381,
+    148239,
     3
    ],
    [
-    264869,
+    148743,
     4
    ],
    [
-    265357,
+    149248,
     1
    ],
    [
-    265844,
+    149752,
     2
    ],
    [
-    266332,
+    150256,
     3
    ],
    [
-    266820,
+    150760,
     4
    ],
    [
-    267308,
+    151264,
     1
    ],
    [
-    267796,
+    151769,
     2
    ],
    [
-    268283,
+    152273,
     3
    ],
    [
-    268771,
+    152777,
     4
    ],
    [
-    269259,
+    153281,
     1
    ],
    [
-    269747,
+    153785,
     2
    ],
    [
-    270235,
+    154290,
     3
    ],
    [
-    270722,
+    154794,
     4
    ],
    [
-    271210,
+    155298,
     1
    ],
    [
-    271698,
+    155802,
     2
    ],
    [
-    272186,
+    156307,
     3
    ],
    [
-    272674,
+    156811,
     4
    ],
    [
-    273162,
+    157315,
     1
    ],
    [
-    273649,
+    157819,
     2
    ],
    [
-    274137,
+    158323,
     3
    ],
    [
-    274625,
+    158828,
     4
    ],
    [
-    275113,
+    159332,
     1
    ],
    [
-    275601,
+    159836,
     2
    ],
    [
-    276088,
+    160340,
     3
    ],
    [
-    276576,
+    160844,
     4
    ],
    [
-    277064,
+    161349,
     1
    ],
    [
-    277552,
+    161853,
     2
    ],
    [
-    278040,
+    162357,
     3
    ],
    [
-    278527,
+    162861,
     4
    ],
    [
-    279015,
+    163365,
     1
    ],
    [
-    279503,
+    163870,
     2
    ],
    [
-    279991,
+    164374,
     3
    ],
    [
-    280479,
+    164878,
     4
    ],
    [
-    280966,
+    165382,
     1
    ],
    [
-    281454,
+    165886,
     2
    ],
    [
-    281942,
+    166391,
     3
    ],
    [
-    282430,
+    166895,
     4
    ],
    [
-    282918,
+    167399,
     1
    ],
    [
-    283405,
+    167903,
     2
    ],
    [
-    283893,
+    168407,
     3
    ],
    [
-    284381,
+    168912,
     4
    ],
    [
-    284869,
+    169416,
     1
    ],
    [
-    285357,
+    169920,
     2
    ],
    [
-    285845,
+    170424,
     3
    ],
    [
-    286332,
+    170928,
     4
    ],
    [
-    286820,
+    171433,
     1
    ],
    [
-    287308,
+    171937,
     2
    ],
    [
-    287796,
+    172441,
     3
    ],
    [
-    288284,
+    172945,
     4
    ],
    [
-    288771,
+    173449,
     1
    ],
    [
-    289259,
+    173954,
     2
    ],
    [
-    289747,
+    174458,
     3
    ],
    [
-    290235,
+    174962,
     4
    ],
    [
-    290723,
+    175466,
     1
    ],
    [
-    291210,
+    175970,
     2
    ],
    [
-    291698,
+    176475,
     3
    ],
    [
-    292186,
+    176979,
     4
    ],
    [
-    292674,
+    177483,
     1
    ],
    [
-    293162,
+    177987,
     2
    ],
    [
-    293649,
+    178491,
     3
    ],
    [
-    294137,
+    178996,
     4
    ],
    [
-    294625,
+    179500,
     1
    ],
    [
-    295113,
+    180004,
     2
    ],
    [
-    295601,
+    180508,
     3
    ],
    [
-    296088,
+    181012,
     4
    ],
    [
-    296576,
+    181517,
     1
    ],
    [
-    297064,
+    182021,
     2
    ],
    [
-    297552,
+    182525,
     3
    ],
    [
-    298040,
+    183029,
     4
    ],
    [
-    298528,
+    183533,
     1
    ],
    [
-    299015,
+    184038,
     2
    ],
    [
-    299503,
+    184542,
     3
    ],
    [
-    299991,
+    185046,
     4
    ],
    [
-    300479,
+    185550,
     1
    ],
    [
-    300967,
+    186055,
     2
    ],
    [
-    301454,
+    186559,
     3
    ],
    [
-    301942,
+    187063,
     4
    ],
    [
-    302430,
+    187567,
     1
    ],
    [
-    302918,
+    188071,
     2
    ],
    [
-    303406,
+    188576,
     3
    ],
    [
-    303893,
+    189080,
     4
    ],
    [
-    304381,
+    189584,
     1
    ],
    [
-    304869,
+    190088,
     2
    ],
    [
-    305357,
+    190592,
     3
    ],
    [
-    305845,
+    191097,
     4
    ],
    [
-    306332,
+    191601,
     1
    ],
    [
-    306820,
+    192105,
     2
    ],
    [
-    307308,
+    192609,
     3
    ],
    [
-    307796,
+    193113,
     4
    ],
    [
-    308284,
+    193618,
     1
    ],
    [
-    308771,
+    194122,
     2
    ],
    [
-    309259,
+    194626,
     3
    ],
    [
-    309747,
+    195130,
     4
    ],
    [
-    310235,
+    195634,
     1
    ],
    [
-    310723,
+    196139,
     2
    ],
    [
-    311210,
+    196643,
     3
    ],
    [
-    311698,
+    197147,
     4
    ],
    [
-    312186,
+    197651,
     1
    ],
    [
-    312674,
+    198155,
     2
    ],
    [
-    313162,
+    198660,
     3
    ],
    [
-    313650,
+    199164,
     4
    ],
    [
-    314137,
+    199668,
     1
    ],
    [
-    314625,
+    200172,
     2
    ],
    [
-    315113,
+    200676,
     3
    ],
    [
-    315601,
+    201181,
     4
    ],
    [
-    316089,
+    201685,
     1
    ],
    [
-    316576,
+    202189,
     2
    ],
    [
-    317064,
+    202693,
     3
    ],
    [
-    317552,
+    203198,
     4
    ],
    [
-    318040,
+    203702,
     1
    ],
    [
-    318528,
+    204206,
     2
    ],
    [
-    319015,
+    204710,
     3
    ],
    [
-    319503,
+    205214,
     4
    ],
    [
-    319991,
+    205719,
     1
    ],
    [
-    320479,
+    206223,
     2
    ],
    [
-    320967,
+    206727,
     3
    ],
    [
-    321454,
+    207231,
     4
    ],
    [
-    321942,
+    207735,
     1
    ],
    [
-    322430,
+    208240,
     2
    ],
    [
-    322918,
+    208744,
     3
    ],
    [
-    323406,
+    209248,
     4
    ],
    [
-    323893,
+    209752,
     1
    ],
    [
-    324381,
+    210256,
     2
    ],
    [
-    324869,
+    210760,
     3
    ],
    [
-    325357,
+    211265,
     4
    ],
    [
-    325845,
+    211769,
     1
    ],
    [
-    326333,
+    212273,
     2
    ],
    [
-    326820,
+    212777,
     3
    ],
    [
-    327308,
+    213282,
     4
    ],
    [
-    327796,
+    213786,
     1
    ],
    [
-    328284,
+    214290,
     2
    ],
    [
-    328772,
+    214794,
     3
    ],
    [
-    329259,
+    215298,
     4
    ],
    [
-    329747,
+    215803,
     1
    ],
    [
-    330235,
+    216307,
     2
    ],
    [
-    330723,
+    216811,
     3
    ],
    [
-    331211,
+    217315,
     4
    ],
    [
-    331698,
+    217819,
     1
    ],
    [
-    332186,
+    218324,
     2
    ],
    [
-    332674,
+    218828,
     3
    ],
    [
-    333162,
+    219332,
     4
    ],
    [
-    333650,
+    219836,
     1
    ],
    [
-    334137,
+    220340,
     2
    ],
    [
-    334625,
+    220845,
     3
    ],
    [
-    335113,
+    221349,
     4
    ],
    [
-    335601,
+    221853,
     1
    ],
    [
-    336089,
+    222357,
     2
    ],
    [
-    336576,
+    222861,
     3
    ],
    [
-    337064,
+    223366,
     4
    ],
    [
-    337552,
+    223870,
     1
    ],
    [
-    338040,
+    224374,
     2
    ],
    [
-    338528,
+    224878,
     3
    ],
    [
-    339016,
+    225382,
     4
    ],
    [
-    339503,
+    225887,
     1
    ],
    [
-    339991,
+    226391,
     2
    ],
    [
-    340479,
+    226895,
     3
    ],
    [
-    340967,
+    227399,
     4
    ],
    [
-    341455,
+    227903,
     1
    ],
    [
-    341942,
+    228408,
     2
    ],
    [
-    342430,
+    228912,
     3
    ],
    [
-    342918,
+    229416,
     4
    ],
    [
-    343406,
+    229920,
     1
    ],
    [
-    343894,
+    230424,
     2
    ],
    [
-    344381,
+    230929,
     3
    ],
    [
-    344869,
+    231433,
     4
    ],
    [
-    345357,
+    231937,
     1
    ],
    [
-    345845,
+    232441,
     2
    ],
    [
-    346333,
+    232946,
     3
    ],
    [
-    346820,
+    233450,
     4
    ],
    [
-    347308,
+    233954,
     1
    ],
    [
-    347796,
+    234458,
     2
    ],
    [
-    348284,
+    234962,
     3
    ],
    [
-    348772,
+    235467,
     4
    ],
    [
-    349259,
+    235971,
     1
    ],
    [
-    349747,
+    236475,
     2
    ],
    [
-    350235,
+    236979,
     3
    ],
    [
-    350723,
+    237483,
     4
    ],
    [
-    351211,
+    237988,
     1
    ],
    [
-    351699,
+    238492,
     2
    ],
    [
-    352186,
+    238996,
     3
    ],
    [
-    352674,
+    239500,
     4
    ],
    [
-    353162,
+    240004,
     1
    ],
    [
-    353650,
+    240509,
     2
    ],
    [
-    354138,
+    241013,
     3
    ],
    [
-    354625,
+    241517,
     4
    ],
    [
-    355113,
+    242021,
     1
    ],
    [
-    355601,
+    242525,
     2
    ],
    [
-    356089,
+    243030,
     3
    ],
    [
-    356577,
+    243534,
     4
    ],
    [
-    357064,
+    244038,
     1
    ],
    [
-    357552,
+    244542,
     2
    ],
    [
-    358040,
+    245046,
     3
    ],
    [
-    358528,
+    245551,
     4
    ],
    [
-    359016,
+    246055,
     1
    ],
    [
-    359503,
+    246559,
     2
    ],
    [
-    359991,
+    247063,
     3
    ],
    [
-    360479,
+    247567,
     4
    ],
    [
-    360967,
+    248072,
     1
    ],
    [
-    361455,
+    248576,
     2
    ],
    [
-    361942,
+    249080,
     3
    ],
    [
-    362430,
+    249584,
     4
    ],
    [
-    362918,
+    250088,
     1
    ],
    [
-    363406,
+    250593,
     2
    ],
    [
-    363894,
+    251097,
     3
    ],
    [
-    364381,
+    251601,
     4
    ],
    [
-    364869,
+    252105,
     1
    ],
    [
-    365357,
+    252609,
     2
    ],
    [
-    365845,
+    253114,
     3
    ],
    [
-    366333,
+    253618,
     4
    ],
    [
-    366821,
+    254122,
     1
    ],
    [
-    367308,
+    254626,
     2
    ],
    [
-    367796,
+    255130,
     3
    ],
    [
-    368284,
+    255635,
     4
    ],
    [
-    368772,
+    256139,
     1
    ],
    [
-    369260,
+    256643,
     2
    ],
    [
-    369747,
+    257147,
     3
    ],
    [
-    370235,
+    257651,
     4
    ],
    [
-    370723,
+    258156,
     1
    ],
    [
-    371211,
+    258660,
     2
    ],
    [
-    371699,
+    259164,
     3
    ],
    [
-    372186,
+    259668,
     4
    ],
    [
-    372674,
+    260173,
     1
    ],
    [
-    373162,
+    260677,
     2
    ],
    [
-    373650,
+    261181,
     3
    ],
    [
-    374138,
+    261685,
     4
    ],
    [
-    374625,
+    262189,
     1
    ],
    [
-    375113,
+    262694,
     2
    ],
    [
-    375601,
+    263198,
     3
    ],
    [
-    376089,
+    263702,
     4
    ],
    [
-    376577,
+    264206,
     1
    ],
    [
-    377064,
+    264710,
     2
    ],
    [
-    377552,
+    265215,
     3
    ],
    [
-    378040,
+    265719,
     4
    ],
    [
-    378528,
+    266223,
     1
    ],
    [
-    379016,
+    266727,
     2
    ],
    [
-    379504,
+    267231,
     3
    ],
    [
-    379991,
+    267736,
     4
    ],
    [
-    380479,
+    268240,
     1
    ],
    [
-    380967,
+    268744,
     2
    ],
    [
-    381455,
+    269248,
     3
    ],
    [
-    381943,
+    269752,
     4
    ],
    [
-    382430,
+    270257,
     1
    ],
    [
-    382918,
+    270761,
     2
    ],
    [
-    383406,
+    271265,
     3
    ],
    [
-    383894,
+    271769,
     4
    ],
    [
-    384382,
+    272273,
     1
    ],
    [
-    384869,
+    272778,
     2
    ],
    [
-    385357,
+    273282,
     3
    ],
    [
-    385845,
+    273786,
     4
    ],
    [
-    386333,
+    274290,
     1
    ],
    [
-    386821,
+    274794,
     2
    ],
    [
-    387308,
+    275299,
     3
    ],
    [
-    387796,
+    275803,
     4
    ],
    [
-    388284,
+    276307,
     1
    ],
    [
-    388772,
+    276811,
     2
    ],
    [
-    389260,
+    277315,
     3
    ],
    [
-    389747,
+    277820,
     4
    ],
    [
-    390235,
+    278324,
     1
    ],
    [
-    390723,
+    278828,
     2
    ],
    [
-    391211,
+    279332,
     3
    ],
    [
-    391699,
+    279837,
     4
    ],
    [
-    392187,
+    280341,
     1
    ],
    [
-    392674,
+    280845,
     2
    ],
    [
-    393162,
+    281349,
     3
    ],
    [
-    393650,
+    281853,
     4
    ],
    [
-    394138,
+    282358,
     1
    ],
    [
-    394626,
+    282862,
     2
    ],
    [
-    395113,
+    283366,
     3
    ],
    [
-    395601,
+    283870,
     4
    ],
    [
-    396089,
+    284374,
     1
    ],
    [
-    396577,
+    284879,
     2
    ],
    [
-    397065,
+    285383,
     3
    ],
    [
-    397552,
+    285887,
     4
    ],
    [
-    398040,
+    286391,
     1
    ],
    [
-    398528,
+    286895,
     2
    ],
    [
-    399016,
+    287400,
     3
    ],
    [
-    399504,
+    287904,
     4
    ],
    [
-    399991,
+    288408,
     1
    ],
    [
-    400479,
+    288912,
     2
    ],
    [
-    400967,
+    289416,
     3
    ],
    [
-    401455,
+    289921,
     4
    ],
    [
-    401943,
+    290425,
     1
    ],
    [
-    402430,
+    290929,
     2
    ],
    [
-    402918,
+    291433,
     3
    ],
    [
-    403406,
+    291937,
     4
    ],
    [
-    403894,
+    292442,
     1
    ],
    [
-    404382,
+    292946,
     2
    ],
    [
-    404870,
+    293450,
     3
    ],
    [
-    405357,
+    293954,
     4
    ],
    [
-    405845,
+    294458,
     1
    ],
    [
-    406333,
+    294963,
     2
    ],
    [
-    406821,
+    295467,
     3
    ],
    [
-    407309,
+    295971,
     4
    ],
    [
-    407796,
+    296475,
     1
    ],
    [
-    408284,
+    296979,
     2
    ],
    [
-    408772,
+    297484,
     3
    ],
    [
-    409260,
+    297988,
     4
    ],
    [
-    409748,
+    298492,
     1
    ],
    [
-    410235,
+    298996,
     2
    ],
    [
-    410723,
+    299500,
     3
    ],
    [
-    411211,
+    300005,
     4
    ],
    [
-    411699,
+    300509,
     1
    ],
    [
-    412187,
+    301013,
     2
    ],
    [
-    412674,
+    301517,
     3
    ],
    [
-    413162,
+    302021,
     4
    ],
    [
-    413650,
+    302526,
     1
    ],
    [
-    414138,
+    303030,
     2
    ],
    [
-    414626,
+    303534,
     3
    ],
    [
-    415113,
+    304038,
     4
    ],
    [
-    415601,
+    304542,
     1
    ],
    [
-    416089,
+    305047,
     2
    ],
    [
-    416577,
+    305551,
     3
    ],
    [
-    417065,
+    306055,
     4
    ],
    [
-    417552,
+    306559,
     1
    ],
    [
-    418040,
+    307064,
     2
    ],
    [
-    418528,
+    307568,
     3
    ],
    [
-    419016,
+    308072,
     4
    ],
    [
-    419504,
+    308576,
     1
    ],
    [
-    419992,
+    309080,
     2
    ],
    [
-    420479,
+    309585,
     3
    ],
    [
-    420967,
+    310089,
     4
    ],
    [
-    421455,
+    310593,
     1
    ],
    [
-    421943,
+    311097,
     2
    ],
    [
-    422431,
+    311601,
     3
    ],
    [
-    422918,
+    312106,
     4
    ],
    [
-    423406,
+    312610,
     1
    ],
    [
-    423894,
+    313114,
     2
    ],
    [
-    424382,
+    313618,
     3
    ],
    [
-    424870,
+    314122,
     4
    ],
    [
-    425357,
+    314627,
     1
    ],
    [
-    425845,
+    315131,
     2
    ],
    [
-    426333,
+    315635,
     3
    ],
    [
-    426821,
+    316139,
     4
    ],
    [
-    427309,
+    316643,
     1
    ],
    [
-    427796,
+    317148,
     2
    ],
    [
-    428284,
+    317652,
     3
    ],
    [
-    428772,
+    318156,
     4
    ],
    [
-    429260,
+    318660,
     1
    ],
    [
-    429748,
+    319164,
     2
    ],
    [
-    430235,
+    319669,
     3
    ],
    [
-    430723,
+    320173,
     4
    ],
    [
-    431211,
+    320677,
     1
    ],
    [
-    431699,
+    321181,
     2
    ],
    [
-    432187,
+    321685,
     3
    ],
    [
-    432675,
+    322190,
     4
    ],
    [
-    433162,
+    322694,
     1
    ],
    [
-    433650,
+    323198,
     2
    ],
    [
-    434138,
+    323702,
     3
    ],
    [
-    434626,
+    324206,
     4
    ],
    [
-    435114,
+    324711,
     1
    ],
    [
-    435601,
+    325215,
     2
    ],
    [
-    436089,
+    325719,
     3
    ],
    [
-    436577,
+    326223,
     4
    ],
    [
-    437065,
+    326727,
     1
    ],
    [
-    437553,
+    327232,
     2
    ],
    [
-    438040,
+    327736,
     3
    ],
    [
-    438528,
+    328240,
     4
    ],
    [
-    439016,
+    328744,
     1
    ],
    [
-    439504,
+    329248,
     2
    ],
    [
-    439992,
+    329753,
     3
    ],
    [
-    440479,
+    330257,
     4
    ],
    [
-    440967,
+    330761,
     1
    ],
    [
-    441455,
+    331265,
     2
    ],
    [
-    441943,
+    331769,
     3
    ],
    [
-    442431,
+    332274,
     4
    ],
    [
-    442918,
+    332778,
     1
    ],
    [
-    443406,
+    333282,
     2
    ],
    [
-    443894,
+    333786,
     3
    ],
    [
-    444382,
+    334290,
     4
    ],
    [
-    444870,
+    334795,
     1
    ],
    [
-    445358,
+    335299,
     2
    ],
    [
-    445845,
+    335803,
     3
    ],
    [
-    446333,
+    336307,
     4
    ],
    [
-    446821,
+    336812,
     1
    ],
    [
-    447309,
+    337316,
     2
    ],
    [
-    447797,
+    337820,
     3
    ],
    [
-    448284,
+    338324,
     4
    ],
    [
-    448772,
+    338828,
     1
    ],
    [
-    449260,
+    339333,
     2
    ],
    [
-    449748,
+    339837,
     3
    ],
    [
-    450236,
+    340341,
     4
    ],
    [
-    450723,
+    340845,
     1
    ],
    [
-    451211,
+    341349,
     2
    ],
    [
-    451699,
+    341854,
     3
    ],
    [
-    452187,
+    342358,
     4
    ],
    [
-    452675,
+    342862,
     1
    ],
    [
-    453162,
+    343366,
     2
    ],
    [
-    453650,
+    343870,
     3
    ],
    [
-    454138,
+    344375,
     4
    ],
    [
-    454626,
+    344879,
     1
    ],
    [
-    455114,
+    345383,
     2
    ],
    [
-    455601,
+    345887,
     3
    ],
    [
-    456089,
+    346391,
     4
    ],
    [
-    456577,
+    346896,
     1
    ],
    [
-    457065,
+    347400,
     2
    ],
    [
-    457553,
+    347904,
     3
    ],
    [
-    458040,
+    348408,
     4
    ],
    [
-    458528,
+    348912,
     1
    ],
    [
-    459016,
+    349417,
     2
    ],
    [
-    459504,
+    349921,
     3
    ],
    [
-    459992,
+    350425,
     4
    ],
    [
-    460480,
+    350929,
     1
    ],
    [
-    460967,
+    351433,
     2
    ],
    [
-    461455,
+    351938,
     3
    ],
    [
-    461943,
+    352442,
     4
    ],
    [
-    462431,
+    352946,
     1
    ],
    [
-    462919,
+    353450,
     2
    ],
    [
-    463406,
+    353955,
     3
    ],
    [
-    463894,
+    354459,
     4
    ],
    [
-    464382,
+    354963,
     1
    ],
    [
-    464870,
+    355467,
     2
    ],
    [
-    465358,
+    355971,
     3
    ],
    [
-    465845,
+    356476,
     4
    ],
    [
-    466333,
+    356980,
     1
    ],
    [
-    466821,
+    357484,
     2
    ],
    [
-    467309,
+    357988,
     3
    ],
    [
-    467797,
+    358492,
     4
    ],
    [
-    468284,
+    358997,
     1
    ],
    [
-    468772,
+    359501,
     2
    ],
    [
-    469260,
+    360005,
     3
    ],
    [
-    469748,
+    360509,
     4
    ],
    [
-    470236,
+    361013,
     1
    ],
    [
-    470723,
+    361518,
     2
    ],
    [
-    471211,
+    362022,
     3
    ],
    [
-    471699,
+    362526,
     4
    ],
    [
-    472187,
+    363030,
     1
    ],
    [
-    472675,
+    363534,
     2
    ],
    [
-    473163,
+    364039,
     3
    ],
    [
-    473650,
+    364543,
     4
    ],
    [
-    474138,
+    365047,
     1
    ],
    [
-    474626,
+    365551,
     2
    ],
    [
-    475114,
+    366055,
     3
    ],
    [
-    475602,
+    366560,
     4
    ],
    [
-    476089,
+    367064,
     1
    ],
    [
-    476577,
+    367568,
     2
    ],
    [
-    477065,
+    368072,
     3
    ],
    [
-    477553,
+    368576,
     4
    ],
    [
-    478041,
+    369081,
     1
    ],
    [
-    478528,
+    369585,
     2
    ],
    [
-    479016,
+    370089,
     3
    ],
    [
-    479504,
+    370593,
     4
    ],
    [
-    479992,
+    371097,
     1
    ],
    [
-    480480,
+    371602,
     2
    ],
    [
-    480967,
+    372106,
     3
    ],
    [
-    481455,
+    372610,
     4
    ],
    [
-    481943,
+    373114,
     1
    ],
    [
-    482431,
+    373618,
     2
    ],
    [
-    482919,
+    374123,
     3
    ],
    [
-    483406,
+    374627,
     4
    ],
    [
-    483894,
+    375131,
     1
    ],
    [
-    484382,
+    375635,
     2
    ],
    [
-    484870,
+    376139,
     3
    ],
    [
-    485358,
+    376644,
     4
    ],
    [
-    485846,
+    377148,
     1
    ],
    [
-    486333,
+    377652,
     2
    ],
    [
-    486821,
+    378156,
     3
    ],
    [
-    487309,
+    378660,
     4
    ],
    [
-    487797,
+    379165,
     1
    ],
    [
-    488285,
+    379669,
     2
    ],
    [
-    488772,
+    380173,
     3
    ],
    [
-    489260,
+    380677,
     4
    ],
    [
-    489748,
+    381181,
     1
    ],
    [
-    490236,
+    381686,
     2
    ],
    [
-    490724,
+    382190,
     3
    ],
    [
-    491211,
+    382694,
     4
    ],
    [
-    491699,
+    383198,
     1
    ],
    [
-    492187,
+    383703,
     2
    ],
    [
-    492675,
+    384207,
     3
    ],
    [
-    493163,
+    384711,
     4
    ],
    [
-    493650,
+    385215,
     1
    ],
    [
-    494138,
+    385719,
     2
    ],
    [
-    494626,
+    386224,
     3
    ],
    [
-    495114,
+    386728,
     4
    ],
    [
-    495602,
+    387232,
     1
    ],
    [
-    496089,
+    387736,
     2
    ],
    [
-    496577,
+    388240,
     3
    ],
    [
-    497065,
+    388745,
     4
    ],
    [
-    497553,
+    389249,
     1
    ],
    [
-    498041,
+    389753,
     2
    ],
    [
-    498529,
+    390257,
     3
    ],
    [
-    499016,
+    390761,
     4
    ],
    [
-    499504,
+    391266,
     1
    ],
    [
-    499992,
+    391770,
     2
    ],
    [
-    500480,
+    392274,
     3
    ],
    [
-    500968,
+    392778,
     4
    ],
    [
-    501455,
+    393282,
     1
    ],
    [
-    501943,
+    393787,
     2
    ],
    [
-    502431,
+    394291,
     3
    ],
    [
-    502919,
+    394795,
     4
    ],
    [
-    503407,
+    395299,
     1
    ],
    [
-    503894,
+    395803,
     2
    ],
    [
-    504382,
+    396308,
     3
    ],
    [
-    504870,
+    396812,
     4
    ],
    [
-    505358,
+    397316,
     1
    ],
    [
-    505846,
+    397820,
     2
    ],
    [
-    506333,
+    398324,
     3
    ],
    [
-    506821,
+    398829,
     4
    ],
    [
-    507309,
+    399333,
     1
    ],
    [
-    507797,
+    399837,
     2
    ],
    [
-    508285,
+    400341,
     3
    ],
    [
-    508772,
+    400845,
     4
    ],
    [
-    509260,
+    401350,
     1
    ],
    [
-    509748,
+    401854,
     2
    ],
    [
-    510236,
+    402358,
     3
    ],
    [
-    510724,
+    402862,
     4
    ],
    [
-    511211,
+    403366,
     1
    ],
    [
-    511699,
+    403871,
     2
    ],
    [
-    512187,
+    404375,
     3
    ],
    [
-    512675,
+    404879,
     4
    ],
    [
-    513163,
+    405383,
     1
    ],
    [
-    513651,
+    405887,
     2
    ],
    [
-    514138,
+    406392,
     3
    ],
    [
-    514626,
+    406896,
     4
    ],
    [
-    515114,
+    407400,
     1
    ],
    [
-    515602,
+    407904,
     2
    ],
    [
-    516090,
+    408408,
     3
    ],
    [
-    516577,
+    408913,
     4
    ],
    [
-    517065,
+    409417,
     1
    ],
    [
-    517553,
+    409921,
     2
    ],
    [
-    518041,
+    410425,
     3
    ],
    [
-    518529,
+    410930,
     4
    ],
    [
-    519016,
+    411434,
     1
    ],
    [
-    519504,
+    411938,
     2
    ],
    [
-    519992,
+    412442,
     3
    ],
    [
-    520480,
+    412946,
     4
    ],
    [
-    520968,
+    413451,
     1
    ],
    [
-    521455,
+    413955,
     2
    ],
    [
-    521943,
+    414459,
     3
    ],
    [
-    522431,
+    414963,
     4
    ],
    [
-    522919,
+    415467,
     1
    ],
    [
-    523407,
+    415972,
     2
    ],
    [
-    523894,
+    416476,
     3
    ],
    [
-    524382,
+    416980,
     4
    ],
    [
-    524870,
+    417484,
     1
    ],
    [
-    525358,
+    417988,
     2
    ],
    [
-    525846,
+    418493,
     3
    ],
    [
-    526334,
+    418997,
     4
    ],
    [
-    526821,
+    419501,
     1
    ],
    [
-    527309,
+    420005,
     2
    ],
    [
-    527797,
+    420509,
     3
    ],
    [
-    528285,
+    421014,
     4
    ],
    [
-    528773,
+    421518,
     1
    ],
    [
-    529260,
+    422022,
     2
    ],
    [
-    529748,
+    422526,
     3
    ],
    [
-    530236,
+    423030,
     4
    ],
    [
-    530724,
+    423535,
     1
    ],
    [
-    531212,
+    424039,
     2
    ],
    [
-    531699,
+    424543,
     3
    ],
    [
-    532187,
+    425047,
     4
    ],
    [
-    532675,
+    425551,
     1
    ],
    [
-    533163,
+    426056,
     2
    ],
    [
-    533651,
+    426560,
     3
    ],
    [
-    534138,
+    427064,
     4
    ],
    [
-    534626,
+    427568,
     1
    ],
    [
-    535114,
+    428072,
     2
    ],
    [
-    535602,
+    428577,
     3
    ],
    [
-    536090,
+    429081,
     4
    ],
    [
-    536577,
+    429585,
     1
    ],
    [
-    537065,
+    430089,
     2
    ],
    [
-    537553,
+    430594,
     3
    ],
    [
-    538041,
+    431098,
     4
    ],
    [
-    538529,
+    431602,
     1
    ],
    [
-    539017,
+    432106,
     2
    ],
    [
-    539504,
+    432610,
     3
    ],
    [
-    539992,
+    433115,
     4
    ],
    [
-    540480,
+    433619,
     1
    ],
    [
-    540968,
+    434123,
     2
    ],
    [
-    541456,
+    434627,
     3
    ],
    [
-    541943,
+    435131,
     4
    ],
    [
-    542431,
+    435636,
     1
    ],
    [
-    542919,
+    436140,
     2
    ],
    [
-    543407,
+    436644,
     3
    ],
    [
-    543895,
+    437148,
     4
    ],
    [
-    544382,
+    437652,
     1
    ],
    [
-    544870,
+    438157,
     2
    ],
    [
-    545358,
+    438661,
     3
    ],
    [
-    545846,
+    439165,
     4
    ],
    [
-    546334,
+    439669,
     1
    ],
    [
-    546821,
+    440173,
     2
    ],
    [
-    547309,
+    440678,
     3
    ],
    [
-    547797,
+    441182,
     4
    ],
    [
-    548285,
+    441686,
     1
    ],
    [
-    548773,
+    442190,
     2
    ],
    [
-    549260,
+    442694,
     3
    ],
    [
-    549748,
+    443199,
     4
    ],
    [
-    550236,
+    443703,
     1
    ],
    [
-    550724,
+    444207,
     2
    ],
    [
-    551212,
+    444711,
     3
    ],
    [
-    551699,
+    445215,
     4
    ],
    [
-    552187,
+    445720,
     1
    ],
    [
-    552675,
+    446224,
     2
    ],
    [
-    553163,
+    446728,
     3
    ],
    [
-    553651,
+    447232,
     4
    ],
    [
-    554139,
+    447736,
     1
    ],
    [
-    554626,
+    448241,
     2
    ],
    [
-    555114,
+    448745,
     3
    ],
    [
-    555602,
+    449249,
     4
    ],
    [
-    556090,
+    449753,
     1
    ],
    [
-    556578,
+    450257,
     2
    ],
    [
-    557065,
+    450762,
     3
    ],
    [
-    557553,
+    451266,
     4
    ],
    [
-    558041,
+    451770,
     1
    ],
    [
-    558529,
+    452274,
     2
    ],
    [
-    559017,
+    452778,
     3
    ],
    [
-    559504,
+    453283,
     4
    ],
    [
-    559992,
+    453787,
     1
    ],
    [
-    560480,
+    454291,
     2
    ],
    [
-    560968,
+    454795,
     3
    ],
    [
-    561456,
+    455299,
     4
-   ],
-   [
-    561943,
-    1
    ]
   ],
-  "firstAudibleMs": 30721,
+  "firstAudibleMs": 3,
   "quadratures": null,
   "quadratureInfo": null,
   "sections": {
@@ -5271,20 +4230,12 @@
   },
   "phaDecided": [
    {
-    "kind": "voz_reemplazada",
-    "text": "Una respuesta de voz tuya (3:23–3:39) se reemplazó por el detector: desde el 7/12 «voz» tiene una definición oficial (algo cantado que chocaría con otra vocal; los recortes cortos no cuentan) y esa respuesta no la cumplía (criterio anterior a HARM; reemplazada según la muestra escuchada el 7/12)."
-   },
-   {
-    "kind": "voz_reemplazada",
-    "text": "Una respuesta de voz tuya (4:26–4:41) se reemplazó por el detector: desde el 7/12 «voz» tiene una definición oficial (algo cantado que chocaría con otra vocal; los recortes cortos no cuentan) y esa respuesta no la cumplía (criterio anterior a HARM; reemplazada según la muestra escuchada el 7/12)."
-   },
-   {
-    "kind": "voz_reemplazada",
-    "text": "Una respuesta de voz tuya (4:26–4:41, 4:41–4:57) se reemplazó por el detector: desde el 7/12 «voz» tiene una definición oficial (algo cantado que chocaría con otra vocal; los recortes cortos no cuentan) y esa respuesta no la cumplía (criterio anterior a HARM; reemplazada según la muestra escuchada el 7/12)."
+    "kind": "empate_lejano",
+    "text": "En 2 bloques (4:18, 5:55) el análisis no pudo decidir entre dos colores lejanos: quedaron en Neutro. No hace falta que respondas nada."
    },
    {
     "kind": "compresion",
-    "text": "El tema tenía 13 cambios de color y Rekordbox admite 10 cues: se ocultaron los más chicos (quedaron 9). La voz y los límites de sección no se tocaron. Esto lo resolvió PHA solo: no hay nada que responder."
+    "text": "El tema tenía 17 cambios de color y Rekordbox admite 10 cues: se ocultaron los más chicos (quedaron 10). La voz y los límites de sección no se tocaron. Esto lo resolvió PHA solo: no hay nada que responder."
    }
   ]
  },

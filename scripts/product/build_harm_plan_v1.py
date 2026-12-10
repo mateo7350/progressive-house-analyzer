@@ -278,8 +278,8 @@ def human_cue_decision_conflicts(new_cues: list[dict], human_cue_decision: dict,
     return conflicts
 
 
-def _compress_if_over_limit(rows: list[dict], projected_cues: list[dict],
-                            forced_starts: tuple = ()) -> tuple[list[dict], str | None, dict | None]:
+def _compress_if_over_limit(rows: list[dict],
+                            projected_cues: list[dict]) -> tuple[list[dict], str | None, dict | None]:
     """2026-11-11: connects cue_plan_adapter_v1.compress_harm_quadratures() - written and tested earlier
     but never called from anywhere real (confirmed by a real search: no caller besides its own test file).
     Only ever called when ``projected_cues`` already exceeds Rekordbox's real cap - a track that already
@@ -301,16 +301,8 @@ def _compress_if_over_limit(rows: list[dict], projected_cues: list[dict],
     "lo comprimido se informa siempre, nunca en silencio" (point 2 of this round's own request)."""
     if len(projected_cues) <= MAX_REKORDBOX_MEMORY_CUES:
         return projected_cues, None, None
-    plan = cpa.compress_harm_quadratures(rows, cap=MAX_REKORDBOX_MEMORY_CUES, forced_cuts=forced_starts)
+    plan = cpa.compress_harm_quadratures(rows, cap=MAX_REKORDBOX_MEMORY_CUES)
     if plan["status"] == "irresoluble":
-        # 2026-11-11 (Secciones de energía, point 3 - "nunca en silencio"): a forced section-boundary cut
-        # is the one new thing that can turn an otherwise-resolvable track irresoluble - checked honestly
-        # by re-running the SAME compression without the forced cuts, never guessed, so Review gets the
-        # real reason (sections vs. voice) instead of one generic message for both.
-        if forced_starts:
-            without = cpa.compress_harm_quadratures(rows, cap=MAX_REKORDBOX_MEMORY_CUES)
-            if without["status"] != "irresoluble":
-                return projected_cues, "irresoluble_por_secciones", plan["plan"]
         return projected_cues, "irresoluble", plan["plan"]
     return plan["cues"], "comprimido", plan["plan"]
 
@@ -358,32 +350,23 @@ def section_phrase_bonus_residue(section_decisions: dict, grid: list[dict] | Non
     return vote["residue"] if vote["status"] in ("agree", "majority") else None
 
 
-def map_section_boundaries(section_decisions: dict, windows: list[dict]) -> dict:
-    """2026-11-11 (Secciones de energía, Fase 1, points 1/3): snaps each "marcado" section-boundary
-    decision's real absolute ``seconds`` to the START of whichever cuadratura window it lands closest to -
-    mate's own accepted margin ("se lleva al bloque de 8 compases más cercano"), reusing this module's own
-    quadrature_windows() starts directly rather than inventing a second notion of where a boundary can
-    land. A tipo that is None or answered "no_existe" contributes no forced cut - that transition simply
-    does not apply to this track, not an error.
-
-    Order is validated against SECCION_TIPOS's own fixed sequence (Intro<BuildUp<Main<BuildDown<Outro,
-    i.e. intro_buildup<buildup_main<main_builddown<builddown_outro). A real disagreement there
-    (``order_conflict``=True) means NONE of the marks are trusted as forced cuts this run - never half-
-    applied, same "nunca en silencio" rule as every other human decision in this module; the caller
-    surfaces the conflict for Review instead of guessing which mark is wrong."""
+def map_section_boundaries(section_decisions: dict | None, grid: list[dict] | None) -> dict:
+    """Where mate's section marks sit: each "marcado" one on the nearest bar-1 of the real grid, never on the cuadratura
+    or phrase grid. They become hot cues (section_hotcues_v1) and a vote on the phrase; they never cut or protect a
+    memory cue, which follow the harmony alone. ``order_conflict``: the marks do not go strictly forward in the fixed
+    Intro < Build Up < Main < Build Down < Outro order, so none of them is used."""
+    loc = Locator(grid or [])
     boundaries = []
     for tipo in hd.SECCION_TIPOS:
         d = (section_decisions or {}).get(tipo)
-        if d is None or d.get("answer") != "marcado" or not windows:
+        if d is None or d.get("answer") != "marcado":
             continue
-        seconds = float(d["seconds"])
-        nearest = min(windows, key=lambda w: abs(w["start_seconds"] - seconds))
-        boundaries.append({"tipo": tipo, "seconds": seconds, "quadrature": nearest["quadrature"],
-                           "window_start_seconds": nearest["start_seconds"]})
-    quadratures = [b["quadrature"] for b in boundaries]
-    order_conflict = any(a >= b for a, b in zip(quadratures, quadratures[1:]))
-    return {"boundaries": boundaries, "order_conflict": order_conflict,
-            "forced_quadratures": [] if order_conflict else sorted(set(quadratures))}
+        index = loc.nearest_downbeat_index(float(d["seconds"]) * 1000.0)
+        if index is None:
+            continue
+        boundaries.append({"tipo": tipo, "seconds": float(d["seconds"]), "bar_seconds": loc.times[index] / 1000.0})
+    times = [b["bar_seconds"] for b in boundaries]
+    return {"boundaries": boundaries, "order_conflict": any(a >= b for a, b in zip(times, times[1:]))}
 
 
 def translate_global_shift(old_cue0_ms: float, grid_sorted: list[dict], shift_bars: int, shift_beats: int = 0) -> int:
@@ -596,24 +579,17 @@ def validate_harm_plan(plan: dict) -> list[str]:
     return problems
 
 
-def plan_from_rows(rows: list[dict], forced_starts: tuple = ()) -> tuple[list[dict], int]:
+def plan_from_rows(rows: list[dict]) -> tuple[list[dict], int]:
     """Step 5: rows (one per quadrature, already colored) -> compressed runs -> project_state_runs() ->
-    projected cues. Returns (projected_cues, n_removed_by_compression).
-
-    forced_starts (2026-11-11, Secciones de energía): real quadrature NUMBERS (rows[i]["quadrature"]) where
-    a human-marked section boundary must start its own run, even when the color on both sides is identical
-    - that run is marked "protected" so project_state_runs()'s own excursion-removal compression can never
-    delete it silently."""
-    forced = set(forced_starts)
+    projected cues. Returns (projected_cues, n_removed_by_compression)."""
     runs, i = [], 0
     while i < len(rows):
         j = i + 1
-        while j < len(rows) and rows[j]["state_bits"] == rows[i]["state_bits"] and rows[j]["quadrature"] not in forced:
+        while j < len(rows) and rows[j]["state_bits"] == rows[i]["state_bits"]:
             j += 1
         runs.append({"run": len(runs) + 1, "start_quadrature": rows[i]["quadrature"], "end_quadrature": rows[j - 1]["quadrature"],
                      "start_seconds": rows[i]["start_seconds"], "end_seconds": rows[j - 1]["end_seconds"],
-                     "state_bits": rows[i]["state_bits"], "color": None, "quadrature_count": j - i,
-                     "protected": rows[i]["quadrature"] in forced})
+                     "state_bits": rows[i]["state_bits"], "color": None, "quadrature_count": j - i})
         i = j
     removed, cues = project_state_runs(runs, protect_vocal_transitions=True)
     projected_cues = []
@@ -691,11 +667,9 @@ def build_harm_plan(path: str, grid: list[dict], cue0_ms: float, n_quadratures: 
     before these parameters existed - this module still never writes to disk itself.
 
     human_section_decisions (2026-11-11, Secciones de energía, Fase 1): human_decisions_v1.
-    section_decisions()'s own output (dict tipo -> latest closed 'seccion' decision, or None) - mapped
-    here, once the real origin/windows are known, into forced cuadratura cuts (map_section_boundaries())
-    that plan_from_rows()/_compress_if_over_limit() must never merge across. The result is carried back as
-    ``section_plan`` (``{"boundaries", "order_conflict", "forced_quadratures"}``) so the caller can mark
-    consumption and Review can show exactly which marks landed where - never silently."""
+    section_decisions()'s own output (dict tipo -> latest closed 'seccion' decision, or None). They do not
+    change any memory cue; the result of map_section_boundaries() is carried back as ``section_plan``
+    (``{"boundaries", "order_conflict"}``) so the caller can mark consumption and Review can show it."""
     decision, anchors, o_cur, residue, grid_sorted = resolve_phase(
         path, grid, cue0_ms, first_audible_ms,
         human_bar_residue=human_bar_residue, human_phrase_residue=human_phrase_residue,
@@ -711,12 +685,10 @@ def build_harm_plan(path: str, grid: list[dict], cue0_ms: float, n_quadratures: 
                 "harm_review_flags": None, "harm_compressed": None, "vocal_meta": None, "human_vocal_conflicts": None,
                 "rows": None, "cue_plan_status": None, "cue_plan_detail": None, "section_plan": None}
     windows = quadrature_windows(grid_sorted, origin, n_quadratures)
-    section_plan = (map_section_boundaries(human_section_decisions, windows) if human_section_decisions
-                    else {"boundaries": [], "order_conflict": False, "forced_quadratures": []})
-    forced = tuple(section_plan["forced_quadratures"])
+    section_plan = map_section_boundaries(human_section_decisions, grid_sorted)
     cv = color_and_vocal(path, windows, native_vocal, human_vocal_answers, precomputed_track=precomputed_track)
-    projected_cues, n_removed = plan_from_rows(cv["rows"], forced_starts=forced)
-    projected_cues, cue_plan_status, cue_plan_detail = _compress_if_over_limit(cv["rows"], projected_cues, forced_starts=forced)
+    projected_cues, n_removed = plan_from_rows(cv["rows"])
+    projected_cues, cue_plan_status, cue_plan_detail = _compress_if_over_limit(cv["rows"], projected_cues)
     projected_cues = tag_harm_cues(projected_cues)  # the one place the scheme is set (see tag_harm_cues)
     harm_review_flags = {}
     if cv["nonadjacent_tie"]:

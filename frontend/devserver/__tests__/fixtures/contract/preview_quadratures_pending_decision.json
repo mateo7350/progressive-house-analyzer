@@ -28,7 +28,9 @@
   "stateHash": "7d455652c567dae3213ddd799c389c6a4570b2f6da36d5b2b2b30f5d45c09613",
   "phrase": null,
   "vocalChanged": false,
-  "manualCues": 4,
+  "manualCues": 0,
+  "sectionPads": 0,
+  "padNotes": [],
   "blockedInfo": null,
   "wouldWrite": true,
   "decision": {
@@ -479,36 +481,7 @@
   "afterStatus": "OK",
   "afterReasons": [],
   "afterWarnings": [],
-  "currentInRekordbox": [
-   {
-    "ms": 5000,
-    "color": 9,
-    "comment": "mi cue",
-    "bar": 3,
-    "pulse": 3
-   },
-   {
-    "ms": 5000,
-    "color": 9,
-    "comment": "mi cue",
-    "bar": 3,
-    "pulse": 3
-   },
-   {
-    "ms": 5000,
-    "color": 9,
-    "comment": "mi cue",
-    "bar": 3,
-    "pulse": 3
-   },
-   {
-    "ms": 5000,
-    "color": 9,
-    "comment": "mi cue",
-    "bar": 3,
-    "pulse": 3
-   }
-  ],
+  "currentInRekordbox": [],
   "vocalBefore": null,
   "phases": {},
   "firstAudible": {

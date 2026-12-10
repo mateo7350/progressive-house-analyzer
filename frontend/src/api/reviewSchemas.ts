@@ -64,6 +64,8 @@ const ReviewEntryObject = z.object({
   phrase: PhraseInfoSchema.nullable().optional(),
   vocalChanged: z.boolean().optional(),
   manualCues: num.optional(),
+  sectionPads: num.optional(),
+  padNotes: z.array(str).optional(),
   groups: z.array(str).optional(),
   sectionsState: z.enum(['sin_marcar', 'parciales', 'completas']).optional(),
   wouldWrite: z.boolean().nullable().optional(),
@@ -135,7 +137,7 @@ export const ReviewListSchema = z.object({
 export type ReviewListResponse = z.infer<typeof ReviewListSchema>
 
 export const BatchPreviewRowSchema = z.object({
-  key: str, name: str, stateHash: strNull, eligible: z.boolean(), eligibilityReason: strNull, dbMatchesDecision: z.boolean().nullable(), manualCues: num.optional(),
+  key: str, name: str, stateHash: strNull, eligible: z.boolean(), eligibilityReason: strNull, dbMatchesDecision: z.boolean().nullable(), manualCues: num.optional(), sectionPads: num.optional(), padNotes: z.array(str).optional(),
 })
 export type BatchPreviewRow = z.infer<typeof BatchPreviewRowSchema>
 export const BatchPreviewSchema = z.object({ tracks: z.array(BatchPreviewRowSchema), rekordboxOpen: z.boolean() })
