@@ -62,3 +62,7 @@ La app puede dejar **un proceso de Python siempre abierto** para las consultas d
 - No borres ni muevas `master.db` ni las copias `.bak` mientras no estés segura/o.
 - No cambies cues a mano en Rekordbox y después escribas desde la app sin mirar la vista previa: la escritura reemplaza los cues «PHA …» de ese track (los manuales y los hot cues se respetan).
 - Si algo sale raro, **no sigas escribiendo**: mirá el mensaje, corré el chequeo del sistema y pedí ayuda con el mensaje a mano.
+
+## Si aparece «Tipo de decisión desconocido»
+
+Significa que la app que tenés abierta es **más vieja que el código**: se prendió antes de una actualización y no conoce las respuestas nuevas (Deshacer, grupos de voz, conflictos de cues). No hay datos dañados. Cerrá la ventana negra y abrí `iniciar_pha.bat` de nuevo: las preguntas vuelven a estar disponibles tal cual estaban.

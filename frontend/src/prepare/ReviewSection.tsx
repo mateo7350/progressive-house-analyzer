@@ -261,6 +261,8 @@ export interface DudasState {
   questions: DudaQuestion[]
   loading: boolean
   error: string | null
+  /** an answer that the server rejected: shown next to the queue, never in place of it */
+  answerError: string | null
   answering: string | null
   refresh: () => Promise<void>
   answerCompas: (q: DudaQuestion, c: { bar_residue: number }) => Promise<void>
@@ -288,6 +290,7 @@ export function useDudasState(onChanged?: () => void): DudasState {
   const [questions, setQuestions] = useState<DudaQuestion[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [answerError, setAnswerError] = useState<string | null>(null)
   const [answering, setAnswering] = useState<string | null>(null)
   const [optionsByKind, setOptionsByKind] = useState<Record<string, string[]>>({})
   const [notices, setNotices] = useState<Record<string, string>>({})
@@ -311,9 +314,10 @@ export function useDudasState(onChanged?: () => void): DudasState {
     const closed = Array.isArray(q) ? q : [q]
     const first = closed[0]!
     setAnswering(first.id)
+    setAnswerError(null)
     const res = await call
     setAnswering(null)
-    if (!res.ok) { setError(res.message); return }
+    if (!res.ok) { setAnswerError(res.message); return }
     setNotices((n) => ({ ...n, [first.contentId]: res.data.message ?? 'Guardado.' }))
     setUndoStack((s) => [...s, first.contentId])
     setQuestions((qs) => qs.filter((x) => !closed.some((c) => c.id === x.id)))
@@ -353,7 +357,7 @@ export function useDudasState(onChanged?: () => void): DudasState {
     setAnswering(`undo:${contentId}`)
     const res = await reviewApi.undoAnswer(contentId)
     setAnswering(null)
-    if (!res.ok) { setError(res.message); setUndoStack((s) => s.slice(0, -1)); return null }
+    if (!res.ok) { setAnswerError(res.message); setUndoStack((s) => s.slice(0, -1)); return null }
     setUndoStack((s) => s.slice(0, -1))
     setNotices((n) => ({ ...n, [contentId]: res.data.message ?? 'Deshecho.' }))
     await refresh(true) // the undone question is asked again
@@ -361,7 +365,7 @@ export function useDudasState(onChanged?: () => void): DudasState {
     return contentId
   }, [undoStack, answering, refresh, onChanged])
 
-  return { questions, loading, error, answering, refresh, answerCompas, answerFrase, answerVoz, answerVozGroup, answerCueConflict, answerUnknown, fixGrid, optionsByKind, notices, undoStack, undoLast }
+  return { questions, loading, error, answerError, answering, refresh, answerCompas, answerFrase, answerVoz, answerVozGroup, answerCueConflict, answerUnknown, fixGrid, optionsByKind, notices, undoStack, undoLast }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -1438,6 +1442,12 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
             />
           ) : (
             <div data-question-queue style={{ marginBottom: 12 }}>
+              {dudas.answerError && (
+                <div data-answer-error style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, marginBottom: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12 }}>
+                  <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
+                  <span>No se pudo guardar esa respuesta: {dudas.answerError}. La pregunta sigue abierta.</span>
+                </div>
+              )}
               {dudas.error ? (
                 <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12 }}>
                   <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
