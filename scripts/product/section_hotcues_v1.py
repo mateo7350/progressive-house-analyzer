@@ -24,10 +24,10 @@ PAD_KIND = {"A": 1, "B": 2, "C": 3, "D": 5, "E": 6}
 PAD_SECTION = {"A": "Intro", "B": "Build Up", "C": "Main", "D": "Build Down", "E": "Outro"}
 # Memory cue colour (DjmdCue.Color: 0 pink, 1 red, 2 orange, 3 yellow, 4 green, 5 aqua, 6 blue, 7 purple) -> the closest
 # of the 16 hot cue colours (DjmdCue.ColorTableIndex; Color stays -1 on a hot cue row). RGB of the indices as listed by
-# Beat Link's findRekordboxColor; the pairing is by eye until mate confirms it on the test track
-# (scripts/dev/hot_color_test_track_v1.py).
+# Beat Link's findRekordboxColor; the 8 pairs were confirmed by mate on the test track, in Rekordbox and on the XDJ-AZ
+# (2026-12-11, scripts/dev/hot_color_test_track_v1.py).
 HOT_COLOR_BY_MEMORY_COLOR = {0: 45, 1: 42, 2: 38, 3: 32, 4: 22, 5: 9, 6: 1, 7: 56}
-HOT_COLORS_CONFIRMED = False  # while False no section hot cue is written or changed (harm_write_v1)
+HOT_COLORS_CONFIRMED = True  # while False no section hot cue is written or changed (harm_write_v1)
 BOUNDARY_TOLERANCE_MS = 50  # a cue ON the start of a quadrature belongs to the one starting there (ms rounding)
 
 LIBRE = "libre"              # empty pad, PHA never wrote it

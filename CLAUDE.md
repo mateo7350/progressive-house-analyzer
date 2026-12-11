@@ -54,10 +54,10 @@ do not self-assign one.
   (voz = rosa, Neutro = verde); sobre el límite, la cuadratura que arranca ahí. Sin casos especiales ni umbral de
   distancia: mate verificó que hot cue (cuadrado con letra) y memory cue se distinguen por forma, y que a 4 compases no
   se tapan en el XDJ-AZ. `Color=-1` y `ColorTableIndex` según `HOT_COLOR_BY_MEMORY_COLOR`.
-- **EN PAUSA hasta que mate confirme la correspondencia** (`HOT_COLORS_CONFIRMED = False`): no se escribe ni se cambia
-  ningún hot cue de sección (los memory cues sí), y la pantalla lo dice. Se confirma con el tema de prueba
-  (`scripts/dev/hot_color_test_track_v1.py show|apply|remove <content_id>`; `apply` escribe en `master.db` real y
-  necesita aprobación aparte). Al confirmar: poner la constante en `True`.
+- **Correspondencia confirmada por mate (2026-12-11):** los 8 pares memory cue / hot cue coinciden en Rekordbox y en el
+  XDJ-AZ. `HOT_COLORS_CONFIRMED = True`: activo para escribir. Para volver a probar colores:
+  `scripts/dev/hot_color_test_track_v1.py show|apply|remove <content_id>` (`apply`/`remove` escriben en `master.db`
+  real y necesitan aprobación aparte).
 - **Solo lo marcado:** una sección sin marca no recibe hot cue. Excepción decidida por mate: con las 4 transiciones
   respondidas y "Intro → Build Up" marcada, **el principio del track (primer compás) es la marca del Intro** (pad A).
 - **Propiedad por ID + UUID de la foto de escritura**, nunca por texto. Un hot cue de PHA movido, reemplazado o borrado
@@ -75,7 +75,7 @@ do not self-assign one.
   Un tema cuyos cues de PHA se cambiaron a mano después de escribir no se toca.
 - **Primera escritura real de hot cues: hecha por mate el 2026-12-10** (Babasónicos, `46876478`, con los colores
   anteriores). Verificado el 2026-12-11 en una copia de `master.db`: las 5 filas siguen idénticas (ID, UUID, posición,
-  color, comentario). Al confirmar los colores nuevos, ese tema vuelve a «Listos para escribir» para recolorearse.
+  color, comentario). Con los colores nuevos, ese tema vuelve a «Listos para escribir» para recolorearse.
 - **Marcas muy juntas:** al marcar a menos de 4 compases de otra marca, la pantalla pide confirmación en el momento
   (`closeMarkWarning`); no es una pregunta de Review ni un aviso que quede.
 - **A futuro, fase 2 (anotado, no ahora):** con ~30-40 temas marcados por mate, evaluar un detector que proponga marcas
