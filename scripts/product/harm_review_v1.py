@@ -44,8 +44,41 @@ def _cached_audio_sha256(content_id, path, store_dir: Path | None = None) -> str
     return tf.track_identity(content_id, path)["audio_sha256"]
 
 
+def content_ids_by_path(session, tables) -> dict[str, str]:
+    """{normalized audio path: Rekordbox ContentID} for every live Rekordbox row whose path is unique. Read-only.
+    A path that two rows claim is left out on purpose: guessing which one is the track would be worse than
+    saying nothing (the track then stays "not imported", as before)."""
+    found: dict[str, list[str]] = {}
+    for c in session.query(tables.DjmdContent).all():
+        if getattr(c, "rb_local_deleted", 0):
+            continue
+        key = rd.normalize_path(str(c.FolderPath or ""))
+        if key:
+            found.setdefault(key, []).append(str(c.ID))
+    return {k: ids[0] for k, ids in found.items() if len(ids) == 1}
+
+
+def _with_resolved_content_ids(plans: list[dict], content_id_by_path: dict[str, str]) -> list[dict]:
+    """A track PHA analysed before it had a Rekordbox row arrives with no content_id (new-library plans never
+    carry one). If Rekordbox now has it at that exact path, it is that Rekordbox track: same id every other
+    track uses. Two plans that end up with the same id are one track (the first one is kept)."""
+    out, seen = [], set()
+    for p in plans:
+        if not p.get("content_id"):
+            cid = content_id_by_path.get(rd.normalize_path(str(p.get("path") or "")))
+            if cid:
+                p = {**p, "content_id": cid}
+        cid = p.get("content_id")
+        if cid:
+            if str(cid) in seen:
+                continue
+            seen.add(str(cid))
+        out.append(p)
+    return out
+
+
 def known_tracks(sync_module, forgotten_keys: set[str], dedupe_by_path, store_dir: Path | None = None,
-                 audio_identity_dedupe=True) -> list[dict]:
+                 audio_identity_dedupe=True, content_id_by_path: dict[str, str] | None = None) -> list[dict]:
     """Every track this app knows about, regardless of scheme or HARM status - content_id/track/path/
     source only, no cues, no scheme-specific reconstruction (that machinery - vq.apply_to_plan(),
     _with_rhythm_rule() - is the OLD path, not used here). ``sync_module``/``dedupe_by_path`` are passed in
@@ -62,6 +95,8 @@ def known_tracks(sync_module, forgotten_keys: set[str], dedupe_by_path, store_di
         plans += sync_module.plans_from_new_library()
     plans = dedupe_by_path(plans)
     plans = [p for p in plans if _key_for(p) not in forgotten_keys]
+    if content_id_by_path:  # tracks Rekordbox already has, found by path (see content_ids_by_path)
+        plans = [p for p in _with_resolved_content_ids(plans, content_id_by_path) if _key_for(p) not in forgotten_keys]
     if audio_identity_dedupe:
         plans, _duplicates = tf.dedupe_by_audio_identity(
             plans, lambda cid, path: _cached_audio_sha256(cid, path, store_dir))

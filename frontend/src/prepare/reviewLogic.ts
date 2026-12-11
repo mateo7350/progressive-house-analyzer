@@ -1608,7 +1608,7 @@ export const AVISO_META: Record<AvisoCode, { label: string; tone: 'danger' | 'wa
   cambio_manual: { label: 'Cambiado en Rekordbox', tone: 'warn', why: 'Cambiaste en Rekordbox algo que PHA había escrito: PHA conserva tu cambio y no escribe este tema.' },
   sin_grilla: { label: 'Sin grilla', tone: 'warn', why: 'Rekordbox no tiene la grilla de este tema: analizalo en Rekordbox y volvé.' },
   sin_importar: { label: 'Sin importar', tone: 'neutral', why: 'Todavía no está en Rekordbox: importalo y analizalo ahí.' },
-  sin_analizar: { label: 'Sin analizar', tone: 'neutral', why: 'PHA todavía no calculó este tema: se calcula desde Prepare ▸ Pipeline.' },
+  sin_analizar: { label: 'Sin analizar', tone: 'neutral', why: 'El tema ya está en Rekordbox, pero PHA todavía no tiene su plan calculado. El análisis de PHA se lanza desde Prepare ▸ Pipeline.' },
 }
 
 /** The aviso a track carries, or null. A track with an open question is never an aviso (the question comes first). */

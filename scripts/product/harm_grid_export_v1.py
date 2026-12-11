@@ -91,10 +91,11 @@ def export_all() -> dict:
     import review_api as api
     import forgotten_tracks as ft
 
-    known = api.hrv.known_tracks(sync, ft.forgotten_keys(), api._dedupe_by_path)
     db_path = sync.db_path_or_default(None)
     Rekordbox6Database, tables, _ = sync._db_modules()
     db = Rekordbox6Database(path=str(db_path), db_dir=str(db_path.parent))
+    known = api.hrv.known_tracks(sync, ft.forgotten_keys(), api._dedupe_by_path,
+                                 content_id_by_path=api.hrv.content_ids_by_path(db.session, tables))
     adapter = ra.RealRekordboxAdapter()
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     index, exported, no_grid, no_content_id, errors = [], 0, 0, 0, []

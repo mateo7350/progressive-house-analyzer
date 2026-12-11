@@ -83,6 +83,58 @@ class KnownTracksTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
 
 
+class TracksAlreadyInRekordboxTests(unittest.TestCase):
+    """A track PHA analysed before Rekordbox had it arrives with no content_id. Rekordbox having it now (same
+    path) makes it that Rekordbox track - it must not stay "not imported" (the screen sent mate to import tracks
+    that were already in the "Nuevos" playlist, analysed, and the batch skipped them for good)."""
+
+    class FakeSync:
+        NEW_LIBRARY = Path("/does/not/exist")
+
+        @staticmethod
+        def plans_from_old_library_all():
+            return [{"content_id": "1", "track": "Old", "path": "C:/m/old.wav", "source": "old"},
+                    {"content_id": None, "track": "New", "path": "C:\\M\\New.wav", "track_id": "abc", "source": "new"},
+                    {"content_id": None, "track": "Missing", "path": "C:/m/missing.wav", "track_id": "def", "source": "new"}]
+
+        @staticmethod
+        def plans_from_dev_projection():
+            return []
+
+    def known(self, mapping, forgotten=frozenset()):
+        return hr.known_tracks(self.FakeSync, set(forgotten), lambda plans: plans, audio_identity_dedupe=False, content_id_by_path=mapping)
+
+    def test_a_new_track_that_rekordbox_has_gets_its_content_id_and_the_rest_do_not(self):
+        got = {t["track"]: t["content_id"] for t in self.known({"c:/m/new.wav": "77"})}
+        self.assertEqual(got, {"Old": "1", "New": "77", "Missing": None})
+
+    def test_without_the_mapping_nothing_changes(self):
+        self.assertEqual({t["track"]: t["content_id"] for t in self.known(None)}, {"Old": "1", "New": None, "Missing": None})
+
+    def test_the_same_rekordbox_track_never_appears_twice(self):
+        got = self.known({"c:/m/new.wav": "1"})
+        self.assertEqual([t["track"] for t in got], ["Old", "Missing"])
+
+    def test_a_forgotten_track_stays_forgotten_before_and_after_it_gets_its_id(self):
+        self.assertNotIn("New", [t["track"] for t in self.known({"c:/m/new.wav": "77"}, forgotten={"pha_abc"})])
+        self.assertNotIn("New", [t["track"] for t in self.known({"c:/m/new.wav": "77"}, forgotten={"77"})])
+
+    def test_ids_by_path_skip_deleted_rows_and_paths_two_rows_claim(self):
+        rows = [type("R", (), {"ID": i, "FolderPath": p, "rb_local_deleted": d}) for i, p, d in
+                [("1", "C:\\M\\A.wav", 0), ("2", "c:/m/b.wav", 0), ("3", "C:/M/b.WAV", 0), ("4", "c:/m/c.wav", 1)]]
+
+        class Q:
+            def all(self):
+                return rows
+
+        class S:
+            def query(self, _):
+                return Q()
+
+        tables = type("T", (), {"DjmdContent": object})
+        self.assertEqual(hr.content_ids_by_path(S(), tables), {"c:/m/a.wav": "1"})
+
+
 class TrackEntryTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

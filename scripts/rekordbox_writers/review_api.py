@@ -293,7 +293,7 @@ def cmd_review_list(req: dict) -> dict:
     out = []
     try:
         forgotten = ft.forgotten_keys()
-        tracks = hrv.known_tracks(sync, forgotten, _dedupe_by_path)
+        tracks = hrv.known_tracks(sync, forgotten, _dedupe_by_path, content_id_by_path=hrv.content_ids_by_path(db.session, tables))
         adapter = radapt.RealRekordboxAdapter(DB)
         adapter.prefetch_memory_cues(t.get("content_id") for t in tracks)  # one query, not one connection per track
         for t in tracks:
@@ -369,7 +369,7 @@ def cmd_unanalyzed_tracks(req: dict) -> dict:
 def _resolve(db, tables, key: str, draft: dict | None = None):
     """2026-11-02 (Paso b): HARM-only track lookup via harm_review_v1.known_tracks() - never all_plans()
     (deleted with the old H/V/R/M/V/R reconstruction machinery)."""
-    tracks = hrv.known_tracks(sync, ft.forgotten_keys(), _dedupe_by_path)
+    tracks = hrv.known_tracks(sync, ft.forgotten_keys(), _dedupe_by_path, content_id_by_path=hrv.content_ids_by_path(db.session, tables))
     for t in tracks:
         if t.get("content_id") and str(t["content_id"]) == key:
             return t
