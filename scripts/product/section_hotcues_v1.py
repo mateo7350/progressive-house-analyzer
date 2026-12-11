@@ -5,17 +5,30 @@ Fixed pads on every track: A=Intro, B=Build Up, C=Main, D=Build Down, E=Outro. P
 a hot cue on F or beyond is invisible to it.
 
 Whose hot cue is it: decided by row ID + UUID as saved in PHA's own write snapshot, never by comment text. Anything
-that is not exactly what PHA wrote is mate's, and is never overwritten."""
+that is not exactly what PHA wrote is mate's, and is never overwritten.
+
+Colour (2026-12-11): a section hot cue takes the colour of the quadrature its position falls in, the same rule a memory
+cue follows - the section is told by the pad letter and the comment, not by the colour."""
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 from typing import Callable
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.rekordbox_memorycue_colors import state_color  # noqa: E402
 
 PADS = ("A", "B", "C", "D", "E")
 # DjmdCue.Kind per pad letter (reconstructed from mate's own 16 test hot cues, 2026-12-10: Kind 4 is skipped).
 PAD_KIND = {"A": 1, "B": 2, "C": 3, "D": 5, "E": 6}
 PAD_SECTION = {"A": "Intro", "B": "Build Up", "C": "Main", "D": "Build Down", "E": "Outro"}
-# DjmdCue.ColorTableIndex, copied from the test cues mate pointed at (Color stays -1 on a hot cue row).
-SECTION_COLOR_INDEX = {"Intro": 32, "Build Up": 26, "Main": 14, "Build Down": 26, "Outro": 32}
+# Memory cue colour (DjmdCue.Color: 0 pink, 1 red, 2 orange, 3 yellow, 4 green, 5 aqua, 6 blue, 7 purple) -> the closest
+# of the 16 hot cue colours (DjmdCue.ColorTableIndex; Color stays -1 on a hot cue row). RGB of the indices as listed by
+# Beat Link's findRekordboxColor; the pairing is by eye until mate confirms it on the test track
+# (scripts/dev/hot_color_test_track_v1.py).
+HOT_COLOR_BY_MEMORY_COLOR = {0: 45, 1: 42, 2: 38, 3: 32, 4: 22, 5: 9, 6: 1, 7: 56}
+HOT_COLORS_CONFIRMED = False  # while False no section hot cue is written or changed (harm_write_v1)
+BOUNDARY_TOLERANCE_MS = 50  # a cue ON the start of a quadrature belongs to the one starting there (ms rounding)
 
 LIBRE = "libre"              # empty pad, PHA never wrote it
 PHA = "pha"                  # exactly the hot cue PHA wrote
@@ -29,7 +42,16 @@ _COMPARED = ("in_ms", "color_table_index", "comment")
 TRANSITIONS = ("intro_buildup", "buildup_main", "main_builddown", "builddown_outro")
 
 
-def plan_pads(decisions: dict, nearest_downbeat_ms: Callable[[float], int], track_start_ms: int) -> dict:
+def memory_color_at(rows: list[dict], ms: int) -> int:
+    """The DjmdCue.Color of the quadrature ``ms`` falls in (``rows``: the plan's quadratures, "start_seconds" and
+    "state_bits"). Before the first one: the first one."""
+    ordered = sorted(rows, key=lambda r: r["start_seconds"])
+    inside = [r for r in ordered if round(float(r["start_seconds"]) * 1000.0) <= ms + BOUNDARY_TOLERANCE_MS]
+    return state_color((inside[-1] if inside else ordered[0])["state_bits"], "HARM")
+
+
+def plan_pads(decisions: dict, nearest_downbeat_ms: Callable[[float], int], track_start_ms: int,
+              rows: list[dict]) -> dict:
     """The hot cues mate's section marks ask for: {"status": "ok"|"sin_marcas"|"orden_inconsistente", "pads":
     {pad: {"kind","section","in_ms","color_table_index","comment"}}}.
 
@@ -37,6 +59,7 @@ def plan_pads(decisions: dict, nearest_downbeat_ms: Callable[[float], int], trac
     section on its right, at the nearest bar-1 of where mate put it (never the phrase grid). A section mate did not
     mark gets no hot cue. The Intro is the one that starts with the track (``track_start_ms``, its first bar): once all
     4 transitions are answered and "Intro -> Build Up" is marked, the start of the track counts as the Intro's mark.
+    ``rows``: the plan's quadratures, which give each hot cue its colour (memory_color_at).
     Marks out of order: no pads at all, never half of them."""
     marks = []
     for i, tipo in enumerate(TRANSITIONS):
@@ -57,17 +80,17 @@ def plan_pads(decisions: dict, nearest_downbeat_ms: Callable[[float], int], trac
         pad, ms = PADS[k], starts[k]
         section = PAD_SECTION[pad]
         pads[pad] = {"kind": PAD_KIND[pad], "section": section, "in_ms": ms,
-                     "color_table_index": SECTION_COLOR_INDEX[section], "comment": section}
+                     "color_table_index": HOT_COLOR_BY_MEMORY_COLOR[memory_color_at(rows, ms)], "comment": section}
     return {"status": "ok", "pads": pads}
 
 
-def plan_pads_on_grid(decisions: dict, grid: list[dict]) -> dict:
+def plan_pads_on_grid(decisions: dict, grid: list[dict], rows: list[dict]) -> dict:
     """plan_pads() on a real PQTZ grid (rows of {"beat_in_bar","time_ms"})."""
     from bar_positions import Locator  # scripts/rekordbox_writers, on the caller's path
     loc = Locator(grid)
     if 1 not in loc.bib:
         return {"status": "sin_grilla", "pads": {}}
-    return plan_pads(decisions, lambda ms: loc.times[loc.nearest_downbeat_index(ms)], loc.times[loc.bib.index(1)])
+    return plan_pads(decisions, lambda ms: loc.times[loc.nearest_downbeat_index(ms)], loc.times[loc.bib.index(1)], rows)
 
 
 def classify_pads(live_hot_cues: list[dict], snapshot_hot_cues: list[dict] | None) -> dict:

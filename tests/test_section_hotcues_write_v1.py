@@ -47,14 +47,20 @@ def setUpModule():
 
 GRID = [{"beat_in_bar": i % 4 + 1, "time_ms": 250 + i * 500} for i in range(400)]
 MARKS = {"intro_buildup": 32.25, "buildup_main": 64.25, "main_builddown": 96.25, "builddown_outro": 128.25}
-FULL = {1: (250, 32, "Intro"), 2: (32250, 26, "Build Up"), 3: (64250, 14, "Main"), 5: (96250, 26, "Build Down"),
-        6: (128250, 32, "Outro")}
+FULL = {1: (250, 22, "Intro"), 2: (32250, 45, "Build Up"), 3: (64250, 38, "Main"), 5: (96250, 22, "Build Down"),
+        6: (128250, 9, "Outro")}
+
+
+def hot_plan(*bits):
+    """VALID_PLAN plus its quadratures, one every 32 s - what colours the hot cues."""
+    bits = bits or ("000", "010", "200", "000", "400")
+    return {**VALID_PLAN, "rows": [{"start_seconds": 0.25 + 32 * i, "state_bits": b} for i, b in enumerate(bits)]}
 
 
 class SectionHotCueBase(RealRunContractTestBase):
     def setUp(self):
         super().setUp()
-        env = mock.patch.dict(os.environ, {"PHA_SECTION_HOTCUES": "1"})
+        env = mock.patch.dict(os.environ, {"PHA_SECTION_HOTCUES": "1", "PHA_HOT_COLORS_CONFIRMED": "1"})
         env.start()
         self.addCleanup(env.stop)
         self.work = Path(tempfile.mkdtemp(prefix="pha_f17_hot_"))
@@ -66,7 +72,7 @@ class SectionHotCueBase(RealRunContractTestBase):
         (self.grid_dir / f"{self.cid}.json").write_text(json.dumps({"grid": GRID}), encoding="utf-8")
         _set_live_pha_cues(self.db_path, self.cid, [])
         self._clear_hot()
-        self._give_vigente_plan(self.cid)
+        self._give_vigente_plan(self.cid, hot_plan())
         self.mark(MARKS)
 
     def mark(self, marks: dict):
@@ -163,7 +169,7 @@ class WriteTests(SectionHotCueBase):
         self.write()
         self.mark({"buildup_main": 80.25})
         self.assertEqual(self.write()["status"], "WRITTEN")
-        self.assertEqual(self.hot()[3], (80250, 14, "Main"))
+        self.assertEqual(self.hot()[3], (80250, 38, "Main"))
         self.assertEqual(self.cache_hot_ids(), self.row_ids())
 
     def test_a_section_that_stops_existing_empties_its_pad(self):
@@ -171,6 +177,30 @@ class WriteTests(SectionHotCueBase):
         self.mark({"main_builddown": None})
         self.write()
         self.assertEqual(sorted(self.hot()), [1, 2, 3, 6])
+
+
+class ColourFollowsThePlanTests(SectionHotCueBase):
+    def test_a_recalculated_colour_replaces_phas_hot_cue_and_undo_brings_the_old_one_back(self):
+        self.write()
+        self._give_vigente_plan(self.cid, hot_plan("000", "010", "600", "000", "400"))
+        self.assertEqual(self.write()["status"], "WRITTEN")
+        self.assertEqual(self.hot(), {**FULL, 3: (64250, 56, "Main")})
+        self.assertTrue(hw.undo_recorded_write(self.db_path, hw.last_write_info(self.db_path, self.snapshot_dir)["written_at"],
+                                               self.snapshot_dir)["restored"])
+        self.assertEqual(self.hot(), FULL)
+
+    def test_until_the_colours_are_confirmed_nothing_is_written_changed_or_forgotten(self):
+        with mock.patch.dict(os.environ, {"PHA_HOT_COLORS_CONFIRMED": "0"}):
+            result = self.write()
+            self.assertEqual((result["status"], self.hot()), ("WRITTEN", {}))  # the memory cues still go
+            self.assertIn("en pausa", " ".join(result["reasons"]))
+        self.write()
+        owned = ra.load_write_snapshot(self.cid, self.snapshot_dir)["hot_cues"]
+        with mock.patch.dict(os.environ, {"PHA_HOT_COLORS_CONFIRMED": "0"}):
+            self.mark({"buildup_main": 80.25})
+            self.assertEqual(self.write()["status"], "NOOP_ALREADY_CURRENT")
+        self.assertEqual(self.hot(), FULL)
+        self.assertEqual(ra.load_write_snapshot(self.cid, self.snapshot_dir)["hot_cues"], owned)
 
 
 class MateOwnsThePadTests(SectionHotCueBase):
@@ -223,7 +253,7 @@ class MateOwnsThePadTests(SectionHotCueBase):
 
 class ShownPlanFingerprintTests(SectionHotCueBase):
     def test_a_mark_moved_after_the_preview_changes_the_fingerprint(self):
-        sig = lambda: hw.section_pads_signature(self.cid, self.decisions_dir, self.grid_dir)
+        sig = lambda: hw.section_pads_signature(self.cid, self.decisions_dir, self.grid_dir, self.store_dir)
         before = sig()
         self.assertEqual(len(before), 5)
         self.mark({"buildup_main": 80.25})
@@ -261,7 +291,7 @@ class UndoTests(SectionHotCueBase):
         self.write()
         self.mate_changes(3, InMsec=70000)
         self.undo()
-        self.assertEqual(self.hot(), {3: (70000, 14, "Main")})
+        self.assertEqual(self.hot(), {3: (70000, 38, "Main")})
 
 
 class RecordedUndoTests(SectionHotCueBase):
@@ -323,7 +353,7 @@ class RecordedUndoTests(SectionHotCueBase):
         (self.grid_dir / f"{other}.json").write_text(json.dumps({"grid": GRID}), encoding="utf-8")
         _set_live_pha_cues(self.db_path, other, [])
         self._clear_hot()
-        self._give_vigente_plan(other)
+        self._give_vigente_plan(other, hot_plan())
         self.mark(MARKS)
         out = hw.real_run([first, other], **self._kw())
         self.assertEqual({v["status"] for v in out.values()}, {"WRITTEN"})

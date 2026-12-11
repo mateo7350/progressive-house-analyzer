@@ -22,10 +22,38 @@ class PadTableTests(unittest.TestCase):
     def test_five_fixed_pads_and_kind_four_is_skipped(self):
         self.assertEqual([shc.PAD_KIND[p] for p in shc.PADS], [1, 2, 3, 5, 6])
 
-    def test_intro_and_outro_share_a_colour_as_do_the_two_builds_and_main_differs(self):
-        c = shc.SECTION_COLOR_INDEX
-        self.assertEqual((c["Intro"], c["Build Up"], c["Main"]), (32, 26, 14))
-        self.assertEqual((c["Outro"], c["Build Down"]), (c["Intro"], c["Build Up"]))
+    def test_the_eight_memory_colours_map_to_eight_different_hot_colours(self):
+        self.assertEqual(sorted(shc.HOT_COLOR_BY_MEMORY_COLOR), list(range(8)))
+        self.assertEqual(len(set(shc.HOT_COLOR_BY_MEMORY_COLOR.values())), 8)
+
+
+def _rows(*pairs):
+    """(start_seconds, state_bits) quadratures."""
+    return [{"start_seconds": s, "state_bits": b} for s, b in pairs]
+
+
+# green from the start, voice at 32.25 s, orange at 64.25 s, neutral at 96.25 s, aqua at 128.25 s
+ROWS = _rows((0.25, "000"), (32.25, "010"), (64.25, "200"), (96.25, "000"), (128.25, "400"))
+GREEN, PINK, ORANGE, AQUA = (shc.HOT_COLOR_BY_MEMORY_COLOR[c] for c in (4, 0, 2, 5))
+
+
+class ColourTests(unittest.TestCase):
+    def _colour(self, seconds, rows=ROWS):
+        got = shc.plan_pads_on_grid(_marks(buildup_main=seconds), _grid(), rows)
+        return got["pads"]["C"]["color_table_index"]
+
+    def test_the_colour_of_the_quadrature_it_falls_in_with_no_memory_cue_near(self):
+        self.assertEqual(self._colour(80.25), ORANGE)  # half way through the orange stretch
+
+    def test_on_the_boundary_it_takes_the_colour_of_the_quadrature_that_starts_there(self):
+        self.assertEqual((self._colour(62.25), self._colour(64.25)), (PINK, ORANGE))
+        self.assertEqual(self._colour(64.25, _rows((0.25, "000"), (64.2504, "200"))), ORANGE)  # ms rounding
+
+    def test_voice_is_pink_and_neutral_is_green(self):
+        self.assertEqual((self._colour(40.25), self._colour(100.25)), (PINK, GREEN))
+
+    def test_before_the_first_quadrature_the_first_one_counts(self):
+        self.assertEqual(self._colour(10.25, _rows((32.25, "400"), (64.25, "200"))), AQUA)
 
 
 class ClassifyPadsTests(unittest.TestCase):
@@ -66,14 +94,15 @@ def _marks(**answers):
 
 class PlanPadsTests(unittest.TestCase):
     def _plan(self, decisions):
-        return shc.plan_pads_on_grid(decisions, _grid())
+        return shc.plan_pads_on_grid(decisions, _grid(), ROWS)
 
     def test_the_four_marks_give_all_five_pads_with_the_track_start_as_the_intro(self):
         got = self._plan(_marks(intro_buildup=32.25, buildup_main=64.25, main_builddown=96.25, builddown_outro=128.25))
         self.assertEqual(got["status"], "ok")
         self.assertEqual({p: (v["section"], v["in_ms"], v["color_table_index"], v["comment"]) for p, v in got["pads"].items()},
-                         {"A": ("Intro", 250, 32, "Intro"), "B": ("Build Up", 32250, 26, "Build Up"), "C": ("Main", 64250, 14, "Main"),
-                          "D": ("Build Down", 96250, 26, "Build Down"), "E": ("Outro", 128250, 32, "Outro")})
+                         {"A": ("Intro", 250, GREEN, "Intro"), "B": ("Build Up", 32250, PINK, "Build Up"),
+                          "C": ("Main", 64250, ORANGE, "Main"), "D": ("Build Down", 96250, GREEN, "Build Down"),
+                          "E": ("Outro", 128250, AQUA, "Outro")})
 
     def test_a_mark_goes_to_the_nearest_bar_one_not_to_the_phrase_grid(self):
         # bars start at 0.25 + 2n s; 34.4 s is 0.15 s past the bar at 34.25 s, which is one bar off the 8-bar grid

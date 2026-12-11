@@ -139,7 +139,7 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     plan = st["plan"]
     entry["padNotes"] = entry["padNotes"] + dvz.unapplied_voice_notes(plan)  # a voice answer not applied is never silent
     mini_plan = {"content_id": content_id, "cues": plan["projected_cues"],
-                 "hot_pads": hw.section_pads_signature(str(content_id))}
+                 "hot_pads": hw.section_pads_signature(str(content_id), store_dir=store_dir)}
     state_hash = rd.fingerprint(mini_plan, grid)
     decision = rd.load_decision(str(content_id), decisions_dir) or rd.empty_decision(str(content_id), mini_plan, state_hash)
     cue_plan = {"cues": plan["projected_cues"], "unified_phase": plan.get("unified_phase"),
@@ -164,7 +164,7 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
         # the SAME comparison dry_run() makes, on the PHA cues the manual-edit check already read - no second Rekordbox read
         would_write = not hw.is_idempotent_noop(hw.plan_to_cues(plan, []), manual_edit.get("live") or [])
     # Section hot cues (a Rekordbox read only for tracks that have section answers, and only when switched on)
-    hot = hw.plan_track_hot_cues(str(content_id), adapter, snapshot_dir) if not manual_edit["manual_edit"] else None
+    hot = hw.plan_track_hot_cues(str(content_id), adapter, snapshot_dir, store_dir=store_dir) if not manual_edit["manual_edit"] else None
     if hot:
         would_write = would_write or (not plan.get("blocked") and bool(hot["insert"] or hot["delete"]))
         entry.update({"sectionPads": len(hot["insert"]), "padNotes": entry["padNotes"] + [c["message"] for c in hot["conflicts"]]})

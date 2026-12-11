@@ -303,36 +303,49 @@ def section_hotcues_enabled() -> bool:
     return forced == "1" if forced in ("0", "1") else SECTION_HOTCUES_FLAG_PATH.is_file()
 
 
+def hot_colors_confirmed() -> bool:
+    """PHA_HOT_COLORS_CONFIRMED=1/0 overrides it (tests, sandbox)."""
+    forced = os.environ.get("PHA_HOT_COLORS_CONFIRMED")
+    return forced == "1" if forced in ("0", "1") else shc.HOT_COLORS_CONFIRMED
+
+
 def _section_pad_plan(content_id: str, decisions_dir: Path | None = None,
-                      grid_cache_dir: Path | None = None) -> dict | None:
-    """The plan_pads() result - None when switched off, unanswered or no grid."""
+                      grid_cache_dir: Path | None = None, store_dir: Path | None = None) -> dict | None:
+    """The plan_pads() result - None when switched off, unanswered, no grid or no harmonic plan (no colour to give)."""
     if not section_hotcues_enabled():
         return None
     import human_decisions_v1 as hd
+    import harm_plan_store_v1 as hps
     decisions = hd.section_decisions(str(content_id), decisions_dir)
     answered = any(d is not None for d in decisions.values())
     grid_path = Path(grid_cache_dir or HARM_GRID_CACHE_DIR) / f"{content_id}.json"
-    if not answered or not grid_path.is_file():
+    rows = (((hps.load(str(content_id), store_dir) or {}).get("plan")) or {}).get("rows")
+    if not answered or not grid_path.is_file() or not rows:
         return None
-    pad_plan = shc.plan_pads_on_grid(decisions, json.loads(grid_path.read_text(encoding="utf-8"))["grid"])
+    pad_plan = shc.plan_pads_on_grid(decisions, json.loads(grid_path.read_text(encoding="utf-8"))["grid"], rows)
     return None if pad_plan["status"] == "sin_grilla" else pad_plan
 
 
 def section_pads_signature(content_id: str, decisions_dir: Path | None = None,
-                           grid_cache_dir: Path | None = None) -> list:
+                           grid_cache_dir: Path | None = None, store_dir: Path | None = None) -> list:
     """What goes into the shown-plan fingerprint, so a mark changed after the preview refuses the write. Empty for a
     track with no section hot cues, which keeps its fingerprint as it always was."""
-    found = _section_pad_plan(content_id, decisions_dir, grid_cache_dir)
+    found = _section_pad_plan(content_id, decisions_dir, grid_cache_dir, store_dir)
     return [[v["kind"], v["in_ms"], v["color_table_index"]] for v in found["pads"].values()] if found else []
 
 
 def plan_track_hot_cues(content_id: str, adapter, snapshot_dir: Path | None = None,
-                        decisions_dir: Path | None = None, grid_cache_dir: Path | None = None) -> dict | None:
+                        decisions_dir: Path | None = None, grid_cache_dir: Path | None = None,
+                        store_dir: Path | None = None) -> dict | None:
     """The section hot cues part of one track's write, or None when there is nothing to say about them (switched
     off, no section answer, no grid). Marks out of order: reported, nothing touched."""
-    pad_plan = _section_pad_plan(content_id, decisions_dir, grid_cache_dir)
+    pad_plan = _section_pad_plan(content_id, decisions_dir, grid_cache_dir, store_dir)
     if pad_plan is None:
         return None
+    if not hot_colors_confirmed():  # nothing to insert or delete: what is in Rekordbox and its ownership stay as they are
+        return {"pads": {}, "insert": [], "delete": [], "keep": [], "previous_owned": [], "conflicts": [
+            {"pad": None, "state": "colores", "message": "Los hot cues de sección están en pausa hasta que confirmes "
+             "la prueba de colores: no se escribe ni se cambia ninguno."}]}
     import rekordbox_adapter_v1 as ra
     if pad_plan["status"] == "orden_inconsistente":
         return {"pads": {}, "insert": [], "delete": [], "keep": [], "previous_owned": [], "conflicts": [
@@ -894,7 +907,7 @@ def _plan_real_write(content_ids: list[str], store_dir: Path | None, snapshot_di
                 results[content_id] = {"status": "REVIEW_TOO_MANY_CUES", "kept_unrecognized": kept,
                                        "reason_code": reason_code, "reasons": [reason_text]}
                 continue
-        hot = plan_track_hot_cues(content_id, adapter, snapshot_dir, decisions_dir, grid_cache_dir)
+        hot = plan_track_hot_cues(content_id, adapter, snapshot_dir, decisions_dir, grid_cache_dir, store_dir)
         notes = [c["message"] for c in hot["conflicts"]] if hot else []
         if is_idempotent_noop(wp["insert"], wp["delete"]) and not _hot_changes(hot):
             results[content_id] = {"status": "NOOP_ALREADY_CURRENT", "reasons": notes, "kept_unrecognized": kept}
