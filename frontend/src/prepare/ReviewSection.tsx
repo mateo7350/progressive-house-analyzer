@@ -883,7 +883,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
         <button style={smallBtn} onClick={() => onJumpPulses(16)}>+16 pulsos ▶</button>
         <button style={smallBtn} onClick={() => onJumpPulses(32)}>+32 pulsos ▶▶</button>
       </div>
-      <div data-rail="overview" style={{ height: 50, cursor: edit ? 'pointer' : undefined, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
+      <div data-rail="overview" data-highlight={focusSpans?.map((s) => s.color).join(' ')} style={{ height: 50, cursor: edit ? 'pointer' : undefined, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
         <CDJOverview
           source={source}
           real={real}
@@ -1057,6 +1057,28 @@ function NoChangeGuard({ entry, noChangeConfirmed, onConfirm }: { entry: ReviewE
 }
 
 // ------------------------------------------------------------------ detail panel
+/** The way out for a track stopped because mate moved one of PHA's section hot cues in Rekordbox. */
+function TakeHotCue({ entry, state }: { entry: ReviewEntry; state: ReviewState }) {
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState<{ key: string; text: string } | null>(null)
+  const message = said?.key === entry.key ? said.text : null
+  const take = async () => {
+    if (!entry.contentId) return
+    setBusy(true)
+    const res = await reviewApi.takeHotCue(entry.contentId)
+    setBusy(false)
+    setSaid({ key: entry.key, text: res.ok ? (res.data.message ?? 'Listo.') : res.message })
+    if (res.ok) void state.refresh()
+  }
+  if (!entry.takeableHotCues && !message) return null
+  return (
+    <div style={{ marginTop: 6 }}>
+      {!!entry.takeableHotCues && <button data-take-hotcue disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void take()}>{busy ? 'Recalculando…' : 'Tomar mi cambio como la nueva marca'}</button>}
+      {message && <div data-take-hotcue-result style={{ fontSize: 11.5, color: colors.textDim, marginTop: 4, lineHeight: 1.5 }}>{message}</div>}
+    </div>
+  )
+}
+
 function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode, setSectionsMode, progress, onSectionsDirty, avisoWhy }: {
   entry: ReviewEntry; state: ReviewState; dudas: DudasState; onNext?: () => void; onPrev?: () => void; view: ReviewView
   sectionsMode: boolean; setSectionsMode: (on: boolean) => void
@@ -1638,6 +1660,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
 
       {view === 'escribir' && <WriteBox entry={entry} state={state} dirty={dirty} />}
       {view !== 'escribir' && (entry.padNotes ?? []).map((n) => <div key={n} data-pad-note style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginTop: 6, lineHeight: 1.5 }}>{n}</div>)}
+      <TakeHotCue entry={entry} state={state} />
     </div>
   )
 }

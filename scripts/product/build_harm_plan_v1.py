@@ -538,7 +538,9 @@ def color_and_vocal(path: str, windows: list[dict], native_vocal: list[dict],
         color_digit = "0" if is_vocal else digit
         state_bits = f"{color_digit}{1 if is_vocal else 0}0"
         rows.append({"quadrature": q["quadrature"], "start_seconds": q["start_seconds"],
-                     "end_seconds": q["end_seconds"], "state_bits": state_bits})
+                     "end_seconds": q["end_seconds"], "state_bits": state_bits,
+                     # the cue's colour says "voice"; its comment can still say the arc under it (harmonic_comment_v1)
+                     **({"voice_arc": digit} if is_vocal and digit != "0" else {})})
         if is_vocal:
             continue
         window = {"start_seconds": q["start_seconds"], "end_seconds": q["end_seconds"], "quadratures": [q["quadrature"]]}

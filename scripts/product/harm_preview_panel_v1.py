@@ -64,7 +64,7 @@ def _bar_pulse(loc: Locator, ms: float) -> tuple[int | None, int | None, int | N
 
 def _after_cues(plan: dict, loc: Locator) -> list[dict]:
     projected = plan.get("projected_cues") or []
-    written = hw._cues_from_projected(projected)
+    written = hw._cues_from_projected(projected, plan.get("rows"))
     out = []
     for i, (p, w) in enumerate(zip(projected, written)):
         idx, bar, pulse, offset = _bar_pulse(loc, w["in_ms"])
@@ -179,10 +179,11 @@ def _mmss(seconds: float) -> str:
 
 
 def build_panel(*, content_id: str, plan: dict | None, grid: list[dict] | None, live_cues: list[dict], write_report: dict | None,
-                include_quadratures: bool = False, decisions_dir=None) -> dict:
+                include_quadratures: bool = False, decisions_dir=None, written_cues: list[dict] | None = None) -> dict:
     """The panel fields for ONE track. ``plan`` None (no vigente plan) gives the same keys with empty values, so the
-    frontend never meets a missing field. ``live_cues`` = rekordbox_adapter_v1 ``get_memory_cues()``'s own shape."""
-    from rekordbox_adapter_v1 import is_pha_cue  # imported lazily: it pulls pyrekordbox-adjacent modules
+    frontend never meets a missing field. ``live_cues`` = rekordbox_adapter_v1 ``get_memory_cues()``'s own shape;
+    ``written_cues`` = the track's write snapshot "cues", which decides which of them are PHA's."""
+    from pha_cue_identity_v1 import cues_de_pha
     loc = Locator(grid or [])
     status, reasons = after_status(write_report)
     after = _after_cues(plan, loc) if plan and not plan.get("blocked") else []
@@ -207,7 +208,7 @@ def build_panel(*, content_id: str, plan: dict | None, grid: list[dict] | None, 
         "bar1Ms": bar1,
         "grid": [[ms, bib] for ms, bib in beats],
         "firstAudibleMs": None if first_audible is None else first_audible["ms"],
-        "manualCues": sum(1 for c in live_cues if not is_pha_cue(c.get("comment"))),
+        "manualCues": len(live_cues) - len(cues_de_pha(live_cues, written_cues)),
         "quadratures": None,
         "quadratureInfo": None,
     }

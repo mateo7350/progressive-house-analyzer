@@ -257,6 +257,12 @@ export function validateDecisionRequest(body: Record<string, unknown>): { ok: tr
     if (e) return e
     return { ok: true, payload: { kind, contentId, recompute: true } }
   }
+  if (kind === 'tomar_hotcue') {
+    // "Tomar mi cambio como la nueva marca": a section hot cue moved in Rekordbox becomes the mark; recalculated right away
+    const e = needContentId()
+    if (e) return e
+    return { ok: true, payload: { kind, contentId, recompute: true } }
+  }
   if (kind === 'voz_grupo') {
     // adjacent voice stretches answered together: one request, one recalculation
     const e = needContentId()
@@ -438,7 +444,8 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'decision') {
         const d = validateDecisionRequest(body)
         if (!d.ok) return { status: 400, body: { ok: false, error: d.error, message: d.message } }
-        return safe('decision', d.payload)
+        // an automated browser (a test driving the screen) is told apart so its answers never reach the real store
+        return safe('decision', body.automated === true ? { ...d.payload, automated: true } : d.payload)
       }
       if (route === 'write') {
         const check = checkWriteRequest(body as WriteBody, registry)

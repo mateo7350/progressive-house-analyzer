@@ -22,11 +22,12 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "stateHash": "08f04fea952b0b6fefb7ac4d19efa6f24006c5b139861cc85cb67bdeeddcb682",
+    "stateHash": "747b66677718fa37a931ff0e4ac35f39d86f5f6dfaa24d28ce17af7ffde9bb7e",
     "dbMatchesDecision": null,
     "manualCues": 0,
-    "sectionPads": 5,
-    "padNotes": []
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0
    },
    {
     "key": "73721745",
@@ -39,7 +40,8 @@
     "dbMatchesDecision": null,
     "manualCues": 0,
     "sectionPads": 0,
-    "padNotes": []
+    "padNotes": [],
+    "takeableHotCues": 0
    },
    {
     "key": "106719059",
@@ -52,7 +54,8 @@
     "dbMatchesDecision": null,
     "manualCues": 0,
     "sectionPads": 0,
-    "padNotes": []
+    "padNotes": [],
+    "takeableHotCues": 0
    }
   ],
   "rekordboxOpen": false

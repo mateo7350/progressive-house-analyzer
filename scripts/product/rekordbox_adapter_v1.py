@@ -26,12 +26,17 @@ sys.path.insert(0, str(ROOT / "scripts" / "product"))
 from pha_data_paths_v1 import REKORDBOX_WRITE_SNAPSHOT_DIR as SNAPSHOT_DIR  # noqa: E402
 from pha_data_paths_v1 import OLD_LIBRARY_HISTORY_PATH  # noqa: E402
 
-from pha_cue_identity_v1 import es_cue_de_pha  # noqa: E402 - one rule, one module (strict, 2026-12-10)
+import pha_cue_identity_v1 as pci  # noqa: E402 - one rule, one module (row ID from the snapshot; text only before that)
+from pha_cue_identity_v1 import es_cue_de_pha  # noqa: E402
 import section_hotcues_v1 as shc  # noqa: E402
 
 
 def is_pha_cue(comment: str | None) -> bool:
     return es_cue_de_pha(comment)
+
+
+def _memory_entry(c) -> dict:
+    return {"id": str(c.ID), "uuid": c.UUID, "in_ms": int(c.InMsec), "color": int(c.Color), "comment": c.Comment}
 
 
 class RealRekordboxAdapter:
@@ -66,7 +71,7 @@ class RealRekordboxAdapter:
             rows = (db.session.query(tables.DjmdCue).filter(tables.DjmdCue.ContentID.in_(ids), tables.DjmdCue.Kind == 0)
                    .order_by(tables.DjmdCue.ContentID, tables.DjmdCue.InMsec).all())
             for c in rows:
-                found.setdefault(str(c.ContentID), []).append({"in_ms": int(c.InMsec), "color": int(c.Color), "comment": c.Comment})
+                found.setdefault(str(c.ContentID), []).append(_memory_entry(c))
             self._cues_prefetched.update(found)
         finally:
             self._rs._release_db(db)
@@ -80,7 +85,7 @@ class RealRekordboxAdapter:
         try:
             cues = (db.session.query(tables.DjmdCue).filter_by(ContentID=str(content_id), Kind=0)
                    .order_by(tables.DjmdCue.InMsec).all())
-            return [{"in_ms": int(c.InMsec), "color": int(c.Color), "comment": c.Comment} for c in cues]
+            return [_memory_entry(c) for c in cues]
         finally:
             self._rs._release_db(db)
 
@@ -165,10 +170,11 @@ def _snapshot_path(content_id: str, directory: Path | None = None) -> Path:
 
 def save_write_snapshot(content_id: str, written_cues: list[dict], directory: Path | None = None,
                         db_identity: dict | None = None, hot_cues: list[dict] | None = None,
-                        undo_hot: dict | None = None) -> None:
+                        undo_hot: dict | None = None, undo_memory: dict | None = None) -> None:
     """Called right after a real write succeeds (never from this module - the caller, harm_write_v1's
     real_run(), is responsible for calling this exactly once per successful write). written_cues: the
-    exact PHA cues just written, as {"in_ms", "color", "comment"}. Atomic write + backup, same pattern
+    exact PHA cues just written, as {"id", "uuid", "in_ms", "color", "comment"} - the row ids are how they are
+    recognised from then on. ``undo_memory``: the memory cues that write replaced. Atomic write + backup, same pattern
     human_decisions_v1 already uses. ``db_identity`` (from adapter.get_db_identity(), point 1 of the
     follow-up safeguards round): records WHICH library this snapshot belongs to - detect_manual_edit()
     refuses to trust a snapshot whose recorded identity doesn't match the db it's being compared against
@@ -188,7 +194,8 @@ def save_write_snapshot(content_id: str, written_cues: list[dict], directory: Pa
     tmp.write_text(json.dumps({"content_id": content_id, "written_at": datetime.now().isoformat(timespec="seconds"),
                                "cues": written_cues, "db_identity": db_identity,
                                **({"hot_cues": hot_cues} if hot_cues is not None else {}),
-                               **({"undo_hot": undo_hot} if undo_hot is not None else {})},
+                               **({"undo_hot": undo_hot} if undo_hot is not None else {}),
+                               **({"undo_memory": undo_memory} if undo_memory is not None else {})},
                               indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
 
@@ -318,6 +325,12 @@ def expected_cues_from_old_library(content_id: str, history_override: list[dict]
     return _load_old_library_history().get(str(content_id), {}).get("cues")
 
 
+def pha_memory_cues(content_id: str, adapter, directory: Path | None = None) -> list[dict]:
+    """The live memory cues of the track that are PHA's (pha_cue_identity_v1.cues_de_pha)."""
+    snapshot = load_write_snapshot(content_id, directory)
+    return pci.cues_de_pha(adapter.get_memory_cues(content_id), snapshot and snapshot["cues"])
+
+
 def classify_live_cues(content_id: str, adapter, history_override: list[dict] | None = None,
                        directory: Path | None = None) -> dict:
     """Permanent rule (2026-11-10, refined the same day after a real gap was found: a PHA-tagged cue the
@@ -348,6 +361,15 @@ def classify_live_cues(content_id: str, adapter, history_override: list[dict] | 
     already-current. A track with no write_snapshot yet keeps comparing against old_library_history_v1.json
     exactly as before - this only changes behavior once a confirmed write_snapshot exists."""
     snapshot = load_write_snapshot(content_id, directory)
+    if snapshot is not None and pci.tiene_filas(snapshot["cues"]):
+        by_row = {pci.clave_de_fila(c): pci.contenido(c) for c in snapshot["cues"]}
+        out = {"recognized": [], "manual_edits": [], "kept_unrecognized": [], "has_old_record": True}
+        for c in adapter.get_memory_cues(content_id):
+            written = by_row.get(pci.clave_de_fila(c))
+            bucket = ("kept_unrecognized" if written is None
+                      else "recognized" if written == pci.contenido(c) else "manual_edits")
+            out[bucket].append(c)
+        return out
     if snapshot is not None:
         expected = snapshot["cues"]
     else:
@@ -412,22 +434,25 @@ def detect_manual_edit(content_id: str, adapter, directory: Path | None = None) 
     COPY, now being read back against the real file, or vice versa. Never silently trusted either way -
     treated the same as a real manual edit (blocks a write) rather than guessed at."""
     snapshot = load_write_snapshot(content_id, directory)
-    live = [c for c in adapter.get_memory_cues(content_id) if is_pha_cue(c["comment"])]
+    every = adapter.get_memory_cues(content_id)
+    live = pci.cues_de_pha(every, snapshot and snapshot["cues"])
     if snapshot is None:
         return {"manual_edit": False, "reason": "no_snapshot_yet", "live": live, "snapshot": None}
     recorded_identity = snapshot.get("db_identity")
     current_identity = adapter.get_db_identity() if hasattr(adapter, "get_db_identity") else None
     if recorded_identity is not None and current_identity is not None and recorded_identity != current_identity:
         return {"manual_edit": True, "reason": "snapshot_db_mismatch", "live": live, "snapshot": snapshot["cues"]}
-    want = sorted((c["in_ms"], c["color"], c["comment"]) for c in snapshot["cues"])
-    have = sorted((c["in_ms"], c["color"], c["comment"]) for c in live)
+    want = sorted(pci.contenido(c) for c in snapshot["cues"])
+    have = sorted(pci.contenido(c) for c in live)
+    kept = [c for c in every if c not in live]
     # section hot cues PHA wrote count the same way: moved, replaced or deleted by hand = manual edit
     owned = snapshot.get("hot_cues")
     hot_edits = shc.manual_edits(adapter.get_hot_cues(content_id), owned) if owned else []
     if hot_edits:
         return {"manual_edit": True, "reason": "hot_cue_edited", "live": live, "snapshot": snapshot["cues"],
                 "hot_edits": hot_edits}
-    return {"manual_edit": want != have, "reason": None, "live": live, "snapshot": snapshot["cues"]}
+    return {"manual_edit": want != have, "reason": None, "live": live, "snapshot": snapshot["cues"],
+            "kept_unrecognized": kept}
 
 
 def detect_manual_edit_with_bootstrap(content_id: str, adapter, history_override: list[dict] | None = None,

@@ -24,12 +24,13 @@
   "proposedCues": 10,
   "stale": true,
   "dbMatchesDecision": null,
-  "stateHash": "08f04fea952b0b6fefb7ac4d19efa6f24006c5b139861cc85cb67bdeeddcb682",
+  "stateHash": "747b66677718fa37a931ff0e4ac35f39d86f5f6dfaa24d28ce17af7ffde9bb7e",
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
   "sectionPads": 0,
   "padNotes": [],
+  "takeableHotCues": 0,
   "blockedInfo": null,
   "wouldWrite": false,
   "decision": {
@@ -4340,10 +4341,10 @@
      "tipo": "main_builddown",
      "label": "Main → Build Down",
      "status": "marcado",
-     "ms": 353772,
-     "bar": 169,
-     "snappedMs": 353772,
-     "snappedBar": 169
+     "ms": 362193,
+     "bar": 173,
+     "snappedMs": 362193,
+     "snappedBar": 173
     },
     {
      "tipo": "builddown_outro",

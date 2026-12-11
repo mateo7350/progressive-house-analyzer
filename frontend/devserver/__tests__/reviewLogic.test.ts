@@ -1153,6 +1153,12 @@ test('avisoOf: only what needs something OUTSIDE PHA; red is only the system err
   assert.equal(AVISO_META.sin_grilla.tone, 'warn')
 })
 
+test('avisoOf: a hand change in Rekordbox is listed (never in no zone at all), after an open question', () => {
+  assert.equal(avisoOf(entry({ manualEdit: true }), {}), 'cambio_manual')
+  assert.equal(avisoOf(entry({ manualEdit: true, contentId: '9' }), questionIndex([dq('9', 'voz')])), null)
+  assert.equal(zoneCounts([entry({ manualEdit: true })], []).avisos.tracks, 1)
+})
+
 test('isReadyToWrite: only a track whose writing WOULD change Rekordbox - not merely "has no questions"', () => {
   const base = { eligible: true, wouldWrite: true as boolean | null }
   assert.equal(isReadyToWrite(entry(base), {}), true)
@@ -1180,7 +1186,7 @@ test('zoneCounts: the numbers of the three cards, by the same classification the
   assert.equal(z.revisar.questions, 4)
   assert.equal(z.revisar.tracks, 2)                   // c (questions) + d (over limit)
   assert.equal(z.escribir, 1)                         // only a: b is already written, c/d have questions
-  assert.deepEqual(z.avisos.byCode, { error: 1, sin_grilla: 1, sin_importar: 1, sin_analizar: 0 })
+  assert.deepEqual(z.avisos.byCode, { error: 1, cambio_manual: 0, sin_grilla: 1, sin_importar: 1, sin_analizar: 0 })
   assert.equal(z.avisos.tracks, 3)
   assert.deepEqual(Object.keys(z.revisar.byKind).sort(), [...QUEUE_KINDS].sort())
 })

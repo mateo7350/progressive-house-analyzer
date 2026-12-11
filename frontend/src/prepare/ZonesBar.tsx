@@ -49,7 +49,7 @@ export default function ZonesBar({ counts, active, ready, onZone, onKind, onAvis
         <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>Avisos</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <span data-zone-count style={{ fontSize: 22, fontWeight: 800 }}>{counts.avisos.tracks}</span>
-          <span style={{ fontSize: 12, color: colors.textDim }}>{counts.avisos.tracks === 1 ? 'tema que necesita algo fuera de PHA' : 'temas que necesitan algo fuera de PHA'}</span>
+          <span style={{ fontSize: 12, color: colors.textDim }}>{counts.avisos.tracks === 1 ? 'tema que PHA no puede escribir así' : 'temas que PHA no puede escribir así'}</span>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
           {AVISO_CODES.filter((c) => counts.avisos.byCode[c] > 0).map((c) => (

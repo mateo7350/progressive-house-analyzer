@@ -85,10 +85,16 @@ do not self-assign one.
 - **Las secciones ya no cortan ni protegen memory cues** (`cue_plan` volvió a ser solo armonía). Siguen votando la frase
   (`section_marks_v1`, pregunta si una marca discrepa). Las 4 marcas hechas antes del 2026-12-10 (Babasónicos, `46876478`)
   habían quedado en el bloque de 8 compases: están anuladas con `needs_remark` y la pantalla pide marcarlas de nuevo.
-- **Marca de PHA en memory cues:** una sola función, `es_cue_de_pha()` en
-  `scripts/rekordbox_writers/pha_cue_identity_v1.py`, criterio **estricto** `^PHA [0-6][01][01]$` para lector, escritor y
-  migración. Un comentario como "PHA algo" es una edición manual: se conserva, nunca se reemplaza. No volver a declarar
-  el patrón en otro lado (hay un test que lo vigila).
+- **Memory cues de PHA: se reconocen por ID + UUID de fila** guardados en la foto de escritura (2026-12-11), igual
+  que los hot cues. Un cue de PHA movido, recoloreado, borrado o con el comentario editado es edición manual. El texto
+  `^PHA [0-6][01][01]$` (`pha_cue_identity_v1`) queda solo para fotos sin IDs; borrarlo cuando no quede ninguna. No
+  declarar el patrón en otro lado (hay un test).
+- **Comentario del memory cue = arco armónico** (`harmonic_comment_v1`), en la notación de Rekordbox; Neutro vacío;
+  «Voz» (+ arco si todo el tramo coincide). mate usa cifrado americano («Am»), valor `"1"` de la configuración
+  (confirmado 2026-12-11); con otro valor se sigue escribiendo "PHA <estado>" hasta verlo en pantalla.
+- **Pruebas nunca tocan datos reales:** `npm test` tiene su barrera (`frontend/tools/guard-real-data.cjs`), un test que
+  importa `review_api` no habilita `data/` (`decision_origin_v1.opt_in_real_data`) y el store real rechaza
+  decisiones de prueba. No correr dos suites de Python a la vez: comparten temporales.
 
 ## Do not reopen
 

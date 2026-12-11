@@ -108,7 +108,7 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
              # never a missing key - phrase = the old per-track phrase rule (gone with the HARM rewrite), vocalChanged =
              # the old "cues changed because of a vocal answer" marker, manualCues = memory cues Rekordbox holds that PHA
              # does not recognise, blockedInfo = the unresolved compás question (only for a BLOQUEADO plan).
-             "phrase": None, "vocalChanged": False, "manualCues": 0, "sectionPads": 0, "padNotes": [], "blockedInfo": None,
+             "phrase": None, "vocalChanged": False, "manualCues": 0, "sectionPads": 0, "padNotes": [], "takeableHotCues": 0, "blockedInfo": None,
              # True = writing this track WOULD change Rekordbox (harm_write_v1.dry_run's own WOULD_WRITE); False = Rekordbox already
              # has exactly these cues (NOOP_ALREADY_CURRENT); None = not known (no vigente plan / a manual edit blocks it).
              "wouldWrite": None,
@@ -170,6 +170,8 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
         entry.update({"sectionPads": len(hot["insert"]), "padNotes": entry["padNotes"] + [c["message"] for c in hot["conflicts"]]})
     if manual_edit.get("hot_edits"):
         entry["padNotes"] = entry["padNotes"] + manual_edit["hot_edits"]
+        written = (ra.load_write_snapshot(str(content_id), snapshot_dir) or {}).get("hot_cues")
+        entry["takeableHotCues"] = len(hw.shc.hand_changes(adapter.get_hot_cues(str(content_id)), written))
     entry.update({"wouldWrite": would_write, "flags": flags, "summary": summary, "manualEdit": manual_edit["manual_edit"],
                  "manualCues": len(manual_edit.get("kept_unrecognized") or []),
                  "proposedCues": len(plan["projected_cues"]), "stateHash": state_hash, "decision": decision,

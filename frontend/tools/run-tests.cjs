@@ -31,12 +31,28 @@ const compiled = new Map()
 const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.test.js')) compiled.set(e.name, p) } }
 walk(OUT)
 
+// Real data is out of reach of every test process and of whatever it starts (tools/guard-real-data.cjs, tools/pyguard);
+// Rekordbox resolves to an empty folder and PHA_TEST_RUN keeps the Python side off data/ even if a script asks for it.
+const REPO = path.resolve(FRONTEND, '..')
+const protectedRoots = [path.join(REPO, 'data'), path.join(REPO, 'output'), path.join(FRONTEND, '.local')]
+if (process.env.APPDATA) protectedRoots.push(path.join(process.env.APPDATA, 'Pioneer'))
+const emptyAppData = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pha-test-appdata-'))
+const guard = path.join(FRONTEND, 'tools', 'guard-real-data.cjs').replace(/\\/g, '/')
+const testEnv = {
+  ...process.env,
+  PHA_TEST_RUN: '1',
+  PHA_PROTECTED_ROOTS: JSON.stringify(protectedRoots),
+  APPDATA: emptyAppData,
+  PYTHONPATH: [path.join(FRONTEND, 'tools', 'pyguard'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
+  NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require "${guard}"`].filter(Boolean).join(' '),
+}
+
 let failed = 0
 for (const f of files) {
   const js = compiled.get(f.replace(/\.ts$/, '.js'))
   if (!js) { console.log(`FAIL ${f}: compiled file not found`); failed++; continue }
   const started = Date.now()
-  const r = spawnSync(process.execPath, [js], { cwd: FRONTEND, encoding: 'utf8', timeout: TIMEOUT_MS })
+  const r = spawnSync(process.execPath, [js], { cwd: FRONTEND, encoding: 'utf8', timeout: TIMEOUT_MS, env: testEnv })
   const secs = ((Date.now() - started) / 1000).toFixed(1)
   if (r.status === 0) console.log(`ok   ${f} (${secs}s)`)
   else {
@@ -45,5 +61,6 @@ for (const f of files) {
     console.log(((r.stdout || '') + (r.stderr || '')).split('\n').filter((l) => !l.startsWith('ok ')).slice(0, 25).join('\n'))
   }
 }
+fs.rmSync(emptyAppData, { recursive: true, force: true })
 console.log(`\n${files.length - failed}/${files.length} test files passed`)
 process.exit(failed ? 1 : 0)

@@ -24,7 +24,8 @@ REAL_DATA_ACCESS_ENV = "PHA_REAL_DATA_ACCESS"
 
 
 def _root() -> Path:
-    if os.environ.get(REAL_DATA_ACCESS_ENV) == "1":
+    # PHA_TEST_RUN=1 (set by `npm test` for everything it starts) wins over the entry points' own opt-in
+    if os.environ.get(REAL_DATA_ACCESS_ENV) == "1" and os.environ.get("PHA_TEST_RUN") != "1":
         return ROOT / "data"
     # One temp root per process (not per import), so multiple modules in the same run agree on where
     # "not real" data lives, and a test suite's own file-count assertions stay stable within one run.

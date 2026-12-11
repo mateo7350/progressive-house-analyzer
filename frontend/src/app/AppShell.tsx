@@ -7,6 +7,7 @@ import { trackLabel } from './trackLabel'
 import { useEffect, useRef, useState } from 'react'
 import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import LibraryView, { type LibraryFilter } from '../library/LibraryView'
+import type { SectionsState } from '../library/librarySections'
 import { useLibraryState } from '../library/libraryState'
 import DiscoverView from '../discover/DiscoverView'
 import PrepareView from '../prepare/PrepareView'
@@ -106,6 +107,7 @@ export default function AppShell() {
   // the filter/search survive the round trip; everything else in LibraryView (selectMode, the send-to-Rekordbox
   // dialog, etc.) stays local and disposable on purpose.
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>(null)
+  const [sectionsFilter, setSectionsFilter] = useState<SectionsState | null>(null)
   const [libraryQuery, setLibraryQuery] = useState('')
   // 2026-11-13 (contrato único): "Preguntas" de Melodía/Ritmo (H/V/R) retirado - el backend ya rechaza
   // esos dos kinds con un error claro (ver cmd_question_list) en vez de devolver una forma equivocada en
@@ -243,6 +245,8 @@ export default function AppShell() {
               onOpenTrack={openTrackInPrepare}
               libraryFilter={libraryFilter}
               setLibraryFilter={setLibraryFilter}
+              sectionsFilter={sectionsFilter}
+              setSectionsFilter={setSectionsFilter}
               query={libraryQuery}
               setQuery={setLibraryQuery}
             />

@@ -28,7 +28,9 @@ async function call<S extends z.ZodType>(method: 'GET' | 'POST', path: string, s
   let json: unknown
   let httpOk = false
   try {
-    ;({ status, ok: httpOk, json } = await apiFetchJson(url, { method, body }))
+    // a browser driven by a program (a test) says so on every answer: the server keeps those out of the real store
+    const sent = path === 'decision' && navigator.webdriver ? { ...(body as Record<string, unknown>), automated: true } : body
+    ;({ status, ok: httpOk, json } = await apiFetchJson(url, { method, body: sent }))
   } catch (err) {
     const kind = err instanceof ApiError ? err.kind : 'network'
     return { ok: false, error: kind === 'network' ? 'NETWORK' : `HTTP_${status}`, message: NO_SERVER }
@@ -91,6 +93,8 @@ export const reviewApi = {
   /** The 4 transitions of one track, saved together; the track is recalculated once, in the same call. */
   saveSections: (contentId: string, items: Array<{ tipo: string; answer: 'marcado' | 'no_existe'; seconds?: number }>) =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'secciones', contentId, items }),
+  /** A section hot cue moved in Rekordbox becomes that section's mark (nothing is written to Rekordbox). */
+  takeHotCue: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'tomar_hotcue', contentId }),
   /** Several adjacent voice stretches answered the same way - recorded one by one, the track recalculated once. */
   answerVozGroup: (contentId: string, spans: Array<{ startSeconds: number; endSeconds: number }>, answer: 'si' | 'no' | 'no_se_puede') =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'voz_grupo', contentId, spans, answer }),

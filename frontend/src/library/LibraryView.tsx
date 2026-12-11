@@ -11,6 +11,7 @@
 // track "Unassigned" until the user sorts them). See track_libraries.py and libraryState.ts.
 import { artistLabel, isMissingArtist, trackLabel } from '../app/trackLabel'
 import { useEffect, useState, type ReactNode, type CSSProperties } from 'react'
+import { SECTIONS_LABEL, sectionsOf, type SectionsState } from './librarySections'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, pageContentStyle, segmentedItem, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
@@ -217,6 +218,8 @@ export default function LibraryView({
   onOpenTrack,
   libraryFilter,
   setLibraryFilter,
+  sectionsFilter,
+  setSectionsFilter,
   query,
   setQuery,
 }: {
@@ -231,6 +234,8 @@ export default function LibraryView({
   // which is correct - only the FILTER the user was looking at needs to survive the round trip.
   libraryFilter: LibraryFilter
   setLibraryFilter: (f: LibraryFilter) => void
+  sectionsFilter: SectionsState | null
+  setSectionsFilter: (f: SectionsState | null) => void
   query: string
   setQuery: (q: string) => void
 }) {
@@ -586,6 +591,7 @@ export default function LibraryView({
 
   const entries = review.entries.filter((e) => {
     if (query && !e.name.toLowerCase().includes(query.toLowerCase())) return false
+    if (sectionsFilter && sectionsOf(e) !== sectionsFilter) return false
     if (libraryFilter === 'unassigned' && libraries.assignments[e.key]) return false
     if (libraryFilter && libraryFilter !== 'unassigned' && libraries.assignments[e.key] !== libraryFilter) return false
     return true
@@ -593,6 +599,7 @@ export default function LibraryView({
   // Same search text + library filter as `entries` above (req. 3: "el buscador y el filtro de librería también las
   // filtran") - a separate pass because these have no `.name`/`ReviewEntry` shape, not because the rule differs.
   const filteredUnanalyzedImports = unanalyzedImports.filter((t) => {
+    if (sectionsFilter) return false // not analysed yet: it has no sections to speak of
     const key = registryKey(t.registryTrackId)
     const name = `${t.artist ?? ''} ${t.title ?? ''}`.toLowerCase()
     if (query && !name.includes(query.toLowerCase())) return false
@@ -637,6 +644,15 @@ export default function LibraryView({
         }
         right={review.loading && review.entries.length > 0 ? <LoadingIndicator label="Actualizando biblioteca…" /> : undefined}
       />
+
+      <div data-sections-filter style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ fontSize: 11, color: colors.textFaint }}>Secciones:</span>
+        {(Object.keys(SECTIONS_LABEL) as SectionsState[]).map((k) => (
+          <button key={k} onClick={() => setSectionsFilter(sectionsFilter === k ? null : k)} style={segmentedItem(sectionsFilter === k)}>
+            {SECTIONS_LABEL[k]} ({review.entries.filter((e) => sectionsOf(e) === k).length})
+          </button>
+        ))}
+      </div>
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <button onClick={() => setLibraryFilter(null)} style={segmentedItem(libraryFilter === null)}>
@@ -938,10 +954,11 @@ export default function LibraryView({
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, tableLayout: 'fixed' }}>
           <colgroup>
             {selectMode && <col style={{ width: '4%' }} />}
-            <col style={{ width: '30%' }} />
-            <col style={{ width: '20%' }} />
-            <col style={{ width: '8%' }} />
+            <col style={{ width: '27%' }} />
             <col style={{ width: '18%' }} />
+            <col style={{ width: '7%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '17%' }} />
             <col style={{ width: '20%' }} />
           </colgroup>
           <thead>
@@ -950,6 +967,7 @@ export default function LibraryView({
               <th style={th}>Title</th>
               <th style={th}>Artist</th>
               <th style={th}>Cues</th>
+              <th style={th}>Secciones</th>
               <th style={th}>Status</th>
               <th style={{ ...th, textAlign: 'right' }}>Library</th>
             </tr>
@@ -975,6 +993,7 @@ export default function LibraryView({
                   </td>
                   <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artistLabel(artist)}</td>
                   <td style={tdSecondary}>{e.proposedCues}</td>
+                  <td style={tdSecondary}>{SECTIONS_LABEL[sectionsOf(e) as SectionsState] ?? '—'}</td>
                   <td style={td}>
                     <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
                       <StatusPill entry={e} />
@@ -1025,6 +1044,7 @@ export default function LibraryView({
                   <td style={{ ...tdSecondary, fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={legend}>
                     {legend}
                   </td>
+                  <td style={tdSecondary}>—</td>
                   <td style={td}>
                     <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
                       <RekordboxStatusChip status={t.rekordboxStatus} />
@@ -1042,14 +1062,14 @@ export default function LibraryView({
             })}
             {entries.length === 0 && filteredUnanalyzedImports.length === 0 && review.loading && (
               <tr>
-                <td colSpan={selectMode ? 6 : 5} style={{ padding: 12 }}>
+                <td colSpan={selectMode ? 7 : 6} style={{ padding: 12 }}>
                   <SkeletonRows rows={6} height={32} gap={6} />
                 </td>
               </tr>
             )}
             {entries.length === 0 && filteredUnanalyzedImports.length === 0 && !review.loading && (
               <tr>
-                <td colSpan={selectMode ? 6 : 5} style={{ padding: 24, textAlign: 'center', color: colors.textFaint }}>
+                <td colSpan={selectMode ? 7 : 6} style={{ padding: 24, textAlign: 'center', color: colors.textFaint }}>
                   No tracks match this filter.
                 </td>
               </tr>

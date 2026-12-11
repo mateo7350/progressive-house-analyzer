@@ -94,8 +94,13 @@ def has_section_votes(content_id: str, decisions_dir: Path | None = None) -> boo
     return sum(1 for x in d.values() if x is not None and x.get("answer") == "marcado") >= 3
 
 
+def has_voice(plan: dict | None) -> bool:
+    """True when a quadrature is vocal: the only rows the 2026-12-11 "voice_arc" field can change."""
+    return any(r["state_bits"][1] == "1" for r in (plan or {}).get("rows") or [])
+
+
 def restamp_store(old_code_fp: str, new_code_fp: str, store_dir: Path | None = None, apply: bool = False,
-                  decisions_dir: Path | None = None, stamp_only: bool = False) -> dict:
+                  decisions_dir: Path | None = None, stamp_only: bool = False, recompute_voice: bool = False) -> dict:
     """``stamp_only`` (2026-12-10): ONLY swap the stored code fingerprint - none of the migrations above (no cue tagging, no
     voice-conflict re-derivation, no decision is ever touched). For a code change that moves no computed value for most plans
     (the section-marks phrase vote only matters to tracks that have >= 3 section marks: those are left alone, reported under
@@ -123,7 +128,7 @@ def restamp_store(old_code_fp: str, new_code_fp: str, store_dir: Path | None = N
             report["left_alone_other_code"] += 1
             report["details"].append({"content_id": cid, "why": "code fingerprint is neither the old nor the new one: stale for another reason"})
             continue
-        if stamp_only and has_section_votes(cid, decisions_dir):
+        if stamp_only and (has_section_votes(cid, decisions_dir) or recompute_voice and has_voice(doc.get("plan"))):
             report["needs_recompute"].append(cid)
             continue
         fps["code_fingerprint"] = new_code_fp
@@ -164,6 +169,7 @@ def main(argv=None) -> int:
     ap.add_argument("--apply", action="store_true", help="write (default: dry run)")
     ap.add_argument("--old-rev", default="HEAD", help="git revision of the code the stored plans were computed with")
     ap.add_argument("--stamp-only", action="store_true", help="only swap the code fingerprint (no migrations); tracks with >= 3 section marks are left for a recompute")
+    ap.add_argument("--voice", action="store_true", help="with --stamp-only: also leave plans with a vocal quadrature for a recompute")
     ap.add_argument("--old-code-fp", help="the old code fingerprint itself (for a copy of the repo that has no .git)")
     args = ap.parse_args(argv)
     old, new = args.old_code_fp or code_fingerprint_at(args.old_rev), tf.code_fingerprint()
@@ -171,7 +177,7 @@ def main(argv=None) -> int:
     if old == new:
         print("nothing to do: the code is the same as at", args.old_rev)
         return 0
-    report = restamp_store(old, new, apply=args.apply, stamp_only=args.stamp_only)
+    report = restamp_store(old, new, apply=args.apply, stamp_only=args.stamp_only, recompute_voice=args.voice)
     print(json.dumps({k: v for k, v in report.items() if k != "details"}, ensure_ascii=False))
     for d in report["details"][:20]:
         print("  left alone:", d)

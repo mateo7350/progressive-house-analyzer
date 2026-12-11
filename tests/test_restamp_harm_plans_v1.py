@@ -175,6 +175,11 @@ class StampOnlyTests(unittest.TestCase):
         self.assertEqual(hps.load("compressed", self.store)["plan"], before)  # the older migration did NOT run (cues stay untagged)
         self.assertEqual(hps.load("blocked", self.store)["blocked_info"], {"bar_status": "conflicto"})
 
+    def test_only_a_plan_with_a_vocal_quadrature_needs_the_voice_arc_recompute(self):
+        self.assertTrue(rs.has_voice({"rows": [{"state_bits": "200"}, {"state_bits": "010"}]}))
+        self.assertFalse(rs.has_voice({"rows": [{"state_bits": "200"}, {"state_bits": "000"}]}))
+        self.assertFalse(rs.has_voice(None))
+
     def test_it_never_touches_a_decision(self):
         path = next(self.decisions.glob("voted.json"))
         raw = path.read_bytes()

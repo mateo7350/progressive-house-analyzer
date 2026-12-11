@@ -66,6 +66,8 @@ const ReviewEntryObject = z.object({
   manualCues: num.optional(),
   sectionPads: num.optional(),
   padNotes: z.array(str).optional(),
+  manualEdit: z.boolean().optional(),
+  takeableHotCues: num.optional(),
   groups: z.array(str).optional(),
   sectionsState: z.enum(['sin_marcar', 'parciales', 'completas']).optional(),
   wouldWrite: z.boolean().nullable().optional(),

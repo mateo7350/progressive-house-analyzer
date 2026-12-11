@@ -395,6 +395,29 @@ class SectionPhraseBonusFeedsFraseResiduesTests(unittest.TestCase):
         self.assertEqual(residues["frase"]["decision"]["decision_id"], frase_decision["decision_id"])
 
 
+class SectionMarksThatDoNotSettleThePhraseLeaveItOpenTests(unittest.TestCase):
+    """The same steps process_track() takes: marks vote -> compás check -> the real resolver. Two kicks disagree about
+    the phrase here, so the question stays open unless the marks give a usable answer."""
+
+    def phrase_status(self, beat_indexes):
+        from phase_anchors_v1 import Anchor
+        anchors = [Anchor(0, "inicio"), Anchor(96, "kick"), Anchor(104, "kick")]
+        marks = {tipo: {"answer": "marcado", "grid_beat_index": i} for tipo, i in zip(hd.SECCION_TIPOS, beat_indexes)}
+        residues = {"compas": {"decision": None, "residue": None, "stale": False},
+                    "frase": {"decision": None, "residue": hlb.bhp.section_phrase_bonus_residue(marks), "stale": False}}
+        residues = hlb.reconcile_frase_with_bar(residues, (anchors, 0, 0, []))
+        return hlb.up.resolve(anchors, 0, rb_bar_residue=0, human_phrase_residue=residues["frase"]["residue"]).phrase_status
+
+    def test_marks_with_no_majority_leave_it_open(self):
+        self.assertEqual(self.phrase_status([96, 100, 104, 108]), "conflicto")
+
+    def test_marks_that_agree_against_the_compas_leave_it_open(self):
+        self.assertEqual(self.phrase_status([97, 129, 161, 193]), "conflicto")
+
+    def test_marks_that_agree_with_the_compas_settle_it(self):
+        self.assertNotEqual(self.phrase_status([104, 136, 168, 200]), "conflicto")
+
+
 class ReconcileFraseWithBarTests(unittest.TestCase):
     """2026-11-10 (Bloque C8 point 3): a frase residue must never be trusted if its own mod-BAR component
     disagrees with what the real resolver computes for compás TODAY - confirmed by this round's own test

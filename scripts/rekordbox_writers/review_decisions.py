@@ -28,6 +28,10 @@ import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
+import decision_origin_v1 as dor  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DECISIONS_DIR = ROOT / "data" / "review_decisions"
@@ -135,10 +139,12 @@ def save_decision(key: str, plan: dict, fp: str | None, payload: dict, directory
                   now: datetime | None = None) -> dict:
     """Explicit user action. Keeps the previous decision in ``history`` (never silently lost)."""
     directory = decisions_dir(directory)
+    origin = dor.check(directory)
     clean = validate_decision(payload, len(plan.get("cues") or []))
     old = load_decision(key, directory)
     doc = empty_decision(key, plan, fp)
     doc.update(clean)
+    doc["origin"] = origin
     doc["decided_at"] = (now or datetime.now(timezone.utc)).isoformat()
     hist = list((old or {}).get("history") or [])
     if old:

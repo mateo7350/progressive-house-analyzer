@@ -14,16 +14,20 @@ see cmd_write()'s own docstring and cmd_confirm_write_reviewed()."""
 from __future__ import annotations
 
 import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
+import decision_origin_v1 as dor  # noqa: E402 - imports nothing of ours, so it can come first
 
 # 2026-11-10 (safeguards round, point 4): this is one of the two real entry points allowed to touch the
 # real data/ directories (the other is review_cli_v1.py) - set BEFORE any import that reads
 # pha_data_paths_v1's defaults, so this process never falls back to the no-real-access temp guard.
-os.environ["PHA_REAL_DATA_ACCESS"] = "1"
+dor.opt_in_real_data()
+os.environ.setdefault("PHA_DECISION_ORIGIN", "pantalla")  # decision_origin_v1: answers given here come from the app
 
 import json
-import sys
 from datetime import datetime
-from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rekordbox_sync as sync  # noqa: E402
@@ -320,7 +324,7 @@ def cmd_review_list(req: dict) -> dict:
                      "status": hps.NO_IMPORTADO, "statusDetail": "no está importado a Rekordbox", "flags": [],
                      "eligible": False, "eligibilityReason": "Importá y analizá el track en Rekordbox.", "manualEdit": False,
                      "proposedCues": 0, "stale": False, "dbMatchesDecision": None, "stateHash": None,
-                     "phrase": None, "vocalChanged": False, "manualCues": 0, "sectionPads": 0, "padNotes": [], "blockedInfo": None,
+                     "phrase": None, "vocalChanged": False, "manualCues": 0, "sectionPads": 0, "padNotes": [], "takeableHotCues": 0, "blockedInfo": None,
                      "sectionsState": "sin_marcar", "wouldWrite": None,
                      "decision": {"status": "pending", "phase_offset_beats": 0, "global_shift": {"bars": 0, "beats": 0},
                                  "cue_overrides": {}, "decided_at": None},
@@ -423,7 +427,8 @@ def cmd_preview(req: dict) -> dict:
                             # every batch write silently failed its own `!t.stateHash` guard before this.
                             "stateHash": e.get("stateHash"), "dbMatchesDecision": e.get("dbMatchesDecision"),
                             "manualCues": e.get("manualCues") or 0,
-                            "sectionPads": e.get("sectionPads") or 0, "padNotes": e.get("padNotes") or []})
+                            "sectionPads": e.get("sectionPads") or 0, "padNotes": e.get("padNotes") or [],
+                            "takeableHotCues": e.get("takeableHotCues") or 0})
             return {"ok": True, "tracks": rows, "rekordboxOpen": bool(pid())}
         finally:
             _close(db)
@@ -449,6 +454,7 @@ def cmd_preview(req: dict) -> dict:
         plan = (hps.load(str(content_id)) or {}).get("plan") if e["status"] == hps.VIGENTE else None
         e.update(hpp.build_panel(content_id=str(content_id), plan=plan, grid=grid,
                                  live_cues=adapter.get_memory_cues(str(content_id)), write_report=e.get("writePreview"),
+                                 written_cues=(radapt.load_write_snapshot(str(content_id)) or {}).get("cues"),
                                  include_quadratures=bool(req.get("quadratures"))))
         return {"ok": True, **e}
     finally:
@@ -530,6 +536,11 @@ def _with_recompute(req: dict, content_id: str, response: dict) -> dict:
 
 
 def cmd_decision(req: dict) -> dict:
+    with dor.screen_request(req.get("automated") is True):
+        return _cmd_decision(req)
+
+
+def _cmd_decision(req: dict) -> dict:
     """2026-11-10 (Bloque C8): thin layer over review_questions_v1.answer_compas_question() - the ONE
     writer (human_decisions_v1.record()), never its own decision logic.
 
@@ -640,6 +651,20 @@ def cmd_decision(req: dict) -> dict:
                 raise ApiError("BAD_REQUEST", str(exc))
             message = "Decisión guardada."
         return {"ok": True, "decision": saved, "key": key, "message": message}
+    if kind == "tomar_hotcue":
+        content_id = str(req.get("contentId") or "")
+        if not content_id:
+            raise ApiError("BAD_REQUEST", "Falta contentId.")
+        try:
+            taken = hw.take_hot_cue_changes(content_id, radapt.RealRekordboxAdapter(DB))
+        except ValueError as exc:
+            raise ApiError("NOTHING_TO_TAKE", str(exc))
+        said = []
+        if taken["marked"]:
+            said.append(f"Quedó como tu nueva marca: {', '.join(taken['marked'])}.")
+        if taken["released"]:
+            said.append(f"Pasa a ser un hot cue tuyo y PHA no lo vuelve a tocar: {', '.join(taken['released'])}.")
+        return _with_recompute(req, content_id, {"ok": True, "message": " ".join(said)})
     if kind == "secciones":
         # the 4 transitions of one track, saved TOGETHER and recalculated ONCE (a track's sections only make sense as a set)
         content_id = str(req.get("contentId") or "")

@@ -8,15 +8,7 @@
  "httpStatus": 200,
  "body": {
   "ok": true,
-  "lastWrite": {
-   "writtenAt": "2026-12-10T13:16:00.040339",
-   "tracks": [
-    {
-     "contentId": "46876478",
-     "name": "Babasónicos - Cómo Eran Las Cosas"
-    }
-   ]
-  }
+  "lastWrite": null
  },
  "note": null
 }

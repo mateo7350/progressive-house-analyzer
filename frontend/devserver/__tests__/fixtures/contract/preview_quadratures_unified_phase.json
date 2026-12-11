@@ -41,6 +41,7 @@
   "manualCues": 0,
   "sectionPads": 0,
   "padNotes": [],
+  "takeableHotCues": 0,
   "blockedInfo": null,
   "wouldWrite": true,
   "decision": {

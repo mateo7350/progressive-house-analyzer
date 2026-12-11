@@ -50,6 +50,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 from pha_data_paths_v1 import HUMAN_DECISIONS_DIR as DEFAULT_STORE_DIR  # noqa: E402
+import decision_origin_v1 as dor  # noqa: E402
 
 KINDS = ("voz", "frase", "compas", "cue", "seccion")
 CLOSING_ANSWERS = ("no_se_puede",)  # closes the question, adopts the conservative default, leaves Review
@@ -145,6 +146,7 @@ def revoke_last(content_id: str, directory: Path | None = None) -> list[dict]:
     """Undoes the person's LAST answer on this track: every live decision recorded directly by the screen (``source`` is None -
     migrated/legacy ones are never touched) within UNDO_WINDOW_SECONDS of the latest one gets ``revoked_at``. Returns what was
     revoked (empty = nothing to undo). Append-only history: nothing is deleted."""
+    dor.check(directory or DEFAULT_STORE_DIR)
     decisions = _load_raw(content_id, directory)
     # Secciones marks have their own draft/save flow: "Deshacer" is for answers to QUESTIONS only
     live = [d for d in decisions if not d.get("revoked_at") and d.get("source") is None and d.get("answered_at") and d["kind"] != "seccion"]
@@ -173,6 +175,7 @@ def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, pla
     recorded directly through this module's own writer going forward.
     Atomic write: build the new content fully in memory, back up whatever file exists, then os.replace()
     the real path from a temp file in the same directory (same filesystem, so the replace is atomic)."""
+    origin = dor.check(directory or DEFAULT_STORE_DIR)  # before anything touches the store (decision_origin_v1)
     if kind not in KINDS:
         raise ValueError(f"unknown decision kind: {kind!r} (expected one of {KINDS})")
     if (answer not in CLOSING_ANSWERS and answer not in PENDING_ANSWERS
@@ -187,7 +190,7 @@ def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, pla
               "closes": answer in CLOSING_ANSWERS or answer in ("si", "no") or answer in SECCION_ANSWERS
               or answer in CUE_CONFLICT_ANSWERS,
               "conservative_default": conservative_default, "consumed_status": "unconsumed",
-              "source": source, "answered_at": datetime.now().isoformat(timespec="seconds")}
+              "source": source, "origin": origin, "answered_at": datetime.now().isoformat(timespec="seconds")}
     decisions.append(entry)
     _write(content_id, decisions, directory)
     return entry

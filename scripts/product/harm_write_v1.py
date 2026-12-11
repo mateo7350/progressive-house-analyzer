@@ -57,6 +57,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "product"))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 from pha_data_paths_v1 import HARM_WRITE_LOCK_PATH as LOCK_PATH  # noqa: E402
 import pha_cue_identity_v1 as pci  # noqa: E402
+import harmonic_comment_v1 as hcm  # noqa: E402
 from pha_data_paths_v1 import HARM_WRITE_INTENT_LOG_PATH as INTENT_LOG_PATH  # noqa: E402
 from pha_data_paths_v1 import HARM_GRID_CACHE_DIR, SECTION_HOTCUES_FLAG_PATH  # noqa: E402
 import section_hotcues_v1 as shc  # noqa: E402
@@ -115,16 +116,19 @@ def _require_harm_plan(plan: dict) -> None:
         raise NotAHarmPlan("unified_phase.production_delta missing - not a build_harm_plan() output")
 
 
-def _cues_from_projected(projected_cues: list[dict]) -> list[dict]:
+def _cues_from_projected(projected_cues: list[dict], rows: list[dict] | None = None) -> list[dict]:
     """projected_cues (build_harm_plan() shape, or cue_plan_adapter_v1's own re-compressed shape - both
     carry "start_seconds"/"state_bits") -> [{"in_ms", "color", "comment"}]. Factored out of plan_to_cues()
     (2026-11-11) so _dynamic_insert_cues()'s re-compressed cues go through the exact same conversion -
     never a second, parallel implementation."""
     cues = []
-    for c in projected_cues:
+    notation = hcm.current_notation()
+    following = [c["start_seconds"] for c in projected_cues[1:]] + [None]
+    for c, next_start in zip(projected_cues, following):
         bits = c["state_bits"]
         ms = round(float(c["start_seconds"]) * 1000.0)
-        cues.append({"in_ms": ms, "color": HARM_COLOR_INT[bits], "comment": f"PHA {bits}"})
+        cues.append({"in_ms": ms, "color": HARM_COLOR_INT[bits],
+                     "comment": hcm.comment_for(c, next_start, rows, notation)})
     return cues
 
 
@@ -139,7 +143,7 @@ def plan_to_cues(plan: dict, grid_sorted_seconds: list[float]) -> list[dict]:
     _require_harm_plan(plan)
     if plan["blocked"]:
         raise ValueError("plan is blocked - nothing to write")
-    return _cues_from_projected(plan["projected_cues"])
+    return _cues_from_projected(plan["projected_cues"], plan.get("rows"))
 
 
 def is_idempotent_noop(plan_cues: list[dict], live_cues: list[dict]) -> bool:
@@ -269,11 +273,14 @@ def _update_content_cue_cache(db, tables, track, all_memory, now, hot_removed=()
     cache.rb_cue_count = len(items)
 
 
-def _live_pha_cues(db, tables, content_id: str) -> list[dict]:
-    import rekordbox_sync as rs
+def _memory_entry(c) -> dict:
+    return {"id": str(c.ID), "uuid": c.UUID, "in_ms": int(c.InMsec), "color": int(c.Color), "comment": c.Comment}
+
+
+def _live_pha_cues(db, tables, content_id: str, written: list[dict] | None = None) -> list[dict]:
+    """PHA's memory cues in this database. ``written`` = the track's write snapshot "cues"."""
     rows = db.session.query(tables.DjmdCue).filter_by(ContentID=str(content_id), Kind=0).all()
-    return [{"in_ms": int(c.InMsec), "color": int(c.Color), "comment": c.Comment}
-            for c in rows if pci.es_cue_de_pha(c.Comment)]
+    return pci.cues_de_pha([_memory_entry(c) for c in rows], written)
 
 
 def build_write_plan(content_id: str, plan: dict, live_cues: list[dict],
@@ -286,14 +293,23 @@ def build_write_plan(content_id: str, plan: dict, live_cues: list[dict],
     return {"content_id": str(content_id), "delete": delete, "insert": insert}
 
 
-def _snapshot_other_cues(db, tables, track) -> list:
-    """Hot cues (Kind!=0) and non-PHA memory cues - everything a write must never touch, as a comparable
-    snapshot taken BEFORE the mutation."""
-    import rekordbox_sync as rs
+def _cue_rows(db, tables, track, skip=()) -> list:
+    """Every cue row of the track except the ids in ``skip`` (the ones a write removes or adds): what the write must
+    never touch, as a comparable snapshot."""
     rows = db.session.query(tables.DjmdCue).filter_by(ContentID=track.ID).all()
-    return sorted((int(c.ID), int(c.Kind), int(c.InMsec), int(c.Color), c.Comment,
+    return sorted((int(c.ID), int(c.Kind), int(c.InMsec), int(c.Color), c.Comment or "",
                    -1 if c.ColorTableIndex is None else int(c.ColorTableIndex)) for c in rows
-                 if c.Kind != 0 or not (pci.es_cue_de_pha(c.Comment)))
+                  if str(c.ID) not in skip)
+
+
+def _memory_rows_ok(db, tables, content_id, a: dict) -> bool:
+    """The rows this write inserted are there exactly as planned, and the ones it deleted are not."""
+    import rekordbox_sync as rs
+    rows = {str(c.ID): c for c in db.session.query(tables.DjmdCue).filter_by(ContentID=content_id, Kind=0).all()}
+    return all(h["id"] in rows and _memory_entry(rows[h["id"]]) == h
+               and int(rows[h["id"]].InFrame) == rs.frame_from_ms(h["in_ms"]) for h in a["new"]) \
+        and sorted(map(pci.contenido, a["new"])) == sorted(map(pci.contenido, a["expected_insert"])) \
+        and not a["removed"] & set(rows)
 
 
 def section_hotcues_enabled() -> bool:
@@ -324,6 +340,50 @@ def _section_pad_plan(content_id: str, decisions_dir: Path | None = None,
         return None
     pad_plan = shc.plan_pads_on_grid(decisions, json.loads(grid_path.read_text(encoding="utf-8"))["grid"], rows)
     return None if pad_plan["status"] == "sin_grilla" else pad_plan
+
+
+def take_hot_cue_changes(content_id: str, adapter, snapshot_dir: Path | None = None,
+                         decisions_dir: Path | None = None, grid_cache_dir: Path | None = None,
+                         store_dir: Path | None = None) -> dict:
+    """"Tomar mi cambio como la nueva marca": where mate moved a section hot cue becomes that section's mark, and the
+    row is PHA's again as it is now. A change that cannot be a mark - the Intro (it is the start of the track) or a new
+    colour / name in the same place - makes the hot cue mate's: PHA stops touching it. Never writes Rekordbox.
+
+    Returns {"marked": [section], "released": [section]}. ValueError (nothing saved) when there is nothing to take or
+    the new positions are out of order - which would make the next write remove the section hot cues."""
+    import harm_plan_store_v1 as hps
+    import human_decisions_v1 as hd
+    import rekordbox_adapter_v1 as ra
+    content_id = str(content_id)
+    snapshot = ra.load_write_snapshot(content_id, snapshot_dir) or {}
+    changes = shc.hand_changes(adapter.get_hot_cues(content_id), snapshot.get("hot_cues"))
+    if not changes:
+        raise ValueError("No hay ningún hot cue de sección cambiado para tomar.")
+    marks = [c for c in changes if c["moved"] and c["pad"] != "A"]
+    if marks:
+        decisions = dict(hd.section_decisions(content_id, decisions_dir))
+        for c in marks:
+            tipo = shc.TRANSITIONS[shc.PADS.index(c["pad"]) - 1]
+            decisions[tipo] = {"answer": "marcado", "seconds": c["live"]["in_ms"] / 1000.0}
+        grid_path = Path(grid_cache_dir or HARM_GRID_CACHE_DIR) / f"{content_id}.json"
+        rows = (((hps.load(content_id, store_dir) or {}).get("plan")) or {}).get("rows")
+        if not grid_path.is_file() or not rows:
+            raise ValueError("Falta la grilla o el análisis de este tema: recalculalo y probá de nuevo.")
+        grid = json.loads(grid_path.read_text(encoding="utf-8"))["grid"]
+        if shc.plan_pads_on_grid(decisions, grid, rows)["status"] != "ok":
+            raise ValueError("Donde quedó ese hot cue, las secciones quedan fuera de orden. Movelo en Rekordbox o "
+                             "corregí las marcas en Secciones.")
+        import review_questions_v1 as rqv
+        for c in marks:
+            tipo = shc.TRANSITIONS[shc.PADS.index(c["pad"]) - 1]
+            rqv.answer_section_question(content_id, tipo, "marcado", seconds=c["live"]["in_ms"] / 1000.0,
+                                        grid=grid, decisions_dir=decisions_dir)
+    changed = {c["expected"]["kind"] for c in changes}
+    owned = [h for h in snapshot["hot_cues"] if h["kind"] not in changed] + [dict(c["live"]) for c in marks]
+    ra.save_write_snapshot(content_id, snapshot["cues"], snapshot_dir, snapshot.get("db_identity"), hot_cues=owned,
+                           undo_hot=snapshot.get("undo_hot"), undo_memory=snapshot.get("undo_memory"))
+    return {"marked": [shc.PAD_SECTION[c["pad"]] for c in marks],
+            "released": [shc.PAD_SECTION[c["pad"]] for c in changes if c not in marks]}
 
 
 def section_pads_signature(content_id: str, decisions_dir: Path | None = None,
@@ -414,24 +474,34 @@ def _apply_and_verify_write(db, tables, write_plans: list[dict]) -> list[dict]:
     for wp in write_plans:
         content_id = wp["content_id"]
         track = db.session.query(tables.DjmdContent).filter_by(ID=str(content_id)).one()
-        other_before = _snapshot_other_cues(db, tables, track)
         cache_before = _non_memory_cache_items(
             db.session.query(tables.ContentCue).filter_by(ContentID=track.ID).one_or_none())
-        live_by_key = {(int(c.InMsec), c.Comment): c
-                       for c in db.session.query(tables.DjmdCue).filter_by(ContentID=track.ID, Kind=0).all()}
+        live = {str(c.ID): c for c in db.session.query(tables.DjmdCue).filter_by(ContentID=track.ID, Kind=0).all()}
+        doomed = []
         for d in wp["delete"]:
-            row = live_by_key.pop((int(d["in_ms"]), d["comment"]), None)
+            if d.get("id"):
+                row = live.get(str(d["id"]))
+                if row is not None and pci.contenido(_memory_entry(row)) != pci.contenido(d):
+                    row = None
+            else:
+                row = next((c for c in live.values()
+                            if (int(c.InMsec), c.Comment) == (int(d["in_ms"]), d["comment"])), None)
             if row is None:
                 raise WriteIntentMismatch(f"{content_id}: expected to delete a cue at {d} that is no "
                                           "longer live - something changed since this write plan was built")
+            doomed.append(live.pop(str(row.ID)))
+        replaced = {str(c.ID) for c in doomed}
+        other_before = _cue_rows(db, tables, track, skip=replaced)
+        deleted = [_memory_entry(c) for c in doomed]
+        for row in doomed:
             db.session.delete(row)
-        manual = list(live_by_key.values())
+        manual = list(live.values())
         new = []
         for x in wp["insert"]:
             ms = int(x["in_ms"])
             c = tables.DjmdCue(ID=str(db.generate_unused_id(tables.DjmdCue, is_28_bit=False)),
-                               UUID=str(uuid.uuid4()), ContentID=track.ID, ContentUUID=track.UUID, InMsec=ms,
-                               InFrame=rs.frame_from_ms(ms), InMpegFrame=0, InMpegAbs=0, OutMsec=-1, OutFrame=0,
+                               UUID=x.get("row_uuid") or str(uuid.uuid4()), ContentID=track.ID,
+                               ContentUUID=track.UUID, InMsec=ms, InFrame=rs.frame_from_ms(ms), InMpegFrame=0, InMpegAbs=0, OutMsec=-1, OutFrame=0,
                                OutMpegFrame=0, OutMpegAbs=0, Kind=0, Color=x["color"], ColorTableIndex=None,
                                ActiveLoop=None, Comment=x["comment"])
             db.session.add(c)
@@ -442,6 +512,7 @@ def _apply_and_verify_write(db, tables, write_plans: list[dict]) -> list[dict]:
         cache_before = [i for i in cache_before if str(i.get("ID")) not in removed]
         _update_content_cue_cache(db, tables, track, [*manual, *new], now, hot_removed=removed, hot_added=new_hot)
         audit.append({"content_id": str(content_id), "expected_insert": wp["insert"], "other_before": other_before,
+                      "new": [_memory_entry(c) for c in new], "deleted": deleted, "removed": replaced,
                       "hot_cache_before": cache_before, "hot_new": [_hot_entry(c) for c in new_hot],
                       "hot_removed": removed})
     db.session.flush()
@@ -456,17 +527,11 @@ def _hot_rows_ok(db, tables, content_id, a: dict) -> bool:
 
 
 def _verify_write(db, tables, audit: list[dict]) -> None:
-    import rekordbox_sync as rs
     for a in audit:
         track = db.session.query(tables.DjmdContent).filter_by(ID=a["content_id"]).one()
-        live_pha = sorted(([c for c in db.session.query(tables.DjmdCue).filter_by(ContentID=track.ID, Kind=0).all()
-                           if pci.es_cue_de_pha(c.Comment)]), key=lambda c: int(c.InMsec))
-        exp = sorted(a["expected_insert"], key=lambda x: x["in_ms"])
-        cues_ok = len(live_pha) == len(exp) and all(
-            int(c.InMsec) == x["in_ms"] and int(c.InFrame) == rs.frame_from_ms(x["in_ms"])
-            and int(c.Color) == x["color"] and c.Comment == x["comment"] for c, x in zip(live_pha, exp))
+        cues_ok = _memory_rows_ok(db, tables, track.ID, a)
         new_ids = {h["id"] for h in a["hot_new"]}
-        other_after = [t for t in _snapshot_other_cues(db, tables, track) if str(t[0]) not in new_ids]
+        other_after = _cue_rows(db, tables, track, skip=new_ids | {h["id"] for h in a["new"]})
         hot_ok = _hot_rows_ok(db, tables, track.ID, a)
         other_ok = other_after == a["other_before"]
         all_memory = db.session.query(tables.DjmdCue).filter_by(ContentID=track.ID, Kind=0).all()
@@ -485,7 +550,7 @@ def _verify_write(db, tables, audit: list[dict]) -> None:
             problems = ", ".join(p for p, ok in (
                 ("live PHA cues do not match the write plan", cues_ok),
                 ("section hot cues do not match the write plan", hot_ok),
-                ("hot/non-PHA cues changed unexpectedly", other_ok),
+                ("cues this write must not touch changed unexpectedly", other_ok),
                 ("ContentCue cache is out of sync", contentcue_ok)) if not ok)
             raise WriteVerificationFailed(f"{a['content_id']}: {problems} right after insert - rolling back")
 
@@ -524,10 +589,19 @@ def recover_pending_write_intent(db_path: Path | None = None, adapter=None,
     results = []
     for wp in intent["write_plans"]:
         content_id = wp["content_id"]
-        live = [c for c in adapter.get_memory_cues(content_id) if pci.es_cue_de_pha(c["comment"])]
-        live_key = sorted((c["in_ms"], c["color"], c["comment"]) for c in live)
-        after_key = sorted((x["in_ms"], x["color"], x["comment"]) for x in wp["insert"])
-        before_key = sorted((x["in_ms"], x["color"], x["comment"]) for x in wp["delete"])
+        every = adapter.get_memory_cues(content_id)
+        planned_rows = {x["row_uuid"] for x in wp["insert"] if x.get("row_uuid")}
+        doomed = {str(d["id"]) for d in wp["delete"] if d.get("id")}
+        by_row = bool(planned_rows or doomed)  # rows named before the commit: recognised whatever their text says
+        if by_row:
+            written = [c for c in every if c.get("uuid") in planned_rows]
+            previous = [c for c in every if str(c.get("id")) in doomed]
+        else:
+            written = previous = [c for c in every if pci.es_cue_de_pha(c["comment"])]
+        after_ok = (sorted(map(pci.contenido, written)) == sorted(map(pci.contenido, wp["insert"]))
+                    and not (by_row and previous))
+        before_ok = (sorted(map(pci.contenido, previous)) == sorted(map(pci.contenido, wp["delete"]))
+                     and not (by_row and written))
         hot = wp.get("hot")
         hot_after = hot_before = True
         owned = None
@@ -540,11 +614,12 @@ def recover_pending_write_intent(db_path: Path | None = None, adapter=None,
             hot_after = len(inserted) == len(planned) and not still
             hot_before = not inserted and len(still) == len(hot["delete"])
             owned = hot["keep"] + inserted
-        if live_key == after_key and hot_after:
+        if after_ok and hot_after:
             db_identity = adapter.get_db_identity() if hasattr(adapter, "get_db_identity") else None
-            ra.save_write_snapshot(content_id, wp["insert"], snapshot_dir, db_identity, hot_cues=owned)
+            ra.save_write_snapshot(content_id, written if by_row else wp["insert"], snapshot_dir, db_identity,
+                                   hot_cues=owned)
             results.append({"content_id": content_id, "resolution": "COMPLETED_MISSING_SNAPSHOT"})
-        elif live_key == before_key and hot_before:
+        elif before_ok and hot_before:
             results.append({"content_id": content_id, "resolution": "DISCARDED_NEVER_WRITTEN"})
         else:
             raise WriteIntentUnresolvable(
@@ -572,13 +647,7 @@ def _confirm_persisted(db_path: Path, audit: list[dict]) -> None:
         wal_bytes = wal.stat().st_size if wal.is_file() else 0
         mismatches = []
         for a in audit:
-            live_pha = sorted(([c for c in db.session.query(tables.DjmdCue)
-                               .filter_by(ContentID=a["content_id"], Kind=0).all()
-                               if pci.es_cue_de_pha(c.Comment)]), key=lambda c: int(c.InMsec))
-            exp = sorted(a["expected_insert"], key=lambda x: x["in_ms"])
-            if not (len(live_pha) == len(exp) and all(
-                    int(c.InMsec) == x["in_ms"] and int(c.Color) == x["color"] and c.Comment == x["comment"]
-                    for c, x in zip(live_pha, exp))) or not _hot_rows_ok(db, tables, a["content_id"], a):
+            if not _memory_rows_ok(db, tables, a["content_id"], a) or not _hot_rows_ok(db, tables, a["content_id"], a):
                 mismatches.append(a["content_id"])
     finally:
         rs._release_db(db)
@@ -639,6 +708,7 @@ def replace_pha_cues_transactional(db_path: Path, write_plans: list[dict],
         if rs.sha256(backup) != before_hash:
             raise RuntimeError("BACKUP_HASH_MISMATCH")
         for wp in write_plans:  # known before the intent log, so an interrupted write can be recognised
+            wp["insert"] = [{**x, "row_uuid": str(uuid.uuid4())} for x in wp["insert"]]
             for h in (wp.get("hot") or {}).get("insert", []):
                 h["uuid"] = h.get("uuid") or str(uuid.uuid4())
         _write_intent_log(write_plans, db_path)
@@ -667,7 +737,8 @@ def replace_pha_cues_transactional(db_path: Path, write_plans: list[dict],
         for wp, a in zip(write_plans, audit):
             hot = wp.get("hot")
             ra.save_write_snapshot(
-                wp["content_id"], wp["insert"], snapshot_dir, db_identity,
+                wp["content_id"], a["new"], snapshot_dir, db_identity,
+                undo_memory={"backup": backup.name, "deleted": a["deleted"]},
                 hot_cues=hot["keep"] + a["hot_new"] if hot else None,
                 undo_hot={"backup": backup.name, "inserted": a["hot_new"], "deleted": hot["delete"],
                           "previous_owned": hot["previous_owned"]} if hot and (a["hot_new"] or hot["delete"]) else None)
@@ -680,8 +751,8 @@ def replace_pha_cues_transactional(db_path: Path, write_plans: list[dict],
 class RealUndoAdapter:
     """2026-11-02 (point 4), rebuilt 2026-11-10 to go through replace_pha_cues_transactional() - undo and
     real_run() share the exact same mutation+verification primitive, never two parallel implementations.
-    Restores ONLY the PHA memory cues (Kind=0, comment matching PHA_RE) of the specific tracks THIS write
-    touched, reading their old values from the backup - hot cues and non-PHA memory cues are never read
+    Restores ONLY the PHA memory cues of the specific tracks THIS write touched, reading their old values from
+    what that write recorded it replaced (older writes: from the backup) - hot cues and non-PHA memory cues are never read
     from the backup and never touched in the live DB, for ANY track, scoped or not."""
 
     def __init__(self, live_db_path: Path, snapshot_dir: Path | None = None):
@@ -693,7 +764,11 @@ class RealUndoAdapter:
         return bool(rs.rekordbox_pid())
 
     def read_backup_pha_cues(self, backup_path: Path, content_id: str) -> list[dict]:
+        import rekordbox_adapter_v1 as ra
         import rekordbox_sync as rs
+        undo = (ra.load_write_snapshot(content_id, self._snapshot_dir) or {}).get("undo_memory")
+        if undo and undo["backup"] == backup_path.name:
+            return undo["deleted"]
         Rekordbox6Database, tables, _ = rs._db_modules()
         db = Rekordbox6Database(path=backup_path, db_dir=backup_path.parent)
         try:
@@ -708,11 +783,13 @@ class RealUndoAdapter:
             self._snapshot_dir)
 
     def reversal_plan(self, content_id: str, cues: list[dict], backup: Path) -> dict:
+        import rekordbox_adapter_v1 as ra
         import rekordbox_sync as rs
         Rekordbox6Database, tables, _ = rs._db_modules()
         db = Rekordbox6Database(path=self._live_db_path, db_dir=self._live_db_path.parent)
         try:
-            live_pha = _live_pha_cues(db, tables, content_id)
+            written = (ra.load_write_snapshot(content_id, self._snapshot_dir) or {}).get("cues")
+            live_pha = _live_pha_cues(db, tables, content_id, written)
         finally:
             rs._release_db(db)
         write_plan = {"content_id": str(content_id), "delete": live_pha, "insert": list(cues)}
@@ -830,7 +907,7 @@ def _dynamic_insert_cues(plan: dict, reserved_for_user: int) -> tuple[list[dict]
         reason = ("irresoluble_por_voz" if plan.get("cue_plan_status") == "irresoluble"
                   else "sin_lugar_por_cues_conservados")
         return None, reason
-    return _cues_from_projected(result["cues"]), None
+    return _cues_from_projected(result["cues"], rows), None
 
 
 def _plan_real_write(content_ids: list[str], store_dir: Path | None, snapshot_dir: Path | None,

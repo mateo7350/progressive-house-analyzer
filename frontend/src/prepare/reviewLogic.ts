@@ -164,6 +164,10 @@ export interface ReviewEntry {
   /** Section hot cues the next write puts on pads A–E, and the pads it leaves alone and why. */
   sectionPads?: number
   padNotes?: string[]
+  /** Section hot cues mate moved or edited in Rekordbox that PHA can take as the new mark. */
+  /** Something PHA wrote was changed by hand in Rekordbox: the track is not written. */
+  manualEdit?: boolean
+  takeableHotCues?: number
   /** Playlist group ids this track belongs to (see playlistLogic.ts); ["none"] = "Sin playlist". */
   groups?: string[]
 }
@@ -764,6 +768,8 @@ export interface ChangeSummary {
   moved: number
   /** Cues already in Rekordbox exactly like this (same time, colour and state). */
   unchanged: number
+  /** Cues already in place and colour whose comment would change. */
+  relabelled?: number
   /** Rekordbox PHA cues that would disappear (the option has fewer cues than Rekordbox has today). */
   removed: number
   total: number
@@ -837,14 +843,23 @@ export function changeSummary(p: ReviewPreview | null | undefined): ChangeSummar
       unchanged++
     }
   }
-  const moved = p.after.length - unchanged
+  let relabelled = 0
+  for (const a of p.after) {
+    const hit = pool.find((c) => !c.used && c.ms === a.ms && c.color === a.color && c.comment !== a.cue)
+    if (hit) {
+      hit.used = true
+      relabelled++
+    }
+  }
+  const moved = p.after.length - unchanged - relabelled
   const removed = Math.max(0, p.currentInRekordbox.length - p.after.length)
-  return { moved, unchanged, removed, total: p.after.length, noChange: moved === 0 && p.currentInRekordbox.length === p.after.length }
+  return { moved, unchanged, ...(relabelled ? { relabelled } : {}), removed, total: p.after.length, noChange: moved === 0 && relabelled === 0 && p.currentInRekordbox.length === p.after.length }
 }
 
 /** "3 cues movidos, 7 sin cambios" (+ ", 1 quitado" when Rekordbox has more cues than the option). */
 export function changeText(s: ChangeSummary): string {
   const parts = [`${s.moved} ${s.moved === 1 ? 'cue movido' : 'cues movidos'}`, `${s.unchanged} sin cambios`]
+  if (s.relabelled) parts.push(`${s.relabelled} con comentario nuevo`)
   if (s.removed > 0) parts.push(`${s.removed} ${s.removed === 1 ? 'quitado' : 'quitados'}`)
   return parts.join(', ')
 }
@@ -1143,7 +1158,8 @@ export function cueComparison(p: ReviewPreview): CueComparisonRow[] {
       const ref = c.analyzer_ms
       let best: CurrentCue | null = null
       p.currentInRekordbox.forEach((cur, i) => {
-        if (used.has(i) || cur.comment !== c.cue) return
+        // by colour (one per state): the comment is free text (harmonic arc, "Voz", or nothing)
+        if (used.has(i) || (c.color === null ? cur.comment !== c.cue : cur.color !== c.color)) return
         if (best === null || Math.abs(cur.ms - ref) < Math.abs(best.ms - ref)) best = cur
       })
       if (best) used.add(p.currentInRekordbox.indexOf(best))
@@ -1151,7 +1167,7 @@ export function cueComparison(p: ReviewPreview): CueComparisonRow[] {
       const after = afterByIndex.get(c.index)
       return {
         index: c.index as number,
-        state: c.cue.replace('PHA ', ''),
+        state: c.state_bits ?? c.cue.replace('PHA ', ''),
         colorLabel: c.color_label,
         current: cur ? barPulseLabel(cur.bar, cur.pulse) : 'No está en Rekordbox',
         currentMs: cur ? cur.ms : null,
@@ -1584,24 +1600,25 @@ export function barAtMs(grid: Array<[number, number]>, ms: number): number | nul
 // ---------------------------------------------------------------- the three zones: Para revisar / Listos para escribir / Avisos
 /** What a track in "Avisos" needs: something OUTSIDE PHA (import / analyze in Rekordbox) or a real system error - never a question.
  * What the compression resolved is NOT an aviso (it is told in «Qué decidió PHA»), and what it could not resolve is a question. */
-export type AvisoCode = 'error' | 'sin_grilla' | 'sin_importar' | 'sin_analizar'
-export const AVISO_CODES: readonly AvisoCode[] = ['error', 'sin_grilla', 'sin_importar', 'sin_analizar']
+export type AvisoCode = 'error' | 'cambio_manual' | 'sin_grilla' | 'sin_importar' | 'sin_analizar'
+export const AVISO_CODES: readonly AvisoCode[] = ['error', 'cambio_manual', 'sin_grilla', 'sin_importar', 'sin_analizar']
 /** tone: red is ONLY for a real system error; "sin grilla" is orange (warn); the rest is grey. */
 export const AVISO_META: Record<AvisoCode, { label: string; tone: 'danger' | 'warn' | 'neutral'; why: string }> = {
   error: { label: 'Error del sistema', tone: 'danger', why: 'PHA falló al calcular este tema. Si se repite, avisá: no hay nada que responder acá.' },
+  cambio_manual: { label: 'Cambiado en Rekordbox', tone: 'warn', why: 'Cambiaste en Rekordbox algo que PHA había escrito: PHA conserva tu cambio y no escribe este tema.' },
   sin_grilla: { label: 'Sin grilla', tone: 'warn', why: 'Rekordbox no tiene la grilla de este tema: analizalo en Rekordbox y volvé.' },
   sin_importar: { label: 'Sin importar', tone: 'neutral', why: 'Todavía no está en Rekordbox: importalo y analizalo ahí.' },
   sin_analizar: { label: 'Sin analizar', tone: 'neutral', why: 'PHA todavía no calculó este tema: se calcula desde Prepare ▸ Pipeline.' },
 }
 
 /** The aviso a track carries, or null. A track with an open question is never an aviso (the question comes first). */
-export function avisoOf(e: Pick<ReviewEntry, 'contentId' | 'status' | 'flags' | 'hasGrid'>, qi: QuestionIndex): AvisoCode | null {
+export function avisoOf(e: Pick<ReviewEntry, 'contentId' | 'status' | 'flags' | 'hasGrid' | 'manualEdit'>, qi: QuestionIndex): AvisoCode | null {
   if (categoryOf(e, qi) === 'duda') return null
   switch (e.status) {
     case 'fallo': return 'error'
     case 'no_importado_a_rekordbox': return 'sin_importar'
     case 'pendiente_de_reanalisis': return e.hasGrid ? 'sin_analizar' : 'sin_grilla'
-    case 'vigente': return e.flags.some((f) => f.code === 'NO_GRID') ? 'sin_grilla' : null
+    case 'vigente': return e.flags.some((f) => f.code === 'NO_GRID') ? 'sin_grilla' : e.manualEdit ? 'cambio_manual' : null
     default: return null // bloqueado is a question; desactualizado is a transitory recalculation
   }
 }
@@ -1625,7 +1642,7 @@ export function zoneCounts(entries: ReviewEntry[], questions: ReadonlyArray<Pick
   const byKind: Record<QueueKind, number> = { compas: 0, frase: 0, voz: 0, cue_conflict: 0, over_limit: 0 }
   for (const q of questions) if (known.has(q.contentId)) byKind[q.kind]++
   let tracks = 0
-  const byCode: Record<AvisoCode, number> = { error: 0, sin_grilla: 0, sin_importar: 0, sin_analizar: 0 }
+  const byCode: Record<AvisoCode, number> = { error: 0, cambio_manual: 0, sin_grilla: 0, sin_importar: 0, sin_analizar: 0 }
   let escribir = 0
   for (const e of entries) {
     const cat = categoryOf(e, qi)

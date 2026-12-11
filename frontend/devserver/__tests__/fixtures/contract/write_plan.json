@@ -8,7 +8,7 @@
    "46876478"
   ],
   "previewHashes": {
-   "46876478": "08f04fea952b0b6fefb7ac4d19efa6f24006c5b139861cc85cb67bdeeddcb682"
+   "46876478": "747b66677718fa37a931ff0e4ac35f39d86f5f6dfaa24d28ce17af7ffde9bb7e"
   }
  },
  "schema": "WritePlan",
@@ -19,172 +19,23 @@
   "dryRun": true,
   "results": {
    "46876478": {
-    "status": "WOULD_WRITE",
+    "status": "NOOP_ALREADY_CURRENT",
     "reasons": [],
-    "write_plan": {
-     "content_id": "46876478",
-     "delete": [
-      {
-       "in_ms": 117981,
-       "color": 3,
-       "comment": "PHA 100"
-      },
-      {
-       "in_ms": 134824,
-       "color": 1,
-       "comment": "PHA 111"
-      },
-      {
-       "in_ms": 151666,
-       "color": 6,
-       "comment": "PHA 101"
-      },
-      {
-       "in_ms": 185350,
-       "color": 7,
-       "comment": "PHA 110"
-      },
-      {
-       "in_ms": 202192,
-       "color": 6,
-       "comment": "PHA 101"
-      },
-      {
-       "in_ms": 235877,
-       "color": 7,
-       "comment": "PHA 110"
-      },
-      {
-       "in_ms": 269561,
-       "color": 7,
-       "comment": "PHA 110"
-      },
-      {
-       "in_ms": 286403,
-       "color": 3,
-       "comment": "PHA 100"
-      },
-      {
-       "in_ms": 303245,
-       "color": 6,
-       "comment": "PHA 101"
-      },
-      {
-       "in_ms": 370614,
-       "color": 6,
-       "comment": "PHA 101"
-      }
-     ],
-     "insert": [
-      {
-       "in_ms": 86,
-       "color": 4,
-       "comment": "PHA 000"
-      },
-      {
-       "in_ms": 33771,
-       "color": 6,
-       "comment": "PHA 500"
-      },
-      {
-       "in_ms": 134824,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 151666,
-       "color": 6,
-       "comment": "PHA 500"
-      },
-      {
-       "in_ms": 185350,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 202192,
-       "color": 5,
-       "comment": "PHA 400"
-      },
-      {
-       "in_ms": 235877,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 286403,
-       "color": 5,
-       "comment": "PHA 400"
-      },
-      {
-       "in_ms": 320088,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 353772,
-       "color": 6,
-       "comment": "PHA 500"
-      }
-     ],
-     "hot": {
-      "insert": [
-       {
-        "kind": 1,
-        "section": "Intro",
-        "in_ms": 86,
-        "color_table_index": 32,
-        "comment": "Intro"
-       },
-       {
-        "kind": 2,
-        "section": "Build Up",
-        "in_ms": 33771,
-        "color_table_index": 26,
-        "comment": "Build Up"
-       },
-       {
-        "kind": 3,
-        "section": "Main",
-        "in_ms": 134824,
-        "color_table_index": 14,
-        "comment": "Main"
-       },
-       {
-        "kind": 5,
-        "section": "Build Down",
-        "in_ms": 353772,
-        "color_table_index": 26,
-        "comment": "Build Down"
-       },
-       {
-        "kind": 6,
-        "section": "Outro",
-        "in_ms": 454825,
-        "color_table_index": 32,
-        "comment": "Outro"
-       }
-      ],
-      "delete": [],
-      "keep": [],
-      "previous_owned": []
-     }
-    },
     "kept_unrecognized": []
    }
   },
   "summary": [
    {
     "key": "46876478",
-    "status": "WOULD_WRITE",
-    "deleteCount": 10,
-    "insertCount": 10,
+    "status": "NOOP_ALREADY_CURRENT",
+    "deleteCount": null,
+    "insertCount": null,
     "keptUnrecognizedCount": 0,
     "reasons": []
    }
   ],
-  "wouldWriteCount": 1,
-  "skippedCount": 0,
+  "wouldWriteCount": 0,
+  "skippedCount": 1,
   "firstRealWriteEver": false,
   "backupFolder": "C:\\phc\\gate\\appdata\\Pioneer\\rekordbox",
   "backupNamePattern": "master.db.PHA-antes-de-escribir-<fecha>-<N temas>.bak",

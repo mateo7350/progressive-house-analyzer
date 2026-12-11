@@ -132,7 +132,7 @@ test('Prepare: 3 zones (Para revisar / Listos para escribir / Avisos), every tra
   // the old tabs are gone: only Finder / Pipeline remain next to the zones
   for (const stale of ['Review', 'Escribir']) expect(await page.locator('main button', { hasText: new RegExp(`^${stale}$`) }).count(), `«${stale}» is no longer a tab`).toBe(0)
   for (const z of ['revisar', 'escribir', 'avisos'] as const) await expect(zoneCard(page, z)).toBeVisible()
-  await expect(zoneCard(page, 'avisos')).toContainText(/temas? que necesitan? algo fuera de PHA/)
+  await expect(zoneCard(page, 'avisos')).toContainText(/temas? que PHA no puede escribir así/)
   const visited = new Set<string>()
   const perZone: Record<string, number> = {}
   for (const z of ['revisar', 'escribir', 'avisos'] as const) {
@@ -251,6 +251,12 @@ async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string,
     const close = api.find((q) => q.closeLabel)?.closeLabel
     expect(close, `${kind}: the backend declares what closing does`).toBeTruthy()
     await expect(how).toContainText(close as string)
+  }
+  // the stretch the question is about is highlighted in grey/white: pink means voice on this waveform
+  const rail = page.locator('[data-rail="overview"][data-highlight]').first()
+  await expect(rail, `${kind}: the stretch is highlighted`).toBeVisible()
+  for (const colour of ((await rail.getAttribute('data-highlight')) ?? '').split(' ')) {
+    expect(colour, `${kind}: highlight must be neutral`).toMatch(/^#([0-9a-f]{2})\1\1$/i)
   }
   exercised.add(`${kind}:${option}`)
   const conflictBefore = kind === 'cue_conflict' ? api : []

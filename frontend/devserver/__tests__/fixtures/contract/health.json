@@ -11,7 +11,7 @@
   "health": {
    "ok": true,
    "ready_to_write": true,
-   "generated_at": "2026-12-10T13:15:06",
+   "generated_at": "2026-12-11T11:38:46",
    "checks": [
     {
      "id": "venv_rekordbox",
@@ -66,7 +66,7 @@
      "id": "disk_space",
      "label": "Espacio para la copia de seguridad",
      "status": "ok",
-     "message": "Hay 281.5 GB libres; una copia necesita ~208 MB.",
+     "message": "Hay 270.4 GB libres; una copia necesita ~208 MB.",
      "fix": ""
     },
     {

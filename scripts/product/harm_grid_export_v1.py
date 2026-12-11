@@ -38,7 +38,7 @@ CACHE_DIR = ROOT / "data" / "harm_grid_cache"
 
 
 def _earliest_pha_cue_ms(adapter, content_id: str) -> float | None:
-    cues = [c for c in adapter.get_memory_cues(content_id) if ra.is_pha_cue(c["comment"])]
+    cues = ra.pha_memory_cues(content_id, adapter)
     return min((float(c["in_ms"]) for c in cues), default=None)
 
 

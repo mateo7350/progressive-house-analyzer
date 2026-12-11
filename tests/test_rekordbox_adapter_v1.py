@@ -458,5 +458,57 @@ class DetectManualEditWithBootstrapTests(unittest.TestCase):
         self.assertIsNotNone(ra.load_write_snapshot("1", self.directory))
 
 
+def _row(i, ms, comment="PHA 100", color=2):
+    return {"id": str(i), "uuid": f"u{i}", "in_ms": ms, "color": color, "comment": comment}
+
+
+class RecognitionByRowTests(unittest.TestCase):
+    """2026-12-11: a snapshot that names its rows decides ownership by row, never by the comment."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        self.adapter = ra.FakeRekordboxAdapter()
+        self.written = [_row(1, 1000, "9\u201310"), _row(2, 5000, "PHA 110")]
+        ra.save_write_snapshot("1", self.written, self.directory)
+
+    def _check(self, live):
+        self.adapter.seed_cues("1", live)
+        return (ra.detect_manual_edit("1", self.adapter, self.directory),
+                ra.classify_live_cues("1", self.adapter, directory=self.directory))
+
+    def test_untouched_rows_are_pha_whatever_their_comment_says(self):
+        detected, classified = self._check(self.written)
+        self.assertFalse(detected["manual_edit"])
+        self.assertEqual(classified["recognized"], self.written)
+
+    def test_a_hand_edited_comment_is_a_manual_edit_and_the_cue_is_not_replaced(self):
+        edited = {**self.written[1], "comment": "mi nota"}
+        detected, classified = self._check([self.written[0], edited])
+        self.assertTrue(detected["manual_edit"])
+        self.assertEqual(classified["manual_edits"], [edited])
+        self.assertEqual(classified["recognized"], [self.written[0]])
+
+    def test_a_deleted_row_is_a_manual_edit_even_if_an_identical_one_was_made_by_hand(self):
+        remade = {**self.written[1], "id": "9", "uuid": "u9"}
+        detected, classified = self._check([self.written[0], remade])
+        self.assertTrue(detected["manual_edit"])
+        self.assertEqual(classified["kept_unrecognized"], [remade])
+
+    def test_a_cue_pha_never_wrote_is_the_users_even_with_a_pha_comment(self):
+        mine = _row(7, 9000, "PHA 300")
+        detected, classified = self._check([*self.written, mine])
+        self.assertFalse(detected["manual_edit"])
+        self.assertEqual(classified["kept_unrecognized"], [mine])
+
+    def test_a_snapshot_without_row_ids_still_goes_by_the_comment(self):
+        old = [{"in_ms": 1000, "color": 2, "comment": "PHA 100"}]
+        ra.save_write_snapshot("1", old, self.directory)
+        detected, classified = self._check([_row(1, 1000), _row(7, 9000, "Drop")])
+        self.assertFalse(detected["manual_edit"])
+        self.assertEqual([c["id"] for c in classified["recognized"]], ["1"])
+
+
 if __name__ == "__main__":
     unittest.main()

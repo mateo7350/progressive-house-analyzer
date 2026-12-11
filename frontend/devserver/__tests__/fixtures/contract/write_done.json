@@ -8,7 +8,7 @@
    "46876478"
   ],
   "previewHashes": {
-   "46876478": "08f04fea952b0b6fefb7ac4d19efa6f24006c5b139861cc85cb67bdeeddcb682"
+   "46876478": "747b66677718fa37a931ff0e4ac35f39d86f5f6dfaa24d28ce17af7ffde9bb7e"
   },
   "confirm": true
  },
@@ -19,168 +19,14 @@
   "dryRun": false,
   "results": {
    "46876478": {
-    "status": "WRITTEN",
+    "status": "NOOP_ALREADY_CURRENT",
     "reasons": [],
-    "write_plan": {
-     "content_id": "46876478",
-     "delete": [
-      {
-       "in_ms": 117981,
-       "color": 3,
-       "comment": "PHA 100"
-      },
-      {
-       "in_ms": 134824,
-       "color": 1,
-       "comment": "PHA 111"
-      },
-      {
-       "in_ms": 151666,
-       "color": 6,
-       "comment": "PHA 101"
-      },
-      {
-       "in_ms": 185350,
-       "color": 7,
-       "comment": "PHA 110"
-      },
-      {
-       "in_ms": 202192,
-       "color": 6,
-       "comment": "PHA 101"
-      },
-      {
-       "in_ms": 235877,
-       "color": 7,
-       "comment": "PHA 110"
-      },
-      {
-       "in_ms": 269561,
-       "color": 7,
-       "comment": "PHA 110"
-      },
-      {
-       "in_ms": 286403,
-       "color": 3,
-       "comment": "PHA 100"
-      },
-      {
-       "in_ms": 303245,
-       "color": 6,
-       "comment": "PHA 101"
-      },
-      {
-       "in_ms": 370614,
-       "color": 6,
-       "comment": "PHA 101"
-      }
-     ],
-     "insert": [
-      {
-       "in_ms": 86,
-       "color": 4,
-       "comment": "PHA 000"
-      },
-      {
-       "in_ms": 33771,
-       "color": 6,
-       "comment": "PHA 500"
-      },
-      {
-       "in_ms": 134824,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 151666,
-       "color": 6,
-       "comment": "PHA 500"
-      },
-      {
-       "in_ms": 185350,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 202192,
-       "color": 5,
-       "comment": "PHA 400"
-      },
-      {
-       "in_ms": 235877,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 286403,
-       "color": 5,
-       "comment": "PHA 400"
-      },
-      {
-       "in_ms": 320088,
-       "color": 0,
-       "comment": "PHA 010"
-      },
-      {
-       "in_ms": 353772,
-       "color": 6,
-       "comment": "PHA 500"
-      }
-     ],
-     "hot": {
-      "insert": [
-       {
-        "kind": 1,
-        "section": "Intro",
-        "in_ms": 86,
-        "color_table_index": 32,
-        "comment": "Intro",
-        "uuid": "cd3bfab0-7ff5-45ad-b31d-ca1d339c9de5"
-       },
-       {
-        "kind": 2,
-        "section": "Build Up",
-        "in_ms": 33771,
-        "color_table_index": 26,
-        "comment": "Build Up",
-        "uuid": "bd8f1f46-5b41-4373-8b00-631beb53a79d"
-       },
-       {
-        "kind": 3,
-        "section": "Main",
-        "in_ms": 134824,
-        "color_table_index": 14,
-        "comment": "Main",
-        "uuid": "48025acb-56ea-4403-94d6-498f85d6fb3b"
-       },
-       {
-        "kind": 5,
-        "section": "Build Down",
-        "in_ms": 353772,
-        "color_table_index": 26,
-        "comment": "Build Down",
-        "uuid": "ad538509-af0a-48cf-b6d6-c184f2fc6a0d"
-       },
-       {
-        "kind": 6,
-        "section": "Outro",
-        "in_ms": 454825,
-        "color_table_index": 32,
-        "comment": "Outro",
-        "uuid": "7a465c00-2f38-457c-b90e-8e0007fcc431"
-       }
-      ],
-      "delete": [],
-      "keep": [],
-      "previous_owned": []
-     }
-    },
     "kept_unrecognized": []
    }
   },
-  "writtenCount": 1,
-  "pendingCount": 0,
-  "message": "Se escribió 1 tema(s) en Rekordbox."
+  "writtenCount": 0,
+  "pendingCount": 1,
+  "message": "Nada se escribió - ningún tema quedó elegible."
  },
  "note": null
 }

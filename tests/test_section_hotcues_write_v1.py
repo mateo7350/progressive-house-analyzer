@@ -251,6 +251,46 @@ class MateOwnsThePadTests(SectionHotCueBase):
         self._assert_blocked_like_a_manual_memory_edit("Cambiaste en Rekordbox")
 
 
+class TakeMateChangeTests(SectionHotCueBase):
+    def take(self) -> dict:
+        return hw.take_hot_cue_changes(self.cid, ra.RealRekordboxAdapter(self.db_path), self.snapshot_dir,
+                                       self.decisions_dir, self.grid_dir, self.store_dir)
+
+    def seconds(self, tipo):
+        return hd.section_decisions(self.cid, self.decisions_dir)[tipo]["seconds"]
+
+    def test_a_moved_hot_cue_becomes_the_mark_and_the_track_can_be_written_again(self):
+        self.write()
+        self.mate_changes(3)
+        self.mate_adds(kind=3, ms=80250, comment="")  # moving a hot cue re-creates its row
+        self.assertEqual(self.take(), {"marked": ["Main"], "released": []})
+        self.assertEqual(self.seconds("buildup_main"), 80.25)
+        self.assertEqual(self.write()["status"], "WRITTEN")
+        self.assertEqual(self.hot()[3], (80250, 38, "Main"))
+        self.assertLessEqual(self.row_ids(), self.cache_hot_ids())  # (the simulated move did not clean the old cache entry)
+
+    def test_a_renamed_one_and_a_moved_intro_become_mates_own(self):
+        self.write()
+        self.mate_changes(3, Comment="drop")
+        self.mate_changes(1, InMsec=4250)
+        self.assertEqual(self.take(), {"marked": [], "released": ["Intro", "Main"]})
+        self.write()
+        self.assertEqual((self.hot()[3][2], self.hot()[1][0]), ("drop", 4250))
+
+    def test_a_move_that_breaks_the_order_saves_nothing(self):
+        self.write()
+        self.mate_changes(3, InMsec=140250)  # past the Outro
+        before = (ra.load_write_snapshot(self.cid, self.snapshot_dir), self.seconds("buildup_main"))
+        with self.assertRaisesRegex(ValueError, "fuera de orden"):
+            self.take()
+        self.assertEqual((ra.load_write_snapshot(self.cid, self.snapshot_dir), self.seconds("buildup_main")), before)
+
+    def test_nothing_to_take(self):
+        self.write()
+        with self.assertRaisesRegex(ValueError, "No hay ningún"):
+            self.take()
+
+
 class ShownPlanFingerprintTests(SectionHotCueBase):
     def test_a_mark_moved_after_the_preview_changes_the_fingerprint(self):
         sig = lambda: hw.section_pads_signature(self.cid, self.decisions_dir, self.grid_dir, self.store_dir)

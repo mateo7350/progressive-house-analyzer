@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
@@ -349,6 +350,95 @@ class PendingWriteIntentRecoveryTests(RealRunContractTestBase):
     def test_no_pending_intent_is_a_cheap_no_op(self):
         result = hw.recover_pending_write_intent(self.db_path, ra.RealRekordboxAdapter(self.db_path), self.snapshot_dir)
         self.assertEqual(result, {"had_pending_intent": False})
+
+
+class MemoryCueRowIdsTests(RealRunContractTestBase):
+    def _write(self, content_id, plan=VALID_PLAN):
+        self._give_vigente_plan(content_id, plan)
+        return hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
+                           db_path=self.db_path)[content_id]
+
+    def _rows(self, content_id):
+        return ra.RealRekordboxAdapter(self.db_path).get_memory_cues(content_id)
+
+    def _edit(self, row_id, **fields):
+        db = self._open()
+        try:
+            row = db.session.query(self.tables.DjmdCue).filter_by(ID=row_id).one()
+            for name, value in fields.items():
+                setattr(row, name, value)
+            db.commit()
+        finally:
+            rs._release_db(db)
+
+    def _fresh_track(self):
+        content_id = self._a_real_content_id()
+        _set_live_pha_cues(self.db_path, content_id, [])
+        return content_id
+
+    def _written_rows(self, content_id):
+        return ra.load_write_snapshot(content_id, self.snapshot_dir)["cues"]
+
+    def test_the_snapshot_names_the_rows_it_wrote(self):
+        content_id = self._fresh_track()
+        self.assertEqual(self._write(content_id)["status"], "WRITTEN")
+        live = {c["id"]: c for c in self._rows(content_id)}
+        written = self._written_rows(content_id)
+        self.assertEqual(len(written), len(VALID_PLAN["projected_cues"]))
+        for c in written:
+            self.assertEqual(c, live[c["id"]])
+
+    def test_a_hand_edited_comment_stops_the_write_and_the_cue_stays(self):
+        content_id = self._fresh_track()
+        self._write(content_id)
+        row_id = self._written_rows(content_id)[0]["id"]
+        self._edit(row_id, Comment="mi nota")
+        before = self._rows(content_id)
+        self.assertEqual(self._write(content_id)["status"], "REVIEW_MANUAL_EDIT_DETECTED")
+        self.assertEqual(self._rows(content_id), before)
+
+    def test_a_cue_made_by_hand_with_a_pha_comment_survives_a_rewrite(self):
+        content_id = self._fresh_track()
+        self._write(content_id)
+        _, tables, _ = rs._db_modules()
+        db = self._open()
+        try:
+            track = db.session.query(tables.DjmdContent).filter_by(ID=str(content_id)).one()
+            mine = str(db.generate_unused_id(tables.DjmdCue, is_28_bit=False))
+            db.session.add(tables.DjmdCue(ID=mine, UUID="mine-uuid", ContentID=track.ID, ContentUUID=track.UUID,
+                                          InMsec=70000, InFrame=rs.frame_from_ms(70000), Kind=0, Color=2,
+                                          Comment="PHA 200"))
+            db.commit()
+        finally:
+            rs._release_db(db)
+        longer = {**VALID_PLAN, "projected_cues": [{"start_seconds": 2.0, "state_bits": "300"}]}
+        self.assertEqual(self._write(content_id, longer)["status"], "WRITTEN")
+        rows = self._rows(content_id)
+        self.assertIn(mine, [c["id"] for c in rows])
+        self.assertEqual([c["in_ms"] for c in rows if c["id"] != mine], [2000])
+
+    def test_undo_puts_back_what_the_write_replaced(self):
+        content_id = self._fresh_track()
+        self._write(content_id)
+        first = sorted(map(hw.pci.contenido, self._written_rows(content_id)))
+        self._write(content_id, {**VALID_PLAN, "projected_cues": [{"start_seconds": 2.0, "state_bits": "300"}]})
+        record = hw.last_write_info(self.db_path, self.snapshot_dir)
+        result = hw.undo_recorded_write(self.db_path, record["written_at"], self.snapshot_dir)
+        self.assertTrue(result["restored"], result)
+        self.assertEqual(sorted(map(hw.pci.contenido, self._rows(content_id))), first)
+        self.assertEqual(sorted(c["id"] for c in self._rows(content_id)),
+                         sorted(c["id"] for c in self._written_rows(content_id)))
+
+    def test_a_write_cut_before_its_snapshot_is_completed_with_the_row_ids(self):
+        content_id = self._fresh_track()
+        with mock.patch.object(hw, "_confirm_persisted", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self._write(content_id)
+        hw.release_lock()
+        outcome = hw.recover_pending_write_intent(self.db_path, snapshot_dir=self.snapshot_dir)
+        self.assertEqual(outcome["results"][0]["resolution"], "COMPLETED_MISSING_SNAPSHOT")
+        self.assertEqual(sorted(c["id"] for c in self._written_rows(content_id)),
+                         sorted(c["id"] for c in self._rows(content_id)))
 
 
 if __name__ == "__main__":

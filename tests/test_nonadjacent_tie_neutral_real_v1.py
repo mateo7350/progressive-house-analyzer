@@ -1,22 +1,26 @@
 """2026-12-09 (point 6): a quadrature where the harmonic analysis tied between two NON-adjacent arcs must come out Neutral in the
 plan - a real color there would be a bug. Verified on the real library (84 tracks / 177 windows, all Neutral). Reads
-data/harm_plans only, so it runs only with PHA_REAL_DATA_ACCESS=1 (it never writes)."""
+data/harm_plans and never writes, so it runs wherever that folder exists, in the environment that has librosa (.venv)."""
 import json
-import os
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
-import harmonic_compat_color_v1 as h  # noqa: E402
+PLANS = ROOT / "data" / "harm_plans"
+try:
+    import harmonic_compat_color_v1 as h  # needs librosa: only the .venv has it
+except ImportError:
+    h = None
 
 
-@unittest.skipUnless(os.environ.get("PHA_REAL_DATA_ACCESS") == "1", "needs the real data/harm_plans (PHA_REAL_DATA_ACCESS=1)")
+@unittest.skipIf(h is None, "needs librosa (.venv)")
+@unittest.skipUnless(PLANS.is_dir(), "no data/harm_plans on this machine")
 class NonAdjacentTieIsNeutralTests(unittest.TestCase):
     def test_every_tie_window_in_every_stored_plan_is_neutral(self):
         bad, windows = [], 0
-        for path in (ROOT / "data" / "harm_plans").glob("*.json"):
+        for path in PLANS.glob("*.json"):
             if ".bak." in path.name:
                 continue
             plan = (json.loads(path.read_text(encoding="utf-8")).get("plan") or {})

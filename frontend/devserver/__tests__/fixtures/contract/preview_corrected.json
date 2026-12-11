@@ -24,14 +24,15 @@
   "proposedCues": 10,
   "stale": true,
   "dbMatchesDecision": null,
-  "stateHash": "08f04fea952b0b6fefb7ac4d19efa6f24006c5b139861cc85cb67bdeeddcb682",
+  "stateHash": "747b66677718fa37a931ff0e4ac35f39d86f5f6dfaa24d28ce17af7ffde9bb7e",
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
-  "sectionPads": 5,
+  "sectionPads": 0,
   "padNotes": [],
+  "takeableHotCues": 0,
   "blockedInfo": null,
-  "wouldWrite": true,
+  "wouldWrite": false,
   "decision": {
    "schema": "pha_review_decision_v1",
    "key": "46876478",
@@ -96,59 +97,8 @@
   "sectionsState": "completas",
   "writePreview": {
    "content_id": "46876478",
-   "status": "WOULD_WRITE",
-   "would_write": [
-    {
-     "in_ms": 86,
-     "color": 4,
-     "comment": "PHA 000"
-    },
-    {
-     "in_ms": 33771,
-     "color": 6,
-     "comment": "PHA 500"
-    },
-    {
-     "in_ms": 134824,
-     "color": 0,
-     "comment": "PHA 010"
-    },
-    {
-     "in_ms": 151666,
-     "color": 6,
-     "comment": "PHA 500"
-    },
-    {
-     "in_ms": 185350,
-     "color": 0,
-     "comment": "PHA 010"
-    },
-    {
-     "in_ms": 202192,
-     "color": 5,
-     "comment": "PHA 400"
-    },
-    {
-     "in_ms": 235877,
-     "color": 0,
-     "comment": "PHA 010"
-    },
-    {
-     "in_ms": 286403,
-     "color": 5,
-     "comment": "PHA 400"
-    },
-    {
-     "in_ms": 320088,
-     "color": 0,
-     "comment": "PHA 010"
-    },
-    {
-     "in_ms": 353772,
-     "color": 6,
-     "comment": "PHA 500"
-    }
-   ],
+   "status": "NOOP_ALREADY_CURRENT",
+   "would_write": [],
    "reasons": []
   },
   "key": "46876478",
@@ -559,78 +509,80 @@
     "analyzer_pulse": 1
    }
   ],
-  "afterStatus": "OK",
-  "afterReasons": [],
+  "afterStatus": "NOOP",
+  "afterReasons": [
+   "Ya está al día: Rekordbox ya tiene exactamente estos cues."
+  ],
   "afterWarnings": [],
   "currentInRekordbox": [
    {
-    "ms": 117981,
-    "color": 3,
-    "comment": "PHA 100",
-    "bar": 57,
+    "ms": 86,
+    "color": 4,
+    "comment": "PHA 000",
+    "bar": 1,
+    "pulse": 1
+   },
+   {
+    "ms": 33771,
+    "color": 6,
+    "comment": "PHA 500",
+    "bar": 17,
     "pulse": 1
    },
    {
     "ms": 134824,
-    "color": 1,
-    "comment": "PHA 111",
+    "color": 0,
+    "comment": "PHA 010",
     "bar": 65,
     "pulse": 1
    },
    {
     "ms": 151666,
     "color": 6,
-    "comment": "PHA 101",
+    "comment": "PHA 500",
     "bar": 73,
     "pulse": 1
    },
    {
     "ms": 185350,
-    "color": 7,
-    "comment": "PHA 110",
+    "color": 0,
+    "comment": "PHA 010",
     "bar": 89,
     "pulse": 1
    },
    {
     "ms": 202192,
-    "color": 6,
-    "comment": "PHA 101",
+    "color": 5,
+    "comment": "PHA 400",
     "bar": 97,
     "pulse": 1
    },
    {
     "ms": 235877,
-    "color": 7,
-    "comment": "PHA 110",
+    "color": 0,
+    "comment": "PHA 010",
     "bar": 113,
     "pulse": 1
    },
    {
-    "ms": 269561,
-    "color": 7,
-    "comment": "PHA 110",
-    "bar": 129,
-    "pulse": 1
-   },
-   {
     "ms": 286403,
-    "color": 3,
-    "comment": "PHA 100",
+    "color": 5,
+    "comment": "PHA 400",
     "bar": 137,
     "pulse": 1
    },
    {
-    "ms": 303245,
-    "color": 6,
-    "comment": "PHA 101",
-    "bar": 145,
+    "ms": 320088,
+    "color": 0,
+    "comment": "PHA 010",
+    "bar": 153,
     "pulse": 1
    },
    {
-    "ms": 370614,
+    "ms": 353772,
     "color": 6,
-    "comment": "PHA 101",
-    "bar": 177,
+    "comment": "PHA 500",
+    "bar": 169,
     "pulse": 1
    }
   ],
@@ -4389,10 +4341,10 @@
      "tipo": "main_builddown",
      "label": "Main → Build Down",
      "status": "marcado",
-     "ms": 353772,
-     "bar": 169,
-     "snappedMs": 353772,
-     "snappedBar": 169
+     "ms": 362193,
+     "bar": 173,
+     "snappedMs": 362193,
+     "snappedBar": 173
     },
     {
      "tipo": "builddown_outro",

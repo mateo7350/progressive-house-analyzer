@@ -136,6 +136,15 @@ def manual_edits(live_hot_cues: list[dict], snapshot_hot_cues: list[dict] | None
     return out
 
 
+def hand_changes(live_hot_cues: list[dict], snapshot_hot_cues: list[dict] | None) -> list[dict]:
+    """PHA's hot cues that mate moved, re-set or edited in Rekordbox and that are still on their pad (a deleted one is
+    not listed): [{"pad", "live", "expected", "moved"}]. ``moved`` = it is somewhere else now."""
+    return [{"pad": pad, "live": st["live"], "expected": st["expected"],
+             "moved": abs(st["live"]["in_ms"] - st["expected"]["in_ms"]) > BOUNDARY_TOLERANCE_MS}
+            for pad, st in classify_pads(live_hot_cues, snapshot_hot_cues).items()
+            if st["expected"] is not None and st["live"] is not None and st["state"] != PHA]
+
+
 def pad_actions(pads: dict, live_hot_cues: list[dict], snapshot_hot_cues: list[dict] | None) -> dict:
     """What a write does to pads A-E: {"insert": [planned], "delete": [live rows PHA owns], "keep": [ownership
     entries that survive the write], "conflicts": [{"pad","state","message"}]}.
