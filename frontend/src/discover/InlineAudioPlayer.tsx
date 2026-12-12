@@ -156,9 +156,9 @@ export default function InlineAudioPlayer({
   if (failed) {
     return (
       <div style={{ fontSize: 10.5, color: colors.textFaint, display: 'flex', gap: 8, alignItems: 'center' }}>
-        Preview unavailable right now.
+        El audio no está disponible ahora.
         <button onClick={retry} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, fontSize: 10.5, padding: '2px 8px', cursor: 'pointer' }}>
-          Retry
+          Reintentar
         </button>
       </div>
     )
@@ -170,7 +170,7 @@ export default function InlineAudioPlayer({
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <button
         onClick={togglePlay}
-        aria-label={playing ? 'Pause preview' : 'Play preview'}
+        aria-label={playing ? 'Pausar' : 'Escuchar'}
         style={{ background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, width: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}
       >
         {playing ? <Pause size={13} /> : <Play size={13} />}

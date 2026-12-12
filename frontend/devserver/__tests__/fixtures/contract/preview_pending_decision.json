@@ -27,12 +27,14 @@
   "stateHash": "7d455652c567dae3213ddd799c389c6a4570b2f6da36d5b2b2b30f5d45c09613",
   "phrase": null,
   "vocalChanged": false,
-  "manualCues": 0,
+  "manualCues": 1,
   "sectionPads": 0,
   "padNotes": [],
   "takeableHotCues": 0,
   "blockedInfo": null,
   "wouldWrite": true,
+  "audioMissing": false,
+  "planMissing": false,
   "decision": {
    "schema": "pha_review_decision_v1",
    "key": "113002289",
@@ -481,7 +483,15 @@
   "afterStatus": "OK",
   "afterReasons": [],
   "afterWarnings": [],
-  "currentInRekordbox": [],
+  "currentInRekordbox": [
+   {
+    "ms": 5000,
+    "color": 9,
+    "comment": "mi cue",
+    "bar": 3,
+    "pulse": 3
+   }
+  ],
   "vocalBefore": null,
   "phases": {},
   "firstAudible": {

@@ -145,7 +145,7 @@ function SectionCard({
             e.stopPropagation()
             props.onRemove(side, section.id)
           }}
-          title="Remove section"
+          title="Quitar sección"
           style={{ ...iconBtn, color: 'oklch(0.40 0.012 250)', fontSize: 12, fontWeight: 700 }}
         >
           ✕
@@ -204,7 +204,7 @@ function SectionCard({
           )
         })}
       </div>
-      {section.invalidLoop && <div style={{ textAlign: 'center', fontSize: 9, color: colors.danger }}>No Main loop</div>}
+      {section.invalidLoop && <div style={{ textAlign: 'center', fontSize: 9, color: colors.danger }}>Sin loop en Main</div>}
 
       <div style={{ background: 'oklch(0.07 0.006 250)', borderRadius: 8, padding: '10px 8px 6px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', gap: 10 }}>
         <LoopKnob seed={4} active={lit(4)} onTap={() => props.onLoopTap(side, section.id, 4)} />
@@ -223,7 +223,7 @@ export default function BoothMixer(props: Props) {
       ))}
       <button
         onClick={() => props.onAdd(side)}
-        title="Add section"
+        title="Agregar sección"
         style={{ width: 30, height: 30, borderRadius: '50%', border: `1px solid ${HW_BORDER}`, background: 'transparent', color: colors.textDim, fontSize: 14, cursor: 'pointer', alignSelf: 'center', fontFamily: 'inherit' }}
       >
         +
@@ -257,13 +257,13 @@ export default function BoothMixer(props: Props) {
       </div>
 
       <div style={{ height: 1, background: HW_BORDER }} />
-      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.05em', color: colors.textFaint, textAlign: 'center' }}>MATCHED SECTIONS</div>
+      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.05em', color: colors.textFaint, textAlign: 'center' }}>SECCIONES EMPAREJADAS</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', minHeight: 26 }}>
         {props.connections.map((c) => (
           <button
             key={c.id}
             onClick={() => props.onRemoveConnection(c.id)}
-            title="Click to remove"
+            title="Clic para quitar"
             style={{
               padding: '4px 10px',
               borderRadius: 999,
@@ -304,14 +304,14 @@ export default function BoothMixer(props: Props) {
         </button>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={props.onBack} style={{ height: 34, padding: '0 14px', borderRadius: 6, border: `1px solid ${colors.inputBorder}`, background: 'transparent', color: colors.text, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-            ← Back
+            ← Volver
           </button>
           <button
             onClick={props.onContinue}
             disabled={props.continueDisabled}
             style={{ flex: 1, height: 34, borderRadius: 6, border: 'none', background: colors.accent, color: colors.accentText, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
           >
-            Continue →
+            Seguir →
           </button>
         </div>
       </div>

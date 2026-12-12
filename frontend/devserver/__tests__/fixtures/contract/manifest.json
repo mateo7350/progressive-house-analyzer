@@ -1,5 +1,5 @@
 {
- "capturedAt": "2026-12-11T14:37:38.049Z",
+ "capturedAt": "2026-12-12T14:29:20.040Z",
  "source": "sandbox copy of the real library (C:\\phc\\gate)",
  "fixtures": [
   {
@@ -169,22 +169,6 @@
    "schema": "DeletePreview",
    "httpStatus": 200,
    "expectOk": true
-  },
-  {
-   "file": "preview_not_imported.json",
-   "name": "preview--not-imported",
-   "state": "not imported into Rekordbox",
-   "schema": "ReviewPreview",
-   "httpStatus": 400,
-   "expectOk": false
-  },
-  {
-   "file": "waveform_3band_not_imported.json",
-   "name": "waveform-3band--not-imported",
-   "state": "not imported into Rekordbox",
-   "schema": "ThreeBandWaveform",
-   "httpStatus": 400,
-   "expectOk": false
   },
   {
    "file": "preview_batch.json",
@@ -577,6 +561,22 @@
    "schema": "ReviewEntry",
    "httpStatus": 200,
    "expectOk": true
+  },
+  {
+   "file": "preview_not_imported.json",
+   "name": "preview--not-imported",
+   "state": "not imported into Rekordbox",
+   "schema": "ReviewPreview",
+   "httpStatus": 400,
+   "expectOk": false
+  },
+  {
+   "file": "waveform_3band_not_imported.json",
+   "name": "waveform-3band--not-imported",
+   "state": "not imported into Rekordbox",
+   "schema": "ThreeBandWaveform",
+   "httpStatus": 400,
+   "expectOk": false
   }
  ]
 }

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
   AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, BatchPreviewSchema, DeletePreviewSchema, DeleteResultSchema,
-  DudasListSchema, ForgetSchema, HealthSchema, LastWriteSchema, UndoWriteSchema, LibraryAssignSchema, LibraryDeleteSchema, LibraryListSchema, LibraryOneSchema, ReviewListSchema,
+  DudasListSchema, ForgetSchema, HealthSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
   ReviewPreviewSchema, SaveDecisionSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
 } from '../api/reviewSchemas'
 import type { DecisionData } from './reviewLogic'
@@ -120,11 +120,4 @@ export const reviewApi = {
   /** Real batch deletion - NEVER call without the user having confirmed via BatchDeleteDialog first. */
   deleteBatch: (keys: string[]) => call('POST', 'delete-batch', BatchDeleteSchema, { keys, confirm: true }),
   forgetBatch: (keys: string[]) => call('POST', 'forget-batch', BatchForgetSchema, { keys }),
-  // ---- user-defined libraries (Library view) - see track_libraries.py; unrelated to the old/new/dev source tag.
-  libraryList: () => call('GET', 'library-list', LibraryListSchema),
-  libraryCreate: (name: string) => call('POST', 'library-create', LibraryOneSchema, { name }),
-  libraryRename: (id: string, name: string) => call('POST', 'library-rename', LibraryOneSchema, { id, name }),
-  libraryDelete: (id: string) => call('POST', 'library-delete', LibraryDeleteSchema, { id }),
-  /** `libraryId: null` unassigns every given key. A single key and a bulk move are the same call. */
-  libraryAssign: (keys: string[], libraryId: string | null) => call('POST', 'library-assign', LibraryAssignSchema, { keys, libraryId }),
 }

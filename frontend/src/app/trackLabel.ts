@@ -5,7 +5,7 @@
 export const MISSING_ARTIST = 'Sin artista'
 
 // what "no artist" looks like when it has been turned into text on its way here (String(undefined), a tool's default, ...)
-const PLACEHOLDER_ARTISTS = new Set(['', 'undefined', 'null', 'none', 'nan', 'unknown artist', 'unknown', 'n/a'])
+const PLACEHOLDER_ARTISTS = new Set(['', 'undefined', 'null', 'none', 'nan', 'unknown artist', 'artista desconocido', 'unknown', 'n/a'])
 
 export function isMissingArtist(artist: unknown): boolean {
   return typeof artist !== 'string' || PLACEHOLDER_ARTISTS.has(artist.trim().toLowerCase())

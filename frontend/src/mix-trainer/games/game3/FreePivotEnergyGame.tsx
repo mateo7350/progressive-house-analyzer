@@ -284,12 +284,12 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
   return (
     <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1500, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>FREE PIVOT / ENERGY CONTINUITY</div>
+        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>PIVOT LIBRE Y ENERGÍA</div>
         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>Mix Trainer — Game 3. Autosync ON. Elegí tus propios pivots y evaluá timing + continuidad de energía.</div>
 
         {screen === 'menu' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, maxWidth: 640 }}>
-            {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 18 }}>Cargando tracks...</div>}
+            {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 18 }}>Cargando temas...</div>}
             {eligibleTracks !== null && eligibleTracks.length < 2 && (
               <div style={{ fontSize: 12, color: 'oklch(0.72 0.12 25)', marginBottom: 18 }}>
                 No hay suficientes tracks elegibles todavía (necesitan estar importados a Rekordbox con ANLZ real).
@@ -298,7 +298,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
             {eligibleTracks !== null && eligibleTracks.length >= 2 && (
               <>
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TRACK A</div>
+                  <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TEMA A</div>
                   <select
                     value={trackAId}
                     onChange={(e) => setTrackAId(e.target.value)}
@@ -313,7 +313,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                 </div>
 
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TRACK B</div>
+                  <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TEMA B</div>
                   <select
                     value={trackBId}
                     onChange={(e) => setTrackBId(e.target.value)}
@@ -373,7 +373,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                       cursor: 'pointer',
                     }}
                   >
-                    ±{beats} beat
+                    ±{beats} pulso
                   </button>
                 ))}
               </div>
@@ -389,7 +389,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                   : { background: 'oklch(0.30 0.02 250)', border: 'none', color: 'oklch(0.55 0.01 250)', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'default', letterSpacing: 0.5 }
               }
             >
-              START
+              EMPEZAR
             </button>
           </div>
         )}
@@ -478,19 +478,19 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
               <div>
                 <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 18 }}>
                   <div style={{ flex: '1 1 320px', background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 16 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>TIMING</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>TIEMPOS</div>
                     {timedOut || !result ? (
                       <div style={{ color: 'oklch(0.72 0.12 25)', fontSize: 13 }}>TIMEOUT — no se envió un launch a tiempo.</div>
                     ) : (
                       <>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
-                          Ideal launch: <strong>{idealLaunch ? idealLaunch.timeSeconds.toFixed(2) : '—'}s</strong>
+                          Lanzamiento ideal: <strong>{idealLaunch ? idealLaunch.timeSeconds.toFixed(2) : '—'}s</strong>
                         </div>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
                           Tu launch: <strong>{result.snappedBeatTimeSeconds.toFixed(2)}s</strong>
                         </div>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 8 }}>
-                          Error: <strong>{result.errorBeats >= 0 ? '+' : ''}{result.errorBeats.toFixed(2)} beats</strong>
+                          Error: <strong>{result.errorBeats >= 0 ? '+' : ''}{result.errorBeats.toFixed(2)} pulsos</strong>
                         </div>
                         <div style={{ fontSize: 14, fontWeight: 700, color: BUCKET_COLOR[result.bucket] }}>{BUCKET_LABEL[result.bucket]}</div>
                         <div style={{ fontSize: 12, marginTop: 4, color: lastResultValid ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>
@@ -501,18 +501,18 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                   </div>
 
                   <div style={{ flex: '1 1 320px', background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 16 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>ENERGY CONTINUITY</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>CONTINUIDAD DE ENERGÍA</div>
                     {!energyResult || energyResult.direction === 'UNAVAILABLE' ? (
-                      <div style={{ color: 'oklch(0.52 0.012 250)', fontSize: 13 }}>ENERGY DATA UNAVAILABLE</div>
+                      <div style={{ color: 'oklch(0.52 0.012 250)', fontSize: 13 }}>SIN DATOS DE ENERGÍA</div>
                     ) : (
                       <>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
-                          A before: <strong>{energyResult.beforeDbfs!.toFixed(2)} dBFS</strong>
+                          A antes: <strong>{energyResult.beforeDbfs!.toFixed(2)} dBFS</strong>
                         </div>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 8 }}>
-                          B after: <strong>{energyResult.afterDbfs!.toFixed(2)} dBFS</strong>
+                          B después: <strong>{energyResult.afterDbfs!.toFixed(2)} dBFS</strong>
                         </div>
-                        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>DELTA:</div>
+                        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>DIFERENCIA:</div>
                         <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>
                           {energyResult.deltaDb! >= 0 ? '+' : ''}
                           {energyResult.deltaDb!.toFixed(2)} dB

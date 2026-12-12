@@ -33,7 +33,7 @@ test('discard adds one entry with the given title/artist/discardedAt', () => {
 
 test('discard falls back to placeholders for an empty title/artist, never invents real-looking data', () => {
   const store = discard('https://x.bandcamp.com/track/two', '', '', storePath, fixedNow)
-  assert.deepEqual(store.discarded['https://x.bandcamp.com/track/two'], { title: '(untitled)', artist: 'Unknown artist', discardedAt: fixedNow() })
+  assert.deepEqual(store.discarded['https://x.bandcamp.com/track/two'], { title: '(untitled)', artist: 'Artista desconocido', discardedAt: fixedNow() })
 })
 
 test('loadDiscardedUrls returns just the url set', () => {

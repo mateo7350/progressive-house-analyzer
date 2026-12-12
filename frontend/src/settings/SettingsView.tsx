@@ -1,8 +1,6 @@
-// SETTINGS V1 - config form. `newOfficialLibraryPath` is now REAL
-// (persisted server-side to frontend/.local/pha-config.json via the local
-// dev proxy - see devserver/localConfig.ts) because the Subsonic download
-// flow needs it. Rekordbox DB path / cache path stay UI-only/mock for now,
-// not needed by this turn's scope. Kept deliberately plain - no cards, no
+// SETTINGS V1 - config form. `newOfficialLibraryPath` is persisted
+// server-side to frontend/.local/pha-config.json (devserver/localConfig.ts)
+// because the Subsonic download flow needs it. Kept deliberately plain - no cards, no
 // icons, no decoration - this is a technical config form.
 import { useEffect, useState } from 'react'
 import { colors, inputStyle, buttonPrimary, buttonSecondary, buttonGhost, buttonDisabled, cardStyle, pageContentStyle, pillStyle, FONT_MONO } from '../app/theme'
@@ -15,14 +13,10 @@ import { ConfigSaveSchema, DownloadPlaylistErrorSchema, DownloadPlaylistStateSch
 
 interface SettingsState {
   newOfficialLibraryPath: string
-  rekordboxDbPath: string
-  cacheOutputPath: string
 }
 
 const DEFAULTS: SettingsState = {
   newOfficialLibraryPath: '',
-  rekordboxDbPath: '%APPDATA%\\Pioneer\\rekordbox\\master.db',
-  cacheOutputPath: '',
 }
 
 const rowStyle = { padding: '16px 18px', borderBottom: `1px solid ${colors.divider}` }
@@ -278,13 +272,13 @@ function RekordboxTargetPlaylistSection() {
 
   return (
     <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden', marginTop: 20 }}>
-      <div style={{ padding: '14px 18px', borderBottom: `1px solid ${colors.divider}`, fontSize: 15, fontWeight: 700 }}>Rekordbox playlist</div>
+      <div style={{ padding: '14px 18px', borderBottom: `1px solid ${colors.divider}`, fontSize: 15, fontWeight: 700 }}>Playlist de Rekordbox</div>
 
       {rekordboxOpen && <div style={{ margin: '12px 18px 0', fontSize: 12, color: colors.textDim }}>Rekordbox está abierto - igual se puede leer la lista de playlists/carpetas.</div>}
       {loadError && <div style={{ margin: '12px 18px 0', fontSize: 12, color: colors.danger }}>No pude leer las playlists/carpetas de Rekordbox.</div>}
 
       <div style={rowStyle}>
-        <div style={labelStyle}>Folder</div>
+        <div style={labelStyle}>Carpeta</div>
         <select
           value={folderName}
           onChange={(e) => {
@@ -317,7 +311,7 @@ function RekordboxTargetPlaylistSection() {
           <input
             value={newPlaylistName}
             onChange={(e) => setNewPlaylistName(e.target.value)}
-            placeholder="e.g. PHA Nuevos"
+            placeholder="p. ej. PHA Nuevos"
             style={{ ...inputStyle, marginTop: 8 }}
           />
         )}
@@ -330,7 +324,7 @@ function RekordboxTargetPlaylistSection() {
         <button onClick={() => void handleSave()} style={buttonPrimary} disabled={saving}>
           {saving ? 'Guardando…' : 'Guardar'}
         </button>
-        {saved && <span style={{ fontSize: 12, color: colors.good }}>Saved.</span>}
+        {saved && <span style={{ fontSize: 12, color: colors.good }}>Guardado.</span>}
       </div>
     </div>
   )
@@ -360,45 +354,31 @@ export default function SettingsView() {
 
   return (
     <div style={pageContentStyle}>
-      <SectionHeader title="Settings" subtitle="New Official Library Path is persisted locally; other fields below are still mock" />
+      <SectionHeader title="Ajustes" />
 
       <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden' }}>
         <Field
-          label="New Official Library Path"
-          placeholder="D:\DJ Library"
-          hint="Root folder for the new, clean library. Empty and separate from Old Library. Used by Discover's Subsonic download."
+          label="Carpeta de la biblioteca nueva"
+          placeholder="D:\\DJ Library"
+          hint="Donde Descubrir guarda lo que descarga de tu colección de Bandcamp. Es una carpeta aparte de la biblioteca vieja."
           value={settings.newOfficialLibraryPath}
           onChange={(v) => set('newOfficialLibraryPath', v)}
         />
-        <Field
-          label="Rekordbox DB Path"
-          placeholder={DEFAULTS.rekordboxDbPath}
-          hint="master.db location. Override only if Rekordbox is installed elsewhere. (Still mock.)"
-          value={settings.rekordboxDbPath}
-          onChange={(v) => set('rekordboxDbPath', v)}
-        />
-        <Field
-          label="Cache / Output Path"
-          placeholder="C:\PHA\cache"
-          hint="Scratch space for PHA's own analysis artifacts. Safe to clear; regenerable. (Still mock.)"
-          value={settings.cacheOutputPath}
-          onChange={(v) => set('cacheOutputPath', v)}
-        />
 
         <div style={rowStyle}>
-          <div style={labelStyle}>Bandcamp Subsonic credentials</div>
+          <div style={labelStyle}>Credenciales de Subsonic (Bandcamp)</div>
           <div style={{ fontSize: 12, lineHeight: 1.5, color: subsonicConfigured ? colors.good : colors.warn }}>
-            {subsonicConfigured === null && 'Checking...'}
-            {subsonicConfigured === true && '✓ Configured (read server-side from frontend/.env.local)'}
-            {subsonicConfigured === false && '✗ Not configured — copy frontend/.env.local.example to frontend/.env.local and fill in the Subsonic username/password from Bandcamp Fan Settings → Subsonic.'}
+            {subsonicConfigured === null && 'Revisando…'}
+            {subsonicConfigured === true && '✓ Configuradas (se leen de frontend/.env.local)'}
+            {subsonicConfigured === false && '✗ Sin configurar: copiá frontend/.env.local.example a frontend/.env.local y completá el usuario y la contraseña de Subsonic (Bandcamp → Fan Settings → Subsonic).'}
           </div>
         </div>
 
         <div style={{ padding: '16px 18px', display: 'flex', alignItems: 'center', gap: 12 }}>
           <button onClick={handleSave} style={buttonPrimary}>
-            Save
+            Guardar
           </button>
-          {saved && <span style={{ fontSize: 12, color: colors.good }}>Saved.</span>}
+          {saved && <span style={{ fontSize: 12, color: colors.good }}>Guardado.</span>}
         </div>
       </div>
 

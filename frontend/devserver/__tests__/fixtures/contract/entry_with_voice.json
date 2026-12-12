@@ -30,6 +30,8 @@
   "takeableHotCues": 0,
   "blockedInfo": null,
   "wouldWrite": true,
+  "audioMissing": false,
+  "planMissing": false,
   "decision": {
    "schema": "pha_review_decision_v1",
    "key": "102974150",

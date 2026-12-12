@@ -60,7 +60,7 @@ export function loadDiscardedUrls(path?: string): Set<string> {
 
 export function discard(url: string, title: string, artist: string, path?: string, now: () => string = () => new Date().toISOString()): DiscardedStore {
   const store = load(path)
-  store.discarded[url] = { title: title || '(untitled)', artist: artist || 'Unknown artist', discardedAt: now() }
+  store.discarded[url] = { title: title || '(untitled)', artist: artist || 'Artista desconocido', discardedAt: now() }
   save(store, path)
   return store
 }

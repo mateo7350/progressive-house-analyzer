@@ -168,6 +168,10 @@ export interface ReviewEntry {
   /** Something PHA wrote was changed by hand in Rekordbox: the track is not written. */
   manualEdit?: boolean
   takeableHotCues?: number
+  /** The audio file is not where the track says it is. */
+  audioMissing?: boolean
+  /** PHA analysed the track and Rekordbox has its grid, yet no plan is stored. */
+  planMissing?: boolean
   /** Playlist group ids this track belongs to (see playlistLogic.ts); ["none"] = "Sin playlist". */
   groups?: string[]
 }
@@ -182,46 +186,9 @@ export interface PlaylistGroup {
   total: number
   questions?: number | null
   pending?: number | null
-}
-
-// ---------------------------------------------------------------- user-defined libraries
-// Purely organizational grouping the user creates/names/assigns tracks to (Library view) - NOT the old/new/dev
-// `source` above, which is a technical pipeline-provenance tag untouched by this. A track belongs to at most one
-// library at a time; `assignments` maps a track's key (same scheme as everywhere else in this file) to a library id,
-// with no entry meaning "unassigned" (never a track disappearing - see track_libraries.py's own docstring).
-export interface TrackLibrary {
-  id: string
-  name: string
-  createdAt: string
-}
-
-// 2026-10-14 (Library tab-badge bug): generic over `{key}`, same convention as filterByLibrary below, so a caller
-// can pass REAL review.entries AND Library's own "sin analizar todavía" virtual rows (registryKey(...)-keyed, see
-// libraryUnanalyzedLogic.ts) in ONE combined list - these badges must count the exact same universe LibraryView.tsx
-// actually renders, or they silently drift the moment anything virtual gets assigned a library (confirmed: the
-// Unassigned tab already read "(12)" while rendering 16 rows, because only review.entries was ever counted here).
-export function libraryCounts<T extends { key: string }>(entries: T[], assignments: Record<string, string>): Map<string, number> {
-  const counts = new Map<string, number>()
-  for (const e of entries) {
-    const id = assignments[e.key]
-    if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
-  }
-  return counts
-}
-
-export function unassignedCount<T extends { key: string }>(entries: T[], assignments: Record<string, string>): number {
-  return entries.filter((e) => !assignments[e.key]).length
-}
-
-/** PHA library filter for "Para revisar": ALL_LIBRARIES = every track, UNASSIGNED_LIBRARY = tracks in no library,
- * otherwise a library id. Read-only over data/track_libraries.json (the same assignments the Library view uses). */
-export const ALL_LIBRARIES = '__all_libraries__'
-export const UNASSIGNED_LIBRARY = '__unassigned__'
-
-export function filterByLibrary<T extends { key: string }>(items: T[], assignments: Record<string, string>, libraryId: string): T[] {
-  if (libraryId === ALL_LIBRARIES) return items
-  if (libraryId === UNASSIGNED_LIBRARY) return items.filter((i) => !assignments[i.key])
-  return items.filter((i) => assignments[i.key] === libraryId)
+  /** Rekordbox playlists only: their tracks in the playlist's own order, and how many it holds there. */
+  keys?: string[] | null
+  rekordboxTotal?: number | null
 }
 
 export interface PreviewCue {
@@ -378,9 +345,9 @@ export function splitArtistTitle(name: string): { artist: string; title: string 
   return { artist: name.slice(0, idx), title: name.slice(idx + 3) }
 }
 
+/** A decision taken on a plan that no longer exists counts as none: nothing on screen talks about it. */
 export function decisionLabel(entry: ReviewEntry): string {
-  if (entry.stale) return 'Decisión vieja'
-  return { pending: 'Sin aprobar', approved: 'Aprobado', corrected: 'Corregido' }[entry.decision.status]
+  return { pending: 'Sin aprobar', approved: 'Aprobado', corrected: 'Corregido' }[entry.stale ? 'pending' : entry.decision.status]
 }
 
 // ---------------------------------------------------------------- list / filters
@@ -472,15 +439,6 @@ export function categoryOf(e: Pick<ReviewEntry, 'contentId' | 'status'> & { flag
   }
 }
 
-/** The recalculation to HARM (2026-11-02) replaced every plan; an approval made before it was made on a plan that no longer
- * exists. Information about the track, never a flag. */
-export const HARM_CUTOVER_DATE = '2026-11-02'
-export function staleApprovalNote(e: Pick<ReviewEntry, 'stale' | 'decision'>): string | null {
-  if (!e.stale) return null
-  const day = (e.decision.decided_at ?? '').slice(0, 10)
-  return day && day < HARM_CUTOVER_DATE ? 'aprobación anterior al cambio a HARM' : 'aprobación de un plan que cambió'
-}
-
 /** The list as it will be once the approvals being saved land: shown right away (the list does not wait for the
  * server). A failed save is NOT applied, so its track goes back into «Con dudas». Never used for what gets written
  * (that follows the server's own eligibility). */
@@ -567,29 +525,10 @@ export function draftFromEntry(e: Pick<ReviewEntry, 'decision'>): DecisionData {
  * longer cue list lands out of the grid entirely against today's shorter one, SNAP_GUARD; or the same override
  * count now exceeds CUE_LIMIT). Pre-loading it as the live draft made the editor fail with a confusing technical
  * error the instant it opened, before the user touched anything. A stale decision is still shown (never erased -
- * see decisionLabel/staleDecisionSummary), just not reused as if it still applied: the draft starts clean so the
+ * it stays in data/review_decisions), just not reused as if it still applied: the draft starts clean so the
  * user decides again against the CURRENT cues. A non-stale decision is unaffected - still pre-loaded as always. */
 export function initialDraftFor(e: Pick<ReviewEntry, 'decision' | 'stale'>): DecisionData {
   return e.stale ? defaultDraft() : draftFromEntry(e)
-}
-
-/** Short reference text for a stale decision's old corrections, so the user can see what they had decided before
- * without it being silently discarded or reapplied. Empty string when the old decision had no corrections at all
- * (a plain approval - nothing to show beyond "Decisión vieja" itself). */
-export function staleDecisionSummary(d: DecisionData): string {
-  const parts: string[] = []
-  if (d.phase_offset_beats) parts.push(`fase ${barBeatInBar(d.phase_offset_beats)}`)
-  if (d.global_shift.bars || d.global_shift.beats) parts.push(`corrimiento global ${globalShiftText(d.global_shift)}`)
-  const overrides = Object.values(d.cue_overrides)
-  if (overrides.length) {
-    const moved = overrides.filter((o) => o.action === 'move').length
-    const deleted = overrides.filter((o) => o.action === 'delete').length
-    const bits = []
-    if (moved) bits.push(`${moved} ${moved === 1 ? 'cue movido' : 'cues movidos'}`)
-    if (deleted) bits.push(`${deleted} ${deleted === 1 ? 'cue quitado' : 'cues quitados'}`)
-    parts.push(bits.join(', '))
-  }
-  return parts.join(' · ')
 }
 
 export function hasCorrections(d: DecisionData): boolean {
@@ -1600,20 +1539,32 @@ export function barAtMs(grid: Array<[number, number]>, ms: number): number | nul
 // ---------------------------------------------------------------- the three zones: Para revisar / Listos para escribir / Avisos
 /** What a track in "Avisos" needs: something OUTSIDE PHA (import / analyze in Rekordbox) or a real system error - never a question.
  * What the compression resolved is NOT an aviso (it is told in «Qué decidió PHA»), and what it could not resolve is a question. */
-export type AvisoCode = 'error' | 'cambio_manual' | 'sin_grilla' | 'sin_importar' | 'sin_analizar'
-export const AVISO_CODES: readonly AvisoCode[] = ['error', 'cambio_manual', 'sin_grilla', 'sin_importar', 'sin_analizar']
+export type AvisoCode = 'error' | 'cambio_manual' | 'sin_audio' | 'sin_grilla' | 'sin_importar' | 'sin_analizar'
+export const AVISO_CODES: readonly AvisoCode[] = ['error', 'cambio_manual', 'sin_audio', 'sin_grilla', 'sin_importar', 'sin_analizar']
 /** tone: red is ONLY for a real system error; "sin grilla" is orange (warn); the rest is grey. */
 export const AVISO_META: Record<AvisoCode, { label: string; tone: 'danger' | 'warn' | 'neutral'; why: string }> = {
   error: { label: 'Error del sistema', tone: 'danger', why: 'PHA falló al calcular este tema. Si se repite, avisá: no hay nada que responder acá.' },
   cambio_manual: { label: 'Cambiado en Rekordbox', tone: 'warn', why: 'Cambiaste en Rekordbox algo que PHA había escrito: PHA conserva tu cambio y no escribe este tema.' },
+  sin_audio: { label: 'Falta el audio', tone: 'warn', why: 'El archivo de audio de este tema ya no está donde Rekordbox lo tiene registrado. Sin el audio, PHA no puede calcular sus cues.' },
   sin_grilla: { label: 'Sin grilla', tone: 'warn', why: 'Rekordbox no tiene la grilla de este tema: analizalo en Rekordbox y volvé.' },
   sin_importar: { label: 'Sin importar', tone: 'neutral', why: 'Todavía no está en Rekordbox: importalo y analizalo ahí.' },
-  sin_analizar: { label: 'Sin analizar', tone: 'neutral', why: 'El tema ya está en Rekordbox, pero PHA todavía no tiene su plan calculado. El análisis de PHA se lanza desde Prepare ▸ Pipeline.' },
+  sin_analizar: { label: 'Sin analizar', tone: 'neutral', why: 'El tema está en Rekordbox, pero PHA no tiene el análisis de su audio, así que no puede proponer cues.' },
+}
+
+/** A track PHA analysed, with its grid, that still has no plan: the plan is computed on its own within a minute or so of
+ * Rekordbox finishing - one that stays here is a system error, never something to wait for quietly. */
+export const PLAN_MISSING_WHY = 'PHA analizó este tema pero no le armó el plan de cues. Se calcula solo en los próximos minutos; si sigue acá, es un error del sistema.'
+
+/** The sentence shown for a track's aviso (the code's own, or the more exact one this track has). */
+export function avisoWhy(e: Pick<ReviewEntry, 'planMissing'>, code: AvisoCode): string {
+  return code === 'error' && e.planMissing ? PLAN_MISSING_WHY : AVISO_META[code].why
 }
 
 /** The aviso a track carries, or null. A track with an open question is never an aviso (the question comes first). */
-export function avisoOf(e: Pick<ReviewEntry, 'contentId' | 'status' | 'flags' | 'hasGrid' | 'manualEdit'>, qi: QuestionIndex): AvisoCode | null {
+export function avisoOf(e: Pick<ReviewEntry, 'contentId' | 'status' | 'flags' | 'hasGrid' | 'manualEdit' | 'audioMissing' | 'planMissing'>, qi: QuestionIndex): AvisoCode | null {
   if (categoryOf(e, qi) === 'duda') return null
+  if (e.audioMissing && e.status !== 'no_importado_a_rekordbox') return 'sin_audio'
+  if (e.planMissing) return 'error'
   switch (e.status) {
     case 'fallo': return 'error'
     case 'no_importado_a_rekordbox': return 'sin_importar'
@@ -1642,7 +1593,7 @@ export function zoneCounts(entries: ReviewEntry[], questions: ReadonlyArray<Pick
   const byKind: Record<QueueKind, number> = { compas: 0, frase: 0, voz: 0, cue_conflict: 0, over_limit: 0 }
   for (const q of questions) if (known.has(q.contentId)) byKind[q.kind]++
   let tracks = 0
-  const byCode: Record<AvisoCode, number> = { error: 0, cambio_manual: 0, sin_grilla: 0, sin_importar: 0, sin_analizar: 0 }
+  const byCode: Record<AvisoCode, number> = { error: 0, cambio_manual: 0, sin_audio: 0, sin_grilla: 0, sin_importar: 0, sin_analizar: 0 }
   let escribir = 0
   for (const e of entries) {
     const cat = categoryOf(e, qi)

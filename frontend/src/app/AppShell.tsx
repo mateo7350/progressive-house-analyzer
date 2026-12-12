@@ -6,9 +6,9 @@
 import { trackLabel } from './trackLabel'
 import { useEffect, useRef, useState } from 'react'
 import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import LibraryView, { type LibraryFilter } from '../library/LibraryView'
+import LibraryView from '../library/LibraryView'
+import type { PlaylistSelection } from '../library/libraryPlaylists'
 import type { SectionsState } from '../library/librarySections'
-import { useLibraryState } from '../library/libraryState'
 import DiscoverView from '../discover/DiscoverView'
 import PrepareView from '../prepare/PrepareView'
 import SettingsView from '../settings/SettingsView'
@@ -24,17 +24,17 @@ import { apiTry } from '../api/client'
 import { QueueAddSchema } from '../api/phaSchemas'
 import SectionErrorBoundary from './SectionErrorBoundary'
 
-const SECTION_LABEL: Record<string, string> = { library: 'Library', discover: 'Discover', prepare: 'Prepare', trainer: 'Mix Trainer', settings: 'Settings' }
+const SECTION_LABEL: Record<string, string> = { library: 'Biblioteca', discover: 'Descubrir', prepare: 'Preparar', trainer: 'Entrenamiento', settings: 'Ajustes' }
 
 type Section = 'library' | 'discover' | 'prepare' | 'trainer' | 'settings'
 
 // Settings is not part of the main nav: per the design it is reached from the
 // gear at the bottom of the sidebar.
 const NAV_ITEMS: Array<{ id: Section; label: string; icon: typeof Library }> = [
-  { id: 'library', label: 'Library', icon: Library },
-  { id: 'discover', label: 'Discover', icon: Search },
-  { id: 'prepare', label: 'Prepare', icon: Wrench },
-  { id: 'trainer', label: 'Mix Trainer', icon: Gamepad2 },
+  { id: 'library', label: 'Biblioteca', icon: Library },
+  { id: 'discover', label: 'Descubrir', icon: Search },
+  { id: 'prepare', label: 'Preparar', icon: Wrench },
+  { id: 'trainer', label: 'Entrenamiento', icon: Gamepad2 },
 ]
 
 const SIDEBAR_WIDTH = 216
@@ -103,10 +103,10 @@ export default function AppShell() {
   const review = useReviewState()
   // 2026-10-14 (Library row-click redesign, bug found in this round's own Edge verification): lifted here for the
   // same reason `review`/`vocal` are - LibraryView fully unmounts/remounts on every section switch, so its own
-  // local useState for these reset to "All"/"" every time the user opened a track in Prepare and came back. Only
+  // local useState for these reset to everything/"" every time the user opened a track in Prepare and came back. Only
   // the filter/search survive the round trip; everything else in LibraryView (selectMode, the send-to-Rekordbox
   // dialog, etc.) stays local and disposable on purpose.
-  const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>(null)
+  const [playlist, setPlaylist] = useState<PlaylistSelection>(null)
   const [sectionsFilter, setSectionsFilter] = useState<SectionsState | null>(null)
   const [libraryQuery, setLibraryQuery] = useState('')
   // 2026-11-13 (contrato único): "Preguntas" de Melodía/Ritmo (H/V/R) retirado - el backend ya rechaza
@@ -114,7 +114,6 @@ export default function AppShell() {
   // silencio, así que el frontend tampoco los pide más. "Dudas" ahora es compás/frase/voz/conflictos de
   // cues, mezclados por tiempo real - ver useDudasState() en ReviewSection.tsx.
   const dudas = useDudasState(() => { void review.refresh() }) // an answer / grid fix recalculates a track: the list follows by itself
-  const libraries = useLibraryState()
   // Discover's "Recommended for you" starts loading the moment the app opens, not when the user first clicks
   // Discover (DiscoverView.tsx fully unmounts/remounts on every section change same as everything else here - see
   // the comment above). recommendationsCache.ts caches the result at module scope, so DiscoverView's own mount
@@ -207,8 +206,8 @@ export default function AppShell() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, borderTop: `1px solid ${colors.divider}`, paddingTop: 8, marginTop: 8 }}>
-            <NavButton label="Collapse" icon={collapsed ? PanelLeftOpen : PanelLeftClose} muted collapsed={collapsed} onClick={() => setCollapsed((c) => !c)} />
-            <NavButton label="Settings" icon={SettingsIcon} muted active={section === 'settings'} collapsed={collapsed} onClick={() => setSection('settings')} />
+            <NavButton label="Contraer" icon={collapsed ? PanelLeftOpen : PanelLeftClose} muted collapsed={collapsed} onClick={() => setCollapsed((c) => !c)} />
+            <NavButton label="Ajustes" icon={SettingsIcon} muted active={section === 'settings'} collapsed={collapsed} onClick={() => setSection('settings')} />
           </div>
         </nav>
       )}
@@ -241,10 +240,10 @@ export default function AppShell() {
           {section === 'library' && (
             <LibraryView
               review={review}
-              libraries={libraries}
+              dudas={dudas}
               onOpenTrack={openTrackInPrepare}
-              libraryFilter={libraryFilter}
-              setLibraryFilter={setLibraryFilter}
+              playlist={playlist}
+              setPlaylist={setPlaylist}
               sectionsFilter={sectionsFilter}
               setSectionsFilter={setSectionsFilter}
               query={libraryQuery}
@@ -252,7 +251,7 @@ export default function AppShell() {
             />
           )}
           {section === 'discover' && <DiscoverView onImported={handleImported} />}
-          {section === 'prepare' && <PrepareView review={review} dudas={dudas} libraries={libraries} />}
+          {section === 'prepare' && <PrepareView review={review} dudas={dudas} />}
           {section === 'settings' && <SettingsView />}
           {section === 'trainer' && <MixTrainerApp onSessionChange={setInTrainerSession} />}
           </SectionErrorBoundary>

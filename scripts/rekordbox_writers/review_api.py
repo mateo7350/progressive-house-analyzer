@@ -271,12 +271,10 @@ def _group_tracks(entries: list[dict]) -> list[dict]:
 
 
 def _read_groups(db, tables, pid, tracks: list[dict]):
-    """Playlist groups (read-only). Rekordbox playlists need Rekordbox closed; otherwise only Registry/.m3u8 /
-    'Sin playlist' groups."""
-    available = not pid()
-    rb = pl.read_rekordbox_playlists(db.session, tables) if available else []
+    """Playlist groups. Reading them is safe with Rekordbox open (only writing needs it closed)."""
+    rb = pl.read_rekordbox_playlists(db.session, tables)
     return (*pl.assign_groups(tracks, rb, pl.read_m3u8_playlists(), pl.active_download_playlist(),
-                              pl.read_registry_playlist_names()), available)
+                              pl.read_registry_playlist_names()), True)
 
 
 def _harm_key(content_id, path: str | None) -> str:
@@ -293,7 +291,8 @@ def cmd_review_list(req: dict) -> dict:
     out = []
     try:
         forgotten = ft.forgotten_keys()
-        tracks = hrv.known_tracks(sync, forgotten, _dedupe_by_path, content_id_by_path=hrv.content_ids_by_path(db.session, tables))
+        tracks = hrv.known_tracks(sync, forgotten, _dedupe_by_path, content_id_by_path=hrv.content_ids_by_path(db.session, tables),
+                                  names=hrv.names_by_content_id(db.session, tables))
         adapter = radapt.RealRekordboxAdapter(DB)
         adapter.prefetch_memory_cues(t.get("content_id") for t in tracks)  # one query, not one connection per track
         for t in tracks:
@@ -341,6 +340,8 @@ def cmd_review_list(req: dict) -> dict:
     for g in groups:  # the per-playlist question counters belonged to the retired Vocales screen: explicit null, never absent
         g.setdefault("questions", None)
         g.setdefault("pending", None)
+        g.setdefault("keys", None)  # only a Rekordbox playlist has an order and a length of its own
+        g.setdefault("rekordboxTotal", None)
     out.sort(key=lambda e: (0 if e["status"] == hps.VIGENTE else 1, e.get("name") or ""))
     status_counts = {}
     for e in out:
@@ -352,13 +353,9 @@ def cmd_review_list(req: dict) -> dict:
 
 def cmd_unanalyzed_tracks(req: dict) -> dict:
     """Rekordbox tracks with no PHA analysis at all yet (old/dev/new library plans don't know their path) -
-    read-only, same "needs Rekordbox closed" gate as playlists (a bulk DjmdContent scan, like reading real
-    playlists, needs the pyrekordbox session)."""
+    read-only, so Rekordbox may be open."""
     db, tables, pid = _open_db()
     try:
-        available = not pid()
-        if not available:
-            return {"ok": True, "rekordboxOpen": True, "available": False, "tracks": []}
         known_paths = {pl.normalize_path(p.get("path")) for p in hrv.known_tracks(sync, ft.forgotten_keys(), _dedupe_by_path)}
         tracks = ut.find_unanalyzed_tracks(db.session, tables, known_paths)
     finally:
@@ -369,7 +366,8 @@ def cmd_unanalyzed_tracks(req: dict) -> dict:
 def _resolve(db, tables, key: str, draft: dict | None = None):
     """2026-11-02 (Paso b): HARM-only track lookup via harm_review_v1.known_tracks() - never all_plans()
     (deleted with the old H/V/R/M/V/R reconstruction machinery)."""
-    tracks = hrv.known_tracks(sync, ft.forgotten_keys(), _dedupe_by_path, content_id_by_path=hrv.content_ids_by_path(db.session, tables))
+    tracks = hrv.known_tracks(sync, ft.forgotten_keys(), _dedupe_by_path, content_id_by_path=hrv.content_ids_by_path(db.session, tables),
+                              names=hrv.names_by_content_id(db.session, tables))
     for t in tracks:
         if t.get("content_id") and str(t["content_id"]) == key:
             return t
@@ -1306,13 +1304,10 @@ def cmd_library_assign(req: dict) -> dict:
 
 def cmd_playlist_folders(req: dict) -> dict:
     """Existing Rekordbox PLAYLIST FOLDERS (DjmdPlaylist with Attribute==1), read-only, for the Settings target-
-    playlist picker (2026-10-07, Discover "Fase 1" point 3) - never creates or writes anything. Same "needs
-    Rekordbox closed" gate as every other bulk DjmdPlaylist scan in this file (cmd_unanalyzed_tracks, playlists_readonly)."""
+    playlist picker (2026-10-07, Discover "Fase 1" point 3) - never creates or writes anything. Reading is safe with
+    Rekordbox open."""
     db, tables, pid = _open_db()
     try:
-        available = not pid()
-        if not available:
-            return {"ok": True, "rekordboxOpen": True, "available": False, "folders": []}
         rows = db.session.query(tables.DjmdPlaylist).filter_by(Attribute=1).all()
         folders = sorted(({"id": str(r.ID), "name": r.Name} for r in rows), key=lambda f: f["name"].lower())
     finally:
@@ -1323,12 +1318,9 @@ def cmd_playlist_folders(req: dict) -> dict:
 def cmd_playlists(req: dict) -> dict:
     """Existing Rekordbox PLAYLISTS (DjmdPlaylist with Attribute==0, i.e. not a folder), read-only, for the
     Settings target-playlist picker (2026-10-07, Discover "Fase 2" point 1) - never creates or writes anything.
-    Same "needs Rekordbox closed" gate as cmd_playlist_folders above."""
+    Reading is safe with Rekordbox open."""
     db, tables, pid = _open_db()
     try:
-        available = not pid()
-        if not available:
-            return {"ok": True, "rekordboxOpen": True, "available": False, "playlists": []}
         folders_by_id = {str(r.ID): r.Name for r in db.session.query(tables.DjmdPlaylist).filter_by(Attribute=1).all()}
         rows = db.session.query(tables.DjmdPlaylist).filter_by(Attribute=0).all()
         playlists = sorted(

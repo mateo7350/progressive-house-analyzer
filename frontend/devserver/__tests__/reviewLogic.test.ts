@@ -7,15 +7,15 @@
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
 import {
-  NO_CHANGE_MESSAGE, REASON_ORDER, categoryOf, openKinds, questionIndex, staleApprovalNote, type QuestionIndex, type DudaKind, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
-  failureLines, libraryCounts, splitBatchTargets, ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, cueSectionSpans, succeededKeys, toggleKeySelection, unassignedCount,
-  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueMarkersWithTrimDimming, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry, initialDraftFor, staleDecisionSummary,
+  NO_CHANGE_MESSAGE, REASON_ORDER, categoryOf, openKinds, questionIndex, type QuestionIndex, type DudaKind, decisionLabel, audibleMarker, barBeatInBar, barPulseLabel, barPulseShort, batchDeleteConfirmPhrase, canApproveEntry, canConfirmBatchDelete, canConfirmBatchForget, canConfirmDelete, canConfirmForget, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, hasCueDoubts, phraseLabel, reasonLabel, batchWritable, chipsFor, cleanPending, countByReason,
+  failureLines, splitBatchTargets, cueSectionSpans, succeededKeys, toggleKeySelection,
+  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkers, cueMarkersWithTrimDimming, cueOverrideLabel, DEFAULT_BATCH_DELETE_DIALOG_STATE, DEFAULT_BATCH_FORGET_DIALOG_STATE, DEFAULT_DELETE_DIALOG_STATE, DEFAULT_FORGET_DIALOG_STATE, defaultDraft, deleteConsequences, draftFromEntry, initialDraftFor,
   draftToPayload, filterEntries, findEntryByContentId, findEntryByPath, firstCueMs, globalShiftText, gridMarkers, hasCorrections, isDirty, jumpByPulses, mmSs, moveCue, overlayMemoryCueStatus, overviewMsAtFrac, phaseSentence, questionContentId, resetCue,
   setPhase, shiftAll, shiftText, suggestedCueTrim, toggleDeleteCue, toThreeBandWaveform, triggerMarker, writeState,
   SECTION_GREY, SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type SectionDraft,
   type DeletePreview, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview, type WaveformPeaks,
 } from '../../src/prepare/reviewLogic'
-import { AVISO_CODES, AVISO_META, QUEUE_KINDS, avisoOf, isReadyToWrite, zoneCounts, type DudaQuestion } from '../../src/prepare/reviewLogic'
+import { AVISO_CODES, AVISO_META, PLAN_MISSING_WHY, QUEUE_KINDS, avisoOf, avisoWhy, isReadyToWrite, zoneCounts, type DudaQuestion } from '../../src/prepare/reviewLogic'
 import { oldCuesStayWarning, saveBlockReason, withPendingApprovals, startHereDraft, vocalChangeDiff, writeMark, writeState as writeStateFn } from '../../src/prepare/reviewLogic'
 
 let passed = 0
@@ -106,7 +106,7 @@ test('"Con dudas" is ONLY real questions: compás, frase, voz, conflicto de cue 
   assert.deepEqual(filterEntries([asked], 'TODOS', 'zzz', qi).length, 0)
 })
 
-test('the writing screen: pending / approved / all writable - and a stale approval is a note on the track, not a filter', () => {
+test('the writing screen: pending / approved / all writable - and a stale approval is neither a filter nor a notice', () => {
   const approvedNow = entry({ key: 'a', contentId: 'a', name: 'A', decision: { ...approved }, eligible: true })
   const staleOne = entry({ key: 's', contentId: 's', name: 'S', stale: true, decision: { ...approved, decided_at: '2026-09-30T17:12:30+00:00' }, eligible: true })
   const staleNew = entry({ key: 'n', contentId: 'n', name: 'N', stale: true, decision: { ...approved, decided_at: '2026-11-20T10:00:00+00:00' }, eligible: true })
@@ -116,9 +116,8 @@ test('the writing screen: pending / approved / all writable - and a stale approv
   assert.deepEqual(filterEntries(all, 'ESCRIBIBLES', '', NONE).map((e) => e.key), ['a', 's', 'n'], 'nothing to process and nothing failed')
   assert.deepEqual(filterEntries(all, 'APROBADOS', '', NONE).map((e) => e.key), ['a'], 'a stale approval is not a valid approval')
   assert.deepEqual(filterEntries(all, 'PENDIENTES_ESCRIBIR', '', NONE).map((e) => e.key), batchWritable(all).map((e) => e.key))
-  assert.equal(staleApprovalNote(approvedNow), null)
-  assert.equal(staleApprovalNote(staleOne), 'aprobación anterior al cambio a HARM')
-  assert.equal(staleApprovalNote(staleNew), 'aprobación de un plan que cambió')
+  assert.equal(decisionLabel(approvedNow), 'Aprobado')
+  assert.equal(decisionLabel(staleOne), 'Sin aprobar', 'an approval of a plan that no longer exists is not mentioned')
 })
 
 test('«Con dudas» drops a track the moment its question is answered; a pending approval does not change the writable set', () => {
@@ -779,16 +778,6 @@ test('cueSectionSpans: one block per cue up to the next cue, the last one to the
   assert.deepEqual(cueSectionSpans([], colour, 90000), [])
 })
 
-// ---------------------------------------------------------------- filterByLibrary (PHA library filter in "Para revisar")
-test('filterByLibrary: all, one library, and tracks in no library', () => {
-  const items = [{ key: 'a' }, { key: 'b' }, { key: 'c' }]
-  const assignments = { a: 'lib1', b: 'lib2' }
-  assert.deepEqual(filterByLibrary(items, assignments, ALL_LIBRARIES).map((i) => i.key), ['a', 'b', 'c'])
-  assert.deepEqual(filterByLibrary(items, assignments, 'lib1').map((i) => i.key), ['a'])
-  assert.deepEqual(filterByLibrary(items, assignments, UNASSIGNED_LIBRARY).map((i) => i.key), ['c'])
-  assert.deepEqual(filterByLibrary(items, assignments, 'gone'), [])
-})
-
 // ---------------------------------------------------------------- suggestedCueTrim (OVER_LIMIT recorte)
 function mkCue(index: number, stateBits: string, ms: number | null): PreviewCue {
   return {
@@ -929,29 +918,9 @@ test('suggestedCueTrim: falls back to analyzer_ms when ms/simple_ms are both nul
 })
 
 // ---- user-defined libraries (Library view) - purely organizational, unrelated to `source` ---------------------
-test('libraryCounts: counts only entries with a current assignment, grouped by library id', () => {
-  const es = [entry({ key: 'a' }), entry({ key: 'b' }), entry({ key: 'c' })]
-  const counts = libraryCounts(es, { a: 'lib1', b: 'lib1', c: 'lib2' })
-  assert.deepEqual([...counts.entries()].sort(), [['lib1', 2], ['lib2', 1]])
-})
 
-test('libraryCounts is empty when nothing is assigned', () => {
-  const es = [entry({ key: 'a' }), entry({ key: 'b' })]
-  assert.equal(libraryCounts(es, {}).size, 0)
-})
 
-test('libraryCounts ignores an assignment for a track not in the given entries', () => {
-  const es = [entry({ key: 'a' })]
-  const counts = libraryCounts(es, { a: 'lib1', ghost: 'lib1' })
-  assert.equal(counts.get('lib1'), 1) // "ghost" ​isn't one of `es`, never counted
-})
 
-test('unassignedCount: only entries with no assignment key at all', () => {
-  const es = [entry({ key: 'a' }), entry({ key: 'b' }), entry({ key: 'c' })]
-  assert.equal(unassignedCount(es, { a: 'lib1' }), 2)
-  assert.equal(unassignedCount(es, {}), 3)
-  assert.equal(unassignedCount(es, { a: 'lib1', b: 'lib1', c: 'lib2' }), 0)
-})
 
 // 2026-10-14 (Library tab-badge bug, real case: "Unassigned (12)" vs 16 rendered rows): both functions are generic
 // over `{key}` precisely so a caller (LibraryView.tsx) can pass a list that MIXES real review.entries with
@@ -959,26 +928,8 @@ test('unassignedCount: only entries with no assignment key at all', () => {
 // the bug was that only review.entries was ever counted, while the table rendered both. These tests use plain
 // {key} objects (no `entry()` helper) to prove the generic bound actually accepts a non-ReviewEntry shape, not
 // just ReviewEntry coincidentally satisfying it.
-test('libraryCounts counts a mixed list of real AND virtual {key} rows together', () => {
-  const mixed = [{ key: 'real-1' }, { key: 'real-2' }, { key: 'registry_virtual-1' }, { key: 'registry_virtual-2' }]
-  const counts = libraryCounts(mixed, { 'real-1': 'lib1', 'registry_virtual-1': 'lib1', 'real-2': 'lib2' })
-  assert.deepEqual([...counts.entries()].sort(), [['lib1', 2], ['lib2', 1]])
-})
 
-test('libraryCounts: a virtual row assigned to a NAMED library is counted in that library\'s badge, not just Unassigned', () => {
-  // The exact scenario asked for: assign one virtual ("sin analizar todavía") track to a named library and
-  // confirm the badge for THAT library includes it - not only the Unassigned tab's own count.
-  const mixed = [{ key: 'real-1' }, { key: 'registry_virtual-1' }, { key: 'registry_virtual-2' }]
-  const counts = libraryCounts(mixed, { 'registry_virtual-1': 'musica-actual' })
-  assert.equal(counts.get('musica-actual'), 1)
-  assert.equal(unassignedCount(mixed, { 'registry_virtual-1': 'musica-actual' }), 2) // real-1 + registry_virtual-2
-})
 
-test('unassignedCount on a mixed list matches the real Unassigned-tab bug (12 real + 4 virtual = 16, none assigned)', () => {
-  const real = Array.from({ length: 12 }, (_, i) => ({ key: `real-${i}` }))
-  const virtual = Array.from({ length: 4 }, (_, i) => ({ key: `registry_virtual-${i}` }))
-  assert.equal(unassignedCount([...real, ...virtual], {}), 16) // not 12 - the bug's own old, wrong answer
-})
 
 const vc = (ms: number, bits: string, color: string): PreviewCue => ({ index: null, cue: 'PHA ' + bits, state_bits: bits, color_label: color, color: null,
   analyzer_ms: ms, ms, simple_ms: ms, beat_in_bar: 1, shift_beats: 0, offset_ms: 0, bar: Math.round(ms / 2000) + 1, pulse: 1, absolutePulse: Math.round(ms / 500) + 1 })
@@ -1017,16 +968,6 @@ test('initialDraftFor: a stale decision is never pre-loaded as the live draft (2
   assert.deepEqual(initialDraftFor(stale), defaultDraft(), 'stale: starts clean, never reapplies the old overrides/phase/shift')
   const fresh = entry({ decision: oldDecision, stale: false })
   assert.deepEqual(initialDraftFor(fresh), draftFromEntry(fresh), 'not stale: unaffected, pre-loaded exactly as before')
-})
-
-test('staleDecisionSummary: a short reference line for the old (no-longer-applied) decision, empty when it had no corrections', () => {
-  assert.equal(staleDecisionSummary(draftFromEntry(entry({ decision: { status: 'approved', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} } }))), '', 'a plain approval has nothing to show beyond "Decisión vieja" itself')
-  const withOverrides = draftFromEntry(entry({ decision: { status: 'corrected', phase_offset_beats: 2, global_shift: { bars: 1, beats: 0 }, cue_overrides: { '0': { action: 'move', bars: -8 }, '1': { action: 'delete' } } } }))
-  const summary = staleDecisionSummary(withOverrides)
-  assert.match(summary, /fase/)
-  assert.match(summary, /corrimiento global/)
-  assert.match(summary, /1 cue movido/)
-  assert.match(summary, /1 cue quitado/)
 })
 
 console.log(`\n${passed} tests passed`)
@@ -1153,6 +1094,14 @@ test('avisoOf: only what needs something OUTSIDE PHA; red is only the system err
   assert.equal(AVISO_META.sin_grilla.tone, 'warn')
 })
 
+test('avisoOf: analyzed but without a plan is a system error said as such; a missing audio file is its own aviso', () => {
+  assert.equal(avisoOf(entry({ status: 'pendiente_de_reanalisis', hasGrid: true, planMissing: true }), {}), 'error')
+  assert.equal(avisoWhy(entry({ planMissing: true }), 'error'), PLAN_MISSING_WHY)
+  assert.equal(avisoWhy(entry({}), 'error'), AVISO_META.error.why)
+  assert.equal(avisoOf(entry({ status: 'pendiente_de_reanalisis', hasGrid: true, audioMissing: true }), {}), 'sin_audio')
+  assert.equal(avisoOf(entry({ status: 'no_importado_a_rekordbox', audioMissing: true }), {}), 'sin_importar')
+})
+
 test('avisoOf: a hand change in Rekordbox is listed (never in no zone at all), after an open question', () => {
   assert.equal(avisoOf(entry({ manualEdit: true }), {}), 'cambio_manual')
   assert.equal(avisoOf(entry({ manualEdit: true, contentId: '9' }), questionIndex([dq('9', 'voz')])), null)
@@ -1186,7 +1135,7 @@ test('zoneCounts: the numbers of the three cards, by the same classification the
   assert.equal(z.revisar.questions, 4)
   assert.equal(z.revisar.tracks, 2)                   // c (questions) + d (over limit)
   assert.equal(z.escribir, 1)                         // only a: b is already written, c/d have questions
-  assert.deepEqual(z.avisos.byCode, { error: 1, cambio_manual: 0, sin_grilla: 1, sin_importar: 1, sin_analizar: 0 })
+  assert.deepEqual(z.avisos.byCode, { error: 1, cambio_manual: 0, sin_audio: 0, sin_grilla: 1, sin_importar: 1, sin_analizar: 0 })
   assert.equal(z.avisos.tracks, 3)
   assert.deepEqual(Object.keys(z.revisar.byKind).sort(), [...QUEUE_KINDS].sort())
 })

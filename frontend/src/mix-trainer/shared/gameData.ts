@@ -108,7 +108,7 @@ async function fetchTrainerEligibleTracks(): Promise<EligibleTrack[]> {
     return tracks.map((t) => ({
       id: t.analysisTrackId,
       name: t.title || t.analysisTrackId,
-      artist: t.artist || 'Unknown artist',
+      artist: t.artist || 'Artista desconocido',
       bpm: t.bpm ?? 0,
     }))
   } catch (err) {

@@ -11,7 +11,7 @@
   "health": {
    "ok": true,
    "ready_to_write": true,
-   "generated_at": "2026-12-11T11:38:46",
+   "generated_at": "2026-12-12T11:30:22",
    "checks": [
     {
      "id": "venv_rekordbox",
@@ -66,14 +66,14 @@
      "id": "disk_space",
      "label": "Espacio para la copia de seguridad",
      "status": "ok",
-     "message": "Hay 270.4 GB libres; una copia necesita ~208 MB.",
+     "message": "Hay 207.7 GB libres; una copia necesita ~208 MB.",
      "fix": ""
     },
     {
      "id": "backups",
      "label": "Copias de seguridad acumuladas",
      "status": "ok",
-     "message": "Hay 0 copias (.bak) que ocupan 0 MB.",
+     "message": "Hay 2 copias (.bak) que ocupan 16 MB.",
      "fix": "Nunca las borro sola."
     },
     {
@@ -85,9 +85,20 @@
     }
    ],
    "backups": {
-    "count": 0,
-    "total_mb": 0,
-    "files": []
+    "count": 2,
+    "total_mb": 16.4,
+    "files": [
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261212_112644-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-12 11:25"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261212_112650-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-12 11:26"
+     }
+    ]
    },
    "summary": "Todo listo para escribir."
   }

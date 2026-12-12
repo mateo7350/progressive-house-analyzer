@@ -30,7 +30,8 @@ def normalize_path(p: str | None) -> str:
 
 
 def read_rekordbox_playlists(session, tables) -> list[dict]:
-    """[{id, name, path, content_ids}] for every normal playlist that has tracks. Query-only."""
+    """[{id, name, path, content_ids}] for every normal playlist that has tracks, in the playlist's own order.
+    Query-only."""
     rows = session.query(tables.DjmdPlaylist).all()
     by_id = {str(r.ID): r for r in rows}
 
@@ -43,7 +44,7 @@ def read_rekordbox_playlists(session, tables) -> list[dict]:
         return " > ".join(reversed(names))
 
     links: dict[str, list[str]] = {}
-    for l in session.query(tables.DjmdSongPlaylist).all():
+    for l in sorted(session.query(tables.DjmdSongPlaylist).all(), key=lambda l: int(getattr(l, "TrackNo", 0) or 0)):
         links.setdefault(str(l.PlaylistID), []).append(str(l.ContentID))
     out = []
     for r in sorted(rows, key=lambda r: (int(r.Seq or 0), str(r.Name))):
@@ -131,6 +132,13 @@ def assign_groups(tracks: list[dict], rb_playlists: list[dict], m3u8: dict[str, 
                         placed = True
         if not placed:
             add(t["key"], dict(NO_PLAYLIST))
+    for pl in rb_playlists:
+        group = groups.get(f"rb:{pl['id']}")
+        if group is not None:
+            position = {str(cid): i for i, cid in enumerate(pl["content_ids"])}
+            members = [t for t in tracks if t.get("in_rekordbox") and str(t.get("content_id")) in position]
+            group["keys"] = [t["key"] for t in sorted(members, key=lambda t: position[str(t["content_id"])])]
+            group["rekordboxTotal"] = len(position)
     for g in groups.values():
         last = g["name"].split(" > ")[-1].strip().lower()
         g["active"] = bool(active_l) and g["kind"] in ("rekordbox", "registry", "m3u8") and (last == active_l or g["name"].strip().lower() == active_l)

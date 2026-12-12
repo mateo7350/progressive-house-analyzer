@@ -9,502 +9,8 @@
  "body": {
   "ok": true,
   "rekordboxOpen": false,
-  "generatedAt": "2026-12-11T11:38:00.555711",
+  "generatedAt": "2026-12-12T11:29:34.033035",
   "tracks": [
-   {
-    "contentId": "46876478",
-    "trackId": "46876478",
-    "name": " — Babasónicos - Cómo Eran Las Cosas",
-    "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "747b66677718fa37a931ff0e4ac35f39d86f5f6dfaa24d28ce17af7ffde9bb7e",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": false,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "46876478",
-     "content_id": "46876478",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
-     "status": "corrected",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {
-      "5": {
-       "action": "delete"
-      },
-      "7": {
-       "action": "delete"
-      },
-      "11": {
-       "action": "delete"
-      },
-      "13": {
-       "action": "delete"
-      }
-     },
-     "decided_at": "2026-09-30T17:12:30.107801+00:00",
-     "fingerprint": "d5d95b5ec8bbbe7d00376f641007ac83adebc0f2b58ffc7f15510b6970c1c9d3",
-     "history": [
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "46876478",
-       "content_id": "46876478",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
-       "status": "corrected",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {
-        "5": {
-         "action": "delete"
-        },
-        "11": {
-         "action": "delete"
-        }
-       },
-       "decided_at": "2026-09-30T12:32:05.801892+00:00",
-       "fingerprint": "5280f6750d2f03565ff47649fa88ce688557ebd6d8f5154a98d3ec99640a8035"
-      }
-     ]
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "sectionsState": "completas",
-    "key": "46876478",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "none"
-    ]
-   },
-   {
-    "contentId": "73721745",
-    "trackId": "73721745",
-    "name": " — Closer To You (Extended Mix)",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "08b055e653124120bb966bcd1e26ab68df2e669137a53661411c3565bc44a291",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": true,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "73721745",
-     "content_id": "73721745",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-30T18:13:34.382847+00:00",
-     "fingerprint": "916ecf09bbb284f9e822f6588af79b36aec74c7813cedb48b8ce1ccea22351d8",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "73721745",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
-    "contentId": "106719059",
-    "trackId": "106719059",
-    "name": " — Golden Flow (Berdu Remix)",
-    "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "41bc7079e217eef1ece52bee022ebf7d46a0f113c0baf8b06dcad66b5e568af0",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": false,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "106719059",
-     "content_id": "106719059",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-26T17:51:21.723041+00:00",
-     "fingerprint": "49e899a7e6b3a58e19d4db4a2c8a8df23ffe23c5f248da1fb8317d26e866cc43",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "106719059",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:2872838642"
-    ]
-   },
-   {
-    "contentId": "76372739",
-    "trackId": "76372739",
-    "name": " — Insanity",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 6,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "e4fbb1324f3268a4cc0ab488843d8f2ce279f6361f3f0f3e3d685bea971935ad",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": true,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "76372739",
-     "content_id": "76372739",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-30T17:21:41.750941+00:00",
-     "fingerprint": "15efba2f3d0a34cfabf9d330a03f8418dbed4e668899c929e3a9543bdbdb17a3",
-     "history": [
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "76372739",
-       "content_id": "76372739",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
-       "status": "approved",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {},
-       "decided_at": "2026-09-26T17:51:19.898312+00:00",
-       "fingerprint": "ae8555707b48a2d1df6ae408299ff45a63157d3839e12a2543fdeddfa2b988b7"
-      }
-     ]
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "76372739",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:101613225"
-    ]
-   },
-   {
-    "contentId": "155254467",
-    "trackId": "155254467",
-    "name": " — Mago (MoM and Hot TuneiK Remix)",
-    "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 9,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "08ef7e2d3ac266607d1c7224eff7fffcfc1846900650fc9d738953fe8ecb140b",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": true,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "155254467",
-     "content_id": "155254467",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
-     "status": "corrected",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {
-      "4": {
-       "action": "delete"
-      },
-      "7": {
-       "action": "delete"
-      }
-     },
-     "decided_at": "2026-09-30T17:08:44.607084+00:00",
-     "fingerprint": "925d686dc9d1525ec8eb89d3ea8e5e5215a0e3fa3a6c5bb94e1acef6c294349e",
-     "history": [
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "155254467",
-       "content_id": "155254467",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
-       "status": "approved",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {},
-       "decided_at": "2026-09-29T23:12:34.774397+00:00",
-       "fingerprint": "1fb954d1aae7b4ef1185a0f15c969cdee7fd11743acfd6604da8673a4e9f42d0"
-      },
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "155254467",
-       "content_id": "155254467",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
-       "status": "corrected",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {
-        "4": {
-         "action": "delete"
-        },
-        "7": {
-         "action": "delete"
-        }
-       },
-       "decided_at": "2026-09-30T17:07:58.144948+00:00",
-       "fingerprint": "925d686dc9d1525ec8eb89d3ea8e5e5215a0e3fa3a6c5bb94e1acef6c294349e"
-      }
-     ]
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "155254467",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:101613225"
-    ]
-   },
-   {
-    "contentId": "252022882",
-    "trackId": "252022882",
-    "name": " — Sweep (Extended Mix)",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger - Sweep (Extended Mix).wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 7,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "1e23caa7a2c993ae98d748e71c4ca52790bc45e4e936671b0a266cfe7adb6c9d",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": false,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "252022882",
-     "content_id": "252022882",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger - Sweep (Extended Mix).wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-10-21T19:47:45.602631+00:00",
-     "fingerprint": "4fa81525d133836ce632035a8012745ceb3d270f3f7461031b07368e878438f1",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "252022882",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478",
-     "rb:6623570"
-    ]
-   },
-   {
-    "contentId": "129074150",
-    "trackId": "129074150",
-    "name": " — Tempest (Gai Barone & Aubrey Fry Remix)",
-    "path": "C:\\MediaHuman\\Primera tanda\\Agustin Pengov & Tirso Enríquez (AR) - Tempest (Gai Barone & Aubrey Fry Remix).wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 10,
-    "stale": true,
-    "dbMatchesDecision": null,
-    "stateHash": "daedd3c4bb67dd0ff7e4af5d089983657057094fe7ba9ec213895f5d0b4b15c2",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": true,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "129074150",
-     "content_id": "129074150",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Primera tanda\\Agustin Pengov & Tirso Enríquez (AR) - Tempest (Gai Barone & Aubrey Fry Remix).wav",
-     "status": "approved",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-09-26T17:51:23.907149+00:00",
-     "fingerprint": "f0c9a724cb2fd2cc1978ab4683712cc18fab7ff40fdcab85eeef77e79c5541f1",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "129074150",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:101613225"
-    ]
-   },
    {
     "contentId": "108424102",
     "trackId": "108424102",
@@ -529,6 +35,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "108424102",
@@ -721,6 +229,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "267684948",
@@ -794,6 +304,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "175203761",
@@ -850,6 +362,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "261679069",
@@ -907,6 +421,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "12941114",
@@ -984,6 +500,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "213603649",
@@ -1052,7 +570,7 @@
    {
     "contentId": "209886777",
     "trackId": "209886777",
-    "name": "AdriÃ  FalcÃ³ — Mantra (Extended Mix)",
+    "name": "Adrià Falcó — Mantra (Extended Mix)",
     "path": "C:\\DJ_Ingestion\\mantra__extended_mix_.mp3",
     "hasGrid": true,
     "status": "vigente",
@@ -1073,6 +591,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "209886777",
@@ -1146,6 +666,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "65348814",
@@ -1196,12 +718,14 @@
     "stateHash": "7d455652c567dae3213ddd799c389c6a4570b2f6da36d5b2b2b30f5d45c09613",
     "phrase": null,
     "vocalChanged": false,
-    "manualCues": 0,
+    "manualCues": 1,
     "sectionPads": 0,
     "padNotes": [],
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "113002289",
@@ -1258,6 +782,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "96246335",
@@ -1314,6 +840,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "211882462",
@@ -1387,6 +915,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "215312925",
@@ -1443,6 +973,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "26116378",
@@ -1503,6 +1035,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "161857426",
@@ -1584,6 +1118,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "247272859",
@@ -1641,6 +1177,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "23479637",
@@ -1698,6 +1236,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "296198380",
@@ -1748,6 +1288,101 @@
     ]
    },
    {
+    "contentId": "46876478",
+    "trackId": "46876478",
+    "name": "Babasónicos - Cómo Eran Las Cosas",
+    "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "747b66677718fa37a931ff0e4ac35f39d86f5f6dfaa24d28ce17af7ffde9bb7e",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "46876478",
+     "content_id": "46876478",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
+     "status": "corrected",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {
+      "5": {
+       "action": "delete"
+      },
+      "7": {
+       "action": "delete"
+      },
+      "11": {
+       "action": "delete"
+      },
+      "13": {
+       "action": "delete"
+      }
+     },
+     "decided_at": "2026-09-30T17:12:30.107801+00:00",
+     "fingerprint": "d5d95b5ec8bbbe7d00376f641007ac83adebc0f2b58ffc7f15510b6970c1c9d3",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "46876478",
+       "content_id": "46876478",
+       "track_id": null,
+       "path": "C:\\MediaHuman\\Warm up\\Babasónicos - Cómo Eran Las Cosas.wav",
+       "status": "corrected",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {
+        "5": {
+         "action": "delete"
+        },
+        "11": {
+         "action": "delete"
+        }
+       },
+       "decided_at": "2026-09-30T12:32:05.801892+00:00",
+       "fingerprint": "5280f6750d2f03565ff47649fa88ce688557ebd6d8f5154a98d3ec99640a8035"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "completas",
+    "key": "46876478",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "none"
+    ]
+   },
+   {
     "contentId": "109113690",
     "trackId": "109113690",
     "name": "Blake.08 — High Fidelity (Extended Mix)",
@@ -1771,6 +1406,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "109113690",
@@ -1827,6 +1464,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "108006757",
@@ -1883,6 +1522,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "84528596",
@@ -1939,6 +1580,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "709006175",
@@ -2019,6 +1662,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "228952200",
@@ -2075,6 +1720,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "288360882",
@@ -2131,6 +1778,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "204327021",
@@ -2204,6 +1853,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "496248770",
@@ -2277,6 +1928,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "151529063",
@@ -2333,6 +1986,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "5205001",
@@ -2406,6 +2061,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "250178521",
@@ -2479,6 +2136,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "338288414",
@@ -2512,95 +2171,6 @@
     ]
    },
    {
-    "contentId": "164847509",
-    "trackId": "164847509",
-    "name": "Christian Hornbostel — Out of the Matrix",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 7,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": "83088d65a7da763850935e39cf5742a4e822ba5a9695e980631e1e08556420d5",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": true,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "164847509",
-     "content_id": "164847509",
-     "track_id": null,
-     "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": "2026-10-03T06:38:39.988923+00:00",
-     "fingerprint": "85ce16cfc6ffe8aba5442d04f7acf454558fa94fe492731646a967607ef71ae2",
-     "history": [
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "164847509",
-       "content_id": "164847509",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
-       "status": "approved",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {},
-       "decided_at": "2026-09-30T11:59:12.008965+00:00",
-       "fingerprint": "092f3c2aeefd8115b791aa1e389391af28a824b36c80a49e0e8d427d1c9338ab"
-      },
-      {
-       "schema": "pha_review_decision_v1",
-       "key": "164847509",
-       "content_id": "164847509",
-       "track_id": null,
-       "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
-       "status": "approved",
-       "phase_offset_beats": 0,
-       "global_shift": {
-        "bars": 0,
-        "beats": 0
-       },
-       "cue_overrides": {},
-       "decided_at": "2026-09-30T17:11:20.281059+00:00",
-       "fingerprint": "388eb00b3045ab02164c05b0a948116b9b406805b3822cfc39095d5c08f4e4a3"
-      }
-     ]
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "164847509",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:1762552478"
-    ]
-   },
-   {
     "contentId": "216702514",
     "trackId": "216702514",
     "name": "Circulation — Sun Angel  (Original Mix)",
@@ -2624,6 +2194,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "216702514",
@@ -2690,6 +2262,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "181009759",
@@ -2742,6 +2316,64 @@
     ]
    },
    {
+    "contentId": "73721745",
+    "trackId": "73721745",
+    "name": "Closer To You (Extended Mix)",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "08b055e653124120bb966bcd1e26ab68df2e669137a53661411c3565bc44a291",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "73721745",
+     "content_id": "73721745",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-30T18:13:34.382847+00:00",
+     "fingerprint": "916ecf09bbb284f9e822f6588af79b36aec74c7813cedb48b8ce1ccea22351d8",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "73721745",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478"
+    ]
+   },
+   {
     "contentId": "250483682",
     "trackId": "250483682",
     "name": "DEZ (AR) — Closure (Extended Mix)",
@@ -2765,6 +2397,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "250483682",
@@ -2822,6 +2456,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "296019180",
@@ -2921,6 +2557,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "122051854",
@@ -2973,62 +2611,6 @@
     ]
    },
    {
-    "contentId": "207426366",
-    "trackId": "207426366",
-    "name": "Dabeat & Kamilo Sanclemente — Interstellar Pulse",
-    "path": "C:\\MediaHuman\\Segunda tanda\\Dabeat & Kamilo Sanclemente - Interstellar Pulse.wav",
-    "hasGrid": true,
-    "status": "vigente",
-    "statusDetail": null,
-    "flags": [],
-    "eligible": true,
-    "eligibilityReason": null,
-    "manualEdit": false,
-    "proposedCues": 9,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": "e294986d9111967432df1fbd72dc57165ed6dd76941c53adf56d17afae49572c",
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "wouldWrite": true,
-    "decision": {
-     "schema": "pha_review_decision_v1",
-     "key": "207426366",
-     "content_id": "207426366",
-     "track_id": null,
-     "path": null,
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null,
-     "fingerprint": "e294986d9111967432df1fbd72dc57165ed6dd76941c53adf56d17afae49572c",
-     "history": []
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "retained": [],
-     "auto_eligible": true,
-     "doubt_score": 0
-    },
-    "sectionsState": "sin_marcar",
-    "key": "207426366",
-    "source": "old",
-    "inRekordbox": true,
-    "groups": [
-     "rb:2872838642"
-    ]
-   },
-   {
     "contentId": "209890436",
     "trackId": "209890436",
     "name": "Danjo (ITA) — Believe In Me (Original Mix)",
@@ -3052,6 +2634,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "209890436",
@@ -3119,6 +2703,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "91626644",
@@ -3154,6 +2740,64 @@
     ]
    },
    {
+    "contentId": "21453500",
+    "trackId": "21453500",
+    "name": "Deacon Cross — Fire in the Swamp feat. Sensi (Lemon8 _Inner Sanctuary_ Remix)",
+    "path": "C:\\DJ Library\\BandCamp\\Deacon Cross - Fire in the Swamp feat. Sensi (Lemon8 _Inner Sanctuary_ Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "428c8cc337fe439e2323fd351e16553d53aea3b802ca40a086c45964c105d87d",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "21453500",
+     "content_id": null,
+     "track_id": "2b4bdabdb4f59e19",
+     "path": "C:\\DJ Library\\BandCamp\\Deacon Cross - Fire in the Swamp feat. Sensi (Lemon8 _Inner Sanctuary_ Remix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-28T21:55:06.115677+00:00",
+     "fingerprint": "428c8cc337fe439e2323fd351e16553d53aea3b802ca40a086c45964c105d87d",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "21453500",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
     "contentId": "76479893",
     "trackId": "76479893",
     "name": "Dharmalogy & Sanjay Dutta — Worlds Apart (Aman Anand Remix)",
@@ -3177,6 +2821,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "76479893",
@@ -3210,6 +2856,64 @@
     ]
    },
    {
+    "contentId": "63582938",
+    "trackId": "63582938",
+    "name": "Dio S — Lonely (Adam Husa Remix)",
+    "path": "C:\\DJ Library\\BandCamp\\Dio S - Lonely (Adam Husa Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "37681314b052c1c3acf04abcfa96c4544fdf84a5fb1edfcf237513f47c0bb5ba",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "63582938",
+     "content_id": null,
+     "track_id": "5eb5a7b1b9c4c886",
+     "path": "C:\\DJ Library\\BandCamp\\Dio S - Lonely (Adam Husa Remix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-28T21:55:06.300700+00:00",
+     "fingerprint": "3af52a9c085d1f7d32b06c4715ebe3701bda4f93064c73d739cb207e489ae41b",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "63582938",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
     "contentId": "63033281",
     "trackId": "63033281",
     "name": "Disto (SL) — Closing Duties",
@@ -3233,6 +2937,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "63033281",
@@ -3322,6 +3028,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "64700225",
@@ -3395,6 +3103,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "256072792",
@@ -3451,6 +3161,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "51829056",
@@ -3507,6 +3219,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "240032134",
@@ -3580,6 +3294,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "226218022",
@@ -3653,6 +3369,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "236244727",
@@ -3709,6 +3427,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "149937502",
@@ -3782,6 +3502,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "17257082",
@@ -3838,6 +3560,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "178962150",
@@ -3911,6 +3635,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "808660277",
@@ -3968,6 +3694,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "259751971",
@@ -4041,6 +3769,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "58573656",
@@ -4107,6 +3837,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "303271594",
@@ -4170,10 +3902,10 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "proposedCues": 9,
+    "proposedCues": 0,
     "stale": false,
     "dbMatchesDecision": null,
-    "stateHash": "3bf2e65665deb76ca702937c059e5a9377537072cdb50b71dfc180a015fabed7",
+    "stateHash": "5f6e57ef1b96ea3a254c19389d644f8263c6cd4feb95df5808df12b31cc78341",
     "phrase": null,
     "vocalChanged": false,
     "manualCues": 0,
@@ -4181,7 +3913,9 @@
     "padNotes": [],
     "takeableHotCues": 0,
     "blockedInfo": null,
-    "wouldWrite": true,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "273392073",
@@ -4196,7 +3930,7 @@
      },
      "cue_overrides": {},
      "decided_at": null,
-     "fingerprint": "3bf2e65665deb76ca702937c059e5a9377537072cdb50b71dfc180a015fabed7",
+     "fingerprint": "5f6e57ef1b96ea3a254c19389d644f8263c6cd4feb95df5808df12b31cc78341",
      "history": []
     },
     "summary": {
@@ -4238,6 +3972,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "91021750",
@@ -4272,6 +4008,139 @@
     ]
    },
    {
+    "contentId": "167882000",
+    "trackId": "167882000",
+    "name": "George Alhabel — Xfalls",
+    "path": "C:\\DJ Library\\BandCamp\\George Alhabel - Xfalls.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "87caa51941e7cd7cd83b5f80c2deae77a4d41d7909ad96e074fd13e2a50f5fea",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "167882000",
+     "content_id": null,
+     "track_id": "a5d4c6029ce73913",
+     "path": "C:\\DJ Library\\BandCamp\\George Alhabel - Xfalls.wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-28T21:55:06.555616+00:00",
+     "fingerprint": "87caa51941e7cd7cd83b5f80c2deae77a4d41d7909ad96e074fd13e2a50f5fea",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "167882000",
+       "content_id": null,
+       "track_id": "a5d4c6029ce73913",
+       "path": "C:\\DJ Library\\BandCamp\\George Alhabel - Xfalls.wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-10-12T13:54:25.505262+00:00",
+       "fingerprint": "e5de81d2a80b9449a0ec02af28b2518d760303a54bc8c1b5a42be65c3ad49913"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "167882000",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
+    "contentId": "106719059",
+    "trackId": "106719059",
+    "name": "Golden Flow (Berdu Remix)",
+    "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "41bc7079e217eef1ece52bee022ebf7d46a0f113c0baf8b06dcad66b5e568af0",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "106719059",
+     "content_id": "106719059",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Primera tanda\\IGCIØ - Golden Flow (Berdu Remix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-26T17:51:21.723041+00:00",
+     "fingerprint": "49e899a7e6b3a58e19d4db4a2c8a8df23ffe23c5f248da1fb8317d26e866cc43",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "106719059",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:2872838642"
+    ]
+   },
+   {
     "contentId": "298358265",
     "trackId": "298358265",
     "name": "Gorkiz — Bring Me Your Fire (Original Mix)",
@@ -4295,6 +4164,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "298358265",
@@ -4368,6 +4239,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "265604481",
@@ -4425,6 +4298,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "204076606",
@@ -4481,6 +4356,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "62087872",
@@ -4586,6 +4463,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "115785887",
@@ -4646,6 +4525,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "139291053",
@@ -4702,6 +4583,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "59216092",
@@ -4775,6 +4658,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "256111877",
@@ -4832,6 +4717,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "248501944",
@@ -4888,6 +4775,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "95112220",
@@ -4954,6 +4843,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "83960053",
@@ -5012,6 +4903,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "251366017",
@@ -5068,6 +4961,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "223054828",
@@ -5157,6 +5052,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "140582139",
@@ -5209,7 +5106,7 @@
    {
     "contentId": "305855816",
     "trackId": "305855816",
-    "name": "Hicky & Kalo, Kabi (AR) —  ",
+    "name": "Hicky & Kalo, Kabi (AR) —",
     "path": "C:\\DJ_Ingestion\\first_snow__extended_mix_.mp3",
     "hasGrid": true,
     "status": "vigente",
@@ -5230,6 +5127,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "305855816",
@@ -5303,6 +5202,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "131988189",
@@ -5359,6 +5260,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "238219373",
@@ -5415,6 +5318,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "225606451",
@@ -5471,6 +5376,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "111735578",
@@ -5504,6 +5411,64 @@
     ]
    },
    {
+    "contentId": "189297963",
+    "trackId": "189297963",
+    "name": "Hyunji-A — Memories in Sepia (Jhonny LP & Andrea a Remix)",
+    "path": "C:\\DJ Library\\BandCamp\\Hyunji-A - Memories in Sepia (Jhonny LP & Andrea a Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "9ddef1bb663ddc25ab339e657273536243c89e8de89e0a50323868cbe49b5127",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "189297963",
+     "content_id": "189297963",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": "9ddef1bb663ddc25ab339e657273536243c89e8de89e0a50323868cbe49b5127",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "189297963",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
     "contentId": "227502212",
     "trackId": "227502212",
     "name": "Il Est Vilaine — Surf Rider",
@@ -5527,6 +5492,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "227502212",
@@ -5583,6 +5550,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "278163048",
@@ -5639,6 +5608,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "150079402",
@@ -5689,6 +5660,81 @@
     ]
    },
    {
+    "contentId": "76372739",
+    "trackId": "76372739",
+    "name": "Insanity",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 6,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "e4fbb1324f3268a4cc0ab488843d8f2ce279f6361f3f0f3e3d685bea971935ad",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "76372739",
+     "content_id": "76372739",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-30T17:21:41.750941+00:00",
+     "fingerprint": "15efba2f3d0a34cfabf9d330a03f8418dbed4e668899c929e3a9543bdbdb17a3",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "76372739",
+       "content_id": "76372739",
+       "track_id": null,
+       "path": "C:\\MediaHuman\\Segunda tanda\\Grigoré & Serve Cold - Insanity.wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-09-26T17:51:19.898312+00:00",
+       "fingerprint": "ae8555707b48a2d1df6ae408299ff45a63157d3839e12a2543fdeddfa2b988b7"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "76372739",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:101613225"
+    ]
+   },
+   {
     "contentId": "174621864",
     "trackId": "174621864",
     "name": "Iovino — Determination",
@@ -5712,6 +5758,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "174621864",
@@ -5838,6 +5886,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "6976011",
@@ -5894,6 +5944,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "18312288",
@@ -5950,6 +6002,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "71250442",
@@ -6006,6 +6060,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "190050909",
@@ -6062,6 +6118,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "184982914",
@@ -6118,6 +6176,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "822148238",
@@ -6174,6 +6234,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "616078770",
@@ -6231,6 +6293,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "151047327",
@@ -6287,6 +6351,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "146409327",
@@ -6364,6 +6430,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "197332567",
@@ -6420,6 +6488,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "260895994",
@@ -6455,7 +6525,7 @@
    {
     "contentId": "267522164",
     "trackId": "267522164",
-    "name": "Joris Voorn - Yotto  — Antigone (Extended Mix)",
+    "name": "Joris Voorn - Yotto — Antigone (Extended Mix)",
     "path": "C:\\MediaHuman\\Primera tanda\\Joris Voorn • Antigone (Yotto Extended Mix).mp3",
     "hasGrid": true,
     "status": "vigente",
@@ -6476,6 +6546,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "267522164",
@@ -6533,6 +6605,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "267136888",
@@ -6622,6 +6696,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "126130494",
@@ -6678,6 +6754,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "107218331",
@@ -6751,6 +6829,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "174550395",
@@ -6808,6 +6888,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "826208157",
@@ -6864,6 +6946,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "606691724",
@@ -6937,6 +7021,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "71735242",
@@ -6993,6 +7079,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "199952926",
@@ -7049,6 +7137,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "948461238",
@@ -7106,6 +7196,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "309048519",
@@ -7162,6 +7254,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "994643736",
@@ -7218,6 +7312,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "257014405",
@@ -7251,6 +7347,64 @@
     ]
    },
    {
+    "contentId": "205679666",
+    "trackId": "205679666",
+    "name": "Khetouin, Orange & Indigo — Robot Meditation (Nico Szabo Remix)",
+    "path": "C:\\DJ Library\\BandCamp\\Khetouin, Orange & Indigo - Robot Meditation (Nico Szabo Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "940b800e36160c865894b8df669d44a36081209aaae1841405a887e86e1cb4b5",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "205679666",
+     "content_id": "205679666",
+     "track_id": null,
+     "path": null,
+     "status": "pending",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": null,
+     "fingerprint": "940b800e36160c865894b8df669d44a36081209aaae1841405a887e86e1cb4b5",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "205679666",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
     "contentId": "324553210",
     "trackId": "324553210",
     "name": "Kostya Outta — Seguro (Paul James Nolan Remix)",
@@ -7274,6 +7428,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "324553210",
@@ -7330,6 +7486,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "137865808",
@@ -7403,6 +7561,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "125590215",
@@ -7459,6 +7619,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "97687618",
@@ -7515,6 +7677,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "13668148",
@@ -7572,6 +7736,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "212186868",
@@ -7607,7 +7773,7 @@
    {
     "contentId": "64427427",
     "trackId": "64427427",
-    "name": "London Grammar (Antdot & Vicentini Remix)  — Hey Now ",
+    "name": "London Grammar (Antdot & Vicentini Remix) — Hey Now",
     "path": "C:\\MediaHuman\\Segunda tanda\\London Grammar - Hey Now (Antdot & Vicentini Remix) FREEDL.wav",
     "hasGrid": true,
     "status": "vigente",
@@ -7628,6 +7794,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "64427427",
@@ -7711,6 +7879,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "159853505",
@@ -7769,6 +7939,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "254362120",
@@ -7825,6 +7997,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "109260677",
@@ -7881,6 +8055,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "30210812",
@@ -7931,6 +8107,169 @@
     ]
    },
    {
+    "contentId": "181178506",
+    "trackId": "181178506",
+    "name": "Madloch — Closure",
+    "path": "C:\\DJ Library\\BandCamp\\Madloch - Closure.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "a4cd1a0a11180dc6e7dfc99b5f55fa7c0d85e7eba5f6d813b1b6094256aff1cd",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "181178506",
+     "content_id": null,
+     "track_id": "aebf9b8b36831303",
+     "path": "C:\\DJ Library\\BandCamp\\Madloch - Closure.wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-28T21:55:06.663136+00:00",
+     "fingerprint": "a4cd1a0a11180dc6e7dfc99b5f55fa7c0d85e7eba5f6d813b1b6094256aff1cd",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "181178506",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
+    "contentId": "155254467",
+    "trackId": "155254467",
+    "name": "Mago (MoM and Hot TuneiK Remix)",
+    "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "08ef7e2d3ac266607d1c7224eff7fffcfc1846900650fc9d738953fe8ecb140b",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "155254467",
+     "content_id": "155254467",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
+     "status": "corrected",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {
+      "4": {
+       "action": "delete"
+      },
+      "7": {
+       "action": "delete"
+      }
+     },
+     "decided_at": "2026-09-30T17:08:44.607084+00:00",
+     "fingerprint": "925d686dc9d1525ec8eb89d3ea8e5e5215a0e3fa3a6c5bb94e1acef6c294349e",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "155254467",
+       "content_id": "155254467",
+       "track_id": null,
+       "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-09-29T23:12:34.774397+00:00",
+       "fingerprint": "1fb954d1aae7b4ef1185a0f15c969cdee7fd11743acfd6604da8673a4e9f42d0"
+      },
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "155254467",
+       "content_id": "155254467",
+       "track_id": null,
+       "path": "C:\\MediaHuman\\Segunda tanda\\ÜNAM & Mada.Mada - Mago (MoM and Hot TuneiK Remix).wav",
+       "status": "corrected",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {
+        "4": {
+         "action": "delete"
+        },
+        "7": {
+         "action": "delete"
+        }
+       },
+       "decided_at": "2026-09-30T17:07:58.144948+00:00",
+       "fingerprint": "925d686dc9d1525ec8eb89d3ea8e5e5215a0e3fa3a6c5bb94e1acef6c294349e"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "155254467",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:101613225"
+    ]
+   },
+   {
     "contentId": "71487978",
     "trackId": "71487978",
     "name": "Mahandana — Blossom (Audio Junkies Remix)",
@@ -7954,6 +8293,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "71487978",
@@ -8010,6 +8351,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "536124026",
@@ -8060,6 +8403,81 @@
     ]
    },
    {
+    "contentId": "7401238",
+    "trackId": "7401238",
+    "name": "Marco Boarelli — Stellar Path",
+    "path": "C:\\DJ Library\\BandCamp\\Marco Boarelli - Stellar Path.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "46f5551ffef3848ca2fa7757072e25ff3ce2963ad5f0c5b89bfce6198c4b271d",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "7401238",
+     "content_id": null,
+     "track_id": "6b370dae70803b05",
+     "path": "C:\\DJ Library\\BandCamp\\Marco Boarelli - Stellar Path.wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-28T21:55:06.382258+00:00",
+     "fingerprint": "46f5551ffef3848ca2fa7757072e25ff3ce2963ad5f0c5b89bfce6198c4b271d",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "7401238",
+       "content_id": null,
+       "track_id": "6b370dae70803b05",
+       "path": "C:\\DJ Library\\BandCamp\\Marco Boarelli - Stellar Path.wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-10-12T19:58:22.610429+00:00",
+       "fingerprint": "24757b1f1544f80d9306f6e95dc1412f58cffc04e79e6ccf0d89f803d0217179"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "7401238",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
     "contentId": "132714786",
     "trackId": "132714786",
     "name": "Mariano Mellino — Moments of My Life (feat. Violeta Reynal)",
@@ -8083,6 +8501,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "132714786",
@@ -8217,6 +8637,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "267113639",
@@ -8273,6 +8695,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "287522618",
@@ -8346,6 +8770,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "220139152",
@@ -8419,6 +8845,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "255435146",
@@ -8475,6 +8903,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "220526404",
@@ -8552,6 +8982,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "190209968",
@@ -8625,6 +9057,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "49006566",
@@ -8698,6 +9132,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "176949103",
@@ -8755,6 +9191,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "178895511",
@@ -8811,6 +9249,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "177587760",
@@ -8867,6 +9307,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "306935407",
@@ -8923,6 +9365,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "287811539",
@@ -8979,6 +9423,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "93204209",
@@ -9035,6 +9481,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "61677323",
@@ -9091,6 +9539,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "334987008",
@@ -9151,6 +9601,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "222004983",
@@ -9248,6 +9700,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "177411067",
@@ -9281,6 +9735,81 @@
     ]
    },
    {
+    "contentId": "221372156",
+    "trackId": "221372156",
+    "name": "Nicolas Doldi — Simbiosis",
+    "path": "C:\\DJ Library\\BandCamp\\Nicolas Doldi - Simbiosis.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "696e0f77e33680a2ba95b9a7ccda772b800ab515396d88a0fe622f05beb5d405",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "221372156",
+     "content_id": null,
+     "track_id": "59c75990583e647a",
+     "path": "C:\\DJ Library\\BandCamp\\Nicolas Doldi - Simbiosis.wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-28T21:55:06.213335+00:00",
+     "fingerprint": "696e0f77e33680a2ba95b9a7ccda772b800ab515396d88a0fe622f05beb5d405",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "221372156",
+       "content_id": null,
+       "track_id": "59c75990583e647a",
+       "path": "C:\\DJ Library\\BandCamp\\Nicolas Doldi - Simbiosis.wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-10-12T19:54:24.920005+00:00",
+       "fingerprint": "68f2e6086034682231c6b222a98f22be093dbdbc872c3ad6f09376c2efb86caf"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "221372156",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
     "contentId": "47818268",
     "trackId": "47818268",
     "name": "Nikhila Hashen — The Void (Juan Deminicis Remix)",
@@ -9304,6 +9833,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "47818268",
@@ -9360,6 +9891,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "186323791",
@@ -9444,6 +9977,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "221586493",
@@ -9500,6 +10035,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "186920533",
@@ -9556,6 +10093,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "216411193",
@@ -9612,6 +10151,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "225256069",
@@ -9668,6 +10209,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "147065937",
@@ -9724,6 +10267,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "67289614",
@@ -9790,6 +10335,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "295983914",
@@ -9848,6 +10395,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "137127251",
@@ -9965,6 +10514,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "52729345",
@@ -10025,6 +10576,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "67680444",
@@ -10098,6 +10651,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "195172233",
@@ -10187,6 +10742,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "165172491",
@@ -10220,6 +10777,64 @@
     ]
    },
    {
+    "contentId": "115688794",
+    "trackId": "115688794",
+    "name": "Ric Niels — Harku (Kolleyio Remix)",
+    "path": "C:\\DJ Library\\BandCamp\\Ric Niels - Harku (Kolleyio Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "1db07329ed0cfd75538f6b730b6e2cb33f62aaa46ea86f3be5e43395d115e428",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "115688794",
+     "content_id": null,
+     "track_id": "91507e4beae79018",
+     "path": "C:\\DJ Library\\BandCamp\\Ric Niels - Harku (Kolleyio Remix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-28T21:55:06.477915+00:00",
+     "fingerprint": "1db07329ed0cfd75538f6b730b6e2cb33f62aaa46ea86f3be5e43395d115e428",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "115688794",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
     "contentId": "41978304",
     "trackId": "41978304",
     "name": "Rich Curtis — Don't Throw That Away, I'll Eat It (Kostya Outta Remix)",
@@ -10243,6 +10858,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "41978304",
@@ -10299,6 +10916,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "147044248",
@@ -10355,6 +10974,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "6406958",
@@ -10428,6 +11049,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "88456727",
@@ -10484,6 +11107,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "132269919",
@@ -10540,6 +11165,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "34953003",
@@ -10590,6 +11217,81 @@
     ]
    },
    {
+    "contentId": "265895619",
+    "trackId": "265895619",
+    "name": "SALAZAR (COL) — Laniakea",
+    "path": "C:\\DJ Library\\BandCamp\\SALAZAR (COL) - Laniakea.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 9,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "1d935642de752ec90efa354933f1481d959e8475ccd8bdf62bc857fcc2afa382",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "265895619",
+     "content_id": null,
+     "track_id": "d49e92a8e8ffb9ec",
+     "path": "C:\\DJ Library\\BandCamp\\SALAZAR (COL) - Laniakea.wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-28T21:55:06.837994+00:00",
+     "fingerprint": "1d935642de752ec90efa354933f1481d959e8475ccd8bdf62bc857fcc2afa382",
+     "history": [
+      {
+       "schema": "pha_review_decision_v1",
+       "key": "265895619",
+       "content_id": null,
+       "track_id": "d49e92a8e8ffb9ec",
+       "path": "C:\\DJ Library\\BandCamp\\SALAZAR (COL) - Laniakea.wav",
+       "status": "approved",
+       "phase_offset_beats": 0,
+       "global_shift": {
+        "bars": 0,
+        "beats": 0
+       },
+       "cue_overrides": {},
+       "decided_at": "2026-10-12T19:52:41.359976+00:00",
+       "fingerprint": "13f2fb1b5e2029dad413b681e199242bb4f37f2228d40e938c669335ee04df03"
+      }
+     ]
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "265895619",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
     "contentId": "130996054",
     "trackId": "130996054",
     "name": "SLIDER (SL) — Echoes of the Hummanaya (Perc Capsule Remix)",
@@ -10613,6 +11315,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "130996054",
@@ -10646,6 +11350,64 @@
     ]
    },
    {
+    "contentId": "135051108",
+    "trackId": "135051108",
+    "name": "Sadra — Sumatra (Meline Remix)",
+    "path": "C:\\DJ Library\\BandCamp\\Sadra - Sumatra (Meline Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 6,
+    "stale": false,
+    "dbMatchesDecision": null,
+    "stateHash": "4f7bc80a8504179e3fcc58bc239645e6a24b1c531bc98e022658e8dfea03505b",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "135051108",
+     "content_id": null,
+     "track_id": "c9e43cad11b1c7a0",
+     "path": "C:\\DJ Library\\BandCamp\\Sadra - Sumatra (Meline Remix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-28T21:55:06.749109+00:00",
+     "fingerprint": "4f7bc80a8504179e3fcc58bc239645e6a24b1c531bc98e022658e8dfea03505b",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "135051108",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
     "contentId": "30645449",
     "trackId": "30645449",
     "name": "Sandra Collins & Micke — Thirteen (Quivver Remix)",
@@ -10669,6 +11431,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "30645449",
@@ -10725,6 +11489,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "131536830",
@@ -10781,6 +11547,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "523140149",
@@ -10886,6 +11654,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "196325851",
@@ -10942,6 +11712,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "454252404",
@@ -10998,6 +11770,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "14112346",
@@ -11071,6 +11845,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "150441921",
@@ -11128,6 +11904,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "33809381",
@@ -11201,6 +11979,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "258400716",
@@ -11257,6 +12037,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "179335466",
@@ -11290,6 +12072,65 @@
     ]
    },
    {
+    "contentId": "252022882",
+    "trackId": "252022882",
+    "name": "Sweep (Extended Mix)",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger - Sweep (Extended Mix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 7,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "1e23caa7a2c993ae98d748e71c4ca52790bc45e4e936671b0a266cfe7adb6c9d",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "252022882",
+     "content_id": "252022882",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Segunda tanda\\Lost Miracle, Sébastien Léger - Sweep (Extended Mix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-21T19:47:45.602631+00:00",
+     "fingerprint": "4fa81525d133836ce632035a8012745ceb3d270f3f7461031b07368e878438f1",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "252022882",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:1762552478",
+     "rb:6623570"
+    ]
+   },
+   {
     "contentId": "128606484",
     "trackId": "128606484",
     "name": "TYSHER — Creatures of the Dark (Original Mix)",
@@ -11313,6 +12154,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "128606484",
@@ -11369,6 +12212,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "75682617",
@@ -11425,6 +12270,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "174984092",
@@ -11458,6 +12305,64 @@
     ]
    },
    {
+    "contentId": "129074150",
+    "trackId": "129074150",
+    "name": "Tempest (Gai Barone & Aubrey Fry Remix)",
+    "path": "C:\\MediaHuman\\Primera tanda\\Agustin Pengov & Tirso Enríquez (AR) - Tempest (Gai Barone & Aubrey Fry Remix).wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "daedd3c4bb67dd0ff7e4af5d089983657057094fe7ba9ec213895f5d0b4b15c2",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "129074150",
+     "content_id": "129074150",
+     "track_id": null,
+     "path": "C:\\MediaHuman\\Primera tanda\\Agustin Pengov & Tirso Enríquez (AR) - Tempest (Gai Barone & Aubrey Fry Remix).wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-09-26T17:51:23.907149+00:00",
+     "fingerprint": "f0c9a724cb2fd2cc1978ab4683712cc18fab7ff40fdcab85eeef77e79c5541f1",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "129074150",
+    "source": "old",
+    "inRekordbox": true,
+    "groups": [
+     "rb:101613225"
+    ]
+   },
+   {
     "contentId": "102974150",
     "trackId": "102974150",
     "name": "The Chemicals Brothers — The Pills Won't Help You Now (Juani Ramirez Edit)",
@@ -11481,6 +12386,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "102974150",
@@ -11538,6 +12445,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "49008435",
@@ -11611,6 +12520,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "145398320",
@@ -11684,6 +12595,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "825063159",
@@ -11740,6 +12653,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "334665148",
@@ -11821,6 +12736,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "265053653",
@@ -11878,6 +12795,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "220616421",
@@ -11934,6 +12853,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "829613779",
@@ -12073,6 +12994,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "248845745",
@@ -12133,6 +13056,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "131082997",
@@ -12189,6 +13114,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "121895210",
@@ -12245,6 +13172,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "155203788",
@@ -12301,6 +13230,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "328999441",
@@ -12358,6 +13289,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "221225848",
@@ -12415,6 +13348,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": false,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "113804395",
@@ -12472,6 +13407,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "129975164",
@@ -12528,6 +13465,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "469085094",
@@ -12585,6 +13524,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "196326859",
@@ -12682,6 +13623,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "57911377",
@@ -12738,6 +13681,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "162700902",
@@ -12794,6 +13739,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "39644967",
@@ -12850,6 +13797,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "151375374",
@@ -12906,6 +13855,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "82237742",
@@ -12962,6 +13913,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "100980813",
@@ -13018,6 +13971,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "209090523",
@@ -13068,6 +14023,64 @@
     ]
    },
    {
+    "contentId": "233595509",
+    "trackId": "233595509",
+    "name": "Zaleski — Wild Control",
+    "path": "C:\\DJ Library\\BandCamp\\Zaleski - Wild Control.wav",
+    "hasGrid": true,
+    "status": "vigente",
+    "statusDetail": null,
+    "flags": [],
+    "eligible": true,
+    "eligibilityReason": null,
+    "manualEdit": false,
+    "proposedCues": 10,
+    "stale": true,
+    "dbMatchesDecision": null,
+    "stateHash": "f7e1c0e9e4360688fef8c9cb08f3edf9d7b037e49f3e1e729bd6b72d24d655e0",
+    "phrase": null,
+    "vocalChanged": false,
+    "manualCues": 0,
+    "sectionPads": 0,
+    "padNotes": [],
+    "takeableHotCues": 0,
+    "blockedInfo": null,
+    "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
+    "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "233595509",
+     "content_id": null,
+     "track_id": "6789748c512b8b8b",
+     "path": "C:\\DJ Library\\BandCamp\\Zaleski - Wild Control.wav",
+     "status": "approved",
+     "phase_offset_beats": 0,
+     "global_shift": {
+      "bars": 0,
+      "beats": 0
+     },
+     "cue_overrides": {},
+     "decided_at": "2026-10-12T19:50:57.867088+00:00",
+     "fingerprint": "21c85ff941d8f0afb600b93faebb77a974923ef87ff08231cc73868c24de5e1c",
+     "history": []
+    },
+    "summary": {
+     "blockers": [],
+     "reviews": [],
+     "retained": [],
+     "auto_eligible": true,
+     "doubt_score": 0
+    },
+    "sectionsState": "sin_marcar",
+    "key": "233595509",
+    "source": "new",
+    "inRekordbox": true,
+    "groups": [
+     "rb:145161709"
+    ]
+   },
+   {
     "contentId": "268160986",
     "trackId": "268160986",
     "name": "undefined — Escape Velocity (Ezequiel Arias Remix) [FREE DOWNLOAD]",
@@ -13091,6 +14104,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "268160986",
@@ -13176,7 +14191,7 @@
    {
     "contentId": "392309904",
     "trackId": "392309904",
-    "name": "ÃœSHMÃœEL — Sky Day Pretty (Astrek Remix)",
+    "name": "ÜSHMÜEL — Sky Day Pretty (Astrek Remix)",
     "path": "C:\\DJ_Ingestion\\sky_day_pretty__astrek_remix_.mp3",
     "hasGrid": true,
     "status": "vigente",
@@ -13197,6 +14212,8 @@
     "takeableHotCues": 0,
     "blockedInfo": null,
     "wouldWrite": true,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
      "schema": "pha_review_decision_v1",
      "key": "392309904",
@@ -13230,16 +14247,16 @@
     ]
    },
    {
-    "contentId": null,
-    "trackId": null,
-    "name": "Deacon Cross - Fire in the Swamp feat. Sensi (Lemon8 _Inner Sanctuary_ Remix)",
-    "path": "C:\\DJ Library\\BandCamp\\Deacon Cross - Fire in the Swamp feat. Sensi (Lemon8 _Inner Sanctuary_ Remix).wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
+    "contentId": "164847509",
+    "trackId": "164847509",
+    "name": "Christian Hornbostel — Out of the Matrix",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Christian Hornbostel - Out of the Matrix.wav",
+    "hasGrid": true,
+    "status": "bloqueado",
+    "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
     "flags": [],
     "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
+    "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
     "manualEdit": false,
     "proposedCues": 0,
     "stale": false,
@@ -13251,10 +14268,37 @@
     "sectionPads": 0,
     "padNotes": [],
     "takeableHotCues": 0,
-    "blockedInfo": null,
-    "sectionsState": "sin_marcar",
+    "blockedInfo": {
+     "origin": 2,
+     "delta": 0,
+     "production_delta": 0,
+     "bar_status": "conflicto",
+     "phrase_status": "no_evaluada",
+     "severity": "bloqueante",
+     "message": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+     "support": {
+      "compás": 2,
+      "bar_candidate_rb": 2,
+      "bar_candidate_anchor": null,
+      "bar_votes": [
+       2,
+       3
+      ]
+     },
+     "rb_bar_residue": 2,
+     "o_cur": 2,
+     "n_anchors": 2,
+     "origin_source": "resolver"
+    },
     "wouldWrite": null,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "164847509",
+     "content_id": "164847509",
+     "track_id": null,
+     "path": null,
      "status": "pending",
      "phase_offset_beats": 0,
      "global_shift": {
@@ -13262,7 +14306,9 @@
       "beats": 0
      },
      "cue_overrides": {},
-     "decided_at": null
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
     },
     "summary": {
      "blockers": [],
@@ -13270,24 +14316,25 @@
      "auto_eligible": false,
      "doubt_score": 0
     },
-    "key": "C:\\DJ Library\\BandCamp\\Deacon Cross - Fire in the Swamp feat. Sensi (Lemon8 _Inner Sanctuary_ Remix).wav",
-    "source": "new",
-    "inRekordbox": false,
+    "sectionsState": "sin_marcar",
+    "key": "164847509",
+    "source": "old",
+    "inRekordbox": true,
     "groups": [
-     "registry:Nuevos"
+     "rb:1762552478"
     ]
    },
    {
-    "contentId": null,
-    "trackId": null,
-    "name": "Dio S - Lonely (Adam Husa Remix)",
-    "path": "C:\\DJ Library\\BandCamp\\Dio S - Lonely (Adam Husa Remix).wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
+    "contentId": "207426366",
+    "trackId": "207426366",
+    "name": "Dabeat & Kamilo Sanclemente — Interstellar Pulse",
+    "path": "C:\\MediaHuman\\Segunda tanda\\Dabeat & Kamilo Sanclemente - Interstellar Pulse.wav",
+    "hasGrid": true,
+    "status": "pendiente_de_reanalisis",
+    "statusDetail": "sin plan HARM calculado todavía",
     "flags": [],
     "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
+    "eligibilityReason": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
     "manualEdit": false,
     "proposedCues": 0,
     "stale": false,
@@ -13300,9 +14347,15 @@
     "padNotes": [],
     "takeableHotCues": 0,
     "blockedInfo": null,
-    "sectionsState": "sin_marcar",
     "wouldWrite": null,
+    "audioMissing": false,
+    "planMissing": false,
     "decision": {
+     "schema": "pha_review_decision_v1",
+     "key": "207426366",
+     "content_id": "207426366",
+     "track_id": null,
+     "path": null,
      "status": "pending",
      "phase_offset_beats": 0,
      "global_shift": {
@@ -13310,7 +14363,9 @@
       "beats": 0
      },
      "cue_overrides": {},
-     "decided_at": null
+     "decided_at": null,
+     "fingerprint": null,
+     "history": []
     },
     "summary": {
      "blockers": [],
@@ -13318,495 +14373,41 @@
      "auto_eligible": false,
      "doubt_score": 0
     },
-    "key": "C:\\DJ Library\\BandCamp\\Dio S - Lonely (Adam Husa Remix).wav",
-    "source": "new",
-    "inRekordbox": false,
-    "groups": [
-     "registry:Nuevos"
-    ]
-   },
-   {
-    "contentId": null,
-    "trackId": null,
-    "name": "George Alhabel - Xfalls",
-    "path": "C:\\DJ Library\\BandCamp\\George Alhabel - Xfalls.wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
     "sectionsState": "sin_marcar",
-    "wouldWrite": null,
-    "decision": {
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "key": "C:\\DJ Library\\BandCamp\\George Alhabel - Xfalls.wav",
-    "source": "new",
-    "inRekordbox": false,
+    "key": "207426366",
+    "source": "old",
+    "inRekordbox": true,
     "groups": [
-     "registry:Nuevos"
-    ]
-   },
-   {
-    "contentId": null,
-    "trackId": null,
-    "name": "Hyunji-A - Memories in Sepia (Jhonny LP & Andrea a Remix)",
-    "path": "C:\\DJ Library\\BandCamp\\Hyunji-A - Memories in Sepia (Jhonny LP & Andrea a Remix).wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "sectionsState": "sin_marcar",
-    "wouldWrite": null,
-    "decision": {
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "key": "C:\\DJ Library\\BandCamp\\Hyunji-A - Memories in Sepia (Jhonny LP & Andrea a Remix).wav",
-    "source": "new",
-    "inRekordbox": false,
-    "groups": [
-     "registry:Nuevos"
-    ]
-   },
-   {
-    "contentId": null,
-    "trackId": null,
-    "name": "Khetouin, Orange & Indigo - Robot Meditation (Nico Szabo Remix)",
-    "path": "C:\\DJ Library\\BandCamp\\Khetouin, Orange & Indigo - Robot Meditation (Nico Szabo Remix).wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "sectionsState": "sin_marcar",
-    "wouldWrite": null,
-    "decision": {
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "key": "C:\\DJ Library\\BandCamp\\Khetouin, Orange & Indigo - Robot Meditation (Nico Szabo Remix).wav",
-    "source": "new",
-    "inRekordbox": false,
-    "groups": [
-     "registry:Nuevos"
-    ]
-   },
-   {
-    "contentId": null,
-    "trackId": null,
-    "name": "Madloch - Closure",
-    "path": "C:\\DJ Library\\BandCamp\\Madloch - Closure.wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "sectionsState": "sin_marcar",
-    "wouldWrite": null,
-    "decision": {
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "key": "C:\\DJ Library\\BandCamp\\Madloch - Closure.wav",
-    "source": "new",
-    "inRekordbox": false,
-    "groups": [
-     "registry:Nuevos"
-    ]
-   },
-   {
-    "contentId": null,
-    "trackId": null,
-    "name": "Marco Boarelli - Stellar Path",
-    "path": "C:\\DJ Library\\BandCamp\\Marco Boarelli - Stellar Path.wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "sectionsState": "sin_marcar",
-    "wouldWrite": null,
-    "decision": {
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "key": "C:\\DJ Library\\BandCamp\\Marco Boarelli - Stellar Path.wav",
-    "source": "new",
-    "inRekordbox": false,
-    "groups": [
-     "registry:Nuevos"
-    ]
-   },
-   {
-    "contentId": null,
-    "trackId": null,
-    "name": "Nicolas Doldi - Simbiosis",
-    "path": "C:\\DJ Library\\BandCamp\\Nicolas Doldi - Simbiosis.wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "sectionsState": "sin_marcar",
-    "wouldWrite": null,
-    "decision": {
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "key": "C:\\DJ Library\\BandCamp\\Nicolas Doldi - Simbiosis.wav",
-    "source": "new",
-    "inRekordbox": false,
-    "groups": [
-     "registry:Nuevos"
-    ]
-   },
-   {
-    "contentId": null,
-    "trackId": null,
-    "name": "Ric Niels - Harku (Kolleyio Remix)",
-    "path": "C:\\DJ Library\\BandCamp\\Ric Niels - Harku (Kolleyio Remix).wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "sectionsState": "sin_marcar",
-    "wouldWrite": null,
-    "decision": {
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "key": "C:\\DJ Library\\BandCamp\\Ric Niels - Harku (Kolleyio Remix).wav",
-    "source": "new",
-    "inRekordbox": false,
-    "groups": [
-     "registry:Nuevos"
-    ]
-   },
-   {
-    "contentId": null,
-    "trackId": null,
-    "name": "SALAZAR (COL) - Laniakea",
-    "path": "C:\\DJ Library\\BandCamp\\SALAZAR (COL) - Laniakea.wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "sectionsState": "sin_marcar",
-    "wouldWrite": null,
-    "decision": {
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "key": "C:\\DJ Library\\BandCamp\\SALAZAR (COL) - Laniakea.wav",
-    "source": "new",
-    "inRekordbox": false,
-    "groups": [
-     "registry:Nuevos"
-    ]
-   },
-   {
-    "contentId": null,
-    "trackId": null,
-    "name": "Sadra - Sumatra (Meline Remix)",
-    "path": "C:\\DJ Library\\BandCamp\\Sadra - Sumatra (Meline Remix).wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "sectionsState": "sin_marcar",
-    "wouldWrite": null,
-    "decision": {
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "key": "C:\\DJ Library\\BandCamp\\Sadra - Sumatra (Meline Remix).wav",
-    "source": "new",
-    "inRekordbox": false,
-    "groups": [
-     "registry:Nuevos"
-    ]
-   },
-   {
-    "contentId": null,
-    "trackId": null,
-    "name": "Zaleski - Wild Control",
-    "path": "C:\\DJ Library\\BandCamp\\Zaleski - Wild Control.wav",
-    "hasGrid": false,
-    "status": "no_importado_a_rekordbox",
-    "statusDetail": "no está importado a Rekordbox",
-    "flags": [],
-    "eligible": false,
-    "eligibilityReason": "Importá y analizá el track en Rekordbox.",
-    "manualEdit": false,
-    "proposedCues": 0,
-    "stale": false,
-    "dbMatchesDecision": null,
-    "stateHash": null,
-    "phrase": null,
-    "vocalChanged": false,
-    "manualCues": 0,
-    "sectionPads": 0,
-    "padNotes": [],
-    "takeableHotCues": 0,
-    "blockedInfo": null,
-    "sectionsState": "sin_marcar",
-    "wouldWrite": null,
-    "decision": {
-     "status": "pending",
-     "phase_offset_beats": 0,
-     "global_shift": {
-      "bars": 0,
-      "beats": 0
-     },
-     "cue_overrides": {},
-     "decided_at": null
-    },
-    "summary": {
-     "blockers": [],
-     "reviews": [],
-     "auto_eligible": false,
-     "doubt_score": 0
-    },
-    "key": "C:\\DJ Library\\BandCamp\\Zaleski - Wild Control.wav",
-    "source": "new",
-    "inRekordbox": false,
-    "groups": [
-     "registry:Nuevos"
+     "rb:2872838642"
     ]
    }
   ],
   "groups": [
+   {
+    "id": "rb:145161709",
+    "name": "Nuevos",
+    "kind": "rekordbox",
+    "label": "Nuevos",
+    "active": false,
+    "total": 12,
+    "keys": [
+     "167882000",
+     "63582938",
+     "7401238",
+     "205679666",
+     "115688794",
+     "221372156",
+     "265895619",
+     "181178506",
+     "135051108",
+     "233595509",
+     "21453500",
+     "189297963"
+    ],
+    "rekordboxTotal": 12,
+    "questions": null,
+    "pending": null
+   },
    {
     "id": "rb:6623570",
     "name": "Test Armonía",
@@ -13814,6 +14415,32 @@
     "label": "Test Armonía",
     "active": false,
     "total": 23,
+    "keys": [
+     "261679069",
+     "252022882",
+     "247272859",
+     "23479637",
+     "250483682",
+     "209890436",
+     "808660277",
+     "91021750",
+     "265604481",
+     "256111877",
+     "616078770",
+     "267522164",
+     "174550395",
+     "948461238",
+     "13668148",
+     "176949103",
+     "150441921",
+     "102974150",
+     "265053653",
+     "328999441",
+     "221225848",
+     "113804395",
+     "469085094"
+    ],
+    "rekordboxTotal": 23,
     "questions": null,
     "pending": null
    },
@@ -13824,6 +14451,27 @@
     "label": "Todo > Closing",
     "active": false,
     "total": 18,
+    "keys": [
+     "6406958",
+     "256111877",
+     "64427427",
+     "220139152",
+     "88456727",
+     "33809381",
+     "147044248",
+     "102974150",
+     "184982914",
+     "295983914",
+     "523140149",
+     "822148238",
+     "709006175",
+     "303271594",
+     "248845745",
+     "267684948",
+     "334665148",
+     "265053653"
+    ],
+    "rekordboxTotal": 18,
     "questions": null,
     "pending": null
    },
@@ -13834,6 +14482,116 @@
     "label": "Todo > Groove",
     "active": false,
     "total": 107,
+    "keys": [
+     "108424102",
+     "213603649",
+     "211882462",
+     "161857426",
+     "247272859",
+     "204327021",
+     "164847509",
+     "91626644",
+     "115785887",
+     "139291053",
+     "248501944",
+     "95112220",
+     "223054828",
+     "107218331",
+     "71735242",
+     "125590215",
+     "252022882",
+     "73721745",
+     "177587760",
+     "30210812",
+     "221586493",
+     "61677323",
+     "165172491",
+     "131536830",
+     "150441921",
+     "75682617",
+     "174984092",
+     "49008435",
+     "145398320",
+     "162700902",
+     "100980813",
+     "209090523",
+     "65348814",
+     "96246335",
+     "215312925",
+     "109113690",
+     "181009759",
+     "76479893",
+     "63033281",
+     "122051854",
+     "149937502",
+     "58573656",
+     "251366017",
+     "140582139",
+     "111735578",
+     "18312288",
+     "146409327",
+     "267522164",
+     "190209968",
+     "47818268",
+     "151375374",
+     "150079402",
+     "41978304",
+     "6976011",
+     "257014405",
+     "132714786",
+     "109260677",
+     "93204209",
+     "392309904",
+     "338288414",
+     "177411067",
+     "130996054",
+     "225606451",
+     "305855816",
+     "151047327",
+     "278163048",
+     "296019180",
+     "994643736",
+     "238219373",
+     "616078770",
+     "199952926",
+     "225256069",
+     "454252404",
+     "195172233",
+     "128606484",
+     "196326859",
+     "334987008",
+     "496248770",
+     "287811539",
+     "178962150",
+     "536124026",
+     "606691724",
+     "469085094",
+     "204076606",
+     "808660277",
+     "178895511",
+     "261679069",
+     "209886777",
+     "108006757",
+     "186920533",
+     "222004983",
+     "216702514",
+     "829613779",
+     "221225848",
+     "324553210",
+     "256072792",
+     "132269919",
+     "273392073",
+     "220526404",
+     "826208157",
+     "174550395",
+     "825063159",
+     "250483682",
+     "296198380",
+     "113002289",
+     "298358265",
+     "288360882"
+    ],
+    "rekordboxTotal": 111,
     "questions": null,
     "pending": null
    },
@@ -13844,6 +14602,41 @@
     "label": "Todo > Peak",
     "active": false,
     "total": 32,
+    "keys": [
+     "250178521",
+     "64700225",
+     "240032134",
+     "236244727",
+     "17257082",
+     "259751971",
+     "76372739",
+     "83960053",
+     "174621864",
+     "197332567",
+     "186323791",
+     "147065937",
+     "155254467",
+     "129074150",
+     "71250442",
+     "260895994",
+     "13668148",
+     "159853505",
+     "34953003",
+     "84528596",
+     "226218022",
+     "121895210",
+     "309048519",
+     "948461238",
+     "258400716",
+     "287522618",
+     "306935407",
+     "220616421",
+     "131082997",
+     "255435146",
+     "129975164",
+     "228952200"
+    ],
+    "rekordboxTotal": 33,
     "questions": null,
     "pending": null
    },
@@ -13854,16 +14647,43 @@
     "label": "Todo > Warm",
     "active": false,
     "total": 34,
-    "questions": null,
-    "pending": null
-   },
-   {
-    "id": "registry:Nuevos",
-    "name": "Nuevos",
-    "kind": "registry",
-    "label": "Nuevos · Sin importar a Rekordbox",
-    "active": false,
-    "total": 12,
+    "keys": [
+     "12941114",
+     "23479637",
+     "151529063",
+     "207426366",
+     "59216092",
+     "267136888",
+     "126130494",
+     "71487978",
+     "176949103",
+     "67289614",
+     "52729345",
+     "39644967",
+     "82237742",
+     "26116378",
+     "5205001",
+     "51829056",
+     "265604481",
+     "131988189",
+     "106719059",
+     "49006566",
+     "67680444",
+     "30645449",
+     "57911377",
+     "137127251",
+     "175203761",
+     "91021750",
+     "62087872",
+     "196325851",
+     "179335466",
+     "209890436",
+     "254362120",
+     "328999441",
+     "155203788",
+     "113804395"
+    ],
+    "rekordboxTotal": 35,
     "questions": null,
     "pending": null
    },
@@ -13875,14 +14695,17 @@
     "active": false,
     "total": 10,
     "questions": null,
-    "pending": null
+    "pending": null,
+    "keys": null,
+    "rekordboxTotal": null
    }
   ],
   "playlistsAvailable": true,
   "masterDbUnchanged": true,
   "statusCounts": {
-   "vigente": 201,
-   "no_importado_a_rekordbox": 12
+   "vigente": 211,
+   "bloqueado": 1,
+   "pendiente_de_reanalisis": 1
   }
  },
  "note": null

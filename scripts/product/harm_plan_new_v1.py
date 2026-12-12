@@ -1,0 +1,100 @@
+"""Compute the cue plan of tracks PHA analysed that have none yet (a Discover import once Rekordbox has analysed it).
+
+Before this, nothing in the app ever did it: plans only existed for tracks somebody had run the batch for by hand.
+The app's plan poller (frontend/devserver/harmPlanPoller.ts) calls this with the candidates it sees in the registry.
+
+Run under .venv-rekordbox-audit. Reads Rekordbox (also while it is open), never writes it. For each track: export
+its real grid, add it to the batch's index, then recompute that one track with harm_library_batch_v1 (.venv).
+A track that already has a stored plan record - also a failed one - is left alone.
+
+    python scripts/product/harm_plan_new_v1.py --content-id ID [--content-id ID ...]
+prints one JSON line: {"ok", "computed": [ids], "failed": [{"contentId", "reason"}], "waiting": [{...}], "skipped": [ids]}
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+os.environ.setdefault("PHA_REAL_DATA_ACCESS", "1")  # a real entry point, like review_api - before anything reads it
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+sys.path.insert(0, str(ROOT / "scripts" / "product"))
+
+
+def upsert_index(entry: dict, cache_dir: Path) -> None:
+    """Adds (or replaces) one track in the grid index the batch reads its universe from."""
+    path = cache_dir / "index.json"
+    doc = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"tracks": []}
+    doc["tracks"] = [t for t in doc["tracks"] if str(t.get("content_id")) != str(entry["content_id"])] + [entry]
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def compute(content_ids: list[str], known: list[dict], has_record, has_voice, export, recompute, cache_dir: Path) -> dict:
+    """Pure orchestration (every external thing is passed in, so it is testable without Rekordbox or audio)."""
+    by_id = {str(t["content_id"]): t for t in known if t.get("content_id")}
+    out = {"ok": True, "computed": [], "failed": [], "waiting": [], "skipped": []}
+    for cid in [str(c) for c in content_ids]:
+        t = by_id.get(cid)
+        if t is None or has_record(cid):
+            out["skipped"].append(cid)
+            continue
+        if not t.get("path") or not Path(t["path"]).is_file():
+            out["failed"].append({"contentId": cid, "reason": "falta el archivo de audio"})
+            continue
+        if not has_voice(t["path"]):
+            out["failed"].append({"contentId": cid, "reason": "PHA no tiene el análisis de voz de este tema"})
+            continue
+        exported = export(cid)
+        if not exported["hasGrid"]:
+            out["waiting"].append({"contentId": cid, "reason": exported["reason"]})  # Rekordbox has not analysed it yet
+            continue
+        upsert_index({"content_id": cid, "track": t["track"], "path": t["path"], "source": t["source"],
+                      "hasGrid": True, "reason": None}, cache_dir)
+        done = recompute(cid)
+        if done["ok"] and has_record(cid):
+            out["computed"].append(cid)
+        else:
+            out["failed"].append({"contentId": cid, "reason": (done.get("stderr") or done.get("stdout") or "el cálculo no dejó ningún plan")[-500:]})
+    return out
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--content-id", action="append", required=True)
+    args = parser.parse_args()
+
+    import forgotten_tracks as ft
+    import harm_grid_export_v1 as hgx
+    import harm_plan_store_v1 as hps
+    import rekordbox_sync as sync
+    import review_api as api
+    import review_questions_v1 as rqv
+    import vocal_questions as vq
+
+    db_path = sync.db_path_or_default(None)
+    Rekordbox6Database, tables, _ = sync._db_modules()
+    db = Rekordbox6Database(path=str(db_path), db_dir=str(db_path.parent))
+    try:
+        known = api.hrv.known_tracks(sync, ft.forgotten_keys(), api._dedupe_by_path,
+                                     content_id_by_path=api.hrv.content_ids_by_path(db.session, tables))
+    finally:
+        db.session.close()
+        engine = getattr(db, "engine", None)
+        if engine is not None:
+            engine.dispose()
+    hgx.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    result = compute(args.content_id, known, has_record=lambda cid: hps.load(cid) is not None,
+                     has_voice=lambda p: vq.new_library_native_file(p) is not None,
+                     export=hgx.export_single, recompute=rqv.recompute_one_track, cache_dir=hgx.CACHE_DIR)
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

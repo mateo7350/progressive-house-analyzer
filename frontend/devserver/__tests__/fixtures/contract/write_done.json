@@ -5,10 +5,10 @@
  "url": "/api/rekordbox-review/write",
  "request": {
   "keys": [
-   "46876478"
+   "108424102"
   ],
   "previewHashes": {
-   "46876478": "747b66677718fa37a931ff0e4ac35f39d86f5f6dfaa24d28ce17af7ffde9bb7e"
+   "108424102": "8b575098a699bb53779ed76b8c66af1a80d944527cf98f20d157efd53f5ce428"
   },
   "confirm": true
  },
@@ -18,15 +18,138 @@
   "ok": true,
   "dryRun": false,
   "results": {
-   "46876478": {
-    "status": "NOOP_ALREADY_CURRENT",
+   "108424102": {
+    "status": "WRITTEN",
     "reasons": [],
+    "write_plan": {
+     "content_id": "108424102",
+     "delete": [
+      {
+       "id": "3615616103",
+       "uuid": "72d4daca-47f2-4c84-ae04-c48b481f0c2f",
+       "in_ms": 21360,
+       "color": 3,
+       "comment": "PHA 100"
+      },
+      {
+       "id": "3427219649",
+       "uuid": "8e3fff34-b6f9-4a10-ae2e-90ea44888c3b",
+       "in_ms": 145232,
+       "color": 7,
+       "comment": "PHA 110"
+      },
+      {
+       "id": "1839940124",
+       "uuid": "ca981286-0f7c-4968-b288-cd5552aca72f",
+       "in_ms": 176200,
+       "color": 7,
+       "comment": "PHA 110"
+      },
+      {
+       "id": "554567207",
+       "uuid": "15f5760b-0ece-4160-b833-365b6bf4a6b6",
+       "in_ms": 253619,
+       "color": 7,
+       "comment": "PHA 110"
+      },
+      {
+       "id": "691456586",
+       "uuid": "3079b9b1-9b85-4b5d-810f-da0b290ea885",
+       "in_ms": 284587,
+       "color": 7,
+       "comment": "PHA 110"
+      },
+      {
+       "id": "704676764",
+       "uuid": "6ed5e3e5-8825-46c9-b052-526f45c0f00d",
+       "in_ms": 315555,
+       "color": 7,
+       "comment": "PHA 110"
+      },
+      {
+       "id": "286800778",
+       "uuid": "f5ed123a-4b59-462f-bc89-f18182546085",
+       "in_ms": 362006,
+       "color": 3,
+       "comment": "PHA 100"
+      },
+      {
+       "id": "3808649721",
+       "uuid": "0a10ade9-12e3-4ec7-aa9b-708358b82118",
+       "in_ms": 423942,
+       "color": 6,
+       "comment": "PHA 101"
+      }
+     ],
+     "insert": [
+      {
+       "in_ms": 3941,
+       "color": 5,
+       "comment": "PHA 400",
+       "row_uuid": "6721ae72-2172-4b29-b5f8-1db56fdd4934"
+      },
+      {
+       "in_ms": 158780,
+       "color": 0,
+       "comment": "PHA 010",
+       "row_uuid": "e4638da1-b595-48be-9ce4-e8e145fb1830"
+      },
+      {
+       "in_ms": 220716,
+       "color": 1,
+       "comment": "PHA 100",
+       "row_uuid": "8b086aa6-32af-4d72-8dd5-3f5acdc80abf"
+      },
+      {
+       "in_ms": 251684,
+       "color": 3,
+       "comment": "PHA 300",
+       "row_uuid": "ba13ba0b-3644-4747-a49c-ce0b14af9ee2"
+      },
+      {
+       "in_ms": 282651,
+       "color": 1,
+       "comment": "PHA 100",
+       "row_uuid": "7de56676-d8ba-4a28-9b91-ef5a7f068248"
+      },
+      {
+       "in_ms": 298135,
+       "color": 3,
+       "comment": "PHA 300",
+       "row_uuid": "061061cb-6bfe-4eb2-a7e6-43d2b208567e"
+      },
+      {
+       "in_ms": 329103,
+       "color": 0,
+       "comment": "PHA 010",
+       "row_uuid": "85d89218-8a6e-4782-ab8c-188d854ef02e"
+      },
+      {
+       "in_ms": 344587,
+       "color": 3,
+       "comment": "PHA 300",
+       "row_uuid": "bc29f98b-9023-4a67-be6f-5793337f6346"
+      },
+      {
+       "in_ms": 375555,
+       "color": 1,
+       "comment": "PHA 100",
+       "row_uuid": "9d2a5263-64fa-4db1-beeb-62fb52814e46"
+      },
+      {
+       "in_ms": 483942,
+       "color": 5,
+       "comment": "PHA 400",
+       "row_uuid": "25532de0-36ca-45fc-81fd-273d9a1189cc"
+      }
+     ]
+    },
     "kept_unrecognized": []
    }
   },
-  "writtenCount": 0,
-  "pendingCount": 1,
-  "message": "Nada se escribió - ningún tema quedó elegible."
+  "writtenCount": 1,
+  "pendingCount": 0,
+  "message": "Se escribió 1 tema(s) en Rekordbox."
  },
  "note": null
 }

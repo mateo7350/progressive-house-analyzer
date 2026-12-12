@@ -84,6 +84,11 @@ export class RekordboxAnalyzedPoller {
     return { ...this.status_ }
   }
 
+  /** Something else moved tracks forward (a plan was computed): screens watching the counter re-fetch. */
+  noteAdvanced(count: number): void {
+    this.status_.advancedCount += count
+  }
+
   private countPending(): number {
     const doc = readJsonSafe(this.registryPath)
     if (!doc || typeof doc.tracks !== 'object' || doc.tracks === null) return 0

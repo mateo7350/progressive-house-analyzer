@@ -90,7 +90,7 @@ export default class SectionErrorBoundary extends Component<Props, State> {
       <div data-testid="section-error" role="alert" style={{ padding: 24, maxWidth: 900 }}>
         <div style={{ fontSize: 16, fontWeight: 700, color: colors.danger, marginBottom: 6 }}>Algo se rompió en «{this.props.section}»</div>
         <div style={{ fontSize: 13, color: colors.textDim, marginBottom: 12 }}>
-          El resto de la app sigue funcionando. {context?.selectedTrackName ? `Track seleccionado: ${context.selectedTrackName}. ` : ''}
+          El resto de la app sigue funcionando. {context?.selectedTrackName ? `Tema seleccionado: ${context.selectedTrackName}. ` : ''}
           Tocá «Copiar detalle» y pegámelo.
         </div>
         <div style={{ fontSize: 13, color: colors.text, marginBottom: 12, wordBreak: 'break-word' }}>{error.name}: {error.message}</div>

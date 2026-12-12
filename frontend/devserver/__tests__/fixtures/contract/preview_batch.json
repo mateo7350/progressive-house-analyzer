@@ -5,9 +5,9 @@
  "url": "/api/rekordbox-review/preview",
  "request": {
   "keys": [
-   "46876478",
-   "73721745",
-   "106719059"
+   "108424102",
+   "267684948",
+   "175203761"
   ]
  },
  "schema": "BatchPreview",
@@ -16,13 +16,13 @@
   "ok": true,
   "tracks": [
    {
-    "key": "46876478",
-    "name": " — Babasónicos - Cómo Eran Las Cosas",
+    "key": "108424102",
+    "name": "2AA.-Depeche Mode — Behind The Wheel (Soundexile Tribute remix)",
     "status": "vigente",
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "stateHash": "747b66677718fa37a931ff0e4ac35f39d86f5f6dfaa24d28ce17af7ffde9bb7e",
+    "stateHash": "8b575098a699bb53779ed76b8c66af1a80d944527cf98f20d157efd53f5ce428",
     "dbMatchesDecision": null,
     "manualCues": 0,
     "sectionPads": 0,
@@ -30,13 +30,13 @@
     "takeableHotCues": 0
    },
    {
-    "key": "73721745",
-    "name": " — Closer To You (Extended Mix)",
+    "key": "267684948",
+    "name": "AIKON, Roman Scott — Your Call (Hernan Cattaneo & Mercurio Remix)",
     "status": "vigente",
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "stateHash": "08b055e653124120bb966bcd1e26ab68df2e669137a53661411c3565bc44a291",
+    "stateHash": "243c4558f3fa47203c893bcdb208308995ea975cd51026375b376551a2b6285d",
     "dbMatchesDecision": null,
     "manualCues": 0,
     "sectionPads": 0,
@@ -44,13 +44,13 @@
     "takeableHotCues": 0
    },
    {
-    "key": "106719059",
-    "name": " — Golden Flow (Berdu Remix)",
+    "key": "175203761",
+    "name": "ALPHA21 & JUNIOR (SL) — Time Machine (Imal SL Remix)",
     "status": "vigente",
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "stateHash": "41bc7079e217eef1ece52bee022ebf7d46a0f113c0baf8b06dcad66b5e568af0",
+    "stateHash": "fe50aff5cca58909a120e3fd3e083ecdf406883be9d0ce75b73ba1283a15edff",
     "dbMatchesDecision": null,
     "manualCues": 0,
     "sectionPads": 0,

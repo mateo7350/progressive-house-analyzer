@@ -1,6 +1,5 @@
 // PREPARE - pipeline UI for a selected track plus the "Para revisar" section.
-// Analyze / Preview Cues stay as before (mock for Old Library, real for New
-// Official). Approve and Write to Rekordbox are REAL now: the approval is a
+// Approve and Write to Rekordbox are real: the approval is a
 // persisted decision (data/review_decisions) and the write goes through the
 // all-or-nothing Rekordbox sync (see ReviewSection.tsx / reviewLogic.ts);
 // tracks without a Rekordbox counterpart (mock data) cannot be approved or
@@ -19,7 +18,6 @@ import { useAvailableListHeight } from '../app/useAvailableListHeight'
 import { scanNewOfficialLibrary, type LibraryScanResult } from './newLibraryScan'
 import SectionGroundTruthEditor from './SectionGroundTruthEditor'
 import ReviewSection, { TrackReviewActions, type ReviewState, type DudasState } from './ReviewSection'
-import type { LibraryState } from '../library/libraryState'
 import { AudioExclusivityContext, useAudioExclusivity } from './audioExclusivity'
 import { runPhaAnalysis, type RealAnalysisSummary } from './phaAnalysis'
 import UnanalyzedTracksSection from './UnanalyzedTracksSection'
@@ -47,11 +45,11 @@ function buildPipelineRows(e: ReviewEntry): PipelineRow[] {
   const cueTier: Tier = e.dbMatchesDecision === true ? 'written' : e.decision.status !== 'pending' ? 'approved' : hasCues ? 'computed' : 'pending'
   const analysisTier: Tier = e.hasGrid ? 'computed' : 'pending'
   return [
-    { label: 'Audio Ready', tier: e.inRekordbox ? 'computed' : 'pending' },
-    { label: 'Analysis (grid)', tier: analysisTier },
+    { label: 'Audio en Rekordbox', tier: e.inRekordbox ? 'computed' : 'pending' },
+    { label: 'Análisis (grilla)', tier: analysisTier },
     { label: 'Memory Cues', tier: cueTier, detail: hasCues ? `${e.proposedCues} cues` : undefined },
-    { label: 'Approved', tier: e.decision.status !== 'pending' ? 'approved' : 'pending' },
-    { label: 'Synced to Rekordbox', tier: e.dbMatchesDecision === true ? 'written' : 'pending' },
+    { label: 'Revisado', tier: e.decision.status !== 'pending' ? 'approved' : 'pending' },
+    { label: 'Escrito en Rekordbox', tier: e.dbMatchesDecision === true ? 'written' : 'pending' },
   ]
 }
 
@@ -71,7 +69,7 @@ function stageIndex(e: ReviewEntry): number {
   return -1
 }
 
-const STAGES = ['Audio', 'Analysis', 'Memory Cues', 'Approval', 'Rekordbox']
+const STAGES = ['Audio', 'Análisis', 'Memory Cues', 'Revisión', 'Rekordbox']
 
 function StageTracker({ entry }: { entry: ReviewEntry }) {
   const current = stageIndex(entry)
@@ -111,12 +109,12 @@ function StageTracker({ entry }: { entry: ReviewEntry }) {
 type PrepTab = 'finder' | 'review' | 'escribir' | 'avisos' | 'pipeline'
 // The three zones (Para revisar / Listos para escribir / Avisos) are always on screen as cards (ZonesBar); these two are the tools around them.
 const PREP_TABS: Array<{ id: 'finder' | 'pipeline'; label: string }> = [
-  { id: 'finder', label: 'Finder' },
-  { id: 'pipeline', label: 'Pipeline' },
+  { id: 'finder', label: 'Sin analizar' },
+  { id: 'pipeline', label: 'Tema por tema' },
 ]
 const ZONE_OF_TAB: Partial<Record<PrepTab, Zone>> = { review: 'revisar', escribir: 'escribir', avisos: 'avisos' }
 
-export default function PrepareView({ review, dudas, libraries }: { review: ReviewState; dudas: DudasState; libraries?: LibraryState }) {
+export default function PrepareView({ review, dudas }: { review: ReviewState; dudas: DudasState }) {
   // Puramente de presentación - agrupa los 4 bloques ya existentes (scan header + Tracks sin analizar, Para
   // revisar, y el rail Tracks(N)+StageTracker) bajo pestañas; ninguno cambió de lógica, solo de dónde se
   // renderiza. `review`/`vocal` ahora vienen de AppShell.tsx (nunca se desmonta), no de un hook local acá - así
@@ -130,7 +128,6 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
   // Pipeline used to keep its own `tracks: Track[]` (mock Old Library + the New Official scan result) - now it
   // lists review.entries directly (the same real ~249 tracks "Para revisar" already has), selection by `key`.
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const [previewOpen, setPreviewOpen] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [scanError, setScanError] = useState<string | null>(null)
   const [scanInfo, setScanInfo] = useState<Pick<LibraryScanResult, 'configured' | 'libraryPath' | 'filesFound' | 'invalid'> | null>(null)
@@ -206,7 +203,7 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
   async function handleAnalyze() {
     if (!entry) return
     setAnalyzing(true)
-    setAnalyzeStage('starting')
+    setAnalyzeStage('empezando')
     setAnalyzeError(null)
     const key = entry.key
     try {
@@ -222,7 +219,6 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
   }
 
   const rows = entry ? buildPipelineRows(entry) : []
-  const canPreview = (entry?.proposedCues ?? 0) > 0
   const lastSummary = entry ? analyzeSummaries[entry.key] : undefined
   const newCount = review.entries.filter((e) => e.source === 'new').length
   const missingAnalysisCount = review.entries.filter((e) => !e.hasGrid).length
@@ -235,7 +231,7 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
 
   return (
     <div style={pageContentStyle}>
-      <SectionHeader title="Prepare" subtitle="Analyze never implies Write to Rekordbox — each stage is a separate, explicit action" />
+      <SectionHeader title="Preparar" subtitle="Analizar nunca escribe en Rekordbox: cada paso es una acción aparte" />
 
       <ZonesBar
         counts={zoneCountsNow}
@@ -269,15 +265,15 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
               style={{ ...(scanning ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', gap: 6, background: scanning ? undefined : 'transparent', border: `1px solid ${colors.inputBorder}`, color: scanning ? undefined : colors.textDim }}
             >
               <RefreshCw size={12} />
-              {scanning ? 'Scanning…' : 'Rescan New Official Library'}
+              {scanning ? 'Buscando…' : 'Volver a buscar archivos nuevos'}
             </button>
             {scanInfo?.configured && (
               <span style={{ fontSize: 10.5, color: colors.textFaint }}>
-                {scanInfo.libraryPath} · {newCount} track{newCount === 1 ? '' : 's'} · {scanInfo.filesFound} file{scanInfo.filesFound === 1 ? '' : 's'} scanned
-                {scanInfo.invalid.length > 0 && ` · ${scanInfo.invalid.length} invalid/orphaned`}
+                {scanInfo.libraryPath} · {newCount} {newCount === 1 ? 'tema' : 'temas'} · {scanInfo.filesFound} {scanInfo.filesFound === 1 ? 'archivo revisado' : 'archivos revisados'}
+                {scanInfo.invalid.length > 0 && ` · ${scanInfo.invalid.length} con problemas`}
               </span>
             )}
-            {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>New Official Library path not configured — see Settings.</span>}
+            {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>Falta elegir la carpeta de la biblioteca nueva en Ajustes.</span>}
           </div>
           {scanError && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{scanError}</div>}
           <div ref={finderBoxRef} style={{ maxHeight: finderBoxHeight, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.bg, padding: 16 }}>
@@ -301,19 +297,19 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
 
       {prepTab === 'review' && (
         <AudioExclusivityContext.Provider value={audioExclusivity}>
-          <ReviewSection state={review} dudas={dudas} libraries={libraries} kindFilter={kindFilter} onKindFilter={setKindFilter} />
+          <ReviewSection state={review} dudas={dudas} kindFilter={kindFilter} onKindFilter={setKindFilter} />
         </AudioExclusivityContext.Provider>
       )}
 
       {prepTab === 'escribir' && (
         <AudioExclusivityContext.Provider value={audioExclusivity}>
-          <ReviewSection state={review} dudas={dudas} libraries={libraries} view="escribir" />
+          <ReviewSection state={review} dudas={dudas} view="escribir" />
         </AudioExclusivityContext.Provider>
       )}
 
       {prepTab === 'avisos' && (
         <AudioExclusivityContext.Provider value={audioExclusivity}>
-          <ReviewSection state={review} dudas={dudas} libraries={libraries} view="avisos" avisoFilter={avisoFilter} onAvisoFilter={setAvisoFilter} />
+          <ReviewSection state={review} dudas={dudas} view="avisos" avisoFilter={avisoFilter} onAvisoFilter={setAvisoFilter} />
         </AudioExclusivityContext.Provider>
       )}
 
@@ -324,7 +320,7 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
           <div style={{ padding: '14px 16px', borderBottom: `1px solid ${colors.divider}` }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', color: colors.textFaint }}>
-                Tracks ({pipelineEntries.length}{pipelineFilter === 'unanalyzed' ? ` de ${review.entries.length}` : ''})
+                Temas ({pipelineEntries.length}{pipelineFilter === 'unanalyzed' ? ` de ${review.entries.length}` : ''})
               </span>
               <button
                 onClick={() => {
@@ -403,7 +399,7 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
                 >
                   <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
                   <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {e.source === 'new' ? 'New Official' : e.source === 'dev' ? 'Dev' : 'Old Library'} · {e.proposedCues} cues
+                    {e.proposedCues} cues
                   </div>
                 </button>
               )
@@ -416,34 +412,18 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
             penitas" taller instead of leaving a visible gap under it. */}
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       {!entry ? (
-        <div style={{ color: colors.textFaint, fontSize: 13 }}>Elegí un track de la lista.</div>
+        <div style={{ color: colors.textFaint, fontSize: 13 }}>Elegí un tema de la lista.</div>
       ) : (
         <>
           <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '20px 24px', marginBottom: 18 }}>
             <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>{entry.name}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 10, rowGap: 3, fontSize: 11, color: colors.textFaint, marginBottom: 18, maxWidth: 640 }}>
-              <span>source</span>
-              <span style={{ color: colors.textDim }}>{entry.source}</span>
-              <span>path</span>
+              <span>Archivo</span>
               <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{entry.path}</span>
-              {entry.contentId && (
-                <>
-                  <span>contentId</span>
-                  <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{entry.contentId}</span>
-                </>
-              )}
-              {registryTrackId && (
-                <>
-                  <span>registryTrackId</span>
-                  <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{registryTrackId}</span>
-                </>
-              )}
-              <span>inRekordbox</span>
+              <span>En Rekordbox</span>
               <span style={{ color: colors.textDim }}>{entry.inRekordbox ? 'sí' : 'no'}</span>
-              <span>hasGrid</span>
+              <span>Con grilla</span>
               <span style={{ color: colors.textDim }}>{entry.hasGrid ? 'sí' : 'no'}</span>
-              <span>decision.status</span>
-              <span style={{ color: colors.textDim }}>{entry.decision.status}{entry.stale ? ' (vieja)' : ''}</span>
             </div>
             <StageTracker entry={entry} />
           </div>
@@ -461,12 +441,9 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
 
             <div style={{ flex: '1 1 240px', display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'flex-start', maxWidth: 260 }}>
               <button onClick={() => void handleAnalyze()} disabled={analyzing} style={analyzing ? buttonDisabled : buttonPrimary}>
-                {analyzing ? `Analyzing… (${analyzeStage ?? 'starting'})` : 'Analyze'}
+                {analyzing ? `Analizando… (${analyzeStage ?? 'empezando'})` : 'Analizar'}
               </button>
               {analyzeError && <div style={{ fontSize: 10.5, color: colors.danger }}>{analyzeError}</div>}
-              <button onClick={() => setPreviewOpen(true)} disabled={!canPreview} style={canPreview ? buttonPrimary : buttonDisabled}>
-                Preview Cues
-              </button>
               <TrackReviewActions entry={entry} state={review} />
               <div style={{ fontSize: 10.5, color: colors.textFaint, marginTop: 4, lineHeight: 1.5 }}>Escribir solo se habilita con una aprobación vigente, una vista previa reciente, Rekordbox cerrado y sin bloqueos.</div>
 
@@ -475,23 +452,23 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
                   onClick={() => setSectionEditorOpen(true)}
                   style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, marginTop: 10 }}
                 >
-                  Edit Sections (Ground Truth)
+                  Editar secciones
                 </button>
               )}
 
               {lastSummary && (
                 <div style={{ marginTop: 10, padding: '10px 12px', background: colors.inputBg, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, fontSize: 10.5, color: colors.textDim, lineHeight: 1.6 }}>
                   <div style={{ fontWeight: 700, marginBottom: 4, color: lastSummary.final_status === 'READY' ? colors.good : lastSummary.final_status === 'MANUAL_REVIEW' ? colors.warn : colors.danger }}>
-                    {lastSummary.final_status}
+                    {lastSummary.final_status === 'READY' ? 'Listo' : lastSummary.final_status === 'MANUAL_REVIEW' ? 'Revisar a mano' : 'Falló'}
                   </div>
                   {lastSummary.beat_anchor && (
                     <div>
-                      beat/anchor: {lastSummary.beat_anchor.anchor_method} · {lastSummary.beat_anchor.bpm?.toFixed(2)} BPM · {lastSummary.beat_anchor.beat_count} beats
+                      pulso: {lastSummary.beat_anchor.anchor_method} · {lastSummary.beat_anchor.bpm?.toFixed(2)} BPM · {lastSummary.beat_anchor.beat_count} beats
                     </div>
                   )}
-                  {lastSummary.quadratures && <div>quadratures: {lastSummary.quadratures.count}</div>}
-                  {lastSummary.vocal && <div>vocal regions: {lastSummary.vocal.region_count}</div>}
-                  {lastSummary.timeline && <div>state runs: {lastSummary.timeline.state_runs} ({lastSummary.timeline.unique_states?.join(', ')})</div>}
+                  {lastSummary.quadratures && <div>cuadraturas: {lastSummary.quadratures.count}</div>}
+                  {lastSummary.vocal && <div>tramos con voz: {lastSummary.vocal.region_count}</div>}
+                  {lastSummary.timeline && <div>tramos de estado: {lastSummary.timeline.state_runs} ({lastSummary.timeline.unique_states?.join(', ')})</div>}
                   {lastSummary.memory_cues && <div>memory cues: {lastSummary.memory_cues.cue_count}</div>}
                   {lastSummary.other_bands?.status === 'FAILED' && (
                     <div style={{ color: colors.warn, marginTop: 4 }}>listo, con bandas de percusión pendientes (falló el cálculo automático; sin esto no se puede detectar «Posible filtro de kick»)</div>
@@ -510,23 +487,6 @@ export default function PrepareView({ review, dudas, libraries }: { review: Revi
       </div>
       )}
       </div>
-
-      {previewOpen && entry && (
-        <div
-          onClick={() => setPreviewOpen(false)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
-        >
-          <div onClick={(e) => e.stopPropagation()} style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 24, maxWidth: 440 }}>
-            <div style={{ fontWeight: 700, marginBottom: 10 }}>Preview Cues — {entry.name}</div>
-            <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 16 }}>
-              Placeholder. The real Preview will reuse the same CDJ screen renderer Mix Trainer already uses (CDJScreen/CDJOverview), showing the proposed Memory Cue points on the actual waveform - not built in Shell V1.
-            </div>
-            <button onClick={() => setPreviewOpen(false)} style={buttonPrimary}>
-              Close
-            </button>
-          </div>
-        </div>
-      )}
 
       {batchAnalyzeKeys && (
         <BatchAnalyzeDialog

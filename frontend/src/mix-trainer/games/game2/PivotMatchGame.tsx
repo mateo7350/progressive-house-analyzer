@@ -266,7 +266,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
   return (
     <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1500, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>PIVOT MATCH</div>
+        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>CALZAR EL PIVOT</div>
         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
           Mix Trainer — Game 2. Autosync ON. ¿En qué punto de Track A lanzarías Track B para que Pivot B coincida con Pivot A?
         </div>
@@ -274,7 +274,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
         {screen === 'menu' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, maxWidth: 640 }}>
             <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 16 }}>
-              High score: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+              Récord: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
 
             <div style={{ marginBottom: 18 }}>
@@ -323,7 +323,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                       cursor: 'pointer',
                     }}
                   >
-                    ±{beats} beat
+                    ±{beats} pulso
                   </button>
                 ))}
               </div>
@@ -335,7 +335,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
               onClick={startGame}
               style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'pointer', letterSpacing: 0.5 }}
             >
-              START
+              EMPEZAR
             </button>
           </div>
         )}
@@ -346,7 +346,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-                SCORE <strong style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{score}</strong>
+                PUNTOS <strong style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{score}</strong>
               </div>
               {screen === 'playing' && (
                 <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)' }}>
@@ -356,7 +356,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
               {screen === 'reveal' && result && (
                 <div style={{ fontSize: 16, fontWeight: 700, color: BUCKET_COLOR[result.bucket] }}>
                   {BUCKET_LABEL[result.bucket]} ({result.errorBeats >= 0 ? '+' : ''}
-                  {result.errorBeats.toFixed(2)} beats) · +{result.points}
+                  {result.errorBeats.toFixed(2)} pulsos) · +{result.points}
                   <span style={{ marginLeft: 10, fontSize: 12, color: lastResultValid ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>
                     {lastResultValid ? `VÁLIDO (±${validWindowBeats} beat)` : `FUERA DE TOLERANCIA (±${validWindowBeats} beat)`}
                   </span>
@@ -417,24 +417,24 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
 
         {screen === 'gameover' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, textAlign: 'center' }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>GAME OVER</div>
-            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>SCORE</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>FIN DEL JUEGO</div>
+            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>PUNTOS</div>
             <div style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>{finalScore}</div>
             <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-              High score: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+              Récord: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
             <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
               <button
                 onClick={startGame}
                 style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                RETRY
+                REINTENTAR
               </button>
               <button
                 onClick={() => setScreen('menu')}
                 style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                MENU
+                MENÚ
               </button>
             </div>
           </div>

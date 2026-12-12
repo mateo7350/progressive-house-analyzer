@@ -23,12 +23,10 @@ import QuadratureCountGame from './games/game1/QuadratureCountGame'
 import PivotMatchGame from './games/game2/PivotMatchGame'
 import FreePivotEnergyGame from './games/game3/FreePivotEnergyGame'
 import FullMixPlanningGame from './games/game4/FullMixPlanningGame'
-import ColorMeaningGame from './games/game5/ColorMeaningGame'
-import ColorCompatibilityGame from './games/game6/ColorCompatibilityGame'
 import { colors, FONT_UI } from '../app/theme'
 import './trainerChrome.css'
 
-type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility'
+type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning'
 
 // Design "Shared Trainer gameplay component rules": Exit Session ends the
 // round immediately (no confirmation modal), same as the old "← MENU".
@@ -56,7 +54,7 @@ function ExitSessionButton({ onClick }: { onClick: () => void }) {
         cursor: 'pointer',
       }}
     >
-      Exit Session
+      Salir del ejercicio
     </button>
   )
 }
@@ -67,15 +65,13 @@ interface GameOption {
   description: string
 }
 
-// Same four games and same descriptions as before the redesign, plus two
-// new short color-practice games (5 and 6).
+// The two colour games (games/game5, game6) are not offered (mate, 2026-12-12): they teach the old M/V/R colour code
+// and another definition of voice, neither of which PHA uses any more.
 const GAME_OPTIONS: GameOption[] = [
-  { screen: 'quadrature-count', title: 'Quadrature Count', description: 'Entrená velocidad para contar cuadraturas entre dos puntos.' },
-  { screen: 'pivot-match', title: 'Pivot Match', description: 'Entrená dónde lanzar Track B para alinear pivots estructurales.' },
-  { screen: 'free-pivot', title: 'Free Pivot / Energy Continuity', description: 'Elegí tus propios pivots y evaluá timing + continuidad de energía.' },
-  { screen: 'full-mix-planning', title: 'Full Mix Planning', description: 'Planificá una mezcla completa: Play → Pivot → Close, secciones y matching A/B.' },
-  { screen: 'color-meaning', title: 'Color Meaning', description: 'Practicá el código de colores: ¿qué significa cada combinación de H/V/R?' },
-  { screen: 'color-compatibility', title: 'Color Compatibility', description: 'Practicá qué colores son compatibles entre sí según letras compartidas.' },
+  { screen: 'quadrature-count', title: 'Contar cuadraturas', description: 'Entrená velocidad para contar cuadraturas entre dos puntos.' },
+  { screen: 'pivot-match', title: 'Calzar el pivot', description: 'Entrená dónde lanzar Track B para alinear pivots estructurales.' },
+  { screen: 'free-pivot', title: 'Pivot libre y energía', description: 'Elegí tus propios pivots y evaluá timing + continuidad de energía.' },
+  { screen: 'full-mix-planning', title: 'Planificar una mezcla', description: 'Planificá una mezcla completa: Play → Pivot → Close, secciones y matching A/B.' },
 ]
 
 // Decorative bars on each lobby card (design 08). Deterministic per card so
@@ -127,7 +123,7 @@ function MenuView({ onSelect }: { onSelect: (screen: Screen) => void }) {
   return (
     <div style={{ minHeight: '100vh', background: colors.bg, fontFamily: FONT_UI, color: colors.text, padding: '28px 32px 48px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1360, margin: '0 auto' }}>
-        <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.01em', margin: '0 0 4px' }}>Mix Trainer</h1>
+        <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.01em', margin: '0 0 4px' }}>Entrenamiento</h1>
         <div style={{ fontSize: 13, color: colors.textFaint, marginBottom: 24 }}>Elegí un ejercicio.</div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
@@ -182,19 +178,6 @@ export default function MixTrainerApp({ onSessionChange }: { onSessionChange?: (
         </div>
       )}
 
-      {screen === 'color-meaning' && (
-        <div>
-          <ExitSessionButton onClick={() => setScreen('menu')} />
-          <ColorMeaningGame active />
-        </div>
-      )}
-
-      {screen === 'color-compatibility' && (
-        <div>
-          <ExitSessionButton onClick={() => setScreen('menu')} />
-          <ColorCompatibilityGame active />
-        </div>
-      )}
     </div>
   )
 }

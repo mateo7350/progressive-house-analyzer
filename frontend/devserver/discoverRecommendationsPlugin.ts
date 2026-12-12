@@ -237,7 +237,7 @@ async function buildOnce(excludeShown: boolean): Promise<{ recommendations: Reco
       cache.entries[entry.sourceUrl] = hit
       cacheDirty = true
     }
-    realTasteTracks.push({ artist: entry.artist || 'Unknown artist', account: hit.account, tags: hit.tags, weight: 1.0 })
+    realTasteTracks.push({ artist: entry.artist || 'Artista desconocido', account: hit.account, tags: hit.tags, weight: 1.0 })
   }
   if (cacheDirty) saveTasteCache(cache)
 
@@ -294,7 +294,7 @@ async function buildOnce(excludeShown: boolean): Promise<{ recommendations: Reco
       return {
         url: c.url,
         account: c.account,
-        artist: fetched.artist || 'Unknown artist',
+        artist: fetched.artist || 'Artista desconocido',
         title: (fetched.tralbum as { current?: { title?: string } } | null)?.current?.title || '(untitled)',
         tags: fetched.tags,
         discoveredBy: [...c.discoveredByPaths],

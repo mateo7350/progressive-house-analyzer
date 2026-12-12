@@ -187,7 +187,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
   return (
     <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>QUADRATURE COUNT</div>
+        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>CONTAR CUADRATURAS</div>
         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
           Mix Trainer — Game 1. ¿Cuántas cuadraturas hay entre A y B?
         </div>
@@ -195,8 +195,8 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
         {screen === 'menu' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24 }}>
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TRACK</div>
-              {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>Cargando tracks...</div>}
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TEMA</div>
+              {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>Cargando temas...</div>}
               {eligibleTracks !== null && eligibleTracks.length === 0 && (
                 <div style={{ fontSize: 12, color: 'oklch(0.72 0.12 25)' }}>
                   No hay tracks elegibles todavía (necesitan estar importados a Rekordbox con ANLZ real).
@@ -218,7 +218,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
             </div>
 
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>DIFFICULTY</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>DIFICULTAD</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {DIFFICULTIES.map((d) => (
                   <button
@@ -242,7 +242,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                 ))}
               </div>
               <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginTop: 8 }}>
-                High score ({DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+                Récord ({DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
               </div>
             </div>
 
@@ -257,7 +257,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                   : { background: 'oklch(0.30 0.02 250)', border: 'none', color: 'oklch(0.55 0.01 250)', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'default', letterSpacing: 0.5 }
               }
             >
-              START
+              EMPEZAR
             </button>
           </div>
         )}
@@ -268,7 +268,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-                SCORE <strong style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{score}</strong>
+                PUNTOS <strong style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{score}</strong>
               </div>
               <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)' }}>
                 {timeLeft.toFixed(1)}s
@@ -307,24 +307,24 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
 
         {screen === 'gameover' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, textAlign: 'center' }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>GAME OVER</div>
-            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>SCORE</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>FIN DEL JUEGO</div>
+            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>PUNTOS</div>
             <div style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>{finalScore}</div>
             <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-              High score ({DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+              Récord ({DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
             <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
               <button
                 onClick={startGame}
                 style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                RETRY
+                REINTENTAR
               </button>
               <button
                 onClick={() => setScreen('menu')}
                 style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                MENU
+                MENÚ
               </button>
             </div>
           </div>

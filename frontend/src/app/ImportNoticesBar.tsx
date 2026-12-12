@@ -53,7 +53,7 @@ export default function ImportNoticesBar({ sidebarWidth, onViewLibrary }: { side
             </div>
             {!isError && (
               <button onClick={onViewLibrary} style={{ ...buttonPrimary, flex: 'none', padding: '6px 12px', fontSize: 12 }}>
-                Ver en Library
+                Ver en Biblioteca
               </button>
             )}
             <button

@@ -106,7 +106,7 @@ export class BandcampSubsonicCollectionProvider implements BandcampCollectionPro
     try {
       const res = await apiFetchJson('/api/bandcamp-proxy/subsonic/download', { method: 'POST', body: { songId: song.id, artist: song.artist, title: song.title, suffix: song.suffix } })
       const body = DownloadBody.parse(res.json ?? {})
-      if (!res.ok) return { ok: false, error: body.error || `download failed (${res.status})` }
+      if (!res.ok) return { ok: false, error: body.error || `La descarga falló (${res.status}).` }
       return { ok: true, audioPath: body.audioPath }
     } catch (err) {
       return { ok: false, error: String(err) }

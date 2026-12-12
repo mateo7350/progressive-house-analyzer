@@ -109,7 +109,13 @@ const SERVER_ROUTES_WITHOUT_UI_CALLER: Record<string, string> = {
   '/api/tracks/send-queue/pause': 'queue control with no UI button today; candidate for removal',
   '/api/tracks/send-queue/resume': 'queue control with no UI button today; candidate for removal',
 }
+const HIDDEN_LIBRARIES = "PHA's own libraries are no longer shown (mate, 2026-12-12: everything is organised by Rekordbox playlists); data and command kept"
 const PYTHON_COMMANDS_WITHOUT_FRONTEND_CALLER: Record<string, string> = {
+  'library-list': HIDDEN_LIBRARIES,
+  'library-create': HIDDEN_LIBRARIES,
+  'library-rename': HIDDEN_LIBRARIES,
+  'library-delete': HIDDEN_LIBRARIES,
+  'library-assign': HIDDEN_LIBRARIES,
   'confirm-write-reviewed': 'the "first real write reviewed" safety gate (cmd_write limits); confirmed from the terminal, not from the UI',
   'vocal-audio-info': 'called by the Node route GET /vocal-audio (rekordboxReviewPlugin.ts) - currently a disabled stub, see its docstring',
 }

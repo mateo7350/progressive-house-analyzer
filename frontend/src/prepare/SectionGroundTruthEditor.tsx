@@ -67,7 +67,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       setLoadError(null)
 
       if (!registryTrackId) {
-        setLoadError('This track is not yet registered in the Track Registry — Ground Truth editing requires Analyze + Registry registration first (see docs/TRACK_REGISTRY_V1_DESIGN.md).')
+        setLoadError('Este tema todavía no está registrado en PHA: para marcar secciones primero hay que analizarlo.')
         setLoading(false)
         return
       }
@@ -75,14 +75,14 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       const prepareRes = await apiFetchJson(`/api/tracks/${encodeURIComponent(registryTrackId)}/prepare`)
       if (cancelled) return
       if (prepareRes.status === 404) {
-        setLoadError(`Registry entry ${registryTrackId} not found (it may have been removed).`)
+        setLoadError(`No se encontró el tema en PHA (puede que se haya quitado).`)
         setLoading(false)
         return
       }
       const prepare = PrepareStatusSchema.parse(prepareRes.json)
       if (cancelled) return
       if (!prepare.ready || !prepare.analysisTrackId) {
-        setLoadError('This track is registered but has not completed Analyze yet — no analysisTrackId to resolve artifacts from.')
+        setLoadError('Este tema está registrado pero todavía no se terminó de analizar.')
         setLoading(false)
         return
       }
@@ -95,7 +95,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       ])
       if (cancelled) return
       if (!gridData) {
-        setLoadError('No half-quadrature grid available for this track yet (run Analyze first).')
+        setLoadError('Este tema todavía no tiene grilla de medias cuadraturas: analizalo primero.')
         setLoading(false)
         return
       }
@@ -113,7 +113,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
     }
   }, [registryTrackId])
 
-  if (loading) return <div style={{ color: colors.textDim, fontSize: 13 }}>Loading half-quadrature grid…</div>
+  if (loading) return <div style={{ color: colors.textDim, fontSize: 13 }}>Cargando la grilla…</div>
   if (loadError || !grid || !analysisTrackId) return <div style={{ color: colors.danger, fontSize: 13 }}>{loadError}</div>
 
   const sections = deriveSections(boundaries, grid)
@@ -151,7 +151,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       ? [
           {
             timeSeconds: grid.positions[pendingIndex]?.timeSeconds ?? 0,
-            label: 'PENDING',
+            label: 'PENDIENTE',
             color: '#ffffff',
             style: 'solid' as const,
           },
@@ -203,7 +203,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       }
       const res = await apiFetchJson('/api/pha-analysis/section-ground-truth', { method: 'POST', body: payload })
       const body = SectionGroundTruthSaveSchema.parse(res.json ?? {})
-      if (!res.ok) throw new Error(body.error || `save failed (${res.status})`)
+      if (!res.ok) throw new Error(body.error || `No se pudo guardar (${res.status}).`)
       setExistingMeta({ version: payload.version, annotatedAt: payload.annotatedAt })
       setSaved(true)
 
@@ -217,11 +217,11 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
           const syncRes = await apiFetchJson(`/api/tracks/${encodeURIComponent(registryTrackId)}/ground-truth-sync`, { method: 'POST' })
           if (!syncRes.ok) {
             const syncBody = SyncResultSchema.safeParse(syncRes.json)
-            throw new Error((syncBody.success ? syncBody.data.error : null) || `registry sync failed (${syncRes.status})`)
+            throw new Error((syncBody.success ? syncBody.data.error : null) || `no se pudo actualizar el estado (${syncRes.status})`)
           }
         } catch (syncErr) {
           setSyncWarning(
-            `Ground Truth saved successfully, but the Track Registry's cached status could not be refreshed (${syncErr instanceof Error ? syncErr.message : String(syncErr)}). Reopen this editor to retry the refresh.`,
+            `Las secciones se guardaron, pero no se pudo actualizar el estado guardado del tema (${syncErr instanceof Error ? syncErr.message : String(syncErr)}). Volvé a abrir este editor para reintentar.`,
           )
         }
       }
@@ -240,7 +240,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
     <div style={pageContentStyle}>
       <SectionHeader title="Section Ground Truth Editor" subtitle={`${title} — ${artistLabel(artist)} · half-quadrature (0.5Q) resolution`} />
       <button onClick={onClose} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, marginBottom: 16 }}>
-        ← Back to Prepare
+        ← Volver a Preparar
       </button>
 
       <div style={{ marginBottom: 16, maxWidth: 900 }}>
@@ -248,24 +248,24 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       </div>
 
       <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 14 }}>
-        Click the waveform to snap to the nearest half-quadrature position (white PENDING marker), then ADD, or select an existing boundary below and MOVE it to the pending position.
+        Hacé clic en la forma de onda para marcar la media cuadratura más cercana (marca blanca PENDIENTE) y agregala, o elegí un límite de abajo y movelo ahí.
         {pendingIndex != null && (
-          <span style={{ color: colors.text }}> Pending: {halfQuadratureIndexToLabel(pendingIndex)}.</span>
+          <span style={{ color: colors.text }}> Pendiente: {halfQuadratureIndexToLabel(pendingIndex)}.</span>
         )}
       </div>
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
         <button onClick={handleAdd} disabled={!canAdd} style={{ ...(canAdd ? buttonPrimary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Plus size={13} /> Add Section Boundary
+          <Plus size={13} /> Agregar límite
         </button>
         <button onClick={handleDelete} disabled={!selected} style={{ ...(selected ? buttonPrimary : buttonDisabled), background: selected ? colors.dangerSolid : undefined, display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Trash2 size={13} /> Delete Selected
+          <Trash2 size={13} /> Borrar el elegido
         </button>
         <button onClick={handleMove} disabled={!canMove} style={{ ...(canMove ? buttonPrimary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Move size={13} /> Move Selected to Pending
+          <Move size={13} /> Mover el elegido a la marca
         </button>
         <button onClick={handleSave} disabled={!canSave} style={{ ...(canSave ? buttonPrimary : buttonDisabled), background: canSave ? colors.goodSolid : undefined, display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Save size={13} /> {saving ? 'Saving…' : 'Save'}
+          <Save size={13} /> {saving ? 'Guardando…' : 'Guardar'}
         </button>
       </div>
 
@@ -277,13 +277,13 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
         </div>
       )}
       {saveError && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 14 }}>{saveError}</div>}
-      {saved && !saveError && <div style={{ fontSize: 11.5, color: colors.good, marginBottom: 14 }}>Saved (version {existingMeta?.version}).</div>}
+      {saved && !saveError && <div style={{ fontSize: 11.5, color: colors.good, marginBottom: 14 }}>Guardado (versión {existingMeta?.version}).</div>}
       {syncWarning && <div style={{ fontSize: 11.5, color: colors.warn, marginBottom: 14 }}>⚠ {syncWarning}</div>}
 
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 320px' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>Boundaries ({sortedBoundaries.length})</div>
-          {sortedBoundaries.length === 0 && <div style={{ color: colors.textFaint, fontSize: 12 }}>No boundaries yet.</div>}
+          <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>Límites ({sortedBoundaries.length})</div>
+          {sortedBoundaries.length === 0 && <div style={{ color: colors.textFaint, fontSize: 12 }}>Todavía no hay límites.</div>}
           {sortedBoundaries.map((b) => (
             <div
               key={b.id}
@@ -306,12 +306,12 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
 
         <div style={{ flex: '1 1 320px' }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
-            Derived Sections ({sections.length})
+            Secciones resultantes ({sections.length})
           </div>
-          {sortedBoundaries.length < 2 && <div style={{ color: colors.textFaint, fontSize: 12 }}>Need at least 2 boundaries to derive a section.</div>}
+          {sortedBoundaries.length < 2 && <div style={{ color: colors.textFaint, fontSize: 12 }}>Hacen falta al menos 2 límites para formar una sección.</div>}
           {sections.map((s) => (
             <div key={s.id} style={{ padding: '8px 10px', marginBottom: 6, borderRadius: 8, background: colors.card, border: `1px solid ${colors.cardBorder}`, fontSize: 12.5 }}>
-              <strong>SECTION {s.index}</strong> — {s.startLabel} → {s.endLabel} — {s.durationQuadratures}Q
+              <strong>SECCIÓN {s.index}</strong> — {s.startLabel} → {s.endLabel} — {s.durationQuadratures}Q
             </div>
           ))}
         </div>

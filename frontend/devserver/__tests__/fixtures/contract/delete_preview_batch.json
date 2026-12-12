@@ -5,9 +5,9 @@
  "url": "/api/rekordbox-review/delete-preview-batch",
  "request": {
   "keys": [
-   "46876478",
-   "73721745",
-   "106719059"
+   "108424102",
+   "267684948",
+   "175203761"
   ]
  },
  "schema": "BatchDeletePreview",
@@ -17,47 +17,19 @@
   "tracks": [
    {
     "ok": true,
-    "contentId": "46876478",
-    "title": "Babasónicos - Cómo Eran Las Cosas",
-    "path": "C:/MediaHuman/Warm up/Babasónicos - Cómo Eran Las Cosas.wav",
-    "playlists": [],
-    "cueCount": 15,
-    "cascadeCounts": {
-     "ContentActiveCensor": 0,
-     "ContentCue": 1,
-     "ContentFile": 4,
-     "DjmdActiveCensor": 0,
-     "DjmdCue": 15,
-     "DjmdMixerParam": 1,
-     "DjmdSongHistory": 3,
-     "DjmdSongHotCueBanklist": 0,
-     "DjmdSongMyTag": 0,
-     "DjmdSongPlaylist": 0,
-     "DjmdSongRelatedTracks": 0,
-     "DjmdSongSampler": 0,
-     "DjmdSongTagList": 0
-    },
-    "hasDecision": true,
-    "hasVocalAnswers": true,
-    "inTrackRegistry": false,
-    "rekordboxOpen": false,
-    "key": "46876478"
-   },
-   {
-    "ok": true,
-    "contentId": "73721745",
-    "title": "Closer To You (Extended Mix)",
-    "path": "C:/MediaHuman/Segunda tanda/Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
+    "contentId": "108424102",
+    "title": "Behind The Wheel (Soundexile Tribute remix)",
+    "path": "C:/MediaHuman/Segunda tanda/2AA.-Depeche Mode - Behind The Wheel (Soundexile Tribute remix).wav",
     "playlists": [
      "Groove"
     ],
-    "cueCount": 9,
+    "cueCount": 8,
     "cascadeCounts": {
      "ContentActiveCensor": 0,
      "ContentCue": 1,
      "ContentFile": 4,
      "DjmdActiveCensor": 0,
-     "DjmdCue": 9,
+     "DjmdCue": 8,
      "DjmdMixerParam": 1,
      "DjmdSongHistory": 6,
      "DjmdSongHotCueBanklist": 0,
@@ -71,15 +43,15 @@
     "hasVocalAnswers": true,
     "inTrackRegistry": true,
     "rekordboxOpen": false,
-    "key": "73721745"
+    "key": "108424102"
    },
    {
     "ok": true,
-    "contentId": "106719059",
-    "title": "Golden Flow (Berdu Remix)",
-    "path": "C:/MediaHuman/Primera tanda/IGCIØ - Golden Flow (Berdu Remix).wav",
+    "contentId": "267684948",
+    "title": "Your Call (Hernan Cattaneo & Mercurio Remix)",
+    "path": "C:/DJ_Ingestion/your_call__hernan_cattaneo___mercurio_remix_.mp3",
     "playlists": [
-     "Warm"
+     "Closing"
     ],
     "cueCount": 10,
     "cascadeCounts": {
@@ -89,7 +61,37 @@
      "DjmdActiveCensor": 0,
      "DjmdCue": 10,
      "DjmdMixerParam": 1,
-     "DjmdSongHistory": 10,
+     "DjmdSongHistory": 3,
+     "DjmdSongHotCueBanklist": 0,
+     "DjmdSongMyTag": 1,
+     "DjmdSongPlaylist": 1,
+     "DjmdSongRelatedTracks": 0,
+     "DjmdSongSampler": 0,
+     "DjmdSongTagList": 0
+    },
+    "hasDecision": true,
+    "hasVocalAnswers": true,
+    "inTrackRegistry": true,
+    "rekordboxOpen": false,
+    "key": "267684948"
+   },
+   {
+    "ok": true,
+    "contentId": "175203761",
+    "title": "Time Machine (Imal SL Remix)",
+    "path": "C:/MediaHuman/Warm up/ALPHA21 & JUNIOR (SL) - Time Machine (Imal SL Remix).wav",
+    "playlists": [
+     "Warm"
+    ],
+    "cueCount": 5,
+    "cascadeCounts": {
+     "ContentActiveCensor": 0,
+     "ContentCue": 1,
+     "ContentFile": 4,
+     "DjmdActiveCensor": 0,
+     "DjmdCue": 5,
+     "DjmdMixerParam": 1,
+     "DjmdSongHistory": 9,
      "DjmdSongHotCueBanklist": 0,
      "DjmdSongMyTag": 1,
      "DjmdSongPlaylist": 1,
@@ -101,7 +103,7 @@
     "hasVocalAnswers": false,
     "inTrackRegistry": true,
     "rekordboxOpen": false,
-    "key": "106719059"
+    "key": "175203761"
    }
   ],
   "rekordboxOpen": false

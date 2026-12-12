@@ -7,6 +7,6 @@ import type { PricingStatus } from './discoveryProvider'
  * button that takes the user TO Bandcamp, still varies by price: the "(set $0)" hint only makes sense for a
  * release that can actually be set to $0. */
 export function openInBandcampLabel(pricingStatus: PricingStatus, opened: boolean): string {
-  if (opened) return 'Opened in Bandcamp ↗ (open again)'
-  return pricingStatus === 'FREE_NYP' ? 'Download manually on Bandcamp (set $0)' : 'Open in Bandcamp'
+  if (opened) return 'Abierto en Bandcamp ↗ (abrir de nuevo)'
+  return pricingStatus === 'FREE_NYP' ? 'Bajarlo a mano en Bandcamp (poné $0)' : 'Abrir en Bandcamp'
 }

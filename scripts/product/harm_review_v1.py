@@ -26,6 +26,7 @@ import harm_plan_store_v1 as hps  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
 import rekordbox_adapter_v1 as ra  # noqa: E402
+from text_names_v1 import display_name  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
 import review_decisions as rd  # noqa: E402
 from review_flags import compute_flags, summarize  # noqa: E402
@@ -58,6 +59,12 @@ def content_ids_by_path(session, tables) -> dict[str, str]:
     return {k: ids[0] for k, ids in found.items() if len(ids) == 1}
 
 
+def names_by_content_id(session, tables) -> dict[str, tuple[str, str]]:
+    """{ContentID: (artist, title)} of every live Rekordbox row. Read-only."""
+    return {str(c.ID): (str(c.ArtistName or ""), str(c.Title or ""))
+            for c in session.query(tables.DjmdContent).all() if not getattr(c, "rb_local_deleted", 0)}
+
+
 def _with_resolved_content_ids(plans: list[dict], content_id_by_path: dict[str, str]) -> list[dict]:
     """A track PHA analysed before it had a Rekordbox row arrives with no content_id (new-library plans never
     carry one). If Rekordbox now has it at that exact path, it is that Rekordbox track: same id every other
@@ -78,7 +85,8 @@ def _with_resolved_content_ids(plans: list[dict], content_id_by_path: dict[str, 
 
 
 def known_tracks(sync_module, forgotten_keys: set[str], dedupe_by_path, store_dir: Path | None = None,
-                 audio_identity_dedupe=True, content_id_by_path: dict[str, str] | None = None) -> list[dict]:
+                 audio_identity_dedupe=True, content_id_by_path: dict[str, str] | None = None,
+                 names: dict[str, tuple[str, str]] | None = None) -> list[dict]:
     """Every track this app knows about, regardless of scheme or HARM status - content_id/track/path/
     source only, no cues, no scheme-specific reconstruction (that machinery - vq.apply_to_plan(),
     _with_rhythm_rule() - is the OLD path, not used here). ``sync_module``/``dedupe_by_path`` are passed in
@@ -100,8 +108,10 @@ def known_tracks(sync_module, forgotten_keys: set[str], dedupe_by_path, store_di
     if audio_identity_dedupe:
         plans, _duplicates = tf.dedupe_by_audio_identity(
             plans, lambda cid, path: _cached_audio_sha256(cid, path, store_dir))
-    return [{"content_id": p.get("content_id"), "track": p.get("track"), "path": p.get("path"),
-            "source": p.get("source")} for p in plans]
+    names = names or {}
+    return [{"content_id": p.get("content_id"),
+             "track": display_name(p.get("track"), *names.get(str(p.get("content_id")), ("", ""))),
+             "path": p.get("path"), "source": p.get("source")} for p in plans]
 
 
 def _key_for(plan: dict) -> str:
@@ -147,6 +157,9 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
              # True = writing this track WOULD change Rekordbox (harm_write_v1.dry_run's own WOULD_WRITE); False = Rekordbox already
              # has exactly these cues (NOOP_ALREADY_CURRENT); None = not known (no vigente plan / a manual edit blocks it).
              "wouldWrite": None,
+             # why there is no plan when it is not a matter of waiting: the audio file is gone, or PHA finished
+             # analysing the track (it has voice scores) and Rekordbox has its grid, yet no plan was ever stored.
+             "audioMissing": not (audio_path and Path(audio_path).is_file()), "planMissing": False,
              "decision": rd.empty_decision(str(content_id), {"content_id": content_id}, None),
              # 2026-11-13 (second real crash found running the app for real, same pattern: entry.summary.
              # auto_eligible read unconditionally in TrackReviewActions - ReviewSection.tsx - with no
@@ -160,6 +173,9 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     remark = hd.sections_to_remark(str(content_id))
     entry["padNotes"] = [remark] if remark else []
     if st["status"] != hps.VIGENTE:
+        if grid and not entry["audioMissing"] and hps.load(content_id, store_dir) is None:
+            import vocal_questions as vq
+            entry["planMissing"] = vq.new_library_native_file(audio_path) is not None
         entry["eligibilityReason"] = {
             hps.PENDIENTE: "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
             hps.DESACTUALIZADO: f"Plan desactualizado ({st.get('detail')}) - hace falta recalcular.",

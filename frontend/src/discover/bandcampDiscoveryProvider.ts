@@ -269,7 +269,7 @@ function mergeDedup(target: Map<string, Candidate>, incoming: Candidate[]) {
 function buildResult(candidate: Candidate, tralbum: TralbumBlob | null, tags: string[]): DiscoveryResult {
   const seed = candidate.seed
   const title = seed?.primary_text || tralbum?.current?.title || '(untitled)'
-  const artist = seed?.secondary_text || tralbum?.artist || 'Unknown artist'
+  const artist = seed?.secondary_text || tralbum?.artist || 'Artista desconocido'
   const artworkUrl = buildArtworkUrl(seed?.art_id ?? tralbum?.art_id)
   const genreText = seed?.genre_text
   const trackId = seed?.type === 't' ? seed.id : (seed?.featured_track?.id ?? (tralbum?.item_type === 'track' ? tralbum?.id : tralbum?.trackinfo?.[0]?.id))

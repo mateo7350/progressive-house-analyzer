@@ -37,7 +37,7 @@ export async function pollAnalysisRun(runId: string, onStage?: (stage: string) =
   while (true) {
     await new Promise((r) => setTimeout(r, 2000))
     const poll = await apiFetchJson(`/api/pha-analysis/status?runId=${encodeURIComponent(runId)}`)
-    if (!poll.ok) throw new Error(`lost track of analysis run (${poll.status})`)
+    if (!poll.ok) throw new Error(`Se perdió el seguimiento del análisis (${poll.status}).`)
     const { status, summary } = AnalysisStatusSchema.parse(poll.json)
     if (status?.stage) onStage?.(status.stage)
     if (summary) return summary as unknown as RealAnalysisSummary
@@ -54,7 +54,7 @@ export async function runPhaAnalysis(args: { audioPath: string; sourceUrl?: stri
   const res = await apiFetchJson('/api/pha-analysis/run', { method: 'POST', body: { audioPath: args.audioPath, sourceUrl: args.sourceUrl, force: args.force } })
   if (res.status !== 202) {
     const body = AnalysisRunErrorSchema.safeParse(res.json)
-    throw new Error((body.success ? body.data.error : null) || `analyze failed to start (${res.status})`)
+    throw new Error((body.success ? body.data.error : null) || `No se pudo empezar el análisis (${res.status}).`)
   }
   const { runId } = AnalysisRunStartSchema.parse(res.json)
   return pollAnalysisRun(runId, onStage)

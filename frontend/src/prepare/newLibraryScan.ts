@@ -67,7 +67,7 @@ function toTrack(raw: RawScannedTrack, registryIndex: Map<string, string>): Trac
     identity: {
       id: raw.audioPath, // UI-local key only - see TrackIdentity.id's own doc comment
       title: s.title || '(untitled)',
-      artist: s.artist || 'Unknown artist',
+      artist: s.artist || 'Artista desconocido',
       release: s.release || undefined,
       source: 'bandcamp',
       sourceUrl: s.sourceUrl || undefined,

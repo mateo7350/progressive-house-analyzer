@@ -2,27 +2,27 @@
  "name": "delete-preview--vigente",
  "state": "vigente, no doubts, decision approved",
  "method": "GET",
- "url": "/api/rekordbox-review/delete-preview?key=73721745",
+ "url": "/api/rekordbox-review/delete-preview?key=267684948",
  "request": null,
  "schema": "DeletePreview",
  "httpStatus": 200,
  "body": {
   "ok": true,
-  "contentId": "73721745",
-  "title": "Closer To You (Extended Mix)",
-  "path": "C:/MediaHuman/Segunda tanda/Lost Miracle, Sébastien Léger, Roy Rosenfeld - Closer To You (Extended Mix).wav",
+  "contentId": "267684948",
+  "title": "Your Call (Hernan Cattaneo & Mercurio Remix)",
+  "path": "C:/DJ_Ingestion/your_call__hernan_cattaneo___mercurio_remix_.mp3",
   "playlists": [
-   "Groove"
+   "Closing"
   ],
-  "cueCount": 9,
+  "cueCount": 10,
   "cascadeCounts": {
    "ContentActiveCensor": 0,
    "ContentCue": 1,
    "ContentFile": 4,
    "DjmdActiveCensor": 0,
-   "DjmdCue": 9,
+   "DjmdCue": 10,
    "DjmdMixerParam": 1,
-   "DjmdSongHistory": 6,
+   "DjmdSongHistory": 3,
    "DjmdSongHotCueBanklist": 0,
    "DjmdSongMyTag": 1,
    "DjmdSongPlaylist": 1,
@@ -34,7 +34,7 @@
   "hasVocalAnswers": true,
   "inTrackRegistry": true,
   "rekordboxOpen": false,
-  "key": "73721745"
+  "key": "267684948"
  },
  "note": null
 }

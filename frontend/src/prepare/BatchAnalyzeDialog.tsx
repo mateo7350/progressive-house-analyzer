@@ -73,7 +73,7 @@ export default function BatchAnalyzeDialog({ keys, entries, onClose, onDone }: {
           <>
             <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 14, lineHeight: 1.6 }}>
               {alreadyAnalyzed > 0
-                ? `${alreadyAnalyzed} de estos ${targets.length} ya tiene análisis (grid). Elegí qué hacer con esos.`
+                ? `${alreadyAnalyzed} de estos ${targets.length} ya tiene análisis (grilla). Elegí qué hacer con esos.`
                 : 'Ninguno de estos tracks tiene análisis todavía.'}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
@@ -90,7 +90,7 @@ export default function BatchAnalyzeDialog({ keys, entries, onClose, onDone }: {
                 <input type="radio" name="force-choice" checked={choice === 'force'} onChange={() => setChoice('force')} style={{ marginTop: 2 }} />
                 <span>
                   Forzar re-análisis de todos
-                  <div style={{ fontSize: 10.5, color: colors.textFaint }}>Vuelve a correr el pipeline completo sobre los {targets.length}, incluso los que ya tenían análisis.</div>
+                  <div style={{ fontSize: 10.5, color: colors.textFaint }}>Vuelve a correr el análisis completo sobre los {targets.length}, incluso los que ya tenían análisis.</div>
                 </span>
               </label>
             </div>
@@ -103,7 +103,7 @@ export default function BatchAnalyzeDialog({ keys, entries, onClose, onDone }: {
 
         {running && queue && (
           <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 8 }}>
-            Analizando {queue.current} de {queue.total}: <b>{queue.title}</b> ({queue.stage ?? 'starting'})
+            Analizando {queue.current} de {queue.total}: <b>{queue.title}</b> ({queue.stage ?? 'empezando'})
           </div>
         )}
 

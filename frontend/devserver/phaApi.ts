@@ -15,6 +15,7 @@ import { createRequestGuard } from './requestGuard'
 import type { SubsonicCredentials } from './subsonicClient'
 import { createTrackRegistryProxyApi } from './trackRegistryProxyPlugin'
 import { SendToRekordboxQueueWorker } from './sendToRekordboxQueueWorker'
+import { HarmPlanPoller } from './harmPlanPoller'
 import { RekordboxAnalyzedPoller } from './rekordboxAnalyzedPoller'
 
 export interface PhaApiOptions {
@@ -85,6 +86,9 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
   )
   trackRegistry.sendQueueWorker.start()
   trackRegistry.analyzedPoller.start()
+  // Plans of newly analyzed tracks, computed on their own (see harmPlanPoller.ts).
+  const plans = new HarmPlanPoller({ registryPath: options.sendToRekordboxRegistryPath, onPlanned: (n) => trackRegistry.analyzedPoller.noteAdvanced(n) })
+  plans.start()
   const handle = chainMiddlewares([
     createRequestGuard(), // first: /api/* only from the PHA page or a local program (see requestGuard.ts)
     (req, res, next) => {
@@ -110,6 +114,7 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
         analysis.worker.stopTicking()
         trackRegistry.sendQueueWorker.stopTicking()
         trackRegistry.analyzedPoller.stop()
+        plans.stop()
         await review.close()
       })()),
   }

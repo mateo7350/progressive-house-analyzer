@@ -121,14 +121,8 @@ def _n_quadratures_upper_bound(grid: list[dict]) -> int:
     return max(0, len(grid) // 32)
 
 
-def _native_vocal(old_row: dict | None) -> list[dict] | None:
-    if not old_row or not old_row.get("audio_sha256"):
-        return None
-    path = vq.LIBRARY / "vocal" / f"{old_row['audio_sha256']}.json"
-    if not path.is_file():
-        return None
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    return payload["native"] if isinstance(payload, dict) else payload
+def _native_vocal(old_row: dict | None, audio_path: str | None = None) -> list[dict] | None:
+    return vq.native_scores((old_row or {}).get("audio_sha256"), audio_path)
 
 
 def _overlap(a_start: float, a_end: float, b_start: float, b_end: float) -> float:
@@ -415,7 +409,7 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
     old_row = old_rows.get(content_id)
     consumption = {}
     try:
-        native_vocal = _native_vocal(old_row)
+        native_vocal = _native_vocal(old_row, path)
         if native_vocal is None:
             hps.save_failure(content_id, "sin evidencia de voz (native vocal) para este track", fp, store_dir)
             return {**base, "result": "fallo_esperado", "detail": "sin evidencia de voz (native vocal)"}

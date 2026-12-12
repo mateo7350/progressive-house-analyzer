@@ -5,7 +5,7 @@
 import { z } from 'zod'
 import type {
   BarPos, BatchDeletePreviewRow, BatchDeleteResultRow, BatchForgetResultRow, CurrentCue, DecisionData, DeletePreview, DeleteResult,
-  DudaCandidate, DudaQuestion, PhaseCue, PhaseOption, PhraseInfo, PlaylistGroup, PreviewCue, ReviewEntry, ReviewFlag, ReviewPreview, TrackLibrary,
+  DudaCandidate, DudaQuestion, PhaseCue, PhaseOption, PhraseInfo, PlaylistGroup, PreviewCue, ReviewEntry, ReviewFlag, ReviewPreview,
 } from '../prepare/reviewLogic'
 import type { PreviewQuadrature, QuadratureInfo } from '../prepare/editModeLogic'
 
@@ -67,6 +67,8 @@ const ReviewEntryObject = z.object({
   sectionPads: num.optional(),
   padNotes: z.array(str).optional(),
   manualEdit: z.boolean().optional(),
+  audioMissing: z.boolean().optional(),
+  planMissing: z.boolean().optional(),
   takeableHotCues: num.optional(),
   groups: z.array(str).optional(),
   sectionsState: z.enum(['sin_marcar', 'parciales', 'completas']).optional(),
@@ -77,10 +79,10 @@ export const ReviewEntrySchema: z.ZodType<ReviewEntry> = ReviewEntryObject
 
 export const PlaylistGroupSchema: z.ZodType<PlaylistGroup> = z.object({
   id: str, name: str, kind: z.enum(['rekordbox', 'm3u8', 'registry', 'none']), label: str, active: z.boolean(), total: num,
-  questions: numNull.optional(), pending: numNull.optional(),
+  questions: numNull.optional(), pending: numNull.optional(), keys: z.array(str).nullable().optional(), rekordboxTotal: numNull.optional(),
 })
 
-export const TrackLibrarySchema: z.ZodType<TrackLibrary> = z.object({ id: str, name: str, createdAt: str })
+export const TrackLibrarySchema = z.object({ id: str, name: str, createdAt: str })
 
 const PreviewCueSchema: z.ZodType<PreviewCue> = z.object({
   index: numNull, cue: str, state_bits: str, color_label: strNull, color: numNull, analyzer_ms: num, ms: numNull, simple_ms: numNull,

@@ -64,36 +64,36 @@ const COLOR_HEX: Record<string, string> = {
 // progressive house specifically stays the job of the keyword filter and
 // relevanceEngine.ts's tag rules, never this dropdown.
 export const GENRE_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: 'all', label: 'All genres' },
-  { value: 'electronic', label: 'Electronic' },
-  { value: 'alternative', label: 'Alternative' },
+  { value: 'all', label: 'Todos los géneros' },
+  { value: 'electronic', label: 'Electrónica' },
+  { value: 'alternative', label: 'Alternativa' },
   { value: 'ambient', label: 'Ambient' },
   { value: 'blues', label: 'Blues' },
-  { value: 'classical', label: 'Classical' },
-  { value: 'comedy', label: 'Comedy' },
+  { value: 'classical', label: 'Clásica' },
+  { value: 'comedy', label: 'Comedia' },
   { value: 'country', label: 'Country' },
-  { value: 'devotional', label: 'Devotional' },
+  { value: 'devotional', label: 'Devocional' },
   { value: 'experimental', label: 'Experimental' },
   { value: 'folk', label: 'Folk' },
   { value: 'hip-hop-rap', label: 'Hip-Hop/Rap' },
   { value: 'jazz', label: 'Jazz' },
-  { value: 'kids', label: 'Kids' },
+  { value: 'kids', label: 'Infantil' },
   { value: 'metal', label: 'Metal' },
   { value: 'pop', label: 'Pop' },
   { value: 'punk', label: 'Punk' },
   { value: 'r-b-soul', label: 'R&B/Soul' },
   { value: 'reggae', label: 'Reggae' },
   { value: 'rock', label: 'Rock' },
-  { value: 'soundtrack', label: 'Soundtrack' },
-  { value: 'spoken-word', label: 'Spoken Word' },
-  { value: 'world', label: 'World' },
+  { value: 'soundtrack', label: 'Bandas sonoras' },
+  { value: 'spoken-word', label: 'Hablado' },
+  { value: 'world', label: 'Músicas del mundo' },
 ]
 
 const PRICING_LABEL: Record<PricingStatus, string> = {
-  FREE_NYP: 'FREE / NYP $0',
-  MINIMUM_PRICE: 'NYP, min. price',
-  FIXED_PRICE: 'Fixed price',
-  UNKNOWN: 'Pricing unknown',
+  FREE_NYP: 'GRATIS / A VOLUNTAD $0',
+  MINIMUM_PRICE: 'A voluntad, con mínimo',
+  FIXED_PRICE: 'Precio fijo',
+  UNKNOWN: 'Precio desconocido',
 }
 const PRICING_COLOR: Record<PricingStatus, string> = {
   FREE_NYP: colors.good,
@@ -110,24 +110,24 @@ const PRICING_WASH: Record<PricingStatus, string> = {
 }
 
 const INSPECT_ERROR_MESSAGE: Record<InspectError, string> = {
-  invalid_url: 'Not a valid Bandcamp track/album URL (expected something like https://artist.bandcamp.com/track/... or /album/...).',
-  rate_limited: 'BANDCAMP RATE LIMITED THIS REQUEST. Try again in a moment.',
-  network_error: 'Network error reaching Bandcamp for this URL. Try again.',
-  schema_error: 'Unexpected response from Bandcamp for this URL (schema changed or malformed).',
+  invalid_url: 'No es un link válido de tema o álbum de Bandcamp (se espera algo como https://artista.bandcamp.com/track/... o /album/...).',
+  rate_limited: 'Bandcamp frenó el pedido por exceso de consultas. Probá de nuevo en un rato.',
+  network_error: 'No se pudo conectar con Bandcamp para ese link. Probá de nuevo.',
+  schema_error: 'Bandcamp devolvió algo inesperado para ese link (cambió el formato o vino mal).',
 }
 
 const RELEASE_ERROR_MESSAGE: Record<ReleaseError, string> = {
   ...INSPECT_ERROR_MESSAGE,
-  invalid_url: 'Not a Bandcamp album, EP or track link (expected something like https://artist.bandcamp.com/album/...).',
-  not_a_release: "That page has no track list - paste an album, EP or track link (not an artist or label page).",
+  invalid_url: 'No es un link de álbum, EP o tema de Bandcamp (se espera algo como https://artista.bandcamp.com/album/...).',
+  not_a_release: 'Esa página no tiene lista de temas: pegá un link de álbum, EP o tema (no de artista ni de sello).',
 }
 
 function formatPrice(r: DiscoveryResult): string | null {
   const { pricing } = r
   if (pricing.status === 'UNKNOWN') return null
   const currency = pricing.currency ?? 'USD'
-  if (pricing.status === 'FREE_NYP') return 'from $0'
-  if (pricing.minimumPrice != null) return `min ${currency} ${pricing.minimumPrice.toFixed(2)}`
+  if (pricing.status === 'FREE_NYP') return 'desde $0'
+  if (pricing.minimumPrice != null) return `mín. ${currency} ${pricing.minimumPrice.toFixed(2)}`
   return null
 }
 
@@ -421,14 +421,14 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
       // cases) - otherwise go straight to song listing.
       let albumId = owned.matchedAlbumId
       if (!albumId) {
-        throw new Error('no matched album id - refresh collection again')
+        throw new Error('No sé qué álbum de tu colección es: volvé a revisar la colección.')
       }
       const songs = await collectionProvider.getAlbumSongs(albumId)
-      if (songs.length === 0) throw new Error('album has no songs in Subsonic')
+      if (songs.length === 0) throw new Error('El álbum no tiene temas en Subsonic.')
       const paths: string[] = []
       for (const song of songs) {
         const outcome = await collectionProvider.downloadTrack(song)
-        if (!outcome.ok || !outcome.audioPath) throw new Error(outcome.error || 'download failed')
+        if (!outcome.ok || !outcome.audioPath) throw new Error(outcome.error || 'La descarga falló.')
         paths.push(outcome.audioPath)
       }
       setDownloadedPaths((prev) => ({ ...prev, [result.id]: paths }))
@@ -461,7 +461,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         rawBody: file,
       })
       const body = ImportResultSchema.parse(res.json ?? {})
-      if (!res.ok) throw new Error(body.message || body.error || `import failed (${res.status})`)
+      if (!res.ok) throw new Error(body.message || body.error || `La importación falló (${res.status}).`)
       const files = body.files
       const paths: string[] = files.map((f) => f.audioPath)
       setImportedPaths((prev) => ({ ...prev, [result.id]: paths }))
@@ -516,7 +516,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             <button
               onClick={() => (r.streamPath ? streamToggles.current[r.id]?.() : togglePreview(r))}
               disabled={!r.previewEmbedUrl && !r.streamPath}
-              title={r.streamPath ? 'Play / pause preview' : r.previewEmbedUrl ? 'Prelisten (official Bandcamp embed)' : 'No preview available'}
+              title={r.streamPath ? 'Escuchar / pausar' : r.previewEmbedUrl ? 'Escuchar (reproductor oficial de Bandcamp)' : 'Sin audio para escuchar'}
               style={{
                 width: 64,
                 height: 64,
@@ -551,7 +551,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
 
         {isPlaying && (
           <button onClick={() => togglePreview(r)} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
-            <Square size={12} /> Stop preview
+            <Square size={12} /> Cortar
           </button>
         )}
 
@@ -567,7 +567,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             onPlayingChange={(p) => setStreamPlayingId((prev) => (p ? r.id : prev === r.id ? null : prev))}
           />
         ) : (
-          !r.previewEmbedUrl && <div style={{ fontSize: 10.5, color: colors.textFaint }}>No public preview available</div>
+          !r.previewEmbedUrl && <div style={{ fontSize: 10.5, color: colors.textFaint }}>Sin audio público para escuchar</div>
         )}
 
         {r.tags.length > 0 && (
@@ -619,7 +619,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         </div>
 
         <input
-          placeholder="Comment (optional)"
+          placeholder="Comentario (opcional)"
           value={c.comment}
           onChange={(e) => setClassifyField(r.id, { comment: e.target.value })}
           style={{ ...inputStyle, fontSize: 12, height: 32 }}
@@ -627,9 +627,9 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
 
         {ownedInfo[r.id] && (
           <div style={{ fontSize: 10, color: ownedInfo[r.id]?.status === 'YES' ? colors.good : ownedInfo[r.id]?.status === 'NO' ? colors.textFaint : colors.warn }}>
-            {ownedInfo[r.id]?.status === 'YES' && '✓ ACQUIRED (in your collection)'}
-            {ownedInfo[r.id]?.status === 'NO' && 'NOT ACQUIRED'}
-            {ownedInfo[r.id]?.status === 'UNKNOWN' && 'OWNERSHIP UNKNOWN'}
+            {ownedInfo[r.id]?.status === 'YES' && '✓ Ya lo tenés (en tu colección)'}
+            {ownedInfo[r.id]?.status === 'NO' && 'No lo tenés'}
+            {ownedInfo[r.id]?.status === 'UNKNOWN' && 'No sé si lo tenés'}
           </div>
         )}
         {(() => {
@@ -641,9 +641,9 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
               return (
                 <div>
                   <div style={{ ...buttonPrimary, background: colors.goodSolid, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
-                    <Check size={13} /> Downloaded ({downloadedPaths[r.id]?.length ?? 0} file{(downloadedPaths[r.id]?.length ?? 0) === 1 ? '' : 's'})
+                    <Check size={13} /> Descargado ({downloadedPaths[r.id]?.length ?? 0} {(downloadedPaths[r.id]?.length ?? 0) === 1 ? 'archivo' : 'archivos'})
                   </div>
-                  <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>workflowStatus: ready_for_prepare</div>
+                  <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>Listo para preparar</div>
                 </div>
               )
             }
@@ -655,7 +655,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                   style={{ ...(dlState === 'downloading' ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}
                 >
                   <Download size={13} />
-                  {dlState === 'downloading' ? 'Downloading…' : 'Download Official'}
+                  {dlState === 'downloading' ? 'Descargando…' : 'Descargar de tu colección'}
                 </button>
                 {dlState === 'error' && <div style={{ fontSize: 10.5, color: colors.danger, marginTop: 4 }}>{downloadError[r.id]}</div>}
               </div>
@@ -674,9 +674,9 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             return (
               <div>
                 <div style={{ ...buttonPrimary, background: colors.goodSolid, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
-                  <Check size={13} /> Imported ({importedPaths[r.id]?.length ?? 0} file{(importedPaths[r.id]?.length ?? 0) === 1 ? '' : 's'})
+                  <Check size={13} /> Importado ({importedPaths[r.id]?.length ?? 0} {(importedPaths[r.id]?.length ?? 0) === 1 ? 'archivo' : 'archivos'})
                 </div>
-                <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>acquisition: MANUAL_BANDCAMP_DOWNLOAD · workflowStatus: READY_FOR_PREPARE</div>
+                <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>Descargado a mano desde Bandcamp · listo para preparar</div>
                 {importedPaths[r.id]?.map((p) => (
                   <div key={p} style={{ fontSize: 9.5, color: colors.textFaint, marginTop: 2, wordBreak: 'break-all' }}>{p}</div>
                 ))}
@@ -709,7 +709,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 }}
               >
                 <Upload size={13} />
-                {impState === 'importing' ? 'Importing…' : 'Import Downloaded File'}
+                {impState === 'importing' ? 'Importando…' : 'Importar el archivo descargado'}
                 <input
                   type="file"
                   // 2026-10-14: wav/aiff only (same IMPORTABLE_AUDIO_EXTS the server mirrors in
@@ -731,7 +731,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
               )}
               {impState === 'importing' && <LoadingIndicator label="Importando…" />}
               {impState === 'error' && <LoadingErrorNotice message={importError[r.id] ?? 'Error desconocido'} />}
-              {/* "No me interesa" (2026-10-14): muted on purpose, same visual weight as "Open in Bandcamp" - this
+              {/* "No me interesa" (2026-10-14): muted on purpose, same visual weight as the Bandcamp link - this
                   is a rare, one-way-feeling action (reversible from "Descartados" below, but the card itself
                   disappears immediately), never styled like the primary Import button. */}
               <button
@@ -760,8 +760,8 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
   return (
     <div style={pageContentStyle}>
       <SectionHeader
-        title="Discover"
-        subtitle="Bandcamp discovery → prelisten → classify → open in Bandcamp to acquire manually · nothing is checked out or downloaded automatically"
+        title="Descubrir"
+        subtitle="Buscar en Bandcamp → escuchar → clasificar → conseguirlo a mano en Bandcamp · nunca se compra ni se descarga nada solo"
       />
 
       <div style={{ ...segmentedTrack, marginBottom: 16 }}>
@@ -772,10 +772,10 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           }}
           style={segmentedItem(!showSearch && resultMode !== 'release')}
         >
-          Recommended for you
+          Para vos
         </button>
         <button onClick={() => setShowSearch(true)} style={segmentedItem(showSearch)}>
-          Search
+          Buscar
         </button>
       </div>
 
@@ -809,14 +809,14 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
 
       <div style={{ display: 'flex', gap: 10, marginBottom: releaseError ? 6 : 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <input
-          placeholder="Paste a Bandcamp album / EP link to load all its tracks"
+          placeholder="Pegá un link de álbum o EP de Bandcamp para ver todos sus temas"
           value={releaseUrlInput}
           onChange={(e) => setReleaseUrlInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && loadRelease()}
           style={{ ...inputStyle, maxWidth: 460 }}
         />
         <button onClick={loadRelease} disabled={releaseLoading || !releaseUrlInput.trim()} style={releaseLoading || !releaseUrlInput.trim() ? buttonDisabled : buttonSecondary}>
-          {releaseLoading ? 'Loading…' : 'Load tracks'}
+          {releaseLoading ? 'Cargando…' : 'Cargar temas'}
         </button>
       </div>
       {releaseError && <div style={{ fontSize: 12, color: colors.danger, marginBottom: 10 }}>{releaseError}</div>}
@@ -832,7 +832,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
               ))}
             </select>
             <input
-              placeholder="Keyword filter (e.g. progressive, deep, organic)"
+              placeholder="Palabra clave (p. ej. progressive, deep, organic)"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && runSearch()}
@@ -845,7 +845,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             setNameYourPriceOnly((v) => !v)
             setPage(1) // toggling this filter changes the visible set - back to page 1 (§2)
           }}
-          title="Instant filter on the results already shown below - does not re-search Bandcamp."
+          title="Filtra al instante los resultados de abajo; no vuelve a buscar en Bandcamp."
           style={{
             ...buttonSecondary,
             height: 36,
@@ -856,40 +856,40 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             fontWeight: 700,
           }}
         >
-          Only free / NYP $0
+          Solo gratis / a voluntad $0
         </button>
         {showSearch && (
           <button onClick={runSearch} disabled={loading} style={loading ? buttonDisabled : buttonPrimary}>
-            Search
+            Buscar
           </button>
         )}
         {!showSearch && (
           <button
             onClick={() => void loadRecommendations(true)}
             disabled={recommendationsLoading}
-            title="Rebuilds your Recommended-for-you feed from your downloaded tracks (and a small starter profile while you have few)."
+            title="Vuelve a armar las recomendaciones a partir de los temas que descargaste (y de un perfil inicial mientras tengas pocos)."
             style={recommendationsLoading ? buttonDisabled : buttonSecondary}
           >
-            Refresh recommendations
+            Actualizar recomendaciones
           </button>
         )}
         {allResults && (
           <button
             onClick={refreshCollection}
             disabled={refreshingCollection}
-            title="Checks which of the results currently shown below you already own in your Bandcamp collection (via Subsonic) - does not discover anything new."
+            title="Revisa cuáles de los resultados de abajo ya tenés en tu colección de Bandcamp (por Subsonic); no busca nada nuevo."
             style={{ ...(refreshingCollection ? buttonDisabled : buttonSecondary), display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <RefreshCw size={13} />
-            {refreshingCollection ? 'Refreshing…' : 'Refresh Collection (what do I already own?)'}
+            {refreshingCollection ? 'Revisando…' : 'Revisar mi colección (¿cuáles ya tengo?)'}
           </button>
         )}
       </div>
       <details style={{ marginBottom: 16, maxWidth: 720 }}>
-        <summary style={{ fontSize: 11, color: colors.textFaint, cursor: 'pointer' }}>Advanced: inspect a specific Bandcamp URL</summary>
+        <summary style={{ fontSize: 11, color: colors.textFaint, cursor: 'pointer' }}>Avanzado: mirar un link puntual de Bandcamp</summary>
         <div style={{ display: 'flex', gap: 8, marginTop: 8, marginBottom: 6, alignItems: 'center' }}>
           <input
-            placeholder="Bandcamp URL (e.g. https://artist.bandcamp.com/track/...)"
+            placeholder="Link de Bandcamp (p. ej. https://artista.bandcamp.com/track/...)"
             value={bandcampUrlInput}
             onChange={(e) => setBandcampUrlInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleInspect()}
@@ -901,7 +901,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             style={{ ...(inspecting || !bandcampUrlInput.trim() ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <SearchIcon size={13} />
-            {inspecting ? 'Inspecting…' : 'Inspect'}
+            {inspecting ? 'Mirando…' : 'Mirar'}
           </button>
         </div>
         {inspectError && <div style={{ color: colors.danger, fontSize: 12.5, marginBottom: 12 }}>{inspectError}</div>}
@@ -914,17 +914,17 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
 
       {collectionStatus && (
         <div style={{ fontSize: 11, marginBottom: 20, color: collectionStatus === 'connected' ? colors.good : colors.warn }}>
-          {collectionStatus === 'not_configured' && 'Subsonic not configured — see Settings for setup instructions.'}
-          {collectionStatus === 'auth_failed' && 'Subsonic authentication failed — check the credentials in frontend/.env.local.'}
-          {collectionStatus === 'unavailable' && 'Bandcamp Subsonic is unreachable right now.'}
-          {collectionStatus === 'connected' && 'Connected to your Bandcamp collection via Subsonic.'}
+          {collectionStatus === 'not_configured' && 'Subsonic sin configurar: las instrucciones están en Ajustes.'}
+          {collectionStatus === 'auth_failed' && 'Subsonic rechazó el acceso: revisá las credenciales en frontend/.env.local.'}
+          {collectionStatus === 'unavailable' && 'No se puede conectar con Subsonic de Bandcamp ahora.'}
+          {collectionStatus === 'connected' && 'Conectado a tu colección de Bandcamp por Subsonic.'}
         </div>
       )}
 
       {loading && <SkeletonCards count={6} />}
       {recommendationsPartial && resultMode === 'recommended' && !recommendationsLoading && (
         <div style={{ fontSize: 12, color: colors.warn, background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8, padding: '10px 14px', marginBottom: 12 }}>
-          Bandcamp did not answer some requests (likely rate limiting), so this list may be partial - try Refresh recommendations in a minute.
+          Bandcamp no contestó algunos pedidos (probablemente por exceso de consultas), así que la lista puede estar incompleta. Actualizá las recomendaciones en un minuto.
         </div>
       )}
       {recommendationsLoading && <SkeletonCards count={6} />}
@@ -934,27 +934,27 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         <div style={{ marginBottom: 16 }}>
           {diagnostics.rateLimited && (
             <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.warn, background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              BANDCAMP RATE LIMITED THIS REQUEST. Try again in a moment.
+              Bandcamp frenó el pedido por exceso de consultas. Probá de nuevo en un rato.
             </div>
           )}
           {!diagnostics.rateLimited && diagnostics.networkError && (
             <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.danger, background: colors.dangerWash, border: `1px solid ${colors.danger}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              NETWORK ERROR reaching Bandcamp for some candidates. Results below may be incomplete - try again.
+              No se pudo conectar con Bandcamp para algunos temas. Los resultados pueden estar incompletos; probá de nuevo.
             </div>
           )}
           {!diagnostics.rateLimited && !diagnostics.networkError && diagnostics.schemaError && (
             <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.danger, background: colors.dangerWash, border: `1px solid ${colors.danger}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              UNEXPECTED RESPONSE from Bandcamp for some candidates (schema changed or malformed). Results below may be incomplete.
+              Bandcamp devolvió algo inesperado para algunos temas (cambió el formato o vino mal). Los resultados pueden estar incompletos.
             </div>
           )}
           {!diagnostics.rateLimited && !diagnostics.networkError && !diagnostics.schemaError && allResults?.length === 0 && (
             <div style={{ fontSize: 12.5, color: colors.textDim, background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              No matching results this search - not an error, just nothing relevant (and priced as requested) right now.
+              Esta búsqueda no encontró nada. No es un error: ahora no hay nada que encaje (con el precio pedido).
             </div>
           )}
           <div style={{ fontSize: 10.5, color: colors.textFaint }}>
-            searched candidates: {diagnostics.searchedCandidates} · relevant found: {diagnostics.relevantFound} · FREE_NYP found: {diagnostics.freeNypFound} · rate limited: {diagnostics.rateLimited ? 'YES' : 'NO'}
-            {diagnostics.stoppedReason && ` · stopped: ${diagnostics.stoppedReason}`}
+            temas mirados: {diagnostics.searchedCandidates} · relevantes: {diagnostics.relevantFound} · gratis o a voluntad: {diagnostics.freeNypFound} · frenado por Bandcamp: {diagnostics.rateLimited ? 'sí' : 'no'}
+            {diagnostics.stoppedReason && ` · cortó por: ${diagnostics.stoppedReason}`}
           </div>
         </div>
       )}
@@ -962,11 +962,11 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
       {visibleResults && !loading && !recommendationsLoading && (
         <div key={resultMode} className="pha-enter">
           <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
-            {resultMode === 'recommended' ? 'Recommended for you' : resultMode === 'release' ? `${releaseInfo?.title ?? 'Release'} · ${releaseInfo?.artist ?? ''} — ${allResults?.length ?? 0} tracks` : 'Search results'}
+            {resultMode === 'recommended' ? 'Para vos' : resultMode === 'release' ? `${releaseInfo?.title ?? 'Lanzamiento'} · ${releaseInfo?.artist ?? ''} — ${allResults?.length ?? 0} temas` : 'Resultados'}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 16 }}>
             {visibleResults.map(renderCard)}
-            {visibleResults.length === 0 && <div style={{ color: colors.textFaint, fontSize: 13 }}>No results.</div>}
+            {visibleResults.length === 0 && <div style={{ color: colors.textFaint, fontSize: 13 }}>Sin resultados.</div>}
           </div>
           {priceFiltered && priceFiltered.length > 0 && (resultMode === 'search' || totalPages > 1) && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, justifyContent: 'center' }}>
@@ -975,17 +975,17 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 disabled={currentPage === 1}
                 style={currentPage === 1 ? buttonDisabled : buttonPrimary}
               >
-                Previous
+                Anterior
               </button>
               <span style={{ fontSize: 12, color: colors.textDim }}>
-                Page {currentPage} / {totalPages} ({priceFiltered.length} result{priceFiltered.length === 1 ? '' : 's'})
+                Página {currentPage} / {totalPages} ({priceFiltered.length} {priceFiltered.length === 1 ? 'resultado' : 'resultados'})
               </span>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
                 style={currentPage === totalPages ? buttonDisabled : buttonPrimary}
               >
-                Next
+                Siguiente
               </button>
             </div>
           )}

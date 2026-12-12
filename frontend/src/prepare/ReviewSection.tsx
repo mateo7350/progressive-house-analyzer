@@ -29,16 +29,14 @@ import {
 } from './editModeLogic'
 import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipsFor, hasCueDoubts,
-  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry, initialDraftFor, staleDecisionSummary,
-  draftToPayload, filterEntries, firstCueMs, formatMs, gridMarkers, hasCorrections, isDirty, jumpByPulses, categoryOf, questionIndex, staleApprovalNote, overviewMsAtFrac, withPendingApprovals, phraseLabel, reasonLabel, resetCue, triggerMarker,
+  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry, initialDraftFor,
+  draftToPayload, filterEntries, firstCueMs, formatMs, gridMarkers, hasCorrections, isDirty, jumpByPulses, categoryOf, questionIndex, overviewMsAtFrac, withPendingApprovals, phraseLabel, reasonLabel, resetCue, triggerMarker,
   shiftText, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
   type DecisionData, type DudaQuestion, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
-  ALL_LIBRARIES, UNASSIGNED_LIBRARY, filterByLibrary, libraryCounts, unassignedCount,
   SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, closeMarkWarning, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo,
-  openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind,
+  openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, avisoWhy as whyOfAviso, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind,
   type Severity, resultNotice,
 } from './reviewLogic'
-import type { LibraryState } from '../library/libraryState'
 
 // ------------------------------------------------------------------ shared state
 export interface ReviewState {
@@ -1398,16 +1396,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
       {avisoWhy && (
         <div data-aviso-why style={{ padding: '8px 10px', borderRadius: 8, background: colors.neutralWash, color: colors.textDim, fontSize: 12.5, marginBottom: 10, lineHeight: 1.5 }}>{avisoWhy}</div>
       )}
-      {entry.stale && (
-        <div style={{ padding: '8px 10px', borderRadius: 8, background: colors.neutralWash, color: colors.textDim, fontSize: 12, marginBottom: 10 }}>
-          <div>
-            <div>Tenés una decisión tomada sobre un plan anterior. No frena la escritura: se escriben los cues que ves ahora.</div>
-            {staleDecisionSummary(draftFromEntry(entry)) && (
-              <div style={{ marginTop: 2, color: colors.textDim }}>Tu decisión anterior (solo de referencia, ya no vigente): {staleDecisionSummary(draftFromEntry(entry))}</div>
-            )}
-          </div>
-        </div>
-      )}
       {chipsFor(entry).length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
           {chipsFor(entry).map((c) => (
@@ -1677,8 +1665,8 @@ function tramoOf(item: QueueItem): { start: number; end: number } | null {
  * change Rekordbox) and "avisos" (what needs something outside PHA). Splitting them is what keeps the review list to REAL questions. */
 export type ReviewView = 'revisar' | 'escribir' | 'avisos'
 
-export default function ReviewSection({ state, dudas, libraries, view = 'revisar', kindFilter = null, onKindFilter, avisoFilter = null, onAvisoFilter }: {
-  state: ReviewState; dudas: DudasState; libraries?: LibraryState; view?: ReviewView
+export default function ReviewSection({ state, dudas, view = 'revisar', kindFilter = null, onKindFilter, avisoFilter = null, onAvisoFilter }: {
+  state: ReviewState; dudas: DudasState; view?: ReviewView
   /** The question type the list is narrowed to (a pill of the «Para revisar» zone); null = every track with questions. */
   kindFilter?: QueueKind | null
   onKindFilter?: (k: QueueKind | null) => void
@@ -1694,7 +1682,6 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
   // "Marcar secciones": a marking SESSION across tracks (survives going to the next track, which remounts the detail)
   const [sectionsSession, setSectionsSession] = useState(false)
   const [playlist, setPlaylist] = useState<string>(ALL_GROUP)
-  const [library, setLibrary] = useState<string>(ALL_LIBRARIES)
   const [selectMode, setSelectMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
   const [batchDialogOpen, setBatchDialogOpen] = useState(false)
@@ -1710,15 +1697,7 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
     setPlaylist(id)
     savePersistedPlaylistFilter(id === ALL_GROUP ? null : id)
   }
-  const assignments = libraries?.assignments ?? {}
-  const libraryList = libraries?.libraries ?? []
-  const byLibrary = useMemo(() => filterByLibrary(entries, assignments, library), [entries, assignments, library])
-  const libCounts = useMemo(() => libraryCounts(entries, assignments), [entries, assignments])
-  const noLibrary = useMemo(() => unassignedCount(entries, assignments), [entries, assignments])
-  const byPlaylist = useMemo(() => filterByGroup(byLibrary, playlist), [byLibrary, playlist])
-  useEffect(() => {  // the chosen library was deleted in the Library view: back to every track, never an empty list
-    if (library !== ALL_LIBRARIES && library !== UNASSIGNED_LIBRARY && !libraryList.some((l) => l.id === library)) setLibrary(ALL_LIBRARIES)
-  }, [library, libraryList])
+  const byPlaylist = useMemo(() => filterByGroup(entries, playlist), [entries, playlist])
   const listed = useMemo(() => withPendingApprovals(byPlaylist, state.saves), [byPlaylist, state.saves])
   // ONE classification for the whole screen: what each track IS comes from its status and its open questions.
   const qi = useMemo(() => questionIndex(dudas.questions), [dudas.questions])
@@ -1782,10 +1761,8 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
   const failedSaves = Object.entries(state.saves).filter(([, sv]) => sv.status === 'failed')
   const writable = useMemo(() => batchWritable(byPlaylist).filter((e) => isReadyToWrite(e, qi)), [byPlaylist, qi])
   const scopeGroup = playlist === ALL_GROUP ? null : groups.find((g) => g.id === playlist) ?? null
-  const scopeLibrary = library === UNASSIGNED_LIBRARY ? 'sin librería' : libraryList.find((l) => l.id === library)?.name ?? null
-  const scopeLabel = (scopeGroup ? `«${groupLabel(scopeGroup)}»` : 'todas las playlists') + (scopeLibrary ? ` · librería «${scopeLibrary}»` : '')
+  const scopeLabel = scopeGroup ? `«${groupLabel(scopeGroup)}»` : 'todas las playlists'
   const filterSummary = [
-    scopeLibrary ? (library === UNASSIGNED_LIBRARY ? 'Sin librería' : scopeLibrary) : null,
     scopeGroup ? groupLabel(scopeGroup) : null,
     seccFilter ? `Secciones: ${seccFilter.replace('_', ' ')}` : null,
   ].filter(Boolean).join(' · ')
@@ -1795,7 +1772,7 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
     </button>
   )
   const progress = { sessionTotal, remaining: remainingTotal }
-  const avisoWhy = view === 'avisos' && selected ? (() => { const a = avisoOf(selected, qi); return a ? AVISO_META[a].why : null })() : null
+  const avisoWhy = view === 'avisos' && selected ? (() => { const a = avisoOf(selected, qi); return a ? whyOfAviso(selected, a) : null })() : null
   const emptyText = view === 'revisar' ? 'No hay temas con preguntas en este filtro.' : view === 'escribir' ? 'No hay temas listos para escribir: ninguno tiene cambios pendientes para Rekordbox.' : 'No hay avisos.'
 
   return (
@@ -1892,21 +1869,6 @@ export default function ReviewSection({ state, dudas, libraries, view = 'revisar
       </div>
       {filtersOpen && (
       <>
-      {libraryList.length > 0 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-          <span style={{ fontSize: 11, color: colors.textFaint }}>Librería PHA:</span>
-          {[
-            { id: ALL_LIBRARIES, label: 'Todas', n: null as number | null },
-            ...libraryList.map((l) => ({ id: l.id, label: l.name, n: libCounts.get(l.id) ?? 0 })),
-            ...(noLibrary > 0 ? [{ id: UNASSIGNED_LIBRARY, label: 'Sin librería', n: noLibrary }] : []),
-          ].map((o) => (
-            <button key={o.id} onClick={() => setLibrary(o.id)} style={{ ...smallBtn, ...(library === o.id ? { background: colors.accent, color: colors.accentText } : {}) }}>
-              {o.label}{o.n === null ? '' : ` (${o.n})`}
-            </button>
-          ))}
-        </div>
-      )}
-      {!state.playlistsAvailable && <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>Cerrá Rekordbox para ver las playlists de Rekordbox (por ahora solo se agrupa por descargas sin importar).</div>}
       {groups.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
           <button onClick={() => choosePlaylist(ALL_GROUP)} style={{ ...smallBtn, ...(playlist === ALL_GROUP ? { background: colors.accent, color: colors.accentText } : {}) }}>Todas</button>
@@ -2036,7 +1998,7 @@ export function TrackReviewActions({ entry, state }: { entry: ReviewEntry | unde
       >
         Aprobar
       </button>
-      {!quick && <div style={{ fontSize: 10.5, color: colors.textFaint }}>{entry.decision.status !== 'pending' ? `${decisionLabel(entry)}.` : entry.flags.length ? 'Tiene dudas: revisalo en «Para revisar».' : ''}</div>}
+      {!quick && <div style={{ fontSize: 10.5, color: colors.textFaint }}>{entry.decision.status !== 'pending' && !entry.stale ? `${decisionLabel(entry)}.` : entry.flags.length ? 'Tiene dudas: revisalo en «Para revisar».' : ''}</div>}
       <button onClick={() => state.select(entry.key)} style={smallBtn}>Abrir en «Para revisar»</button>
       <button disabled={!ws.enabled} style={ws.enabled ? { ...buttonPrimary, background: colors.dangerSolid } : buttonDisabled} onClick={() => void state.writeKeys([entry.key])}>
         Escribir en Rekordbox

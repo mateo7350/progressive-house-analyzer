@@ -8,7 +8,15 @@
  "httpStatus": 200,
  "body": {
   "ok": true,
-  "lastWrite": null
+  "lastWrite": {
+   "writtenAt": "2026-12-12T11:31:26.703015",
+   "tracks": [
+    {
+     "contentId": "108424102",
+     "name": "Behind The Wheel (Soundexile Tribute remix)"
+    }
+   ]
+  }
  },
  "note": null
 }

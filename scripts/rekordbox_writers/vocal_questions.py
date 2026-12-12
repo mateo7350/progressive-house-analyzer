@@ -235,6 +235,42 @@ def context_key(ctx: dict) -> str:
     return ctx["content_id"] or f"pha_{ctx['track_id']}"
 
 
+def new_library_native_file(audio_path: str | None, root: Path | None = None) -> Path | None:
+    """The stored vocal scores of a track analysed through Discover: the analysis folder whose summary names this
+    audio file. None when there is none (or it holds no scores)."""
+    root = Path(NEW_LIBRARY if root is None else root)
+    if not audio_path or not root.is_dir():
+        return None
+    want = _path_key(audio_path)
+    for folder in sorted(root.iterdir()):
+        native, summary = folder / "vocal_native.json", folder / "summary.json"
+        if not (native.is_file() and summary.is_file()):
+            continue
+        try:
+            if _path_key(json.loads(summary.read_text(encoding="utf-8"))["audio_path"]) == want and _load_native(native):
+                return native
+        except (OSError, ValueError, KeyError, TypeError):
+            continue  # a half-written or damaged folder is not this track's evidence
+    return None
+
+
+def _path_key(path: str) -> str:
+    return str(path).replace("\\", "/").casefold()
+
+
+def native_scores(audio_sha256: str | None, audio_path: str | None, library: Path | None = None,
+                  new_root: Path | None = None) -> list[dict] | None:
+    """THE reader of a track's raw vocal scores, wherever they were stored: the old library's cache (by audio content)
+    or the Discover analysis of that audio file. Both come from the same detector (run_vocal_specialist_keums, same
+    weights), so they are interchangeable. None = this track has no voice evidence."""
+    if audio_sha256:
+        old = Path(LIBRARY if library is None else library) / "vocal" / f"{audio_sha256}.json"
+        if old.is_file():
+            return _load_native(old)
+    new = new_library_native_file(audio_path, new_root)
+    return _load_native(new) if new is not None else None
+
+
 def native_of(ctx: dict) -> list[dict]:
     return ctx["native"] if "native" in ctx else _load_native(Path(ctx["native_path"]))
 

@@ -35,7 +35,7 @@ let inFlight: Promise<RecommendationsBatch> | null = null
 
 async function fetchRecommendations(): Promise<RecommendationsBatch> {
   const res = await apiFetchJson('/api/discover/recommendations')
-  if (!res.ok) throw new Error(RecommendationsErrorSchema.safeParse(res.json).data?.error || `recommendations failed (${res.status})`)
+  if (!res.ok) throw new Error(RecommendationsErrorSchema.safeParse(res.json).data?.error || `No se pudieron cargar las recomendaciones (${res.status}).`)
   const body = RecommendationsSchema.parse(res.json)
   const results = body.recommendations.map(toDiscoveryResult)
   const partial = (body.diagnostics?.upstreamFailures ?? 0) > 0

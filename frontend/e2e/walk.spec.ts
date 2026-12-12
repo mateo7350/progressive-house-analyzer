@@ -83,12 +83,12 @@ const waitLoaded = async (page: Page): Promise<void> => {
   await page.waitForTimeout(1000)
 }
 async function openZone(page: Page, z: 'revisar' | 'escribir' | 'avisos'): Promise<void> {
-  if ((await zoneCard(page, z).count()) === 0) await nav(page, 'Prepare').click()
+  if ((await zoneCard(page, z).count()) === 0) await nav(page, 'Preparar').click()
   await zoneCard(page, z).click()
   await waitLoaded(page)
   await expect(page.locator(`[data-review-view="${z}"]`)).toBeVisible()
 }
-const openReview = async (page: Page): Promise<void> => { await nav(page, 'Prepare').click(); await openZone(page, 'revisar') }
+const openReview = async (page: Page): Promise<void> => { await nav(page, 'Preparar').click(); await openZone(page, 'revisar') }
 const rows = (page: Page): Locator => page.locator('[data-track-row]')
 const search = async (page: Page, text: string): Promise<void> => { await page.locator('main input[placeholder="Buscar…"]').fill(text); await page.waitForTimeout(300) }
 const pills = (page: Page, group: 'kind' | 'aviso'): Locator => page.locator(`[data-${group}-pills] [data-filter-pill]`)
@@ -113,10 +113,10 @@ test('the five sections open without a single error', async ({ page }) => {
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await settle(page, 2500)
   const sections = report.sections as Record<string, string>
-  for (const label of ['Library', 'Discover', 'Prepare', 'Mix Trainer', 'Settings']) {
+  for (const label of ['Biblioteca', 'Descubrir', 'Preparar', 'Entrenamiento', 'Ajustes']) {
     await nav(page, label).click()
     await settle(page, 2500)
-    if (label === 'Prepare') for (const sub of ['Finder', 'Pipeline']) { await page.locator('main button', { hasText: sub }).first().click(); await settle(page, 1500) }
+    if (label === 'Preparar') for (const sub of ['Sin analizar', 'Tema por tema']) { await page.locator('main button', { hasText: sub }).first().click(); await settle(page, 1500) }
     sections[label] = 'opened'
     const issues = await w.check()
     expect(issues, `${label}: ${issues.join(' | ')}`).toEqual([])
@@ -127,9 +127,9 @@ test('the five sections open without a single error', async ({ page }) => {
 test('Prepare: 3 zones (Para revisar / Listos para escribir / Avisos), every track of every zone opens, no approve step', async ({ page }) => {
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await nav(page, 'Prepare').click()
+  await nav(page, 'Preparar').click()
   await waitLoaded(page)
-  // the old tabs are gone: only Finder / Pipeline remain next to the zones
+  // the old tabs are gone: only «Sin analizar» / «Tema por tema» remain next to the zones
   for (const stale of ['Review', 'Escribir']) expect(await page.locator('main button', { hasText: new RegExp(`^${stale}$`) }).count(), `«${stale}» is no longer a tab`).toBe(0)
   for (const z of ['revisar', 'escribir', 'avisos'] as const) await expect(zoneCard(page, z)).toBeVisible()
   await expect(zoneCard(page, 'avisos')).toContainText(/temas? que PHA no puede escribir así/)
@@ -175,7 +175,7 @@ test('Prepare: 3 zones (Para revisar / Listos para escribir / Avisos), every tra
 test('Listos para escribir: staged write dialog with the names, backup checkbox required, nothing is written', async ({ page }) => {
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await nav(page, 'Prepare').click()
+  await nav(page, 'Preparar').click()
   await waitLoaded(page)
   await openZone(page, 'escribir')
   expect(await page.locator('main button', { hasText: /^Escribir los \d+ pendientes/ }).count()).toBe(0)
@@ -510,7 +510,7 @@ test('Secciones: a DRAFT until «Guardar secciones»; marked from the player, or
   const list = await apiJson(page, 'review-list')
   const candidates = (list.tracks as Array<Row & { sectionsState?: string }>).filter((r) => r.status === 'vigente' && r.hasGrid && r.contentId && r.sectionsState === 'sin_marcar')
   expect(candidates.length, 'the sandbox library has tracks with no sections marked').toBeGreaterThan(1)
-  await nav(page, 'Prepare').click(); await waitLoaded(page)
+  await nav(page, 'Preparar').click(); await waitLoaded(page)
   await openZone(page, 'revisar')
   // a track with nothing to review is in no zone: Secciones is reached through «Marcar secciones», which opens the first unmarked track
   await page.locator('[data-sections-session]').click()

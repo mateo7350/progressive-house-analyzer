@@ -20,24 +20,24 @@ function test(name: string, fn: () => void) {
 }
 
 test('FREE_NYP, not opened yet: the $0 hint', () => {
-  assert.equal(openInBandcampLabel('FREE_NYP', false), 'Download manually on Bandcamp (set $0)')
+  assert.equal(openInBandcampLabel('FREE_NYP', false), 'Bajarlo a mano en Bandcamp (poné $0)')
 })
 
-test('MINIMUM_PRICE (e.g. "NYP, min USD 1.00"), not opened yet: plain "Open in Bandcamp" - never a $0 hint on a release that cannot be set to $0', () => {
-  assert.equal(openInBandcampLabel('MINIMUM_PRICE', false), 'Open in Bandcamp')
+test('MINIMUM_PRICE (e.g. "NYP, min USD 1.00"), not opened yet: plain "Abrir en Bandcamp" - never a $0 hint on a release that cannot be set to $0', () => {
+  assert.equal(openInBandcampLabel('MINIMUM_PRICE', false), 'Abrir en Bandcamp')
 })
 
-test('FIXED_PRICE, not opened yet: plain "Open in Bandcamp"', () => {
-  assert.equal(openInBandcampLabel('FIXED_PRICE', false), 'Open in Bandcamp')
+test('FIXED_PRICE, not opened yet: plain "Abrir en Bandcamp"', () => {
+  assert.equal(openInBandcampLabel('FIXED_PRICE', false), 'Abrir en Bandcamp')
 })
 
-test('UNKNOWN pricing, not opened yet: plain "Open in Bandcamp"', () => {
-  assert.equal(openInBandcampLabel('UNKNOWN', false), 'Open in Bandcamp')
+test('UNKNOWN pricing, not opened yet: plain "Abrir en Bandcamp"', () => {
+  assert.equal(openInBandcampLabel('UNKNOWN', false), 'Abrir en Bandcamp')
 })
 
 test('already opened: the "open again" label wins regardless of pricing', () => {
-  assert.equal(openInBandcampLabel('FREE_NYP', true), 'Opened in Bandcamp ↗ (open again)')
-  assert.equal(openInBandcampLabel('MINIMUM_PRICE', true), 'Opened in Bandcamp ↗ (open again)')
+  assert.equal(openInBandcampLabel('FREE_NYP', true), 'Abierto en Bandcamp ↗ (abrir de nuevo)')
+  assert.equal(openInBandcampLabel('MINIMUM_PRICE', true), 'Abierto en Bandcamp ↗ (abrir de nuevo)')
 })
 
 if (failures > 0) {

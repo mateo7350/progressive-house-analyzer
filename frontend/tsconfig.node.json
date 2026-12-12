@@ -26,6 +26,7 @@
     "src/prepare/editModeLogic.ts",
     "src/app/playbackRate.ts",
     "src/app/importNoticesStore.ts",
+    "src/library/libraryPlaylists.ts",
     "src/library/libraryUnanalyzedLogic.ts",
     "src/prepare/reviewWaveformAdapter.ts",
     "src/prepare/vocalLogic.ts",
