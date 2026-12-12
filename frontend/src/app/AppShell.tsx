@@ -6,7 +6,7 @@
 import { trackLabel } from './trackLabel'
 import { useEffect, useRef, useState } from 'react'
 import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import LibraryView from '../library/LibraryView'
+import LibraryView, { type LibraryMode } from '../library/LibraryView'
 import type { PlaylistSelection } from '../library/libraryPlaylists'
 import type { SectionsState } from '../library/librarySections'
 import DiscoverView from '../discover/DiscoverView'
@@ -109,6 +109,7 @@ export default function AppShell() {
   const [playlist, setPlaylist] = useState<PlaylistSelection>(null)
   const [sectionsFilter, setSectionsFilter] = useState<SectionsState | null>(null)
   const [libraryQuery, setLibraryQuery] = useState('')
+  const [libraryMode, setLibraryMode] = useState<LibraryMode>('playlist')
   // 2026-11-13 (contrato único): "Preguntas" de Melodía/Ritmo (H/V/R) retirado - el backend ya rechaza
   // esos dos kinds con un error claro (ver cmd_question_list) en vez de devolver una forma equivocada en
   // silencio, así que el frontend tampoco los pide más. "Dudas" ahora es compás/frase/voz/conflictos de
@@ -248,6 +249,8 @@ export default function AppShell() {
               setSectionsFilter={setSectionsFilter}
               query={libraryQuery}
               setQuery={setLibraryQuery}
+              mode={libraryMode}
+              setMode={setLibraryMode}
             />
           )}
           {section === 'discover' && <DiscoverView onImported={handleImported} />}

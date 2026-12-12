@@ -51,6 +51,11 @@ def _arc(digit: str, notation: str) -> str:
     return ARC_TEXT[digit][0 if notation == CAMELOT else 1]
 
 
+def legend(notation: str | None) -> list[dict]:
+    """[{"digit", "text"}] of the six arcs for a colour key. Without a known notation: the key names."""
+    return [{"digit": d, "text": _arc(d, notation or NAMES)} for d in sorted(ARC_TEXT)]
+
+
 def comment_for(cue: dict, next_start: float | None, rows: list[dict] | None, notation: str | None) -> str:
     """``cue``: {"start_seconds", "state_bits"}; ``next_start``: where the following cue begins (None = last)."""
     bits = cue["state_bits"]

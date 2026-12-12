@@ -358,6 +358,7 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'unanalyzed-tracks' && method === 'GET') return safe('unanalyzed-tracks', {})
       if (route === 'playlist-folders' && method === 'GET') return safe('playlist-folders', {})
       if (route === 'playlists' && method === 'GET') return safe('playlists', {})
+      if (route === 'playlist-view' && method === 'GET') return safe('playlist-view', {})
       if (route === 'health' && method === 'GET') return safe('health', {})
       if (route === 'last-write' && method === 'GET') return safe('last-write', {})
       if (route === 'question-list' && method === 'GET') {

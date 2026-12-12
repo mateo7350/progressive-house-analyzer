@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
   AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, BatchPreviewSchema, DeletePreviewSchema, DeleteResultSchema,
-  DudasListSchema, ForgetSchema, HealthSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
+  DudasListSchema, ForgetSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
   ReviewPreviewSchema, SaveDecisionSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
 } from '../api/reviewSchemas'
 import type { DecisionData } from './reviewLogic'
@@ -57,6 +57,7 @@ export const reviewApi = {
     const res = await call('GET', 'review-list', ReviewListSchema)
     return res.ok ? { ...res, data: { ...res.data, tracks: res.data.tracks.map((t) => ({ ...t, name: normalizeTrackName(t.name) })) } } : res
   },
+  playlistView: () => call('GET', 'playlist-view', PlaylistViewSchema),
   status: (trackId: string) => call('GET', `status?trackId=${encodeURIComponent(trackId)}`, StatusSchema),
   /** `quadratures` ("Editar cuadraturas") adds every quadrature on the grid to the answer; without it the request is
    * exactly the one it always was. */

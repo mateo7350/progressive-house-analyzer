@@ -14,7 +14,7 @@ import {
 } from '../../src/api/phaSchemas'
 import {
   BatchDeletePreviewSchema, BatchPreviewSchema, DeletePreviewSchema, DudasListSchema, HealthSchema, LibraryListSchema, ReviewEntrySchema, ReviewListSchema,
-  ReviewPreviewSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema, LastWriteSchema,
+  ReviewPreviewSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema, LastWriteSchema, PlaylistViewSchema,
 } from '../../src/api/reviewSchemas'
 import { DiscardedListSchema } from '../../src/api/discoverSchemas'
 import {
@@ -26,7 +26,7 @@ const FIXTURES = join(process.cwd(), 'devserver', '__tests__', 'fixtures', 'cont
 const SCHEMAS: Record<string, z.ZodType> = {
   ReviewList: ReviewListSchema, ReviewPreview: ReviewPreviewSchema, ThreeBandWaveform: ThreeBandWaveformSchema, DeletePreview: DeletePreviewSchema,
   BatchPreview: BatchPreviewSchema, BatchDeletePreview: BatchDeletePreviewSchema, DudasList: DudasListSchema, Health: HealthSchema, Status: StatusSchema,
-  LibraryList: LibraryListSchema, Unanalyzed: UnanalyzedSchema, PlaylistFolders: PlaylistFoldersSchema, RealPlaylists: RealPlaylistsSchema,
+  LibraryList: LibraryListSchema, Unanalyzed: UnanalyzedSchema, PlaylistFolders: PlaylistFoldersSchema, RealPlaylists: RealPlaylistsSchema, PlaylistView: PlaylistViewSchema,
   TrackList: TrackListSchema, TrainerEligible: TrainerEligibleSchema, AnalysisQueue: AnalysisQueueSchema, SendQueue: SendQueueSchema,
   AnalyzedPoll: AnalyzedPollSchema, BackfillJob: BackfillJobSchema, LocalConfig: LocalConfigSchema, SubsonicStatus: SubsonicStatusSchema,
   DownloadPlaylistState: DownloadPlaylistStateSchema, DiscardedList: DiscardedListSchema, LibraryScan: LibraryScanSchema, PrepareStatus: PrepareStatusSchema,

@@ -243,6 +243,14 @@
    "expectOk": true
   },
   {
+   "file": "playlist_view.json",
+   "name": "playlist-view",
+   "state": "Rekordbox tree and collection",
+   "schema": "PlaylistView",
+   "httpStatus": 200,
+   "expectOk": true
+  },
+  {
    "file": "tracks.json",
    "name": "tracks",
    "state": "registry summaries",

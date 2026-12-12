@@ -27,6 +27,8 @@
     "src/app/playbackRate.ts",
     "src/app/importNoticesStore.ts",
     "src/library/libraryPlaylists.ts",
+    "src/library/playlistView.ts",
+    "src/library/librarySections.ts",
     "src/library/libraryUnanalyzedLogic.ts",
     "src/prepare/reviewWaveformAdapter.ts",
     "src/prepare/vocalLogic.ts",

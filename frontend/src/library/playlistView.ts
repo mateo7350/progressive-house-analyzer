@@ -1,0 +1,183 @@
+// The playlist screen's own logic: Rekordbox's tree and collection joined with what PHA knows about each track.
+// Pure (no rendering, no network), so it is tested directly. It only lists and measures: whether two tracks go well
+// together is mate's call, never computed here.
+import type { PlaylistView } from '../api/reviewSchemas'
+import { splitArtistTitle, type PlaylistGroup, type QuestionIndex, type ReviewEntry } from '../prepare/reviewLogic'
+import { libraryStatus, tracksOf, type LibraryStatus, type PlaylistSelection } from './libraryPlaylists'
+import { SECTIONS_LABEL, sectionsOf, type SectionsState } from './librarySections'
+
+export type RbTrack = PlaylistView['tracks'][string]
+export type TreeNode = PlaylistView['tree'][number]
+
+export interface StripCue { ms: number; color: string | null; comment?: string }
+export interface Segment { startSeconds: number; endSeconds: number; color: string | null }
+
+export interface TrackRow {
+  rowKey: string
+  contentId: string | null
+  entry?: ReviewEntry
+  rb?: RbTrack
+  title: string
+  artist: string | null
+  bpm: number | null
+  tone: string | null
+  rating: number | null
+  color: string | null
+  durationSeconds: number | null
+  /** The cues the strip draws: Rekordbox's own, or the ones PHA would write when Rekordbox does not have them yet. */
+  cues: StripCue[]
+  pending: boolean
+  segments: Segment[]
+  /** Some stretch is voice (pink). null = no cues, so nothing to say. */
+  voice: boolean | null
+  sections: SectionsState | null
+  status: LibraryStatus
+  /** Place in the Rekordbox playlist; null outside one. */
+  position: number | null
+}
+
+export const PLAYLIST_PREFIX = 'rb:'
+
+export function segmentsOf(cues: StripCue[], durationSeconds: number | null): Segment[] {
+  const sorted = [...cues].sort((a, b) => a.ms - b.ms)
+  return sorted.map((c, i) => {
+    const start = c.ms / 1000
+    const next = sorted[i + 1]
+    const end = next ? next.ms / 1000 : Math.max(durationSeconds ?? start, start)
+    return { startSeconds: start, endSeconds: end, color: c.color }
+  })
+}
+
+function makeRow(rowKey: string, contentId: string | null, entry: ReviewEntry | undefined, rb: RbTrack | undefined, qi: QuestionIndex, position: number | null): TrackRow {
+  const named = rb?.title ? { title: rb.title, artist: rb.artist || null } : splitArtistTitle(entry?.name ?? '')
+  const pending = entry?.wouldWrite === true && !!rb?.planned
+  const cues: StripCue[] = (pending ? rb?.planned : rb?.cues) ?? []
+  const durationSeconds = rb?.durationSeconds ?? null
+  return {
+    rowKey, contentId, entry, rb,
+    title: named.title || '—', artist: named.artist,
+    bpm: rb?.bpm ?? null, tone: rb?.key ?? null, rating: rb?.rating ?? null, color: rb?.color ?? null, durationSeconds,
+    cues, pending, segments: segmentsOf(cues, durationSeconds),
+    voice: cues.length ? cues.some((c) => c.color === 'pink') : null,
+    sections: entry ? sectionsOf(entry) : null,
+    status: entry ? libraryStatus(entry, qi) : { label: 'No está en PHA', tone: 'neutral' },
+    position,
+  }
+}
+
+export function playlistNode(view: PlaylistView | null, selection: PlaylistSelection): TreeNode | undefined {
+  return selection?.startsWith(PLAYLIST_PREFIX) ? view?.tree.find((n) => n.kind === 'playlist' && PLAYLIST_PREFIX + n.id === selection) : undefined
+}
+
+/** The rows of the selection. A Rekordbox playlist is listed whole and in its own order, also the tracks PHA does not
+ * know; anything else is PHA's own list, completed with Rekordbox's data. */
+export function rowsFor(selection: PlaylistSelection, view: PlaylistView | null, entries: ReviewEntry[], groups: PlaylistGroup[], qi: QuestionIndex, loading = false): TrackRow[] {
+  const node = playlistNode(view, selection)
+  if (node && view) {
+    const byContent = new Map(entries.filter((e) => e.contentId).map((e) => [e.contentId as string, e]))
+    return node.contentIds.map((id, i) => {
+      const row = makeRow(`${id}#${i}`, id, byContent.get(id), view.tracks[id], qi, i + 1)
+      // PHA's list has not arrived yet: no saying what it knows
+      return loading && !row.entry ? { ...row, status: { label: '…', tone: 'neutral' as const } } : row
+    })
+  }
+  return tracksOf(entries, groups, selection).map((e) => makeRow(e.key, e.contentId, e, e.contentId ? view?.tracks[e.contentId] : undefined, qi, null))
+}
+
+export function matchesQuery(row: Pick<TrackRow, 'title' | 'artist'>, query: string): boolean {
+  return !query.trim() || `${row.artist ?? ''} ${row.title}`.toLowerCase().includes(query.trim().toLowerCase())
+}
+
+// ------------------------------------------------------------------ sorting: only what the screen shows
+export type SortColumn = 'title' | 'artist' | 'bpm' | 'tone' | 'rating' | 'color' | 'duration' | 'voice' | 'sections' | 'status'
+export interface Sort { column: SortColumn; descending: boolean }
+
+/** A click on a header: ascending, descending, back to the playlist's own order. */
+export function nextSort(current: Sort | null, column: SortColumn): Sort | null {
+  if (current?.column !== column) return { column, descending: false }
+  return current.descending ? null : { column, descending: true }
+}
+
+// Rekordbox's own key spellings, in wheel order (1A, 1B, 2A, ...), so sorting by key keeps neighbours together.
+const WHEEL = ['Abm', 'B', 'Ebm', 'F#', 'Bbm', 'Db', 'Fm', 'Ab', 'Cm', 'Eb', 'Gm', 'Bb', 'Dm', 'F', 'Am', 'C', 'Em', 'G', 'Bm', 'D', 'F#m', 'A', 'Dbm', 'E']
+const COLOR_ORDER = ['pink', 'red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple']
+
+function sortValue(row: TrackRow, column: SortColumn): string | number | null {
+  switch (column) {
+    case 'title': return row.title.toLowerCase()
+    case 'artist': return row.artist?.toLowerCase() ?? null
+    case 'bpm': return row.bpm
+    case 'tone': {
+      if (!row.tone) return null
+      const at = WHEEL.indexOf(row.tone)
+      return at < 0 ? WHEEL.length : at
+    }
+    case 'rating': return row.rating
+    case 'color': return row.color ? COLOR_ORDER.indexOf(row.color) : null
+    case 'duration': return row.durationSeconds
+    case 'voice': return row.voice === null ? null : row.voice ? 0 : 1
+    case 'sections': return row.sections ? Object.keys(SECTIONS_LABEL).indexOf(row.sections) : null
+    case 'status': return row.status.label === '—' ? null : row.status.label
+  }
+}
+
+/** A sorted COPY (rows without the value go last either way); null keeps the given order. */
+export function sortRows(rows: TrackRow[], sort: Sort | null): TrackRow[] {
+  if (!sort) return rows
+  return [...rows].sort((a, b) => {
+    const x = sortValue(a, sort.column)
+    const y = sortValue(b, sort.column)
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1
+    const order = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
+    return sort.descending ? -order : order
+  })
+}
+
+// ------------------------------------------------------------------ between two consecutive tracks: data only
+export interface Junction { bpmDiff: number | null; toneA: string | null; toneB: string | null; lastColorA: string | null; firstColorB: string | null }
+
+export function junction(a: TrackRow, b: TrackRow): Junction {
+  return {
+    bpmDiff: a.bpm !== null && b.bpm !== null ? Math.round((b.bpm - a.bpm) * 100) / 100 : null,
+    toneA: a.tone, toneB: b.tone,
+    lastColorA: a.segments.at(-1)?.color ?? null,
+    firstColorB: b.segments[0]?.color ?? null,
+  }
+}
+
+export function formatDuration(seconds: number | null): string {
+  if (seconds === null) return '—'
+  const s = Math.round(seconds)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const ss = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+}
+
+export function totalSeconds(rows: TrackRow[]): number {
+  return rows.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0)
+}
+
+// ------------------------------------------------------------------ the tree and the four phases
+export interface TreeItem { node: TreeNode; depth: number }
+
+/** Depth first, siblings in the order they came (Rekordbox's own). */
+export function flattenTree(nodes: TreeNode[]): TreeItem[] {
+  const out: TreeItem[] = []
+  const walk = (parentId: string | null, depth: number) => {
+    for (const node of nodes) {
+      if (node.parentId !== parentId) continue
+      out.push({ node, depth })
+      if (node.kind === 'folder') walk(node.id, depth + 1)
+    }
+  }
+  walk(null, 0)
+  return out
+}
+
+export const PHASES = ['Warm', 'Groove', 'Peak', 'Closing'] as const
+
+/** mate's four phase playlists, found by name; null when Rekordbox has none with that name. */
+export function phasePlaylists(view: PlaylistView | null): Array<{ phase: string; node: TreeNode | null }> {
+  return PHASES.map((phase) => ({ phase, node: view?.tree.find((n) => n.kind === 'playlist' && n.name.trim().toLowerCase() === phase.toLowerCase()) ?? null }))
+}

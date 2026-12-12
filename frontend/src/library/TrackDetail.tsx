@@ -1,29 +1,28 @@
-// The Library's own detail panel: what the track is, where it stands, its audio and its cues. Read-only - editing and
-// writing stay in Preparar, one explicit button away.
-import { useEffect } from 'react'
+// The Library's own detail panel, docked at the bottom of the screen: what the track is, where it stands, its audio,
+// the same CDJ waveform Preparar draws, and its cues. Read-only - editing and writing stay in Preparar, one explicit
+// button away. A track PHA does not know still shows its waveform and Rekordbox cues (no audio).
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { X } from 'lucide-react'
-import { colors, buttonSmall, cardStyle, FONT_MONO, REKORDBOX_COLOR_HEX } from '../app/theme'
+import { colors, buttonSmall, FONT_MONO } from '../app/theme'
 import { artistLabel } from '../app/trackLabel'
-import LoadingIndicator from '../app/LoadingIndicator'
-import ScrubbablePlayer from '../prepare/ScrubbablePlayer'
-import { avisoOf, avisoWhy, cueClipUrl, mmSs, splitArtistTitle, type QuestionIndex, type ReviewEntry, type ReviewPreview } from '../prepare/reviewLogic'
-import { SECTIONS_LABEL, sectionsOf, type SectionsState } from './librarySections'
-import { libraryStatus } from './libraryPlaylists'
+import CDJWaveform from '../dj-ui/CDJWaveform'
+import CDJOverview from '../dj-ui/CDJOverview'
+import ScrubbablePlayer, { type ScrubbablePlayerHandle } from '../prepare/ScrubbablePlayer'
+import { reviewApi } from '../prepare/reviewApi'
+import { silentWaveformSource, toRealTrackWaveform } from '../prepare/reviewWaveformAdapter'
+import {
+  avisoOf, avisoWhy, cdjDetailDragMs, cdjDetailMsAtX, cueClipUrl, cueMarkers, cueSectionSpans, gridMarkers, mmSs, overviewMsAtFrac,
+  toThreeBandWaveform, type QuestionIndex, type ReviewPreview, type ThreeBandWaveform,
+} from '../prepare/reviewLogic'
+import { SECTIONS_LABEL } from './librarySections'
+import type { TrackRow } from './playlistView'
+import { Dot, hexOf, Stars } from './trackBits'
 
-/** Rekordbox's memory cue colour indexes (djmdCue.Color 0-7, see src/rekordbox_memorycue_colors.py). */
-const CUE_HEX = ['pink', 'red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple'].map((name) => REKORDBOX_COLOR_HEX[name])
+const PX_PER_SECOND = 55
+const PLAYHEAD_RATIO = 0.27
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <>
-      <span style={{ color: colors.textFaint }}>{label}</span>
-      <span style={{ color: colors.textDim, wordBreak: 'break-word' }}>{children}</span>
-    </>
-  )
-}
-
-export default function TrackDetail({ entry, qi, playlists, preview, previewError, loadPreview, onClose, onOpenInPrepare, onRemove }: {
-  entry: ReviewEntry
+export default function TrackDetail({ row, qi, playlists, preview, previewError, loadPreview, onClose, onOpenInPrepare, onRemove }: {
+  row: TrackRow
   qi: QuestionIndex
   playlists: string[]
   preview: ReviewPreview | undefined
@@ -33,56 +32,135 @@ export default function TrackDetail({ entry, qi, playlists, preview, previewErro
   onOpenInPrepare?: () => void
   onRemove?: () => void
 }) {
+  const { entry, rb } = row
+  const waveKey = row.contentId ?? entry?.key ?? null
+  // the preview only brings the beat grid here (the cues come from Rekordbox's own list)
+  const gridKey = entry?.inRekordbox ? entry.key : null
   useEffect(() => {
-    if (!preview && !previewError) loadPreview(entry.key)
-  }, [entry.key, preview, previewError, loadPreview])
-  const { artist, title } = splitArtistTitle(entry.name)
-  const aviso = avisoOf(entry, qi)
-  const cues = preview?.currentInRekordbox ?? []
+    if (gridKey && !preview && !previewError) loadPreview(gridKey)
+  }, [gridKey, preview, previewError, loadPreview])
+
+  const [threeBand, setThreeBand] = useState<ThreeBandWaveform | null>(null)
+  const [waveError, setWaveError] = useState(false)
+  useEffect(() => {
+    if (!waveKey) return
+    let cancelled = false
+    void reviewApi.waveform3Band(waveKey).then((res) => {
+      if (cancelled) return
+      if (res.ok) setThreeBand(toThreeBandWaveform(res.data))
+      else setWaveError(true)
+    })
+    return () => { cancelled = true }
+  }, [waveKey])
+
+  const player = useRef<ScrubbablePlayerHandle>(null)
+  const hasAudio = !!entry && !entry.audioMissing
+  const [seconds, setSeconds] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => {
+    if (!playing) return
+    let raf = 0
+    const tick = () => {
+      setSeconds(player.current?.getCurrentTime() ?? 0)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [playing])
+  const seek = (ms: number) => {
+    setSeconds(Math.max(0, ms / 1000))
+    player.current?.seekTo(ms / 1000)
+  }
+
+  const real = useMemo(() => toRealTrackWaveform(waveKey ?? '', row.title, threeBand, null), [waveKey, row.title, threeBand])
+  const duration = real.meta.durationSeconds || row.durationSeconds || 0
+  const source = useMemo(() => silentWaveformSource(duration || 1), [duration])
+  const marked = useMemo(() => row.cues.map((c, index) => ({ ms: c.ms, index, color_label: c.color })), [row.cues])
+  const cueMks = useMemo(() => cueMarkers(marked, (l) => hexOf(l)), [marked])
+  const spans = useMemo(() => cueSectionSpans(marked, (l) => hexOf(l), duration ? duration * 1000 : null), [marked, duration])
+  const grid = preview?.grid
+  const gridMks = useMemo(() => (grid && entry ? gridMarkers(grid, entry.decision.phase_offset_beats, seconds) : []), [grid, entry, seconds])
+  const beatTimes = useMemo(() => (grid ?? []).map(([ms]) => ms / 1000), [grid])
+
+  const drag = useRef<{ x: number; ms: number } | null>(null)
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const rect = e.currentTarget.getBoundingClientRect()
+    const ms = cdjDetailMsAtX(e.clientX - rect.left, rect.width, seconds, PX_PER_SECOND, PLAYHEAD_RATIO)
+    drag.current = { x: e.clientX, ms }
+    seek(ms)
+  }
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.buttons === 1 && drag.current) seek(cdjDetailDragMs(drag.current.ms, e.clientX - drag.current.x, PX_PER_SECOND))
+  }
+
+  const aviso = entry ? avisoOf(entry, qi) : null
   return (
-    <aside data-track-detail style={{ ...cardStyle, width: 340, flex: 'none', alignSelf: 'flex-start', position: 'sticky', top: 12, padding: 16, borderRadius: 12, fontSize: 12, maxHeight: 'calc(100vh - 24px)', overflowY: 'auto', boxSizing: 'border-box' }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 700 }}>{title}</div>
-          <div style={{ color: colors.textDim }}>{artistLabel(artist)}</div>
-        </div>
+    <aside data-track-detail style={{ borderTop: `1px solid ${colors.cardBorderHover}`, background: colors.card, padding: '12px 14px', fontSize: 12, maxHeight: '48vh', overflowY: 'auto' }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>{row.title}</span>
+        <span style={{ color: colors.textDim }}>{artistLabel(row.artist)}</span>
+        <span style={{ color: colors.textDim, fontFamily: FONT_MONO }}>{row.bpm !== null ? row.bpm.toFixed(2) : '—'} BPM · {row.tone ?? '—'}</span>
+        <Stars rating={row.rating} />
+        <Dot color={row.color} />
+        <span style={{ flex: 1 }} />
+        {onOpenInPrepare && <button style={buttonSmall} onClick={onOpenInPrepare}>Abrir en Preparar</button>}
+        {onRemove && <button style={{ ...buttonSmall, color: colors.danger }} onClick={onRemove}>Quitar de PHA</button>}
         <button aria-label="Cerrar detalle" onClick={onClose} style={{ ...buttonSmall, padding: '3px 6px' }}>
           <X size={12} />
         </button>
       </div>
 
-      {!entry.audioMissing && (
-        <div style={{ margin: '12px 0' }}>
-          <ScrubbablePlayer src={cueClipUrl(entry.key, 0, 0, true)} />
+      {waveKey && !waveError && (
+        <>
+          <div data-rail="detail" onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null }}
+            style={{ height: 84, marginTop: 8, cursor: 'grab', touchAction: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
+            <CDJWaveform source={source} real={real} currentTimeSeconds={seconds} beatTimes={beatTimes} phraseSegments={[]} mode="threeBand"
+              pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} spans={spans}
+              markers={[...gridMks, ...cueMks, { timeSeconds: seconds, label: '', color: '#ffffff', style: 'solid', glow: 4 }]} />
+          </div>
+          <div data-rail="overview" style={{ height: 40, marginTop: 4, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
+            <CDJOverview source={source} real={real} currentTimeSeconds={seconds} mode="threeBand" pxPerSecond={PX_PER_SECOND}
+              playheadRatio={PLAYHEAD_RATIO} markers={cueMks} onOverviewPointer={(frac: number) => seek(overviewMsAtFrac(frac, duration * 1000))} />
+          </div>
+          {threeBand && !threeBand.available && <div style={{ color: colors.warn, fontSize: 11 }}>Rekordbox todavía no generó la forma de onda a color de este tema.</div>}
+        </>
+      )}
+      {waveError && <div style={{ color: colors.textFaint, marginTop: 8 }}>No se pudo leer la forma de onda.</div>}
+
+      {hasAudio && (
+        <div style={{ marginTop: 8 }}>
+          <ScrubbablePlayer ref={player} src={cueClipUrl(entry.key, 0, 0, true)} duration={row.durationSeconds ?? undefined} onPlayingChange={setPlaying} onTimeUpdate={setSeconds} />
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 12, rowGap: 5, margin: '12px 0' }}>
-        <Field label="Estado">{libraryStatus(entry, qi).label}</Field>
-        <Field label="Secciones">{SECTIONS_LABEL[sectionsOf(entry) as SectionsState] ?? '—'}</Field>
-        <Field label="Playlists">{playlists.length ? playlists.join(' · ') : 'Ninguna'}</Field>
-        <Field label="Archivo">{entry.path}</Field>
-      </div>
-      {aviso && <div style={{ padding: '8px 10px', borderRadius: 8, background: colors.neutralWash, color: colors.textDim, lineHeight: 1.5, marginBottom: 12 }}>{avisoWhy(entry, aviso)}</div>}
-
-      <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, marginBottom: 6 }}>Memory cues en Rekordbox</div>
-      {!preview && !previewError && <LoadingIndicator label="Leyendo cues…" />}
-      {previewError && <div style={{ color: colors.textFaint }}>{previewError}</div>}
-      {preview && cues.length === 0 && <div style={{ color: colors.textFaint }}>Ninguno todavía.</div>}
-      {cues.map((c) => (
-        <div key={`${c.ms}-${c.color}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', borderBottom: `1px solid ${colors.rowDivider}` }}>
-          <span style={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', background: CUE_HEX[c.color] ?? colors.textFaint }} />
-          <span style={{ fontFamily: FONT_MONO, color: colors.textDim, flex: 'none' }}>{mmSs(c.ms / 1000)}</span>
-          <span style={{ flex: 1, minWidth: 0, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.comment}</span>
+      <div style={{ display: 'flex', gap: 24, marginTop: 10, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 12, rowGap: 4, flex: '1 1 320px', minWidth: 0 }}>
+          <span style={{ color: colors.textFaint }}>Estado</span>
+          <span style={{ color: colors.textDim }}>{row.status.label}</span>
+          <span style={{ color: colors.textFaint }}>Secciones</span>
+          <span style={{ color: colors.textDim }}>{row.sections ? SECTIONS_LABEL[row.sections] : '—'}</span>
+          <span style={{ color: colors.textFaint }}>Playlists</span>
+          <span style={{ color: colors.textDim }}>{playlists.length ? playlists.join(' · ') : 'Ninguna'}</span>
+          <span style={{ color: colors.textFaint }}>Archivo</span>
+          <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{entry?.path ?? rb?.path ?? '—'}</span>
+          {aviso && entry && <span style={{ gridColumn: '1 / -1', color: colors.textDim, lineHeight: 1.5 }}>{avisoWhy(entry, aviso)}</span>}
         </div>
-      ))}
-      {preview && preview.after.length > 0 && entry.wouldWrite === true && (
-        <div style={{ color: colors.textFaint, marginTop: 6 }}>PHA tiene {preview.after.length} cues para escribir.</div>
-      )}
-
-      <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-        {onOpenInPrepare && <button style={buttonSmall} onClick={onOpenInPrepare}>Abrir en Preparar</button>}
-        {onRemove && <button style={{ ...buttonSmall, color: colors.danger }} onClick={onRemove}>Quitar de PHA</button>}
+        <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, marginBottom: 4 }}>
+            {row.pending ? 'Cues de PHA, todavía sin escribir en Rekordbox' : 'Memory cues en Rekordbox'}
+          </div>
+          {row.cues.length === 0 && <div style={{ color: colors.textFaint }}>Ninguno todavía.</div>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 14px' }}>
+            {row.cues.map((c, i) => (
+              <button key={i} onClick={() => seek(c.ms)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0, background: 'transparent', border: 'none', cursor: 'pointer', color: colors.textDim, font: 'inherit' }}>
+                <Dot color={c.color} />
+                <span style={{ fontFamily: FONT_MONO }}>{mmSs(c.ms / 1000)}</span>
+                {c.comment && <span>{c.comment}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </aside>
   )

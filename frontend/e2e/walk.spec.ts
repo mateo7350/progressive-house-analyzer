@@ -124,6 +124,26 @@ test('the five sections open without a single error', async ({ page }) => {
   flush()
 })
 
+test('Biblioteca: a Rekordbox playlist in its own order, its detail with waveform, the legend and the four phases', async ({ page }) => {
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await nav(page, 'Biblioteca').click()
+  await page.locator('[data-playlist-rail] button', { hasText: 'Warm' }).click({ timeout: 90_000 })
+  await expect(rows(page).first()).toBeVisible({ timeout: 120_000 })
+  await expect(page.locator('[data-color-legend]')).toBeInViewport()
+  await expect(page.locator('[data-junction]')).toHaveCount((await rows(page).count()) - 1)
+  await page.locator('[data-playlist-table] th button', { hasText: 'BPM' }).click()
+  await expect(page.locator('[data-junction]'), 'a sorted table has no "next track"').toHaveCount(0)
+  await rows(page).first().click()
+  await expect(page.locator('[data-track-detail] [data-rail="overview"] canvas')).toBeVisible({ timeout: 60_000 })
+  await page.getByRole('button', { name: 'Cerrar detalle' }).click()
+  await page.locator('main button', { hasText: /^Fases$/ }).click()
+  await expect(page.locator('[data-phase]')).toHaveCount(4)
+  await settle(page, 2500)
+  const issues = await w.check()
+  expect(issues, issues.join(' | ')).toEqual([])
+})
+
 test('Prepare: 3 zones (Para revisar / Listos para escribir / Avisos), every track of every zone opens, no approve step', async ({ page }) => {
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
@@ -213,7 +233,7 @@ function restoreQuestionPlans(): void {
 }
 
 function restoreDecisions(): void {
-  rmSync(DECISIONS, { recursive: true, force: true }); mkdirSync(DECISIONS, { recursive: true })
+  rmSync(DECISIONS, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); mkdirSync(DECISIONS, { recursive: true })
   for (const f of readdirSync(DECISIONS_BACKUP)) cpSync(join(DECISIONS_BACKUP, f), join(DECISIONS, f), { recursive: true })
 }
 

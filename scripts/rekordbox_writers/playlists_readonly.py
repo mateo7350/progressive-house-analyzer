@@ -53,6 +53,59 @@ def read_rekordbox_playlists(session, tables) -> list[dict]:
     return out
 
 
+CUE_COLOR_NAMES = ("pink", "red", "orange", "yellow", "green", "aqua", "blue", "purple")  # DjmdCue.Color 0-7
+SMART_ATTRIBUTE = 4
+
+
+def _alive(row) -> bool:
+    return not getattr(row, "rb_local_deleted", 0)
+
+
+def _number(value, low: int, high: int) -> int | None:
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return None
+    return n if low <= n <= high else None
+
+
+def read_playlist_view(session, tables, fix_text=lambda s: s) -> dict:
+    """What the playlist screen shows, as Rekordbox has it. Query-only.
+
+    ``tree``: every folder and playlist, siblings in Rekordbox's order, each playlist with its ContentIDs in TrackNo
+    order (a smart playlist stores none). ``tracks``: {ContentID: data and memory cues} for the whole collection."""
+    nodes = [r for r in session.query(tables.DjmdPlaylist).all() if _alive(r)]
+    links: dict[str, list[str]] = {}
+    for l in sorted(session.query(tables.DjmdSongPlaylist).all(), key=lambda l: int(l.TrackNo or 0)):
+        if _alive(l):
+            links.setdefault(str(l.PlaylistID), []).append(str(l.ContentID))
+    cues: dict[str, list[dict]] = {}
+    for c in session.query(tables.DjmdCue).filter(tables.DjmdCue.Kind == 0).order_by(tables.DjmdCue.InMsec).all():
+        if _alive(c):
+            index = _number(c.Color, 0, 7)
+            cues.setdefault(str(c.ContentID), []).append({"ms": int(c.InMsec), "color": None if index is None else CUE_COLOR_NAMES[index],
+                                                          "comment": str(c.Comment or "")})
+    tracks = {}
+    for c in session.query(tables.DjmdContent).all():
+        if not _alive(c):
+            continue
+        cid, color = str(c.ID), _number(c.ColorID, 1, 8)
+        tracks[cid] = {
+            "artist": fix_text(str(c.ArtistName or "")), "title": fix_text(str(c.Title or "")),
+            "bpm": round(int(c.BPM) / 100, 2) if c.BPM else None, "key": str(c.KeyName) if c.KeyName else None,
+            "rating": _number(c.Rating, 0, 5), "color": None if color is None else CUE_COLOR_NAMES[color - 1],
+            "durationSeconds": int(c.Length) if c.Length else None, "path": str(c.FolderPath or ""),
+            "cues": cues.get(cid, []),
+        }
+    kinds = {FOLDER_ATTRIBUTE: "folder", SMART_ATTRIBUTE: "smart", PLAYLIST_ATTRIBUTE: "playlist"}
+    known = {str(r.ID) for r in nodes}
+    tree = [{"id": str(r.ID), "name": fix_text(str(r.Name)), "kind": kinds.get(int(r.Attribute), "playlist"),
+             "parentId": str(r.ParentID) if str(r.ParentID) in known else None,
+             "contentIds": [c for c in links.get(str(r.ID), []) if c in tracks]}
+            for r in sorted(nodes, key=lambda r: (int(r.Seq or 0), str(r.Name)))]
+    return {"tree": tree, "tracks": tracks}
+
+
 def read_m3u8_playlists(directory: Path | None = None) -> dict[str, list[str]]:
     """{playlist name: [normalized audio paths]} from the .m3u8 files (comment lines skipped)."""
     directory = Path(directory) if directory else LOCAL_DIR / "playlists"

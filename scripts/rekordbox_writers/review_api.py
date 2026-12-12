@@ -51,6 +51,10 @@ import review_questions_v1 as rqv  # noqa: E402
 import rekordbox_adapter_v1 as radapt  # noqa: E402
 import harm_grid_export_v1 as hgx  # noqa: E402
 import harm_preview_panel_v1 as hpp  # noqa: E402
+import harmonic_comment_v1 as hc  # noqa: E402
+import section_hotcues_v1 as shc  # noqa: E402 - also puts the repo root on sys.path
+import text_names_v1 as text_names  # noqa: E402
+from src.rekordbox_memorycue_colors import state_color  # noqa: E402
 
 # Real 3-band waveform (PWV6/PWV7 from ANLZ .2EX) - reuses the SAME extraction Mix Trainer's own data export
 # already uses (never reimplemented here), see cmd_waveform_3band below.
@@ -349,6 +353,38 @@ def cmd_review_list(req: dict) -> dict:
     return {"ok": True, "rekordboxOpen": bool(pid()), "generatedAt": datetime.now().isoformat(), "tracks": out,
             "groups": groups, "playlistsAvailable": available, "masterDbUnchanged": sync.sha256(DB) == sha_before,
             "statusCounts": status_counts}
+
+
+def _planned_cues(content_id: str) -> list[dict] | None:
+    """[{ms, color}] of the memory cues the stored HARM plan asks for, or None without a writable plan."""
+    plan = (hps.load(content_id) or {}).get("plan")
+    if not plan or plan.get("blocked"):
+        return None
+    try:
+        return [{"ms": c["in_ms"], "color": pl.CUE_COLOR_NAMES[c["color"]]} for c in hw.plan_to_cues(plan, [])]
+    except (hw.NotAHarmPlan, KeyError, IndexError):
+        return None
+
+
+def _colour_legend() -> list[dict]:
+    """[{color, text}]: what each cue colour means, from the same tables the cues are written with."""
+    arcs = {a["digit"]: a["text"] for a in hc.legend(hc.current_notation())}
+    out = [{"color": pl.CUE_COLOR_NAMES[state_color(f"{d}00", "HARM")], "text": t} for d, t in arcs.items()]
+    return out + [{"color": pl.CUE_COLOR_NAMES[state_color("000", "HARM")], "text": "Neutro"},
+                  {"color": pl.CUE_COLOR_NAMES[state_color("010", "HARM")], "text": "Voz"}]
+
+
+def cmd_playlist_view(req: dict) -> dict:
+    """Rekordbox's playlist tree and collection for the playlist screen. Read-only, also with Rekordbox open."""
+    db, tables, pid = _open_db()
+    try:
+        view = pl.read_playlist_view(db.session, tables, text_names.fix_mojibake)
+    finally:
+        _close(db)
+    for content_id, track in view["tracks"].items():
+        track["planned"] = _planned_cues(content_id)
+    return {"ok": True, **view, "legend": _colour_legend(),
+            "pads": [{"pad": p, "name": shc.PAD_SECTION[p]} for p in shc.PADS]}
 
 
 def cmd_unanalyzed_tracks(req: dict) -> dict:
@@ -1221,8 +1257,11 @@ def cmd_waveform_3band(req: dict) -> dict:
         raise ApiError("BAD_KEY", "Identificador de track inválido.")
     db, tables, pid = _open_db()
     try:
-        _plan, content_id = _resolve_content_id(db, tables, key)
-        track = db.session.query(tables.DjmdContent).filter_by(ID=content_id).one()
+        # a playlist can hold a track PHA does not know: its ContentID is enough to read its own waveform
+        track = db.session.query(tables.DjmdContent).filter_by(ID=key).one_or_none() if key.isdigit() else None
+        if track is None:
+            _plan, content_id = _resolve_content_id(db, tables, key)
+            track = db.session.query(tables.DjmdContent).filter_by(ID=content_id).one()
         analysis_data_path = str(track.AnalysisDataPath or "")
         duration_seconds = float(track.Length or 0)
     finally:
@@ -1340,7 +1379,7 @@ COMMANDS = {"vocal-audio-info": cmd_vocal_audio_info,
             "last-write": cmd_last_write, "undo-write": cmd_undo_write,
             "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
-            "waveform-3band": cmd_waveform_3band, "unanalyzed-tracks": cmd_unanalyzed_tracks,
+            "waveform-3band": cmd_waveform_3band, "playlist-view": cmd_playlist_view, "unanalyzed-tracks": cmd_unanalyzed_tracks,
             "question-list": cmd_question_list, "library-list": cmd_library_list, "library-create": cmd_library_create, "library-rename": cmd_library_rename,
             "library-delete": cmd_library_delete, "library-assign": cmd_library_assign, "playlist-folders": cmd_playlist_folders,
             "playlists": cmd_playlists}

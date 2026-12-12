@@ -62,6 +62,55 @@ class FolderPathTests(unittest.TestCase):
         self.assertEqual(pl.read_rekordbox_playlists(_Session(rows, []), _Tables), [])
 
 
+class PlaylistViewTests(unittest.TestCase):
+    """read_playlist_view(): Rekordbox as it is, for the playlist screen."""
+
+    def view(self):
+        rows = {
+            "DjmdPlaylist": [_Row(ID="f", Name="Todo", ParentID="root", Attribute=1, Seq=1),
+                             _Row(ID="w", Name="Warm", ParentID="f", Attribute=0, Seq=2),
+                             _Row(ID="old", Name="Borrada", ParentID="root", Attribute=0, Seq=3, rb_local_deleted=1),
+                             _Row(ID="s", Name="Lista", ParentID="root", Attribute=4, Seq=4)],
+            "DjmdSongPlaylist": [_Row(PlaylistID="w", ContentID="2", TrackNo=2), _Row(PlaylistID="w", ContentID="1", TrackNo=1),
+                                 _Row(PlaylistID="w", ContentID="3", TrackNo=3, rb_local_deleted=1)],
+            "DjmdCue": [_Row(ContentID="1", InMsec=500, Color=0, Comment="Voz", Kind=0),
+                        _Row(ContentID="1", InMsec=900, Color=-1, Comment=None, Kind=0),
+                        _Row(ContentID="1", InMsec=950, Color=4, Comment="", Kind=0, rb_local_deleted=1)],
+            "DjmdContent": [_Row(ID="1", ArtistName="A", Title="Uno", BPM=12250, KeyName="Am", Rating=4, ColorID="5", Length=300, FolderPath="C:/1.wav"),
+                            _Row(ID="2", ArtistName=None, Title="Dos", BPM=0, KeyName=None, Rating=153, ColorID="0", Length=0, FolderPath=None)],
+        }
+
+        class Column:
+            def __eq__(self, other):
+                return None
+
+        tables = type("T", (), {name: type(name, (), {"Kind": Column(), "InMsec": None}) for name in rows})
+
+        class Query(_Query):
+            def filter(self, *_):
+                return self
+
+            def order_by(self, *_):
+                return self
+
+        session = type("S", (), {"query": lambda self, model: Query(rows[model.__name__])})()
+        return pl.read_playlist_view(session, tables)
+
+    def test_tree_keeps_rekordbox_order_and_drops_what_was_deleted(self):
+        tree = self.view()["tree"]
+        self.assertEqual([(n["name"], n["kind"], n["parentId"]) for n in tree],
+                         [("Todo", "folder", None), ("Warm", "playlist", "f"), ("Lista", "smart", None)])
+        self.assertEqual(tree[1]["contentIds"], ["1", "2"])
+
+    def test_track_data_and_memory_cues(self):
+        tracks = self.view()["tracks"]
+        one, two = tracks["1"], tracks["2"]
+        self.assertEqual((one["bpm"], one["key"], one["rating"], one["color"], one["durationSeconds"]), (122.5, "Am", 4, "green", 300))
+        self.assertEqual([(c["ms"], c["color"]) for c in one["cues"]], [(500, "pink"), (900, None)])
+        self.assertEqual((two["artist"], two["bpm"], two["key"], two["rating"], two["color"], two["durationSeconds"], two["cues"]),
+                         ("", None, None, None, None, None, []))
+
+
 class AssignGroupsTests(unittest.TestCase):
     def rb(self, pl_id, path, content_ids):
         return {"id": pl_id, "name": path.split(" > ")[-1], "path": path, "content_ids": content_ids}

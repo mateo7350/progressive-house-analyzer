@@ -285,3 +285,16 @@ export const LibraryListSchema = z.object({ libraries: z.array(TrackLibrarySchem
 export const LibraryOneSchema = z.object({ library: TrackLibrarySchema })
 export const LibraryDeleteSchema = z.object({ id: str })
 export const LibraryAssignSchema = z.object({ moved: num, libraryId: strNull })
+
+// ------------------------------------------------------------------ the playlist screen: Rekordbox as it is (read-only)
+export const PlaylistViewSchema = z.object({
+  tree: z.array(z.object({ id: str, name: str, kind: z.enum(['folder', 'playlist', 'smart']), parentId: strNull, contentIds: z.array(str) })),
+  tracks: z.record(str, z.object({
+    artist: str, title: str, bpm: numNull, key: strNull, rating: numNull, color: strNull, durationSeconds: numNull, path: str,
+    cues: z.array(z.object({ ms: num, color: strNull, comment: str })),
+    planned: z.array(z.object({ ms: num, color: str })).nullable(),
+  })),
+  legend: z.array(z.object({ color: str, text: str })),
+  pads: z.array(z.object({ pad: str, name: str })),
+})
+export type PlaylistView = z.infer<typeof PlaylistViewSchema>

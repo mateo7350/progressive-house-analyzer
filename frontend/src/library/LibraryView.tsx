@@ -2,15 +2,21 @@
 // detail panel of its own. The same review.entries Preparar uses (one shared useReviewState(), from AppShell.tsx).
 // PHA's old user-made libraries are not shown any more (mate, 2026-12-12); their data and commands stay in the backend.
 import { artistLabel, isMissingArtist, trackLabel } from '../app/trackLabel'
-import { useEffect, useMemo, useState, type ReactNode, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SECTIONS_LABEL, sectionsOf, type SectionsState } from './librarySections'
 import { Plus, X } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, pageContentStyle, segmentedItem, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
+import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, pageContentStyle, segmentedItem, segmentedTrack, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
-import { normalizePath, questionIndex, splitArtistTitle } from '../prepare/reviewLogic'
+import { normalizePath, questionIndex } from '../prepare/reviewLogic'
+import { reviewApi } from '../prepare/reviewApi'
+import type { PlaylistView } from '../api/reviewSchemas'
 import type { DudasState, ReviewState } from '../prepare/ReviewSection'
-import { libraryStatus, PENDING_SELECTION, railItems, tracksOf, unknownInPlaylist, type LibraryStatus, type PlaylistSelection } from './libraryPlaylists'
-import PlaylistRail from './PlaylistRail'
+import { PENDING_SELECTION, railItems, type PlaylistSelection } from './libraryPlaylists'
+import PlaylistTree from './PlaylistTree'
+import PlaylistTable from './PlaylistTable'
+import PhasesView from './PhasesView'
+import { ColorLegend } from './trackBits'
+import { flattenTree, formatDuration, matchesQuery, nextSort, phasePlaylists, playlistNode, PLAYLIST_PREFIX, rowsFor, sortRows, totalSeconds, type Sort, type TrackRow } from './playlistView'
 import TrackDetail from './TrackDetail'
 import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend } from './libraryUnanalyzedLogic'
 import { readLocalAudioTags } from './localWavTags'
@@ -21,31 +27,16 @@ import { apiFetchJson, apiTry } from '../api/client'
 import { AddLocalFilesSchema, CheckAnalyzedSchema, QueueAddSchema, RemovePreviewResponseSchema, RemoveResultSchema, SendPlanSchema, SendReportSchema, TrackListSchema, WaveformEnvelopeSchema, type SendAction, type TrackSummary } from '../api/phaSchemas'
 
 const smallBtn = buttonSmall
+const td = { padding: '7px 6px', verticalAlign: 'middle' } as const
 
-const th: CSSProperties = { padding: '10px 12px', fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }
-const td: CSSProperties = { padding: '10px 12px', verticalAlign: 'middle' }
-const tdSecondary: CSSProperties = { ...td, color: colors.textFaint, fontSize: 12 }
-
-// Hover highlight is a global CSS rule (motion.css's `tbody tr:hover`). A click opens the track's detail panel (or, in
-// selection mode, toggles it); rows with nothing to open keep the default cursor and say why in a tooltip.
-function LibraryRow({ children, onClick, clickable, title, selected }: { children: ReactNode; onClick?: () => void; clickable: boolean; title?: string; selected?: boolean }) {
+// Hover highlight is a global CSS rule (motion.css's `tbody tr:hover`). Rows with nothing to open keep the default
+// cursor and say why in a tooltip.
+function LibraryRow({ children, onClick, clickable, title }: { children: ReactNode; onClick?: () => void; clickable: boolean; title?: string }) {
   return (
-    <tr onClick={onClick} title={title} aria-selected={selected} style={{ borderBottom: `1px solid ${colors.rowDivider}`, cursor: clickable ? 'pointer' : 'default', background: selected ? colors.accentWash : undefined }}>
+    <tr onClick={onClick} title={title} style={{ borderBottom: `1px solid ${colors.rowDivider}`, cursor: clickable ? 'pointer' : 'default' }}>
       {children}
     </tr>
   )
-}
-
-const TONE: Record<LibraryStatus['tone'], { background: string; color: string }> = {
-  danger: { background: colors.dangerWash, color: colors.danger },
-  warn: { background: colors.warnWash, color: colors.warn },
-  good: { background: colors.goodWash, color: colors.good },
-  neutral: { background: colors.inputBg, color: colors.textDim },
-}
-
-function StatusPill({ status }: { status: LibraryStatus }) {
-  if (status.label === '—') return <span style={{ color: colors.textFaint }}>—</span>
-  return <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap', ...TONE[status.tone] }}>{status.label}</span>
 }
 
 // 2026-10-07 (Discover "Fase 1" point 4): where a Discover-imported track stands in the (future, not yet
@@ -71,6 +62,8 @@ function RatingColorBadge({ rating, color }: { rating: number | null; color: str
   )
 }
 
+export type LibraryMode = 'playlist' | 'phases'
+
 export default function LibraryView({
   review,
   dudas,
@@ -81,6 +74,8 @@ export default function LibraryView({
   setSectionsFilter,
   query,
   setQuery,
+  mode,
+  setMode,
 }: {
   review: ReviewState
   dudas: DudasState
@@ -93,8 +88,22 @@ export default function LibraryView({
   setSectionsFilter: (f: SectionsState | null) => void
   query: string
   setQuery: (q: string) => void
+  mode: LibraryMode
+  setMode: (m: LibraryMode) => void
 }) {
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const [sort, setSort] = useState<Sort | null>(null)
+  const [view, setView] = useState<PlaylistView | null>(null)
+  const [viewError, setViewError] = useState('')
+  useEffect(() => {
+    let cancelled = false
+    void reviewApi.playlistView().then((res) => {
+      if (cancelled) return
+      if (res.ok) setView(res.data)
+      setViewError(res.ok ? '' : res.message)
+    })
+    return () => { cancelled = true }
+  }, [review.entries])
   const qi = useMemo(() => questionIndex(dudas.questions), [dudas.questions])
   const [selectMode, setSelectMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
@@ -437,21 +446,25 @@ export default function LibraryView({
 
   // A selection that no longer exists (a playlist deleted in Rekordbox, nothing pending any more) falls back to all.
   const rail = railItems(review.groups)
-  const known = playlist === null || (playlist === PENDING_SELECTION ? unanalyzedImports.length > 0 : rail.some((r) => r.id === playlist))
-  const selection = known || review.loading ? playlist : null
-  const inPlaylist = selection === PENDING_SELECTION ? [] : tracksOf(review.entries, review.groups, selection)
-  const ordered = review.groups.find((g) => g.id === selection)?.keys !== undefined
-  const matches = (name: string) => !query || name.toLowerCase().includes(query.toLowerCase())
-  const entries = inPlaylist
-    .map((e, i) => ({ e, position: i + 1 }))
-    .filter(({ e }) => matches(e.name) && (!sectionsFilter || sectionsOf(e) === sectionsFilter))
+  const tree = useMemo(() => (view ? flattenTree(view.tree) : []), [view])
+  // PHA's own groups go under Rekordbox's tree; its playlists too only while the tree could not be read
+  const others = rail.filter((r) => !view || !r.id.startsWith(PLAYLIST_PREFIX))
+  const node = playlistNode(view, playlist)
+  const known = playlist === null || !!node || (playlist === PENDING_SELECTION ? unanalyzedImports.length > 0 : rail.some((r) => r.id === playlist))
+  const selection = known || review.loading || (!view && !viewError) ? playlist : null
+  const listed = selection === PENDING_SELECTION ? [] : rowsFor(selection, view, review.entries, review.groups, qi, review.loading && review.entries.length === 0)
+  const inOrder = !!node
+  const matches = (row: TrackRow) => matchesQuery(row, query) && (!sectionsFilter || row.sections === sectionsFilter)
+  const rows = sortRows(listed.filter(matches), sort)
   // Imports PHA has not analyzed have no playlist yet and no sections.
   const filteredUnanalyzedImports = (selection === null || selection === PENDING_SELECTION) && !sectionsFilter
-    ? unanalyzedImports.filter((t) => matches(`${t.artist ?? ''} ${t.title ?? ''}`))
+    ? unanalyzedImports.filter((t) => matchesQuery({ title: t.title ?? '', artist: t.artist }, query))
     : []
-  const unknown = unknownInPlaylist(review.groups, selection)
-  const opened = review.entries.find((e) => e.key === openKey)
-  const playlistsOf = (keys: string[] | undefined) => rail.filter((r) => keys?.includes(r.id) && r.id !== 'none').map((r) => r.label)
+  const phases = phasePlaylists(view).map(({ phase, node: n }) => ({ phase, rows: n ? rowsFor(PLAYLIST_PREFIX + n.id, view, review.entries, review.groups, qi, review.loading && review.entries.length === 0) : null }))
+  const opened = (mode === 'phases' ? phases.flatMap((p) => p.rows ?? []) : listed).find((r) => r.rowKey === openKey)
+  const playlistsOf = (row: TrackRow) => row.contentId && view
+    ? view.tree.filter((n) => n.kind === 'playlist' && n.contentIds.includes(row.contentId as string)).map((n) => n.name)
+    : rail.filter((r) => row.entry?.groups?.includes(r.id) && r.id !== 'none').map((r) => r.label)
 
   const toggleSelectMode = () => {
     setSelectMode((v) => !v)
@@ -467,27 +480,43 @@ export default function LibraryView({
   }
 
   return (
-    <div style={pageContentStyle}>
+    // the window's height: the content scrolls on its own and the open track and the legend stay below it
+    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div data-library-scroll style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+    <div style={{ ...pageContentStyle, maxWidth: 1640, paddingBottom: 12 }}>
       <SectionHeader
         title="Biblioteca"
         subtitle={
           review.loading && review.entries.length === 0
             ? 'Cargando biblioteca…' // first load: no real count exists yet - never show one, not even "0 de 0"
-            : `${entries.length + filteredUnanalyzedImports.length} de ${review.entries.length + unanalyzedImports.length} temas`
+            : mode === 'phases'
+              ? 'Warm, Groove, Peak y Closing, en el orden de Rekordbox'
+              : node
+                ? `${node.name} · ${node.contentIds.length} temas · ${formatDuration(totalSeconds(listed))}`
+                : `${rows.length + filteredUnanalyzedImports.length} de ${review.entries.length + unanalyzedImports.length} temas`
         }
         right={review.loading && review.entries.length > 0 ? <LoadingIndicator label="Actualizando biblioteca…" /> : undefined}
       />
 
-      <div data-sections-filter style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <span style={{ fontSize: 11, color: colors.textFaint }}>Secciones:</span>
-        {(Object.keys(SECTIONS_LABEL) as SectionsState[]).map((k) => (
-          <button key={k} onClick={() => setSectionsFilter(sectionsFilter === k ? null : k)} style={segmentedItem(sectionsFilter === k)}>
-            {SECTIONS_LABEL[k]} ({inPlaylist.filter((e) => sectionsOf(e) === k).length})
+      <div style={{ ...segmentedTrack, alignSelf: 'flex-start', marginBottom: 10 }}>
+        {(['playlist', 'phases'] as const).map((m) => (
+          <button key={m} onClick={() => { setMode(m); setOpenKey(null) }} style={segmentedItem(mode === m)}>
+            {m === 'playlist' ? 'Playlist' : 'Fases'}
           </button>
         ))}
       </div>
+      {viewError && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={`No se pudieron leer las playlists de Rekordbox: ${viewError}`} /></div>}
 
-      <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+      {mode === 'playlist' && <div data-sections-filter style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ fontSize: 11, color: colors.textFaint }}>Secciones:</span>
+        {(Object.keys(SECTIONS_LABEL) as SectionsState[]).map((k) => (
+          <button key={k} onClick={() => setSectionsFilter(sectionsFilter === k ? null : k)} style={segmentedItem(sectionsFilter === k)}>
+            {SECTIONS_LABEL[k]} ({listed.filter((r) => r.sections === k).length})
+          </button>
+        ))}
+      </div>}
+
+      <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
         {/* "Agregar archivos" (2026-10-14): the user's own WAV/AIFF files, no Discover/Bandcamp round trip at
             all - a plain hidden file input, triggered by a styled label (same pattern DiscoverView.tsx's own
             "Import Downloaded File" input already uses). */}
@@ -505,9 +534,6 @@ export default function LibraryView({
             }}
           />
         </label>
-      </div>
-
-      <div style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap', alignItems: 'center' }}>
         <input placeholder="Buscar título o artista" value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, maxWidth: 260 }} />
         {query.trim() !== '' && (
           <span style={{ ...pillStyle(colors.accentWash, colors.accentHover), display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -525,10 +551,10 @@ export default function LibraryView({
           <span style={{ fontSize: 11.5, color: colors.warn }}>Rekordbox está abierto - cerralo para poder chequear si hay temas recién analizados.</span>
         )}
         {checkState === 'error' && <LoadingErrorNotice message={checkMessage} />}
-        <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
+        {mode === 'playlist' && <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
           {selectMode ? 'Cancelar selección' : 'Seleccionar temas'}
-        </button>
-        {selectMode && (
+        </button>}
+        {mode === 'playlist' && selectMode && (
           <>
             <span style={{ fontSize: 11.5, color: colors.textFaint }}>{selectedKeys.size} seleccionados</span>
             {(() => {
@@ -725,59 +751,30 @@ export default function LibraryView({
         </div>
       )}
 
-      {unknown > 0 && <div style={{ fontSize: 11.5, color: colors.textFaint, marginBottom: 8 }}>Esta playlist tiene {unknown} {unknown === 1 ? 'tema que PHA no conoce' : 'temas que PHA no conoce'}.</div>}
+      {mode === 'phases' && <PhasesView columns={phases} matches={(r) => matchesQuery(r, query)} openKey={openKey} onOpen={(r) => setOpenKey(r.rowKey)} />}
 
-      <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-      <PlaylistRail items={rail} total={review.entries.length + unanalyzedImports.length} pending={unanalyzedImports.length} selected={selection} onSelect={setPlaylist} />
+      {mode === 'playlist' && <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+      <PlaylistTree tree={tree} others={others} total={review.entries.length + unanalyzedImports.length} pending={unanalyzedImports.length} selected={selection} onSelect={(id) => { setPlaylist(id); setSort(null) }} />
       {/* 2026-10-14: no more maxHeight/overflowY here - the table now grows/shrinks with its real content (a
           1-row search result is a 1-row-tall box, not an empty 1000px one) and the PAGE's own scroll (AppShell's
           <main style={{overflow:'auto'}}>) is what moves through a long list - Ctrl+F and normal scroll both work
           again, same as any other page. */}
       <div style={{ flex: 1, minWidth: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 14, background: colors.bg }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, tableLayout: 'fixed' }}>
-          <colgroup>
-            {selectMode && <col style={{ width: 36 }} />}
-            {ordered && <col style={{ width: 42 }} />}
-            <col style={{ width: '38%' }} />
-            <col style={{ width: '28%' }} />
-            <col style={{ width: '14%' }} />
-            <col style={{ width: '20%' }} />
-          </colgroup>
-          <thead>
-            <tr style={{ textAlign: 'left', color: colors.textFaint, borderBottom: `1px solid ${colors.divider}`, fontSize: 11, background: colors.bg, position: 'sticky', top: 0, zIndex: 1 }}>
-              {selectMode && <th style={th} />}
-              {ordered && <th style={th}>#</th>}
-              <th style={th}>Título</th>
-              <th style={th}>Artista</th>
-              <th style={th}>Secciones</th>
-              <th style={th}>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map(({ e, position }) => {
-              const { artist, title } = splitArtistTitle(e.name)
-              const rowClick = () => (selectMode ? toggleSelected(e.key) : setOpenKey(e.key))
-              return (
-                <LibraryRow key={e.key} onClick={rowClick} clickable selected={!selectMode && openKey === e.key}>
-                  {selectMode && (
-                    <td style={td} onClick={(ev) => ev.stopPropagation()}>
-                      <input type="checkbox" checked={selectedKeys.has(e.key)} onChange={() => toggleSelected(e.key)} />
-                    </td>
-                  )}
-                  {ordered && <td style={tdSecondary}>{position}</td>}
-                  <td style={{ ...td, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={e.name}>
-                    {title}
-                  </td>
-                  <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artistLabel(artist)}</td>
-                  <td style={tdSecondary}>{SECTIONS_LABEL[sectionsOf(e) as SectionsState] ?? '—'}</td>
-                  <td style={td}>
-                    <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <StatusPill status={libraryStatus(e, qi)} />
-                    </span>
-                  </td>
-                </LibraryRow>
-              )
-            })}
+        <PlaylistTable
+          rows={rows}
+          numbered={inOrder}
+          junctions={inOrder && !sort && !query.trim() && !sectionsFilter && !selectMode}
+          sort={sort}
+          onSort={(column) => setSort(nextSort(sort, column))}
+          selectMode={selectMode}
+          selected={selectedKeys}
+          selectable={(r) => !!r.entry}
+          onToggle={(r) => { if (r.entry) toggleSelected(r.entry.key) }}
+          openKey={openKey}
+          onOpen={(r) => setOpenKey(r.rowKey)}
+        >
+          {(columns) => (
+            <>
             {filteredUnanalyzedImports.map((t) => {
               const key = registryKey(t.registryTrackId)
               const name = t.title || t.artist || 'Sin título'
@@ -804,13 +801,13 @@ export default function LibraryView({
                       />
                     </td>
                   )}
+                  {node ? <td style={td} /> : null}
                   <td style={{ ...td, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={name}>
                     {t.title || '—'}
+                    <div style={{ color: colors.textDim, fontSize: 11, fontWeight: 400 }}>{artistLabel(t.artist)}</div>
                   </td>
-                  <td style={{ ...td, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{artistLabel(t.artist)}</td>
-                  <td style={tdSecondary}>—</td>
-                  <td style={td}>
-                    <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <td style={td} colSpan={columns - 1 - (selectMode ? 1 : 0) - (node ? 1 : 0)}>
+                    <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                       <span style={{ fontStyle: 'italic', color: colors.textFaint }} title={legend}>{legend}</span>
                       <RekordboxStatusChip status={t.rekordboxStatus} />
                       <RatingColorBadge rating={t.rating} color={t.color} />
@@ -824,37 +821,50 @@ export default function LibraryView({
                 </LibraryRow>
               )
             })}
-            {entries.length === 0 && filteredUnanalyzedImports.length === 0 && review.loading && (
+            {rows.length === 0 && filteredUnanalyzedImports.length === 0 && review.loading && (
               <tr>
-                <td colSpan={4 + (selectMode ? 1 : 0) + (ordered ? 1 : 0)} style={{ padding: 12 }}>
+                <td colSpan={columns} style={{ padding: 12 }}>
                   <SkeletonRows rows={6} height={32} gap={6} />
                 </td>
               </tr>
             )}
-            {entries.length === 0 && filteredUnanalyzedImports.length === 0 && !review.loading && (
+            {rows.length === 0 && filteredUnanalyzedImports.length === 0 && !review.loading && (
               <tr>
-                <td colSpan={4 + (selectMode ? 1 : 0) + (ordered ? 1 : 0)} style={{ padding: 24, textAlign: 'center', color: colors.textFaint }}>
+                <td colSpan={columns} style={{ padding: 24, textAlign: 'center', color: colors.textFaint }}>
                   Ningún tema coincide con este filtro.
                 </td>
               </tr>
             )}
-          </tbody>
-        </table>
+            </>
+          )}
+        </PlaylistTable>
       </div>
-      {opened && (
-        <TrackDetail
-          key={opened.key}
-          entry={opened}
-          qi={qi}
-          playlists={playlistsOf(opened.groups)}
-          preview={review.previews[opened.key]}
-          previewError={review.previewErrors[opened.key]}
-          loadPreview={(k) => void review.loadPreview(k)}
-          onClose={() => setOpenKey(null)}
-          onOpenInPrepare={onOpenTrack ? () => onOpenTrack(opened.key) : undefined}
-          onRemove={registryInfoByKey.has(opened.key) ? () => void startRemovePreview([opened.key]) : undefined}
-        />
-      )}
+      </div>}
+
+    </div>
+    </div>
+
+      {/* always on screen: the open track, and what every colour and pad means */}
+      <div style={{ width: '100%', maxWidth: 1640, margin: '0 auto', padding: '0 32px', boxSizing: 'border-box' }}>
+        {opened && (
+          <TrackDetail
+            key={opened.rowKey}
+            row={opened}
+            qi={qi}
+            playlists={playlistsOf(opened)}
+            preview={opened.entry ? review.previews[opened.entry.key] : undefined}
+            previewError={opened.entry ? review.previewErrors[opened.entry.key] : undefined}
+            loadPreview={(k) => void review.loadPreview(k)}
+            onClose={() => setOpenKey(null)}
+            onOpenInPrepare={onOpenTrack && opened.entry ? () => onOpenTrack(opened.entry!.key) : undefined}
+            onRemove={opened.entry && registryInfoByKey.has(opened.entry.key) ? () => void startRemovePreview([opened.entry!.key]) : undefined}
+          />
+        )}
+        {view && (
+          <div style={{ padding: '8px 2px', borderTop: `1px solid ${colors.divider}` }}>
+            <ColorLegend legend={view.legend} pads={view.pads} />
+          </div>
+        )}
       </div>
     </div>
   )
