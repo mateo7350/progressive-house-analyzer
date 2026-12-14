@@ -6,6 +6,8 @@ make_gate_sandbox_v1.py (it looks for the ``.gate_sandbox`` marker next to ``scr
   python fabricate_gate_states_v1.py donor                                         # a content id whose plan IS blocked (for `block`)
   python fabricate_gate_states_v1.py unplan  <contentId>                           # plan removed -> pendiente de reanálisis
   python fabricate_gate_states_v1.py nocues  <contentId>                           # vigente plan with 0 projected cues
+  python fabricate_gate_states_v1.py cuedelete <contentId>                         # a delete whose colour changed -> open question
+  python fabricate_gate_states_v1.py listen <contentId>                            # an open "listen to this track" card
   python fabricate_gate_states_v1.py undo    <contentId>                           # undo the last write of that track
 
 Each operation prints one JSON object. Run it with APPDATA pointing at the sandbox (make_gate_sandbox_v1.sandbox_env)."""
@@ -58,6 +60,24 @@ def main(argv: list[str]) -> dict:
         plan["projected_cues"] = []
         plan["rows"] = []
         hps.save_plan(cid, plan, doc["fingerprints"])
+        return {"ok": True, "op": op, "contentId": cid}
+    if op == "cuedelete":
+        import review_questions_v1 as rqv
+        doc = hps.load(cid)
+        cues = [c for c in ((doc or {}).get("plan") or {}).get("projected_cues") or []
+                if not c.get("is_first_section") and float(c["start_seconds"]) > 5]
+        if not cues:
+            return {"ok": False, "error": "NO_CUE", "message": "the track has no removable cue"}
+        cue = cues[len(cues) // 2]
+        other = "000" if cue["state_bits"] != "000" else "001"  # a different colour than today's: PHA has to ask
+        rqv.hd.record_cue_delete(cid, float(cue["start_seconds"]), 0, other, (doc.get("fingerprints") or {}).get("grid_fingerprint"))
+        res = rqv.recompute_one_track(cid)
+        asked = [q for q in rqv.open_cue_conflict_questions() if q["content_id"] == cid]
+        return {"ok": bool(res["ok"] and asked), "op": op, "contentId": cid, "stderr": (res.get("stderr") or "")[-400:]}
+    if op == "listen":
+        import human_decisions_v1 as hd
+        hd.record(cid, "cue", grid_beat_index=0, seconds=0.0, plan_origin=0, tipo=hd.CUE_LISTEN_TIPO,
+                  question="Revisá este tema escuchando", answer="no_se_por_ahora", source="gate", extra={"n_deletes": 2})
         return {"ok": True, "op": op, "contentId": cid}
     if op == "usercue":
         # a memory cue of the USER's own (not a "PHA xxx" comment) on the sandbox master.db copy - PHA must keep it

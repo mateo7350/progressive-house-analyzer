@@ -63,16 +63,13 @@ export interface ReviewState {
   loadPreview: (key: string, draft?: DecisionData) => Promise<ReviewPreview | null>
   /** "Editar cuadraturas" on/off for one track: while on, every preview of that track also brings its quadratures. */
   setQuadratureMode: (key: string, on: boolean) => void
-  save: (key: string, draft: DecisionData, note?: string) => Promise<boolean>
-  /** "Sí, está bien" / "Guardar corrección y aprobar": saves in the background (the screen is never blocked);
-   * progress and failures live in ``saves``, a success briefly in ``justSaved``. */
-  approve: (key: string, name: string, draft: DecisionData, note?: string) => Promise<boolean>
-  saves: Record<string, PendingSave>
-  /** Closes a failed-save notice on purpose; the track is reloaded so it shows what the server really has. */
-  dismissSave: (key: string) => void
-  /** key -> name of approvals confirmed by the server in the last few seconds (brief "✓ Guardado"). */
-  justSaved: Record<string, string>
-  restore: (key: string) => Promise<boolean>
+  /** "Quitar" / "Devolver": saved and recalculated at once; ``cueBusy`` while that runs (nothing is written meanwhile). */
+  /** The track whose "⋯ Cues" panel is open. Kept here: removing a cue can move the track to another zone, which remounts it. */
+  cuePanelKey: string | null
+  setCuePanelKey: (key: string | null) => void
+  deleteCue: (key: string, seconds: number) => Promise<boolean>
+  undeleteCue: (key: string, contentId: string, decisionId: string) => Promise<boolean>
+  cueBusy: boolean
   writeKeys: (keys: string[]) => Promise<void>
   writing: boolean
   lastWrite: (WriteResponse & { keys: string[] }) | null
@@ -86,6 +83,8 @@ export interface ReviewState {
   /** Batch delete/forget (point 2): same as removeEntry, for a whole set of keys in one state update. */
   removeEntries: (keys: string[]) => void
 }
+
+const CUE_BUSY = 'Esperá: se está guardando un cambio de cues.'
 
 export function useReviewState(): ReviewState {
   const [entries, setEntries] = useState<ReviewEntry[]>([])
@@ -150,57 +149,30 @@ export function useReviewState(): ReviewState {
     return res.data
   }, [])
 
-  const save = useCallback(async (key: string, draft: DecisionData, note?: string) => {
-    const res = await reviewApi.saveDecision(key, draftToPayload(draft))
-    setNotice(res.ok ? (note ? `Decisión guardada: ${note}.` : 'Decisión guardada.') : res.message)
-    if (res.ok) {
-      await refresh()
-      await loadPreview(key, draft)
-    }
-    return res.ok
-  }, [refresh, loadPreview])
-
-  const [saves, setSaves] = useState<Record<string, PendingSave>>({})
-  const savesRef = useRef(saves)
-  savesRef.current = saves
-  const [justSaved, setJustSaved] = useState<Record<string, string>>({})
-  const approve = useCallback(async (key: string, name: string, draft: DecisionData, note?: string) => {
-    const optimisticStatus = hasCorrections(draft) ? 'corrected' as const : 'approved' as const
-    setSaves((s) => ({ ...s, [key]: { name, status: 'saving', optimisticStatus, draft } }))
-    setJustSaved((j) => { const n = { ...j }; delete n[key]; return n })
-    const res = await reviewApi.saveDecision(key, draftToPayload(draft))
-    if (!res.ok) {
-      setSaves((s) => ({ ...s, [key]: { name, status: 'failed', optimisticStatus, message: res.message, draft } }))
-      return false
-    }
-    setSaves((s) => { const n = { ...s }; delete n[key]; return n })
-    setJustSaved((j) => ({ ...j, [key]: name }))
-    setTimeout(() => setJustSaved((j) => { const n = { ...j }; delete n[key]; return n }), 4000)
-    setNotice(note ? `Decisión guardada (${name}): ${note}.` : `Decisión guardada (${name}).`)
-    await refresh()
-    await loadPreview(key, draft)
-    return true
-  }, [refresh, loadPreview])
-
-  const dismissSave = useCallback((key: string) => {
-    setSaves((s) => { const n = { ...s }; delete n[key]; return n })
-    void refresh()
-  }, [refresh])
-
-  const restore = useCallback(async (key: string) => {
-    const res = await reviewApi.restore(key)
-    setNotice(res.ok ? 'Volviste a la propuesta original.' : res.message)
-    if (res.ok) {
+  const [cueBusy, setCueBusy] = useState(false)
+  const [cuePanelKey, setCuePanelKey] = useState<string | null>(null)
+  const cueBusyRef = useRef(false)
+  const cueEdit = useCallback(async (key: string, send: () => ReturnType<typeof reviewApi.deleteCue>) => {
+    if (cueBusyRef.current) return false
+    cueBusyRef.current = true
+    setCueBusy(true)
+    try {
+      const res = await send()
+      setNotice(res.ok ? res.data.message : res.message)
       await refresh()
       await loadPreview(key)
+      return res.ok
+    } finally {
+      cueBusyRef.current = false
+      setCueBusy(false)
     }
-    return res.ok
   }, [refresh, loadPreview])
+  const deleteCue = useCallback((key: string, seconds: number) => cueEdit(key, () => reviewApi.deleteCue(key, seconds)), [cueEdit])
+  const undeleteCue = useCallback((key: string, contentId: string, decisionId: string) => cueEdit(key, () => reviewApi.undeleteCue(contentId, decisionId)), [cueEdit])
 
   const writeKeys = useCallback(async (keys: string[]) => {
-    // Last line of defence, whatever button called this: never write while an approval is saving or failed to save.
-    const blocked = saveBlockReason(savesRef.current)
-    if (blocked) return setNotice(blocked)
+    // Last line of defence, whatever button called this: never write while a cue change is still being saved.
+    if (cueBusyRef.current) return setNotice(CUE_BUSY)
     setWriting(true)
     setNotice(null)
     try {
@@ -252,7 +224,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, setQuadratureMode, save, approve, saves, dismissSave, justSaved, restore, writeKeys, writing, lastWrite, clearLastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, setQuadratureMode, cuePanelKey, setCuePanelKey, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
 }
 
 // ------------------------------------------------------------------ "Dudas" (2026-11-13, contrato único)
@@ -274,6 +246,7 @@ export interface DudasState {
   /** Adjacent voice stretches answered the same way: recorded one by one, the track recalculated ONCE. */
   answerVozGroup: (qs: DudaQuestion[], answer: 'si' | 'no' | 'no_se_puede') => Promise<void>
   answerCueConflict: (q: DudaQuestion, answer: 'mantener_borrado' | 'aceptar_nuevo') => Promise<void>
+  answerListened: (q: DudaQuestion) => Promise<void>
   /** "No se puede saber": closes the question with the conservative default (compás / frase / voz). */
   answerUnknown: (q: DudaQuestion) => Promise<void>
   /** "Corregí la grilla": re-reads the real grid + recomputes the plan; the result line lands in `notices`. */
@@ -338,6 +311,8 @@ export function useDudasState(onChanged?: () => void): DudasState {
     settle(qs, reviewApi.answerVozGroup(qs[0]!.contentId, qs.map((q) => ({ startSeconds: q.seconds ?? 0, endSeconds: q.endSeconds ?? (q.seconds ?? 0) + 16 })), answer)), [onChanged])
   const answerCueConflict = useCallback(async (q: DudaQuestion, answer: 'mantener_borrado' | 'aceptar_nuevo') =>
     settle(q, reviewApi.answerCueConflict(q.contentId, q.humanTime ?? q.seconds ?? 0, answer)), [onChanged])
+  const answerListened = useCallback(async (q: DudaQuestion) =>
+    settle(q, reviewApi.answerListened(q.contentId)), [onChanged])
   const answerUnknown = useCallback(async (q: DudaQuestion) => {
     if (q.kind === 'compas') return settle(q, reviewApi.answerCompasUnknown(q.contentId))
     if (q.kind === 'frase') return settle(q, reviewApi.answerFraseUnknown(q.contentId))
@@ -368,7 +343,7 @@ export function useDudasState(onChanged?: () => void): DudasState {
     return contentId
   }, [undoStack, answering, refresh, onChanged])
 
-  return { questions, loading, error, answerError, answering, refresh, answerCompas, answerFrase, answerVoz, answerVozGroup, answerCueConflict, answerUnknown, fixGrid, optionsByKind, notices, undoStack, undoLast }
+  return { questions, loading, error, answerError, answering, refresh, answerCompas, answerFrase, answerVoz, answerVozGroup, answerCueConflict, answerListened, answerUnknown, fixGrid, optionsByKind, notices, undoStack, undoLast }
 }
 
 // ------------------------------------------------------------------ small pieces
@@ -461,37 +436,6 @@ function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview |
   return { noChange: !!s?.noChange, noChangeConfirmed: !!preview && state.noChangeOk[key] === preview.stateHash }
 }
 
-// ------------------------------------------------------------------ approve button + its save status
-/** "Sí, está bien" / "Guardar corrección y aprobar": disabled with a spinner the moment it is pressed, until the server answers. */
-function ApproveButton({ label, canApprove, blockedByNoChange, saving, onApprove }: { label: string; canApprove: boolean; blockedByNoChange: boolean; saving: boolean; onApprove: () => void }) {
-  if (saving) {
-    return (
-      <button disabled style={buttonDisabled} data-approve-state="saving">
-        <LoaderCircle size={12} className="pha-spin" style={{ marginRight: 4, verticalAlign: -1 }} />Guardando…
-      </button>
-    )
-  }
-  return (
-    <button disabled={!canApprove} title={blockedByNoChange ? NO_CHANGE_MESSAGE : undefined} style={canApprove ? buttonPrimary : buttonDisabled} onClick={onApprove}>
-      <Check size={12} style={{ marginRight: 4, verticalAlign: -1 }} />{label}
-    </button>
-  )
-}
-
-/** Under the approve button: a brief green confirmation, or a failure that stays until it is retried (or closed in
- * the notice at the top of «Para revisar»). */
-function ApproveStatus({ pending, saved, onRetry }: { pending: PendingSave | undefined; saved: boolean; onRetry: () => void }) {
-  if (pending?.status === 'failed') {
-    return (
-      <div role="alert" data-approve-state="failed" style={{ fontSize: 12, color: colors.danger, background: colors.dangerWash, borderRadius: 8, padding: '8px 10px', marginBottom: 8, lineHeight: 1.5 }}>
-        <b>No se guardó la aprobación.</b> {pending.message} Nada se escribió en Rekordbox.{' '}
-        <button style={smallBtn} onClick={onRetry}>Reintentar</button>
-      </div>
-    )
-  }
-  if (saved) return <div data-approve-state="saved" style={{ fontSize: 12, color: colors.good, fontWeight: 600, marginBottom: 8 }}><Check size={12} style={{ verticalAlign: -1 }} /> Guardado (todavía no escrito en Rekordbox).</div>
-  return null
-}
 
 /** "Editar cuadraturas" is HIDDEN (2026-12-09), not deleted. Verified: nothing it does is consumed by anything - the card it opens
  * (QuadratureEditor) is read-only since the quality gate, dragging a block moves nothing (editDragTo), and no decision kind
@@ -557,7 +501,7 @@ function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: Re
 // ------------------------------------------------------------------ write box (shared by Review detail and Prepare)
 export function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefined; state: ReviewState; dirty: boolean }) {
   const preview = entry ? state.previews[entry.key] ?? null : null
-  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty, preview, writing: state.writing, saveBlock: saveBlockReason(state.saves), ...(entry ? noChangeFlags(state, entry.key, preview) : {}) })
+  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty, preview, writing: state.writing, saveBlock: (state.cueBusy ? CUE_BUSY : null), ...(entry ? noChangeFlags(state, entry.key, preview) : {}) })
   const result = entry && state.lastWrite?.keys.includes(entry.key) ? state.lastWrite : null
   return (
     <div>
@@ -1100,8 +1044,9 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   const [draft, setDraft] = useState<DecisionData>(() => initialDraftFor(entry))
   const [selected, setSelected] = useState<number | null>(null)
   // "⋯ Cues": the panel that removes a cue (the way a cue is deleted from PHA without going through Rekordbox) - it only opens on request.
-  const [adjustPanelOpen, setAdjustPanelOpen] = useState(false)
-  const [cueTableOpen, setCueTableOpen] = useState(false)
+  const adjustPanelOpen = state.cuePanelKey === entry.key
+  const { setCuePanelKey } = state
+  const setAdjustPanelOpen = useCallback((open: boolean) => setCuePanelKey(open ? entry.key : null), [setCuePanelKey, entry.key])
   const [vocalChangesOpen, setVocalChangesOpen] = useState(false)
   const preview = state.previews[entry.key] ?? null
   const previewError = state.previewErrors[entry.key] ?? null
@@ -1149,8 +1094,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   useEffect(() => {
     // answering recalculated the plan (decision/stale changed): the draft follows it, the queue keeps its own position
     setDraft(initialDraftFor(entry))
-    setAdjustPanelOpen(false)
-    setCueTableOpen(false)
     setVocalChangesOpen(false)
     setPlayheadSeconds(0)
     setCuePlaying(false)
@@ -1351,6 +1294,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
       else if (q0) void dudas.answerUnknown(q0)
     },
     conflict: (answer) => { if (q0 && q0.kind === 'cue_conflict' && !busy) void dudas.answerCueConflict(q0, answer) },
+    listened: () => { if (q0 && q0.kind === 'revisar' && !busy) void dudas.answerListened(q0) },
     openSections: () => { if (!busy) changeSectionsMode(true) },
     openCues: () => setAdjustPanelOpen(true),
     listen: listenTramo,
@@ -1361,17 +1305,10 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   const summary = changeSummary(preview)
   const noChangeConfirmed = !!preview && state.noChangeOk[entry.key] === preview.stateHash
   const blockedByNoChange = !!summary?.noChange && !noChangeConfirmed
-  const pendingSave = state.saves[entry.key]
-  const canApprove = canApproveEntry({ entry, writing: state.writing, blockedByNoChange })
   const confirmNoChange = (checked: boolean) => state.confirmNoChange(entry.key, checked && preview ? preview.stateHash : null)
   const th = { textAlign: 'left', fontWeight: 600, padding: '2px 6px', color: colors.textFaint } as const
   const td = { padding: '4px 6px', verticalAlign: 'top' } as const
 
-  // Saved in the background: the button shows it at once, and nothing else on screen waits for the server.
-  const handleSaveCues = () => {
-    const note = summary ? changeText(summary) : ''
-    void state.approve(entry.key, entry.name, draft, note)
-  }
   const noteCount = preview?.phaDecided?.length ?? 0
   const canShowPlayer = entry.inRekordbox && entry.hasGrid
   const nQuestions = trackDudas.length + (overLimit ? 1 : 0)
@@ -1569,15 +1506,8 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
           })()}
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-            <button data-cues-panel-open style={smallBtn} onClick={() => setAdjustPanelOpen(true)} title="Ver y quitar cues de este track, o volver a la propuesta">⋯ Cues</button>
-            {dirty && (
-              <>
-                {summary && summary.noChange && <NoChangeGuard entry={entry} noChangeConfirmed={noChangeConfirmed} onConfirm={confirmNoChange} />}
-                <ApproveButton label="Guardar cambios de cues" canApprove={canApprove} blockedByNoChange={blockedByNoChange} saving={pendingSave?.status === 'saving'} onApprove={handleSaveCues} />
-              </>
-            )}
+            <button data-cues-panel-open style={smallBtn} onClick={() => setAdjustPanelOpen(true)} title="Ver y quitar cues de este track">⋯ Cues</button>
           </div>
-          <ApproveStatus pending={pendingSave} saved={!!state.justSaved[entry.key]} onRetry={() => pendingSave && void state.approve(entry.key, entry.name, pendingSave.draft)} />
 
           {adjustPanelOpen && (
             <div
@@ -1603,43 +1533,38 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
                   </div>
                 )}
 
-                <button style={{ ...smallBtn, marginBottom: 8 }} onClick={() => setCueTableOpen((v) => !v)}>
-                  {cueTableOpen ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />} Ajustar un cue en particular
-                </button>
-                {cueTableOpen && (
-                  <table style={{ width: '100%', fontSize: 11.5, borderCollapse: 'collapse', marginBottom: 12 }}>
-                    <thead>
-                      <tr>
-                        <th style={th}>#</th><th style={th}>Estado</th><th style={th}>Hoy en Rekordbox</th><th style={th}>Propuesta del análisis</th><th style={th}>Con tu elección</th><th style={th}>Corrimiento</th><th />
+                <table data-cue-table style={{ width: '100%', fontSize: 11.5, borderCollapse: 'collapse', marginBottom: 12 }}>
+                  <thead>
+                    <tr><th style={th}>#</th><th style={th}>Color</th><th style={th}>Posición</th><th /></tr>
+                  </thead>
+                  <tbody>
+                    {(preview?.after ?? []).map((c, i) => (
+                      <tr key={`${c.analyzer_ms}`} data-cue-row={Math.round(c.analyzer_ms)} style={{ borderTop: `1px solid ${colors.rowDivider}` }}>
+                        <td style={td}>{i + 1}</td>
+                        <td style={td}><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: swatch(c.color_label), marginRight: 6 }} />{c.cue}</td>
+                        <td style={td}>{c.bar != null ? `Compás ${c.bar} · ` : ''}{formatMs(c.analyzer_ms)}</td>
+                        <td style={{ ...td, whiteSpace: 'nowrap', textAlign: 'right' }}>
+                          {c.first
+                            ? <span style={grey}>primer cue</span>
+                            : <button data-cue-delete disabled={state.cueBusy} style={state.cueBusy ? smallBtnDisabled : smallBtn} onClick={() => void state.deleteCue(entry.key, c.analyzer_ms / 1000)}>Quitar</button>}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r) => {
-                        const removed = r.after === null
-                        return (
-                          <tr key={r.index} onClick={() => setSelected(r.index)} style={{ cursor: 'pointer', background: selected === r.index ? colors.raised : 'transparent', opacity: removed ? 0.5 : 1, borderTop: `1px solid ${colors.rowDivider}` }}>
-                            <td style={td}>{r.index + 1}</td>
-                            <td style={td}><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: swatch(r.colorLabel), marginRight: 6 }} />{r.state}</td>
-                            <td style={td}>{r.current}{r.currentMs !== null && <div style={grey}>{formatMs(r.currentMs)}</div>}</td>
-                            <td style={td}>{r.analyzer}</td>
-                            <td style={{ ...td, textDecoration: removed ? 'line-through' : 'none' }}>
-                              {removed ? 'Quitado' : r.after}
-                              {!removed && <div style={grey}>{formatMs(r.afterMs)} <span style={{ color: colors.warn }}>{cueOverrideLabel(draft, r.index)}</span></div>}
-                            </td>
-                            <td style={td}>{removed ? '' : shiftText(r.shift)}</td>
-                            <td style={{ ...td, whiteSpace: 'nowrap' }}>
-                              <button style={smallBtn} onClick={(e) => { e.stopPropagation(); setDraft(removed ? resetCue(draft, r.index) : toggleDeleteCue(draft, r.index)) }}>{removed ? 'Devolver' : 'Quitar'}</button>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
+                    ))}
+                  </tbody>
+                </table>
+                {(preview?.deletedCues?.length ?? 0) > 0 && (
+                  <div data-deleted-cues style={{ marginBottom: 12 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Quitados por vos</div>
+                    {preview?.deletedCues?.map((d) => (
+                      <div key={d.decisionId} data-deleted-cue={d.ms} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: colors.textDim, padding: '4px 6px', borderTop: `1px solid ${colors.rowDivider}` }}>
+                        <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: swatch(d.colorLabel) }} />
+                        <span style={{ flex: 1, textDecoration: 'line-through' }}>{formatMs(d.ms)}</span>
+                        <button data-cue-undelete disabled={state.cueBusy || !entry.contentId} style={state.cueBusy ? smallBtnDisabled : smallBtn} onClick={() => void state.undeleteCue(entry.key, entry.contentId ?? '', d.decisionId)}>Devolver</button>
+                      </div>
+                    ))}
+                  </div>
                 )}
-
-                <button disabled={!entry.inRekordbox} style={entry.inRekordbox ? smallBtn : buttonDisabled} onClick={() => { setDraft(defaultDraft()); void state.restore(entry.key) }}>
-                  Restaurar propuesta
-                </button>
+                {state.cueBusy && <div style={{ fontSize: 11.5, color: colors.textFaint }}>Guardando y recalculando…</div>}
               </div>
             </div>
           )}
@@ -1698,7 +1623,7 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
     savePersistedPlaylistFilter(id === ALL_GROUP ? null : id)
   }
   const byPlaylist = useMemo(() => filterByGroup(entries, playlist), [entries, playlist])
-  const listed = useMemo(() => withPendingApprovals(byPlaylist, state.saves), [byPlaylist, state.saves])
+  const listed = byPlaylist
   // ONE classification for the whole screen: what each track IS comes from its status and its open questions.
   const qi = useMemo(() => questionIndex(dudas.questions), [dudas.questions])
   const questionsReady = !dudas.loading && (Object.keys(dudas.optionsByKind).length > 0 || dudas.error !== null)
@@ -1757,8 +1682,7 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
   const [sessionTotal, setSessionTotal] = useState(0)
   useEffect(() => { setSessionTotal((t) => (remainingTotal === 0 ? 0 : Math.max(t, remainingTotal))) }, [remainingTotal])
 
-  const saveBlock = saveBlockReason(state.saves)
-  const failedSaves = Object.entries(state.saves).filter(([, sv]) => sv.status === 'failed')
+  const saveBlock = (state.cueBusy ? CUE_BUSY : null)
   const writable = useMemo(() => batchWritable(byPlaylist).filter((e) => isReadyToWrite(e, qi)), [byPlaylist, qi])
   const scopeGroup = playlist === ALL_GROUP ? null : groups.find((g) => g.id === playlist) ?? null
   const scopeLabel = scopeGroup ? `«${groupLabel(scopeGroup)}»` : 'todas las playlists'
@@ -1825,17 +1749,6 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
           «Listo» = escribirlo cambiaría algo en Rekordbox. Un tema ya escrito y al día no aparece acá. Abrí cualquiera para ver su vista previa antes de escribir.
         </div>
       )}
-      {failedSaves.map(([key, sv]) => (
-        <div key={key} role="alert" data-save-failed={key} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12.5, marginBottom: 8, lineHeight: 1.5 }}>
-          <AlertTriangle size={15} style={{ flex: 'none', marginTop: 2 }} />
-          <div style={{ flex: 1 }}>
-            <b>No se guardaron los cambios de «{sv.name}».</b> {sv.message} Nada se escribió en Rekordbox. Mientras este aviso siga abierto, no se puede escribir en Rekordbox.
-          </div>
-          <button style={smallBtn} onClick={() => void state.approve(key, sv.name, sv.draft)}>Reintentar</button>
-          <button style={smallBtn} onClick={() => state.dismissSave(key)}>Cerrar aviso</button>
-        </div>
-      ))}
-
       {/* the sub-filter of each zone: the question types of «Para revisar» / the aviso types of «Avisos» (the same numbers as the zone cards) */}
       {view === 'revisar' && (
         <div data-kind-pills style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
@@ -1987,18 +1900,9 @@ export function TrackReviewActions({ entry, state }: { entry: ReviewEntry | unde
   if (!entry) {
     return <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.5 }}>Este track no está conectado a Rekordbox (solo datos de ejemplo), así que no se puede aprobar ni escribir.</div>
   }
-  const quick = entry.summary.auto_eligible && entry.decision.status === 'pending' && entry.inRekordbox
-  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty: false, preview: state.previews[entry.key] ?? null, writing: state.writing, saveBlock: saveBlockReason(state.saves), ...noChangeFlags(state, entry.key, state.previews[entry.key] ?? null) })
+  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty: false, preview: state.previews[entry.key] ?? null, writing: state.writing, saveBlock: (state.cueBusy ? CUE_BUSY : null), ...noChangeFlags(state, entry.key, state.previews[entry.key] ?? null) })
   return (
     <>
-      <button
-        disabled={!quick}
-        style={quick ? buttonPrimary : buttonDisabled}
-        onClick={() => void state.save(entry.key, defaultDraft())}
-      >
-        Aprobar
-      </button>
-      {!quick && <div style={{ fontSize: 10.5, color: colors.textFaint }}>{entry.decision.status !== 'pending' && !entry.stale ? `${decisionLabel(entry)}.` : entry.flags.length ? 'Tiene dudas: revisalo en «Para revisar».' : ''}</div>}
       <button onClick={() => state.select(entry.key)} style={smallBtn}>Abrir en «Para revisar»</button>
       <button disabled={!ws.enabled} style={ws.enabled ? { ...buttonPrimary, background: colors.dangerSolid } : buttonDisabled} onClick={() => void state.writeKeys([entry.key])}>
         Escribir en Rekordbox

@@ -20,7 +20,7 @@ const REPORT = join(process.cwd(), 'e2e', 'report.json')
 // question and every ANSWER OPTION the backend declares for it (question-list -> optionsByKind, review_questions_v1.
 // QUESTION_OPTIONS) must be exercised with a real click by this file, or the last test fails. The only thing written here
 // is HOW to exercise an option: if the backend declares an option this file has no case for, the last test fails by itself.
-const HANDLED_OPTIONS = ['si', 'no', 'no_se_puede', 'candidate', 'fix_grid', 'mantener_borrado', 'aceptar_nuevo'] as const
+const HANDLED_OPTIONS = ['si', 'no', 'no_se_puede', 'candidate', 'fix_grid', 'mantener_borrado', 'aceptar_nuevo', 'revisado'] as const
 /** "candidate" means "pick one of the offered candidates": every question offers at most 2, so both are required. */
 const expandOption = (option: string): string[] => (option === 'candidate' ? ['candidate:0', 'candidate:1'] : [option])
 // persisted to a file (not memory): Playwright restarts the worker after a failed test and would lose the set
@@ -31,7 +31,7 @@ const unknownOptions = new Set<string>()
 const PY_ROOT = 'C:/progressive-house-analyzer'
 const sandboxEnv = { ...process.env, APPDATA: join(SANDBOX, 'appdata'), PHA_SANDBOX_DIR: SANDBOX }
 const fabricate = (...args: string[]): Record<string, unknown> =>
-  JSON.parse(execFileSync(`${PY_ROOT}/.venv-rekordbox-audit/Scripts/python.exe`, ['-I', join(SANDBOX, 'scripts', 'dev', 'fabricate_gate_states_v1.py'), ...args], { env: sandboxEnv, encoding: 'utf8', timeout: 120_000 }).trim().split('\n').pop() ?? '{}') as Record<string, unknown>
+  JSON.parse(execFileSync(`${PY_ROOT}/.venv-rekordbox-audit/Scripts/python.exe`, ['-I', join(SANDBOX, 'scripts', 'dev', 'fabricate_gate_states_v1.py'), ...args], { env: sandboxEnv, encoding: 'utf8', timeout: 600_000 }).trim().split('\n').pop() ?? '{}') as Record<string, unknown>
 const report: Record<string, unknown> = { startedAt: new Date().toISOString(), base: BASE, sections: {}, tracks: {}, answers: {}, problems: [] }
 const flush = (): void => writeFileSync(REPORT, JSON.stringify(report, null, 1))
 
@@ -58,7 +58,7 @@ function watch(page: Page): { problems: string[]; check: () => Promise<string[]>
   return { problems, check }
 }
 
-const KNOWN_ANSWER = /^(si|no|close|candidate-\d+|fix_grid|mantener_borrado|aceptar_nuevo|listen|replay|open_cues|split)$/
+const KNOWN_ANSWER = /^(si|no|close|candidate-\d+|fix_grid|mantener_borrado|aceptar_nuevo|revisado|listen|replay|open_cues|split)$/
 /** Flags any button of the question card on screen whose data-answer the coverage table does not know. */
 async function scanCards(page: Page): Promise<void> {
   const found = await page.evaluate(() => [...document.querySelectorAll('[data-question-card]')].map((c) => ({
@@ -227,14 +227,35 @@ function restoreQuestionPlans(): void {
   const real = 'C:/progressive-house-analyzer/data/harm_plans'
   for (const f of readdirSync(real)) {
     if (!f.endsWith('.json') || f.includes('.bak.')) continue
-    const plan = (JSON.parse(readFileSync(join(real, f), 'utf8')) as { plan?: { unified_phase?: { phrase_status?: string }; human_cue_decision_conflicts?: Array<{ kind: string }> } }).plan
-    if (plan?.unified_phase?.phrase_status === 'conflicto' || (plan?.human_cue_decision_conflicts ?? []).some((c) => c.kind === 'delete_overridden')) cpSync(join(real, f), join(SANDBOX, 'data', 'harm_plans', f))
+    const plan = (JSON.parse(readFileSync(join(real, f), 'utf8')) as { plan?: { unified_phase?: { phrase_status?: string } } }).plan
+    if (plan?.unified_phase?.phrase_status === 'conflicto') cpSync(join(real, f), join(SANDBOX, 'data', 'harm_plans', f))
   }
 }
 
 function restoreDecisions(): void {
   rmSync(DECISIONS, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); mkdirSync(DECISIONS, { recursive: true })
   for (const f of readdirSync(DECISIONS_BACKUP)) cpSync(join(DECISIONS_BACKUP, f), join(DECISIONS, f), { recursive: true })
+}
+
+/** Real "you deleted this cue" questions, made on the sandbox the way the app makes them: a delete recorded by position, then a
+ * recalculation. Call after restoreDecisions() (which wipes them). Tracks that already carry another question are left alone. */
+async function fabricateCueConflicts(page: Page, n: number): Promise<void> {
+  const qs = (await apiJson(page, 'question-list')).questions as Q[]
+  const busy = new Set(qs.map((q) => q.contentId))
+  const free = ((await apiJson(page, 'review-list')).tracks as Row[]).filter((r) => r.status === 'vigente' && r.hasGrid && r.contentId && r.proposedCues > 2 && !busy.has(r.contentId))
+  let made = 0
+  for (const t of free) {
+    if (made === n) break
+    if (fabricate('cuedelete', t.contentId).ok) made++
+  }
+  expect(made, 'cue conflict questions fabricated on the sandbox').toBe(n)
+}
+
+/** One open "listen to this track" card on a track with no other question. */
+async function fabricateListenCard(page: Page): Promise<void> {
+  const busy = new Set(((await apiJson(page, 'question-list')).questions as Q[]).map((q) => q.contentId))
+  const t = ((await apiJson(page, 'review-list')).tracks as Row[]).find((r) => r.status === 'vigente' && r.hasGrid && r.contentId && !busy.has(r.contentId))
+  expect(t && fabricate('listen', t.contentId).ok, 'listen card fabricated on the sandbox').toBe(true)
 }
 
 /** Opens the track in «Para revisar», walks its one-at-a-time queue to the first card of `kind`, and returns that card. */
@@ -272,11 +293,14 @@ async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string,
     expect(close, `${kind}: the backend declares what closing does`).toBeTruthy()
     await expect(how).toContainText(close as string)
   }
-  // the stretch the question is about is highlighted in grey/white: pink means voice on this waveform
-  const rail = page.locator('[data-rail="overview"][data-highlight]').first()
-  await expect(rail, `${kind}: the stretch is highlighted`).toBeVisible()
-  for (const colour of ((await rail.getAttribute('data-highlight')) ?? '').split(' ')) {
-    expect(colour, `${kind}: highlight must be neutral`).toMatch(/^#([0-9a-f]{2})\1\1$/i)
+  // the stretch the question is about is highlighted in grey/white: pink means voice on this waveform. "revisar" is about the
+  // whole track, so it has no stretch
+  if (kind !== 'revisar') {
+    const rail = page.locator('[data-rail="overview"][data-highlight]').first()
+    await expect(rail, `${kind}: the stretch is highlighted`).toBeVisible()
+    for (const colour of ((await rail.getAttribute('data-highlight')) ?? '').split(' ')) {
+      expect(colour, `${kind}: highlight must be neutral`).toMatch(/^#([0-9a-f]{2})\1\1$/i)
+    }
   }
   exercised.add(`${kind}:${option}`)
   const conflictBefore = kind === 'cue_conflict' ? api : []
@@ -305,6 +329,10 @@ test('Dudas · voz, frase, conflicto: every option the backend declares, clicked
   report.dudasAnswers = results
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await settle(page, 1500)
+  await fabricateCueConflicts(page, 2)
+  await fabricateListenCard(page)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await settle(page, 1500)
   const list = await apiJson(page, 'review-list')
   const qs = (await apiJson(page, 'question-list')).questions as Q[]
   const byId = new Map((list.tracks as Row[]).map((r) => [r.contentId, r]))
@@ -322,6 +350,7 @@ test('Dudas · voz, frase, conflicto: every option the backend declares, clicked
     ['voz', 'si', 'si'], ['voz', 'no', 'no'], ['voz', 'no_se_puede', 'close'],
     ['frase', 'candidate:0', 'candidate-0'], ['frase', 'candidate:1', 'candidate-1'], ['frase', 'no_se_puede', 'close'],
     ['cue_conflict', 'mantener_borrado', 'mantener_borrado'], ['cue_conflict', 'aceptar_nuevo', 'aceptar_nuevo'],
+    ['revisar', 'revisado', 'revisado'],
   ]
   for (const [kind, option, answer] of cases) {
     results.push(await answerOnce(page, w, kind, option, pick(kind), answer))
@@ -337,6 +366,9 @@ test('Deshacer: the last answer is undone (button and Ctrl+Z), the track recalcu
   restoreQuestionPlans()
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await settle(page, 1500)
+  await fabricateCueConflicts(page, 1)
+  await page.reload({ waitUntil: 'domcontentloaded' })
   await settle(page, 1500)
   const list = await apiJson(page, 'review-list')
   const qs0 = (await apiJson(page, 'question-list')).questions as Q[]
@@ -489,6 +521,43 @@ test('Dudas · compás (blocked tracks): listed in «Para revisar», every optio
   report.compasAnswers = out
   flush()
   restoreDecisions()
+})
+
+test('Quitar / Devolver a cue: the plan really changes, stays changed after reloading, and comes back', async ({ page }) => {
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await openReview(page)
+  const list = await apiJson(page, 'review-list')
+  const track = (list.tracks as { name: string; key: string; status: string; inRekordbox: boolean; proposedCues: number }[])
+    .find((t) => t.status === 'vigente' && t.inRekordbox && t.proposedCues >= 4)
+  expect(track, 'a track with a current plan and several cues').toBeTruthy()
+  /** what the server would write: the cue positions of the plan, not what the screen claims */
+  const planned = async (): Promise<number[]> => {
+    const res = await page.request.post(`${BASE}/api/rekordbox-review/preview`, { data: { key: track!.key } })
+    return ((await res.json()).after as { analyzer_ms: number }[]).map((c) => Math.round(c.analyzer_ms))
+  }
+  const before = await planned()
+  const openCues = async (): Promise<void> => {
+    await openTrackAnywhere(page, track!.name)
+    await page.locator('[data-cues-panel-open]').click()
+    await expect(page.locator('[data-cue-table] [data-cue-row]')).not.toHaveCount(0, { timeout: 120_000 })
+  }
+  await openCues()
+  const row = page.locator('[data-cue-row]').filter({ has: page.locator('[data-cue-delete]') }).nth(1)
+  const at = Number(await row.getAttribute('data-cue-row'))
+  await row.locator('[data-cue-delete]').click()
+  await expect(page.locator(`[data-deleted-cue="${at}"]`), 'listed as removed').toBeVisible({ timeout: 300_000 })
+  expect(await planned(), 'the plan no longer has that cue').toEqual(before.filter((ms) => ms !== at))
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await openReview(page)
+  await openCues()
+  await expect(page.locator(`[data-deleted-cue="${at}"]`)).toBeVisible()
+  await expect(page.locator(`[data-cue-row="${at}"]`)).toHaveCount(0)
+  await page.locator(`[data-deleted-cue="${at}"] [data-cue-undelete]`).click()
+  await expect(page.locator(`[data-cue-row="${at}"]`), 'back in the plan').toBeVisible({ timeout: 300_000 })
+  expect(await planned()).toEqual(before)
+  const issues = await w.check()
+  expect(issues, issues.join(' | ')).toEqual([])
 })
 
 test('«Qué decidió PHA»: real reasons on tracks where PHA replaced or compressed something', async ({ page }) => {

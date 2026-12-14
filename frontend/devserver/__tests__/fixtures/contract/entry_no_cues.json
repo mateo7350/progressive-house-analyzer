@@ -7,10 +7,10 @@
  "schema": "ReviewEntry",
  "httpStatus": 200,
  "body": {
-  "contentId": "95112220",
-  "trackId": "95112220",
-  "name": "Guy J — No Drama",
-  "path": "C:\\MediaHuman\\Segunda tanda\\Guy J - No Drama.wav",
+  "contentId": "273392073",
+  "trackId": "273392073",
+  "name": "Gai Barone, Cary Crank — You Are Becoming (Extended Mix)",
+  "path": "C:\\DJ_Ingestion\\you_are_becoming__extended_mix_.mp3",
   "hasGrid": true,
   "status": "vigente",
   "statusDetail": null,
@@ -21,7 +21,7 @@
   "proposedCues": 0,
   "stale": false,
   "dbMatchesDecision": null,
-  "stateHash": "124b965ba9b4288109af671e05e844bc92614b2f4acd0ba09e2c008cb92c278b",
+  "stateHash": "5f6e57ef1b96ea3a254c19389d644f8263c6cd4feb95df5808df12b31cc78341",
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
@@ -34,8 +34,8 @@
   "planMissing": false,
   "decision": {
    "schema": "pha_review_decision_v1",
-   "key": "95112220",
-   "content_id": "95112220",
+   "key": "273392073",
+   "content_id": "273392073",
    "track_id": null,
    "path": null,
    "status": "pending",
@@ -46,7 +46,7 @@
    },
    "cue_overrides": {},
    "decided_at": null,
-   "fingerprint": "124b965ba9b4288109af671e05e844bc92614b2f4acd0ba09e2c008cb92c278b",
+   "fingerprint": "5f6e57ef1b96ea3a254c19389d644f8263c6cd4feb95df5808df12b31cc78341",
    "history": []
   },
   "summary": {
@@ -57,7 +57,7 @@
    "doubt_score": 0
   },
   "sectionsState": "sin_marcar",
-  "key": "95112220",
+  "key": "273392073",
   "source": "old",
   "inRekordbox": true,
   "groups": [

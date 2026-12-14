@@ -158,7 +158,8 @@
     "quadrature": 1,
     "state_scheme": "HARM",
     "analyzer_bar": 1,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": true
    },
    {
     "index": 1,
@@ -178,7 +179,8 @@
     "quadrature": 2,
     "state_scheme": "HARM",
     "analyzer_bar": 9,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 2,
@@ -198,7 +200,8 @@
     "quadrature": 5,
     "state_scheme": "HARM",
     "analyzer_bar": 33,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 3,
@@ -218,7 +221,8 @@
     "quadrature": 6,
     "state_scheme": "HARM",
     "analyzer_bar": 41,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 4,
@@ -238,7 +242,8 @@
     "quadrature": 7,
     "state_scheme": "HARM",
     "analyzer_bar": 49,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 5,
@@ -258,7 +263,8 @@
     "quadrature": 9,
     "state_scheme": "HARM",
     "analyzer_bar": 65,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 6,
@@ -278,7 +284,8 @@
     "quadrature": 11,
     "state_scheme": "HARM",
     "analyzer_bar": 81,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 7,
@@ -298,7 +305,8 @@
     "quadrature": 17,
     "state_scheme": "HARM",
     "analyzer_bar": 129,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 8,
@@ -318,7 +326,8 @@
     "quadrature": 24,
     "state_scheme": "HARM",
     "analyzer_bar": 185,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 9,
@@ -338,7 +347,8 @@
     "quadrature": 28,
     "state_scheme": "HARM",
     "analyzer_bar": 217,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    }
   ],
   "proposal": [
@@ -360,7 +370,8 @@
     "quadrature": 1,
     "state_scheme": "HARM",
     "analyzer_bar": 1,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": true
    },
    {
     "index": 1,
@@ -380,7 +391,8 @@
     "quadrature": 2,
     "state_scheme": "HARM",
     "analyzer_bar": 9,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 2,
@@ -400,7 +412,8 @@
     "quadrature": 5,
     "state_scheme": "HARM",
     "analyzer_bar": 33,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 3,
@@ -420,7 +433,8 @@
     "quadrature": 6,
     "state_scheme": "HARM",
     "analyzer_bar": 41,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 4,
@@ -440,7 +454,8 @@
     "quadrature": 7,
     "state_scheme": "HARM",
     "analyzer_bar": 49,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 5,
@@ -460,7 +475,8 @@
     "quadrature": 9,
     "state_scheme": "HARM",
     "analyzer_bar": 65,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 6,
@@ -480,7 +496,8 @@
     "quadrature": 11,
     "state_scheme": "HARM",
     "analyzer_bar": 81,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 7,
@@ -500,7 +517,8 @@
     "quadrature": 17,
     "state_scheme": "HARM",
     "analyzer_bar": 129,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 8,
@@ -520,7 +538,8 @@
     "quadrature": 24,
     "state_scheme": "HARM",
     "analyzer_bar": 185,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 9,
@@ -540,7 +559,8 @@
     "quadrature": 28,
     "state_scheme": "HARM",
     "analyzer_bar": 217,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    }
   ],
   "afterStatus": "OK",
@@ -4797,7 +4817,8 @@
     "kind": "compresion",
     "text": "El tema tenía 12 cambios de color y Rekordbox admite 10 cues: se ocultaron los más chicos (quedaron 10). La voz y los límites de sección no se tocaron. Esto lo resolvió PHA solo: no hay nada que responder."
    }
-  ]
+  ],
+  "deletedCues": []
  },
  "note": null
 }

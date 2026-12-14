@@ -594,48 +594,7 @@
       "comment": "PHA 300"
      }
     ],
-    "planned": [
-     {
-      "ms": 0,
-      "color": "yellow"
-     },
-     {
-      "ms": 220327,
-      "color": "orange"
-     },
-     {
-      "ms": 251802,
-      "color": "red"
-     },
-     {
-      "ms": 267540,
-      "color": "green"
-     },
-     {
-      "ms": 283278,
-      "color": "red"
-     },
-     {
-      "ms": 314753,
-      "color": "green"
-     },
-     {
-      "ms": 330490,
-      "color": "yellow"
-     },
-     {
-      "ms": 346228,
-      "color": "orange"
-     },
-     {
-      "ms": 361966,
-      "color": "red"
-     },
-     {
-      "ms": 377703,
-      "color": "yellow"
-     }
-    ]
+    "planned": null
    },
    "12941114": {
     "artist": "Adana Twins & Ocean Flor",
@@ -1007,44 +966,7 @@
       "comment": "PHA 600"
      }
     ],
-    "planned": [
-     {
-      "ms": 0,
-      "color": "purple"
-     },
-     {
-      "ms": 15483,
-      "color": "red"
-     },
-     {
-      "ms": 46451,
-      "color": "green"
-     },
-     {
-      "ms": 92903,
-      "color": "red"
-     },
-     {
-      "ms": 108386,
-      "color": "green"
-     },
-     {
-      "ms": 123870,
-      "color": "purple"
-     },
-     {
-      "ms": 309676,
-      "color": "blue"
-     },
-     {
-      "ms": 325160,
-      "color": "green"
-     },
-     {
-      "ms": 340644,
-      "color": "purple"
-     }
-    ]
+    "planned": null
    },
    "23479637": {
     "artist": "Audio Junkies",
@@ -1179,10 +1101,6 @@
      {
       "ms": 390268,
       "color": "red"
-     },
-     {
-      "ms": 437097,
-      "color": "green"
      }
     ]
    },
@@ -1677,10 +1595,6 @@
       "color": "aqua"
      },
      {
-      "ms": 320088,
-      "color": "pink"
-     },
-     {
       "ms": 353772,
       "color": "blue"
      }
@@ -2085,10 +1999,6 @@
      {
       "ms": 397371,
       "color": "red"
-     },
-     {
-      "ms": 413922,
-      "color": "purple"
      }
     ]
    },
@@ -2414,24 +2324,12 @@
       "color": "orange"
      },
      {
-      "ms": 47365,
-      "color": "red"
-     },
-     {
-      "ms": 173267,
-      "color": "purple"
-     },
-     {
       "ms": 189005,
       "color": "pink"
      },
      {
       "ms": 220480,
       "color": "red"
-     },
-     {
-      "ms": 267694,
-      "color": "pink"
      },
      {
       "ms": 283432,
@@ -2608,44 +2506,7 @@
       "comment": "PHA 000"
      }
     ],
-    "planned": [
-     {
-      "ms": 7807,
-      "color": "green"
-     },
-     {
-      "ms": 85855,
-      "color": "red"
-     },
-     {
-      "ms": 101465,
-      "color": "green"
-     },
-     {
-      "ms": 117075,
-      "color": "red"
-     },
-     {
-      "ms": 179514,
-      "color": "green"
-     },
-     {
-      "ms": 195124,
-      "color": "red"
-     },
-     {
-      "ms": 226343,
-      "color": "green"
-     },
-     {
-      "ms": 241953,
-      "color": "red"
-     },
-     {
-      "ms": 273172,
-      "color": "green"
-     }
-    ]
+    "planned": null
    },
    "64427427": {
     "artist": "London Grammar (Antdot & Vicentini Remix) ",
@@ -4033,7 +3894,44 @@
     "durationSeconds": 460,
     "path": "C:/MediaHuman/Segunda tanda/Guy J - No Drama.wav",
     "cues": [],
-    "planned": []
+    "planned": [
+     {
+      "ms": 52,
+      "color": "green"
+     },
+     {
+      "ms": 124930,
+      "color": "orange"
+     },
+     {
+      "ms": 140540,
+      "color": "red"
+     },
+     {
+      "ms": 249809,
+      "color": "green"
+     },
+     {
+      "ms": 296638,
+      "color": "red"
+     },
+     {
+      "ms": 359077,
+      "color": "green"
+     },
+     {
+      "ms": 405907,
+      "color": "red"
+     },
+     {
+      "ms": 421517,
+      "color": "green"
+     },
+     {
+      "ms": 437126,
+      "color": "red"
+     }
+    ]
    },
    "95433704": {
     "artist": "Braian Perello",
@@ -4604,43 +4502,43 @@
     ],
     "planned": [
      {
-      "ms": 2973,
-      "color": "green"
-     },
-     {
-      "ms": 33941,
+      "ms": 3941,
       "color": "aqua"
      },
      {
-      "ms": 111361,
-      "color": "yellow"
-     },
-     {
-      "ms": 157812,
+      "ms": 158780,
       "color": "pink"
      },
      {
-      "ms": 173296,
-      "color": "green"
-     },
-     {
-      "ms": 188780,
-      "color": "pink"
-     },
-     {
-      "ms": 219748,
+      "ms": 220716,
       "color": "red"
      },
      {
-      "ms": 250716,
+      "ms": 251684,
       "color": "yellow"
      },
      {
-      "ms": 374587,
+      "ms": 282651,
       "color": "red"
      },
      {
-      "ms": 498458,
+      "ms": 298135,
+      "color": "yellow"
+     },
+     {
+      "ms": 329103,
+      "color": "pink"
+     },
+     {
+      "ms": 344587,
+      "color": "yellow"
+     },
+     {
+      "ms": 375555,
+      "color": "red"
+     },
+     {
+      "ms": 483942,
       "color": "aqua"
      }
     ]
@@ -4880,18 +4778,7 @@
     "color": "green",
     "durationSeconds": 376,
     "path": "C:/DJ_Ingestion/bridges___molac_remix_.mp3",
-    "cues": [
-     {
-      "ms": 5000,
-      "color": null,
-      "comment": "mi cue"
-     },
-     {
-      "ms": 5000,
-      "color": null,
-      "comment": "mi cue"
-     }
-    ],
+    "cues": [],
     "planned": [
      {
       "ms": 283,
@@ -5058,44 +4945,7 @@
       "comment": "PHA 600"
      }
     ],
-    "planned": [
-     {
-      "ms": 1,
-      "color": "aqua"
-     },
-     {
-      "ms": 16696,
-      "color": "green"
-     },
-     {
-      "ms": 66783,
-      "color": "purple"
-     },
-     {
-      "ms": 250435,
-      "color": "green"
-     },
-     {
-      "ms": 267131,
-      "color": "purple"
-     },
-     {
-      "ms": 283827,
-      "color": "green"
-     },
-     {
-      "ms": 317218,
-      "color": "purple"
-     },
-     {
-      "ms": 333913,
-      "color": "green"
-     },
-     {
-      "ms": 350609,
-      "color": "purple"
-     }
-    ]
+    "planned": null
    },
    "115785887": {
     "artist": "Guy Didden",
@@ -6131,32 +5981,7 @@
       "comment": "PHA 000"
      }
     ],
-    "planned": [
-     {
-      "ms": 1497,
-      "color": "blue"
-     },
-     {
-      "ms": 65499,
-      "color": "purple"
-     },
-     {
-      "ms": 225504,
-      "color": "blue"
-     },
-     {
-      "ms": 273506,
-      "color": "purple"
-     },
-     {
-      "ms": 321507,
-      "color": "blue"
-     },
-     {
-      "ms": 417510,
-      "color": "green"
-     }
-    ]
+    "planned": null
    },
    "137127251": {
     "artist": "Rebeat & Parlando",
@@ -7235,10 +7060,6 @@
       "color": "red"
      },
      {
-      "ms": 296576,
-      "color": "orange"
-     },
-     {
       "ms": 343406,
       "color": "pink"
      },
@@ -7486,7 +7307,36 @@
       "comment": "PHA 100"
      }
     ],
-    "planned": null
+    "planned": [
+     {
+      "ms": 62431,
+      "color": "purple"
+     },
+     {
+      "ms": 218528,
+      "color": "green"
+     },
+     {
+      "ms": 234138,
+      "color": "purple"
+     },
+     {
+      "ms": 312187,
+      "color": "green"
+     },
+     {
+      "ms": 343406,
+      "color": "aqua"
+     },
+     {
+      "ms": 359016,
+      "color": "green"
+     },
+     {
+      "ms": 374626,
+      "color": "red"
+     }
+    ]
    },
    "165172491": {
     "artist": "Rezident",
@@ -7644,48 +7494,7 @@
       "comment": "PHA 300"
      }
     ],
-    "planned": [
-     {
-      "ms": 4,
-      "color": "yellow"
-     },
-     {
-      "ms": 32004,
-      "color": "orange"
-     },
-     {
-      "ms": 240004,
-      "color": "green"
-     },
-     {
-      "ms": 352004,
-      "color": "orange"
-     },
-     {
-      "ms": 416004,
-      "color": "green"
-     },
-     {
-      "ms": 448004,
-      "color": "orange"
-     },
-     {
-      "ms": 464004,
-      "color": "green"
-     },
-     {
-      "ms": 480004,
-      "color": "yellow"
-     },
-     {
-      "ms": 512004,
-      "color": "green"
-     },
-     {
-      "ms": 528004,
-      "color": "yellow"
-     }
-    ]
+    "planned": null
    },
    "174550395": {
     "artist": "K Loveski, Tali Muss",
@@ -7884,43 +7693,43 @@
     ],
     "planned": [
      {
-      "ms": 3934,
+      "ms": 0,
       "color": "purple"
      },
      {
-      "ms": 66885,
+      "ms": 94426,
       "color": "green"
      },
      {
-      "ms": 129836,
+      "ms": 125901,
       "color": "red"
      },
      {
-      "ms": 161311,
+      "ms": 188852,
       "color": "green"
      },
      {
-      "ms": 334426,
-      "color": "purple"
-     },
-     {
-      "ms": 365901,
-      "color": "green"
-     },
-     {
-      "ms": 381639,
-      "color": "purple"
-     },
-     {
-      "ms": 397377,
+      "ms": 283279,
       "color": "red"
      },
      {
-      "ms": 413115,
+      "ms": 314754,
+      "color": "green"
+     },
+     {
+      "ms": 330492,
+      "color": "purple"
+     },
+     {
+      "ms": 377705,
+      "color": "green"
+     },
+     {
+      "ms": 424918,
       "color": "yellow"
      },
      {
-      "ms": 444590,
+      "ms": 440656,
       "color": "green"
      }
     ]
@@ -8412,44 +8221,7 @@
       "comment": "PHA 600"
      }
     ],
-    "planned": [
-     {
-      "ms": 68,
-      "color": "green"
-     },
-     {
-      "ms": 16202,
-      "color": "red"
-     },
-     {
-      "ms": 48471,
-      "color": "blue"
-     },
-     {
-      "ms": 129143,
-      "color": "purple"
-     },
-     {
-      "ms": 225950,
-      "color": "blue"
-     },
-     {
-      "ms": 258218,
-      "color": "purple"
-     },
-     {
-      "ms": 371159,
-      "color": "green"
-     },
-     {
-      "ms": 435697,
-      "color": "red"
-     },
-     {
-      "ms": 484100,
-      "color": "purple"
-     }
-    ]
+    "planned": null
    },
    "184982914": {
     "artist": "Jamie Stevens",
@@ -8719,44 +8491,7 @@
     "durationSeconds": 448,
     "path": "C:\\DJ Library\\BandCamp\\Hyunji-A - Memories in Sepia (Jhonny LP & Andrea a Remix).wav",
     "cues": [],
-    "planned": [
-     {
-      "ms": 0,
-      "color": "blue"
-     },
-     {
-      "ms": 47213,
-      "color": "red"
-     },
-     {
-      "ms": 125902,
-      "color": "purple"
-     },
-     {
-      "ms": 267541,
-      "color": "red"
-     },
-     {
-      "ms": 299016,
-      "color": "green"
-     },
-     {
-      "ms": 314754,
-      "color": "purple"
-     },
-     {
-      "ms": 346229,
-      "color": "red"
-     },
-     {
-      "ms": 409180,
-      "color": "blue"
-     },
-     {
-      "ms": 424917,
-      "color": "green"
-     }
-    ]
+    "planned": null
    },
    "190050909": {
     "artist": "Jamie Stevens",
@@ -9129,10 +8864,6 @@
      {
       "ms": 350502,
       "color": "orange"
-     },
-     {
-      "ms": 365740,
-      "color": "green"
      }
     ]
    },
@@ -9216,7 +8947,44 @@
     "durationSeconds": 464,
     "path": "C:/DJ_Ingestion/the_cause__original_mix_.mp3",
     "cues": [],
-    "planned": null
+    "planned": [
+     {
+      "ms": 85,
+      "color": "red"
+     },
+     {
+      "ms": 15569,
+      "color": "aqua"
+     },
+     {
+      "ms": 62021,
+      "color": "purple"
+     },
+     {
+      "ms": 139440,
+      "color": "green"
+     },
+     {
+      "ms": 294279,
+      "color": "purple"
+     },
+     {
+      "ms": 309763,
+      "color": "green"
+     },
+     {
+      "ms": 340731,
+      "color": "purple"
+     },
+     {
+      "ms": 356215,
+      "color": "green"
+     },
+     {
+      "ms": 418150,
+      "color": "blue"
+     }
+    ]
    },
    "204327021": {
     "artist": "Cendryma",
@@ -9332,48 +9100,7 @@
     "durationSeconds": 541,
     "path": "C:\\DJ Library\\BandCamp\\Khetouin, Orange & Indigo - Robot Meditation (Nico Szabo Remix).wav",
     "cues": [],
-    "planned": [
-     {
-      "ms": 492,
-      "color": "green"
-     },
-     {
-      "ms": 31967,
-      "color": "purple"
-     },
-     {
-      "ms": 63443,
-      "color": "green"
-     },
-     {
-      "ms": 110656,
-      "color": "red"
-     },
-     {
-      "ms": 252295,
-      "color": "pink"
-     },
-     {
-      "ms": 283771,
-      "color": "red"
-     },
-     {
-      "ms": 362459,
-      "color": "green"
-     },
-     {
-      "ms": 456886,
-      "color": "red"
-     },
-     {
-      "ms": 472623,
-      "color": "green"
-     },
-     {
-      "ms": 488361,
-      "color": "red"
-     }
-    ]
+    "planned": null
    },
    "206705039": {
     "artist": "HYUNJI",
@@ -9397,7 +9124,44 @@
     "durationSeconds": 444,
     "path": "C:/MediaHuman/Segunda tanda/Dabeat & Kamilo Sanclemente - Interstellar Pulse.wav",
     "cues": [],
-    "planned": null
+    "planned": [
+     {
+      "ms": 0,
+      "color": "green"
+     },
+     {
+      "ms": 15868,
+      "color": "purple"
+     },
+     {
+      "ms": 285620,
+      "color": "green"
+     },
+     {
+      "ms": 301488,
+      "color": "red"
+     },
+     {
+      "ms": 349091,
+      "color": "blue"
+     },
+     {
+      "ms": 364959,
+      "color": "green"
+     },
+     {
+      "ms": 380827,
+      "color": "red"
+     },
+     {
+      "ms": 396694,
+      "color": "green"
+     },
+     {
+      "ms": 428430,
+      "color": "purple"
+     }
+    ]
    },
    "209090523": {
     "artist": "Yotto & Something Good",
@@ -10170,10 +9934,6 @@
      {
       "ms": 409282,
       "color": "green"
-     },
-     {
-      "ms": 425020,
-      "color": "aqua"
      }
     ]
    },
@@ -10414,44 +10174,7 @@
       "comment": "PHA 400"
      }
     ],
-    "planned": [
-     {
-      "ms": 3,
-      "color": "aqua"
-     },
-     {
-      "ms": 204591,
-      "color": "green"
-     },
-     {
-      "ms": 220328,
-      "color": "orange"
-     },
-     {
-      "ms": 299016,
-      "color": "aqua"
-     },
-     {
-      "ms": 314753,
-      "color": "red"
-     },
-     {
-      "ms": 330491,
-      "color": "green"
-     },
-     {
-      "ms": 377703,
-      "color": "orange"
-     },
-     {
-      "ms": 456391,
-      "color": "green"
-     },
-     {
-      "ms": 472128,
-      "color": "aqua"
-     }
-    ]
+    "planned": null
    },
    "221586493": {
     "artist": "Nordfold",
@@ -11040,48 +10763,7 @@
       "comment": "PHA 001"
      }
     ],
-    "planned": [
-     {
-      "ms": 2,
-      "color": "red"
-     },
-     {
-      "ms": 16137,
-      "color": "green"
-     },
-     {
-      "ms": 177482,
-      "color": "red"
-     },
-     {
-      "ms": 193616,
-      "color": "green"
-     },
-     {
-      "ms": 209751,
-      "color": "orange"
-     },
-     {
-      "ms": 225885,
-      "color": "green"
-     },
-     {
-      "ms": 242020,
-      "color": "red"
-     },
-     {
-      "ms": 322692,
-      "color": "green"
-     },
-     {
-      "ms": 338827,
-      "color": "red"
-     },
-     {
-      "ms": 387230,
-      "color": "green"
-     }
-    ]
+    "planned": null
    },
    "236244727": {
     "artist": "Ernes Guevara",
@@ -12463,44 +12145,7 @@
       "comment": "PHA 300"
      }
     ],
-    "planned": [
-     {
-      "ms": 16,
-      "color": "red"
-     },
-     {
-      "ms": 63487,
-      "color": "purple"
-     },
-     {
-      "ms": 206296,
-      "color": "red"
-     },
-     {
-      "ms": 222164,
-      "color": "green"
-     },
-     {
-      "ms": 317370,
-      "color": "red"
-     },
-     {
-      "ms": 333238,
-      "color": "green"
-     },
-     {
-      "ms": 380841,
-      "color": "red"
-     },
-     {
-      "ms": 396709,
-      "color": "green"
-     },
-     {
-      "ms": 412576,
-      "color": "yellow"
-     }
-    ]
+    "planned": null
    },
    "267113639": {
     "artist": "Marsh",
@@ -12790,43 +12435,43 @@
     ],
     "planned": [
      {
-      "ms": 1538,
+      "ms": 74,
       "color": "orange"
      },
      {
-      "ms": 15196,
+      "ms": 15684,
       "color": "red"
      },
      {
-      "ms": 62026,
+      "ms": 62514,
       "color": "green"
      },
      {
-      "ms": 77635,
+      "ms": 78123,
       "color": "purple"
      },
      {
-      "ms": 93245,
+      "ms": 93733,
       "color": "red"
      },
      {
-      "ms": 124465,
+      "ms": 124953,
       "color": "green"
      },
      {
-      "ms": 155684,
+      "ms": 156172,
       "color": "red"
      },
      {
-      "ms": 249343,
+      "ms": 249831,
       "color": "green"
      },
      {
-      "ms": 327392,
+      "ms": 359099,
       "color": "red"
      },
      {
-      "ms": 421050,
+      "ms": 421538,
       "color": "orange"
      }
     ]
@@ -12918,20 +12563,8 @@
       "color": "red"
      },
      {
-      "ms": 312216,
-      "color": "green"
-     },
-     {
       "ms": 343435,
       "color": "blue"
-     },
-     {
-      "ms": 359045,
-      "color": "red"
-     },
-     {
-      "ms": 374654,
-      "color": "purple"
      }
     ]
    },
@@ -12945,7 +12578,44 @@
     "durationSeconds": 419,
     "path": "C:/DJ_Ingestion/you_are_becoming__extended_mix_.mp3",
     "cues": [],
-    "planned": null
+    "planned": [
+     {
+      "ms": 61,
+      "color": "red"
+     },
+     {
+      "ms": 63012,
+      "color": "purple"
+     },
+     {
+      "ms": 157438,
+      "color": "red"
+     },
+     {
+      "ms": 220389,
+      "color": "pink"
+     },
+     {
+      "ms": 236126,
+      "color": "purple"
+     },
+     {
+      "ms": 267602,
+      "color": "red"
+     },
+     {
+      "ms": 314815,
+      "color": "green"
+     },
+     {
+      "ms": 362028,
+      "color": "purple"
+     },
+     {
+      "ms": 393504,
+      "color": "red"
+     }
+    ]
    },
    "278163048": {
     "artist": "Ilias Katelanos, Plecta, Anonimat",
@@ -13917,10 +13587,6 @@
       "color": "green"
      },
      {
-      "ms": 125009,
-      "color": "red"
-     },
-     {
       "ms": 249887,
       "color": "pink"
      },
@@ -14018,10 +13684,6 @@
      {
       "ms": 421693,
       "color": "green"
-     },
-     {
-      "ms": 437303,
-      "color": "aqua"
      }
     ]
    },
@@ -14675,10 +14337,6 @@
       "color": "green"
      },
      {
-      "ms": 189171,
-      "color": "yellow"
-     },
-     {
       "ms": 204908,
       "color": "aqua"
      },
@@ -14996,20 +14654,8 @@
       "color": "red"
      },
      {
-      "ms": 312242,
-      "color": "green"
-     },
-     {
       "ms": 343461,
       "color": "blue"
-     },
-     {
-      "ms": 359071,
-      "color": "red"
-     },
-     {
-      "ms": 374681,
-      "color": "purple"
      }
     ]
    },

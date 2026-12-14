@@ -73,7 +73,7 @@ def _after_cues(plan: dict, loc: Locator) -> list[dict]:
             "color": w["color"], "analyzer_ms": w["in_ms"], "ms": w["in_ms"], "simple_ms": w["in_ms"], "beat_in_bar": pulse,
             "shift_beats": 0, "offset_ms": offset, "bar": bar, "pulse": pulse,
             "absolutePulse": None if idx is None else idx + 1, "quadrature": p.get("quadrature"), "state_scheme": p.get("state_scheme") or "HARM",
-            "analyzer_bar": bar, "analyzer_pulse": pulse,
+            "analyzer_bar": bar, "analyzer_pulse": pulse, "first": bool(p.get("is_first_section")),
         })
     return out
 
@@ -173,6 +173,35 @@ def _pha_decided(plan: dict | None, loc) -> list[dict]:
     return out
 
 
+def _deleted_cues(content_id: str, decisions_dir=None) -> list[dict]:
+    """The deletes that apply now - read from the decisions, not from the plan, so "Devolver" is there even before a recalculation."""
+    import human_decisions_v1 as hd
+    out = []
+    for d in hd.cue_deletes(str(content_id), decisions_dir):
+        bits = d.get("state_bits")
+        out.append({"decisionId": d["decision_id"], "ms": round(float(d["seconds"]) * 1000),
+                    "colorLabel": _LABEL_BY_BITS.get(bits) if bits else None})
+    return sorted(out, key=lambda c: c["ms"])
+
+
+def _migrated_cue_notes(content_id: str, decisions_dir=None) -> list[dict]:
+    """The cue positions the 2/11 migration stored are wrong (it looked the cue number up in another list): never applied,
+    and said on the track, never dropped in silence."""
+    import human_decisions_v1 as hd
+    n = sum(1 for d in hd.load(str(content_id), decisions_dir, include_revoked=True)
+            if d["kind"] == "cue" and d.get("source") == "review_decisions_migration_v1")
+    out = []
+    if n:
+        what = "una posición" if n == 1 else f"{n} posiciones"
+        out.append({"kind": "migracion_anulada", "text": f"Anulada: migración con posición errónea ({what} de tus ediciones de cues en Review). No se usa."})
+    marker = hd.pending_listen(str(content_id), decisions_dir)
+    if marker:
+        k = int(marker.get("n_deletes") or 1)
+        out.append({"kind": "revisar_escuchando", "text": f"Tenés {'un borrado' if k == 1 else f'{k} borrados'} de cue en Review que no se "
+                    f"{'puede' if k == 1 else 'pueden'} ubicar: revisá este tema escuchando."})
+    return out
+
+
 def _mmss(seconds: float) -> str:
     s = int(round(float(seconds)))
     return f"{s // 60}:{s % 60:02d}"
@@ -213,7 +242,8 @@ def build_panel(*, content_id: str, plan: dict | None, grid: list[dict] | None, 
         "quadratureInfo": None,
     }
     panel["sections"] = _sections_panel(content_id, plan, loc, decisions_dir)
-    panel["phaDecided"] = _pha_decided(plan, loc)
+    panel["phaDecided"] = _pha_decided(plan, loc) + _migrated_cue_notes(content_id, decisions_dir)
+    panel["deletedCues"] = _deleted_cues(content_id, decisions_dir)
     if include_quadratures:
         rows = _quadratures(plan, loc) if plan and not plan.get("blocked") else []
         panel["quadratures"] = rows

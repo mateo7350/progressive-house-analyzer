@@ -495,13 +495,8 @@ def cmd_preview(req: dict) -> dict:
         _close(db)
 
 
-def _cue_edit_context(key: str) -> tuple[dict, str | None]:
-    """2026-11-13 (contrato único, point 4 - "Borrar un cue: tiene consumidor real, se mantiene"): the
-    REAL consumer is build_harm_plan_v1.load_human_cue_decision()/human_cue_decision_conflicts() reading
-    review_decisions.py's cue_overrides - never a new mechanism. Resolves ``key`` to this track's real
-    content_id/grid (same as cmd_preview/cmd_fix_grid) and returns (mini_plan, fingerprint) exactly as
-    harm_review_v1.track_entry() computes its own stateHash - so saving a decision here and re-listing the
-    track right after never shows "stale" for a plan that has not actually changed."""
+def _cue_edit_context(key: str) -> tuple[str, dict, list[dict]]:
+    """(content_id, current HARM plan, real grid) of the track whose cue is being removed or given back."""
     db, tables, pid = _open_db()
     try:
         t = _resolve(db, tables, key)
@@ -511,14 +506,28 @@ def _cue_edit_context(key: str) -> tuple[dict, str | None]:
         doc = hps.load(str(content_id))
         if not doc or not doc.get("plan"):
             raise ApiError("NOT_VIGENTE", "Este track no tiene un plan HARM vigente - no hay cues para editar.")
-        plan = doc["plan"]
         tr, _err = sync._find_track(db.session, tables, t)
         grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
     finally:
         _close(db)
-    mini_plan = {"content_id": str(content_id), "path": t.get("path"), "cues": plan["projected_cues"],
-                 "hot_pads": hw.section_pads_signature(str(content_id))}
-    return mini_plan, rd.fingerprint(mini_plan, grid)
+    if not grid:
+        raise ApiError("NO_GRID", "Este track no tiene grilla de Rekordbox: no se puede guardar el borrado.")
+    return str(content_id), doc["plan"], grid
+
+
+def _delete_cue(key: str, seconds: float) -> tuple[str, dict]:
+    """"Quitar": records the delete at the cue's POSITION (seconds, grid beat, grid fingerprint, colour) - never its number."""
+    content_id, plan, grid = _cue_edit_context(key)
+    cue = min(plan["projected_cues"], key=lambda c: abs(float(c["start_seconds"]) - seconds), default=None)
+    if cue is None or abs(float(cue["start_seconds"]) - seconds) > 0.5:
+        raise ApiError("BAD_REQUEST", "Ese cue ya no está en el plan: volvé a abrir el tema.")
+    if cue.get("is_first_section"):
+        raise ApiError("FIRST_CUE", "El primer cue del tema no se puede quitar: es el punto de partida.")
+    at = float(cue["start_seconds"])
+    index = Locator(grid).nearest_index(round(at * 1000))
+    entry = rqv.hd.record_cue_delete(content_id, at, index or 0, cue["state_bits"], rqv.hd.grid_fingerprint(grid),
+                                     plan_origin=(plan.get("unified_phase") or {}).get("origin") or 0)
+    return content_id, entry
 
 
 def _recompute_after_answer(content_id: str) -> dict:
@@ -670,21 +679,31 @@ def _cmd_decision(req: dict) -> dict:
             raise ApiError("BAD_REQUEST", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
                "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
-    if kind in ("cue", "cue_restore"):
-        key = str(req.get("key") or "")
-        if not key:
-            raise ApiError("BAD_REQUEST", "Falta key.")
-        mini_plan, fp = _cue_edit_context(key)
-        if kind == "cue_restore":
-            saved = rd.restore_proposal(key, mini_plan, fp)
-            message = "Volviste a la propuesta original."
-        else:
-            try:
-                saved = rd.save_decision(key, mini_plan, fp, req.get("decision") or {})
-            except ValueError as exc:
-                raise ApiError("BAD_REQUEST", str(exc))
-            message = "Decisión guardada."
-        return {"ok": True, "decision": saved, "key": key, "message": message}
+    if kind == "revisar":
+        content_id = str(req.get("contentId") or "")
+        if not content_id:
+            raise ApiError("BAD_REQUEST", "Falta contentId.")
+        try:
+            entry = rqv.answer_listen(content_id)
+        except ValueError as exc:
+            raise ApiError("BAD_REQUEST", str(exc))
+        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": "revisado",
+               "message": "Listo: marcado como revisado."})
+    if kind == "cue_delete":
+        key, seconds = str(req.get("key") or ""), req.get("seconds")
+        if not key or seconds is None:
+            raise ApiError("BAD_REQUEST", "Falta key o seconds.")
+        content_id, entry = _delete_cue(key, float(seconds))
+        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "message": "Cue quitado."})
+    if kind == "cue_undelete":
+        content_id, decision_id = str(req.get("contentId") or ""), str(req.get("decisionId") or "")
+        if not content_id or not decision_id:
+            raise ApiError("BAD_REQUEST", "Falta contentId o decisionId.")
+        try:
+            rqv.hd.revoke(content_id, decision_id, "Devolviste el cue en Review")
+        except KeyError:
+            raise ApiError("BAD_REQUEST", "Ese borrado ya no está vigente.")
+        return _with_recompute(req, content_id, {"ok": True, "decisionId": decision_id, "message": "Cue devuelto."})
     if kind == "tomar_hotcue":
         content_id = str(req.get("contentId") or "")
         if not content_id:

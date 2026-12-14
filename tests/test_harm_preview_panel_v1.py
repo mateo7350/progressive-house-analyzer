@@ -18,7 +18,7 @@ import harm_preview_panel_v1 as hpp  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
 
 PANEL_KEYS = {"after", "proposal", "afterStatus", "afterReasons", "afterWarnings", "currentInRekordbox", "vocalBefore", "phases",
-              "firstAudible", "analyzerBeat1", "bar1Ms", "grid", "firstAudibleMs", "manualCues", "quadratures", "quadratureInfo", "sections", "phaDecided"}
+              "firstAudible", "analyzerBeat1", "bar1Ms", "grid", "firstAudibleMs", "manualCues", "quadratures", "quadratureInfo", "sections", "phaDecided", "deletedCues"}
 
 
 def grid(n=64, start_ms=500, step_ms=500, first_bib=2):

@@ -7,7 +7,7 @@ import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/c
 import {
   AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, BatchPreviewSchema, DeletePreviewSchema, DeleteResultSchema,
   DudasListSchema, ForgetSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
-  ReviewPreviewSchema, SaveDecisionSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
+  ReviewPreviewSchema, CueEditSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
 } from '../api/reviewSchemas'
 import type { DecisionData } from './reviewLogic'
 
@@ -64,12 +64,9 @@ export const reviewApi = {
   preview: (key: string, decision?: DecisionPayload, quadratures = false) =>
     call('POST', 'preview', ReviewPreviewSchema, quadratures ? { key, decision, quadratures: true } : { key, decision }),
   previewBatch: (keys: string[]) => call('POST', 'preview', BatchPreviewSchema, { keys }),
-  // 2026-11-13 (contrato único, point 4): kind: 'cue' - "Borrar un cue" keeps its real consumer
-  // (review_decisions.py's cue_overrides). 'restore' is now 'cue_restore' (same mechanism, clears the
-  // overrides). "Aprobar sin dudas" (approveClean) is retired - it saved a status the write path never
-  // read; removed below alongside its button.
-  saveDecision: (key: string, decision: DecisionPayload) => call('POST', 'decision', SaveDecisionSchema, { kind: 'cue', key, decision }),
-  restore: (key: string) => call('POST', 'decision', SaveDecisionSchema, { kind: 'cue_restore', key }),
+  /** "Quitar": the cue's position in seconds (never its number in a list). The track is recalculated at once. */
+  deleteCue: (key: string, seconds: number) => call('POST', 'decision', CueEditSchema, { kind: 'cue_delete', key, seconds }),
+  undeleteCue: (contentId: string, decisionId: string) => call('POST', 'decision', CueEditSchema, { kind: 'cue_undelete', contentId, decisionId }),
   /** Phase 1 of cmd_write: the summary of what WOULD be written - nothing is written. `previewHashes` are the plan
    * fingerprints (stateHash) of the previews the user saw; the backend refuses if any plan changed since. */
   writePlan: (keys: string[], previewHashes: Record<string, string>) => call('POST', 'write', WritePlanSchema, { keys, previewHashes }),
@@ -91,6 +88,8 @@ export const reviewApi = {
   answerFrase: (contentId: string, phraseResidue: number) => call('POST', 'decision', AnswerOkSchema, { kind: 'frase', contentId, phraseResidue }),
   answerCueConflict: (contentId: string, humanTime: number, answer: 'mantener_borrado' | 'aceptar_nuevo') =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'cue_conflict', contentId, humanTime, answer }),
+  /** "Ya lo revisé": the track whose old cue deletes could not be located was listened to. */
+  answerListened: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'revisar', contentId }),
   /** The 4 transitions of one track, saved together; the track is recalculated once, in the same call. */
   saveSections: (contentId: string, items: Array<{ tipo: string; answer: 'marcado' | 'no_existe'; seconds?: number }>) =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'secciones', contentId, items }),

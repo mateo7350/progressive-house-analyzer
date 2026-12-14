@@ -222,12 +222,17 @@ export function validateDecisionRequest(body: Record<string, unknown>): { ok: tr
   const kind = body.kind
   const contentId = body.contentId
   const needContentId = () => (typeof contentId === 'string' && SAFE_KEY.test(contentId) ? null : bad('BAD_KEY', MESSAGES_ES.badKey))
-  if (kind === 'cue' || kind === 'cue_restore') {
+  if (kind === 'cue_delete') {
+    // "Quitar": the cue's POSITION in seconds, never its number in a list
     if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return bad('BAD_KEY', MESSAGES_ES.badKey)
-    if (kind === 'cue_restore') return { ok: true, payload: { kind, key: body.key } }
-    const err = validateDecisionBody(body.decision)
-    if (err) return bad('BAD_DECISION', err)
-    return { ok: true, payload: { kind, key: body.key, decision: body.decision } }
+    if (!isFiniteNumber(body.seconds) || body.seconds < 0) return bad('BAD_REQUEST', 'Falta seconds (posición del cue).')
+    return { ok: true, payload: { kind, key: body.key, seconds: body.seconds, recompute: true } }
+  }
+  if (kind === 'cue_undelete') {
+    const e = needContentId()
+    if (e) return e
+    if (typeof body.decisionId !== 'string' || !SAFE_KEY.test(body.decisionId)) return bad('BAD_REQUEST', 'Falta decisionId.')
+    return { ok: true, payload: { kind, contentId, decisionId: body.decisionId, recompute: true } }
   }
   if (kind === 'compas') {
     const e = needContentId()
@@ -283,6 +288,12 @@ export function validateDecisionRequest(body: Record<string, unknown>): { ok: tr
     if (!isFiniteNumber(body.humanTime)) return bad('BAD_REQUEST', 'Falta humanTime (segundos).')
     if (body.answer !== 'mantener_borrado' && body.answer !== 'aceptar_nuevo') return bad('BAD_REQUEST', "answer debe ser 'mantener_borrado' o 'aceptar_nuevo'.")
     return { ok: true, payload: { kind, contentId, humanTime: body.humanTime, answer: body.answer, recompute: true } }
+  }
+  if (kind === 'revisar') {
+    // "Ya lo revisé": closes the track's "listen to it" card
+    const e = needContentId()
+    if (e) return e
+    return { ok: true, payload: { kind, contentId, recompute: true } }
   }
   if (kind === 'secciones') {
     // the 4 transitions of one track saved TOGETHER: one request, one recalculation

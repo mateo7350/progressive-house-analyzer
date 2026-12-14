@@ -70,6 +70,9 @@ SECCION_ANSWERS = ("marcado", "no_existe")
 # (the legacy review_decisions document is NOT edited - this newer decision is what overrides it, and it is append-only).
 CUE_CONFLICT_TIPO = "conflicto_borrado"
 CUE_CONFLICT_ANSWERS = ("mantener_borrado", "aceptar_nuevo")
+# 2026-12-12: "Quitar" on a cue in Review. A delete is a decision about a POSITION (seconds + grid beat + grid fingerprint + the
+# colour the deleted cue had), never a number in a list: the plan is rebuilt and the list changes under it.
+CUE_DELETE_TIPO = "borrado"
 # Why a hand-moved/pinned cue or an old phase shift is REPLACED by the new plan (shown in "Qué decidió PHA", never asked). The real reason:
 # HARM does not admit cues pinned by hand - it derives every cue from the track's structure, so there is nothing for a hand-placed cue to attach to.
 # a compás/frase answer the new plan could not follow: said once, with its reason (shown in "Qué decidió PHA", and what makes the
@@ -166,7 +169,7 @@ def revoke_last(content_id: str, directory: Path | None = None) -> list[dict]:
 def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, plan_origin: int,
           question: str, answer: str, conservative_default=None, directory: Path | None = None,
           end_seconds: float | None = None, tipo: str = "respuesta",
-          grid_fingerprint_value: str | None = None, source: str | None = None) -> dict:
+          grid_fingerprint_value: str | None = None, source: str | None = None, extra: dict | None = None) -> dict:
     """Appends one decision in absolute terms. Never overwrites a previous decision - a track's full
     history is kept, oldest first; the caller (the Review command) is the one that decides whether a new
     answer at the same position supersedes an old one, this module just stores what happened and when.
@@ -191,6 +194,7 @@ def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, pla
               or answer in CUE_CONFLICT_ANSWERS,
               "conservative_default": conservative_default, "consumed_status": "unconsumed",
               "source": source, "origin": origin, "answered_at": datetime.now().isoformat(timespec="seconds")}
+    entry = {**(extra or {}), **entry}  # ``extra`` adds feature-specific fields, never overrides a base one
     decisions.append(entry)
     _write(content_id, decisions, directory)
     return entry
@@ -271,6 +275,54 @@ def sections_to_remark(content_id: str, directory: Path | None = None) -> str | 
         if d["kind"] == "seccion" and d.get("needs_remark") and answered.get(d["tipo"]) is None:
             return d["needs_remark"]
     return None
+
+
+# 2026-12-12: a track whose old cue deletes cannot be reconstructed: "listen to it" stays open until the person says they did.
+CUE_LISTEN_TIPO = "revisar_escuchando"   # the open marker (does not close)
+CUE_LISTENED_TIPO = "revisado"           # the person's "Ya lo revisé"
+
+
+def pending_listen(content_id: str, directory: Path | None = None) -> dict | None:
+    """The open "listen to this track" marker, or None (never recorded, or already answered)."""
+    decisions = load(content_id, directory)
+    if any(d["kind"] == "cue" and d["tipo"] == CUE_LISTENED_TIPO for d in decisions):
+        return None
+    return next((d for d in decisions if d["kind"] == "cue" and d["tipo"] == CUE_LISTEN_TIPO), None)
+
+
+def record_cue_delete(content_id: str, seconds: float, grid_beat_index: int, state_bits: str, grid_fingerprint_value: str | None,
+                      plan_origin: int = 0, directory: Path | None = None) -> dict:
+    return record(content_id, "cue", grid_beat_index=grid_beat_index, seconds=seconds, plan_origin=plan_origin,
+                  question="Quitaste este cue en Review", answer="si", tipo=CUE_DELETE_TIPO,
+                  grid_fingerprint_value=grid_fingerprint_value, directory=directory, extra={"state_bits": state_bits})
+
+
+def cue_deletes(content_id: str, directory: Path | None = None) -> list[dict]:
+    """The deletes that currently apply, oldest first: not undone, and not overruled by a later "Aceptar el cue nuevo"."""
+    decisions = load(content_id, directory)
+    out = []
+    for i, d in enumerate(decisions):
+        if d["kind"] != "cue" or d["tipo"] != CUE_DELETE_TIPO or not d["closes"]:
+            continue
+        # "later" is the order in the file (answered_at only has whole seconds): a delete made after "aceptar" applies again
+        later = [r for r in decisions[i + 1:] if r["kind"] == "cue" and r["tipo"] == CUE_CONFLICT_TIPO and r["closes"]]
+        r = resolution_for(later, d["seconds"])
+        if r is None or r["answer"] != "aceptar_nuevo":
+            out.append(d)
+    return out
+
+
+def revoke(content_id: str, decision_id: str, reason: str, directory: Path | None = None) -> dict:
+    """Takes ONE decision out of use, keeping it in the file with when and why (history is never erased)."""
+    dor.check(directory or DEFAULT_STORE_DIR)
+    decisions = _load_raw(content_id, directory)
+    for d in decisions:
+        if d["decision_id"] == decision_id and not d.get("revoked_at"):
+            d["revoked_at"] = datetime.now().isoformat(timespec="seconds")
+            d["revoked_reason"] = reason
+            _write(content_id, decisions, directory)
+            return d
+    raise KeyError(f"no live decision {decision_id!r} for content_id {content_id!r}")
 
 
 def cue_conflict_resolutions(content_id: str, directory: Path | None = None) -> list[dict]:

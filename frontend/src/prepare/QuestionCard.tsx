@@ -16,6 +16,7 @@ export interface QuestionActions {
   fixGrid: () => void
   close: () => void
   conflict: (answer: 'mantener_borrado' | 'aceptar_nuevo') => void
+  listened: () => void
   openSections: () => void
   openCues: () => void
   listen: () => void
@@ -53,6 +54,8 @@ function useQueueKeys(item: QueueItem | null, a: QuestionActions, enabled: boole
       } else if (item.kind === 'cue_conflict') {
         if (k === 'm') a.conflict('mantener_borrado')
         else if (k === 'a') a.conflict('aceptar_nuevo')
+      } else if (item.kind === 'revisar') {
+        if (k === 'l') a.listened()
       } else if (item.kind === 'over_limit') {
         if (k === 'c') a.openCues()
       }
@@ -143,6 +146,12 @@ export default function QuestionCard({ item, busy, closeAvailable, overLimitCoun
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               <button data-answer="mantener_borrado" disabled={busy} title="Tu borrado se respeta: el plan no pone un cue ahí" style={btn()} onClick={() => actions.conflict('mantener_borrado')}>Mantener mi borrado{hint('M')}</button>
               <button data-answer="aceptar_nuevo" disabled={busy} title="Se deja sin efecto tu borrado viejo y se queda el cue nuevo" style={btn()} onClick={() => actions.conflict('aceptar_nuevo')}>Aceptar el cue nuevo{hint('A')}</button>
+            </div>
+          )}
+
+          {item.kind === 'revisar' && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              <button data-answer="revisado" disabled={busy} style={btn()} onClick={actions.listened}>Ya lo revisé{hint('L')}</button>
             </div>
           )}
 

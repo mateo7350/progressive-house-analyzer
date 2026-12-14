@@ -305,76 +305,45 @@ def drop_cue_near(projected_cues: list[dict], human_time: float, tol_seconds: fl
     return float(best[1]["start_seconds"])
 
 
-def _mark_cue_resolutions(content_id: str, resolutions: list[dict], unresolved_ids: set[str],
-                          directory: Path | None = None) -> None:
-    """The person's own answers to cue conflicts (tipo conflicto_borrado) are consumed by the batch the moment it runs:
-    "respetada" when the answer was applied, "conflicto" when it could not be (nothing droppable: the question stays
-    visible). Without this the A2 alarm reported every such answer as a system error (exit code 1) - found by the
-    browser walk: the answer was saved but the same-interaction recalculation looked failed."""
+def _mark_cue_resolutions(content_id: str, resolutions: list[dict], directory: Path | None = None) -> None:
+    """The person's answers to "you deleted a cue here" (tipo conflicto_borrado) are consumed the moment the batch runs."""
     for d in resolutions:
         if d["consumed_status"] == "unconsumed":
-            hd.mark_consumption(content_id, d["decision_id"], "conflicto" if d["decision_id"] in unresolved_ids else "respetada",
-                                directory)
+            hd.mark_consumption(content_id, d["decision_id"], "respetada", directory)
 
 
-def _cue_consumption(content_id: str, old_row: dict | None, plan: dict, already_marked_decision_ids: set[str],
-                     decisions_dir: Path | None = None, hd_directory: Path | None = None) -> dict:
-    """'cue' decisions (and the legacy-migrated 'compas' entries from global_shift/phase_offset_beats) are
-    index-based in the LEGACY review_decisions store, never decision_id-addressable - A1's migration
-    preserved the original document, not a per-override mapping back to each human_decisions_v1 entry it
-    produced. Without a live Rekordbox cue list (this script runs under .venv, no pyrekordbox) there is no
-    way to re-derive that mapping precisely here. Honest, track-level approximation instead: reuses
-    build_harm_plan_v1.load_human_cue_decision()/human_cue_decision_conflicts() (real, already-tested
-    consumers) against the OLD library's own projected_cues as the best available stand-in for "the live
-    cues at ask time" (same proxy rekordbox_adapter_v1.expected_cues_from_old_library() already uses) -
-    if ANY conflict is found for this track, every one of its closed 'cue'/legacy-compas decisions is
-    marked "conflicto"; if the legacy document had real content and none conflicted, "respetada". A track
-    with no legacy review_decisions document at all has nothing to mark - correctly left alone, not a gap.
-    ``already_marked_decision_ids``: a legacy-compas decision that _latest_closed() already picked as the
-    ACTUAL human_bar_residue fed to the resolver gets its own precise mark from
-    _mark_bar_phrase_consumption() - never overwritten here with this function's coarser guess."""
+def _cue_consumption(content_id: str, plan: dict, hd_directory: Path | None = None) -> dict:
+    """2026-12-12: applies the person's cue deletes (human_decisions_v1, tipo "borrado") to the plan, by POSITION - the one path
+    for every track, old or from Discover. A delete removes the plan's cue at that time; with no cue there it is simply
+    fulfilled. The delete is ALWAYS honoured while unanswered; when the plan now puts a different colour there than the one that
+    was deleted, or the delete still has to be confirmed (``needs_confirmation``), it is also asked: "Mantener mi borrado /
+    Aceptar el cue nuevo". The track's first cue is never removed. Positions migrated on 2026-11-02 are NOT read."""
     resolutions = hd.cue_conflict_resolutions(content_id, hd_directory)
-    closed_cue = [d for d in hd.load(content_id, hd_directory)
-                  if d["kind"] == "cue" and d["closes"] and d["tipo"] != hd.CUE_CONFLICT_TIPO]
-    closed_legacy_compas = [d for d in hd.load(content_id, hd_directory)
-                            if d["kind"] == "compas" and d["closes"] and (d.get("tipo") or "").endswith("_legacy_unverified")]
-    targets = [d for d in closed_cue + closed_legacy_compas if d["decision_id"] not in already_marked_decision_ids]
-    if not targets or not old_row:
-        _mark_cue_resolutions(content_id, resolutions, set(), hd_directory)
-        return {"respetada": 0, "conflicto": 0, "n": len(targets)}
-    old_cues = old_row.get("projected_cues") or []
-    human_cue_decision = bhp.load_human_cue_decision(content_id, old_cues, decisions_dir)
-    # 2026-12-09: a person's answer to each "you deleted a cue here" conflict. "mantener_borrado" drops the plan's cue
-    # (their delete is honoured); "aceptar_nuevo" revokes their old delete. Either way that delete stops being a conflict.
-    kept, still_open, unresolved_ids = [], [], set()
-    for t in human_cue_decision["deleted_times"]:
-        r = hd.resolution_for(resolutions, t)
-        if r is None:
-            still_open.append(t)
-        elif r["answer"] == "mantener_borrado":
-            removed = drop_cue_near(plan["projected_cues"], t)
-            if removed is None:
-                still_open.append(t)  # nothing droppable (e.g. it is the first cue): it stays a question, never silent
-                unresolved_ids.add(r["decision_id"])
-            else:
-                kept.append({"human_time": t, "removed_cue_time": removed})
-    human_cue_decision = {**human_cue_decision, "deleted_times": still_open}
-    found = bhp.human_cue_decision_conflicts(plan["projected_cues"], human_cue_decision)
-    # Only a delete can be answered with a choice; a hand-moved cue or an old phase shift is REPLACED by the new plan,
-    # with the reason on record (it is shown as a note, never asked).
-    first_times = [float(c["start_seconds"]) for c in plan["projected_cues"] if c.get("is_first_section")]
-    # A delete of the FIRST cue can never be honoured (drop_cue_near never removes it): asking "keep my delete?" would be an
-    # impossible question, so it is a note with its reason instead - never silent.
-    def _first_cue_delete(c):
-        return c["kind"] == "delete_overridden" and any(abs(float(c["new_cue_time"]) - t) < 0.01 for t in first_times)
-    conflicts = [c for c in found if c["kind"] == "delete_overridden" and not _first_cue_delete(c)]
-    replaced = [{**c, "kind": "delete_first_cue", "reason": CUE_REPLACED_REASON["delete_first_cue"]} if _first_cue_delete(c)
-                else {**c, "reason": CUE_REPLACED_REASON[c["kind"]]} for c in found if c["kind"] != "delete_overridden" or _first_cue_delete(c)]
-    status = "conflicto" if found else "respetada"
-    for d in targets:
-        hd.mark_consumption(content_id, d["decision_id"], status, hd_directory)
-    _mark_cue_resolutions(content_id, resolutions, unresolved_ids, hd_directory)
-    return {status: len(targets), "n": len(targets), "conflicts": conflicts, "replaced": replaced, "kept": kept}
+    deletes = hd.cue_deletes(content_id, hd_directory)
+    applied = {d["decision_id"] for d in deletes}
+    kept, conflicts, replaced = [], [], []
+    for d in deletes:
+        t = float(d["seconds"])
+        # the colour is read before dropping: it is what the question compares with
+        near = [c for c in plan["projected_cues"] if abs(float(c["start_seconds"]) - t) <= 8.0 and not c.get("is_first_section")]
+        today = min(near, key=lambda c: abs(float(c["start_seconds"]) - t))["state_bits"] if near else None
+        removed = drop_cue_near(plan["projected_cues"], t)
+        if removed is None and any(c.get("is_first_section") and abs(float(c["start_seconds"]) - t) <= 8.0 for c in plan["projected_cues"]):
+            replaced.append({"kind": "delete_first_cue", "human_time": t, "reason": CUE_REPLACED_REASON["delete_first_cue"]})
+        kept.append({"decision_id": d["decision_id"], "human_time": t, "removed_cue_time": removed, "state_bits": d.get("state_bits")})
+        answered = hd.resolution_for(resolutions, t) is not None
+        changed = today is not None and d.get("state_bits") not in (None, today)
+        if removed is not None and not answered and (changed or d.get("needs_confirmation")):
+            conflicts.append({"kind": "delete_overridden", "human_time": t, "new_cue_time": removed, "today_state_bits": today,
+                              "deleted_on": d.get("deleted_on") or d["answered_at"], "old_system": bool(d.get("needs_confirmation"))})
+    # a delete overruled by "Aceptar el cue nuevo" is still a decision somebody used
+    for d in hd.load(content_id, hd_directory):
+        if d["kind"] == "cue" and d["tipo"] in (hd.CUE_DELETE_TIPO, hd.CUE_LISTENED_TIPO) and d["closes"]:
+            hd.mark_consumption(content_id, d["decision_id"], "respetada", hd_directory)
+    _mark_cue_resolutions(content_id, resolutions, hd_directory)
+    if any(d["kind"] == "cue" and d["tipo"] == "movido_legacy_unverified" for d in hd.load(content_id, hd_directory, include_revoked=True)):
+        replaced.append({"kind": "move_or_pin_not_reconciled", "reason": CUE_REPLACED_REASON["move_or_pin_not_reconciled"]})
+    return {"n": len(applied), "respetada": len(applied), "conflicts": conflicts, "replaced": replaced, "kept": kept}
 
 
 def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None = None,
@@ -461,8 +430,7 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
         consumption["seccion"] = _mark_section_consumption(content_id, section_decisions, plan, decisions_dir)
     if voz_decisions:
         consumption["voz"] = _mark_voz_consumption(content_id, voz_decisions, plan, decisions_dir)
-    already = {residues[k]["decision"]["decision_id"] for k in ("compas", "frase") if residues[k]["decision"]}
-    cue_result = _cue_consumption(content_id, old_row, plan, already, hd_directory=decisions_dir)
+    cue_result = _cue_consumption(content_id, plan, hd_directory=decisions_dir)
     if cue_result["n"]:
         consumption["cue"] = {k: v for k, v in cue_result.items() if k not in ("conflicts", "replaced", "kept")}
     # 2026-11-11 (Opus checkpoint, point 2): a non-empty conflicts list used to only ever flip a

@@ -137,7 +137,7 @@ async function main() {
     const w = await handler.handle('POST', '/api/rekordbox-review/write', q(), { keys: ['5'], previewHashes: { '5': 'h' } })
     assert.equal(w!.status, 409)
     assert.equal(w!.body.message, 'Cerrá Rekordbox para escribir.')
-    const d = await handler.handle('POST', '/api/rekordbox-review/decision', q(), { kind: 'cue', key: '5', decision: { status: 'corrected', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} } })
+    const d = await handler.handle('POST', '/api/rekordbox-review/decision', q(), { kind: 'cue_delete', key: '5', seconds: 12 })
     assert.equal(d!.status, 409)
     assert.match(String(d!.body.message), /Importá el track/)
     assert.equal((await handler.handle('GET', '/api/rekordbox-review/status', q('trackId=zzz'), null))!.status, 404)
@@ -165,14 +165,16 @@ async function main() {
   await test('decision: every kind the frontend sends is validated, forwarded field by field, and unknown kinds are refused', async () => {
     const { handler, calls } = makeHandler({ decision: { ok: true } })
     const post = (body: Record<string, unknown>) => handler.handle('POST', '/api/rekordbox-review/decision', q(), body)
-    const draft = { status: 'corrected', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} }
-    assert.equal((await post({ kind: 'cue', key: '1', decision: draft }))!.status, 200)
-    assert.equal((await post({ kind: 'cue_restore', key: '1' }))!.status, 200)
+    assert.equal((await post({ kind: 'cue_delete', key: '1', seconds: 204.6 }))!.status, 200)
+    assert.equal((await post({ kind: 'cue_undelete', contentId: '1', decisionId: 'abc123' }))!.status, 200)
     assert.equal((await post({ kind: 'compas', contentId: '123', barResidue: 1 }))!.status, 200)
     assert.equal((await post({ kind: 'frase', contentId: '123', phraseResidue: 2 }))!.status, 200)
     assert.equal((await post({ kind: 'voz', contentId: '123', startSeconds: 1.5, endSeconds: 9, answer: 'si' }))!.status, 200)
     assert.equal((await post({ kind: 'seccion', contentId: '123', tipo: 'intro_buildup', answer: 'marcado', seconds: 30 }))!.status, 200)
-    assert.deepEqual(calls.map((c) => c.payload.kind), ['cue', 'cue_restore', 'compas', 'frase', 'voz', 'seccion'])
+    assert.deepEqual(calls.map((c) => c.payload.kind), ['cue_delete', 'cue_undelete', 'compas', 'frase', 'voz', 'seccion'])
+    // "Quitar" / "Devolver" send a position and an id, and recalculate at once
+    assert.deepEqual(calls[0]!.payload, { kind: 'cue_delete', key: '1', seconds: 204.6, recompute: true })
+    assert.deepEqual(calls[1]!.payload, { kind: 'cue_undelete', contentId: '1', decisionId: 'abc123', recompute: true })
     // answering a question recalculates that track right away: the server adds `recompute`, the client cannot
     assert.deepEqual(calls[2]!.payload, { kind: 'compas', contentId: '123', barResidue: 1, recompute: true })
     assert.deepEqual(calls[3]!.payload, { kind: 'frase', contentId: '123', phraseResidue: 2, recompute: true })
@@ -186,14 +188,16 @@ async function main() {
     assert.equal((await post({ kind: 'voz', contentId: '123', startSeconds: 1, endSeconds: 2, answer: 'no_se_puede' }))!.status, 200)
     const before = calls.length
     // bad inputs never reach Python
-    assert.equal((await post({ kind: 'cue', key: '1', decision: { phase_offset_beats: 9 } }))!.status, 400)
-    assert.equal((await post({ kind: 'cue', key: '../x', decision: draft }))!.status, 400)
+    assert.equal((await post({ kind: 'cue_delete', key: '1' }))!.status, 400)
+    assert.equal((await post({ kind: 'cue_delete', key: '../x', seconds: 1 }))!.status, 400)
+    assert.equal((await post({ kind: 'cue_undelete', contentId: '1' }))!.status, 400)
+    assert.equal((await post({ kind: 'cue', key: '1', decision: {} }))!.status, 400) // the index-based cue edit is gone
     assert.equal((await post({ kind: 'compas', contentId: '../x', barResidue: 1 }))!.status, 400)
     assert.equal((await post({ kind: 'compas', contentId: '123', barResidue: 'a' }))!.status, 400)
     assert.equal((await post({ kind: 'voz', contentId: '123', startSeconds: 5, endSeconds: 2, answer: 'si' }))!.status, 400)
     assert.equal((await post({ kind: 'voz', contentId: '123', startSeconds: 1, endSeconds: 2, answer: 'no_se' }))!.status, 400)
     assert.equal((await post({ kind: 'seccion', contentId: '123', tipo: 'nope', answer: 'marcado' }))!.status, 400)
-    assert.equal((await post({ action: 'save', key: '1', decision: draft }))!.status, 400) // the old action-style body is gone
+    assert.equal((await post({ action: 'save', key: '1', decision: {} }))!.status, 400) // the old action-style body is gone
     assert.equal((await post({ kind: 'nuke', key: '1' }))!.status, 400)
     assert.equal(calls.length, before)
   })

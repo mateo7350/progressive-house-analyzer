@@ -1,8 +1,5 @@
-"""review_api.cmd_decision's "cue"/"cue_restore" kinds (2026-11-13, contrato único point 4): "Borrar un
-cue" keeps its real, already-tested consumer (review_decisions.py's cue_overrides, read by
-build_harm_plan_v1.load_human_cue_decision()/human_cue_decision_conflicts()) - this only confirms the
-kind-gated entry point wires into it correctly, with a clear error for a track with no vigente plan or not
-in Rekordbox. DB access is mocked throughout - no real master.db, no real audio."""
+"""review_api.cmd_decision's "cue_delete" / "cue_undelete" kinds ("Quitar" / "Devolver"): the delete is stored as a position in
+human_decisions_v1. DB access is mocked throughout - no real master.db, no real audio."""
 import sys
 import tempfile
 import unittest
@@ -34,8 +31,6 @@ class CueDecisionTests(unittest.TestCase):
         self._patches = [
             patch.object(api, "_open_db", return_value=(MagicMock(), object(), lambda: False)),
             patch.object(api, "_close", return_value=None),
-            patch.object(api.rd, "decisions_dir", return_value=self.decisions_dir),
-            patch.object(api.rd, "DECISIONS_DIR", self.decisions_dir),
             patch.object(api.sync, "_find_track", return_value=(object(), None)),
             patch.object(api.sync, "load_grid", return_value=([{"time_ms": 0, "beat_in_bar": 1}], None)),
         ]
@@ -49,44 +44,43 @@ class CueDecisionTests(unittest.TestCase):
     def test_not_in_rekordbox_is_a_clear_error(self):
         with self._resolve_as(None):
             with self.assertRaises(api.ApiError) as ctx:
-                api.cmd_decision({"kind": "cue", "key": "k", "decision": {"cue_overrides": {}}})
+                api.cmd_decision({"kind": "cue_delete", "key": "k", "seconds": 1})
         self.assertEqual(ctx.exception.code, "NOT_IN_REKORDBOX")
 
     def test_no_vigente_plan_is_a_clear_error(self):
         with self._resolve_as("1"), patch.object(api.hps, "load", return_value=None):
             with self.assertRaises(api.ApiError) as ctx:
-                api.cmd_decision({"kind": "cue", "key": "1", "decision": {"cue_overrides": {}}})
+                api.cmd_decision({"kind": "cue_delete", "key": "1", "seconds": 1})
         self.assertEqual(ctx.exception.code, "NOT_VIGENTE")
 
-    def test_deleting_a_cue_saves_through_review_decisions_for_real(self):
-        plan = {"projected_cues": [{"start_seconds": 0.0, "state_bits": "100"}]}
-        with self._resolve_as("1"), patch.object(api.hps, "load", return_value={"plan": plan}):
-            result = api.cmd_decision({"kind": "cue", "key": "1",
-                                       "decision": {"status": "corrected", "cue_overrides": {"0": {"action": "delete"}}}})
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["decision"]["cue_overrides"], {"0": {"action": "delete"}})
-        # the real consumer reads this straight back from disk, never from a second store
-        import review_decisions as rd
-        reloaded = rd.load_decision("1", self.decisions_dir)
-        self.assertEqual(reloaded["cue_overrides"], {"0": {"action": "delete"}})
+    def _delete(self, seconds, plan=None):
+        plan = plan or {"projected_cues": [{"start_seconds": 0.0, "state_bits": "000", "is_first_section": True},
+                                           {"start_seconds": 62.0, "state_bits": "100"}]}
+        with self._resolve_as("1"), patch.object(api.hps, "load", return_value={"plan": plan}), \
+             patch.object(api.rqv.hd, "DEFAULT_STORE_DIR", self.decisions_dir):
+            return api.cmd_decision({"kind": "cue_delete", "key": "1", "seconds": seconds})
 
-    def test_restoring_clears_the_overrides(self):
-        plan = {"projected_cues": [{"start_seconds": 0.0, "state_bits": "100"}]}
-        with self._resolve_as("1"), patch.object(api.hps, "load", return_value={"plan": plan}):
-            api.cmd_decision({"kind": "cue", "key": "1",
-                             "decision": {"status": "corrected", "cue_overrides": {"0": {"action": "delete"}}}})
-            result = api.cmd_decision({"kind": "cue_restore", "key": "1"})
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["decision"]["cue_overrides"], {})
-        self.assertEqual(result["decision"]["status"], "pending")
+    def test_deleting_a_cue_stores_its_position_and_colour_never_its_number(self):
+        result = self._delete(62.0)
+        [d] = api.rqv.hd.load("1", self.decisions_dir)
+        self.assertEqual((d["decision_id"], d["tipo"], d["seconds"], d["state_bits"]), (result["decisionId"], "borrado", 62.0, "100"))
+        self.assertTrue(d["grid_fingerprint"])
 
-    def test_an_invalid_cue_index_is_a_clear_bad_request_not_a_crash(self):
-        plan = {"projected_cues": [{"start_seconds": 0.0, "state_bits": "100"}]}
-        with self._resolve_as("1"), patch.object(api.hps, "load", return_value={"plan": plan}):
+    def test_a_cue_that_is_no_longer_in_the_plan_and_the_first_cue_are_refused(self):
+        for seconds, code in ((200.0, "BAD_REQUEST"), (0.0, "FIRST_CUE")):
             with self.assertRaises(api.ApiError) as ctx:
-                api.cmd_decision({"kind": "cue", "key": "1",
-                                  "decision": {"cue_overrides": {"99": {"action": "delete"}}}})
-        self.assertEqual(ctx.exception.code, "BAD_REQUEST")
+                self._delete(seconds)
+            self.assertEqual(ctx.exception.code, code)
+        self.assertEqual(api.rqv.hd.load("1", self.decisions_dir), [])
+
+    def test_giving_a_cue_back_revokes_that_delete_and_only_once(self):
+        decision_id = self._delete(62.0)["decisionId"]
+        with patch.object(api.rqv.hd, "DEFAULT_STORE_DIR", self.decisions_dir):
+            req = {"kind": "cue_undelete", "contentId": "1", "decisionId": decision_id}
+            self.assertTrue(api.cmd_decision(req)["ok"])
+            self.assertEqual(api.rqv.hd.load("1", self.decisions_dir), [])
+            with self.assertRaises(api.ApiError):
+                api.cmd_decision(req)
 
     def test_an_old_action_based_request_with_no_kind_is_still_rejected_clearly(self):
         # 2026-11-13: confirms the real, pre-existing gap stays a LOUD error, never silently accepted -

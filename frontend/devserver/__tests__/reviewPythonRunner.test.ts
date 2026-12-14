@@ -48,8 +48,8 @@ function spies() {
 
 // Every POST route of reviewGuards' handler that writes something, with a body that passes its validation.
 const WRITE_ROUTES: [string, Record<string, unknown>, string][] = [
-  ['decision', { kind: 'cue', key: 'k1', decision: { status: 'corrected', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} } }, 'decision'],
-  ['decision', { kind: 'cue_restore', key: 'k1' }, 'decision'],
+  ['decision', { kind: 'cue_delete', key: 'k1', seconds: 12 }, 'decision'],
+  ['decision', { kind: 'cue_undelete', contentId: '123', decisionId: 'abc123' }, 'decision'],
   ['decision', { kind: 'compas', contentId: '123', barResidue: 1 }, 'decision'],
   ['decision', { kind: 'frase', contentId: '123', phraseResidue: 2 }, 'decision'],
   ['decision', { kind: 'voz', contentId: '123', startSeconds: 1, endSeconds: 2, answer: 'si' }, 'decision'],

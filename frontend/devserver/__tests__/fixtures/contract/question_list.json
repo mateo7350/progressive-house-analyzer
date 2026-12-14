@@ -231,20 +231,6 @@
     "context": "el 28/9 dijiste «hay voz» en 3:21–3:36; el 28/9 dijiste «hay voz» en 3:36–3:52"
    },
    {
-    "kind": "cue_conflict",
-    "contentId": "108424102",
-    "seconds": 247.80824949621498,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
-    "closeLabel": null,
-    "bar": 129,
-    "pulse": 1,
-    "barLabel": "Compás 129 · pulso 1",
-    "id": "cue_conflict:108424102:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 247.80824949621498,
-    "newCueSeconds": 251.684
-   },
-   {
     "kind": "voz",
     "contentId": "108424102",
     "seconds": 251.684,
@@ -293,19 +279,15 @@
     "context": "el 28/9 dijiste «hay voz» en 5:25–5:40; el 28/9 dijiste «hay voz» en 5:40–5:56"
    },
    {
-    "kind": "voz",
-    "contentId": "115688794",
-    "seconds": 283.827,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 137,
-    "pulse": 1,
-    "barLabel": "Compás 137 · pulso 1",
-    "id": "voz:115688794:18",
-    "endSeconds": 300.522,
-    "quadrature": 18,
-    "currentVocal": 0,
-    "realCoverage": 0.3953
+    "kind": "revisar",
+    "contentId": "115785887",
+    "seconds": null,
+    "message": "Habías quitado un cue de este tema en Review y no se puede saber cuál. Escuchalo y, si sobra alguno, sacalo con «Quitar».",
+    "closeLabel": null,
+    "bar": null,
+    "pulse": null,
+    "barLabel": "—",
+    "id": "revisar:115785887"
    },
    {
     "kind": "voz",
@@ -448,6 +430,17 @@
     "context": "el 28/9 dijiste «hay voz» en 2:50–3:06; el 28/9 dijiste «hay voz» en 3:06–3:21"
    },
    {
+    "kind": "revisar",
+    "contentId": "132714786",
+    "seconds": null,
+    "message": "Habías quitado 6 cues de este tema en Review y no se puede saber cuáles. Escuchalo y, si sobra alguno, sacalo con «Quitar».",
+    "closeLabel": null,
+    "bar": null,
+    "pulse": null,
+    "barLabel": "—",
+    "id": "revisar:132714786"
+   },
+   {
     "kind": "voz",
     "contentId": "132714786",
     "seconds": 63.671,
@@ -464,20 +457,6 @@
     "context": "el 28/9 dijiste «hay voz» en 0:47–1:03; el 28/9 dijiste «hay voz» en 1:03–1:19"
    },
    {
-    "kind": "cue_conflict",
-    "contentId": "132714786",
-    "seconds": 79.5507378850829,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
-    "closeLabel": null,
-    "bar": 41,
-    "pulse": 1,
-    "barLabel": "Compás 41 · pulso 1",
-    "id": "cue_conflict:132714786:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 79.5507378850829,
-    "newCueSeconds": 79.539
-   },
-   {
     "kind": "voz",
     "contentId": "132714786",
     "seconds": 349.291,
@@ -492,20 +471,6 @@
     "currentVocal": 1,
     "realCoverage": 0.3721,
     "context": "el 28/9 dijiste «hay voz» en 5:49–6:05"
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "132714786",
-    "seconds": 349.30989405740326,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
-    "closeLabel": null,
-    "bar": 177,
-    "pulse": 1,
-    "barLabel": "Compás 177 · pulso 1",
-    "id": "cue_conflict:132714786:1",
-    "conflictKind": "delete_overridden",
-    "humanTime": 349.30989405740326,
-    "newCueSeconds": 349.291
    },
    {
     "kind": "voz",
@@ -537,6 +502,17 @@
     "quadrature": 9,
     "currentVocal": 1,
     "realCoverage": 0.4827
+   },
+   {
+    "kind": "revisar",
+    "contentId": "137127251",
+    "seconds": null,
+    "message": "Habías quitado un cue de este tema en Review y no se puede saber cuál. Escuchalo y, si sobra alguno, sacalo con «Quitar».",
+    "closeLabel": null,
+    "bar": null,
+    "pulse": null,
+    "barLabel": "—",
+    "id": "revisar:137127251"
    },
    {
     "kind": "voz",
@@ -666,15 +642,15 @@
    {
     "kind": "cue_conflict",
     "contentId": "155254467",
-    "seconds": 297.08376457496007,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "seconds": 297.08,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue naranja. Mientras no contestes, se respeta tu borrado.",
     "closeLabel": null,
     "bar": 152,
     "pulse": 2,
     "barLabel": "Compás 152 · pulso 2",
     "id": "cue_conflict:155254467:0",
     "conflictKind": "delete_overridden",
-    "humanTime": 297.08376457496007,
+    "humanTime": 297.08,
     "newCueSeconds": 296.576
    },
    {
@@ -735,43 +711,6 @@
     "quadrature": 15,
     "currentVocal": 1,
     "realCoverage": 0.479
-   },
-   {
-    "kind": "compas",
-    "contentId": "164847509",
-    "seconds": 1.455,
-    "message": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
-    "closeLabel": "Usá la grilla de Rekordbox",
-    "bar": 0,
-    "pulse": 4,
-    "barLabel": "Antes del compás 1 · pulso 4",
-    "id": "compas:164847509",
-    "barStatus": "conflicto",
-    "detail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "candidates": [
-     {
-      "bar_residue": 2,
-      "origin_beat": 2,
-      "is_rekordbox": true,
-      "is_anchor": false,
-      "label": "Rekordbox + 1 ancla (en 0:01)",
-      "seconds": 1.455,
-      "mmss": "0:01"
-     },
-     {
-      "bar_residue": 3,
-      "origin_beat": 3,
-      "is_rekordbox": false,
-      "is_anchor": false,
-      "label": "1 ancla (en 0:02)",
-      "seconds": 1.943,
-      "mmss": "0:02"
-     }
-    ],
-    "fixGridOption": {
-     "label": "Corregí la grilla en Rekordbox",
-     "explanation": "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
-    }
    },
    {
     "kind": "voz",
@@ -852,31 +791,16 @@
    {
     "kind": "cue_conflict",
     "contentId": "196326859",
-    "seconds": 320.03083944782287,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "seconds": 365.74,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue verde. Mientras no contestes, se respeta tu borrado.",
     "closeLabel": null,
-    "bar": 169,
+    "bar": 193,
     "pulse": 1,
-    "barLabel": "Compás 169 · pulso 1",
+    "barLabel": "Compás 193 · pulso 1",
     "id": "cue_conflict:196326859:0",
     "conflictKind": "delete_overridden",
-    "humanTime": 320.03083944782287,
-    "newCueSeconds": 320.026
-   },
-   {
-    "kind": "voz",
-    "contentId": "205679666",
-    "seconds": 252.295,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 129,
-    "pulse": 1,
-    "barLabel": "Compás 129 · pulso 1",
-    "id": "voz:205679666:17",
-    "endSeconds": 268.033,
-    "quadrature": 17,
-    "currentVocal": 1,
-    "realCoverage": 0.4281
+    "humanTime": 365.74,
+    "newCueSeconds": 365.74
    },
    {
     "kind": "voz",
@@ -959,17 +883,17 @@
    },
    {
     "kind": "cue_conflict",
-    "contentId": "222004983",
-    "seconds": 234.4132792397125,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "contentId": "220526404",
+    "seconds": 425.02,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue aguamarina. Mientras no contestes, se respeta tu borrado.",
     "closeLabel": null,
-    "bar": 121,
+    "bar": 217,
     "pulse": 1,
-    "barLabel": "Compás 121 · pulso 1",
-    "id": "cue_conflict:222004983:0",
+    "barLabel": "Compás 217 · pulso 1",
+    "id": "cue_conflict:220526404:0",
     "conflictKind": "delete_overridden",
-    "humanTime": 234.4132792397125,
-    "newCueSeconds": 238.324
+    "humanTime": 425.02,
+    "newCueSeconds": 425.02
    },
    {
     "kind": "voz",
@@ -1018,6 +942,20 @@
     "currentVocal": 1,
     "realCoverage": 0.3048,
     "context": "el 28/9 dijiste «hay voz» en 6:17–6:33"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "26116378",
+    "seconds": 437.09,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue verde. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 225,
+    "pulse": 1,
+    "barLabel": "Compás 225 · pulso 1",
+    "id": "cue_conflict:26116378:0",
+    "conflictKind": "delete_overridden",
+    "humanTime": 437.09,
+    "newCueSeconds": 437.097
    },
    {
     "kind": "voz",
@@ -1131,15 +1069,43 @@
    {
     "kind": "cue_conflict",
     "contentId": "268160986",
-    "seconds": 374.6731243807108,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "seconds": 312.23,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue verde. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 161,
+    "pulse": 1,
+    "barLabel": "Compás 161 · pulso 1",
+    "id": "cue_conflict:268160986:0",
+    "conflictKind": "delete_overridden",
+    "humanTime": 312.23,
+    "newCueSeconds": 312.216
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "268160986",
+    "seconds": 359.06,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rojo. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 185,
+    "pulse": 1,
+    "barLabel": "Compás 185 · pulso 1",
+    "id": "cue_conflict:268160986:1",
+    "conflictKind": "delete_overridden",
+    "humanTime": 359.06,
+    "newCueSeconds": 359.045
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "268160986",
+    "seconds": 374.67,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue violeta. Mientras no contestes, se respeta tu borrado.",
     "closeLabel": null,
     "bar": 193,
     "pulse": 1,
     "barLabel": "Compás 193 · pulso 1",
-    "id": "cue_conflict:268160986:0",
+    "id": "cue_conflict:268160986:2",
     "conflictKind": "delete_overridden",
-    "humanTime": 374.6731243807108,
+    "humanTime": 374.67,
     "newCueSeconds": 374.654
    },
    {
@@ -1154,7 +1120,7 @@
     "id": "voz:273392073:15",
     "endSeconds": 236.126,
     "quadrature": 15,
-    "currentVocal": 0,
+    "currentVocal": 1,
     "realCoverage": 0.3304,
     "context": "el 28/9 dijiste «hay voz» en 3:40–3:56"
    },
@@ -1246,6 +1212,20 @@
     "detail": "Corregido automáticamente: origen movido -1 pulsos (respaldado por 2 fuentes en compás). No pude confirmar dónde arranca la frase: escuchá y confirmá."
    },
    {
+    "kind": "cue_conflict",
+    "contentId": "334665148",
+    "seconds": 125,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rojo. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 65,
+    "pulse": 1,
+    "barLabel": "Compás 65 · pulso 1",
+    "id": "cue_conflict:334665148:0",
+    "conflictKind": "delete_overridden",
+    "humanTime": 125,
+    "newCueSeconds": 125.009
+   },
+   {
     "kind": "voz",
     "contentId": "334987008",
     "seconds": 281.205,
@@ -1260,6 +1240,20 @@
     "currentVocal": 1,
     "realCoverage": 0.3363,
     "context": "el 28/9 dijiste «hay voz» en 4:41–4:56"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "334987008",
+    "seconds": 437.3,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue aguamarina. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 225,
+    "pulse": 1,
+    "barLabel": "Compás 225 · pulso 1",
+    "id": "cue_conflict:334987008:0",
+    "conflictKind": "delete_overridden",
+    "humanTime": 437.3,
+    "newCueSeconds": 437.303
    },
    {
     "kind": "voz",
@@ -1278,6 +1272,20 @@
     "context": "el 28/9 dijiste «hay voz» en 3:40–3:56"
    },
    {
+    "kind": "cue_conflict",
+    "contentId": "46876478",
+    "seconds": 320.1,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rosa. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 153,
+    "pulse": 1,
+    "barLabel": "Compás 153 · pulso 1",
+    "id": "cue_conflict:46876478:0",
+    "conflictKind": "delete_overridden",
+    "humanTime": 320.1,
+    "newCueSeconds": 320.088
+   },
+   {
     "kind": "voz",
     "contentId": "52729345",
     "seconds": 264.962,
@@ -1292,6 +1300,48 @@
     "currentVocal": 1,
     "realCoverage": 0.3051,
     "context": "el 28/9 dijiste «hay voz» en 4:24–4:41"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "52729345",
+    "seconds": 413.95,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue violeta. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 201,
+    "pulse": 1,
+    "barLabel": "Compás 201 · pulso 1",
+    "id": "cue_conflict:52729345:0",
+    "conflictKind": "delete_overridden",
+    "humanTime": 413.95,
+    "newCueSeconds": 413.922
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "62087872",
+    "seconds": 47.38,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rojo. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 25,
+    "pulse": 1,
+    "barLabel": "Compás 25 · pulso 1",
+    "id": "cue_conflict:62087872:0",
+    "conflictKind": "delete_overridden",
+    "humanTime": 47.38,
+    "newCueSeconds": 47.365
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "62087872",
+    "seconds": 173.28,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue violeta. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 89,
+    "pulse": 1,
+    "barLabel": "Compás 89 · pulso 1",
+    "id": "cue_conflict:62087872:1",
+    "conflictKind": "delete_overridden",
+    "humanTime": 173.28,
+    "newCueSeconds": 173.267
    },
    {
     "kind": "voz",
@@ -1340,6 +1390,20 @@
     "currentVocal": 1,
     "realCoverage": 0.3018,
     "context": "el 28/9 dijiste «hay voz» en 4:27–4:43"
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "62087872",
+    "seconds": 267.71,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rosa. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 137,
+    "pulse": 1,
+    "barLabel": "Compás 137 · pulso 1",
+    "id": "cue_conflict:62087872:2",
+    "conflictKind": "delete_overridden",
+    "humanTime": 267.71,
+    "newCueSeconds": 267.694
    },
    {
     "kind": "voz",
@@ -1436,30 +1500,16 @@
    {
     "kind": "cue_conflict",
     "contentId": "709006175",
-    "seconds": 173.41882110147046,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "seconds": 189.16,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue amarillo. Mientras no contestes, se respeta tu borrado.",
     "closeLabel": null,
-    "bar": 89,
+    "bar": 97,
     "pulse": 1,
-    "barLabel": "Compás 89 · pulso 1",
+    "barLabel": "Compás 97 · pulso 1",
     "id": "cue_conflict:709006175:0",
     "conflictKind": "delete_overridden",
-    "humanTime": 173.41882110147046,
-    "newCueSeconds": 173.433
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "709006175",
-    "seconds": 204.89413418964716,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
-    "closeLabel": null,
-    "bar": 105,
-    "pulse": 1,
-    "barLabel": "Compás 105 · pulso 1",
-    "id": "cue_conflict:709006175:1",
-    "conflictKind": "delete_overridden",
-    "humanTime": 204.89413418964716,
-    "newCueSeconds": 204.908
+    "humanTime": 189.16,
+    "newCueSeconds": 189.171
    },
    {
     "kind": "voz",
@@ -1589,15 +1639,43 @@
    {
     "kind": "cue_conflict",
     "contentId": "829613779",
-    "seconds": 374.6731243807108,
-    "message": "El plan nuevo pone un cue donde habías borrado uno antes",
+    "seconds": 312.23,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue verde. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 161,
+    "pulse": 1,
+    "barLabel": "Compás 161 · pulso 1",
+    "id": "cue_conflict:829613779:0",
+    "conflictKind": "delete_overridden",
+    "humanTime": 312.23,
+    "newCueSeconds": 312.242
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "829613779",
+    "seconds": 359.06,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rojo. Mientras no contestes, se respeta tu borrado.",
+    "closeLabel": null,
+    "bar": 185,
+    "pulse": 1,
+    "barLabel": "Compás 185 · pulso 1",
+    "id": "cue_conflict:829613779:1",
+    "conflictKind": "delete_overridden",
+    "humanTime": 359.06,
+    "newCueSeconds": 359.071
+   },
+   {
+    "kind": "cue_conflict",
+    "contentId": "829613779",
+    "seconds": 374.67,
+    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue violeta. Mientras no contestes, se respeta tu borrado.",
     "closeLabel": null,
     "bar": 193,
     "pulse": 1,
     "barLabel": "Compás 193 · pulso 1",
-    "id": "cue_conflict:829613779:0",
+    "id": "cue_conflict:829613779:2",
     "conflictKind": "delete_overridden",
-    "humanTime": 374.6731243807108,
+    "humanTime": 374.67,
     "newCueSeconds": 374.681
    },
    {
@@ -1721,6 +1799,9 @@
    "cue_conflict": [
     "mantener_borrado",
     "aceptar_nuevo"
+   ],
+   "revisar": [
+    "revisado"
    ]
   }
  },

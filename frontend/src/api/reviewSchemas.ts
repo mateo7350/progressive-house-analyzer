@@ -88,7 +88,7 @@ const PreviewCueSchema: z.ZodType<PreviewCue> = z.object({
   index: numNull, cue: str, state_bits: str, color_label: strNull, color: numNull, analyzer_ms: num, ms: numNull, simple_ms: numNull,
   beat_in_bar: numNull, shift_beats: numNull, offset_ms: numNull, bar: numNull, pulse: numNull,
   absolutePulse: numNull.optional(), quadrature: numNull.optional(), state_scheme: str.optional(),
-  analyzer_bar: numNull.optional(), analyzer_pulse: numNull.optional(),
+  analyzer_bar: numNull.optional(), analyzer_pulse: numNull.optional(), first: z.boolean().optional(),
 })
 
 const BarPosSchema: z.ZodType<BarPos> = z.object({ ms: num, bar: num, pulse: num, offset_ms: num })
@@ -127,6 +127,7 @@ export const ReviewPreviewSchema: z.ZodType<ReviewPreview> = ReviewEntryObject.o
     names: z.array(str), orderConflict: z.boolean(), complete: z.boolean(),
   }).optional(),
   phaDecided: z.array(z.object({ kind: str, text: str })).optional(),
+  deletedCues: z.array(z.object({ decisionId: str, ms: num, colorLabel: strNull })).optional(),
   writePreview: z.looseObject({ status: str, reasons: z.array(str) }),
 })
 
@@ -146,7 +147,8 @@ export const BatchPreviewRowSchema = z.object({
 export type BatchPreviewRow = z.infer<typeof BatchPreviewRowSchema>
 export const BatchPreviewSchema = z.object({ tracks: z.array(BatchPreviewRowSchema), rekordboxOpen: z.boolean() })
 
-export const SaveDecisionSchema = z.object({ decision: DecisionDataSchema, key: str })
+/** "Quitar" / "Devolver" one cue: the server records it, recalculates the track and says how it went. */
+export const CueEditSchema = z.looseObject({ decisionId: str, message: str })
 
 // cmd_write is TWO-PHASE (review_api.cmd_write): without `confirm` it only returns the plan summary (nothing written);
 // with `confirm: true` it runs harm_write_v1.real_run(). Both answers are keyed by Rekordbox ContentID.
@@ -201,7 +203,7 @@ const DudaCandidateSchema: z.ZodType<DudaCandidate> = z.object({
   bar_residue: num.optional(), phrase_residue: num.optional(), origin_beat: num, label: str, seconds: num.optional(), mmss: str.optional(),
 })
 /** Every kind of question Dudas can show. The browser walk's coverage check is built from THIS list: a new kind fails it until it has a case. */
-export const DUDA_KINDS = ['compas', 'frase', 'voz', 'cue_conflict'] as const
+export const DUDA_KINDS = ['compas', 'frase', 'voz', 'cue_conflict', 'revisar'] as const
 export const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   id: str,
   kind: z.enum(DUDA_KINDS),

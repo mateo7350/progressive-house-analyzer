@@ -34,7 +34,7 @@ export type CueOverride = { action: 'move'; bars: number } | { action: 'delete' 
  * mixed by real (contentId, seconds) position - never a cuadratura index. melody/rhythm (H/V/R) are GONE;
  * see review_questions_v1.open_dudas_questions()'s own docstring (the backend's one source of truth for
  * this shape) for why. */
-export type DudaKind = 'compas' | 'frase' | 'voz' | 'cue_conflict'
+export type DudaKind = 'compas' | 'frase' | 'voz' | 'cue_conflict' | 'revisar'
 
 export interface DudaCandidate {
   bar_residue?: number
@@ -78,13 +78,13 @@ export interface DudaQuestion {
 }
 
 export const DUDA_KIND_LABEL: Record<DudaKind, string> = {
-  compas: 'Compás', frase: 'Frase', voz: 'Voz', cue_conflict: 'Conflicto de cue',
+  compas: 'Compás', frase: 'Frase', voz: 'Voz', cue_conflict: 'Conflicto de cue', revisar: 'Revisar escuchando',
 }
 
 /** Every kind of question the person can be asked: the backend's four, plus the one the compression could not solve
  * (a track that still has more cues than Rekordbox admits - it is answered by choosing which cue to remove). */
 export type QueueKind = DudaKind | 'over_limit'
-export const QUEUE_KINDS: readonly QueueKind[] = ['compas', 'frase', 'voz', 'cue_conflict', 'over_limit']
+export const QUEUE_KINDS: readonly QueueKind[] = ['compas', 'frase', 'voz', 'cue_conflict', 'revisar', 'over_limit']
 export const QUEUE_KIND_LABEL: Record<QueueKind, string> = { ...DUDA_KIND_LABEL, over_limit: 'Demasiados cues' }
 
 export interface DecisionData {
@@ -192,6 +192,8 @@ export interface PlaylistGroup {
 }
 
 export interface PreviewCue {
+  /** The track's first cue: its starting point, never removable. */
+  first?: boolean
   index: number | null
   cue: string
   state_bits: string
@@ -277,6 +279,8 @@ export interface ReviewPreview extends Omit<ReviewEntry, 'groups'> {
   quadratureInfo?: QuadratureInfo | null
   /** The 4 energy-section transitions as last answered, with where the plan snapped each (see SectionsPanelData). */
   sections?: SectionsPanelData
+  /** The cues the person removed ("Devolver" undoes one). */
+  deletedCues?: { decisionId: string; ms: number; colorLabel: string | null }[]
   /** "Qué decidió PHA": informational notes (replaced answers, hidden cues, ties left Neutral...). Never questions, never a counter. */
   phaDecided?: PhaDecidedNote[]
 }
@@ -1590,7 +1594,7 @@ export interface ZoneCounts {
 export function zoneCounts(entries: ReviewEntry[], questions: ReadonlyArray<Pick<DudaQuestion, 'contentId' | 'kind'>>): ZoneCounts {
   const qi = questionIndex(questions)
   const known = new Set(entries.map((e) => e.contentId).filter((c): c is string => c !== null))
-  const byKind: Record<QueueKind, number> = { compas: 0, frase: 0, voz: 0, cue_conflict: 0, over_limit: 0 }
+  const byKind: Record<QueueKind, number> = { compas: 0, frase: 0, voz: 0, cue_conflict: 0, revisar: 0, over_limit: 0 }
   for (const q of questions) if (known.has(q.contentId)) byKind[q.kind]++
   let tracks = 0
   const byCode: Record<AvisoCode, number> = { error: 0, cambio_manual: 0, sin_audio: 0, sin_grilla: 0, sin_importar: 0, sin_analizar: 0 }

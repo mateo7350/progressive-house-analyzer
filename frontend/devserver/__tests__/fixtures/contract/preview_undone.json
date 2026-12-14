@@ -276,7 +276,8 @@
     "quadrature": 1,
     "state_scheme": "HARM",
     "analyzer_bar": 3,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": true
    },
    {
     "index": 1,
@@ -296,7 +297,8 @@
     "quadrature": 11,
     "state_scheme": "HARM",
     "analyzer_bar": 83,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 2,
@@ -316,7 +318,8 @@
     "quadrature": 15,
     "state_scheme": "HARM",
     "analyzer_bar": 115,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 3,
@@ -336,7 +339,8 @@
     "quadrature": 17,
     "state_scheme": "HARM",
     "analyzer_bar": 131,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 4,
@@ -356,7 +360,8 @@
     "quadrature": 19,
     "state_scheme": "HARM",
     "analyzer_bar": 147,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 5,
@@ -376,7 +381,8 @@
     "quadrature": 20,
     "state_scheme": "HARM",
     "analyzer_bar": 155,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 6,
@@ -396,7 +402,8 @@
     "quadrature": 22,
     "state_scheme": "HARM",
     "analyzer_bar": 171,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 7,
@@ -416,7 +423,8 @@
     "quadrature": 23,
     "state_scheme": "HARM",
     "analyzer_bar": 179,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 8,
@@ -436,7 +444,8 @@
     "quadrature": 25,
     "state_scheme": "HARM",
     "analyzer_bar": 195,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 9,
@@ -456,7 +465,8 @@
     "quadrature": 32,
     "state_scheme": "HARM",
     "analyzer_bar": 251,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    }
   ],
   "proposal": [
@@ -478,7 +488,8 @@
     "quadrature": 1,
     "state_scheme": "HARM",
     "analyzer_bar": 3,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": true
    },
    {
     "index": 1,
@@ -498,7 +509,8 @@
     "quadrature": 11,
     "state_scheme": "HARM",
     "analyzer_bar": 83,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 2,
@@ -518,7 +530,8 @@
     "quadrature": 15,
     "state_scheme": "HARM",
     "analyzer_bar": 115,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 3,
@@ -538,7 +551,8 @@
     "quadrature": 17,
     "state_scheme": "HARM",
     "analyzer_bar": 131,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 4,
@@ -558,7 +572,8 @@
     "quadrature": 19,
     "state_scheme": "HARM",
     "analyzer_bar": 147,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 5,
@@ -578,7 +593,8 @@
     "quadrature": 20,
     "state_scheme": "HARM",
     "analyzer_bar": 155,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 6,
@@ -598,7 +614,8 @@
     "quadrature": 22,
     "state_scheme": "HARM",
     "analyzer_bar": 171,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 7,
@@ -618,7 +635,8 @@
     "quadrature": 23,
     "state_scheme": "HARM",
     "analyzer_bar": 179,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 8,
@@ -638,7 +656,8 @@
     "quadrature": 25,
     "state_scheme": "HARM",
     "analyzer_bar": 195,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 9,
@@ -658,7 +677,8 @@
     "quadrature": 32,
     "state_scheme": "HARM",
     "analyzer_bar": 251,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    }
   ],
   "afterStatus": "OK",
@@ -5438,8 +5458,13 @@
    {
     "kind": "compresion",
     "text": "El tema tenía 16 cambios de color y Rekordbox admite 10 cues: se ocultaron los más chicos (quedaron 10). La voz y los límites de sección no se tocaron. Esto lo resolvió PHA solo: no hay nada que responder."
+   },
+   {
+    "kind": "migracion_anulada",
+    "text": "Anulada: migración con posición errónea (3 posiciones de tus ediciones de cues en Review). No se usa."
    }
-  ]
+  ],
+  "deletedCues": []
  },
  "note": null
 }

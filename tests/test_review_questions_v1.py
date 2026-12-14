@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -302,6 +303,21 @@ class SectionMarksFraseQuestionTests(unittest.TestCase):
         self.assertEqual(len(qs[0]["candidates"]), 2)
 
 
+class RecomputeWaitsForTheBatchTests(unittest.TestCase):
+    """2026-12-13: an answer given while the background planner holds the batch lock waits, never fails."""
+
+    def test_a_busy_lock_is_waited_for(self):
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d) / "busy_twice.py"
+            script.write_text("import sys\nfrom pathlib import Path\np = Path(__file__).with_name('n')\n"
+                              "n = int(p.read_text()) if p.is_file() else 0\np.write_text(str(n + 1))\n"
+                              "if n < 2:\n    sys.exit('harm_write_v1.AnotherRunInProgress: busy')\n", encoding="utf-8")
+            with mock.patch.object(rq, "BATCH_BUSY_RETRY_SECONDS", 0):
+                res = rq.recompute_one_track("1", python_exe=Path(sys.executable), script=script)
+            self.assertTrue(res["ok"])
+            self.assertEqual((Path(d) / "n").read_text(), "3")
+
+
 class OpenCueConflictQuestionsTests(unittest.TestCase):
     """2026-11-11 (Opus checkpoint, point 2 - real gap found: Behind The Wheel/108424102 had 3 real
     cue-decision conflicts that only ever flipped a decision's consumed_status to "conflicto" - invisible
@@ -314,7 +330,7 @@ class OpenCueConflictQuestionsTests(unittest.TestCase):
         self.store_dir = Path(self._tmp.name)
 
     def test_a_track_with_real_conflicts_shows_up(self):
-        conflict = [{"kind": "delete_overridden", "human_time": 100.0, "new_cue_time": 103.0}]
+        conflict = [{"kind": "delete_overridden", "human_time": 100.0, "new_cue_time": 103.0, "deleted_on": "2026-12-12T10:00:00"}]
         hps.save_plan("1", {"blocked": False, "human_cue_decision_conflicts": conflict}, FP, self.store_dir)
         qs = rq.open_cue_conflict_questions(self.store_dir)
         self.assertEqual(len(qs), 1)
@@ -334,6 +350,13 @@ class OpenCueConflictQuestionsTests(unittest.TestCase):
         hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
         self.assertEqual(rq.open_cue_conflict_questions(self.store_dir), [])
 
+    def test_a_conflict_from_the_old_reader_is_never_asked_nor_answered(self):
+        conflict = [{"kind": "delete_overridden", "human_time": 100.0, "new_cue_time": 103.0}]
+        hps.save_plan("1", {"blocked": False, "human_cue_decision_conflicts": conflict}, FP, self.store_dir)
+        self.assertEqual(rq.open_cue_conflict_questions(self.store_dir), [])
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(ValueError):
+            rq.answer_cue_conflict("1", 100.0, "mantener_borrado", self.store_dir, Path(d))
+
     def test_a_moved_cue_or_old_phase_shift_is_a_note_never_a_question(self):
         conflicts = [{"kind": "move_or_pin_not_reconciled", "human_time": 50.0, "override": {}},
                      {"kind": "legacy_phase_override_not_reconciled"}]
@@ -341,7 +364,7 @@ class OpenCueConflictQuestionsTests(unittest.TestCase):
         self.assertEqual(rq.open_cue_conflict_questions(self.store_dir), [])
 
     def test_answering_records_one_closed_cue_decision_per_choice(self):
-        conflict = [{"kind": "delete_overridden", "human_time": 100.0, "new_cue_time": 103.0}]
+        conflict = [{"kind": "delete_overridden", "human_time": 100.0, "new_cue_time": 103.0, "deleted_on": "2026-12-12T10:00:00"}]
         hps.save_plan("1", {"blocked": False, "human_cue_decision_conflicts": conflict}, FP, self.store_dir)
         with tempfile.TemporaryDirectory() as d:
             entry = rq.answer_cue_conflict("1", 100.0, "mantener_borrado", self.store_dir, Path(d))
@@ -657,7 +680,7 @@ class OpenDudasQuestionsContractTests(unittest.TestCase):
         hps.save_plan("2", {"blocked": False, "unified_phase": {"phrase_status": "conflicto", "origin": 8,
                       "message": "escuchá", "support": {"phrase_votes": [4]}}}, FP, self.store_dir)  # frase
         hps.save_plan("3", VOCAL_PLAN, FP, self.store_dir)  # voz
-        conflict = [{"kind": "delete_overridden", "human_time": 10.0, "new_cue_time": 10.5}]
+        conflict = [{"kind": "delete_overridden", "human_time": 10.0, "new_cue_time": 10.5, "deleted_on": "2026-12-12T10:00:00"}]
         hps.save_plan("4", {"blocked": False, "human_cue_decision_conflicts": conflict}, FP, self.store_dir)
         qs = rq.open_dudas_questions(self.store_dir, self.decisions_dir, self.grid_dir)
         self.assertEqual({q["kind"] for q in qs}, {"compas", "frase", "voz", "cue_conflict"})

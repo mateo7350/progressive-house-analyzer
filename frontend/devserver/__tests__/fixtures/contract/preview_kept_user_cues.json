@@ -27,7 +27,7 @@
   "stateHash": "7d455652c567dae3213ddd799c389c6a4570b2f6da36d5b2b2b30f5d45c09613",
   "phrase": null,
   "vocalChanged": false,
-  "manualCues": 2,
+  "manualCues": 1,
   "sectionPads": 0,
   "padNotes": [],
   "takeableHotCues": 0,
@@ -135,7 +135,8 @@
     "quadrature": 1,
     "state_scheme": "HARM",
     "analyzer_bar": 1,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": true
    },
    {
     "index": 1,
@@ -155,7 +156,8 @@
     "quadrature": 2,
     "state_scheme": "HARM",
     "analyzer_bar": 9,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 2,
@@ -175,7 +177,8 @@
     "quadrature": 3,
     "state_scheme": "HARM",
     "analyzer_bar": 17,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 3,
@@ -195,7 +198,8 @@
     "quadrature": 4,
     "state_scheme": "HARM",
     "analyzer_bar": 25,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 4,
@@ -215,7 +219,8 @@
     "quadrature": 6,
     "state_scheme": "HARM",
     "analyzer_bar": 41,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 5,
@@ -235,7 +240,8 @@
     "quadrature": 8,
     "state_scheme": "HARM",
     "analyzer_bar": 57,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 6,
@@ -255,7 +261,8 @@
     "quadrature": 10,
     "state_scheme": "HARM",
     "analyzer_bar": 73,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 7,
@@ -275,7 +282,8 @@
     "quadrature": 16,
     "state_scheme": "HARM",
     "analyzer_bar": 121,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 8,
@@ -295,7 +303,8 @@
     "quadrature": 21,
     "state_scheme": "HARM",
     "analyzer_bar": 161,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    }
   ],
   "proposal": [
@@ -317,7 +326,8 @@
     "quadrature": 1,
     "state_scheme": "HARM",
     "analyzer_bar": 1,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": true
    },
    {
     "index": 1,
@@ -337,7 +347,8 @@
     "quadrature": 2,
     "state_scheme": "HARM",
     "analyzer_bar": 9,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 2,
@@ -357,7 +368,8 @@
     "quadrature": 3,
     "state_scheme": "HARM",
     "analyzer_bar": 17,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 3,
@@ -377,7 +389,8 @@
     "quadrature": 4,
     "state_scheme": "HARM",
     "analyzer_bar": 25,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 4,
@@ -397,7 +410,8 @@
     "quadrature": 6,
     "state_scheme": "HARM",
     "analyzer_bar": 41,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 5,
@@ -417,7 +431,8 @@
     "quadrature": 8,
     "state_scheme": "HARM",
     "analyzer_bar": 57,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 6,
@@ -437,7 +452,8 @@
     "quadrature": 10,
     "state_scheme": "HARM",
     "analyzer_bar": 73,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 7,
@@ -457,7 +473,8 @@
     "quadrature": 16,
     "state_scheme": "HARM",
     "analyzer_bar": 121,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    },
    {
     "index": 8,
@@ -477,20 +494,14 @@
     "quadrature": 21,
     "state_scheme": "HARM",
     "analyzer_bar": 161,
-    "analyzer_pulse": 1
+    "analyzer_pulse": 1,
+    "first": false
    }
   ],
   "afterStatus": "OK",
   "afterReasons": [],
   "afterWarnings": [],
   "currentInRekordbox": [
-   {
-    "ms": 5000,
-    "color": 9,
-    "comment": "mi cue",
-    "bar": 3,
-    "pulse": 3
-   },
    {
     "ms": 5000,
     "color": 9,
@@ -3692,7 +3703,8 @@
     "kind": "voz_reemplazada",
     "text": "Una respuesta de voz tuya (3:06–3:22) se reemplazó por el detector: desde el 7/12 «voz» tiene una definición oficial (algo cantado que chocaría con otra vocal; los recortes cortos no cuentan) y esa respuesta no la cumplía (criterio anterior a HARM; reemplazada según la muestra escuchada el 7/12)."
    }
-  ]
+  ],
+  "deletedCues": []
  },
  "note": null
 }

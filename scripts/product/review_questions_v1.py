@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -49,6 +50,9 @@ DEFAULT_VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 DEFAULT_BATCH_SCRIPT = ROOT / "scripts" / "product" / "harm_library_batch_v1.py"
 
 
+BATCH_BUSY_RETRY_SECONDS = 2.0
+
+
 def recompute_one_track(content_id: str, python_exe: Path | None = None, script: Path | None = None,
                         store_dir: Path | None = None, decisions_dir: Path | None = None,
                         timeout: float = 600.0) -> dict:
@@ -64,13 +68,20 @@ def recompute_one_track(content_id: str, python_exe: Path | None = None, script:
         cmd += ["--store-dir", str(store_dir)]
     if decisions_dir is not None:
         cmd += ["--decisions-dir", str(decisions_dir)]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-        return {"ok": proc.returncode == 0, "returncode": proc.returncode, "stdout": proc.stdout,
-               "stderr": proc.stderr, "timed_out": False}
-    except subprocess.TimeoutExpired as exc:
-        return {"ok": False, "returncode": None, "stdout": exc.stdout or "", "stderr": exc.stderr or "",
-               "timed_out": True}
+    # 2026-12-13: only one batch runs at a time (its lock), and the app plans new tracks in the background: an answer given
+    # meanwhile waits for its turn instead of being left without recalculating
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired as exc:
+            return {"ok": False, "returncode": None, "stdout": exc.stdout or "", "stderr": exc.stderr or "",
+                   "timed_out": True}
+        busy = proc.returncode != 0 and "AnotherRunInProgress" in (proc.stderr or "")
+        if not busy or time.monotonic() >= deadline:
+            return {"ok": proc.returncode == 0, "returncode": proc.returncode, "stdout": proc.stdout,
+                   "stderr": proc.stderr, "timed_out": False}
+        time.sleep(BATCH_BUSY_RETRY_SECONDS)
 
 
 def _load_grid(content_id: str, grid_cache_dir: Path | None = None) -> list[dict] | None:
@@ -370,11 +381,35 @@ def answer_frase_question(content_id: str, chosen_phrase_residue: int, candidate
                      answer="no", grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
 
 
+# a memory cue colour (Rekordbox's own number) as the person calls it
+_COLOR_ES = ("rosa", "rojo", "naranja", "amarillo", "verde", "aguamarina", "azul", "violeta")
+
+
+def cue_conflict_text(conflict: dict) -> str:
+    """The delete question with what the person needs to answer it: when they deleted, over which colour system, and what
+    colour today's plan puts there. A conflict stored without those fields keeps the plain sentence."""
+    from src.rekordbox_memorycue_colors import state_color
+    when = str(conflict.get("deleted_on") or "")[:10]
+    color = state_color(conflict.get("today_state_bits"), "HARM") if conflict.get("today_state_bits") else None
+    if not when or color is None:
+        return _CUE_CONFLICT_LABEL["delete_overridden"]
+    old = " (sobre el sistema de colores anterior)" if conflict.get("old_system") else ""
+    return (f"Borraste este cue el {int(when[8:10])}/{int(when[5:7])}{old}. El plan de hoy pone ahí un cue "
+            f"{_COLOR_ES[int(color)]}. Mientras no contestes, se respeta tu borrado.")
+
+
 _CUE_CONFLICT_LABEL = {
     "delete_overridden": "El plan nuevo pone un cue donde habías borrado uno antes",
     "move_or_pin_not_reconciled": "Habías movido/fijado un cue a mano - todavía no reconciliado con el plan nuevo",
     "legacy_phase_override_not_reconciled": "Había un corrimiento de fase manual (versión vieja) todavía no reconciliado",
 }
+
+
+def askable_cue_conflict(conflict: dict) -> bool:
+    """2026-12-12: a delete conflict is asked only when it comes from a delete recorded by position (it carries ``deleted_on``).
+    A plan stored before that lists conflicts built by the old reader, whose positions are wrong and whose answer nothing
+    would apply: never asked, never answered."""
+    return conflict.get("kind") == "delete_overridden" and bool(conflict.get("deleted_on"))
 
 
 def open_cue_conflict_questions(store_dir: Path | None = None) -> list[dict]:
@@ -398,11 +433,11 @@ def open_cue_conflict_questions(store_dir: Path | None = None) -> list[dict]:
             continue
         # 2026-12-09: only a DELETE can be answered (keep my delete / accept the new cue). A hand-moved cue or an old phase
         # shift is a note in plan["human_cue_replaced"], never a question.
-        conflicts = [c for c in (doc["plan"].get("human_cue_decision_conflicts") or []) if c["kind"] == "delete_overridden"]
+        conflicts = [c for c in (doc["plan"].get("human_cue_decision_conflicts") or []) if askable_cue_conflict(c)]
         if not conflicts:
             continue
         out.append({"content_id": content_id, "kind": "cue_conflict",
-                   "conflicts": [{**c, "label": _CUE_CONFLICT_LABEL.get(c["kind"], c["kind"])} for c in conflicts]})
+                   "conflicts": [{**c, "label": cue_conflict_text(c)} for c in conflicts]})
     return out
 
 
@@ -415,7 +450,7 @@ def answer_cue_conflict(content_id: str, human_time: float, choice: str,
         raise ValueError(f"respuesta {choice!r} no es una de {hd.CUE_CONFLICT_ANSWERS}")
     doc = hps.load(content_id, store_dir)
     plan = (doc or {}).get("plan") or {}
-    open_ = [c for c in (plan.get("human_cue_decision_conflicts") or []) if c["kind"] == "delete_overridden"]
+    open_ = [c for c in (plan.get("human_cue_decision_conflicts") or []) if askable_cue_conflict(c)]
     chosen = next((c for c in open_ if abs(float(c["human_time"]) - float(human_time)) <= 1.0), None)
     if chosen is None:
         raise ValueError("ese conflicto de cue ya no está abierto")
@@ -587,7 +622,7 @@ def answer_section_question(content_id: str, tipo: str, answer: str, seconds: fl
 # strict-equality filters - never a crash, but never real data either. The fix is not "restore the old
 # shape", it's dropping the now-closed H/V/R scheme from this contract entirely and making an old/unknown
 # kind a LOUD, explicit error (cmd_question_list in review_api.py) instead of a silently-wrong shape.
-QUESTION_KINDS = ("compas", "frase", "voz", "cue_conflict")
+QUESTION_KINDS = ("compas", "frase", "voz", "cue_conflict", "revisar")
 
 # 2026-12-07: what a person can DO with each kind of question - the single source of truth the screen draws its buttons
 # from and the browser walk's coverage check derives its required clicks from (a new option here makes that walk fail
@@ -601,6 +636,7 @@ QUESTION_OPTIONS: dict[str, tuple[str, ...]] = {
     "frase": ("candidate", "no_se_puede"),
     "voz": ("si", "no", "no_se_puede"),
     "cue_conflict": ("mantener_borrado", "aceptar_nuevo"),
+    "revisar": ("revisado",),
 }
 
 # 2026-12-09: the words the screen shows for each question and for the button that closes it WITHOUT choosing - ONE place, never
@@ -650,6 +686,33 @@ def _envelope(kind: str, content_id: str, seconds: float | None, message: str,
            **_bar_position(content_id, seconds, grid_cache_dir), **extra}
 
 
+def open_listen_questions(store_dir: Path | None = None, decisions_dir: Path | None = None) -> list[dict]:
+    """Tracks with cue deletes that cannot be reconstructed: the person listens and says when it is done."""
+    out = []
+    for path in sorted(hps.store_dir(store_dir).glob("*.json")):
+        if ".bak." in path.name or not (hps.load(path.stem, store_dir) or {}).get("plan"):
+            continue
+        marker = hd.pending_listen(path.stem, decisions_dir)
+        if marker:
+            n = int(marker.get("n_deletes") or 1)
+            what = "un cue" if n == 1 else f"{n} cues"
+            out.append({"content_id": path.stem, "kind": "revisar",
+                        "message": f"Habías quitado {what} de este tema en Review y no se puede saber cuál{'es' if n > 1 else ''}. "
+                                   "Escuchalo y, si sobra alguno, sacalo con «Quitar»."})
+    return out
+
+
+def answer_listen(content_id: str, store_dir: Path | None = None, decisions_dir: Path | None = None) -> dict:
+    """"Ya lo revisé": closes the track's open "listen to it" card."""
+    marker = hd.pending_listen(content_id, decisions_dir)
+    if marker is None:
+        raise ValueError("ese tema ya no está pendiente de revisar")
+    fp = (hps.load(content_id, store_dir) or {}).get("fingerprints") or {}
+    return hd.record(content_id, "cue", grid_beat_index=0, seconds=0.0, plan_origin=0, tipo=hd.CUE_LISTENED_TIPO,
+                     question="Revisá este tema escuchando", answer="si",
+                     grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
+
+
 def validate_dudas_question(q: dict) -> None:
     """The ONE contract check - a test (test_review_questions_v1.py) and cmd_question_list itself (every
     real response, before it ever reaches the frontend) both call this, never two separate notions of
@@ -696,6 +759,8 @@ def open_dudas_questions(store_dir: Path | None = None, decisions_dir: Path | No
                                  grid_cache_dir, id=f"cue_conflict:{q['content_id']}:{i}",
                                  conflictKind=c["kind"], humanTime=float(c["human_time"]),
                                  newCueSeconds=float(c["new_cue_time"])))
+    for q in open_listen_questions(store_dir, decisions_dir):
+        out.append(_envelope("revisar", q["content_id"], None, q["message"], grid_cache_dir, id=f"revisar:{q['content_id']}"))
     if kind is not None:
         out = [q for q in out if q["kind"] == kind]
     out.sort(key=lambda q: (q["contentId"], q["seconds"] if q["seconds"] is not None else -1.0))

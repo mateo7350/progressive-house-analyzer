@@ -14,13 +14,13 @@
   "playlists": [
    "Groove"
   ],
-  "cueCount": 1,
+  "cueCount": 0,
   "cascadeCounts": {
    "ContentActiveCensor": 0,
    "ContentCue": 0,
    "ContentFile": 4,
    "DjmdActiveCensor": 0,
-   "DjmdCue": 1,
+   "DjmdCue": 0,
    "DjmdMixerParam": 1,
    "DjmdSongHistory": 2,
    "DjmdSongHotCueBanklist": 0,

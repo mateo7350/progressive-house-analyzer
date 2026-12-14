@@ -85,6 +85,8 @@ def _voz_destination(decision: dict, plan: dict, doc: dict) -> str | None:
 
 
 def _cue_destination(decision: dict, plan: dict, doc: dict) -> str | None:
+    if decision.get("source") == "review_decisions_migration_v1":
+        return RETAINED  # a migrated (wrong) position: never applied, the track screen says so ("migracion_anulada")
     conflicts = plan.get("human_cue_decision_conflicts") or []
     if any(c.get("kind") == "delete_overridden" for c in conflicts):
         return QUESTION
