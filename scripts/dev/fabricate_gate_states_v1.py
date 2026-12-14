@@ -8,6 +8,9 @@ make_gate_sandbox_v1.py (it looks for the ``.gate_sandbox`` marker next to ``scr
   python fabricate_gate_states_v1.py nocues  <contentId>                           # vigente plan with 0 projected cues
   python fabricate_gate_states_v1.py cuedelete <contentId>                         # a delete whose colour changed -> open question
   python fabricate_gate_states_v1.py listen <contentId>                            # an open "listen to this track" card
+  python fabricate_gate_states_v1.py recompute <contentId>                         # plan thrown away and computed again
+  python fabricate_gate_states_v1.py livecues <contentId>                          # cues in the sandbox master.db copy
+  python fabricate_gate_states_v1.py movehotcue <contentId> <pad> <ms>             # the user moves a hot cue in "Rekordbox"
   python fabricate_gate_states_v1.py undo    <contentId>                           # undo the last write of that track
 
 Each operation prints one JSON object. Run it with APPDATA pointing at the sandbox (make_gate_sandbox_v1.sandbox_env)."""
@@ -79,6 +82,34 @@ def main(argv: list[str]) -> dict:
         hd.record(cid, "cue", grid_beat_index=0, seconds=0.0, plan_origin=0, tipo=hd.CUE_LISTEN_TIPO,
                   question="Revisá este tema escuchando", answer="no_se_por_ahora", source="gate", extra={"n_deletes": 2})
         return {"ok": True, "op": op, "contentId": cid}
+    if op == "recompute":
+        import review_questions_v1 as rqv
+        # marked stale, never deleted: the screen may ask for this track meanwhile, and the app never removes a plan
+        doc = hps.load(cid)
+        hps._write(cid, {**doc, "fingerprints": {**(doc.get("fingerprints") or {}), "code_fingerprint": "recompute"}}, None)
+        res = rqv.recompute_one_track(cid)
+        again = (hps.load(cid) or {}).get("fingerprints") or {}
+        return {"ok": bool(res["ok"] and again.get("code_fingerprint") != "recompute"), "op": op, "contentId": cid,
+                "stderr": (res.get("stderr") or "")[-400:]}
+    if op in ("livecues", "movehotcue"):
+        Rekordbox6Database, tables, _pid = rs._db_modules()
+        db_path = rs.db_path_or_default(None)
+        db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
+        try:
+            rows = [c for c in db.session.query(tables.DjmdCue).filter_by(ContentID=str(cid)).all()
+                    if not getattr(c, "rb_local_deleted", 0)]
+            if op == "livecues":
+                return {"ok": True, "memory": sorted(int(c.InMsec) for c in rows if c.Kind == 0),
+                        "hot": {str(c.Kind): int(c.InMsec) for c in rows if c.Kind}}
+            kind = {"A": 1, "B": 2, "C": 3, "D": 5, "E": 6}[argv[2]]
+            row = next(c for c in rows if c.Kind == kind)
+            row.InMsec = int(argv[3])
+            row.InFrame = rs.frame_from_ms(int(argv[3]))
+            db.session.flush()
+            db.commit()
+            return {"ok": True, "op": op, "contentId": cid}
+        finally:
+            rs._release_db(db)
     if op == "usercue":
         # a memory cue of the USER's own (not a "PHA xxx" comment) on the sandbox master.db copy - PHA must keep it
         import uuid

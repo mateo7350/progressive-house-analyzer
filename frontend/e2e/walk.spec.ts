@@ -43,7 +43,11 @@ function watch(page: Page): { problems: string[]; check: () => Promise<string[]>
   page.on('requestfailed', (r) => { if (!/ERR_ABORTED/.test(r.failure()?.errorText ?? '')) problems.push(`request failed: ${r.url().slice(0, 140)} ${r.failure()?.errorText}`) })
   page.on('response', (r) => {
     const url = r.url()
-    if (r.status() >= 400) { problems.push(`HTTP ${r.status()} ${r.request().method()} ${url.slice(0, 160)}`); return }
+    if (r.status() >= 400) {
+      problems.push(`HTTP ${r.status()} ${r.request().method()} ${url.slice(0, 160)}`)
+      if (r.status() >= 500) void r.text().then((t) => { problems.push(`server said: ${t.slice(0, 400)}`) }).catch(() => { /* body gone: navigation */ })
+      return
+    }
     if (/\/api\//.test(url) && /json/.test(r.headers()['content-type'] ?? '')) {
       void r.text().then((t) => { try { JSON.parse(t) } catch { problems.push(`invalid JSON from ${url.slice(0, 140)}`) } }).catch(() => { /* body gone: navigation */ })
     }
@@ -237,6 +241,60 @@ function restoreDecisions(): void {
   for (const f of readdirSync(DECISIONS_BACKUP)) cpSync(join(DECISIONS_BACKUP, f), join(DECISIONS, f), { recursive: true })
 }
 
+type PlanCue = { start_seconds: number; state_bits: string; is_first_section?: boolean }
+type Plan = { projected_cues: PlanCue[]; unified_phase?: { origin?: number }; rows?: Array<{ start_seconds: number; end_seconds: number; state_bits: string }>; section_plan?: unknown }
+const readJson = (file: string): any => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null) // eslint-disable-line @typescript-eslint/no-explicit-any
+const planOf = (contentId: string): Plan | null => (readJson(join(SANDBOX, 'data', 'harm_plans', `${contentId}.json`))?.plan as Plan | undefined) ?? null
+type Decision = { decision_id: string; kind: string; answer: string; seconds: number; end_seconds: number | null; revoked_at?: string | null }
+const decisionsOf = (contentId: string): Decision[] => (readJson(join(DECISIONS, `${contentId}.json`))?.decisions as Decision[] | undefined) ?? []
+/** Everything of a plan a person can change with an answer: cue positions and colours, phrase origin, voice bits, sections. */
+const shapeOf = (p: Plan | null): string => JSON.stringify(p && {
+  cues: p.projected_cues.map((c) => [Number(c.start_seconds.toFixed(2)), c.state_bits]), origin: p.unified_phase?.origin,
+  blocks: p.rows?.map((r) => r.state_bits), sections: p.section_plan,
+})
+/** The plan is thrown away and computed again from the grid, the audio and the stored decisions: what comes back. */
+function recomputed(contentId: string): string {
+  const r = fabricate('recompute', contentId)
+  expect(r.ok, `recalculation of ${contentId} from scratch: ${String(r.stderr ?? '')}`).toBe(true)
+  return shapeOf(planOf(contentId))
+}
+/** The effect of an answer survives computing the plan again. */
+function expectPersists(contentId: string, label: string): void {
+  const now = shapeOf(planOf(contentId))
+  expect(recomputed(contentId), `${label}: the same plan after computing it again from scratch`).toBe(now)
+}
+/** The voice bit the plan really uses in each block inside [start, end] (the second digit of state_bits; vocal_meta is only the detector). */
+const voiceIn = (p: Plan, start: number, end: number): number[] => (p.rows ?? [])
+  .filter((r) => r.start_seconds >= start - 0.5 && r.end_seconds <= end + 0.5)
+  .map((r) => Number(r.state_bits[1]))
+
+type AnsweredQ = Q & { candidates?: Array<{ origin_beat: number }>; humanTime?: number; endSeconds?: number }
+/** What each answer must have done to the stored plan (not only that the question went away). */
+function expectEffect(label: string, kind: string, option: string, q: AnsweredQ, before: Plan | null, after: Plan | null, added: Decision[]): void {
+  expect(after, `${label}: there is a plan after the answer`).toBeTruthy()
+  const plan = after as Plan
+  expect(plan.projected_cues.length, `${label}: the plan has cues`).toBeGreaterThan(0)
+  const near = (t: number, tol: number): boolean => plan.projected_cues.some((c) => !c.is_first_section && Math.abs(c.start_seconds - t) <= tol)
+  const mod = (n: number, m: number): number => ((n % m) + m) % m
+  if (option.startsWith('candidate:')) {
+    const m = kind === 'compas' ? 4 : 16
+    const chosen = (q.candidates ?? [])[Number(option.split(':')[1])]
+    expect(mod(plan.unified_phase?.origin ?? -1, m), `${label}: the plan starts where the chosen candidate says`).toBe(mod(chosen!.origin_beat, m))
+  } else if (kind === 'frase') expect(plan.unified_phase?.origin, `${label}: the phrases stay as they were`).toBe(before?.unified_phase?.origin)
+  else if (kind === 'voz') {
+    const spans = added.filter((d) => d.kind === 'voz')
+    expect(spans.length, `${label}: the answer was stored`).toBeGreaterThan(0)
+    for (const d of spans) {
+      const got = voiceIn(plan, d.seconds, d.end_seconds as number)
+      expect(got.length, `${label}: the plan has the answered block`).toBeGreaterThan(0)
+      if (option === 'no_se_puede') expect(got, `${label}: the detector's value stays`).toEqual(voiceIn(before as Plan, d.seconds, d.end_seconds as number))
+      else expect(got, `${label}: the block has the answered voice value`).toEqual(got.map(() => (option === 'si' ? 1 : 0)))
+    }
+  } else if (option === 'mantener_borrado') expect(near(q.humanTime as number, 2), `${label}: no cue where it was deleted`).toBe(false)
+  else if (option === 'aceptar_nuevo') expect(near(q.newCueSeconds as number, 2), `${label}: the new cue is in the plan`).toBe(true)
+  else if (option === 'revisado') expect(shapeOf(plan), `${label}: nothing of the plan changes`).toBe(shapeOf(before))
+}
+
 /** Real "you deleted this cue" questions, made on the sandbox the way the app makes them: a delete recorded by position, then a
  * recalculation. Call after restoreDecisions() (which wipes them). Tracks that already carry another question are left alone. */
 async function fabricateCueConflicts(page: Page, n: number): Promise<void> {
@@ -303,6 +361,10 @@ async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string,
     }
   }
   exercised.add(`${kind}:${option}`)
+  // the starting point is a plan computed now (not for compás: the block is fabricated, computing again would remove it)
+  if (kind !== 'compas') recomputed(t.contentId)
+  const planBefore = planOf(t.contentId)
+  const decisionsBefore = new Set(decisionsOf(t.contentId).map((d) => d.decision_id))
   const conflictBefore = kind === 'cue_conflict' ? api : []
   const t0 = Date.now()
   await how.click()
@@ -317,6 +379,14 @@ async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string,
     const after = ((await apiJson(page, 'question-list')).questions as Q[]).filter((q) => q.kind === 'cue_conflict' && q.contentId === t.contentId)
     expect(after.length, `«${t.name}» ${option}: one conflict less after answering (${conflictBefore.length} before)`).toBeLessThan(conflictBefore.length)
   }
+  const added = decisionsOf(t.contentId).filter((d) => !decisionsBefore.has(d.decision_id))
+  const label = `«${t.name}» ${kind}:${option}`
+  // the question that was answered: a delete question is identified by the position the answer stored
+  const asked = ((api as AnsweredQ[]).find((q) => kind === 'cue_conflict' && added.some((d) => Math.abs(d.seconds - (q.humanTime ?? -1)) <= 1)) ?? api[0]) as AnsweredQ
+  // "fix the grid" re-reads Rekordbox's grid: unchanged here, so only that there is a plan is checked
+  if (option !== 'fix_grid') expectEffect(label, kind, option, asked, planBefore, planOf(t.contentId), added)
+  else expect(planOf(t.contentId)?.projected_cues.length ?? 0, `${label}: there is a plan with cues`).toBeGreaterThan(0)
+  expectPersists(t.contentId, label)
   expect(await w.check()).toEqual([])
   return { track: t.name, option: `${kind}:${option}`, seconds, notice: text, statusAfter: entry?.status }
 }
@@ -389,6 +459,7 @@ test('Deshacer: the last answer is undone (button and Ctrl+Z), the track recalcu
   for (const [kind, option, answer, how] of [['voz', 'si', 'si', 'button'], ['frase', 'candidate:0', 'candidate-0', 'ctrlz'], ['cue_conflict', 'aceptar_nuevo', 'aceptar_nuevo', 'button']] as const) {
     const t = pick(kind)
     const asked = await questionsOf(t, kind) // what was open before answering
+    const planAsAsked = recomputed(t.contentId)
     await answerOnce(page, w, kind, option, t, answer)
     const nowOpen = new Set((await questionsOf(t, kind)).map((q) => q.id))
     const closedByAnswer = asked.filter((a) => !nowOpen.has(a.id)).map((a) => a.id)
@@ -400,6 +471,8 @@ test('Deshacer: the last answer is undone (button and Ctrl+Z), the track recalcu
     await expect(page.locator('[data-testid="dudas-result"]').first(), `${kind}: undone and recalculated`).toContainText(/Deshecho|Listo\.|Quedan \d+ pregunta/, { timeout: 600_000 })
     // the recalculation may re-derive the track's other windows, so what must hold is that THE question that was answered is open again
     await expect.poll(async () => (await questionsOf(t, kind)).some((q) => closedByAnswer.includes(q.id)), { timeout: 60_000, message: `${kind}: the question is asked again` }).toBe(true)
+    expect(shapeOf(planOf(t.contentId)), `${kind}: undone - the plan is the one from before answering`).toBe(planAsAsked)
+    expectPersists(t.contentId, `${kind} undone`)
     out.push({ kind, how, track: t.name })
     expect(await w.check()).toEqual([])
   }
@@ -528,7 +601,7 @@ test('Quitar / Devolver a cue: the plan really changes, stays changed after relo
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await openReview(page)
   const list = await apiJson(page, 'review-list')
-  const track = (list.tracks as { name: string; key: string; status: string; inRekordbox: boolean; proposedCues: number }[])
+  const track = (list.tracks as { contentId: string; name: string; key: string; status: string; inRekordbox: boolean; proposedCues: number }[])
     .find((t) => t.status === 'vigente' && t.inRekordbox && t.proposedCues >= 4)
   expect(track, 'a track with a current plan and several cues').toBeTruthy()
   /** what the server would write: the cue positions of the plan, not what the screen claims */
@@ -548,6 +621,8 @@ test('Quitar / Devolver a cue: the plan really changes, stays changed after relo
   await row.locator('[data-cue-delete]').click()
   await expect(page.locator(`[data-deleted-cue="${at}"]`), 'listed as removed').toBeVisible({ timeout: 300_000 })
   expect(await planned(), 'the plan no longer has that cue').toEqual(before.filter((ms) => ms !== at))
+  expectPersists(track!.contentId, 'cue removed')
+  expect(await planned()).toEqual(before.filter((ms) => ms !== at))
   await page.reload({ waitUntil: 'domcontentloaded' })
   await openReview(page)
   await openCues()
@@ -555,6 +630,8 @@ test('Quitar / Devolver a cue: the plan really changes, stays changed after relo
   await expect(page.locator(`[data-cue-row="${at}"]`)).toHaveCount(0)
   await page.locator(`[data-deleted-cue="${at}"] [data-cue-undelete]`).click()
   await expect(page.locator(`[data-cue-row="${at}"]`), 'back in the plan').toBeVisible({ timeout: 300_000 })
+  expect(await planned()).toEqual(before)
+  expectPersists(track!.contentId, 'cue given back')
   expect(await planned()).toEqual(before)
   const issues = await w.check()
   expect(issues, issues.join(' | ')).toEqual([])
@@ -678,7 +755,104 @@ test('Secciones: a DRAFT until «Guardar secciones»; marked from the player, or
   const after = ((await apiJson(page, 'review-list')).tracks as Array<Row & { sectionsState?: string }>).find((r) => r.contentId === first.contentId)
   expect(after?.sectionsState, 'the four decisions were stored').toBe('completas')
   expect(after?.status, 'recalculated at once, never left desactualizado').not.toBe('desactualizado')
+  const slots = async (): Promise<Array<{ status: string; ms: number | null }>> => ((await (await page.request.post(`${BASE}/api/rekordbox-review/preview`, { data: { key: (after as unknown as { key: string }).key } })).json()) as { sections: { slots: Array<{ status: string; ms: number | null }> } }).sections.slots
+  const savedSlots = await slots()
+  expect(savedSlots.map((s) => s.status)).toEqual(['marcado', 'marcado', 'marcado', 'no_existe'])
+  expect([...savedSlots.slice(0, 3).map((s) => s.ms as number)].sort((x, y) => x - y), 'saved in order').toEqual(savedSlots.slice(0, 3).map((s) => s.ms))
+  expectPersists(first.contentId, 'sections saved')
+  expect(await slots()).toEqual(savedSlots)
   report.sections2 = { first: first.name, sectionsStateAfter: after?.sectionsState, statusAfter: after?.status }
+  expect(await w.check()).toEqual([])
+  restoreDecisions()
+  flush()
+})
+
+test('Voz · a group of adjacent stretches answered at once: every stretch takes the answer, also after computing again', async ({ page }) => {
+  restoreDecisions()
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await settle(page, 1500)
+  const qs = (await apiJson(page, 'question-list')).questions as Array<Q & { quadrature?: number }>
+  const byId = new Map(((await apiJson(page, 'review-list')).tracks as Row[]).map((r) => [r.contentId, r]))
+  const voz = (id: string): number[] => qs.filter((q) => q.kind === 'voz' && q.contentId === id).map((q) => q.quadrature as number)
+  const id = [...byId.keys()].find((k) => { const v = voz(k); return v.length > 1 && v[1] === (v[0] as number) + 1 })
+  expect(id, 'a track whose first voice question has an adjacent one').toBeTruthy()
+  const t = byId.get(id as string) as Row
+  const before = decisionsOf(t.contentId).length
+  await openReview(page)
+  await answerOnce(page, w, 'voz', 'si', t, 'si')
+  expect(decisionsOf(t.contentId).slice(before).filter((d) => d.kind === 'voz').length, 'one stored answer per stretch of the group').toBeGreaterThan(1)
+  restoreDecisions()
+  flush()
+})
+
+test('Escribir, Deshacer la escritura and «Tomar mi cambio»: what Rekordbox (the sandbox copy) holds is what the plan says', async ({ page }) => {
+  restoreDecisions()
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await openReview(page)
+  const openDialog = async (): Promise<string> => {
+    await openZone(page, 'escribir')
+    await search(page, '')
+    await page.locator('[data-write-all]').click()
+    await page.locator('[data-write-stage="uno"]').click()
+    return (await page.locator('[data-write-list] li').first().innerText()).split('\n')[0]!.trim()
+  }
+  const name = await openDialog()
+  await page.locator('main button, [role="dialog"] button', { hasText: /^Cancelar$/ }).first().click()
+  const t = ((await apiJson(page, 'review-list')).tracks as Array<Row & { key: string }>).find((r) => name.includes(r.name.trim())) as Row & { key: string }
+  expect(t, `the track named in the dialog («${name}»)`).toBeTruthy()
+  // four section marks on 16-beat steps from the plan's own origin, so no question opens and the track stays writable
+  const grid = (readJson(join(SANDBOX, 'data', 'harm_grid_cache', `${t.contentId}.json`)) as { grid: Array<{ time_ms: number }> }).grid
+  const origin = planOf(t.contentId)?.unified_phase?.origin ?? 0
+  const at = (beats: number): number => (grid[origin + beats] as { time_ms: number }).time_ms / 1000
+  const tipos = ['intro_buildup', 'buildup_main', 'main_builddown', 'builddown_outro']
+  const saved = await page.request.post(`${BASE}/api/rekordbox-review/decision`, { timeout: 600_000, data: { kind: 'secciones', contentId: t.contentId, items: tipos.map((tipo, i) => ({ tipo, answer: 'marcado', seconds: at(64 * (i + 1)) })) } })
+  expect(saved.ok(), await saved.text()).toBe(true)
+  type Live = { memory: number[]; hot: Record<string, number> }
+  const live = (): Live => fabricate('livecues', t.contentId) as unknown as Live
+  const inRekordbox = (label: string): void => {
+    const l = live()
+    for (const c of (planOf(t.contentId) as Plan).projected_cues) expect(l.memory.some((ms) => Math.abs(ms - c.start_seconds * 1000) <= 50), `${label}: memory cue at ${c.start_seconds.toFixed(2)} s is in Rekordbox`).toBe(true)
+    expect(Math.abs((l.hot['2'] ?? -1e9) - at(64) * 1000), `${label}: hot cue B on the Build Up mark`).toBeLessThanOrEqual(50)
+  }
+  const write = async (): Promise<void> => {
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await openReview(page)
+    expect(await openDialog()).toBe(name)
+    await page.locator('[data-write-backup]').check()
+    const done = page.waitForResponse((r) => r.url().includes('/api/rekordbox-review/write') && !!r.request().postDataJSON()?.confirm, { timeout: 600_000 })
+    await page.locator('[data-write-confirm]').click()
+    expect((await done).ok()).toBe(true)
+  }
+  const original = live()
+  await write()
+  inRekordbox('written')
+  expectPersists(t.contentId, 'written')
+  inRekordbox('written, computed again')
+
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await openReview(page)
+  await openZone(page, 'escribir')
+  await page.locator('[data-undo-write-open]').click()
+  const undone = page.waitForResponse((r) => r.url().includes('/api/rekordbox-review/undo-write'), { timeout: 600_000 })
+  await page.locator('[data-undo-write-confirm]').click()
+  expect((await undone).ok()).toBe(true)
+  expect(live(), 'undone: Rekordbox holds what it held before writing').toEqual(original)
+
+  // the user moves the Build Up hot cue 8 bars later in Rekordbox; «Tomar mi cambio» makes that the mark
+  await write()
+  const moved = Math.round(at(96) * 1000)
+  expect(fabricate('movehotcue', t.contentId, 'B', String(moved)).ok).toBe(true)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await openReview(page)
+  await openTrackAnywhere(page, t.name)
+  await page.locator('[data-take-hotcue]').click()
+  await expect(page.locator('[data-take-hotcue-result]')).toContainText('nueva marca', { timeout: 600_000 })
+  const mark = async (): Promise<number> => ((await (await page.request.post(`${BASE}/api/rekordbox-review/preview`, { data: { key: t.key } })).json()) as { sections: { slots: Array<{ ms: number }> } }).sections.slots[0]!.ms
+  expect(Math.abs((await mark()) - moved), 'the mark is where the hot cue was moved to').toBeLessThanOrEqual(50)
+  expectPersists(t.contentId, 'hot cue taken')
+  expect(Math.abs((await mark()) - moved)).toBeLessThanOrEqual(50)
   expect(await w.check()).toEqual([])
   restoreDecisions()
   flush()

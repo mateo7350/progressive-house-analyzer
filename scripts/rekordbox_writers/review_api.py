@@ -717,7 +717,10 @@ def _cmd_decision(req: dict) -> dict:
             said.append(f"Quedó como tu nueva marca: {', '.join(taken['marked'])}.")
         if taken["released"]:
             said.append(f"Pasa a ser un hot cue tuyo y PHA no lo vuelve a tocar: {', '.join(taken['released'])}.")
-        return _with_recompute(req, content_id, {"ok": True, "message": " ".join(said)})
+        out = _with_recompute(req, content_id, {"ok": True, "message": " ".join(said)})
+        if req.get("recompute"):  # the recalculation line must not replace WHICH marks were taken and which hot cues are now yours
+            out["message"] = " ".join([*said, out["message"]])
+        return out
     if kind == "secciones":
         # the 4 transitions of one track, saved TOGETHER and recalculated ONCE (a track's sections only make sense as a set)
         content_id = str(req.get("contentId") or "")
