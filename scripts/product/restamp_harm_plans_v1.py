@@ -99,12 +99,20 @@ def has_voice(plan: dict | None) -> bool:
     return any(r["state_bits"][1] == "1" for r in (plan or {}).get("rows") or [])
 
 
+def has_compas_answer(content_id: str, decisions_dir: Path | None = None) -> bool:
+    """True when the person answered this track's compás: the only plans the 2026-12-14 frase-vote fix can change."""
+    return any(d["kind"] == "compas" and d["closes"] for d in hd.load(content_id, decisions_dir))
+
+
 def restamp_store(old_code_fp: str, new_code_fp: str, store_dir: Path | None = None, apply: bool = False,
-                  decisions_dir: Path | None = None, stamp_only: bool = False, recompute_voice: bool = False) -> dict:
+                  decisions_dir: Path | None = None, stamp_only: bool = False, recompute_voice: bool = False,
+                  compas_only: bool = False) -> dict:
     """``stamp_only`` (2026-12-10): ONLY swap the stored code fingerprint - none of the migrations above (no cue tagging, no
     voice-conflict re-derivation, no decision is ever touched). For a code change that moves no computed value for most plans
     (the section-marks phrase vote only matters to tracks that have >= 3 section marks: those are left alone, reported under
-    ``needs_recompute``, so the batch recomputes them)."""
+    ``needs_recompute``, so the batch recomputes them).
+    ``compas_only`` (with stamp_only, 2026-12-14): the change only matters where the person answered the compás, so those
+    are the ONLY ones left for a recompute (section marks and voice do not matter)."""
     report = {"needs_recompute": [], "restamped": 0, "tagged_cues_in_plans": 0, "left_alone_other_code": 0, "left_alone_failed": 0,
               "already_current": 0, "vocal_conflicts_before": 0, "vocal_conflicts_after": 0,
               "voice_answers_released_from_conflict": 0, "details": []}
@@ -128,7 +136,8 @@ def restamp_store(old_code_fp: str, new_code_fp: str, store_dir: Path | None = N
             report["left_alone_other_code"] += 1
             report["details"].append({"content_id": cid, "why": "code fingerprint is neither the old nor the new one: stale for another reason"})
             continue
-        if stamp_only and (has_section_votes(cid, decisions_dir) or recompute_voice and has_voice(doc.get("plan"))):
+        if stamp_only and (has_compas_answer(cid, decisions_dir) if compas_only
+                           else has_section_votes(cid, decisions_dir) or recompute_voice and has_voice(doc.get("plan"))):
             report["needs_recompute"].append(cid)
             continue
         fps["code_fingerprint"] = new_code_fp
@@ -170,6 +179,7 @@ def main(argv=None) -> int:
     ap.add_argument("--old-rev", default="HEAD", help="git revision of the code the stored plans were computed with")
     ap.add_argument("--stamp-only", action="store_true", help="only swap the code fingerprint (no migrations); tracks with >= 3 section marks are left for a recompute")
     ap.add_argument("--voice", action="store_true", help="with --stamp-only: also leave plans with a vocal quadrature for a recompute")
+    ap.add_argument("--compas", action="store_true", help="with --stamp-only: leave only tracks with a compás answer for a recompute")
     ap.add_argument("--old-code-fp", help="the old code fingerprint itself (for a copy of the repo that has no .git)")
     args = ap.parse_args(argv)
     old, new = args.old_code_fp or code_fingerprint_at(args.old_rev), tf.code_fingerprint()
@@ -177,7 +187,7 @@ def main(argv=None) -> int:
     if old == new:
         print("nothing to do: the code is the same as at", args.old_rev)
         return 0
-    report = restamp_store(old, new, apply=args.apply, stamp_only=args.stamp_only, recompute_voice=args.voice)
+    report = restamp_store(old, new, apply=args.apply, stamp_only=args.stamp_only, recompute_voice=args.voice, compas_only=args.compas)
     print(json.dumps({k: v for k, v in report.items() if k != "details"}, ensure_ascii=False))
     for d in report["details"][:20]:
         print("  left alone:", d)

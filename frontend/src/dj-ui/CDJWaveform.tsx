@@ -229,9 +229,8 @@ export default function CDJWaveform({
     // extrapolated from the first two beats: a track whose real tempo drifts even slightly would make that
     // extrapolated grid visibly diverge from the true beat the further you get from the start of the track, while
     // the memory cues themselves (always snapped to a real beat, elsewhere) stayed correct - i.e. exactly the
-    // "el grid queda desfasado" symptom this replaces. Only falls back to a synthetic constant-128bpm grid
-    // anchored at t=0 when there's no real beat data yet at all (e.g. still loading) - a placeholder, not meant
-    // to be accurate.
+    // "el grid queda desfasado" symptom this replaces. Without real beat data there is NO grid (2026-12-14: the old
+    // constant-128bpm placeholder read as the track's real grid).
     const windowStart = currentTimeSeconds - playheadX / pxPerSec
     const windowEnd = currentTimeSeconds + (cssWidth - playheadX) / pxPerSec
     const drawGridLine = (n: number, bt: number) => {
@@ -262,10 +261,6 @@ export default function CDJWaveform({
         else hi = mid
       }
       for (let n = Math.max(0, lo - 1); n < beatTimes.length && (beatTimes[n] ?? 0) <= windowEnd; n += 1) drawGridLine(n, beatTimes[n] ?? 0)
-    } else {
-      const beatDur = 60 / 128
-      const firstBeatIndex = Math.floor(windowStart / beatDur) - 1
-      for (let n = Math.max(0, firstBeatIndex); n * beatDur <= windowEnd + beatDur; n += 1) drawGridLine(n, n * beatDur)
     }
 
     if (real && mode === 'threeBand') {

@@ -10,7 +10,8 @@ import { getHighScore, reportScore } from './highScoreStorage'
 import type { Difficulty, PssiBoundaries, Question, QuadratureGrid } from '../../shared/types'
 import type { Marker } from '../../../dj-ui/markers'
 import CDJScreen from '../../../dj-ui/CDJScreen'
-import { TRACKS, makeDeckState } from '../../../dj-ui/mockData'
+import { realDeck } from '../../shared/deckState'
+import { loadBeatGrid } from '../../shared/beatGridData'
 import { DIFFICULTIES } from '../../shared/types'
 
 const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD', extreme: 'EXTREME' }
@@ -57,6 +58,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
 
   const [real, setReal] = useState<RealTrackWaveform | null>(null)
   const [grid, setGrid] = useState<QuadratureGrid | null>(null)
+  const [beatTimes, setBeatTimes] = useState<number[]>([])
   const [pssi, setPssi] = useState<PssiBoundaries | null>(null)
 
   const [question, setQuestion] = useState<Question | null>(null)
@@ -105,10 +107,11 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
   async function startGame() {
     setMenuError(null)
     setScreen('loading')
-    const [realData, gridData, pssiData] = await Promise.all([
+    const [realData, gridData, pssiData, beatGridData] = await Promise.all([
       loadRealTrackWaveform(trackId),
       loadQuadratureGrid(trackId),
       DIFFICULTY_NEEDS_PSSI[difficulty] ? loadPssiBoundaries(trackId) : Promise.resolve(null),
+      loadBeatGrid(trackId),
     ])
     if (!realData || !gridData) {
       setMenuError('No se pudo cargar el waveform/grid real de este track.')
@@ -127,6 +130,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
       return
     }
     setReal(realData)
+    setBeatTimes(beatGridData?.beatTimesSeconds ?? [])
     setGrid(gridData)
     setPssi(pssiData)
     setQuestion(firstQuestion)
@@ -167,22 +171,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
         ]
       : []
 
-  const deck =
-    real &&
-    (() => {
-      const trackIndex = Math.max(0, TRACKS.findIndex((t) => t.id === trackId))
-      const base = makeDeckState(trackIndex, 'threeBand', 0)
-      return {
-        ...base,
-        real,
-        trackName: real.meta.title,
-        artist: real.meta.artist,
-        bpm: real.meta.bpm,
-        key: real.meta.key,
-        durationSeconds: real.meta.durationSeconds,
-        currentTime: question ? question.a.timeSeconds : 0,
-      }
-    })()
+  const deck = real && realDeck(real, beatTimes, question ? question.a.timeSeconds : 0)
 
   return (
     <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>

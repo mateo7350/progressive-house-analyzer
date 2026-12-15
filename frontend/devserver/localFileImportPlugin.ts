@@ -19,13 +19,13 @@ import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { readLocalConfig } from './localConfig'
 import { cleanTag, tagDownloadedFile, validateRatingAndColor } from './downloadFinalize'
-import { registerImportedTrack, ImportRegistrationConflictError } from './registryWriter'
+import { registerImportedTrack, ImportRegistrationConflictError, type RegistryWriterOptions } from './registryWriter'
 import { safeFilename, resolveNonCollidingPath, readRawBody, writeSidecar } from './localFileHelpers'
 import { IMPORTABLE_AUDIO_EXTS } from './bandcampProxyPlugin'
 
 export const LOCAL_FILE_ACQUISITION = 'MANUAL_LOCAL_FILE'
 
-export function createLocalFileImportApi(): Middleware {
+export function createLocalFileImportApi(registryOptions: RegistryWriterOptions = {}): Middleware {
   return async (req, res, next) => {
     if (!req.url) return next()
     const reqUrl = new URL(req.url, 'http://localhost')
@@ -97,7 +97,7 @@ export function createLocalFileImportApi(): Middleware {
             rating: ratingColor.rating,
             color,
             playlistName: rekordboxTargetPlaylistName || null,
-          })
+          }, registryOptions)
           registry = { registryTrackId: entry.registry_track_id, created }
         } catch (err) {
           registry = { error: err instanceof ImportRegistrationConflictError ? err.message : `registry_registration_failed: ${String(err)}` }

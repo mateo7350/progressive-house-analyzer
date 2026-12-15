@@ -35,7 +35,8 @@ import { getHighScore, reportScore } from './pivotMatchHighScoreStorage'
 import type { PivotMatchQuestion, PivotMatchResult, TrackTrainerData } from '../../shared/pivotMatchTypes'
 import type { Marker } from '../../../dj-ui/markers'
 import CDJScreen from '../../../dj-ui/CDJScreen'
-import { TRACKS, makeDeckState, type DeckState } from '../../../dj-ui/mockData'
+import type { DeckState } from '../../../dj-ui/mockData'
+import { realDeck } from '../../shared/deckState'
 
 type Screen = 'menu' | 'loading' | 'playing' | 'reveal' | 'gameover'
 
@@ -51,21 +52,6 @@ type Screen = 'menu' | 'loading' | 'playing' | 'reveal' | 'gameover'
 const PIVOT_COLOR = '#22ff66'
 const USER_SELECTION_COLOR = '#ffffff'
 const CORRECT_ANSWER_COLOR = '#ff36e0'
-
-function buildDeck(real: RealTrackWaveform, trackId: string, atTimeSeconds: number): DeckState {
-  const trackIndex = Math.max(0, TRACKS.findIndex((t) => t.id === trackId))
-  const base = makeDeckState(trackIndex, 'threeBand', 0)
-  return {
-    ...base,
-    real,
-    trackName: real.meta.title,
-    artist: real.meta.artist,
-    bpm: real.meta.bpm,
-    key: real.meta.key,
-    durationSeconds: real.meta.durationSeconds,
-    currentTime: atTimeSeconds,
-  }
-}
 
 interface PivotMatchGameProps {
   /** When false, the answer timer is paused (no countdown, no timeout/game
@@ -247,8 +233,8 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
   const trackAReal = question && realByTrack ? realByTrack.get(question.trackAId) : null
   const trackBReal = question && realByTrack ? realByTrack.get(question.trackBId) : null
 
-  const deckA = question && trackAReal ? buildDeck(trackAReal, question.trackAId, question.pivotA.timeSeconds) : null
-  const deckB = question && trackBReal ? buildDeck(trackBReal, question.trackBId, question.pivotB.timeSeconds) : null
+  const deckA = question && trackAReal ? realDeck(trackAReal, tracksData?.get(question.trackAId)?.beatGrid.beatTimesSeconds, question.pivotA.timeSeconds) : null
+  const deckB = question && trackBReal ? realDeck(trackBReal, tracksData?.get(question.trackBId)?.beatGrid.beatTimesSeconds, question.pivotB.timeSeconds) : null
 
   const markersA: Marker[] = question
     ? [

@@ -145,6 +145,10 @@ def resolve(anchors, o_cur, rb_bar_residue=0, human_bar_residue=None,
 
     # ---------------- nivel 2: frase (U3, U4) ----------------
     kicks = [a for a in anchors if a.kind == "kick"]
+    if human_bar_residue is not None:
+        # U3 (2026-12-14, real bug): a kick on another downbeat than the one the person answered cannot vote frase -
+        # two of them agreeing used to move the origin off the answered compás, silently
+        kicks = [a for a in kicks if a.beat % BAR == bar_origin % BAR]
     if human_phrase_residue is not None:
         origin = _nearest(bar_origin, human_phrase_residue % PHRASE, PHRASE)
         phrase_status = "confirmado"

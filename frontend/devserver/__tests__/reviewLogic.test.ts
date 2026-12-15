@@ -150,19 +150,20 @@ test('an approval still saving or not saved blocks EVERY write to Rekordbox, wit
   assert.match(blocked.reason ?? '', /no se guardó/)
 })
 
-test('"Pendientes de escribir" lists exactly what "Escribir los N pendientes" writes (approved AND eligible AND not yet in Rekordbox)', () => {
-  const written = entry({ key: 'w', decision: { ...approved }, eligible: true, dbMatchesDecision: true })
-  const pending = entry({ key: 'p', decision: { ...approved }, eligible: true, dbMatchesDecision: false })
-  const notEligible = entry({ key: 'n', decision: { ...approved }, eligible: false, dbMatchesDecision: false })
+test('"Pendientes de escribir" lists exactly what "Escribir los N pendientes" writes (eligible AND writing would change Rekordbox)', () => {
+  const written = entry({ key: 'w', decision: { ...approved }, eligible: true, wouldWrite: false })
+  const pending = entry({ key: 'p', decision: { ...approved }, eligible: true, wouldWrite: true })
+  const notEligible = entry({ key: 'n', decision: { ...approved }, eligible: false, wouldWrite: true })
   const all = [written, pending, notEligible]
   assert.deepEqual(filterEntries(all, 'PENDIENTES_ESCRIBIR').map((e) => e.key), ['p'])
   assert.deepEqual(filterEntries(all, 'PENDIENTES_ESCRIBIR').map((e) => e.key), batchWritable(all).map((e) => e.key))
   assert.deepEqual(filterEntries(all, 'APROBADOS').map((e) => e.key), ['w', 'p', 'n'], '"Aprobados" keeps written ones too')
-  // the row mark uses the same data: "Pendiente" rows are exactly the filter, "Escrito ✓" the approved ones Rekordbox already holds
+  // the row mark uses the same data: "Pendiente" rows are exactly the filter, "Escrito ✓" the ones Rekordbox already holds
   assert.deepEqual(all.map(writeMark), ['written', 'pending', null])
   assert.deepEqual(all.filter((e) => writeMark(e) === 'pending').map((e) => e.key), batchWritable(all).map((e) => e.key))
-  assert.equal(writeMark(entry({ decision: { ...approved }, stale: true, dbMatchesDecision: true })), null, 'a stale approval is not "written"')
-  assert.equal(writeMark(entry({ dbMatchesDecision: true })), null, 'not approved: no mark')
+  assert.equal(writeMark(entry({ wouldWrite: false })), 'written', 'no approval is needed to say Rekordbox has it')
+  assert.equal(writeMark(entry({ status: 'desactualizado', wouldWrite: false })), null, 'no current plan: not known')
+  assert.equal(writeMark(entry({ eligible: true, wouldWrite: null })), null, 'unknown is never "written" nor "pending"')
 })
 
 // ---- two-way label contract (2026-12-09): every label on screen is a code the backend can produce, and vice versa ----------
@@ -273,9 +274,9 @@ test('overlayMemoryCueStatus is derived from persisted state', () => {
   assert.equal(overlayMemoryCueStatus(entry({ decision: { ...approved }, dbMatchesDecision: true, stale: true })), 'proposed')
 })
 
-test('batch buttons: only approved+eligible tracks that differ from Rekordbox; clean pending ones are approvable', () => {
-  const a = entry({ key: 'a', eligible: true, dbMatchesDecision: false })
-  const b = entry({ key: 'b', eligible: true, dbMatchesDecision: true })
+test('batch buttons: only eligible tracks that differ from Rekordbox; clean pending ones are approvable', () => {
+  const a = entry({ key: 'a', eligible: true, wouldWrite: true })
+  const b = entry({ key: 'b', eligible: true, wouldWrite: false })
   const c = entry({ key: 'c', eligible: false })
   const d = entry({ key: 'd', flags: [flag('OVER_LIMIT')] })
   const e = entry({ key: 'e', inRekordbox: false })

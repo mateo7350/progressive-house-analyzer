@@ -22,12 +22,12 @@ import { AudioExclusivityContext, useAudioExclusivity } from './audioExclusivity
 import { runPhaAnalysis, type RealAnalysisSummary } from './phaAnalysis'
 import UnanalyzedTracksSection from './UnanalyzedTracksSection'
 import BatchAnalyzeDialog from './BatchAnalyzeDialog'
-import { splitArtistTitle, toggleKeySelection, zoneCounts, type AvisoCode, type QueueKind, type ReviewEntry } from './reviewLogic'
+import { splitArtistTitle, toggleKeySelection, writeMark, zoneCounts, type AvisoCode, type QueueKind, type ReviewEntry } from './reviewLogic'
 import ZonesBar, { type Zone } from './ZonesBar'
 import { apiGet } from '../api/client'
 import { ByPathSchema } from '../api/phaSchemas'
 
-type Tier = 'pending' | 'computed' | 'approved' | 'written' | 'error'
+type Tier = 'pending' | 'computed' | 'written' | 'error'
 
 interface PipelineRow {
   label: string
@@ -42,34 +42,32 @@ interface PipelineRow {
 // signals for "was it analyzed at all" / "did that analysis produce anything".
 function buildPipelineRows(e: ReviewEntry): PipelineRow[] {
   const hasCues = e.proposedCues > 0
-  const cueTier: Tier = e.dbMatchesDecision === true ? 'written' : e.decision.status !== 'pending' ? 'approved' : hasCues ? 'computed' : 'pending'
+  const written = writeMark(e) === 'written'
+  const cueTier: Tier = written ? 'written' : hasCues ? 'computed' : 'pending'
   const analysisTier: Tier = e.hasGrid ? 'computed' : 'pending'
   return [
     { label: 'Audio en Rekordbox', tier: e.inRekordbox ? 'computed' : 'pending' },
     { label: 'Análisis (grilla)', tier: analysisTier },
     { label: 'Memory Cues', tier: cueTier, detail: hasCues ? `${e.proposedCues} cues` : undefined },
-    { label: 'Revisado', tier: e.decision.status !== 'pending' ? 'approved' : 'pending' },
-    { label: 'Escrito en Rekordbox', tier: e.dbMatchesDecision === true ? 'written' : 'pending' },
+    { label: 'Escrito en Rekordbox', tier: written ? 'written' : 'pending' },
   ]
 }
 
-const TIER_COLOR: Record<Tier, string> = { pending: colors.inputBorder, computed: colors.computed, approved: colors.approved, written: colors.written, error: colors.danger }
+const TIER_COLOR: Record<Tier, string> = { pending: colors.inputBorder, computed: colors.computed, written: colors.written, error: colors.danger }
 
 function stageIndex(e: ReviewEntry): number {
-  const written = e.dbMatchesDecision === true
-  const approved = e.decision.status !== 'pending'
+  const written = writeMark(e) === 'written'
   const cues = e.proposedCues > 0
   const analyzed = e.hasGrid
   const audioReady = e.inRekordbox
-  if (written) return 4
-  if (approved) return 3
+  if (written) return 3
   if (cues) return 2
   if (analyzed) return 1
   if (audioReady) return 0
   return -1
 }
 
-const STAGES = ['Audio', 'Análisis', 'Memory Cues', 'Revisión', 'Rekordbox']
+const STAGES = ['Audio', 'Análisis', 'Memory Cues', 'Rekordbox']
 
 function StageTracker({ entry }: { entry: ReviewEntry }) {
   const current = stageIndex(entry)
@@ -78,7 +76,7 @@ function StageTracker({ entry }: { entry: ReviewEntry }) {
       {STAGES.map((label, i) => {
         const done = i <= current
         const isLast = i === STAGES.length - 1
-        const dotColor = i === 4 && done ? colors.written : i === 3 && done ? colors.approved : done ? colors.computed : colors.inputBorder
+        const dotColor = i === 3 && done ? colors.written : done ? colors.computed : colors.inputBorder
         return (
           <div key={label} style={{ display: 'flex', alignItems: 'center', flex: isLast ? 'none' : 1 }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 'none' }}>
@@ -445,14 +443,14 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
               </button>
               {analyzeError && <div style={{ fontSize: 10.5, color: colors.danger }}>{analyzeError}</div>}
               <TrackReviewActions entry={entry} state={review} />
-              <div style={{ fontSize: 10.5, color: colors.textFaint, marginTop: 4, lineHeight: 1.5 }}>Escribir solo se habilita con una aprobación vigente, una vista previa reciente, Rekordbox cerrado y sin bloqueos.</div>
+              <div style={{ fontSize: 10.5, color: colors.textFaint, marginTop: 4, lineHeight: 1.5 }}>Para escribir: la vista previa abierta en «Para revisar», Rekordbox cerrado y sin bloqueos. No hace falta aprobar nada.</div>
 
               {registryTrackId && (
                 <button
                   onClick={() => setSectionEditorOpen(true)}
                   style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, marginTop: 10 }}
                 >
-                  Editar secciones
+                  Secciones para «Planificar una mezcla»
                 </button>
               )}
 

@@ -9,7 +9,7 @@ export default function WriteMarkPill({ entry }: { entry: ReviewEntry }) {
   return (
     <span
       data-write-mark={mark}
-      title={written ? 'Aprobado y ya escrito en Rekordbox tal cual' : 'Aprobado, todavía sin escribir en Rekordbox'}
+      title={written ? 'Rekordbox ya tiene estos cues' : 'Todavía sin escribir en Rekordbox'}
       style={{ flex: 'none', fontSize: 9.5, fontWeight: 700, padding: '1px 7px', borderRadius: 999, whiteSpace: 'nowrap',
         background: written ? colors.goodWash : colors.inputBg, color: written ? colors.good : colors.warn }}
     >

@@ -29,7 +29,7 @@ import type { SubsonicCredentials } from './subsonicClient'
 import { readLocalConfig, writeLocalConfig, DEFAULT_CONFIG_DIR } from './localConfig'
 import { listPlaylists, getActivePlaylist, createPlaylist, setActivePlaylist, playlistsDir, PlaylistError } from './downloadPlaylists'
 import { cleanTag, stripArtistPrefix, tagDownloadedFile, finalizeDownload, validateRatingAndColor } from './downloadFinalize'
-import { registerImportedTrack, ImportRegistrationConflictError } from './registryWriter'
+import { registerImportedTrack, ImportRegistrationConflictError, type RegistryWriterOptions } from './registryWriter'
 import { safeFilename, resolveNonCollidingPath, readRawBody, writeSidecar } from './localFileHelpers'
 import { REPO_ROOT } from './paths'
 
@@ -283,7 +283,7 @@ function playlistState() {
 
 /** This plugin's request handler, independent of Vite: devserver/phaApi.ts chains it with the others, for the
  * Vite dev server and for PHA's own server alike. */
-export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { username: '', password: '' }): Middleware {
+export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { username: '', password: '' }, registryOptions: RegistryWriterOptions = {}): Middleware {
   return async (req, res, next) => {
     if (!req.url) return next()
     const reqUrl = new URL(req.url, 'http://localhost')
@@ -641,7 +641,7 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
               rating: ratingNum,
               color: meta.color,
               playlistName: rekordboxTargetPlaylistName || null,
-            })
+            }, registryOptions)
             return { registryTrackId: entry.registry_track_id, created }
           } catch (err) {
             if (err instanceof ImportRegistrationConflictError) return { error: err.message }

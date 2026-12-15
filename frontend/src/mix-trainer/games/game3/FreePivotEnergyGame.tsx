@@ -41,7 +41,8 @@ import { computeEnergyContinuity, computeIdealLaunchFromBeatIndex, findNearestHa
 import type { BeatGrid, PivotMatchResult } from '../../shared/pivotMatchTypes'
 import type { Marker } from '../../../dj-ui/markers'
 import CDJScreen from '../../../dj-ui/CDJScreen'
-import { TRACKS, makeDeckState, type DeckState } from '../../../dj-ui/mockData'
+import type { DeckState } from '../../../dj-ui/mockData'
+import { realDeck } from '../../shared/deckState'
 
 type Screen = 'menu' | 'loading' | 'pivot-a' | 'pivot-b' | 'select-launch' | 'reveal'
 
@@ -58,21 +59,6 @@ interface TrackData {
   halfGrid: HalfQuadratureGrid
   beatGrid: BeatGrid
   bpm: number
-}
-
-function buildDeck(real: RealTrackWaveform, trackId: string, atTimeSeconds: number): DeckState {
-  const trackIndex = Math.max(0, TRACKS.findIndex((t) => t.id === trackId))
-  const base = makeDeckState(trackIndex, 'threeBand', 0)
-  return {
-    ...base,
-    real,
-    trackName: real.meta.title,
-    artist: real.meta.artist,
-    bpm: real.meta.bpm,
-    key: real.meta.key,
-    durationSeconds: real.meta.durationSeconds,
-    currentTime: atTimeSeconds,
-  }
 }
 
 interface Props {
@@ -251,8 +237,8 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
 
   const idealLaunch = dataA && pivotA && pivotB ? computeIdealLaunchFromBeatIndex(pivotA, pivotB, dataA.halfGrid) : null
 
-  const deckA = dataA ? buildDeck(dataA.real, dataA.trackId, pivotA?.timeSeconds ?? 0) : null
-  const deckB = dataB ? buildDeck(dataB.real, dataB.trackId, pivotB?.timeSeconds ?? 0) : null
+  const deckA = dataA ? realDeck(dataA.real, dataA.beatGrid.beatTimesSeconds, pivotA?.timeSeconds ?? 0) : null
+  const deckB = dataB ? realDeck(dataB.real, dataB.beatGrid.beatTimesSeconds, pivotB?.timeSeconds ?? 0) : null
 
   const markersA: Marker[] = []
   const markersB: Marker[] = []

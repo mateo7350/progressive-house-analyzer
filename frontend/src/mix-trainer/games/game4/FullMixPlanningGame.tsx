@@ -208,10 +208,7 @@ function buildDeck(data: FullMixTrackData): DeckState {
   }
 }
 
-/** REAL Memory Cue markers (H/V/R analysis output, analyze_new_library_track_v1.py)
- * - null/empty for tracks that never went through that pipeline (Games
- * 1-3's legacy pool has no such file). Never fabricated: a track with no
- * memory_cue_projection.json simply shows none, not invented ones. */
+/** The cues of the track's current PHA plan (devserver/planCues.ts). A track with no plan shows none. */
 function buildCueMarkers(data: FullMixTrackData): Marker[] {
   if (!data.memoryCues) return []
   return data.memoryCues.cues.map((cue) => ({

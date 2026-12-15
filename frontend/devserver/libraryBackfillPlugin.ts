@@ -26,18 +26,33 @@ import { REPO_ROOT } from './paths'
 
 const execFileAsync = promisify(execFile)
 
-const ROOT = REPO_ROOT
-const PYTHON_MAIN = join(ROOT, '.venv', 'Scripts', 'python.exe')
-const PYTHON_REKORDBOX = join(ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
-const JOB_STATE_PATH = join(ROOT, 'data', 'library_backfill_job.json')
+export interface BackfillOptions {
+  /** Where scripts/ and data/ are looked up; tests point it at a temp folder with stand-in scripts. */
+  repoRoot?: string
+  pythonMain?: string
+  pythonRekordbox?: string
+}
 
-const LIST_PLAYLISTS_SCRIPT = join(ROOT, 'scripts', 'rekordbox_readers', 'list_playlists_v1.py')
-const REGISTER_SCRIPT = join(ROOT, 'scripts', 'product', 'register_rekordbox_track_v1.py')
-const EXPORT_BEATGRID_SCRIPT = join(ROOT, 'scripts', 'product', 'export_beatgrid_from_rekordbox_pqtz_v1.py')
-const EXPORT_HALF_QUAD_SCRIPT = join(ROOT, 'scripts', 'product', 'export_half_quadrature_grid_from_rekordbox_pqtz_v1.py')
-const EXPORT_QUAD_SCRIPT = join(ROOT, 'scripts', 'product', 'export_quadrature_grid_from_rekordbox_pqtz_v1.py')
-const EXPORT_PSSI_SCRIPT = join(ROOT, 'scripts', 'product', 'export_pssi_boundaries_from_rekordbox_pqtz_v1.py')
-const EXPORT_WAVEFORM_SCRIPT = join(ROOT, 'scripts', 'product', 'export_rekordbox_waveform_for_new_library_v1.py')
+function paths(o: BackfillOptions) {
+  const root = o.repoRoot ?? REPO_ROOT
+  const product = (name: string) => join(root, 'scripts', 'product', name)
+  return {
+    ROOT: root,
+    PYTHON_MAIN: o.pythonMain ?? join(root, '.venv', 'Scripts', 'python.exe'),
+    PYTHON_REKORDBOX: o.pythonRekordbox ?? join(root, '.venv-rekordbox-audit', 'Scripts', 'python.exe'),
+    JOB_STATE_PATH: join(root, 'data', 'library_backfill_job.json'),
+    LIST_PLAYLISTS_SCRIPT: join(root, 'scripts', 'rekordbox_readers', 'list_playlists_v1.py'),
+    REGISTER_SCRIPT: product('register_rekordbox_track_v1.py'),
+    EXPORT_BEATGRID_SCRIPT: product('export_beatgrid_from_rekordbox_pqtz_v1.py'),
+    EXPORT_HALF_QUAD_SCRIPT: product('export_half_quadrature_grid_from_rekordbox_pqtz_v1.py'),
+    EXPORT_QUAD_SCRIPT: product('export_quadrature_grid_from_rekordbox_pqtz_v1.py'),
+    EXPORT_PSSI_SCRIPT: product('export_pssi_boundaries_from_rekordbox_pqtz_v1.py'),
+    EXPORT_WAVEFORM_SCRIPT: product('export_rekordbox_waveform_for_new_library_v1.py'),
+  }
+}
+
+// one job per server process: createLibraryBackfillApi() sets where it runs
+let P = paths({})
 
 const STEP_TIMEOUT_MS = 5 * 60 * 1000 // generous - real steps observed at 1-25s each
 
@@ -71,9 +86,9 @@ function emptyState(): JobState {
 }
 
 function readState(): JobState {
-  if (!existsSync(JOB_STATE_PATH)) return emptyState()
+  if (!existsSync(P.JOB_STATE_PATH)) return emptyState()
   try {
-    return JSON.parse(readFileSync(JOB_STATE_PATH, 'utf-8')) as JobState
+    return JSON.parse(readFileSync(P.JOB_STATE_PATH, 'utf-8')) as JobState
   } catch {
     return emptyState()
   }
@@ -83,12 +98,12 @@ function readState(): JobState {
 // as trackRegistryStore.ts's writeRegistry().
 function writeState(state: JobState): void {
   state.updatedAt = new Date().toISOString()
-  const dir = dirname(JOB_STATE_PATH)
+  const dir = dirname(P.JOB_STATE_PATH)
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   const tmpDir = mkdtempSync(join(tmpdir(), 'library-backfill-'))
   const tmpPath = join(tmpDir, 'job.json.tmp')
   writeFileSync(tmpPath, JSON.stringify(state, null, 2), 'utf-8')
-  renameSync(tmpPath, JOB_STATE_PATH)
+  renameSync(tmpPath, P.JOB_STATE_PATH)
 }
 
 // In-memory only, never persisted: whether THIS process currently has an
@@ -101,7 +116,7 @@ let pauseRequested = false
 
 async function runStep(python: string, script: string, args: string[]): Promise<{ ok: boolean; stdout: string; stderr: string; dbLocked: boolean }> {
   try {
-    const { stdout, stderr } = await execFileAsync(python, [script, ...args], { cwd: ROOT, timeout: STEP_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 })
+    const { stdout, stderr } = await execFileAsync(python, [script, ...args], { cwd: P.ROOT, timeout: STEP_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 })
     return { ok: true, stdout, stderr, dbLocked: false }
   } catch (err) {
     const e = err as { stderr?: string; stdout?: string; message?: string }
@@ -122,7 +137,7 @@ async function processOneTrack(state: JobState, index: number): Promise<'ok' | '
   if (entry.artist) registerArgs.push('--artist', entry.artist)
   if (!entry.pathExists) registerArgs.push('--path-missing')
 
-  const registerResult = await runStep(PYTHON_REKORDBOX, REGISTER_SCRIPT, registerArgs)
+  const registerResult = await runStep(P.PYTHON_REKORDBOX, P.REGISTER_SCRIPT, registerArgs)
   if (!registerResult.ok) {
     if (registerResult.dbLocked) return 'db_locked'
     entry.status = 'failed'
@@ -152,11 +167,11 @@ async function processOneTrack(state: JobState, index: number): Promise<'ok' | '
   }
 
   const exportSteps: Array<{ python: string; script: string }> = [
-    { python: PYTHON_REKORDBOX, script: EXPORT_BEATGRID_SCRIPT },
-    { python: PYTHON_MAIN, script: EXPORT_HALF_QUAD_SCRIPT },
-    { python: PYTHON_MAIN, script: EXPORT_QUAD_SCRIPT },
-    { python: PYTHON_REKORDBOX, script: EXPORT_PSSI_SCRIPT },
-    { python: PYTHON_REKORDBOX, script: EXPORT_WAVEFORM_SCRIPT },
+    { python: P.PYTHON_REKORDBOX, script: P.EXPORT_BEATGRID_SCRIPT },
+    { python: P.PYTHON_MAIN, script: P.EXPORT_HALF_QUAD_SCRIPT },
+    { python: P.PYTHON_MAIN, script: P.EXPORT_QUAD_SCRIPT },
+    { python: P.PYTHON_REKORDBOX, script: P.EXPORT_PSSI_SCRIPT },
+    { python: P.PYTHON_REKORDBOX, script: P.EXPORT_WAVEFORM_SCRIPT },
   ]
   // The registry entry's own analysis id: the ContentID for a track registered by this job, but a New Library sha
   // id or legacy Trainer slug when the same audio file was already registered (register_rekordbox_track_v1 never
@@ -220,7 +235,8 @@ async function runLoop(): Promise<void> {
 
 /** This plugin's request handler, independent of Vite: devserver/phaApi.ts chains it with the others, for the
  * Vite dev server and for PHA's own server alike. */
-export function createLibraryBackfillApi(): Middleware {
+export function createLibraryBackfillApi(options: BackfillOptions = {}): Middleware {
+  P = paths(options)
   return async (req, res, next) => {
     if (!req.url) return next()
     const reqUrl = new URL(req.url, 'http://localhost')
@@ -232,7 +248,7 @@ export function createLibraryBackfillApi(): Middleware {
 
     if (reqUrl.pathname === '/api/library-backfill/playlists' && req.method === 'GET') {
       try {
-        const { stdout } = await execFileAsync(PYTHON_REKORDBOX, [LIST_PLAYLISTS_SCRIPT, '--json'], { cwd: ROOT, timeout: 15000 })
+        const { stdout } = await execFileAsync(P.PYTHON_REKORDBOX, [P.LIST_PLAYLISTS_SCRIPT, '--json'], { cwd: P.ROOT, timeout: 15000 })
         sendJson(200, JSON.parse(stdout))
       } catch (err) {
         const e = err as { stderr?: string; message?: string }
@@ -277,7 +293,7 @@ export function createLibraryBackfillApi(): Middleware {
       for (const playlistName of playlistNames) {
         let resolved: { status: string; entries?: Array<{ status: string; content_id: string; folder_path: string; title: string; artist: string; path_exists: boolean }> }
         try {
-          const { stdout } = await execFileAsync(PYTHON_REKORDBOX, [LIST_PLAYLISTS_SCRIPT, '--playlist-name', playlistName, '--json'], { cwd: ROOT, timeout: 15000 })
+          const { stdout } = await execFileAsync(P.PYTHON_REKORDBOX, [P.LIST_PLAYLISTS_SCRIPT, '--playlist-name', playlistName, '--json'], { cwd: P.ROOT, timeout: 15000 })
           resolved = JSON.parse(stdout) as typeof resolved
         } catch (err) {
           const e = err as { stderr?: string; message?: string }

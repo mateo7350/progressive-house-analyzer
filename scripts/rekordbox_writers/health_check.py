@@ -138,9 +138,9 @@ def run_checks(*, root: Path = ROOT, db_path: Path | None = None, processes=None
                               if many else "Nunca las borro sola.")))
 
     # 8. saved decisions (information)
-    dec_dir = Path(root) / "data" / "review_decisions"
+    dec_dir = Path(root) / "data" / "human_decisions"
     n_dec = len(list(dec_dir.glob("*.json"))) if dec_dir.is_dir() else 0
-    checks.append(_check("decisions", "Decisiones guardadas", "ok", f"{n_dec} decisiones en data/review_decisions (no se pierden al re-analizar)."))
+    checks.append(_check("decisions", "Respuestas guardadas", "ok", f"Hay respuestas tuyas de {n_dec} temas en data/human_decisions (no se pierden al re-analizar)."))
 
     blockers = {"venv_rekordbox", "pyrekordbox", "master_db", "disk_space"}
     fails = [c for c in checks if c["status"] == "fail"]

@@ -479,7 +479,7 @@ export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, quer
     if (filter === 'AL_DIA') return cat === 'al_dia'
     if (filter === 'ESCRIBIBLES') return cat === 'duda' || cat === 'al_dia' // nothing to process, nothing failed
     if (filter === 'APROBADOS') return e.decision.status !== 'pending' && !e.stale && (cat === 'duda' || cat === 'al_dia')
-    if (filter === 'PENDIENTES_ESCRIBIR') return e.eligible && e.dbMatchesDecision !== true // exactly batchWritable()
+    if (filter === 'PENDIENTES_ESCRIBIR') return e.eligible && e.wouldWrite === true // exactly batchWritable()
     return e.flags.some((f) => f.code === filter)
   })
 }
@@ -490,18 +490,17 @@ export function countByReason(entries: ReviewEntry[]): Array<{ code: string; cou
   return [...counts.entries()].map(([code, count]) => ({ code, count })).sort((a, b) => REASON_ORDER.indexOf(a.code) - REASON_ORDER.indexOf(b.code))
 }
 
-/** Tracks the batch button would write: approved, current, no blocker, and different from what Rekordbox has. */
+/** Tracks the batch button would write: eligible, and writing them would change Rekordbox. */
 export function batchWritable(entries: ReviewEntry[]): ReviewEntry[] {
-  return entries.filter((e) => e.eligible && e.dbMatchesDecision !== true)
+  return entries.filter((e) => e.eligible && e.wouldWrite === true)
 }
 
-/** Row mark "Escrito ✓" / "Pendiente" for an approved track: 'pending' is exactly the «Pendientes de escribir»
- * filter (= batchWritable), 'written' is a current approval Rekordbox already holds. Null otherwise (not approved,
- * or approved but blocked/stale - its own reason is shown elsewhere). */
-export function writeMark(e: Pick<ReviewEntry, 'eligible' | 'dbMatchesDecision' | 'decision' | 'stale'>): 'written' | 'pending' | null {
-  if (e.eligible && e.dbMatchesDecision !== true) return 'pending'
-  if (e.decision.status !== 'pending' && !e.stale && e.dbMatchesDecision === true) return 'written'
-  return null
+/** Row mark "Escrito ✓" / "Pendiente": 'pending' is exactly batchWritable(), 'written' means Rekordbox already has
+ * the cues of the current plan. Null when that is not known (no current plan, a hand edit) or the track is held back. */
+export function writeMark(e: Pick<ReviewEntry, 'status' | 'eligible' | 'wouldWrite'>): 'written' | 'pending' | null {
+  if (e.status !== 'vigente') return null
+  if (e.wouldWrite === false) return 'written'
+  return e.eligible && e.wouldWrite === true ? 'pending' : null
 }
 
 export function cleanPending(entries: ReviewEntry[]): ReviewEntry[] {

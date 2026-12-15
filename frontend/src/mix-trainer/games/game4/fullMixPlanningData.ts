@@ -49,9 +49,7 @@ export interface FullMixTrackData {
    * ANLZ waveform (see ELIGIBILITY above). No synthetic/mock fallback. */
   real: RealTrackWaveform
   groundTruth: SectionGroundTruth | null // null means NO_GROUND_TRUTH for this whole track, not an error
-  /** Real H/V/R Memory Cue projection (analyze_new_library_track_v1.py's
-   * output), when it exists. null for tracks that never went through that
-   * real pipeline (e.g. Games 1-3's legacy pool) - never fabricated. */
+  /** The cues of the track's current PHA plan. null when it has none - never fabricated. */
   memoryCues: MemoryCueProjection | null
   durationSeconds: number
 }

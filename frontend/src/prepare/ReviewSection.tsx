@@ -1898,7 +1898,7 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
 // ------------------------------------------------------------------ selected-track actions inside Prepare's pipeline panel
 export function TrackReviewActions({ entry, state }: { entry: ReviewEntry | undefined; state: ReviewState }) {
   if (!entry) {
-    return <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.5 }}>Este track no está conectado a Rekordbox (solo datos de ejemplo), así que no se puede aprobar ni escribir.</div>
+    return <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.5 }}>Este track no está conectado a Rekordbox (solo datos de ejemplo), así que no se puede escribir.</div>
   }
   const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty: false, preview: state.previews[entry.key] ?? null, writing: state.writing, saveBlock: (state.cueBusy ? CUE_BUSY : null), ...noChangeFlags(state, entry.key, state.previews[entry.key] ?? null) })
   return (

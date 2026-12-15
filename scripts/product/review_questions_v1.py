@@ -697,7 +697,7 @@ def open_listen_questions(store_dir: Path | None = None, decisions_dir: Path | N
             n = int(marker.get("n_deletes") or 1)
             what = "un cue" if n == 1 else f"{n} cues"
             out.append({"content_id": path.stem, "kind": "revisar",
-                        "message": f"Habías quitado {what} de este tema en Review y no se puede saber cuál{'es' if n > 1 else ''}. "
+                        "message": f"Habías quitado {what} de este tema en «Para revisar» y no se puede saber cuál{'es' if n > 1 else ''}. "
                                    "Escuchalo y, si sobra alguno, sacalo con «Quitar»."})
     return out
 

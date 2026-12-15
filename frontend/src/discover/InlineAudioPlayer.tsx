@@ -192,8 +192,8 @@ export default function InlineAudioPlayer({
       </span>
       <button
         onClick={() => cyclePlaybackRate()}
-        aria-label={`Playback speed ${playbackRateLabel(rate)}`}
-        title="Playback speed: x1 → x1.5 → x2"
+        aria-label={`Velocidad ${playbackRateLabel(rate)}`}
+        title="Velocidad: x1 → x1.5 → x2"
         data-playback-rate={rate}
         style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT_MONO, fontSize: 10.5, fontWeight: 700,
           background: rate === 1 ? 'transparent' : colors.accent, color: rate === 1 ? colors.textDim : colors.accentText, border: `1px solid ${rate === 1 ? colors.inputBorder : colors.accent}` }}

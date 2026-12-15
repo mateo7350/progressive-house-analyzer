@@ -800,7 +800,7 @@ test('Escribir, Deshacer la escritura and «Tomar mi cambio»: what Rekordbox (t
   }
   const name = await openDialog()
   await page.locator('main button, [role="dialog"] button', { hasText: /^Cancelar$/ }).first().click()
-  const t = ((await apiJson(page, 'review-list')).tracks as Array<Row & { key: string }>).find((r) => name.includes(r.name.trim())) as Row & { key: string }
+  const t = ((await apiJson(page, 'review-list')).tracks as Array<Row & { key: string }>).find((r) => name.replace(/\s+/g, ' ').includes(r.name.trim().replace(/\s+/g, ' '))) as Row & { key: string }
   expect(t, `the track named in the dialog («${name}»)`).toBeTruthy()
   // four section marks on 16-beat steps from the plan's own origin, so no question opens and the track stays writable
   const grid = (readJson(join(SANDBOX, 'data', 'harm_grid_cache', `${t.contentId}.json`)) as { grid: Array<{ time_ms: number }> }).grid

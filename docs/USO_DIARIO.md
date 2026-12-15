@@ -6,11 +6,11 @@
 1. **Descargá** el track y dejalo en tu carpeta de música.
 2. **Importalo en Rekordbox** y esperá a que termine de analizar (aparece la onda y el BPM).
 3. **Abrí la app** con doble clic en `iniciar_pha.bat` (se abre solo el navegador; cerrar la ventana negra la apaga).
-4. Entrá a **Prepare**. Arriba hay **tres zonas**; cada una es un número y se toca para abrirla:
+4. Entrá a **Preparar**. Arriba hay **tres zonas**; cada una es un número y se toca para abrirla:
    - **Para revisar**: las *preguntas* que solo vos podés responder (compás, frase, voz, conflicto de cue). El número cuenta preguntas, no temas.
    - **Listos para escribir**: los temas cuya escritura *cambiaría algo en Rekordbox*. **No hay que aprobar nada.** Un tema ya escrito y al día no aparece.
    - **Avisos**: temas que necesitan algo *fuera de PHA* (importarlos o analizarlos en Rekordbox, un error del sistema). No hay nada que responder acá.
-   Si el track es nuevo, analizalo primero con *Analyze* (Prepare → Pipeline).
+   Si el track es nuevo, analizalo primero con *Analizar* (Preparar → Tema por tema).
 5. **Respondé las preguntas** (Para revisar → *Empezar a responder*). Se muestran **de a una**, con «Pregunta 2 de 3 de este tema · 12 de 34».
    - Voz: **S** = sí hay voz, **N** = no hay voz, **U** = *Que decida PHA*. Si hay varios tramos de voz seguidos, una tarjeta los responde juntos; **Uno por uno** los separa.
    - Compás / frase: elegí un candidato (**1–9**) y escuchá con **Espacio**. Si no podés saberlo: *Usá la grilla de Rekordbox* (compás) o *Dejá las frases como están* (frase). El compás es «¿dónde cae el primer tiempo fuerte?»; la frase es «¿dónde arranca un bloque de 4 compases?».
@@ -22,7 +22,7 @@
 8. Entrá a **Listos para escribir**. Abrí cualquier tema para ver su vista previa y tocá **Escribir los N listos…**. La escritura es **escalonada**: primero *Solo uno (para probar)* —elegí uno que tenga cues tuyos—, después *Unos diez*, después *Todos*. El cuadro lista los temas por nombre y exige tildar que entendés que PHA hace una copia de seguridad de Rekordbox antes de escribir. Es todo o nada. **Verificá**: debe decir «Guardado en disco: confirmado». Abrí Rekordbox y mirá los cues del track.
 
 ## Avisos: qué significa cada uno
-- **Sin importar**: el track no está en Rekordbox. Importalo (o *Olvidar* si no lo querés en PHA). **Sin analizar**: está en Rekordbox pero PHA todavía no lo calculó: Prepare → Pipeline. **Sin grilla** (gris/naranja): Rekordbox todavía no analizó el track. Esperá a que termine (aparece la onda y el BPM).
+- **Sin importar**: el track no está en Rekordbox. Importalo (o *Olvidar* si no lo querés en PHA). **Sin analizar**: está en Rekordbox pero PHA todavía no lo calculó: Preparar → Tema por tema. **Sin grilla** (gris/naranja): Rekordbox todavía no analizó el track. Esperá a que termine (aparece la onda y el BPM).
 - **Error del sistema** (rojo, solo errores reales): algo falló al calcular ese tema. Anotá el mensaje y no sigas escribiendo ese tema.
 - Más de 10 cues: si PHA logra comprimir, lo cuenta en *Qué decidió PHA*; si no puede, es una **pregunta** (qué cues quitar), no un aviso.
 
@@ -38,7 +38,7 @@ Cuando el sistema no está seguro de si una cuadratura tiene voz, te lo pregunta
 ## Copias de seguridad y cómo volver atrás
 Antes de cada escritura se guarda `master.db.pha_sync_…bak` en `%APPDATA%\Pioneer\rekordbox\`. Para restaurar: **cerrá Rekordbox** y, en PowerShell, copiá esa copia encima de `master.db` (cada escritura deja un `RESTORE.txt` con el comando exacto en `output\rekordbox_sync_ui_v1\<fecha>\`). Las copias **nunca se borran solas**: podés borrar a mano las más viejas cuando confirmes que todo anda.
 
-## Modo rápido de Prepare (PHA_PYTHON_WORKERS)
+## Modo rápido de Preparar (PHA_PYTHON_WORKERS)
 La app puede dejar **un proceso de Python siempre abierto** para las consultas de Para revisar (listas, vistas previas, formas de onda): no tiene que arrancar Python en cada clic, así que casi todo responde mucho más rápido. Las escrituras (en Rekordbox, decisiones, respuestas de voz, librerías) siguen **exactamente como antes**, una por una.
 - **Dónde se prende**: en `frontend\.env.local`, la línea `PHA_PYTHON_WORKERS=on`. Cambios en ese archivo se aplican al reiniciar la app (cerrá la ventana negra y abrí `iniciar_pha.bat` de nuevo). **Cómo volver atrás**: cambiá esa línea a `PHA_PYTHON_WORKERS=off` (o borrala) y reiniciá la app. Todo vuelve a funcionar como antes.
 - **Memoria**: ese proceso usa **alrededor de 1 GB** mientras la app está abierta (guarda cargados los datos de voz). Se reinicia solo si pasa de 2 GB o después de 5000 consultas, y también si cambia el código de Python.

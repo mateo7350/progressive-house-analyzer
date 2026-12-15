@@ -106,11 +106,11 @@ export function validateBoundaries(boundaries: GroundTruthBoundary[], grid: Half
   const seen = new Set<number>()
   for (const b of sorted) {
     if (seen.has(b.halfQuadratureIndex)) {
-      errors.push({ code: 'duplicate', message: `Duplicate boundary at ${halfQuadratureIndexToLabel(b.halfQuadratureIndex)}`, boundaryId: b.id })
+      errors.push({ code: 'duplicate', message: `Límite repetido en ${halfQuadratureIndexToLabel(b.halfQuadratureIndex)}`, boundaryId: b.id })
     }
     seen.add(b.halfQuadratureIndex)
     if (b.halfQuadratureIndex < 0 || b.halfQuadratureIndex >= grid.positions.length) {
-      errors.push({ code: 'out_of_range', message: `Boundary at index ${b.halfQuadratureIndex} is outside this track's grid (0..${grid.positions.length - 1})`, boundaryId: b.id })
+      errors.push({ code: 'out_of_range', message: `El límite en la posición ${b.halfQuadratureIndex} está fuera de la grilla de este tema (0..${grid.positions.length - 1})`, boundaryId: b.id })
     }
   }
 
@@ -120,7 +120,7 @@ export function validateBoundaries(boundaries: GroundTruthBoundary[], grid: Half
     if (!cur || !nxt) continue
     const steps = nxt.halfQuadratureIndex - cur.halfQuadratureIndex
     if (steps <= 0) {
-      errors.push({ code: 'not_increasing', message: `Boundaries must be strictly increasing (${halfQuadratureIndexToLabel(cur.halfQuadratureIndex)} -> ${halfQuadratureIndexToLabel(nxt.halfQuadratureIndex)})` })
+      errors.push({ code: 'not_increasing', message: `Los límites tienen que ir en orden (${halfQuadratureIndexToLabel(cur.halfQuadratureIndex)} -> ${halfQuadratureIndexToLabel(nxt.halfQuadratureIndex)})` })
       continue
     }
     const validDuration = steps === 1 || steps % 2 === 0
@@ -128,7 +128,7 @@ export function validateBoundaries(boundaries: GroundTruthBoundary[], grid: Half
       const quadratures = steps / 2
       errors.push({
         code: 'invalid_duration',
-        message: `Section ${halfQuadratureIndexToLabel(cur.halfQuadratureIndex)} -> ${halfQuadratureIndexToLabel(nxt.halfQuadratureIndex)} would be ${quadratures}Q, not allowed (only 0.5Q or whole quadratures for now)`,
+        message: `La sección ${halfQuadratureIndexToLabel(cur.halfQuadratureIndex)} -> ${halfQuadratureIndexToLabel(nxt.halfQuadratureIndex)} quedaría de ${quadratures}Q y no se permite (solo 0.5Q o cuadraturas enteras)`,
         boundaryId: nxt.id,
       })
     }

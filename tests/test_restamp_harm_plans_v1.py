@@ -180,6 +180,14 @@ class StampOnlyTests(unittest.TestCase):
         self.assertFalse(rs.has_voice({"rows": [{"state_bits": "200"}, {"state_bits": "000"}]}))
         self.assertFalse(rs.has_voice(None))
 
+    def test_the_compas_change_leaves_only_tracks_with_a_compas_answer_for_a_recompute(self):
+        hps.save_plan("answered", plan(True), fp(OLD), self.store)
+        hd.record("answered", "compas", grid_beat_index=3, seconds=0.0, plan_origin=0, question="q", answer="si",
+                  directory=self.decisions)
+        report = rs.restamp_store(OLD, NEW, self.store, apply=True, decisions_dir=self.decisions, stamp_only=True, compas_only=True)
+        self.assertEqual(report["needs_recompute"], ["answered"])  # section marks ("voted") do not matter for this change
+        self.assertEqual((self._fp("answered"), self._fp("voted"), self._fp("plain")), (OLD, NEW, NEW))
+
     def test_it_never_touches_a_decision(self):
         path = next(self.decisions.glob("voted.json"))
         raw = path.read_bytes()

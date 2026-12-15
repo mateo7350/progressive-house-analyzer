@@ -51,6 +51,26 @@ class HumanVoteTests(unittest.TestCase):
         self.assertEqual(d.bar_status, "conflicto")
         self.assertEqual(d.severity, BLOCK)
 
+    def test_kicks_on_another_downbeat_never_move_an_answered_compas(self):
+        # 2026-12-14 real bug (found by the browser walk): two kicks agreeing on a frase moved the origin back to
+        # their own downbeat, so all three answers gave the same plan and were marked "respetada"
+        anchors = [Anchor(32, K), Anchor(64, K), Anchor(19, S)]
+        for residue in range(BAR):
+            d = resolve(anchors, o_cur=0, human_bar_residue=residue)
+            self.assertEqual(d.origin % BAR, residue)
+            self.assertEqual(d.bar_status, "confirmado")
+
+    def test_kicks_on_the_answered_compas_still_vote_the_frase(self):
+        d = resolve([Anchor(35, K), Anchor(67, K), Anchor(32, K)], o_cur=0, human_bar_residue=3)
+        self.assertEqual(d.origin % PHRASE, 3)
+
+    def test_an_answered_compas_holds_on_random_anchors(self):
+        rng = random.Random(11)
+        for _ in range(500):
+            anchors, o_cur = _random_case(rng)
+            residue = rng.randrange(BAR)
+            self.assertEqual(resolve(anchors, o_cur, human_bar_residue=residue).origin % BAR, residue)
+
     def test_no_human_votes_behaves_exactly_as_before(self):
         rng = random.Random(3)
         for _ in range(500):

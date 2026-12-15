@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } from
 import { join } from 'node:path'
 import { AnalysisQueueWorker } from './analysisQueueWorker'
 import { REPO_ROOT } from './paths'
+import { currentPlanCues } from './planCues'
 
 const ROOT = REPO_ROOT
 const NEW_LIBRARY_ANALYSIS_DIR = join(ROOT, 'data', 'new_library_analysis')
@@ -36,7 +37,7 @@ function readJsonSafe(path: string): unknown | null {
  * .tsx) now both go through analysisQueueWorker.ts's one shared queue/lock instead of this file spawning its own
  * execFile per request - two tabs or two clicks can no longer start two analyses at once (Melody alone uses
  * ~4GB). See analysisQueueStore.ts's own header for the full design. */
-export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new AnalysisQueueWorker()): { handle: Middleware; worker: AnalysisQueueWorker } {
+export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new AnalysisQueueWorker(), analysisDir: string = NEW_LIBRARY_ANALYSIS_DIR): { handle: Middleware; worker: AnalysisQueueWorker } {
   const handle: Middleware = async (req, res, next) => {
     if (!req.url) return next()
     const reqUrl = new URL(req.url, 'http://localhost')
@@ -187,21 +188,14 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
       return
     }
 
-    // ---- Memory Cue projection read (real H/V/R analysis output) ----
-    // Read-only passthrough of the already-computed
-    // memory_cue_projection.json for a New Official Library track, so
-    // the frontend can render the track's REAL cues (color +
-    // start_seconds) instead of showing none at all. Never recomputes
-    // anything - analyze_new_library_track_v1.py already wrote this
-    // file; this route only reads it back.
+    // ---- The track's current cues, for "Planificar una mezcla" (planCues.ts) ----
     if (reqUrl.pathname === '/api/pha-analysis/memory-cues' && req.method === 'GET') {
       const trackId = reqUrl.searchParams.get('trackId') || ''
       if (!trackId) {
         sendJson(400, { error: 'missing_trackId' })
         return
       }
-      const filePath = join(NEW_LIBRARY_ANALYSIS_DIR, trackId, 'memory_cue_projection.json')
-      const projection = readJsonSafe(filePath)
+      const projection = currentPlanCues(join(ROOT, 'data'), trackId)
       sendJson(200, { exists: projection != null, projection })
       return
     }
@@ -220,7 +214,7 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
         sendJson(400, { error: 'missing_trackId' })
         return
       }
-      const filePath = join(NEW_LIBRARY_ANALYSIS_DIR, trackId, 'section_ground_truth.json')
+      const filePath = join(analysisDir, trackId, 'section_ground_truth.json')
       const groundTruth = readJsonSafe(filePath)
       sendJson(200, { exists: groundTruth != null, groundTruth })
       return
@@ -269,7 +263,7 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
         return
       }
 
-      const trackDir = join(NEW_LIBRARY_ANALYSIS_DIR, trackId)
+      const trackDir = join(analysisDir, trackId)
       const filePath = join(trackDir, 'section_ground_truth.json')
       try {
         if (!existsSync(trackDir)) mkdirSync(trackDir, { recursive: true })

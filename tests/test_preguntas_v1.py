@@ -175,7 +175,7 @@ class DoubtSelectionTests(TempAnswers):
 class ChangedFlagTests(unittest.TestCase):
     def test_voice_only_change_keeps_the_old_flag_and_text(self):
         flags = {f["code"]: f for f in rf.compute_flags({"cues": [{"start_seconds": 1.0, "state_bits": "101"}], "vocal_changed": True, "vocal_base_cues": []}, None)}
-        self.assertEqual(flags["VOCAL_ANSWER_CHANGED"]["reason_es"], "Cambió por tu respuesta de voz: mirá la vista previa (antes y después) y aprobalo de nuevo.")
+        self.assertEqual(flags["VOCAL_ANSWER_CHANGED"]["reason_es"], "Cambió por tu respuesta de voz: mirá la vista previa (antes y después) antes de escribir.")
         self.assertNotIn("QUESTION_ANSWER_CHANGED", flags)
 
     def test_melody_or_rhythm_change_gets_its_own_flag(self):

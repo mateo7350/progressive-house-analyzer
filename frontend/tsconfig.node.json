@@ -40,6 +40,7 @@
     "src/data/halfQuadratureGridData.ts",
     "src/data/realWaveformData.ts",
     "src/mix-trainer/shared/colorSystem.ts",
+    "src/mix-trainer/shared/deckState.ts",
     "src/mix-trainer/shared/timerPreference.ts",
     "src/mix-trainer/shared/livesPreference.ts",
     "src/mix-trainer/games/game5/colorMeaningEngine.ts",

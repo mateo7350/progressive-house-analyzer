@@ -1,10 +1,6 @@
-// Display-only hex mapping for the REAL Memory Cue colors produced by
-// src/rekordbox_memorycue_colors.py's PRODUCT_STATE_COLOR_BY_BITS labels
-// (GREEN/AQUAMARINE/YELLOW/BLUE/PINK/PURPLE/ORANGE/RED). This is purely a
-// label->hex lookup for drawing a Marker on the CDJ screen - it does not
-// duplicate or reinterpret the frozen bits->color decision itself, which
-// is already materialized (as both label and djmd_cue_color) in each
-// track's memory_cue_projection.json by the frozen Python pipeline.
+// Display-only hex mapping for the memory cue color labels of the track's plan
+// (GREEN/AQUAMARINE/YELLOW/BLUE/PINK/PURPLE/ORANGE/RED). A label->hex lookup
+// for drawing a Marker on the CDJ screen; the color itself is decided by the plan.
 export const MEMORY_CUE_COLOR_HEX: Record<string, string> = {
   GREEN: '#31b65b',
   AQUAMARINE: '#25cdb4',

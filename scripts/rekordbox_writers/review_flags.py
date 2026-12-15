@@ -90,10 +90,10 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
     # blocking approval. No dead "info" branch kept around for a hypothetical future use.
     if plan.get("vocal_changed") and plan.get("answer_kinds"):  # melody/rhythm answers took part (Preguntas)
         kinds = " y ".join(ANSWER_KIND_ES.get(k, k) for k in plan["answer_kinds"])
-        flags.append(_flag("QUESTION_ANSWER_CHANGED", REVIEW, f"Cambió por tus respuestas de {kinds}: mirá la vista previa (antes y después) y aprobalo de nuevo.",
+        flags.append(_flag("QUESTION_ANSWER_CHANGED", REVIEW, f"Cambió por tus respuestas de {kinds}: mirá la vista previa (antes y después) antes de escribir.",
                            base_cues=len(plan.get("vocal_base_cues") or []), cues=n, kinds=plan["answer_kinds"]))
     elif plan.get("vocal_changed"):  # the cues were recomputed from the user's vocal answers (never written on their own)
-        flags.append(_flag("VOCAL_ANSWER_CHANGED", REVIEW, "Cambió por tu respuesta de voz: mirá la vista previa (antes y después) y aprobalo de nuevo.",
+        flags.append(_flag("VOCAL_ANSWER_CHANGED", REVIEW, "Cambió por tu respuesta de voz: mirá la vista previa (antes y después) antes de escribir.",
                            base_cues=len(plan.get("vocal_base_cues") or []), cues=n))
     # Harmonic Compatibility's OWN doubts (2026-10-16) - built from the HPSS+chroma arc-fit confidence
     # (scripts/product/harmonic_compat_color_v1.py), only ever present when is_harm

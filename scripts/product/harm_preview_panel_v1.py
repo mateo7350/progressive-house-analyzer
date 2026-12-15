@@ -193,11 +193,11 @@ def _migrated_cue_notes(content_id: str, decisions_dir=None) -> list[dict]:
     out = []
     if n:
         what = "una posición" if n == 1 else f"{n} posiciones"
-        out.append({"kind": "migracion_anulada", "text": f"Anulada: migración con posición errónea ({what} de tus ediciones de cues en Review). No se usa."})
+        out.append({"kind": "migracion_anulada", "text": f"Anulada: migración con posición errónea ({what} de tus ediciones de cues en «Para revisar»). No se usa."})
     marker = hd.pending_listen(str(content_id), decisions_dir)
     if marker:
         k = int(marker.get("n_deletes") or 1)
-        out.append({"kind": "revisar_escuchando", "text": f"Tenés {'un borrado' if k == 1 else f'{k} borrados'} de cue en Review que no se "
+        out.append({"kind": "revisar_escuchando", "text": f"Tenés {'un borrado' if k == 1 else f'{k} borrados'} de cue en «Para revisar» que no se "
                     f"{'puede' if k == 1 else 'pueden'} ubicar: revisá este tema escuchando."})
     return out
 

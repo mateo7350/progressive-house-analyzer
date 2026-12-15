@@ -182,7 +182,7 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
             hps.FALLO: f"El análisis falló: {st.get('detail')}",
             # 2026-11-04 (Bloque D point 1b): compás sin resolver is a real, valid disagreement between
             # evidence sources - never a system error - and it needs a real Review question, not a flag.
-            hps.BLOQUEADO: f"Compás sin resolver: {st.get('detail')} (necesita tu respuesta en Review).",
+            hps.BLOQUEADO: f"Compás sin resolver: {st.get('detail')} (necesita tu respuesta en «Para revisar»).",
         }[st["status"]]
         if st["status"] == hps.BLOQUEADO:
             entry["blockedInfo"] = st.get("blocked_info")

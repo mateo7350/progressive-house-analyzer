@@ -238,7 +238,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
 
   return (
     <div style={pageContentStyle}>
-      <SectionHeader title="Section Ground Truth Editor" subtitle={`${title} — ${artistLabel(artist)} · half-quadrature (0.5Q) resolution`} />
+      <SectionHeader title="Secciones para planificar una mezcla" subtitle={`${title} — ${artistLabel(artist)} · de a media cuadratura (0.5Q)`} />
       <button onClick={onClose} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, marginBottom: 16 }}>
         ← Volver a Preparar
       </button>

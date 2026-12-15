@@ -359,7 +359,7 @@ export default function SettingsView() {
       <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden' }}>
         <Field
           label="Carpeta de la biblioteca nueva"
-          placeholder="D:\\DJ Library"
+          placeholder="D:\DJ Library"
           hint="Donde Descubrir guarda lo que descarga de tu colección de Bandcamp. Es una carpeta aparte de la biblioteca vieja."
           value={settings.newOfficialLibraryPath}
           onChange={(v) => set('newOfficialLibraryPath', v)}
