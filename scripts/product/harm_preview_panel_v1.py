@@ -86,17 +86,6 @@ def _current_cues(live_cues: list[dict], loc: Locator) -> list[dict]:
     return out
 
 
-def _quadratures(plan: dict, loc: Locator) -> list[dict]:
-    out = []
-    for row in plan.get("rows") or []:
-        s_ms, e_ms = round(float(row["start_seconds"]) * 1000), round(float(row["end_seconds"]) * 1000)
-        s_idx, e_idx = loc.nearest_index(s_ms), loc.nearest_index(e_ms)
-        out.append({"quadrature": row["quadrature"], "startMs": s_ms, "endMs": e_ms,
-                    "absolutePulse": (s_idx or 0) + 1, "endPulse": (e_idx or 0) + 1, "stateBits": row["state_bits"],
-                    "colorLabel": _LABEL_BY_BITS.get(row["state_bits"]), "analyzerStartMs": s_ms, "analyzerEndMs": e_ms})
-    return out
-
-
 SECTION_NAMES = ("Intro", "Build Up", "Main", "Build Down", "Outro")
 SECTION_TRANSITION_LABEL = {"intro_buildup": "Intro → Build Up", "buildup_main": "Build Up → Main",
                             "main_builddown": "Main → Build Down", "builddown_outro": "Build Down → Outro"}
@@ -208,7 +197,7 @@ def _mmss(seconds: float) -> str:
 
 
 def build_panel(*, content_id: str, plan: dict | None, grid: list[dict] | None, live_cues: list[dict], write_report: dict | None,
-                include_quadratures: bool = False, decisions_dir=None, written_cues: list[dict] | None = None) -> dict:
+                decisions_dir=None, written_cues: list[dict] | None = None) -> dict:
     """The panel fields for ONE track. ``plan`` None (no vigente plan) gives the same keys with empty values, so the
     frontend never meets a missing field. ``live_cues`` = rekordbox_adapter_v1 ``get_memory_cues()``'s own shape;
     ``written_cues`` = the track's write snapshot "cues", which decides which of them are PHA's."""
@@ -238,16 +227,8 @@ def build_panel(*, content_id: str, plan: dict | None, grid: list[dict] | None, 
         "grid": [[ms, bib] for ms, bib in beats],
         "firstAudibleMs": None if first_audible is None else first_audible["ms"],
         "manualCues": len(live_cues) - len(cues_de_pha(live_cues, written_cues)),
-        "quadratures": None,
-        "quadratureInfo": None,
     }
     panel["sections"] = _sections_panel(content_id, plan, loc, decisions_dir)
     panel["phaDecided"] = _pha_decided(plan, loc) + _migrated_cue_notes(content_id, decisions_dir)
     panel["deletedCues"] = _deleted_cues(content_id, decisions_dir)
-    if include_quadratures:
-        rows = _quadratures(plan, loc) if plan and not plan.get("blocked") else []
-        panel["quadratures"] = rows
-        panel["quadratureInfo"] = ({"contentId": str(content_id), "scheme": "HVR",
-                                    "palette": [{"bits": b, "colorLabel": _LABEL_BY_BITS[b]} for b in sorted(_LABEL_BY_BITS)],
-                                    "kinds": [None, None, None]} if rows else None)
     return panel

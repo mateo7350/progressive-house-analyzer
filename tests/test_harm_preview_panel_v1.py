@@ -18,7 +18,7 @@ import harm_preview_panel_v1 as hpp  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
 
 PANEL_KEYS = {"after", "proposal", "afterStatus", "afterReasons", "afterWarnings", "currentInRekordbox", "vocalBefore", "phases",
-              "firstAudible", "analyzerBeat1", "bar1Ms", "grid", "firstAudibleMs", "manualCues", "quadratures", "quadratureInfo", "sections", "phaDecided", "deletedCues"}
+              "firstAudible", "analyzerBeat1", "bar1Ms", "grid", "firstAudibleMs", "manualCues", "sections", "phaDecided", "deletedCues"}
 
 
 def grid(n=64, start_ms=500, step_ms=500, first_bib=2):
@@ -157,15 +157,6 @@ class PanelShape(unittest.TestCase):
         self.assertIsNone(panel["analyzerBeat1"])
         self.assertEqual(panel["phases"], {})
         self.assertIsNone(panel["vocalBefore"])
-        self.assertIsNone(panel["quadratures"])
-
-    def test_quadratures_only_when_asked(self):
-        asked = hpp.build_panel(content_id="1", plan=plan(), grid=grid(), live_cues=[], write_report=None, include_quadratures=True)
-        self.assertEqual([q["quadrature"] for q in asked["quadratures"]], [1, 2])
-        self.assertEqual([q["stateBits"] for q in asked["quadratures"]], ["000", "300"])
-        self.assertEqual(asked["quadratureInfo"]["contentId"], "1")
-        self.assertLess(asked["quadratures"][0]["absolutePulse"], asked["quadratures"][0]["endPulse"])
-
 
 if __name__ == "__main__":
     unittest.main()

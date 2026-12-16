@@ -7,7 +7,6 @@
 // the user decides where the bar starts when there is doubt, and the app
 // never overwrites a user correction (stale decisions are shown, not erased).
 
-import type { PreviewQuadrature, QuadratureInfo } from './editModeLogic'
 import type { PLAN_STATUSES } from '../api/reviewSchemas'
 
 export type Severity = 'blocker' | 'review' | 'info' | 'retained'
@@ -20,14 +19,7 @@ export interface ReviewFlag {
   data: Record<string, unknown>
 }
 
-// 2026-11-13 (contrato único, point 4 - CORRECTION after a real build error): 'move' looked removable at
-// first (human_cue_decision_conflicts() always reports an unconditional conflict for it, never actually
-// repositioning a cue in a NEW HARM plan - exactly like 'delete's own real but limited consumer) - but
-// editModeLogic.ts's own grid-drag interaction (shiftGridDraft, the richer feature behind dragging a block
-// in the Timeline) computes and stores REAL 'move' cue_overrides under the hood; removing the type broke
-// that real, working feature at compile time (tsc -b caught it before this ever shipped). Only the two
-// narrow, redundant "mover un cue 1 compás" buttons that duplicated the SAME override by hand - never the
-// drag feature itself, not touched - were removed, per the user's own "sacá el botón roto" wording.
+// 'move' stays because stored decisions can carry it.
 export type CueOverride = { action: 'move'; bars: number } | { action: 'delete' }
 
 /** "Dudas" (2026-11-13, contrato único): the new, unified schema - compás/frase/voz/conflictos de cues,
@@ -273,10 +265,6 @@ export interface ReviewPreview extends Omit<ReviewEntry, 'groups'> {
   firstAudibleMs: number | null
   manualCues: number
   rekordboxOpen: boolean
-  /** Only when the preview was asked for them ("Editar cuadraturas"): every quadrature on the grid, and what the
-   * editor needs to turn a colour into answers. ``quadratureInfo`` null = the track has no stored analysis context. */
-  quadratures?: PreviewQuadrature[] | null
-  quadratureInfo?: QuadratureInfo | null
   /** The 4 energy-section transitions as last answered, with where the plan snapped each (see SectionsPanelData). */
   sections?: SectionsPanelData
   /** The cues the person removed ("Devolver" undoes one). */

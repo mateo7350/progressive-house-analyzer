@@ -37,7 +37,6 @@ import unanalyzed_tracks as ut  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
 import forgotten_tracks as ft  # noqa: E402
 import track_libraries as tl  # noqa: E402
-import quadrature_view as qv  # noqa: E402
 from bar_positions import Locator, phase_bar_pulse, phase_sentence  # noqa: E402
 from review_flags import compute_flags  # noqa: E402
 
@@ -488,8 +487,7 @@ def cmd_preview(req: dict) -> dict:
         plan = (hps.load(str(content_id)) or {}).get("plan") if e["status"] == hps.VIGENTE else None
         e.update(hpp.build_panel(content_id=str(content_id), plan=plan, grid=grid,
                                  live_cues=adapter.get_memory_cues(str(content_id)), write_report=e.get("writePreview"),
-                                 written_cues=(radapt.load_write_snapshot(str(content_id)) or {}).get("cues"),
-                                 include_quadratures=bool(req.get("quadratures"))))
+                                 written_cues=(radapt.load_write_snapshot(str(content_id)) or {}).get("cues")))
         return {"ok": True, **e}
     finally:
         _close(db)

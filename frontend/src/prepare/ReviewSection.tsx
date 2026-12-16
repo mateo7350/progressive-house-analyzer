@@ -22,11 +22,6 @@ import CDJOverview from '../dj-ui/CDJOverview'
 import DeleteTrackDialog from './DeleteTrackDialog'
 import BatchDeleteDialog from './BatchDeleteDialog'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
-import QuadratureEditor from './QuadratureEditor'
-import {
-  moveLabel, pulsesLabel, quadratureAtMs, quadratureSpans,
-  type EditSpan, type GridShift, type PreviewQuadrature, type QuadratureInfo,
-} from './editModeLogic'
 import {
   NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipsFor, hasCueDoubts,
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry, initialDraftFor,
@@ -61,8 +56,6 @@ export interface ReviewState {
    * loads successfully. */
   previewErrors: Record<string, string>
   loadPreview: (key: string, draft?: DecisionData) => Promise<ReviewPreview | null>
-  /** "Editar cuadraturas" on/off for one track: while on, every preview of that track also brings its quadratures. */
-  setQuadratureMode: (key: string, on: boolean) => void
   /** "Quitar" / "Devolver": saved and recalculated at once; ``cueBusy`` while that runs (nothing is written meanwhile). */
   /** The track whose "⋯ Cues" panel is open. Kept here: removing a cue can move the track to another zone, which remounts it. */
   cuePanelKey: string | null
@@ -130,14 +123,8 @@ export function useReviewState(): ReviewState {
     void refresh()
   }, [refresh])
 
-  const quadratureKeys = useRef(new Set<string>())
-  const setQuadratureMode = useCallback((key: string, on: boolean) => {
-    if (on) quadratureKeys.current.add(key)
-    else quadratureKeys.current.delete(key)
-  }, [])
-
   const loadPreview = useCallback(async (key: string, draft?: DecisionData) => {
-    const res = await reviewApi.preview(key, draft ? draftToPayload(draft) : undefined, quadratureKeys.current.has(key))
+    const res = await reviewApi.preview(key, draft ? draftToPayload(draft) : undefined)
     if (!res.ok) {
       setNotice(res.message)
       setPreviewErrors((p) => ({ ...p, [key]: res.message }))
@@ -224,7 +211,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, setQuadratureMode, cuePanelKey, setCuePanelKey, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, cuePanelKey, setCuePanelKey, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
 }
 
 // ------------------------------------------------------------------ "Dudas" (2026-11-13, contrato único)
@@ -431,17 +418,14 @@ function tabBtnStyle(active: boolean, hasContent: boolean) {
 }
 
 /** "Nothing moves" flags for the write rule: the option equals what Rekordbox has, and whether the user confirmed it anyway. */
+/** A translucent block over both waveform rails. */
+type RailSpan = { startSeconds: number; endSeconds: number; color: string; opacity: number }
+
 function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview | null) {
   const s = changeSummary(preview)
   return { noChange: !!s?.noChange, noChangeConfirmed: !!preview && state.noChangeOk[key] === preview.stateHash }
 }
 
-
-/** "Editar cuadraturas" is HIDDEN (2026-12-09), not deleted. Verified: nothing it does is consumed by anything - the card it opens
- * (QuadratureEditor) is read-only since the quality gate, dragging a block moves nothing (editDragTo), and no decision kind
- * "color" exists, so there is nothing for a hand-picked colour to be written to. The code stays (as a viewer of each quadrature's
- * colour + a mini player it could come back as part of the single-track timeline); flip this to bring the button back. */
-const QUADRATURE_INSPECTOR_VISIBLE = false
 
 // ------------------------------------------------------------------ "Escribir todos": confirm with the names
 /** Lists, by name, every track "Escribir todos" is about to write - nothing is written until "Escribir" here. */
@@ -546,21 +530,7 @@ const CDJ_PX_PER_SECOND = 55
 const CDJ_PLAYHEAD_RATIO = 0.27
 const EMPTY_TRIM_SET: Set<number> = new Set()
 
-/** "Editar cuadraturas": what the two rails need while that mode is on. Absent = the rails behave as always. */
-interface TimelineEdit {
-  quadratures: PreviewQuadrature[]
-  info: QuadratureInfo
-  /** A quadrature's bits with the colours picked and not applied yet on top. */
-  bitsOf: (q: PreviewQuadrature) => string
-  /** The grid being dragged (``dropped`` false) or just dropped and waiting for the real preview; null = at rest. */
-  shift: { n: number; quadrature: number; result: GridShift | null; dropped: boolean } | null
-  onPick: (q: PreviewQuadrature) => void
-}
-// Block opacity per rail: at rest, the originals while dragging (dim), and the blocks at their new place.
-const EDIT_OPACITY = { detail: { rest: 0.26, dim: 0.07, ghost: 0.36 }, overview: { rest: 0.6, dim: 0.18, ghost: 0.8 } } as const
-const EDIT_CLICK_SLOP_PX = 4
-
-function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform, threeBand, currentTimeSeconds, triggerCenterMs, onSeek, onJumpPulses, edit, focusSpans, trimCandidates, trimFlickerBright, sections }: {
+function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform, threeBand, currentTimeSeconds, triggerCenterMs, onSeek, onJumpPulses, focusSpans, trimCandidates, trimFlickerBright, sections }: {
   entryKey: string
   trackName: string
   preview: ReviewPreview
@@ -583,12 +553,9 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
   onSeek?: (ms: number) => void
   /** "-32/-16/+16/+32 pulsos" - moves the player by that many PQTZ grid pulses from wherever it is now. */
   onJumpPulses: (deltaPulses: number) => void
-  /** "Editar cuadraturas" is on: the rails stop seeking, show one block per quadrature, a click opens its colour
-   * popup and a drag moves the whole grid by pulses. Undefined = everything below is exactly as it always was. */
-  edit?: TimelineEdit
   /** "Foco" tab (2026-10-08): one bright span over the current doubt, the rest dimmed - takes over BOTH rails'
-   * spans in place of the plain cue-section display, but never together with `edit` (editSpans always wins). */
-  focusSpans?: EditSpan[]
+   * spans in place of the plain cue-section display. */
+  focusSpans?: RailSpan[]
   /** 2026-10-09 (paso 6 del rediseño): cue indices the "+10 cues" suggestion wants to drop - shown dimmed
    * (dashed/low glow) directly on both rails' cue markers instead of a separate list. Empty = nothing dimmed. */
   trimCandidates?: Set<number>
@@ -604,20 +571,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
   const source = useMemo(() => silentWaveformSource(real.meta.durationSeconds || 1), [real])
   const durationMs = real.meta.durationSeconds * 1000
 
-  // 2026-10-09 (rediseño de Review, paso 4): while actually dragging the grid from the OVERVIEW rail, the DETAIL
-  // rail's own zoomed window follows the drag position live instead of staying on the real playback position -
-  // so the user sees, pulse-accurate, exactly where they are about to drop, on the same rail that already draws
-  // real grid pulses. Purely a DISPLAY value (which window the detail rail/its markers show); it never touches
-  // the actual shift math (editDragTo/pulsesForDrag/shiftGridDraft, all unchanged) - only set once real movement
-  // starts (a plain tap/click on overview never makes the detail rail jump, same "click vs drag" rule as before),
-  // cleared on release, at which point the real playback-position window (and its white marker, hidden while this
-  // is set - see `positionMks` below) takes back over.
-  const [dragPreviewMs, setDragPreviewMs] = useState<number | null>(null)
-  const detailTimeSeconds = dragPreviewMs !== null ? dragPreviewMs / 1000 : currentTimeSeconds
-
-  // while the grid is being dragged, the bar accents follow the phase the drop would leave
-  const shownPhase = edit?.shift?.result ? edit.shift.result.draft.phase_offset_beats : draft.phase_offset_beats
-  const gridMks = useMemo(() => gridMarkers(preview.grid, shownPhase, detailTimeSeconds), [preview.grid, shownPhase, detailTimeSeconds])
+  const gridMks = useMemo(() => gridMarkers(preview.grid, draft.phase_offset_beats, currentTimeSeconds), [preview.grid, draft.phase_offset_beats, currentTimeSeconds])
   const cueMks = useMemo(
     () => cueMarkersWithTrimDimming(preview.after, swatch, selectedIndex, trimCandidates ?? EMPTY_TRIM_SET, trimFlickerBright ?? false),
     [preview.after, selectedIndex, trimCandidates, trimFlickerBright],
@@ -628,11 +582,9 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
   const triggerMks = useMemo(() => triggerMarker(triggerCenterMs, colors.accent), [triggerCenterMs])
   // CDJWaveform draws its own white playhead BEFORE the markers, so a bar accent (or cue) at the same x covered it
   // completely. The same white line again as the LAST marker keeps "where the audio is now" on top of everything.
-  // Hidden entirely while dragPreviewMs is set (point 4's "la línea de posición real desaparece mientras se
-  // arrastra, y vuelve a aparecer al soltar") - it would otherwise point at a position the rail isn't even showing.
   const sectionSpans2 = useMemo(() => (sections ? sections.bands.filter((b) => b.grey !== null).map((b) => ({ startSeconds: b.startMs / 1000, endSeconds: b.endMs / 1000, color: b.grey as string, opacity: 0.34 })) : null), [sections])
   const sectionMks = useMemo((): WaveformMarker[] => (sections ? sections.marksMs.map((ms) => ({ timeSeconds: ms / 1000, label: '', color: '#e9ebee', style: 'solid' as const, glow: 9 })) : []), [sections])
-  const positionMks = useMemo(() => dragPreviewMs !== null ? [] : [{ timeSeconds: currentTimeSeconds, label: '', color: '#ffffff', style: 'solid' as const, glow: 4 }], [currentTimeSeconds, dragPreviewMs])
+  const positionMks = useMemo(() => [{ timeSeconds: currentTimeSeconds, label: '', color: '#ffffff', style: 'solid' as const, glow: 4 }], [currentTimeSeconds])
 
   // Drag-to-scrub (point 1): a continuous gesture, not just a click. The tap itself (pointerdown) still jumps to
   // the clicked point, same as before (cdjDetailMsAtX, playhead-relative). Once dragging, though, every further
@@ -665,115 +617,10 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
     onSeek(overviewMsAtFrac(frac, durationMs))
   } : undefined
 
-  // ---- "Editar cuadraturas" (everything from here to `focus` only does something when `edit` is given)
-  const editShift = edit?.shift ?? null
-  const editSpans = useMemo(() => {
-    if (!edit) return null
-    const colorOf = (q: PreviewQuadrature) => swatch(edit.info.palette.find((x) => x.bits === edit.bitsOf(q))?.colorLabel ?? q.colorLabel)
-    const lane = (o: { rest: number; dim: number; ghost: number }) => {
-      const sh = edit.shift
-      if (!sh || sh.n === 0 || !sh.result) return quadratureSpans(edit.quadratures, preview.grid, colorOf, o.rest)
-      if (sh.dropped) return quadratureSpans(edit.quadratures, preview.grid, colorOf, o.rest, sh.n)
-      return [...quadratureSpans(edit.quadratures, preview.grid, colorOf, o.dim), ...quadratureSpans(edit.quadratures, preview.grid, colorOf, o.ghost, sh.n)]
-    }
-    return { detail: lane(EDIT_OPACITY.detail), overview: lane(EDIT_OPACITY.overview) }
-  }, [edit, preview.grid])
-  // The cues while the grid moves: where they are (dim, dashed) and where they would land (solid). Cues fixed by hand
-  // are not in ``positions`` and stay as they are.
-  const shiftedCueMks = useMemo(() => {
-    const r = editShift?.result
-    if (!editShift || !r || editShift.n === 0) return null
-    const out: WaveformMarker[] = []
-    for (const c of preview.after) {
-      if (c.ms === null) continue
-      const color = swatch(c.color_label)
-      const to = c.index === null ? undefined : r.positions.get(c.index)
-      if (to === undefined || !preview.grid[to]) {
-        out.push({ timeSeconds: c.ms / 1000, label: '', color, style: 'solid', glow: 6 })
-        continue
-      }
-      if (!editShift.dropped) out.push({ timeSeconds: c.ms / 1000, label: '', color, style: 'dashed', glow: 1 })
-      out.push({ timeSeconds: preview.grid[to][0] / 1000, label: '', color, style: 'solid', glow: 10 })
-    }
-    return out
-  }, [editShift, preview.after, preview.grid])
-  const shownCueMks = shiftedCueMks ?? cueMks
-
-  const editDragRef = useRef<{ at: number; ms: number; quad: PreviewQuadrature; moved: boolean; n: number } | null>(null)
-  const editDragTo = (deltaSeconds: number) => {
-    const d = editDragRef.current
-    if (!d || !edit) return
-    d.moved = true
-    void deltaSeconds // dragging a quadrature no longer moves anything: a drag is simply not a click
-  }
-  const editRelease = () => {
-    const d = editDragRef.current
-    editDragRef.current = null
-    if (!d || !edit) return
-    if (!d.moved) edit.onPick(d.quad)
-  }
-  const handleEditDetailDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (!edit) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    const rect = e.currentTarget.getBoundingClientRect()
-    // the time under the pointer (CDJWaveform's own x <-> time mapping), not the mirrored "tape" one used to seek
-    const ms = (currentTimeSeconds + (e.clientX - rect.left - rect.width * CDJ_PLAYHEAD_RATIO) / CDJ_PX_PER_SECOND) * 1000
-    const quad = quadratureAtMs(edit.quadratures, ms)
-    editDragRef.current = quad ? { at: e.clientX, ms, quad, moved: false, n: 0 } : null
-  }
-  const handleEditDetailMove = (e: PointerEvent<HTMLDivElement>) => {
-    const d = editDragRef.current
-    if (e.buttons !== 1 || !d) return
-    const dx = e.clientX - d.at
-    if (!d.moved && Math.abs(dx) < EDIT_CLICK_SLOP_PX) return
-    editDragTo(dx / CDJ_PX_PER_SECOND)
-  }
-  const handleEditDetailUp = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
-    editRelease()
-  }
-  // The full-track rail reports a 0..1 fraction; a pixel there is several pulses, so the same "it is a click until it
-  // moves a little" rule is measured as a fraction of the rail (about 4 px on a rail ~800 px wide).
-  const handleEditOverviewPointer = edit && durationMs > 0 ? (frac: number, phase: 'down' | 'move' | 'up') => {
-    if (phase === 'down') {
-      const ms = frac * durationMs
-      const quad = quadratureAtMs(edit.quadratures, ms)
-      editDragRef.current = quad ? { at: frac, ms, quad, moved: false, n: 0 } : null
-      return
-    }
-    const d = editDragRef.current
-    if (!d) return
-    if (phase === 'move') {
-      if (!d.moved && Math.abs(frac - d.at) < 0.005) return
-      editDragTo(((frac - d.at) * durationMs) / 1000)
-      setDragPreviewMs(frac * durationMs)
-    } else {
-      setDragPreviewMs(null)
-      editRelease()
-    }
-  } : undefined
-  const editLabel = (() => {
-    if (!edit || !editShift || editShift.dropped) return null
-    const q = edit.quadratures.find((x) => x.quadrature === editShift.quadrature)
-    if (!editShift.result) return { text: `${pulsesLabel(editShift.n)}: no se puede mover ahí (algún cue quedaría fuera de la grilla o encima de otro)`, bad: true }
-    const pinned = editShift.result.pinned.length
-    return {
-      text: `${pulsesLabel(editShift.n)}${q ? ` · ${moveLabel(preview.grid, q.absolutePulse - 1, editShift.n)}` : ''}`
-        + (editShift.result.exact ? '' : ' · aproximado: los cues no están todos en el mismo pulso del compás')
-        + (pinned ? ` · ${pinned} ${pinned === 1 ? 'cue fijado a mano no se mueve' : 'cues fijados a mano no se mueven'}` : ''),
-      bad: !editShift.result.exact,
-    }
-  })()
-
   const focus = selectedIndex !== null ? preview.after.find((c) => c.index === selectedIndex) ?? preview.proposal.find((c) => c.index === selectedIndex) : undefined
 
   return (
     <div style={{ marginBottom: 12 }}>
-      {edit ? (
-        <div data-edit-help style={{ ...grey, marginBottom: 4, color: colors.text }}>
-          <b>Editando cuadraturas.</b> Cada bloque es una cuadratura con su color. Tocá un bloque para ver su color y escucharlo. Para moverte por el audio usá la barra del reproductor.
-        </div>
-      ) : (
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
         <HelpIcon label="Cómo leer el waveform">
           Arriba: zoom con la grilla de compás/pulso (acento = línea brillante y sólida, pulso normal = tenue y punteada). Abajo: el track completo. Los cues muestran su color de Rekordbox. Tocá cualquiera de los dos carriles para saltar el reproductor ahí.
@@ -781,19 +628,6 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
           Línea punteada naranja: primer sonido audible. Línea punteada de acento: el primer cue propuesto (tu punto de referencia).
         </HelpIcon>
       </div>
-      )}
-      {edit && (
-        // always there while editing (a fixed line), so the rails do not jump under the pointer when a drag starts
-        <div style={{ minHeight: 26, marginBottom: 4 }}>
-          {editLabel ? (
-            <div data-edit-shift-label style={{ fontSize: 12.5, fontWeight: 700, padding: '4px 8px', borderRadius: 6, display: 'inline-block', background: editLabel.bad ? colors.warnWash : colors.accentWash, color: editLabel.bad ? colors.warn : colors.text }}>
-              {editLabel.text}
-            </div>
-          ) : (
-            <div style={{ ...grey, padding: '5px 0' }}>Tocá un bloque para ver su color y escucharlo.</div>
-          )}
-        </div>
-      )}
       {threeBand !== null && !threeBand.available && (
         <div style={{ fontSize: 10.5, color: colors.warn, marginBottom: 4 }}>
           Rekordbox todavía no generó el análisis de forma de onda a color para este track: se ve la grilla y los cues, sin el relleno de la onda.
@@ -801,22 +635,22 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
       )}
       <div
         data-rail="detail"
-        onPointerDown={edit ? handleEditDetailDown : handleDetailPointerDown}
-        onPointerMove={edit ? handleEditDetailMove : handleDetailPointerMove}
-        onPointerUp={edit ? handleEditDetailUp : handleDetailPointerUp}
-        style={{ height: 110, cursor: edit ? 'pointer' : onSeek ? 'grab' : 'default', touchAction: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}
+        onPointerDown={handleDetailPointerDown}
+        onPointerMove={handleDetailPointerMove}
+        onPointerUp={handleDetailPointerUp}
+        style={{ height: 110, cursor: onSeek ? 'grab' : 'default', touchAction: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}
       >
         <CDJWaveform
           source={source}
           real={real}
-          currentTimeSeconds={detailTimeSeconds}
+          currentTimeSeconds={currentTimeSeconds}
           beatTimes={preview.grid.map(([ms]) => ms / 1000)}
           phraseSegments={[]}
           mode="threeBand"
           pxPerSecond={CDJ_PX_PER_SECOND}
           playheadRatio={CDJ_PLAYHEAD_RATIO}
-          markers={[...gridMks, ...shownCueMks, ...sectionMks, ...audibleMks, ...triggerMks, ...positionMks]}
-          spans={editSpans ? editSpans.detail : sectionSpans2 ?? (focusSpans ? [...sectionSpans, ...focusSpans] : sectionSpans)}
+          markers={[...gridMks, ...cueMks, ...sectionMks, ...audibleMks, ...triggerMks, ...positionMks]}
+          spans={sectionSpans2 ?? (focusSpans ? [...sectionSpans, ...focusSpans] : sectionSpans)}
         />
       </div>
       <div style={{ display: 'flex', gap: 6, margin: '6px 0', flexWrap: 'wrap' }}>
@@ -825,7 +659,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
         <button style={smallBtn} onClick={() => onJumpPulses(16)}>+16 pulsos ▶</button>
         <button style={smallBtn} onClick={() => onJumpPulses(32)}>+32 pulsos ▶▶</button>
       </div>
-      <div data-rail="overview" data-highlight={focusSpans?.map((s) => s.color).join(' ')} style={{ height: 50, cursor: edit ? 'pointer' : undefined, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
+      <div data-rail="overview" data-highlight={focusSpans?.map((s) => s.color).join(' ')} style={{ height: 50, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
         <CDJOverview
           source={source}
           real={real}
@@ -833,9 +667,9 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
           mode="threeBand"
           pxPerSecond={CDJ_PX_PER_SECOND}
           playheadRatio={CDJ_PLAYHEAD_RATIO}
-          markers={[...shownCueMks, ...sectionMks, ...audibleMks, ...triggerMks]}
-          onOverviewPointer={edit ? handleEditOverviewPointer : handleOverviewPointer}
-          spans={editSpans ? editSpans.overview : sectionSpans2 ?? focusSpans}
+          markers={[...cueMks, ...sectionMks, ...audibleMks, ...triggerMks]}
+          onOverviewPointer={handleOverviewPointer}
+          spans={sectionSpans2 ?? focusSpans}
         />
       </div>
       {sections && durationMs > 0 && (
@@ -874,32 +708,16 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
    * pulsos" buttons) needs to know which one is active too, not just this component. */
   mode: 'clip' | 'full'
   onModeChange: (mode: 'clip' | 'full') => void
-  /** "Editar cuadraturas" on/off - the mode itself lives in ReviewDetail (the rails above need it). */
-  editMode: boolean
-  onEditModeChange: (on: boolean) => void
-  /** Hides the "Editar cuadraturas" toggle - the "Foco" tab (2026-10-08) has its own inline colour picker for the
-   * one doubt in focus and never enters this mode; showing the toggle there would silently affect the OTHER
-   * (unmounted) "Corregir cues" tab's own shared `editMode` state with no visible effect in this tab. Defaults to
-   * true (shown) - "Corregir cues" is unaffected. */
-  showEditToggle?: boolean
   /** "Secciones" mode toggle (the 4 energy-section transitions). Absent = no button. */
   sectionsMode?: boolean
   onSectionsModeChange?: (on: boolean) => void
 }>(
-  function CueAudioPlayer({ entryKey, preview, onTimeUpdate, onPlayingChange, mode, onModeChange, editMode, onEditModeChange, showEditToggle = true, sectionsMode = false, onSectionsModeChange }, handleRef) {
+  function CueAudioPlayer({ entryKey, preview, onTimeUpdate, onPlayingChange, mode, onModeChange, sectionsMode = false, onSectionsModeChange }, handleRef) {
     const playerRef = useRef<ScrubbablePlayerHandle>(null)
     const exclusivity = useContext(AudioExclusivityContext)
     const centerMs = preview ? firstCueMs(preview) : null
     const full = mode === 'full'
     const id = `review:${entryKey}`
-    // The clip URL is keyed on the first cue's ms (a phase/shift edit swaps in the new clip - see above), also when it
-    // is the whole track, where that ms changes nothing in the audio. In "Editar cuadraturas" a drag moves that cue,
-    // and the reload sent the player back to 0:00 in the middle of the edit. So while the whole track plays and the
-    // edit mode has been on, the URL keeps the ms it had; leaving "Escuchar completo" releases it. Never used otherwise.
-    const fullCenterRef = useRef<number | null>(null)
-    if (!full) fullCenterRef.current = null
-    else if (editMode && fullCenterRef.current === null) fullCenterRef.current = centerMs
-    const urlCenterMs = full && fullCenterRef.current !== null ? fullCenterRef.current : centerMs
     // CUE (point 2): paused -> snap to the nearest grid pulse, in place; playing -> do nothing. Deliberately not
     // the full Rekordbox CUE behavior (hold-to-preview-then-return-on-release) - just this one simplified rule,
     // as asked. Tracks its own `playing` (rather than trusting the parent's, which drives the smoothing rAF loop
@@ -932,7 +750,7 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
         <ScrubbablePlayer
           key={mode /* a different mode is a different clip URL/duration - remount instead of reusing stale <audio> state */}
           ref={playerRef}
-          src={cueClipUrl(entryKey, urlCenterMs ?? centerMs, REVIEW_CLIP_PAD_SECONDS, full)}
+          src={cueClipUrl(entryKey, centerMs ?? centerMs, REVIEW_CLIP_PAD_SECONDS, full)}
           duration={cueClipDuration(centerMs, REVIEW_CLIP_PAD_SECONDS, full)}
           startAt={full ? 0 : centerMs / 1000 - cueClipStartSeconds(centerMs, REVIEW_CLIP_PAD_SECONDS) /* exactly on the cue */}
           onPlayingChange={(p) => { if (p) exclusivity?.notifyPlaying(id); setPlaying(p); onPlayingChange?.(p) }}
@@ -966,16 +784,6 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
             >
               {sectionsMode ? 'Salir de Secciones' : 'Secciones'}
             </button>
-          )}
-          {showEditToggle && (
-          <button
-            data-edit-toggle
-            title={editMode ? 'Salir del modo edición: los carriles vuelven a mover el reproductor' : 'Ver cada cuadratura con su color y escucharla'}
-            style={editMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
-            onClick={() => onEditModeChange(!editMode)}
-          >
-            {editMode ? 'Salir de editar cuadraturas' : 'Editar cuadraturas'}
-          </button>
           )}
         </div>
       </div>
@@ -1059,7 +867,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   const [playheadSeconds, setPlayheadSeconds] = useState(0)
   const [cuePlaying, setCuePlaying] = useState(false)
   const [audioMode, setAudioMode] = useState<'clip' | 'full'>('clip')
-  const [editMode, setEditMode] = useState(false)
   // "Secciones": the 4 energy-section transitions (see SectionsPanel). The mode survives going to the next track (a marking session).
   const [sectionDraft, setSectionDraft] = useState<SectionDraft>(emptySectionDraft)
   const [sectionSel, setSectionSel] = useState(0)
@@ -1069,17 +876,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   const [sectionResult, setSectionResult] = useState<string | null>(null)
   const sectionInitFor = useRef<string | null>(null)
   const sectionBaseline = useRef<string | null>(null)
-  const [editing, setEditing] = useState<number | null>(null) // quadrature whose colour popup is open
-  const [gridShift, setGridShift] = useState<{ n: number; quadrature: number; result: GridShift | null; dropped: boolean } | null>(null)
-  const { setQuadratureMode } = state
-  const changeEditMode = (on: boolean) => {
-    setQuadratureMode(entry.key, on)
-    setEditMode(on)
-    setEditing(null)
-    setGridShift(null)
-    if (on && entry.inRekordbox) void loadPreview(entry.key, draft)
-  }
-  useEffect(() => () => setQuadratureMode(entry.key, false), [entry.key, setQuadratureMode])
   useEffect(() => {
     if (!cuePlaying) return
     let raf = 0
@@ -1117,13 +913,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
     return () => clearTimeout(t)
   }, [entry.key, entry.inRekordbox, draft, loadPreview])
 
-  useEffect(() => { setGridShift((g) => (g && g.dropped ? null : g)) }, [preview])
-  useEffect(() => {
-    if (!gridShift?.dropped) return
-    const t = setTimeout(() => setGridShift(null), 6000)
-    return () => clearTimeout(t)
-  }, [gridShift])
-
   // ---- "Secciones" ---------------------------------------------------------------------------------------------
   const changeSectionsMode = (on: boolean) => {
     if (!on && sectionsDirty && !window.confirm('Tenés marcas de secciones sin guardar. Si salís de Secciones se pierden. ¿Salir igual?')) return
@@ -1131,16 +920,13 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
     setSectionResult(null)
     setSectionMsg(null)
     if (on) {
-      if (editMode) changeEditMode(false)
       setAudioMode('full')
-      if (entry.inRekordbox) { setQuadratureMode(entry.key, true); void loadPreview(entry.key, draft) }
-    } else setQuadratureMode(entry.key, false)
+      if (entry.inRekordbox) void loadPreview(entry.key, draft)
+    }
   }
   useEffect(() => {
     if (!sectionsMode) return
-    setQuadratureMode(entry.key, true)
     if (entry.inRekordbox) void loadPreview(entry.key, draft)
-    return () => { if (!editMode) setQuadratureMode(entry.key, false) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sectionsMode, entry.key])
   useEffect(() => {
@@ -1223,17 +1009,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
     bands: sectionBands(sectionDraft, (preview?.grid.length ? preview.grid[preview.grid.length - 1]![0] : 0)),
     marksMs: SECTION_TRANSITIONS.flatMap((tr) => { const s = sectionDraft[tr.tipo as SectionTipo]; return s.status === 'marcado' ? [s.ms] : [] }),
   } : undefined
-  const quadInfo = preview?.quadratureInfo ?? null
-  const quadratures = preview?.quadratures ?? []
-  const timelineEdit = editMode && preview && quadInfo ? {
-    quadratures,
-    info: quadInfo,
-    bitsOf: (q: PreviewQuadrature) => q.stateBits,
-    shift: gridShift,
-    onPick: (q: PreviewQuadrature) => setEditing(q.quadrature),
-  } : undefined
-  const editingQuad = editMode && quadInfo && editing !== null ? quadratures.find((q) => q.quadrature === editing) ?? null : null
-
   const centerMs = preview ? firstCueMs(preview) : null
   const playheadMs = centerMs !== null ? cueClipStartSeconds(centerMs, REVIEW_CLIP_PAD_SECONDS, audioMode === 'full') * 1000 + playheadSeconds * 1000 : null
   const currentTimeSeconds = playheadMs !== null ? playheadMs / 1000 : centerMs !== null ? centerMs / 1000 : 0
@@ -1351,12 +1126,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
               <span>No se pudo cargar el reproductor: {previewError}</span>
             </div>
           )}
-          <CueAudioPlayer ref={cuePlayerRef} entryKey={entry.key} preview={preview} onTimeUpdate={setPlayheadSeconds} onPlayingChange={setCuePlaying} mode={audioMode} onModeChange={setAudioMode} editMode={editMode} onEditModeChange={changeEditMode} showEditToggle={QUADRATURE_INSPECTOR_VISIBLE} sectionsMode={sectionsMode} onSectionsModeChange={changeSectionsMode} />
-          {editMode && preview && !quadInfo && (
-            <div data-edit-unavailable style={{ fontSize: 11.5, color: colors.warn, marginBottom: 8 }}>
-              {preview.quadratures === undefined ? 'Cargando las cuadraturas…' : 'Este tema no tiene guardado el análisis por cuadratura: no hay cuadraturas para editar.'}
-            </div>
-          )}
+          <CueAudioPlayer ref={cuePlayerRef} entryKey={entry.key} preview={preview} onTimeUpdate={setPlayheadSeconds} onPlayingChange={setCuePlaying} mode={audioMode} onModeChange={setAudioMode} sectionsMode={sectionsMode} onSectionsModeChange={changeSectionsMode} />
           <Timeline
             entryKey={entry.key}
             trackName={entry.name}
@@ -1369,7 +1139,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
             triggerCenterMs={audioMode === 'full' ? centerMs : null}
             onSeek={centerMs !== null ? (ms) => seekPreservingPlayState(audioMode === 'full' ? ms / 1000 : ms / 1000 - cueClipStartSeconds(centerMs)) : undefined}
             onJumpPulses={handleJumpPulses}
-            edit={timelineEdit}
             sections={sectionsLayer}
             focusSpans={focusSpans}
           />
@@ -1455,17 +1224,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
                 </div>
               )}
             </div>
-          )}
-
-          {editingQuad && quadInfo && preview && (
-            <QuadratureEditor
-              inline
-              quadrature={editingQuad}
-              info={quadInfo}
-              positionLabel={moveLabel(preview.grid, editingQuad.absolutePulse - 1, editingQuad.endPulse - editingQuad.absolutePulse)}
-              colorHex={swatch}
-              onClose={() => setEditing(null)}
-            />
           )}
 
           {preview && preview.afterStatus !== 'OK' && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 8 }}>Con estos cambios no se puede escribir: {preview.afterReasons.join('; ')}</div>}

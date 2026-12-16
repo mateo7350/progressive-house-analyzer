@@ -89,19 +89,6 @@ async function main() {
     assert.deepEqual(call.payload, { keys: ['7'], planFingerprints: { '7': 'abc' } })
   })
 
-  await test('preview: `quadratures` reaches Python only when it is exactly true; otherwise the payload is the one it always was', async () => {
-    const { handler, calls } = makeHandler({ preview: { ok: true, key: '7', stateHash: 'abc' } })
-    const decision = { status: 'corrected', phase_offset_beats: 1, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} }
-    await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '7', decision })
-    await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '7', decision, quadratures: false })
-    await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '7', decision, quadratures: 'yes' })
-    await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '7', decision, quadratures: true })
-    const payloads = calls.filter((c) => c.command === 'preview').map((c) => c.payload)
-    assert.deepEqual(payloads.slice(0, 3), [{ key: '7', decision }, { key: '7', decision }, { key: '7', decision }])
-    assert.deepEqual(Object.keys(payloads[0]!), ['key', 'decision'])
-    assert.deepEqual(payloads[3], { key: '7', decision, quadratures: true })
-  })
-
   await test('a preview that no longer matches the state is stale (409)', async () => {
     const { handler, calls } = makeHandler({ preview: { ok: true, key: '7', stateHash: 'abc' } })
     await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '7' })

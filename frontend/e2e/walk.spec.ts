@@ -172,7 +172,6 @@ test('Prepare: 3 zones (Para revisar / Listos para escribir / Avisos), every tra
       await row.click(); await settle(page, 700)
       await expect(page.locator('[data-track-name]').first(), `${z} #${i} «${name}» opens its detail`).toBeVisible()
       expect(await page.locator('main button', { hasText: /^(Aprobar|Aprobado)/ }).count(), 'there is no approve step').toBe(0)
-      expect(await page.locator('main button', { hasText: /Editar cuadraturas/ }).count(), 'no "Editar cuadraturas"').toBe(0)
       if (z === 'revisar') { await expect(page.locator('[data-question-queue], [data-no-questions]').first()).toBeVisible(); await scanCards(page) }
       if (z === 'avisos') await expect(page.locator('[data-aviso-why]').first(), 'an aviso says why').toBeVisible()
       const panel = page.locator('main button', { hasText: '⋯ Cues' }).first()

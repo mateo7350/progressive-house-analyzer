@@ -19,14 +19,6 @@
    "expectOk": true
   },
   {
-   "file": "preview_quadratures_vigente.json",
-   "name": "preview-quadratures--vigente",
-   "state": "vigente, no doubts, decision approved, with \"Editar cuadraturas\" data",
-   "schema": "ReviewPreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "waveform_3band_vigente.json",
    "name": "waveform-3band--vigente",
    "state": "vigente, no doubts, decision approved",
@@ -46,14 +38,6 @@
    "file": "preview_corrected.json",
    "name": "preview--corrected",
    "state": "vigente, user edited cues (decision corrected)",
-   "schema": "ReviewPreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
-   "file": "preview_quadratures_corrected.json",
-   "name": "preview-quadratures--corrected",
-   "state": "vigente, user edited cues (decision corrected), with \"Editar cuadraturas\" data",
    "schema": "ReviewPreview",
    "httpStatus": 200,
    "expectOk": true
@@ -83,14 +67,6 @@
    "expectOk": true
   },
   {
-   "file": "preview_quadratures_pending_decision.json",
-   "name": "preview-quadratures--pending-decision",
-   "state": "vigente, no human decision yet, with \"Editar cuadraturas\" data",
-   "schema": "ReviewPreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "waveform_3band_pending_decision.json",
    "name": "waveform-3band--pending-decision",
    "state": "vigente, no human decision yet",
@@ -115,14 +91,6 @@
    "expectOk": true
   },
   {
-   "file": "preview_quadratures_unified_phase.json",
-   "name": "preview-quadratures--unified-phase",
-   "state": "vigente with a compás/frase doubt, with \"Editar cuadraturas\" data",
-   "schema": "ReviewPreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "waveform_3band_unified_phase.json",
    "name": "waveform-3band--unified-phase",
    "state": "vigente with a compás/frase doubt",
@@ -142,14 +110,6 @@
    "file": "preview_stale.json",
    "name": "preview--stale",
    "state": "decision stale vs current analysis",
-   "schema": "ReviewPreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
-   "file": "preview_quadratures_stale.json",
-   "name": "preview-quadratures--stale",
-   "state": "decision stale vs current analysis, with \"Editar cuadraturas\" data",
    "schema": "ReviewPreview",
    "httpStatus": 200,
    "expectOk": true

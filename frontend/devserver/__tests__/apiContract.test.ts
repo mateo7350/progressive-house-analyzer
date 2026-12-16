@@ -101,8 +101,6 @@ const MAY_BE_ABSENT: Record<string, string> = {
   '.error': 'only present on failure (a successful remove-preview has none)',
   '.pauseMessage': 'only present while the job is paused',
   '.queue[].detail': 'only present for a track that failed',
-  '.quadratures': 'only sent when the preview request asks for "Editar cuadraturas" (quadratures:true)',
-  '.quadratureInfo': 'only sent together with quadratures',
   // Dudas questions: the fields that apply depend on the question kind (the frontend narrows on `kind` first)
   '.questions[].barStatus': 'compás questions only',
   '.questions[].detail': 'compás/frase questions only (the technical reason, never the question itself)',

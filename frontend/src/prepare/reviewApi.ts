@@ -59,10 +59,7 @@ export const reviewApi = {
   },
   playlistView: () => call('GET', 'playlist-view', PlaylistViewSchema),
   status: (trackId: string) => call('GET', `status?trackId=${encodeURIComponent(trackId)}`, StatusSchema),
-  /** `quadratures` ("Editar cuadraturas") adds every quadrature on the grid to the answer; without it the request is
-   * exactly the one it always was. */
-  preview: (key: string, decision?: DecisionPayload, quadratures = false) =>
-    call('POST', 'preview', ReviewPreviewSchema, quadratures ? { key, decision, quadratures: true } : { key, decision }),
+  preview: (key: string, decision?: DecisionPayload) => call('POST', 'preview', ReviewPreviewSchema, { key, decision }),
   previewBatch: (keys: string[]) => call('POST', 'preview', BatchPreviewSchema, { keys }),
   /** "Quitar": the cue's position in seconds (never its number in a list). The track is recalculated at once. */
   deleteCue: (key: string, seconds: number) => call('POST', 'decision', CueEditSchema, { kind: 'cue_delete', key, seconds }),

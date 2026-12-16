@@ -7,7 +7,6 @@ import type {
   BarPos, BatchDeletePreviewRow, BatchDeleteResultRow, BatchForgetResultRow, CurrentCue, DecisionData, DeletePreview, DeleteResult,
   DudaCandidate, DudaQuestion, PhaseCue, PhaseOption, PhraseInfo, PlaylistGroup, PreviewCue, ReviewEntry, ReviewFlag, ReviewPreview,
 } from '../prepare/reviewLogic'
-import type { PreviewQuadrature, QuadratureInfo } from '../prepare/editModeLogic'
 
 const num = z.number()
 const numNull = z.number().nullable()
@@ -96,14 +95,6 @@ const PhaseCueSchema: z.ZodType<PhaseCue> = z.object({ index: numNull, ms: numNu
 const PhaseOptionSchema: z.ZodType<PhaseOption> = z.object({ pulse: num, sentence: str, status: str, reasons: z.array(str), cues: z.array(PhaseCueSchema) })
 const CurrentCueSchema: z.ZodType<CurrentCue> = z.object({ ms: num, color: num, comment: str, bar: numNull, pulse: numNull })
 
-const PreviewQuadratureSchema: z.ZodType<PreviewQuadrature> = z.object({
-  quadrature: num, startMs: num, endMs: num, absolutePulse: num, endPulse: num, stateBits: str, colorLabel: strNull, analyzerStartMs: num, analyzerEndMs: num,
-})
-const QuestionKindSchema = z.enum(['vocal', 'melody', 'rhythm'])
-const QuadratureInfoSchema: z.ZodType<QuadratureInfo> = z.object({
-  contentId: str, scheme: z.enum(['HVR', 'MVR']), palette: z.array(z.object({ bits: str, colorLabel: str })), kinds: z.array(QuestionKindSchema.nullable()),
-})
-
 export const ReviewPreviewSchema: z.ZodType<ReviewPreview> = ReviewEntryObject.omit({ groups: true }).extend({
   after: z.array(PreviewCueSchema),
   proposal: z.array(PreviewCueSchema),
@@ -120,8 +111,6 @@ export const ReviewPreviewSchema: z.ZodType<ReviewPreview> = ReviewEntryObject.o
   firstAudibleMs: numNull,
   manualCues: num,
   rekordboxOpen: z.boolean(),
-  quadratures: z.array(PreviewQuadratureSchema).nullable().optional(),
-  quadratureInfo: QuadratureInfoSchema.nullable().optional(),
   sections: z.object({
     slots: z.array(z.object({ tipo: str, label: str, status: z.enum(['sin_marcar', 'marcado', 'no_existe']), ms: numNull, bar: numNull, snappedMs: numNull, snappedBar: numNull })),
     names: z.array(str), orderConflict: z.boolean(), complete: z.boolean(),

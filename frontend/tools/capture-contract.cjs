@@ -70,8 +70,6 @@ async function main() {
     if (!t) continue
     const r = await call('POST', `${API}/preview`, { key: t.key })
     save({ name: `preview--${label}`, state, method: 'POST', url: `${API}/preview`, request: { key: t.key }, schema: 'ReviewPreview', response: r })
-    const q = await call('POST', `${API}/preview`, { key: t.key, quadratures: true })
-    save({ name: `preview-quadratures--${label}`, state: `${state}, with "Editar cuadraturas" data`, method: 'POST', url: `${API}/preview`, request: { key: t.key, quadratures: true }, schema: 'ReviewPreview', response: q })
     const w = await call('GET', `${API}/waveform-3band?key=${encodeURIComponent(t.key)}`)
     save({ name: `waveform-3band--${label}`, state, method: 'GET', url: `${API}/waveform-3band?key=${encodeURIComponent(t.key)}`, schema: 'ThreeBandWaveform', response: w })
     const dp = await call('GET', `${API}/delete-preview?key=${encodeURIComponent(t.key)}`)
