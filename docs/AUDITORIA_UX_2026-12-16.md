@@ -1,0 +1,137 @@
+# Auditoría de UX antes de playlists — inventario y tabla (2026-12-16)
+
+Regla de la auditoría: **sacar, no rediseñar**. Nada de esta tabla agrega pantallas. Todavía no se borró ni se cambió
+nada de la app.
+
+## 1. Inventario (generado por código)
+
+```
+cd frontend && node tools/ux-inventory.cjs                  # controles, textos, endpoints, código TS sin uso
+.venv\Scripts\python.exe scripts\dev\ux_inventory_py_v1.py   # código Python fuera del camino de la app
+```
+
+Salida en `output/ux_audit/` (JSON) y capturas de cada pantalla en `output/ux_audit/pantallas/`, sacadas sobre la copia
+de pruebas.
+
+| | |
+|---|---|
+| Archivos fuente TS (sin pruebas) | 154 |
+| Controles | 305 |
+| Textos candidatos (incluye algo de ruido) | 1272 |
+| Archivos TS que la app no alcanza | 10 |
+| `export` que nadie de la app importa | 201 (la mayoría se usa dentro de su archivo) |
+| Módulos Python fuera del camino de la app | 39 de 123 (incluye herramientas y experimentos legítimos) |
+
+Controles nombrados en el recorrido de navegador: Preparar 53/127, Biblioteca 15/38, barras y menú 8/16, Ajustes 4/20,
+Descubrir 3/29, Entrenamiento 0/75. Es un cruce por nombre, **no** prueba que el efecto esté verificado; el mapa
+control → efecto es parte de los chequeos permanentes.
+
+## 2. Tabla por pantalla
+
+### Biblioteca
+
+| Elemento | Veredicto | Por qué |
+|---|---|---|
+| Árbol de playlists, tabla, detalle, leyenda, Fases | queda | funciona y se usa |
+| Filtro «Secciones: Sin marcar / Parciales / Completas» | decidir (P6) | solo cuenta temas con plan vigente; en la copia de pruebas muestra 0/0/0 con 217 temas |
+| «Quitar de PHA» (detalle y selección) | decidir (P5) | uno de tres verbos para sacar un tema |
+| «Actualizar estados» | falta prueba | |
+| «Agregar archivos» y su diálogo | falta prueba | |
+
+### Preparar
+
+| Elemento | Veredicto | Por qué |
+|---|---|---|
+| Las 3 zonas, preguntas, respuestas, Deshacer, escritura | queda | cubierto por el recorrido |
+| Zona vacía («Avisos 0», «Listos 0») muestra a la derecha el tema de **otra** zona, con sus preguntas y «Eliminar» | **se corrige** (bug) | visto en captura |
+| «Plan desactualizado (cambió: code_fingerprint, decisions_fingerprint)» | se corrige | jerga interna en pantalla |
+| «Biblioteca vieja / nueva», «Track de desarrollo» bajo el nombre del tema | se borra | las librerías ya no existen como concepto |
+| «Sin analizar (4)» en una pestaña y «Sin analizar (0)» en la otra | se corrige | mismo nombre, dos cuentas distintas |
+| «Buscar tracks nuevos» y «Volver a buscar archivos nuevos», juntos | se corrige (nombres) | hacen cosas distintas (Rekordbox / carpeta) y se leen igual |
+| «"Analyze"», «dev server», «Discover», «track», «pulsos» | se corrige (textos) | inglés o vocabulario mezclado («tema» / «track») |
+| «Confirmala primero desde la terminal (confirm-write-reviewed)» | se corrige | la app manda a la terminal |
+| Título repetido «Listos para escribir» (tarjeta y panel) y botón «Escribir los 0 listos…» deshabilitado | se corrige | ruido |
+| «Editar cuadraturas» + `QuadratureEditor` y su modo edición | **se borra** | apagado para siempre (`QUADRATURE_INSPECTOR_VISIBLE = false`) y habla del código viejo (Armonía/Voz/Ritmo, Melodía) |
+| Pestaña «Tema por tema» | decidir (P4) | repite Analizar, Escribir y el estado que ya dan las 3 zonas |
+| «Secciones para «Planificar una mezcla»» (editor aparte) | decidir (P2) | segundo editor de secciones, en medias cuadraturas |
+| Ese editor muestra «PLAYER 00, TRACK 00, TEMPO ±0.00%, MASTER 0.0, QUANTIZE, KEY» | se corrige | datos de adorno que no dicen nada del tema |
+| «Eliminar» arriba de cada tema | decidir (P5) | acción destructiva al lado de «Siguiente» |
+
+### Descubrir
+
+| Elemento | Veredicto | Por qué |
+|---|---|---|
+| Para vos / Buscar / Descartados / importar | queda | |
+| Campo «Pegá un link de álbum o EP» y «Avanzado: mirar un link puntual» | se corrige: queda uno | dos formas de pegar un link |
+| 26 de 29 controles sin recorrido | falta prueba | la copia de pruebas no tiene red: hacen falta respuestas simuladas |
+
+### Entrenamiento
+
+| Elemento | Veredicto | Por qué |
+|---|---|---|
+| Juegos 5 y 6 (`games/game5`, `game6`, `colorSystem`, `LetterGlossary`, `livesPreference`, `timerPreference`) | decidir (P1); recomiendo borrar | **ya no están en el menú** desde el 12/12: es código que la app no carga |
+| Juegos 1–3 | queda | se corrigen textos: «Mix Trainer — Game 1», EASY/HARD, «±4 pulso», «Launch», «Autosync ON» |
+| «Planificar una mezcla» | decidir (P2) | pinta los memory cues del plan actual; su prueba de memoria y sus secciones son aparte de las secciones A–E. «Resume Memory Test» en inglés |
+| 0 de 75 controles en el recorrido | falta prueba | la lógica tiene pruebas unitarias; los botones no |
+
+### Ajustes
+
+| Elemento | Veredicto | Por qué |
+|---|---|---|
+| Carpeta de biblioteca, playlist de Rekordbox, Revisar el sistema | queda / falta prueba | |
+| «Credenciales de Subsonic» con un «Guardar» debajo | se corrige | las credenciales no se editan ahí |
+| «Importar librería vieja al Mix Trainer» | decidir (P7) | alimenta los juegos; ya corrió (230 elegibles, 4 con error) |
+| «Discover», «Download Playlist», «Mix Trainer» | se corrige (textos) | |
+
+### Barras (análisis y envío) y menú
+
+| Elemento | Veredicto | Por qué |
+|---|---|---|
+| Barras de análisis y de envío | queda / falta prueba | |
+| «Mata el proceso de envío…», «workers de Melodía/Voz» | se corrige (textos) | Melodía ya no existe como concepto |
+
+### Código sin pantalla (no se ve, pero está)
+
+| Elemento | Veredicto |
+|---|---|
+| Gestión de librerías: 5 rutas `library-*`, comandos en `review_api.py`, `track_libraries.py`, 4 esquemas | decidir (P3) |
+| `reviewApi.status`, `reviewApi.waveform` y ruta `/waveform`, `apiPost`, `apiDelete`, pausar/reanudar envío | se borra (sin llamador) |
+| `dj-ui/mockData.ts`: restos de datos de ejemplo (`makeDeckState`, `SKIN_LABELS`, `skinModeFromLabel`) | se borran |
+| Funciones de `reviewLogic.ts` / `vocalLogic.ts` / `editModeLogic.ts` que solo usan sus propias pruebas (~30) | se borran junto con sus pruebas, clasificando una por una |
+| ~50 funciones Python sin llamador en la app (`vocal_questions.py` concentra 15) | clasificar una por una |
+| `compute_phrase_kick_support` (rebaja de «frase incierta» por kicks) | **nada la llama**, aunque `CLAUDE.md` la da por aplicada; corregir el documento o borrar |
+| Scripts de migración de una sola vez (`fix_*`, `backfill_*`, `migrate_*`, `merge_*`) | se borran (quedan en Git) |
+| `hmm_resolve_v1`, `blind_test_v1`, `loop_repetition_grouping_v1`, `src/` | queda: `CLAUDE.md` los conserva a propósito |
+
+## 3. Qué es mecánico y qué decide mate
+
+**Mecánico (lo ejecuto):** borrar lo sin llamador, el editor de cuadraturas apagado y las migraciones viejas; el bug de
+la zona vacía; textos; pruebas que faltan.
+
+**Decisiones de mate:**
+
+| # | Pregunta | Mi recomendación |
+|---|---|---|
+| P1 | ¿Borro el código de los juegos 5 y 6? | sí |
+| P2 | «Planificar una mezcla» y su editor de secciones: ¿se quedan, se actualizan a las secciones A–E o se sacan? | si no lo usás, sacar los dos |
+| P3 | ¿Borro el código de gestión de librerías? | sí |
+| P4 | ¿Saco «Tema por tema»? Lo propio es volver a analizar temas ya analizados (y desde ahí se abre el editor de P2) | sí, si el re-análisis no lo usás |
+| P5 | Para sacar un tema hay «Quitar de PHA», «Eliminar» y «Olvidar». ¿Qué querés poder hacer desde dónde? | un solo «Sacar tema», en Biblioteca, que pregunte si también de Rekordbox |
+| P6 | ¿Usás el filtro de secciones en Biblioteca? | si no, sacarlo |
+| P7 | ¿Vas a importar más librería vieja a los juegos? | si no, sacar el panel de Ajustes |
+
+## 4. Orden y cuidados
+
+1. Borrar, en commits chicos. 2. Textos. 3. Pruebas de efecto y chequeos permanentes. 4. Visual.
+
+- Borrar algo de `build_harm_plan_v1.py`, `kick_anchor_review_v1.py` u otro archivo de la huella de código deja los 203
+  planes desactualizados: esos borrados van juntos en un solo commit con un solo re-estampado, y **con tu OK antes de
+  tocar datos reales**.
+- Chequeos permanentes: `knip` y `vulture` no están instalados; necesito permiso para bajarlos (son dependencias de
+  desarrollo chicas).
+- Las capturas salen de la copia de pruebas: ahí todos los temas figuran «Recalculando… / 0 cues» porque sus planes
+  quedaron viejos a propósito; no es el estado real.
+
+## Qué se borró
+
+Nada todavía.
