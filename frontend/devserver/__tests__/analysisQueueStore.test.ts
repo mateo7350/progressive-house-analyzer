@@ -11,12 +11,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  emptyQueue, addItems, nextRunnable, markRunning, markDone, markFailed, markInterrupted,
-  pauseQueue, resumeQueue, retryItem, reconcileOnStartup, removeItem,
-  loadQueueDoc, saveQueueDocAtomic, readLock, writeLockAtomic, removeLock, isPidAlive,
-  type QueueDocument,
-} from '../analysisQueueStore'
+import { emptyQueue, addItems, nextRunnable, markRunning, markDone, markFailed, markInterrupted, resumeQueue, retryItem, reconcileOnStartup, removeItem, loadQueueDoc, saveQueueDocAtomic, readLock, writeLockAtomic, removeLock, isPidAlive, type QueueDocument } from '../analysisQueueStore'
 
 let passed = 0
 async function test(name: string, fn: () => void | Promise<void>) {

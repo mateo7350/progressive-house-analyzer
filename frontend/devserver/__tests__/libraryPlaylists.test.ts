@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { libraryStatus, railItems, tracksOf, unknownInPlaylist } from '../../src/library/libraryPlaylists'
+import { libraryStatus, railItems, tracksOf } from '../../src/library/libraryPlaylists'
 import type { PlaylistGroup, ReviewEntry } from '../../src/prepare/reviewLogic'
 
 const group = (over: Partial<PlaylistGroup>): PlaylistGroup => ({ id: 'rb:1', name: 'Todo > Warm', kind: 'rekordbox', label: 'Todo > Warm', active: false, total: 2, ...over })
@@ -16,8 +16,6 @@ void test('tracksOf: the playlist order wins over the list order; groups without
   assert.deepEqual(tracksOf(tracks, groups, 'rb:1').map((t) => t.key), ['b', 'a'])
   assert.deepEqual(tracksOf(tracks, groups, 'none').map((t) => t.key), ['c'])
   assert.equal(tracksOf(tracks, groups, null).length, 3)
-  assert.equal(unknownInPlaylist(groups, 'rb:1'), 1)
-  assert.equal(unknownInPlaylist(groups, null), 0)
 })
 
 void test('libraryStatus: the same answer the zones of Preparar give', () => {

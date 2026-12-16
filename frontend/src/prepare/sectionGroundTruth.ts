@@ -48,8 +48,6 @@ export interface DerivedSection {
   label?: string
 }
 
-export const CURRENT_VERSION = 1
-
 /** Q-label for a half-quadrature index: index 0 -> "Q1", index 1 -> "Q1.5",
  * index 2 -> "Q2", etc. (quadrature = floor(index/2) + 1, half if index is odd). */
 export function halfQuadratureIndexToLabel(index: number): string {

@@ -12,7 +12,3 @@ export function claimPlayback(stop: () => void): void {
 export function releasePlayback(stop: () => void): void {
   if (currentStop === stop) currentStop = null
 }
-
-export function hasActivePlayback(): boolean {
-  return currentStop !== null
-}

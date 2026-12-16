@@ -32,12 +32,6 @@ export function tracksOf<T extends { key: string; groups?: string[] }>(entries: 
   return entries.filter((e) => (e.groups ?? ['none']).includes(selection))
 }
 
-/** How many tracks of the Rekordbox playlist PHA does not list at all. */
-export function unknownInPlaylist(groups: PlaylistGroup[], selection: PlaylistSelection): number {
-  const g = groups.find((x) => x.id === selection)
-  return g?.keys && g.rekordboxTotal != null ? Math.max(0, g.rekordboxTotal - g.keys.length) : 0
-}
-
 export interface LibraryStatus {
   label: string
   tone: 'danger' | 'warn' | 'good' | 'neutral'

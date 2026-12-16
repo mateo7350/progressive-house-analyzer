@@ -128,12 +128,10 @@ export const ReviewListSchema = z.object({
   playlistsAvailable: z.boolean(),
   masterDbUnchanged: z.boolean(),
 })
-export type ReviewListResponse = z.infer<typeof ReviewListSchema>
 
 export const BatchPreviewRowSchema = z.object({
   key: str, name: str, stateHash: strNull, eligible: z.boolean(), eligibilityReason: strNull, dbMatchesDecision: z.boolean().nullable(), manualCues: num.optional(), sectionPads: num.optional(), padNotes: z.array(str).optional(),
 })
-export type BatchPreviewRow = z.infer<typeof BatchPreviewRowSchema>
 export const BatchPreviewSchema = z.object({ tracks: z.array(BatchPreviewRowSchema), rekordboxOpen: z.boolean() })
 
 /** "Quitar" / "Devolver" one cue: the server records it, recalculates the track and says how it went. */
@@ -156,7 +154,6 @@ export const WritePlanSchema = z.object({
   backupNamePattern: str,
   message: str,
 })
-export type WritePlan = z.infer<typeof WritePlanSchema>
 export const WriteResponseSchema = z.object({
   dryRun: z.literal(false),
   results: z.record(str, WriteResultRow),
@@ -174,7 +171,6 @@ export type LastWrite = NonNullable<z.infer<typeof LastWriteSchema>['lastWrite']
 export const UndoWriteSchema = z.object({ restoredCount: num, skippedCount: num, message: str })
 
 export const HealthCheckItemSchema = z.object({ id: str, label: str, status: z.enum(['ok', 'warn', 'fail']), message: str, fix: str })
-export type HealthCheckItem = z.infer<typeof HealthCheckItemSchema>
 export const HealthReportSchema = z.object({
   ok: z.boolean(),
   ready_to_write: z.boolean(),
@@ -242,7 +238,6 @@ export const ThreeBandWaveformSchema = z.object({
   detail: z.object({ low: z.array(num), mid: z.array(num), high: z.array(num) }).optional(),
   preview: z.object({ low: z.array(num), mid: z.array(num), high: z.array(num) }).optional(),
 })
-export type ThreeBandWaveformResponse = z.infer<typeof ThreeBandWaveformSchema>
 
 const DeletePreviewShape = {
   key: str, contentId: str, title: str, path: str, playlists: z.array(str), cueCount: num, cascadeCounts: z.record(str, num),

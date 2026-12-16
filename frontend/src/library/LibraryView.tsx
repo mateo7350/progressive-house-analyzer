@@ -3,7 +3,7 @@
 // PHA's old user-made libraries are not shown any more (mate, 2026-12-12); their data and commands stay in the backend.
 import { artistLabel, isMissingArtist, trackLabel } from '../app/trackLabel'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { SECTIONS_LABEL, sectionsOf, type SectionsState } from './librarySections'
+import { SECTIONS_LABEL, type SectionsState } from './librarySections'
 import { Plus, X } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, pageContentStyle, segmentedItem, segmentedTrack, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'

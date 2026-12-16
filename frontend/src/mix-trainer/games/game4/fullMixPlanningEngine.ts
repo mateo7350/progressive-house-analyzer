@@ -120,8 +120,6 @@ export function isValidSectionDuration(quadratures: number): boolean {
   return quadratures === 0.5 || (Number.isInteger(quadratures) && quadratures >= 1)
 }
 
-export const VALID_SECTION_DURATIONS = [0.5, 1, 2, 3, 4, 5, 6, 7, 8] as const
-
 export interface SectionInputValidation {
   valid: boolean
   parsed: number | null
@@ -140,25 +138,6 @@ export function validateSectionQuadratureInput(text: string): SectionInputValida
   const n = Number(trimmed)
   if (Number.isNaN(n)) return { valid: false, parsed: null, error: 'not_a_number' }
   if (!isValidSectionDuration(n)) return { valid: false, parsed: null, error: 'invalid_duration' }
-  return { valid: true, parsed: n }
-}
-
-// ---- Loops (extra full repeats of a section) ----
-
-export function isValidLoopCount(loops: number): boolean {
-  return Number.isInteger(loops) && loops >= 0
-}
-
-/** Same explicit trim-then-parse-then-check discipline as
- * validateSectionQuadratureInput - loops must be a non-negative integer
- * (0, 1, 2, ...), never empty/negative/decimal/text, and never silently
- * coerced. */
-export function validateLoopsInput(text: string): SectionInputValidation {
-  const trimmed = text.trim()
-  if (trimmed === '') return { valid: false, parsed: null, error: 'empty' }
-  const n = Number(trimmed)
-  if (Number.isNaN(n)) return { valid: false, parsed: null, error: 'not_a_number' }
-  if (!isValidLoopCount(n)) return { valid: false, parsed: null, error: 'invalid_duration' }
   return { valid: true, parsed: n }
 }
 
@@ -453,74 +432,6 @@ export function unmatchedSectionsForMixSteps(sections: Section[], matches: Match
   return sections.filter((s) => deriveSectionOccurrences(s).every((o) => !matchedKeys.has(occurrenceKey(o))))
 }
 
-// ---- Memory Test comparison (MEMORY ACCURACY, docs/GAME4_FULL_MIX_PLANNING_SPEC_V1.md §17) ----
-// STRUCTURAL memory only (corrected this revision) - Pivot/Play/Close are
-// reused, fixed context during a Memory Test reconstruction pass (see
-// FullMixPlanningGame.tsx's startMemoryTest), never re-answered, so there
-// is no timing comparison here at all - only sections/loops (§17.2-style)
-// and matching (§17.3-style). ORIGINAL plan vs blind RECONSTRUCTION only -
-// never touches SectionGroundTruth (that comparison already happened,
-// independently, in PLAN VALIDATION above). Section.id/MatchLink.id are
-// never comparable across the two plans (the user re-adds sections/matches
-// from scratch during reconstruction) - every comparison below is keyed by
-// `order` (per track+phase list position), exactly how the UI itself
-// already labels section cards ("SECTION N" is `order`, never `id`).
-
-export type MemorySectionStatus = 'SAME' | 'BASE_DIFFERENT' | 'LOOP_LENGTH_DIFFERENT' | 'LOOP_COUNT_DIFFERENT' | 'LOOP_FORGOTTEN' | 'MISSING_SECTION' | 'EXTRA_SECTION'
-
-export interface MemorySectionComparison {
-  track: TrackSide
-  phase: Phase
-  order: number
-  status: MemorySectionStatus
-  original: Section | null
-  reconstructed: Section | null
-}
-
-function sortedByOrder(sections: Section[], track: TrackSide, phase: Phase): Section[] {
-  return sections.filter((s) => s.track === track && s.phase === phase).sort((a, b) => a.order - b.order)
-}
-
-/** Index-aligned by `order` within (track, phase) - see this file's module
- * comment above. A trailing original-only entry is MISSING_SECTION (the
- * user forgot it existed); a trailing reconstruction-only entry is
- * EXTRA_SECTION (the user invented one that wasn't there). LOOP_FORGOTTEN
- * takes priority over BASE_DIFFERENT when both differ, since "forgot the
- * loop entirely" is the more specific, more useful diagnosis. */
-export function compareMemorySections(original: Section[], reconstruction: Section[], track: TrackSide, phase: Phase): MemorySectionComparison[] {
-  const originalList = sortedByOrder(original, track, phase)
-  const reconList = sortedByOrder(reconstruction, track, phase)
-  const maxLen = Math.max(originalList.length, reconList.length)
-  const results: MemorySectionComparison[] = []
-  for (let i = 0; i < maxLen; i++) {
-    const o = originalList[i] ?? null
-    const r = reconList[i] ?? null
-    const order = (o ?? r)!.order
-    if (o && !r) {
-      results.push({ track, phase, order, status: 'MISSING_SECTION', original: o, reconstructed: null })
-      continue
-    }
-    if (!o && r) {
-      results.push({ track, phase, order, status: 'EXTRA_SECTION', original: null, reconstructed: r })
-      continue
-    }
-    if (!o || !r) continue
-    const baseSame = Math.abs(o.quadratures - r.quadratures) < 1e-9
-    const oLoopLength = o.loopLengthQuadratures > 0 ? o.loopLengthQuadratures : o.quadratures
-    const rLoopLength = r.loopLengthQuadratures > 0 ? r.loopLengthQuadratures : r.quadratures
-    let status: MemorySectionStatus
-    if (o.loops > 0 && r.loops === 0) status = 'LOOP_FORGOTTEN'
-    else if (!baseSame) status = 'BASE_DIFFERENT'
-    else if (o.loops !== r.loops) status = 'LOOP_COUNT_DIFFERENT'
-    else if (o.loops > 0 && Math.abs(oLoopLength - rLoopLength) >= 1e-9) status = 'LOOP_LENGTH_DIFFERENT'
-    else status = 'SAME'
-    results.push({ track, phase, order, status, original: o, reconstructed: r })
-  }
-  return results
-}
-
-export type MemoryMatchStatus = 'MATCHED' | 'MISSING_LINK' | 'EXTRA_LINK' | 'CHANGED_LINK'
-
 /** Occurrence identity that survives across `original`/`reconstruction`
  * (whose Section.ids never match - see this file's module comment):
  * `order` (which Section, by position) + `occurrenceType`/`loopIndex`
@@ -529,16 +440,6 @@ export interface OccurrenceOrderRef {
   order: number
   occurrenceType: OccurrenceType
   loopIndex?: number
-}
-
-export interface MemoryMatchComparison {
-  phase: Phase
-  status: MemoryMatchStatus
-  aRefs: OccurrenceOrderRef[]
-  bRefs: OccurrenceOrderRef[]
-  /** Only set for CHANGED_LINK - the original's bRefs, for showing what
-   * changed from ("remembered as B Section X" vs. "was actually B Section Y"). */
-  originalBRefs?: OccurrenceOrderRef[]
 }
 
 function resolveOccurrenceRefs(keys: string[], sections: Section[]): OccurrenceOrderRef[] {
@@ -553,51 +454,6 @@ function resolveOccurrenceRefs(keys: string[], sections: Section[]): OccurrenceO
     refs.push(ref)
   }
   return refs.sort((a, b) => a.order - b.order || a.occurrenceType.localeCompare(b.occurrenceType) || (a.loopIndex ?? 0) - (b.loopIndex ?? 0))
-}
-
-function refsKey(refs: OccurrenceOrderRef[]): string {
-  return refs.map((r) => (r.occurrenceType === 'loop' ? `${r.order}:loop:${r.loopIndex}` : `${r.order}:original`)).join(',')
-}
-
-/** Keyed by `aRefs` (never by MatchLink.id, which is never comparable
- * across the two plans - see this file's module comment). A pair present
- * in both with the same bRefs is MATCHED; same aRefs but different bRefs
- * is CHANGED_LINK (one entry, not a MISSING+EXTRA pair, since that more
- * accurately names what was actually misremembered). Occurrence-level
- * (order + occurrenceType/loopIndex), not just section-level - a link
- * remembered against the wrong loop repeat of the same section shows as
- * CHANGED_LINK too. */
-export function compareMemoryMatching(original: FullMixPlan, reconstruction: FullMixPlan, phase: Phase): MemoryMatchComparison[] {
-  const originalLinks = original.matches
-    .filter((m) => m.phase === phase)
-    .map((m) => ({ aRefs: resolveOccurrenceRefs(m.aOccurrenceKeys, original.sections), bRefs: resolveOccurrenceRefs(m.bOccurrenceKeys, original.sections) }))
-  const reconLinks = reconstruction.matches
-    .filter((m) => m.phase === phase)
-    .map((m) => ({ aRefs: resolveOccurrenceRefs(m.aOccurrenceKeys, reconstruction.sections), bRefs: resolveOccurrenceRefs(m.bOccurrenceKeys, reconstruction.sections) }))
-  const reconByAKey = new Map(reconLinks.map((l) => [refsKey(l.aRefs), l]))
-  const matchedReconKeys = new Set<string>()
-  const results: MemoryMatchComparison[] = []
-  for (const o of originalLinks) {
-    const k = refsKey(o.aRefs)
-    const r = reconByAKey.get(k)
-    if (!r) {
-      results.push({ phase, status: 'MISSING_LINK', aRefs: o.aRefs, bRefs: o.bRefs })
-      continue
-    }
-    matchedReconKeys.add(k)
-    if (refsKey(o.bRefs) === refsKey(r.bRefs)) {
-      results.push({ phase, status: 'MATCHED', aRefs: o.aRefs, bRefs: o.bRefs })
-    } else {
-      results.push({ phase, status: 'CHANGED_LINK', aRefs: o.aRefs, bRefs: r.bRefs, originalBRefs: o.bRefs })
-    }
-  }
-  for (const r of reconLinks) {
-    const k = refsKey(r.aRefs)
-    if (!matchedReconKeys.has(k) && !originalLinks.some((o) => refsKey(o.aRefs) === k)) {
-      results.push({ phase, status: 'EXTRA_LINK', aRefs: r.aRefs, bRefs: r.bRefs })
-    }
-  }
-  return results
 }
 
 // ---- Mix Step model (§20, docs/GAME4_FULL_MIX_PLANNING_SPEC_V1.md) ----

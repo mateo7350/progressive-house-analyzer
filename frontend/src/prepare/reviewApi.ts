@@ -11,7 +11,7 @@ import {
 } from '../api/reviewSchemas'
 import type { DecisionData } from './reviewLogic'
 
-export type { BatchPreviewRow, HealthCheckItem, HealthReport, LastWrite, ReviewListResponse, ThreeBandWaveformResponse, WritePlan, WriteResponse } from '../api/reviewSchemas'
+export type { HealthReport, LastWrite, WriteResponse } from '../api/reviewSchemas'
 
 const BASE = '/api/rekordbox-review'
 const NO_SERVER = 'No pude comunicarme con el servidor local. ¿Está corriendo el dev server?'

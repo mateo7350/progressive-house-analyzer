@@ -3,13 +3,12 @@
 // because the Subsonic download flow needs it. Kept deliberately plain - no cards, no
 // icons, no decoration - this is a technical config form.
 import { useEffect, useState } from 'react'
-import { colors, inputStyle, buttonPrimary, buttonSecondary, buttonGhost, buttonDisabled, cardStyle, pageContentStyle, pillStyle, FONT_MONO } from '../app/theme'
+import { colors, inputStyle, buttonPrimary, cardStyle, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import HealthCheckPanel from '../prepare/HealthCheckPanel'
 import LibraryBackfillPanel from './LibraryBackfillPanel'
-import type { z } from 'zod'
-import { apiFetchJson, apiTry } from '../api/client'
-import { ConfigSaveSchema, DownloadPlaylistErrorSchema, DownloadPlaylistStateSchema, LocalConfigSchema, PlaylistFoldersSchema, RealPlaylistsSchema, SubsonicStatusSchema } from '../api/settingsSchemas'
+import { apiTry } from '../api/client'
+import { ConfigSaveSchema, LocalConfigSchema, PlaylistFoldersSchema, RealPlaylistsSchema, SubsonicStatusSchema } from '../api/settingsSchemas'
 
 interface SettingsState {
   newOfficialLibraryPath: string
@@ -29,174 +28,6 @@ function Field({ label, placeholder, hint, value, onChange }: { label: string; p
       <div style={labelStyle}>{label}</div>
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} style={inputStyle} />
       <div style={hintStyle}>{hint}</div>
-    </div>
-  )
-}
-
-// ---- Download Playlist ("tandas") ----
-// The active playlist is where every new Discover download is appended
-// automatically (server side, see devserver/downloadPlaylists.ts). Actions
-// here persist immediately - no Save button - and never move or edit tracks
-// already in any playlist.
-type PlaylistState = z.infer<typeof DownloadPlaylistStateSchema>
-
-const PLAYLIST_API = '/api/bandcamp-proxy/playlists'
-
-function DownloadPlaylistSection() {
-  const [state, setState] = useState<PlaylistState | null>(null)
-  const [loadError, setLoadError] = useState(false)
-  const [mode, setMode] = useState<'idle' | 'choose' | 'create'>('idle')
-  const [newName, setNewName] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    void apiTry(PLAYLIST_API, DownloadPlaylistStateSchema).then((r) => { if (r.ok) setState(r.data); else setLoadError(true) })
-  }, [])
-
-  async function request(url: string, body: unknown): Promise<PlaylistState | null> {
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await apiFetchJson(url, { method: 'POST', body })
-      if (!res.ok) {
-        const err = DownloadPlaylistErrorSchema.safeParse(res.json)
-        const code = err.success ? err.data.error : null
-        setError(code === 'already_exists' ? 'Ya existe una playlist con ese nombre.' : code === 'invalid_name' ? 'Ese nombre no es válido.' : 'No se pudo completar la acción.')
-        return null
-      }
-      const next = DownloadPlaylistStateSchema.parse(res.json)
-      setState(next)
-      return next
-    } catch {
-      setError('No se pudo completar la acción.')
-      return null
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function select(id: string | null) {
-    const next = await request(`${PLAYLIST_API}/active`, { id })
-    if (next) setMode('idle')
-  }
-  async function create() {
-    if (!newName.trim() || busy) return
-    const next = await request(PLAYLIST_API, { name: newName })
-    if (next) {
-      setNewName('')
-      setMode('idle')
-    }
-  }
-
-  const active = state?.active ?? null
-  const playlists = state?.playlists ?? []
-  const toggle = (next: 'choose' | 'create') => {
-    setError(null)
-    setMode((m) => (m === next ? 'idle' : next))
-  }
-  const cantChoose = busy || playlists.length === 0
-
-  return (
-    <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden', marginTop: 20 }}>
-      <div style={{ padding: '16px 18px', borderBottom: `1px solid ${colors.divider}` }}>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>Download Playlist</div>
-        <div style={{ fontSize: 12, color: colors.textFaint, marginTop: 4 }}>Elegí dónde se agregarán automáticamente las próximas descargas.</div>
-      </div>
-
-      <div style={{ padding: '16px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, borderBottom: `1px solid ${colors.divider}` }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: colors.textFaint, marginBottom: 6 }}>Tanda activa</div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: active ? colors.text : colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {loadError ? 'No se pudieron leer las playlists' : state === null ? '…' : active ? active.name : 'Sin playlist activa'}
-          </div>
-          {active && (
-            <div style={{ fontFamily: FONT_MONO, fontSize: 11, color: colors.textFaint, marginTop: 4 }}>
-              {active.trackCount} {active.trackCount === 1 ? 'track' : 'tracks'}
-            </div>
-          )}
-        </div>
-        <div style={{ flex: 'none', textAlign: 'right' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: colors.textFaint, marginBottom: 6 }}>Estado</div>
-          {active ? <span style={pillStyle(colors.goodWash, colors.good)}>● Activa</span> : <span style={pillStyle(colors.neutralWash, colors.textDim)}>● Inactiva</span>}
-        </div>
-      </div>
-
-      <div style={{ padding: '14px 18px', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button onClick={() => toggle('choose')} disabled={cantChoose} style={cantChoose ? buttonDisabled : mode === 'choose' ? { ...buttonSecondary, borderColor: colors.accent } : buttonSecondary}>
-          Cambiar playlist
-        </button>
-        <button onClick={() => toggle('create')} disabled={busy} style={mode === 'create' ? { ...buttonSecondary, borderColor: colors.accent } : buttonSecondary}>
-          Crear nueva playlist
-        </button>
-        <button onClick={() => select(null)} disabled={busy || !active} style={busy || !active ? { ...buttonDisabled, border: 'none' } : buttonGhost}>
-          Sin playlist activa
-        </button>
-      </div>
-
-      {mode === 'choose' && (
-        <div style={{ borderTop: `1px solid ${colors.divider}`, padding: '8px 10px 10px' }}>
-          {playlists.map((p) => {
-            const isActive = active?.id === p.id
-            return (
-              <button
-                key={p.id}
-                onClick={() => (isActive ? setMode('idle') : select(p.id))}
-                disabled={busy}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  padding: 10,
-                  marginTop: 2,
-                  borderRadius: 8,
-                  border: `1px solid ${isActive ? 'oklch(0.60 0.135 280 / 0.5)' : 'transparent'}`,
-                  background: isActive ? colors.accentWash : 'transparent',
-                  color: colors.text,
-                  fontFamily: 'inherit',
-                  textAlign: 'left',
-                  cursor: busy ? 'default' : 'pointer',
-                }}
-              >
-                <span style={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', background: isActive ? colors.accent : colors.inputBorder }} />
-                <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-                <span style={{ fontFamily: FONT_MONO, fontSize: 11, color: colors.textFaint, flex: 'none' }}>
-                  {p.trackCount} {p.trackCount === 1 ? 'track' : 'tracks'}
-                </span>
-                {isActive && <span style={pillStyle(colors.accentWash, colors.accentHover)}>Activa</span>}
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {mode === 'create' && (
-        <div style={{ borderTop: `1px solid ${colors.divider}`, padding: '14px 18px', display: 'flex', gap: 10, alignItems: 'center' }}>
-          <input
-            autoFocus
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && create()}
-            placeholder="Nombre de la playlist (ej. PHA — Octubre 2026)"
-            style={inputStyle}
-          />
-          <button onClick={create} disabled={busy || !newName.trim()} style={busy || !newName.trim() ? buttonDisabled : buttonPrimary}>
-            Crear
-          </button>
-          <button onClick={() => toggle('create')} style={buttonGhost}>
-            Cancelar
-          </button>
-        </div>
-      )}
-
-      {error && <div style={{ padding: '0 18px 14px', fontSize: 12, color: colors.danger }}>{error}</div>}
-
-      {state && (
-        <div style={{ padding: '12px 18px', borderTop: `1px solid ${colors.divider}`, fontSize: 11.5, color: colors.textFaint, lineHeight: 1.6 }}>
-          Playlists .m3u8 de PHA, guardadas en <span style={{ fontFamily: FONT_MONO }}>{state.directory}</span>. Los tracks ya descargados no se mueven al cambiar de playlist.
-        </div>
-      )}
     </div>
   )
 }

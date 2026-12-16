@@ -9,7 +9,6 @@
 // data/new_library_analysis/<track_id>/ - never into output/ (legacy/
 // Codex-active namespace) and never into master.db. See that script's own
 // docstring for the full scope contract.
-import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
 import { existsSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -280,16 +279,4 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
     next()
   }
   return { handle, worker }
-}
-
-export function analysisProxyPlugin(): Plugin {
-  return {
-    name: 'pha-analysis-dev-proxy',
-    configureServer(server) {
-      const { handle, worker } = createAnalysisProxyApi()
-      worker.start()
-      server.httpServer?.once('close', () => worker.stopTicking())
-      server.middlewares.use(handle)
-    },
-  }
 }

@@ -337,38 +337,9 @@ export function splitArtistTitle(name: string): { artist: string; title: string 
   return { artist: name.slice(0, idx), title: name.slice(idx + 3) }
 }
 
-/** A decision taken on a plan that no longer exists counts as none: nothing on screen talks about it. */
-export function decisionLabel(entry: ReviewEntry): string {
-  return { pending: 'Sin aprobar', approved: 'Aprobado', corrected: 'Corregido' }[entry.stale ? 'pending' : entry.decision.status]
-}
-
 // ---------------------------------------------------------------- list / filters
 export function normalizePath(p: string | null | undefined): string {
   return (p ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
-}
-
-export function findEntryByPath(entries: ReviewEntry[], audioPath: string | undefined | null): ReviewEntry | undefined {
-  const want = normalizePath(audioPath)
-  return want ? entries.find((e) => normalizePath(e.path) === want) : undefined
-}
-
-/** Looks up a "Para revisar" entry by contentId - used by "Vocales" ("Ver este track en «Para revisar»") to jump
- * straight to the track a vocal answer just recomputed cues for, without the user having to search for it. */
-export function findEntryByContentId(entries: ReviewEntry[], contentId: string | undefined | null): ReviewEntry | undefined {
-  return contentId ? entries.find((e) => e.contentId === contentId) : undefined
-}
-
-/** The key vocal/melody/rhythm questions actually use for this entry - mirrors the Python pipeline's own
- * vocal_questions.context_key() (ctx["content_id"] or f"pha_{track_id}"): a New Official Library track's questions
- * are always keyed by its pipeline trackId (pha_<trackId>), even after the track gets imported into Rekordbox -
- * unlike entry.contentId itself, which DOES switch from null to the real Rekordbox content_id once imported (see
- * review_api.py's entry()). Matching vocal/melody/rhythm questions against entry.contentId directly silently found
- * nothing for any already-imported "new" track (2026-10-08 bug: "Preguntas" looked empty/muted even with real
- * unanswered questions - e.g. 3 real melody questions on an imported track, invisible because of this). 'old' and
- * 'dev' tracks are unaffected either way: their own context_id already equals entry.contentId from the start. */
-export function questionContentId(entry: Pick<ReviewEntry, 'source' | 'trackId' | 'contentId'>): string | null {
-  if (entry.source === 'new') return entry.trackId ? `pha_${entry.trackId}` : null
-  return entry.contentId
 }
 
 /** m:ss, truncated to whole seconds - mirrors review_flags.py's own `_mm_ss` exactly, so a clickable time button
@@ -381,12 +352,6 @@ export function mmSs(seconds: number): string {
 
 /** DOM id of ReviewSection's root - "Vocales" scrolls to it after selecting a track, since both sections share the same Prepare page. */
 export const REVIEW_SECTION_ANCHOR_ID = 'prepare-review-section'
-
-/** A flag severity that actually counts as a doubt - 'info' (e.g. UNIFIED_PHASE for a visible but non-blocking
- * autocorrection) is shown as a chip like any other but never makes a track "con dudas" on its own. */
-function isDoubtfulFlag(f: Pick<ReviewFlag, 'severity'>): boolean {
-  return f.severity !== 'info'
-}
 
 /** Which kinds of question are open on this track: the ones Dudas lists for it, plus the compás question a BLOQUEADO plan
  * always has (so a blocked track is a doubt even before the Dudas list has loaded). */
@@ -431,53 +396,6 @@ export function categoryOf(e: Pick<ReviewEntry, 'contentId' | 'status'> & { flag
   }
 }
 
-/** The list as it will be once the approvals being saved land: shown right away (the list does not wait for the
- * server). A failed save is NOT applied, so its track goes back into «Con dudas». Never used for what gets written
- * (that follows the server's own eligibility). */
-export function withPendingApprovals(entries: ReviewEntry[], saves: Record<string, PendingSave>): ReviewEntry[] {
-  if (!Object.values(saves).some((s) => s.status === 'saving')) return entries
-  return entries.map((e) => {
-    const s = saves[e.key]
-    return s?.status === 'saving' ? { ...e, stale: false, decision: { ...e.decision, status: s.optimisticStatus } } : e
-  })
-}
-
-
-/** Whether the "Corregir cues" tab has anything to actually correct - the tab always renders (never removed), but
- * a track whose only flag is "preguntas de voz sin responder" has nothing wrong with its cues specifically; used to
- * show that tab in a muted style instead of hiding it. */
-export function hasCueDoubts(e: Pick<ReviewEntry, 'flags' | 'stale'>): boolean {
-  return e.stale || e.flags.length > 0
-}
-
-/** "Para revisar": TODOS (con dudas) + Q_<kind> (one kind of question) + PROCESO + ERRORES + AL_DIA.
- * "Escribir": PENDIENTES_ESCRIBIR + APROBADOS + ESCRIBIBLES. Any other value is a flag code (a chip). */
-export type ReviewFilter = `SECC_${'sin_marcar' | 'parciales' | 'completas'}` | 'TODOS' | 'PROCESO' | 'ERRORES' | 'AL_DIA' | 'PENDIENTES_ESCRIBIR' | 'APROBADOS' | 'ESCRIBIBLES' | `Q_${DudaKind}` | string
-
-export function filterEntries(entries: ReviewEntry[], filter: ReviewFilter, query = '', qi: QuestionIndex = {}): ReviewEntry[] {
-  const q = query.trim().toLowerCase()
-  return entries.filter((e) => {
-    if (q && !e.name.toLowerCase().includes(q)) return false
-    const cat = categoryOf(e, qi)
-    if (filter === 'TODOS') return cat === 'duda'
-    if (filter.startsWith('Q_')) return openKinds(e, qi).some((k) => `Q_${k}` === filter)
-    if (filter.startsWith('SECC_')) return e.status === 'vigente' && e.sectionsState === filter.slice(5)
-    if (filter === 'PROCESO') return cat === 'proceso'
-    if (filter === 'ERRORES') return cat === 'error'
-    if (filter === 'AL_DIA') return cat === 'al_dia'
-    if (filter === 'ESCRIBIBLES') return cat === 'duda' || cat === 'al_dia' // nothing to process, nothing failed
-    if (filter === 'APROBADOS') return e.decision.status !== 'pending' && !e.stale && (cat === 'duda' || cat === 'al_dia')
-    if (filter === 'PENDIENTES_ESCRIBIR') return e.eligible && e.wouldWrite === true // exactly batchWritable()
-    return e.flags.some((f) => f.code === filter)
-  })
-}
-
-export function countByReason(entries: ReviewEntry[]): Array<{ code: string; count: number }> {
-  const counts = new Map<string, number>()
-  for (const e of entries) for (const f of e.flags) counts.set(f.code, (counts.get(f.code) ?? 0) + 1)
-  return [...counts.entries()].map(([code, count]) => ({ code, count })).sort((a, b) => REASON_ORDER.indexOf(a.code) - REASON_ORDER.indexOf(b.code))
-}
-
 /** Tracks the batch button would write: eligible, and writing them would change Rekordbox. */
 export function batchWritable(entries: ReviewEntry[]): ReviewEntry[] {
   return entries.filter((e) => e.eligible && e.wouldWrite === true)
@@ -489,10 +407,6 @@ export function writeMark(e: Pick<ReviewEntry, 'status' | 'eligible' | 'wouldWri
   if (e.status !== 'vigente') return null
   if (e.wouldWrite === false) return 'written'
   return e.eligible && e.wouldWrite === true ? 'pending' : null
-}
-
-export function cleanPending(entries: ReviewEntry[]): ReviewEntry[] {
-  return entries.filter((e) => e.inRekordbox && e.summary.auto_eligible && e.decision.status === 'pending')
 }
 
 // ---------------------------------------------------------------- draft editing
@@ -554,62 +468,6 @@ export function isDirty(draft: DecisionData, saved: DecisionData): boolean {
   return !sameCorrections(draft, saved)
 }
 
-export function setPhase(d: DecisionData, phase: number): DecisionData {
-  if (!Number.isInteger(phase) || phase < 0 || phase > 3) return d
-  return { ...d, phase_offset_beats: phase }
-}
-
-const clamp64 = (n: number) => Math.max(-64, Math.min(64, n))
-
-export function shiftAll(d: DecisionData, unit: 'bars' | 'beats', delta: number): DecisionData {
-  return { ...d, global_shift: { ...d.global_shift, [unit]: clamp64(d.global_shift[unit] + delta) } }
-}
-
-/** "Empieza acá": how many whole bars to add to "correr todos los cues" so that the 8-bar phrase grid the current
- * cues sit on (preview.after, which already reflects ``d``) starts at the bar nearest to ``startMs`` (where the
- * player is). The nearest equivalent is chosen (-3..+4 bars). Returns exactly what pressing "±1 compás" that many
- * times gives - the same decision field, nothing new is written - or null when there is no grid/cue to measure from. */
-export function startHereDraft(d: DecisionData, preview: { after: PreviewCue[]; grid: Array<[number, number]> }, startMs: number): { draft: DecisionData; deltaBars: number } | null {
-  const ref = preview.after.find((c) => c.absolutePulse != null)
-  if (!ref || preview.grid.length === 0) return null
-  let nearest = 0
-  for (let i = 1; i < preview.grid.length; i++) if (Math.abs((preview.grid[i]?.[0] ?? 0) - startMs) < Math.abs((preview.grid[nearest]?.[0] ?? 0) - startMs)) nearest = i
-  const bars = Math.round((nearest + 1 - (ref.absolutePulse as number)) / 4)
-  let delta = ((bars % 8) + 8) % 8
-  if (delta > 4) delta -= 8
-  return { draft: shiftAll(d, 'bars', delta), deltaBars: delta }
-}
-
-export function moveCue(d: DecisionData, index: number, deltaBars: number): DecisionData {
-  const cur = d.cue_overrides[String(index)]
-  if (cur && cur.action === 'delete') return d
-  const bars = clamp64((cur && cur.action === 'move' ? cur.bars : 0) + deltaBars)
-  const next = { ...d.cue_overrides }
-  if (bars === 0) delete next[String(index)]
-  else next[String(index)] = { action: 'move', bars }
-  return { ...d, cue_overrides: next }
-}
-
-export function toggleDeleteCue(d: DecisionData, index: number): DecisionData {
-  const next = { ...d.cue_overrides }
-  if (next[String(index)]?.action === 'delete') delete next[String(index)]
-  else next[String(index)] = { action: 'delete' }
-  return { ...d, cue_overrides: next }
-}
-
-export function resetCue(d: DecisionData, index: number): DecisionData {
-  const next = { ...d.cue_overrides }
-  delete next[String(index)]
-  return { ...d, cue_overrides: next }
-}
-
-export function cueOverrideLabel(d: DecisionData, index: number | null): string {
-  if (index === null) return ''
-  const o = d.cue_overrides[String(index)]
-  if (!o) return ''
-  return o.action === 'delete' ? 'Quitado' : `${o.bars > 0 ? '+' : ''}${o.bars} ${Math.abs(o.bars) === 1 ? 'compás' : 'compases'}`
-}
-
 // ---------------------------------------------------------------- write button rule
 export interface WriteInput {
   entry: ReviewEntry | undefined
@@ -650,44 +508,6 @@ export function writeState(i: WriteInput): { enabled: boolean; reason: string | 
   if (i.noChange && !i.noChangeConfirmed) return no(`${NO_CHANGE_MESSAGE} Cambiá algo o confirmá que querés guardar igual.`)
   if (!e.eligible) return no(e.eligibilityReason || 'Este track todavía no se puede escribir.')
   return { enabled: true, reason: null }
-}
-
-/** One approval being saved in the background ('saving') or whose save failed ('failed', kept until the user retries
- * it or closes the notice on purpose). Keyed by track key in ReviewState.saves. */
-export interface PendingSave {
-  name: string
-  status: 'saving' | 'failed'
-  /** What the approval will set once saved (the list shows it right away). */
-  optimisticStatus: 'approved' | 'corrected'
-  message?: string
-  draft: DecisionData
-}
-
-/** Writing to Rekordbox is refused while any approval is still being saved or failed to save (and the user has not
- * closed that notice): the server could still hold an older approval of that track, and writing it would put cues in
- * Rekordbox that the user never approved. Null when nothing blocks. */
-export function saveBlockReason(saves: Record<string, PendingSave>): string | null {
-  const all = Object.values(saves)
-  const failed = all.filter((s) => s.status === 'failed')
-  if (failed.length) {
-    return `No se puede escribir: ${failed.length === 1 ? `la aprobación de «${failed[0]?.name ?? '?'}» no se guardó` : `${failed.length} aprobaciones no se guardaron`}. Reintentala o cerrá el aviso rojo de arriba.`
-  }
-  const saving = all.filter((s) => s.status === 'saving').length
-  if (saving) return `Esperá: ${saving === 1 ? 'hay una aprobación guardándose' : `hay ${saving} aprobaciones guardándose`}.`
-  return null
-}
-
-export interface ApproveInput {
-  entry: ReviewEntry
-  writing: boolean
-  blockedByNoChange: boolean
-}
-
-/** Whether "Aprobar" / "Sí, está bien" can be pressed right now - the SAME rule for both buttons of the redesigned
- * detail panel (the default "¿Está bien así?" prompt and the "Aprobar" button inside the adjust section), so
- * collapsing/expanding the adjust section never changes what counts as approvable. */
-export function canApproveEntry(i: ApproveInput): boolean {
-  return i.entry.inRekordbox && i.entry.hasGrid && !i.entry.flags.some((f) => f.severity === 'blocker') && !i.writing && !i.blockedByNoChange
 }
 
 // ---------------------------------------------------------------- "this changes nothing" guard
@@ -786,25 +606,6 @@ export function changeSummary(p: ReviewPreview | null | undefined): ChangeSummar
   return { moved, unchanged, ...(relabelled ? { relabelled } : {}), removed, total: p.after.length, noChange: moved === 0 && relabelled === 0 && p.currentInRekordbox.length === p.after.length }
 }
 
-/** "3 cues movidos, 7 sin cambios" (+ ", 1 quitado" when Rekordbox has more cues than the option). */
-export function changeText(s: ChangeSummary): string {
-  const parts = [`${s.moved} ${s.moved === 1 ? 'cue movido' : 'cues movidos'}`, `${s.unchanged} sin cambios`]
-  if (s.relabelled) parts.push(`${s.relabelled} con comentario nuevo`)
-  if (s.removed > 0) parts.push(`${s.removed} ${s.removed === 1 ? 'quitado' : 'quitados'}`)
-  return parts.join(', ')
-}
-
-export type CueStatus = 'proposed' | 'approved' | 'written' | null
-
-/** Memory-cue stage derived from persisted state (not React state) for the selected Prepare track. */
-export function overlayMemoryCueStatus(e: ReviewEntry | undefined): CueStatus {
-  if (!e || !e.inRekordbox) return null
-  const usable = e.decision.status !== 'pending' && !e.stale
-  if (usable && e.dbMatchesDecision === true) return 'written'
-  if (usable) return 'approved'
-  return 'proposed'
-}
-
 // ---------------------------------------------------------------- CDJ-style waveform (dj-ui/CDJWaveform + CDJOverview)
 // "Para revisar"'s waveform is the SAME Rekordbox-style renderer Mix Trainer already uses
 // (frontend/src/dj-ui/CDJWaveform.tsx: zoomed detail rail, + CDJOverview.tsx: full-track rail below it) - never
@@ -868,31 +669,6 @@ export function cueMarkers(cues: Array<{ ms: number | null; index: number | null
   return cues
     .filter((c) => c.ms !== null)
     .map((c) => ({ timeSeconds: (c.ms as number) / 1000, label: '', color: colorForCue(c.color_label), style: 'solid' as const, glow: c.index === selectedIndex ? 12 : 6 }))
-}
-
-/** Same as cueMarkers, but a cue whose index is in `trimCandidates` (the "+10 cues" suggestion, point 6 of the
- * 2026-10-09 redesign) gets this app's own existing "less emphasis" convention - dashed, low glow, exactly how
- * gridMarkers already dims an off-beat pulse - instead of its normal solid/bright marker, so the suggestion
- * shows directly on the waveform without a separate list/box. `flickerBright` briefly forces the normal bright
- * look back on for a candidate cue (the few alternating frames right when a track first goes over the limit);
- * ReviewSection.tsx drives that timing - this function only ever renders whichever single state it's told. */
-export function cueMarkersWithTrimDimming(
-  cues: Array<{ ms: number | null; index: number | null; color_label: string | null }>,
-  colorForCue: (label: string | null) => string,
-  selectedIndex: number | null,
-  trimCandidates: Set<number>,
-  flickerBright: boolean,
-): WaveformMarker[] {
-  return cues
-    .filter((c) => c.ms !== null)
-    .map((c) => {
-      const dim = c.index !== null && trimCandidates.has(c.index) && !flickerBright
-      return {
-        timeSeconds: (c.ms as number) / 1000, label: '', color: colorForCue(c.color_label),
-        style: dim ? ('dashed' as const) : ('solid' as const),
-        glow: dim ? 2 : (c.index === selectedIndex ? 12 : 6),
-      }
-    })
 }
 
 /** One translucent block per proposed cue's section - from the cue to the next cue (the last one to the end of the
@@ -1017,86 +793,10 @@ export function formatMs(ms: number | null | undefined): string {
   return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`
 }
 
-/** A movement in pulses spoken like a DJ: "+2 pulsos", "−1 compás", "+1 compás y 2 pulsos". */
-export function shiftText(beats: number | null | undefined): string {
-  if (beats === null || beats === undefined || beats === 0) return 'sin corrimiento'
-  const a = Math.abs(beats)
-  const bars = Math.floor(a / 4)
-  const pulses = a % 4
-  const parts = [bars ? `${bars} ${bars === 1 ? 'compás' : 'compases'}` : '', pulses ? `${pulses} ${pulses === 1 ? 'pulso' : 'pulsos'}` : ''].filter(Boolean)
-  return `${beats < 0 ? '−' : '+'}${parts.join(' y ')}`
-}
-
-export const shiftLabel = shiftText
-
-/** The user's corrections to ALL cues, in bars and pulses. */
-export function globalShiftText(shift: { bars: number; beats: number }): string {
-  if (!shift.bars && !shift.beats) return 'ninguno'
-  return [shift.bars ? shiftText(shift.bars * 4) : '', shift.beats ? shiftText(shift.beats) : ''].filter(Boolean).join(' · ')
-}
-
 // ---------------------------------------------------------------- bars and pulses
 export function barPulseLabel(bar: number | null | undefined, pulse: number | null | undefined): string {
   if (bar === null || bar === undefined || pulse === null || pulse === undefined) return '—'
   return bar >= 1 ? `Compás ${bar} · pulso ${pulse}` : `Antes del compás 1 · pulso ${pulse}`
-}
-
-export function barPulseShort(bar: number | null | undefined, pulse: number | null | undefined): string {
-  if (bar === null || bar === undefined || pulse === null || pulse === undefined) return '—'
-  return bar >= 1 ? `${bar} · ${pulse}` : `0 · ${pulse}`
-}
-
-/** "phase k" in one sentence: the real bar starts on the Rekordbox pulses whose beat_in_bar == k + 1. */
-export function phaseSentence(phase: number): string {
-  return `El compás real empieza en el pulso ${barBeatInBar(phase)} de la grilla de Rekordbox.`
-}
-
-export interface CueComparisonRow {
-  index: number
-  state: string
-  colorLabel: string | null
-  current: string
-  currentMs: number | null
-  analyzer: string
-  after: string | null
-  afterMs: number | null
-  shift: number | null
-  byPhase: string[]
-}
-
-/** One row per proposed cue: today in Rekordbox, where the analysis put it, the result of the chosen decision, and each phase 0..3. */
-export function cueComparison(p: ReviewPreview): CueComparisonRow[] {
-  const used = new Set<number>()
-  const afterByIndex = new Map(p.after.map((c) => [c.index, c]))
-  return p.proposal
-    .filter((c) => c.index !== null)
-    .map((c) => {
-      const ref = c.analyzer_ms
-      let best: CurrentCue | null = null
-      p.currentInRekordbox.forEach((cur, i) => {
-        // by colour (one per state): the comment is free text (harmonic arc, "Voz", or nothing)
-        if (used.has(i) || (c.color === null ? cur.comment !== c.cue : cur.color !== c.color)) return
-        if (best === null || Math.abs(cur.ms - ref) < Math.abs(best.ms - ref)) best = cur
-      })
-      if (best) used.add(p.currentInRekordbox.indexOf(best))
-      const cur = best as CurrentCue | null
-      const after = afterByIndex.get(c.index)
-      return {
-        index: c.index as number,
-        state: c.state_bits ?? c.cue.replace('PHA ', ''),
-        colorLabel: c.color_label,
-        current: cur ? barPulseLabel(cur.bar, cur.pulse) : 'No está en Rekordbox',
-        currentMs: cur ? cur.ms : null,
-        analyzer: barPulseLabel(c.analyzer_bar ?? null, c.analyzer_pulse ?? null),
-        after: after ? barPulseLabel(after.bar, after.pulse) : null,
-        afterMs: after ? after.ms : null,
-        shift: after ? after.shift_beats : null,
-        byPhase: [0, 1, 2, 3].map((k) => {
-          const pc = p.phases[String(k)]?.cues.find((x) => x.index === c.index)
-          return pc ? barPulseShort(pc.bar, pc.pulse) : '—'
-        }),
-      }
-    })
 }
 
 // ---------------------------------------------------------------- "listen without leaving the app" (redesign point 0)
@@ -1107,106 +807,6 @@ export function firstCueMs(preview: Pick<ReviewPreview, 'after'>): number | null
   if (!first) return null
   const ms = first.ms ?? first.simple_ms ?? first.analyzer_ms
   return ms === null || ms === undefined ? null : ms
-}
-
-// ---------------------------------------------------------------- OVER_LIMIT trim suggestion
-/** 1 = the cue enters a section WITH voice (pink/purple/orange/red) - cut only as a last resort.
- * 2 = no voice but has harmony (yellow/blue) - cut second.
- * 3 = no voice and no harmony (green/aquamarine) - cut first.
- * Matches src/rekordbox_memorycue_colors.py's real bits->color table exactly: state_bits is "HVR"
- * (Harmonic, Vocal, Rhythm), and the color is decided by the state the cue ENTERS, not the one it leaves.
- * Melody V1 tracks (state_scheme 'MVR') use the same tiers with Melody in Harmony's place: tier 2 = melody without
- * voice, tier 3 = neither voice nor melody.
- * Harmonic Compatibility tracks (state_scheme 'HARM', 2026-10-16) have no separate harmony/melody axis - only Voz
- * and an arc color with its own confidence: tier 3 = Neutro, tier 2 = a colored section ARC_LOW_CONFIDENCE already
- * flagged as shaky, tier 1 = voice OR a confidently-colored section (last resort either way). */
-export type CueTrimTier = 1 | 2 | 3
-
-export const CUE_TRIM_REASON: Record<CueTrimTier, string> = {
-  3: 'Se sugiere sacar este cue: da entrada a una sección sin voz ni armonía.',
-  2: 'Se sugiere sacar este cue: da entrada a una sección con armonía pero sin voz.',
-  1: 'Se sugiere sacar este cue como último recurso: da entrada a una sección con voz.',
-}
-
-export const CUE_TRIM_REASON_MELODY: Record<CueTrimTier, string> = {
-  3: 'Se sugiere sacar este cue: da entrada a una sección sin voz ni melodía.',
-  2: 'Se sugiere sacar este cue: da entrada a una sección con melodía pero sin voz.',
-  1: 'Se sugiere sacar este cue como último recurso: da entrada a una sección con voz.',
-}
-
-/** Harmonic Compatibility (2026-10-16): there is no separate "harmony/melody" concept here, only Voz and an arc
- * color with its own confidence - tier 2 is "colored but ARC_LOW_CONFIDENCE already flagged it", not "has harmony". */
-export const CUE_TRIM_REASON_HARM: Record<CueTrimTier, string> = {
-  3: 'Se sugiere sacar este cue: da entrada a una sección Neutra (sin color).',
-  2: 'Se sugiere sacar este cue: da entrada a una sección con confianza baja en el color.',
-  1: 'Se sugiere sacar este cue como último recurso: da entrada a una sección con voz o con color de confianza alta.',
-}
-
-function trimReason(tier: CueTrimTier, scheme: string | undefined): string {
-  if (scheme === 'HARM') return CUE_TRIM_REASON_HARM[tier]
-  return (scheme === 'MVR' ? CUE_TRIM_REASON_MELODY : CUE_TRIM_REASON)[tier]
-}
-
-export interface CueTrimSuggestion {
-  index: number
-  tier: CueTrimTier
-  reasonEs: string
-}
-
-function cueTier(stateBits: string, scheme: string | undefined, quadrature: number | null | undefined, lowConfidenceQuadratures: ReadonlySet<number>): CueTrimTier {
-  const vocal = stateBits[1] === '1'
-  if (vocal) return 1
-  if (scheme === 'HARM') {
-    // digit '0' = Neutro (cut first); otherwise a colored arc - ARC_LOW_CONFIDENCE already marks which quadratures
-    // had a shaky fit, so THAT (not "has harmony/melody", which doesn't exist in this scheme) decides tier 2 vs 1.
-    if (stateBits[0] === '0') return 3
-    if (quadrature != null && lowConfidenceQuadratures.has(quadrature)) return 2
-    return 1
-  }
-  const harmonic = stateBits[0] === '1'
-  if (harmonic) return 2
-  return 3
-}
-
-function cueEffectiveMs(c: PreviewCue): number | null {
-  const ms = c.ms ?? c.simple_ms ?? c.analyzer_ms
-  return ms === null || ms === undefined ? null : ms
-}
-
-/** Which of the currently-active cues (preview.after - already excludes whatever the user removed by hand) to
- * suggest removing to get down to `limit` (10, Rekordbox's real hot-cue max). Cut order: tier 3 first, then 2,
- * then 1 only if still needed; within a tier, the SHORTEST section is suggested first (the longest is kept
- * longest). A cue with no known next cue (the last one in time order) has no way to know its own section length
- * without a track-duration field this data doesn't carry - treated as `Infinity` (never cut first within its
- * tier) rather than guessed. Pure and read-only: the caller decides whether to actually apply each suggestion via
- * toggleDeleteCue - this never mutates a draft or writes anything. */
-export function suggestedCueTrim(cues: PreviewCue[], limit = 10, lowConfidenceQuadratures: ReadonlySet<number> = new Set()): CueTrimSuggestion[] {
-  if (cues.length <= limit) return []
-  const byTime = [...cues]
-    .map((c) => ({ cue: c, ms: cueEffectiveMs(c) }))
-    .filter((x): x is { cue: PreviewCue; ms: number } => x.ms !== null)
-    .sort((a, b) => a.ms - b.ms)
-
-  const withLength = byTime.map((x, i) => ({
-    index: x.cue.index,
-    tier: cueTier(x.cue.state_bits, x.cue.state_scheme, x.cue.quadrature, lowConfidenceQuadratures),
-    scheme: x.cue.state_scheme,
-    lengthMs: (byTime[i + 1] ? byTime[i + 1]!.ms - x.ms : Infinity),
-  }))
-
-  const excess = cues.length - limit
-  const candidates: Array<{ index: number | null; tier: CueTrimTier; scheme: string | undefined }> = []
-  for (const tier of [3, 2, 1] as const) {
-    withLength
-      .filter((c) => c.tier === tier)
-      .sort((a, b) => a.lengthMs - b.lengthMs)
-      .forEach((c) => candidates.push({ index: c.index, tier: c.tier, scheme: c.scheme }))
-  }
-
-  return candidates
-    .filter((c): c is { index: number; tier: CueTrimTier; scheme: string | undefined } => c.index !== null)
-    .slice(0, excess)
-    .map((c) => ({ index: c.index, tier: c.tier, reasonEs: trimReason(c.tier, c.scheme) }))
 }
 
 /** Seconds of context played before/after the cue by default - mirrors vocalLogic.CLIP_CONTEXT_PAD_SECONDS's role. */

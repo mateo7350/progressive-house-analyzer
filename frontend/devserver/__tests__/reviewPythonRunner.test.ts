@@ -7,12 +7,11 @@
 //     --target es2020 --esModuleInterop --skipLibCheck --ignoreConfig --types node
 //   node <tmpdir>/devserver/__tests__/reviewPythonRunner.test.js
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REVIEW_BASE, createReviewHandler } from '../reviewGuards'
 import { WORKER_ALLOWED_COMMANDS, createReviewPythonRunner, type RunPython, type WorkerManagerLike } from '../pythonWorker'
-import { activeReviewRunner, createReviewRunner, rekordboxReviewPlugin } from '../rekordboxReviewPlugin'
+import { activeReviewRunner, createReviewApi, createReviewRunner } from '../rekordboxReviewPlugin'
 
 let passed = 0
 async function test(name: string, fn: () => Promise<void> | void) {
@@ -135,19 +134,18 @@ async function main() {
     await runner.close()
   })
 
-  await test('the real plugin, variable missing: configuring the server starts no long-lived process', async () => {
+  await test('the real review API, variable missing: creating it starts no long-lived process', async () => {
     const saved = process.env.PHA_PYTHON_WORKERS
     delete process.env.PHA_PYTHON_WORKERS
     try {
-      const plugin = rekordboxReviewPlugin()
-      ;(plugin.configureServer as unknown as (s: unknown) => void)({ httpServer: new EventEmitter(), middlewares: { use() {} } })
+      createReviewApi()
       assert.equal(activeReviewRunner().manager, null)
     } finally {
       if (saved !== undefined) process.env.PHA_PYTHON_WORKERS = saved
     }
   })
 
-  await test('plugin lifecycle: a runner per server; a Vite restart and the server closing shut each one down', async () => {
+  await test('lifecycle: a runner per server; a new one and closing the server shut each one down', async () => {
     const log: string[] = []
     let n = 0
     const makeRunner = () => {
@@ -155,21 +153,13 @@ async function main() {
       log.push(`create ${id}`)
       return { runPython: async () => ({ ok: true }), manager: null, close: async () => { log.push(`close ${id}`) } }
     }
-    const configure = (plugin: ReturnType<typeof rekordboxReviewPlugin>, httpServer: EventEmitter) =>
-      (plugin.configureServer as unknown as (s: unknown) => void)({ httpServer, middlewares: { use() {} } })
-    // Vite restart = a NEW plugin instance for the new server is configured, then the old server is closed.
-    const first = rekordboxReviewPlugin({ createRunner: makeRunner })
-    const http1 = new EventEmitter()
-    configure(first, http1)
-    const second = rekordboxReviewPlugin({ createRunner: makeRunner })
-    const http2 = new EventEmitter()
-    configure(second, http2)
-    assert.ok(log.includes('close 1'), 'the previous runner is closed as soon as the new server is configured')
-    http1.emit('close')
-    await (first.closeBundle as unknown as () => Promise<void>)()
+    // Vite restart = a NEW API for the new server is created, then the old server is closed.
+    const first = createReviewApi({ createRunner: makeRunner })
+    const second = createReviewApi({ createRunner: makeRunner })
+    assert.ok(log.includes('close 1'), 'the previous runner is closed as soon as the new one exists')
+    await first.close()
     assert.ok(!log.includes('close 2'), 'closing the OLD server never touches the new runner')
-    http2.emit('close')
-    await (second.closeBundle as unknown as () => Promise<void>)()
+    await second.close()
     assert.ok(log.includes('close 2'))
   })
 
@@ -179,11 +169,9 @@ async function main() {
       seen.push(env)
       return { runPython: async () => ({ ok: true }), manager: null, close: async () => {} }
     }
-    const configure = (plugin: ReturnType<typeof rekordboxReviewPlugin>) =>
-      (plugin.configureServer as unknown as (s: unknown) => void)({ httpServer: new EventEmitter(), middlewares: { use() {} } })
-    configure(rekordboxReviewPlugin({ pythonWorkers: 'on', createRunner: spyRunner }))
-    configure(rekordboxReviewPlugin({ pythonWorkers: 'off', createRunner: spyRunner }))
-    configure(rekordboxReviewPlugin({ createRunner: spyRunner })) // no value from the config -> process.env
+    createReviewApi({ pythonWorkers: 'on', createRunner: spyRunner })
+    createReviewApi({ pythonWorkers: 'off', createRunner: spyRunner })
+    createReviewApi({ createRunner: spyRunner })
     assert.deepEqual(seen[0], { PHA_PYTHON_WORKERS: 'on' })
     assert.deepEqual(seen[1], { PHA_PYTHON_WORKERS: 'off' })
     assert.equal(seen[2], process.env)

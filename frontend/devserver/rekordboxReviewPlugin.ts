@@ -5,7 +5,6 @@
 //
 // One route is not JSON: GET cue-audio streams the audio of one review entry. The client sends the entry's key; the
 // filesystem path is always resolved server-side (review_api.py's `preview`), never read out of the request.
-import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
 import { existsSync } from 'node:fs'
 import { execFile, spawn } from 'node:child_process'
@@ -262,21 +261,4 @@ export function createReviewApi(options: ReviewApiOptions = {}): ReviewApi {
     send(out.status, out.body)
   }
   return { handle, close: () => runner.close() }
-}
-
-export function rekordboxReviewPlugin(options: ReviewApiOptions = {}): Plugin {
-  let own: ReviewApi | null = null
-  return {
-    name: 'rekordbox-review-dev-proxy',
-    configureServer(server) {
-      const api = createReviewApi(options)
-      own = api
-      server.httpServer?.once('close', () => void api.close())
-      server.middlewares.use(api.handle)
-    },
-    // Vite closes the plugin container when the dev server closes or restarts.
-    async closeBundle() {
-      await own?.close()
-    },
-  }
 }

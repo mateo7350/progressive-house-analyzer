@@ -7,7 +7,7 @@
 import { artistLabel } from '../app/trackLabel'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Move, Save } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
+import { colors, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import CDJScreen from '../dj-ui/CDJScreen'
 import { createMockWaveformSource } from '../dj-ui/waveformSource'
@@ -15,15 +15,7 @@ import type { DeckState } from '../dj-ui/mockData'
 import type { Marker } from '../dj-ui/markers'
 import { loadHalfQuadratureGrid, type HalfQuadratureGrid } from '../data/halfQuadratureGridData'
 import { findNearestHalfQuadraturePosition } from '../mix-trainer/games/game3/freePivotEnergyEngine'
-import {
-  deriveSections,
-  validateBoundaries,
-  canAddBoundary,
-  halfQuadratureIndexToLabel,
-  CURRENT_VERSION,
-  type GroundTruthBoundary,
-  type SectionGroundTruth,
-} from './sectionGroundTruth'
+import { deriveSections, validateBoundaries, canAddBoundary, halfQuadratureIndexToLabel, type GroundTruthBoundary, type SectionGroundTruth } from './sectionGroundTruth'
 import { apiFetchJson, apiGet } from '../api/client'
 import { PrepareStatusSchema, SectionGroundTruthGetSchema, SectionGroundTruthSaveSchema, SyncResultSchema } from '../api/phaSchemas'
 interface Props {

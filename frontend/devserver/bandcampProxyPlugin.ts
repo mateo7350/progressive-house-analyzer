@@ -16,7 +16,6 @@
 // ever GETs public pages, exactly like a browser loading them once. This
 // file is entirely separate from the Python Analyzer/legacy pipeline - it
 // only runs inside Vite's own dev server process.
-import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, copyFileSync, readFileSync } from 'node:fs'
 import { join, extname } from 'node:path'
@@ -27,7 +26,6 @@ import { pipeline } from 'node:stream/promises'
 import * as subsonic from './subsonicClient'
 import type { SubsonicCredentials } from './subsonicClient'
 import { readLocalConfig, writeLocalConfig, DEFAULT_CONFIG_DIR } from './localConfig'
-import { listPlaylists, getActivePlaylist, createPlaylist, setActivePlaylist, playlistsDir, PlaylistError } from './downloadPlaylists'
 import { cleanTag, stripArtistPrefix, tagDownloadedFile, finalizeDownload, validateRatingAndColor } from './downloadFinalize'
 import { registerImportedTrack, ImportRegistrationConflictError, type RegistryWriterOptions } from './registryWriter'
 import { safeFilename, resolveNonCollidingPath, readRawBody, writeSidecar } from './localFileHelpers'
@@ -274,11 +272,6 @@ function scanNewOfficialLibrary(libraryPath: string): { filesFound: number; trac
   }
 
   return { filesFound, tracks, invalid }
-}
-
-// Everything the Settings "Download Playlist" section needs in one shape.
-function playlistState() {
-  return { directory: playlistsDir(DEFAULT_CONFIG_DIR), playlists: listPlaylists(DEFAULT_CONFIG_DIR), active: getActivePlaylist(DEFAULT_CONFIG_DIR) }
 }
 
 /** This plugin's request handler, independent of Vite: devserver/phaApi.ts chains it with the others, for the
@@ -689,49 +682,6 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
       return
     }
 
-    // ---- Download Playlists ("tandas") - see downloadPlaylists.ts ----
-
-    if (reqUrl.pathname === '/api/bandcamp-proxy/playlists' && req.method === 'GET') {
-      sendJson(200, playlistState())
-      return
-    }
-
-    if (reqUrl.pathname === '/api/bandcamp-proxy/playlists' && req.method === 'POST') {
-      let body: Record<string, unknown>
-      try {
-        body = await readJsonBody(req)
-      } catch {
-        sendJson(400, { error: 'invalid_json_body' })
-        return
-      }
-      try {
-        const created = createPlaylist(DEFAULT_CONFIG_DIR, String(body.name ?? ''))
-        sendJson(200, { created, ...playlistState() })
-      } catch (err) {
-        if (err instanceof PlaylistError) sendJson(err.code === 'already_exists' ? 409 : 400, { error: err.code, message: err.message })
-        else sendJson(500, { error: `playlist_create_failed: ${String(err)}` })
-      }
-      return
-    }
-
-    if (reqUrl.pathname === '/api/bandcamp-proxy/playlists/active' && req.method === 'POST') {
-      let body: Record<string, unknown>
-      try {
-        body = await readJsonBody(req)
-      } catch {
-        sendJson(400, { error: 'invalid_json_body' })
-        return
-      }
-      try {
-        setActivePlaylist(DEFAULT_CONFIG_DIR, typeof body.id === 'string' ? body.id : null)
-        sendJson(200, playlistState())
-      } catch (err) {
-        if (err instanceof PlaylistError) sendJson(404, { error: err.code, message: err.message })
-        else sendJson(500, { error: `playlist_select_failed: ${String(err)}` })
-      }
-      return
-    }
-
     // ---- Local config (newOfficialLibraryPath only, for V1) ----
 
     if (reqUrl.pathname === '/api/bandcamp-proxy/config' && req.method === 'GET') {
@@ -756,14 +706,5 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
     }
 
     next()
-  }
-}
-
-export function bandcampProxyPlugin(subsonicCreds: SubsonicCredentials = { username: '', password: '' }): Plugin {
-  return {
-    name: 'bandcamp-dev-proxy',
-    configureServer(server) {
-      server.middlewares.use(createBandcampProxyApi(subsonicCreds))
-    },
   }
 }

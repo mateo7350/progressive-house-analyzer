@@ -110,8 +110,3 @@ export function detectEnergyChanges(envelope: number[], options: DetectEnergyCha
   // changes than fit on a small card keeps its biggest ones, not just whichever happen to come first in time.
   return kept.slice(0, opts.maxMarks).sort((a, b) => a.bucket - b.bucket)
 }
-
-export function formatMarkTime(timeSeconds: number): string {
-  const s = Math.round(timeSeconds)
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}

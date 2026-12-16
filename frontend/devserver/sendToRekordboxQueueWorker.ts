@@ -64,7 +64,6 @@ export class SendToRekordboxQueueWorker {
   // just a UI-level "looks cancelled"). Only ever the ONE process this worker itself spawned - never a PID read
   // back from a file, so there is no way to ever point this at the wrong process.
   private currentChild: ChildProcess | null = null
-  private currentItemId: string | null = null
   private stoppedByUser = false
 
   constructor(options: SendToRekordboxQueueWorkerOptions = {}) {
@@ -204,7 +203,6 @@ export class SendToRekordboxQueueWorker {
   private async runItem(item: SendQueueItem): Promise<void> {
     saveQueueDocAtomic(this.queuePath, markRunning(loadQueueDoc(this.queuePath), item.id))
     this.running = true
-    this.currentItemId = item.id
     this.stoppedByUser = false
     writeLockAtomic(this.lockPath, { pid: process.pid, itemId: item.id, acquiredAt: this.now() })
 
@@ -218,7 +216,6 @@ export class SendToRekordboxQueueWorker {
     })
     this.running = false
     this.currentChild = null
-    this.currentItemId = null
     removeLock(this.lockPath)
 
     if (this.stoppedByUser) {

@@ -12,9 +12,6 @@ export const LocalConfigSchema = z.looseObject({
 })
 export const ConfigSaveSchema = z.looseObject({})
 export const SubsonicStatusSchema = z.looseObject({ configured: z.boolean().optional() })
-const PlaylistInfoSchema = z.object({ id: str, name: str, trackCount: num })
-export const DownloadPlaylistStateSchema = z.object({ directory: str, playlists: z.array(PlaylistInfoSchema), active: PlaylistInfoSchema.nullable() })
-export const DownloadPlaylistErrorSchema = z.looseObject({ error: str.nullish() })
 export const PlaylistFoldersSchema = z.looseObject({
   rekordboxOpen: z.boolean(), available: z.boolean(), folders: z.array(z.object({ id: str, name: str })),
 })

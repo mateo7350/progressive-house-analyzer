@@ -11,7 +11,6 @@
 // already uses: copy into the configured library folder -> write the .pha.json sidecar -> tag the file (WAV
 // only) -> register in the Track Registry - so a locally-added track is indistinguishable from a Discover-imported
 // one everywhere else in the app (Library, Prepare, "Enviar a Rekordbox").
-import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, copyFileSync } from 'node:fs'
 import { join, extname } from 'node:path'
@@ -115,14 +114,5 @@ export function createLocalFileImportApi(registryOptions: RegistryWriterOptions 
     }
 
     next()
-  }
-}
-
-export function localFileImportPlugin(): Plugin {
-  return {
-    name: 'pha-local-file-import',
-    configureServer(server) {
-      server.middlewares.use(createLocalFileImportApi())
-    },
   }
 }

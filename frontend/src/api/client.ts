@@ -99,8 +99,6 @@ export async function apiRequest<S extends z.ZodType>(url: string, schema: S, op
 export function noteApiError(err: ApiError): ApiError { return remember(err) }
 
 export const apiGet = <S extends z.ZodType>(url: string, schema: S, opts: Omit<RequestOptions, 'method' | 'body'> = {}) => apiRequest(url, schema, { ...opts, method: 'GET' })
-export const apiPost = <S extends z.ZodType>(url: string, schema: S, body?: unknown, opts: Omit<RequestOptions, 'method' | 'body'> = {}) => apiRequest(url, schema, { ...opts, method: 'POST', body })
-export const apiDelete = <S extends z.ZodType>(url: string, schema: S, body?: unknown, opts: Omit<RequestOptions, 'method' | 'body'> = {}) => apiRequest(url, schema, { ...opts, method: 'DELETE', body })
 
 /** Like apiRequest but never throws: { ok:true, data } | { ok:false, error } (for fire-and-forget buttons). */
 export async function apiTry<S extends z.ZodType>(url: string, schema: S, opts: RequestOptions = {}): Promise<{ ok: true; data: z.infer<S> } | { ok: false; error: ApiError }> {
@@ -110,9 +108,6 @@ export async function apiTry<S extends z.ZodType>(url: string, schema: S, opts: 
     return { ok: false, error: err instanceof ApiError ? err : remember(new ApiError('network', url, err instanceof Error ? err.message : String(err))) }
   }
 }
-
-/** Empty-object schema for endpoints whose body we do not read (still must be valid JSON). */
-export const AnyJson = z.unknown()
 
 /** GET that treats 404 as "this optional file/record does not exist" (-> null). Any other failure, or a body that
  * does not match the schema, throws ApiError - so a malformed export is a visible error, never a silent null. */

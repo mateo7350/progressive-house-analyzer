@@ -6,7 +6,7 @@
 //     --target es2020 --esModuleInterop --skipLibCheck --types node
 //   node <tmpdir>/__tests__/energyChangeDetector.test.js
 import assert from 'node:assert/strict'
-import { detectEnergyChanges, formatMarkTime, PEAKS_PER_SECOND } from '../../src/discover/energyChangeDetector'
+import { detectEnergyChanges, PEAKS_PER_SECOND } from '../../src/discover/energyChangeDetector'
 
 let passed = 0
 function test(name: string, fn: () => void) {
@@ -73,12 +73,6 @@ test('maxMarks caps the output to the STRONGEST changes, not just the earliest i
 test('an envelope too short for even one comparison window returns no marks, never throws', () => {
   assert.deepEqual(detectEnergyChanges(level(0.9, 0.5)), [])
   assert.deepEqual(detectEnergyChanges([]), [])
-})
-
-test('formatMarkTime matches the existing mm:ss convention', () => {
-  assert.equal(formatMarkTime(0), '0:00')
-  assert.equal(formatMarkTime(65), '1:05')
-  assert.equal(formatMarkTime(602), '10:02')
 })
 
 console.log(`\n${passed} tests passed`)

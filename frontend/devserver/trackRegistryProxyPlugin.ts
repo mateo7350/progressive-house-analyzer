@@ -15,7 +15,6 @@
 // .venv-rekordbox-audit and relays its JSON output. Every actual Rekordbox
 // read, and the only write to data/track_registry.json from Rekordbox
 // facts, happens inside that Python process.
-import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -435,20 +434,4 @@ export function createTrackRegistryProxyApi(
     next()
   }
   return { handle, sendQueueWorker, analyzedPoller }
-}
-
-export function trackRegistryProxyPlugin(): Plugin {
-  return {
-    name: 'track-registry-dev-proxy',
-    configureServer(server) {
-      const { handle, sendQueueWorker, analyzedPoller } = createTrackRegistryProxyApi()
-      sendQueueWorker.start()
-      analyzedPoller.start()
-      server.httpServer?.once('close', () => {
-        sendQueueWorker.stopTicking()
-        analyzedPoller.stop()
-      })
-      server.middlewares.use(handle)
-    },
-  }
 }

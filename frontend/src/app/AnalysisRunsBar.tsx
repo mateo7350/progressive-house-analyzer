@@ -35,7 +35,6 @@ function stagePercent(stage: string | null): number {
 }
 
 export type QueueStatus = AnalysisQueueStatus
-export type QueueItem = QueueStatus['items'][number]
 
 const POLL_MS = 2000
 

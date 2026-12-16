@@ -267,14 +267,6 @@
    "expectOk": true
   },
   {
-   "file": "bandcamp_playlists.json",
-   "name": "bandcamp-playlists",
-   "state": "download playlists",
-   "schema": "DownloadPlaylistState",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "discover_discarded.json",
    "name": "discover-discarded",
    "state": "discarded releases",

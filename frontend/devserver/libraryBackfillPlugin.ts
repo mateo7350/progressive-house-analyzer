@@ -15,7 +15,6 @@
 // normal pause. That's the exact signal the Settings UI uses to show the
 // "keep what's done so far, or cancel everything" prompt before doing
 // anything else.
-import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -404,14 +403,5 @@ export function createLibraryBackfillApi(options: BackfillOptions = {}): Middlew
     }
 
     next()
-  }
-}
-
-export function libraryBackfillPlugin(): Plugin {
-  return {
-    name: 'pha-library-backfill-dev-proxy',
-    configureServer(server) {
-      server.middlewares.use(createLibraryBackfillApi())
-    },
   }
 }

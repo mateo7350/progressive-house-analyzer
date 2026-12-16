@@ -11,7 +11,6 @@
 // retry-on-429 behavior, same HTML extraction) and the real relevanceEngine
 // rule vocabulary from the product's own Discover search path - nothing
 // here is a second, different implementation of either.
-import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -529,14 +528,5 @@ export function createDiscoverRecommendationsApi(): Middleware {
       res.setHeader('Content-Type', 'application/json')
       res.end(JSON.stringify({ error: 'recommendations_failed', message: String(err) }))
     }
-  }
-}
-
-export function discoverRecommendationsPlugin(): Plugin {
-  return {
-    name: 'discover-recommendations-dev-proxy',
-    configureServer(server) {
-      server.middlewares.use(createDiscoverRecommendationsApi())
-    },
   }
 }

@@ -4,12 +4,12 @@
 // this file only renders state and forwards the user's intent. Approvals are
 // persisted server-side (data/review_decisions), never only in React state.
 import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { AlertTriangle, Check, ChevronDown, ChevronRight, LoaderCircle, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
 import { colors, REKORDBOX_COLOR_HEX, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
 import WriteMarkPill from './WriteMarkPill'
 import { useAvailableListHeight } from '../app/useAvailableListHeight'
 import { SkeletonRows } from '../app/LoadingSkeleton'
-import { reviewApi, type ThreeBandWaveformResponse, type WriteResponse } from './reviewApi'
+import { reviewApi, type WriteResponse } from './reviewApi'
 import { UndoLastWrite } from './UndoLastWrite'
 import { ALL_GROUP, filterByGroup, groupLabel, loadPersistedPlaylistFilter, resolveInitialGroup, savePersistedPlaylistFilter } from './playlistLogic'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
@@ -22,16 +22,7 @@ import CDJOverview from '../dj-ui/CDJOverview'
 import DeleteTrackDialog from './DeleteTrackDialog'
 import BatchDeleteDialog from './BatchDeleteDialog'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
-import {
-  NO_CHANGE_MESSAGE, REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, canApproveEntry, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, changeText, chipsFor, hasCueDoubts,
-  cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry, initialDraftFor,
-  draftToPayload, filterEntries, firstCueMs, formatMs, gridMarkers, hasCorrections, isDirty, jumpByPulses, categoryOf, questionIndex, overviewMsAtFrac, withPendingApprovals, phraseLabel, reasonLabel, resetCue, triggerMarker,
-  shiftText, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
-  type DecisionData, type DudaQuestion, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker,
-  SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, closeMarkWarning, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo,
-  openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, avisoWhy as whyOfAviso, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind,
-  type Severity, resultNotice,
-} from './reviewLogic'
+import { REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, chipsFor, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, cueSectionSpans, initialDraftFor, draftToPayload, firstCueMs, formatMs, gridMarkers, isDirty, jumpByPulses, categoryOf, questionIndex, overviewMsAtFrac, phraseLabel, reasonLabel, triggerMarker, oldCuesStayWarning, replacedCuesWarning, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleKeySelection, toThreeBandWaveform, writeState, type DecisionData, type DudaQuestion, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, closeMarkWarning, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo, openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, avisoWhy as whyOfAviso, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind, type Severity, resultNotice } from './reviewLogic'
 
 // ------------------------------------------------------------------ shared state
 export interface ReviewState {
@@ -402,20 +393,6 @@ const smallBtn = buttonSmall
 // switches between smallBtn and buttonDisabled visibly changes width and pushes its neighbors - e.g. the CUE button
 // above going smallBtn -> buttonDisabled the moment playback starts. Same disabled look, smallBtn's own sizing kept.
 const smallBtnDisabled = { ...smallBtn, background: buttonDisabled.background, border: buttonDisabled.border, color: buttonDisabled.color, cursor: buttonDisabled.cursor } as const
-// A tab with nothing to correct (see hasCueDoubts / vocalPendingCount) stays fully clickable - unlike
-// smallBtnDisabled, this is never actually disabled, just visually muted so it doesn't read as "needs attention".
-const mutedTabBtn = { ...smallBtn, color: colors.textFaint, opacity: 0.55 } as const
-const activeTabBtn = { ...smallBtn, background: colors.accent, color: colors.accentText } as const
-// "Corregir cues" is the tab that's active by default whenever a track is opened - a style ternary that checked
-// `active` before `hasContent` (as this used to) meant the default-active tab ALWAYS showed the plain "active"
-// style, muted or not, since being active won that check first; the muted state was never visible in practice for
-// whichever tab happened to be selected. This keeps the active tab visually distinct either way (still accent-
-// colored so it's clear which one you're on) but dims it too when there's nothing in it.
-const activeMutedTabBtn = { ...activeTabBtn, opacity: 0.55 } as const
-function tabBtnStyle(active: boolean, hasContent: boolean) {
-  if (active) return hasContent ? activeTabBtn : activeMutedTabBtn
-  return hasContent ? smallBtn : mutedTabBtn
-}
 
 /** "Nothing moves" flags for the write rule: the option equals what Rekordbox has, and whether the user confirmed it anyway. */
 /** A translucent block over both waveform rails. */
@@ -528,14 +505,12 @@ function WriteResult({ result }: { result: NonNullable<ReviewState['lastWrite']>
 const grey = { color: colors.textFaint, fontSize: 10.5 } as const
 const CDJ_PX_PER_SECOND = 55
 const CDJ_PLAYHEAD_RATIO = 0.27
-const EMPTY_TRIM_SET: Set<number> = new Set()
 
-function Timeline({ entryKey, trackName, preview, draft, selectedIndex, threeBand, currentTimeSeconds, triggerCenterMs, onSeek, onJumpPulses, focusSpans, trimCandidates, trimFlickerBright, sections }: {
+function Timeline({ entryKey, trackName, preview, draft, threeBand, currentTimeSeconds, triggerCenterMs, onSeek, onJumpPulses, focusSpans, sections }: {
   entryKey: string
   trackName: string
   preview: ReviewPreview
   draft: DecisionData
-  selectedIndex: number | null
   /** REAL Rekordbox 3-band waveform (PWV6/PWV7 via pyrekordbox) - what this actually draws. Null while still
    * loading; once loaded, `available: false` means Rekordbox hasn't generated that analysis for this track yet -
    * shown as a plain note below, never a fabricated band. */
@@ -553,13 +528,6 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, threeBan
   /** "Foco" tab (2026-10-08): one bright span over the current doubt, the rest dimmed - takes over BOTH rails'
    * spans in place of the plain cue-section display. */
   focusSpans?: RailSpan[]
-  /** 2026-10-09 (paso 6 del rediseño): cue indices the "+10 cues" suggestion wants to drop - shown dimmed
-   * (dashed/low glow) directly on both rails' cue markers instead of a separate list. Empty = nothing dimmed. */
-  trimCandidates?: Set<number>
-  /** Briefly true right when a track first goes over the cue limit (a few alternating frames, driven by
-   * ReviewDetail) - forces the trim-candidate markers back to their normal bright look for an instant, so the
-   * dimming reads as a deliberate flicker/flash rather than just quietly appearing. */
-  trimFlickerBright?: boolean
   /** "Secciones" mode: the 5 named bands in neutral greys (instead of the cues' colour blocks - the cue MARKERS stay) and a line at each
    * marked transition. Undefined = the waveform is exactly what it always was. */
   sections?: { bands: ReturnType<typeof sectionBands>; marksMs: number[] }
@@ -569,10 +537,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, threeBan
   const durationMs = real.meta.durationSeconds * 1000
 
   const gridMks = useMemo(() => gridMarkers(preview.grid, draft.phase_offset_beats, currentTimeSeconds), [preview.grid, draft.phase_offset_beats, currentTimeSeconds])
-  const cueMks = useMemo(
-    () => cueMarkersWithTrimDimming(preview.after, swatch, selectedIndex, trimCandidates ?? EMPTY_TRIM_SET, trimFlickerBright ?? false),
-    [preview.after, selectedIndex, trimCandidates, trimFlickerBright],
-  )
+  const cueMks = useMemo(() => cueMarkers(preview.after, swatch, null), [preview.after])
   // Each cue's section as a translucent block over the waveform (display only - no click/drag on it yet).
   const sectionSpans = useMemo(() => cueSectionSpans(preview.after, swatch, durationMs > 0 ? durationMs : null), [preview.after, durationMs])
   const audibleMks = useMemo(() => audibleMarker(preview.firstAudibleMs, colors.warn), [preview.firstAudibleMs])
@@ -613,8 +578,6 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, threeBan
   const handleOverviewPointer = onSeek && durationMs > 0 ? (frac: number) => {
     onSeek(overviewMsAtFrac(frac, durationMs))
   } : undefined
-
-  const focus = selectedIndex !== null ? preview.after.find((c) => c.index === selectedIndex) ?? preview.proposal.find((c) => c.index === selectedIndex) : undefined
 
   return (
     <div style={{ marginBottom: 12 }}>
@@ -677,11 +640,6 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, threeBan
               {b.name ?? ''}
             </div>
           ))}
-        </div>
-      )}
-      {focus && (
-        <div style={{ ...grey, marginTop: 3 }}>
-          <span style={{ color: colors.text }}>Cue {(focus.index ?? 0) + 1}: {barPulseLabel((preview.after.find((c) => c.index === selectedIndex) ?? focus).bar, (preview.after.find((c) => c.index === selectedIndex) ?? focus).pulse)} <span style={grey}>({formatMs(focus.ms ?? focus.simple_ms)})</span></span>
         </div>
       )}
     </div>
@@ -788,21 +746,6 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
   },
 )
 
-// ------------------------------------------------------------------ "this changes nothing" guard (shared by both the default prompt and the adjust section)
-function NoChangeGuard({ entry, noChangeConfirmed, onConfirm }: { entry: ReviewEntry; noChangeConfirmed: boolean; onConfirm: (checked: boolean) => void }) {
-  return (
-    <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.warnWash, color: colors.warn, fontSize: 12, marginBottom: 10 }}>
-      <AlertTriangle size={14} style={{ flex: 'none', marginTop: 2 }} />
-      <div>
-        <b>{NO_CHANGE_MESSAGE}</b> Cambiá la fase, el corrimiento o algún cue, o confirmá que querés guardar igual.
-        <label style={{ display: 'block', marginTop: 4, color: colors.text, cursor: 'pointer' }}>
-          <input type="checkbox" checked={noChangeConfirmed} onChange={(e) => onConfirm(e.target.checked)} /> Guardar igual, aunque no cambie nada
-        </label>
-      </div>
-    </div>
-  )
-}
-
 // ------------------------------------------------------------------ detail panel
 /** The way out for a track stopped because mate moved one of PHA's section hot cues in Rekordbox. */
 function TakeHotCue({ entry, state }: { entry: ReviewEntry; state: ReviewState }) {
@@ -847,7 +790,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   const current: QueueItem | null = queue[shownIndex] ?? null
   const [phaOpen, setPhaOpen] = useState(false)
   const [draft, setDraft] = useState<DecisionData>(() => initialDraftFor(entry))
-  const [selected, setSelected] = useState<number | null>(null)
   // "⋯ Cues": the panel that removes a cue (the way a cue is deleted from PHA without going through Rekordbox) - it only opens on request.
   const adjustPanelOpen = state.cuePanelKey === entry.key
   const { setCuePanelKey } = state
@@ -1073,14 +1015,9 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
     replay: replayTramo,
   }
 
-  const rows = preview ? cueComparison(preview) : []
-  const summary = changeSummary(preview)
-  const noChangeConfirmed = !!preview && state.noChangeOk[entry.key] === preview.stateHash
-  const blockedByNoChange = !!summary?.noChange && !noChangeConfirmed
-  const confirmNoChange = (checked: boolean) => state.confirmNoChange(entry.key, checked && preview ? preview.stateHash : null)
+
   const th = { textAlign: 'left', fontWeight: 600, padding: '2px 6px', color: colors.textFaint } as const
   const td = { padding: '4px 6px', verticalAlign: 'top' } as const
-
   const noteCount = preview?.phaDecided?.length ?? 0
   const canShowPlayer = entry.inRekordbox && entry.hasGrid
   const nQuestions = trackDudas.length + (overLimit ? 1 : 0)
@@ -1129,7 +1066,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
             trackName={entry.name}
             preview={preview ?? ({ ...entry, after: [], proposal: [], grid: [], firstAudibleMs: null } as unknown as ReviewPreview)}
             draft={draft}
-            selectedIndex={selected}
             threeBand={threeBand}
             currentTimeSeconds={currentTimeSeconds}
             triggerCenterMs={audioMode === 'full' ? centerMs : null}

@@ -41,7 +41,6 @@ import { computeEnergyContinuity, computeIdealLaunchFromBeatIndex, findNearestHa
 import type { BeatGrid, PivotMatchResult } from '../../shared/pivotMatchTypes'
 import type { Marker } from '../../../dj-ui/markers'
 import CDJScreen from '../../../dj-ui/CDJScreen'
-import type { DeckState } from '../../../dj-ui/mockData'
 import { realDeck } from '../../shared/deckState'
 
 type Screen = 'menu' | 'loading' | 'pivot-a' | 'pivot-b' | 'select-launch' | 'reveal'

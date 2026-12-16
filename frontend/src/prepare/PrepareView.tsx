@@ -12,7 +12,7 @@
 // those three states never read as visually equal.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, RefreshCw } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
+import { colors, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import { useAvailableListHeight } from '../app/useAvailableListHeight'
 import { scanNewOfficialLibrary, type LibraryScanResult } from './newLibraryScan'

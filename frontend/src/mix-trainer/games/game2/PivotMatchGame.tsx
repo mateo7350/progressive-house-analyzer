@@ -35,7 +35,6 @@ import { getHighScore, reportScore } from './pivotMatchHighScoreStorage'
 import type { PivotMatchQuestion, PivotMatchResult, TrackTrainerData } from '../../shared/pivotMatchTypes'
 import type { Marker } from '../../../dj-ui/markers'
 import CDJScreen from '../../../dj-ui/CDJScreen'
-import type { DeckState } from '../../../dj-ui/mockData'
 import { realDeck } from '../../shared/deckState'
 
 type Screen = 'menu' | 'loading' | 'playing' | 'reveal' | 'gameover'

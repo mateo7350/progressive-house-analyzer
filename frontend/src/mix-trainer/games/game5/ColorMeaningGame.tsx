@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { generateQuestion, resolveOutcome, type ColorMeaningQuestion } from './colorMeaningEngine'
 import { getHighScore, reportScore } from './highScoreStorage'
-import { ALL_LETTERS, LETTER_HELP, LETTER_LABEL, shuffled, type MvrLetter } from '../../shared/colorSystem'
+import { ALL_LETTERS, LETTER_LABEL, shuffled, type MvrLetter } from '../../shared/colorSystem'
 import { LetterGlossary } from '../../shared/LetterGlossary'
 import { TIMER_OPTIONS, getTimerPreference, setTimerPreference, timerLabel } from '../../shared/timerPreference'
 import { LIVES_OPTIONS, getLivesPreference, livesLabel, setLivesPreference } from '../../shared/livesPreference'

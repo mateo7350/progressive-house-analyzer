@@ -79,16 +79,6 @@ export function loadPssiBoundaries(trackId: string): Promise<PssiBoundaries | nu
   return pssiCache.get(trackId)!
 }
 
-// Frozen legacy fallback - the two POC tracks whose data predates the Track
-// Registry (see TRACKS_TO_REGISTER in
-// scripts/product/backfill_trainer_tracks_track_registry_v1.py). Not used
-// directly by any game menu anymore - loadEligibleTracks() below is the
-// real, live pool now that both are also registered in the Track Registry.
-export const TRAINER_TRACKS = [
-  { id: 'running_in_circles', label: 'Running In Circles (Dion Paola Aus Remix)' },
-  { id: 'escape_velocity', label: 'Escape Velocity (Ezequiel Arias Remix)' },
-]
-
 export interface EligibleTrack {
   id: string
   name: string

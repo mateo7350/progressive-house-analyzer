@@ -110,7 +110,6 @@ async function main() {
     ['library-backfill-status', '/api/library-backfill/status', 'BackfillJob', 'backfill job (idle)'],
     ['bandcamp-config', '/api/bandcamp-proxy/config', 'LocalConfig', 'local config (sandbox, fresh)'],
     ['bandcamp-subsonic-status', '/api/bandcamp-proxy/subsonic/status', 'SubsonicStatus', 'Subsonic not configured in the sandbox'],
-    ['bandcamp-playlists', '/api/bandcamp-proxy/playlists', 'DownloadPlaylistState', 'download playlists'],
     ['discover-discarded', '/api/discover/discarded', 'DiscardedList', 'discarded releases'],
     ['bandcamp-library-scan', '/api/bandcamp-proxy/library-scan', 'LibraryScan', 'New Official Library scan'],
   ]

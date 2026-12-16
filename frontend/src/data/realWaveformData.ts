@@ -61,8 +61,6 @@ export interface RealTrackWaveform {
 
 const cache = new Map<string, Promise<RealTrackWaveform | null>>()
 
-export const REAL_DATA_TRACK_IDS = new Set(['running_in_circles', 'escape_velocity'])
-
 const nums = z.array(z.number())
 const rgbTriples = z.array(z.tuple([z.number(), z.number(), z.number()]))
 const RawWaveformSchema = z.object({
