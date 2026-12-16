@@ -1,38 +1,39 @@
-// GAME 6: COLOR COMPATIBILITY - pure logic. Shows a base color plus the
-// full remaining color list (all 8 minus the base - never a random
-// subset), player marks which candidates are "compatible" (no shared H/V/R
-// letters with the base). See shared/colorSystem.ts for the tier rule
-// (0 shared = compatible, 1 = atención, 2+ = muy cargado).
-import { COLORS, type CompatTier, type MixColor, compatibilityTier, shuffled } from '../../shared/colorSystem'
+// GAME 6: which colours mix - pure logic. Shows a base arc and the six arcs (the base included); the player marks the
+// compatible ones. Which they are comes from the system's own wheel distance (arcWheel.generated.ts): itself and its
+// two neighbours. Neutro and Voz are not part of this game.
+import { ARCS, shuffled, type MixColor } from '../../shared/colorSystem'
+import { ARC_WHEEL } from './arcWheel.generated'
 
 export interface Candidate {
   color: MixColor
-  tier: CompatTier
+  compatible: boolean
+  /** Steps on the wheel from the base: 0 to 3. */
+  steps: number
 }
 
 export interface CompatibilityQuestion {
   base: MixColor
-  candidates: Candidate[] // all 7 non-base colors, shuffled order
+  candidates: Candidate[] // the six arcs, shuffled order
 }
 
 export function generateQuestion(previous?: CompatibilityQuestion | null): CompatibilityQuestion {
-  const pool = previous ? COLORS.filter((c) => c.name !== previous.base.name) : COLORS
+  const pool = previous ? ARCS.filter((c) => c.name !== previous.base.name) : ARCS
   const base = pool[Math.floor(Math.random() * pool.length)] as MixColor
-  const candidates = shuffled(COLORS.filter((c) => c.name !== base.name)).map((color) => ({
+  const candidates = shuffled(ARCS).map((color) => ({
     color,
-    tier: compatibilityTier(base, color),
+    compatible: ARC_WHEEL.compatible[base.name]!.includes(color.name),
+    steps: ARC_WHEEL.steps[base.name]![color.name]!,
   }))
   return { base, candidates }
 }
 
-/** A candidate is "compatible" in the binary sense used to grade this game
- * only when its tier is exactly 'compatible' (0 shared letters). 'atencion'
- * and 'cargado' both count as "not compatible" for the pick/no-pick
- * decision - the finer distinction is shown as feedback text after answering,
- * not asked as part of the input. */
+export function stepsLabel(steps: number): string {
+  if (steps === 0) return 'mismo arco'
+  return steps === 1 ? 'vecino' : `a ${steps} pasos`
+}
+
 export function isCorrectPick(candidate: Candidate, marked: boolean): boolean {
-  const shouldBeCompatible = candidate.tier === 'compatible'
-  return marked === shouldBeCompatible
+  return marked === candidate.compatible
 }
 
 export function checkAnswers(question: CompatibilityQuestion, markedNames: Set<string>): boolean {

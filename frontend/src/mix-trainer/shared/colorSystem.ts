@@ -1,77 +1,39 @@
-// Shared M/V/R color system for the color-practice games (5 and 6) - Melodía V1's scheme (2026-10-01, see
-// docs/MELODY_V1.md), used for every Memory Cue of a track with stored melody evidence. Pure data + pure functions
-// only - no game state here. Deliberately duplicates the 8 hex values already in games/game4/memoryCueColors.ts
-// rather than importing from it: game4 is an existing, frozen game and must stay untouched, including its exports'
-// shape and usage surface - it still teaches the older H/V/R (Armonía/Voz/Ritmo) scheme, which real tracks without
-// stored melody evidence still use (see docs/MELODY_V1.md), so that game was left as it is here.
-export type MvrLetter = 'M' | 'V' | 'R'
-
+// The colour code of PHA's memory cues as the colour games (5 and 6) teach it: one meaning per colour — Neutro, Voz or
+// one of six harmonic arcs. tests/test_color_games_match_pha.py holds this list to the tables the app writes with
+// (HARMONIC_COMPAT_STATE_COLOR_BY_BITS and harmonic_comment_v1.ARC_TEXT). Which arcs mix with which is NOT here: it
+// lives inside game 6, the only screen allowed to say it.
 export interface MixColor {
+  /** Rekordbox's colour label. */
   name: string
   hex: string
-  letters: MvrLetter[]
+  /** HARM state bits of a cue with this colour. */
+  bits: string
+  title: string
+  /** The arc's keys in Rekordbox's notation; null for Neutro and Voz. */
+  keys: string | null
+  camelot: string | null
+  /** One sentence for the setup screen. */
+  help: string
 }
 
-export const ALL_LETTERS: MvrLetter[] = ['M', 'V', 'R']
-
-export const LETTER_LABEL: Record<MvrLetter, string> = {
-  M: 'Melodía',
-  V: 'Voz',
-  R: 'Ritmo',
-}
-
-/** One plain-language sentence per component - what a DJ actually hears, no model/threshold jargon. Shown on each
- * game's setup screen (a "qué significa cada letra" glossary), never during play. */
-export const LETTER_HELP: Record<MvrLetter, string> = {
-  M: 'Una línea melódica que se reconoce: un lead, un hook, un riff protagonista o una melodía cantada. No cuenta un bajo, un pad sostenido ni una sola nota repetida.',
-  V: 'Voz cantada o hablada, incluidos coros.',
-  R: 'El groove del tema: kick y percusión llevando el pulso.',
-}
-
-// M=Melodía, V=Voz, R=Ritmo. Matches MELODY_STATE_COLOR_BY_BITS in src/rekordbox_memorycue_colors.py: state bits
-// "MVR", each color's `letters` are exactly the bits that are '1'. Only ORANGE and PURPLE differ from the older
-// H/V/R table (PRODUCT_STATE_COLOR_BY_BITS) - everywhere else melody simply takes harmony's old place.
 export const COLORS: MixColor[] = [
-  { name: 'GREEN', hex: '#31b65b', letters: [] },
-  { name: 'AQUAMARINE', hex: '#25cdb4', letters: ['R'] },
-  { name: 'PINK', hex: '#e86eae', letters: ['V'] },
-  { name: 'PURPLE', hex: '#9b59c8', letters: ['V', 'R'] },
-  { name: 'YELLOW', hex: '#e2bc2d', letters: ['M'] },
-  { name: 'BLUE', hex: '#3777dd', letters: ['M', 'R'] },
-  { name: 'ORANGE', hex: '#e88635', letters: ['M', 'V'] },
-  { name: 'RED', hex: '#e64b4b', letters: ['M', 'V', 'R'] },
+  { name: 'RED', hex: '#e64b4b', bits: '100', title: 'Rojo', keys: 'F/C · Dm/Am', camelot: '7–8', help: 'Arco de Fa y Do.' },
+  { name: 'ORANGE', hex: '#e88635', bits: '200', title: 'Naranja', keys: 'G/D · Em/Bm', camelot: '9–10', help: 'Arco de Sol y Re.' },
+  { name: 'YELLOW', hex: '#e2bc2d', bits: '300', title: 'Amarillo', keys: 'A/E · F#m/Dbm', camelot: '11–12', help: 'Arco de La y Mi.' },
+  { name: 'AQUAMARINE', hex: '#25cdb4', bits: '400', title: 'Aqua', keys: 'B/F# · Abm/Ebm', camelot: '1–2', help: 'Arco de Si y Fa#.' },
+  { name: 'BLUE', hex: '#3777dd', bits: '500', title: 'Azul', keys: 'Db/Ab · Bbm/Fm', camelot: '3–4', help: 'Arco de Reb y Lab.' },
+  { name: 'PURPLE', hex: '#9b59c8', bits: '600', title: 'Violeta', keys: 'Eb/Bb · Cm/Gm', camelot: '5–6', help: 'Arco de Mib y Sib.' },
+  { name: 'GREEN', hex: '#31b65b', bits: '000', title: 'Verde', keys: null, camelot: null, help: 'Neutro: sin un arco claro.' },
+  { name: 'PINK', hex: '#e86eae', bits: '010', title: 'Rosa', keys: null, camelot: null, help: 'Voz: algo cantado que chocaría con otra voz. Dos voces a la vez chocan.' },
 ]
 
-export function letterCodeLabel(color: MixColor): string {
-  return color.letters.length ? color.letters.join('+') : '—'
-}
+/** The six arcs, in the order of the wheel. */
+export const ARCS: MixColor[] = COLORS.filter((c) => c.keys !== null)
 
-export function sharedLetterCount(a: MixColor, b: MixColor): number {
-  return a.letters.filter((l) => b.letters.includes(l)).length
-}
-
-// Practice-game rule (new, specific to games 5/6 - not used anywhere else
-// in the product): 0 shared letters = compatible, 1 = atención, 2+ = muy
-// cargado.
-export type CompatTier = 'compatible' | 'atencion' | 'cargado'
-
-export function compatibilityTier(a: MixColor, b: MixColor): CompatTier {
-  const shared = sharedLetterCount(a, b)
-  if (shared === 0) return 'compatible'
-  if (shared === 1) return 'atencion'
-  return 'cargado'
-}
-
-export const COMPAT_TIER_LABEL: Record<CompatTier, string> = {
-  compatible: 'Compatible',
-  atencion: 'Atención',
-  cargado: 'Muy cargado',
-}
-
-export const COMPAT_TIER_COLOR: Record<CompatTier, string> = {
-  compatible: 'oklch(0.70 0.16 145)',
-  atencion: 'oklch(0.78 0.16 85)',
-  cargado: 'oklch(0.65 0.20 25)',
+/** What a colour means, without naming the colour (an answer button must not give it away). */
+export function meaningLabel(color: MixColor): string {
+  if (color.keys) return color.keys
+  return color.name === 'PINK' ? 'Voz' : 'Neutro'
 }
 
 /** Fisher-Yates shuffle, returns a new array. */
@@ -84,8 +46,4 @@ export function shuffled<T>(items: T[]): T[] {
     out[j] = atI
   }
   return out
-}
-
-export function pickRandom<T>(items: T[]): T {
-  return items[Math.floor(Math.random() * items.length)] as T
 }

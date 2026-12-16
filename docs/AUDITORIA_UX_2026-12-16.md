@@ -69,7 +69,7 @@ control → efecto es parte de los chequeos permanentes.
 
 | Elemento | Veredicto | Por qué |
 |---|---|---|
-| Juegos 5 y 6 (`games/game5`, `game6`, `colorSystem`, `LetterGlossary`, `livesPreference`, `timerPreference`) | decidir (P1); recomiendo borrar | **ya no están en el menú** desde el 12/12, a propósito: commit `d6ebbfd`, por el punto del P0 «Ocultar Color Meaning y Color Compatibility (enseñan el código M/V/R y otra definición de voz)». Pedía ocultar, no borrar. Es código que la app no carga |
+| Juegos 5 y 6 | **se quedan** (decisión de mate, 2026-12-16) | estuvieron fuera del menú desde el 12/12 (commit `d6ebbfd`, P0: «ocultar», porque enseñaban el código M/V/R). Actualizados al código de arcos y otra vez en el menú |
 | Juegos 1–3 | queda | se corrigen textos: «Mix Trainer — Game 1», EASY/HARD, «±4 pulso», «Launch», «Autosync ON» |
 | «Planificar una mezcla» | decidir (P2) | pinta los memory cues del plan actual; su prueba de memoria y sus secciones son aparte de las secciones A–E. «Resume Memory Test» en inglés |
 | 0 de 75 controles en el recorrido | falta prueba | la lógica tiene pruebas unitarias; los botones no |
@@ -112,7 +112,7 @@ la zona vacía; textos; pruebas que faltan.
 
 | # | Pregunta | Mi recomendación |
 |---|---|---|
-| P1 | ¿Borro el código de los juegos 5 y 6? | sí |
+| P1 | ¿Borro el código de los juegos 5 y 6? | Respondida: **no**, se actualizan (hecho) |
 | P2 | «Planificar una mezcla» y su editor de secciones: ¿se quedan, se actualizan a las secciones A–E o se sacan? | si no lo usás, sacar los dos |
 | P3 | ¿Borro el código de gestión de librerías? | sí |
 | P4 | ¿Saco «Tema por tema»? Lo propio es volver a analizar temas ya analizados (y desde ahí se abre el editor de P2) | sí, si el re-análisis no lo usás |
@@ -144,7 +144,17 @@ la zona vacía; textos; pruebas que faltan.
 - **Guardián:** `frontend/devserver/__tests__/uiTerms.test.ts` falla si vuelve un término prohibido en `src/`.
 - **Pendiente:** el catálogo único de textos (hoy solo `app/texts.ts` para el destino al importar) va con los chequeos
   permanentes; los mensajes de Python y del servidor no los mira el guardián; los dos campos para pegar un link en
-  Descubrir; el editor de «Planificar una mezcla» (decisión 2) y los juegos 5 y 6 (decisión 1).
+  Descubrir; el editor de «Planificar una mezcla» (decisión 2).
+
+## Juegos 5 y 6 al código de arcos (hecho)
+
+- **5, «Qué significa el color»:** una respuesta entre ocho: los seis arcos (tonos y Camelot), Neutro y Voz.
+- **6, «Colores compatibles»:** solo los seis arcos; compatibles son el mismo y sus dos vecinos. La regla no está
+  escrita de nuevo: `games/game6/arcWheel.generated.ts` sale de `pair_risk_v1.pair_state` / `cue_budget_v1.ring_dist`, y
+  `tests/test_color_games_match_pha.py` falla si difiere o si otra pantalla lo lee.
+- Se mantienen tiempo, vidas, racha, récord y fin del juego. Prueba en navegador: `walk.spec` «Entrenamiento · …».
+- **Se borró:** el código M/V/R (letras, sus combinaciones, los tres niveles «Compatible / Atención / Muy cargado»),
+  `shared/LetterGlossary.tsx`, sus pruebas y la excepción de estos juegos en el guardián de términos.
 
 ## Qué se borró
 

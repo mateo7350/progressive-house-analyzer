@@ -15,14 +15,12 @@ const FORBIDDEN = [
   /Mix Trainer/i, /\bAnalyze\b/, /\bClick\b/, /GAME OVER/, /confirm-write|desde la terminal/i, /fingerprint/i,
   /biblioteca (vieja|nueva)/i,
 ]
-// games 5 and 6 are out of the menu and wait for mate's decision (keep or delete): their texts are not reviewed yet
-const NOT_REVIEWED = /[\\/](game5|game6)[\\/]|colorSystem|LetterGlossary/
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name)
     if (statSync(p).isDirectory()) walk(p, out)
-    else if (/\.tsx?$/.test(name) && !NOT_REVIEWED.test(p)) out.push(p)
+    else if (/\.tsx?$/.test(name)) out.push(p)
   }
   return out
 }

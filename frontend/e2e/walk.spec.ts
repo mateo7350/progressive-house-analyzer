@@ -902,6 +902,102 @@ test('Escribir, Deshacer la escritura and «Tomar mi cambio»: what Rekordbox (t
   flush()
 })
 
+// ---- the two colour games (Entrenamiento 5 and 6): every control has an effect --------------------------------------
+const WHEEL = ['RED', 'ORANGE', 'YELLOW', 'AQUAMARINE', 'BLUE', 'PURPLE']
+type ColorGame = { title: string; right: (page: Page, base: string) => Promise<void>; wrong: (page: Page, base: string) => Promise<void> }
+const button = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true })
+const option = (page: Page, name: string): Locator => page.locator(`button[data-option="${name}"]`)
+const COLOR_GAMES: ColorGame[] = [
+  {
+    title: 'Qué significa el color',
+    right: async (page, base) => { await option(page, base).click(); await expect(option(page, base)).toHaveAttribute('aria-pressed', 'true') },
+    wrong: async (page, base) => { await page.locator(`button[data-option]:not([data-option="${base}"])`).first().click() },
+  },
+  {
+    title: 'Colores compatibles',
+    right: async (page, base) => {
+      const at = WHEEL.indexOf(base)
+      expect(at, `${base} is one of the six arcs`).toBeGreaterThanOrEqual(0)
+      await expect(page.locator('button[data-option]')).toHaveCount(6)
+      // a second click unmarks: the mark is a toggle
+      await option(page, base).click(); await option(page, base).click()
+      await expect(option(page, base)).toHaveAttribute('aria-pressed', 'false')
+      for (const d of [0, 1, 5]) await option(page, WHEEL[(at + d) % 6]!).click()
+    },
+    wrong: async (page, base) => { await option(page, WHEEL[(WHEEL.indexOf(base) + 3) % 6]!).click() },
+  },
+]
+for (const game of COLOR_GAMES) {
+  test(`Entrenamiento · «${game.title}»: setup, right and wrong answers, lives, time out, record, back to the menu`, async ({ page }) => {
+    const w = watch(page)
+    await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('mixtrainer.color')) localStorage.removeItem(k) })
+    await nav(page, 'Entrenamiento').click()
+    await page.locator('button', { hasText: game.title }).click()
+    await expect(page.locator('[data-glossary]')).toBeVisible()
+    const swatch = async (): Promise<string> => (await page.locator('[data-swatch]').getAttribute('data-swatch'))!
+    const streak = page.locator('[data-streak]')
+    const lives = page.locator('[data-lives]')
+    const confirm = button(page, 'CONFIRMAR')
+    const answer = async (right: boolean): Promise<string> => {
+      await expect(confirm).toBeEnabled({ timeout: 5000 })
+      const base = await swatch()
+      await (right ? game.right : game.wrong)(page, base)
+      await confirm.click()
+      return base
+    }
+
+    // no time limit, 3 lives
+    await button(page, 'Sin límite').click(); await button(page, '3').click(); await button(page, 'EMPEZAR').click()
+    await expect(page.locator('[data-glossary]'), 'the answers are not on screen while playing').toHaveCount(0)
+    await expect(page.getByText(/^\d+\.\ds$/)).toHaveCount(0)
+    await expect(lives).toHaveAttribute('data-lives', '3')
+    const first = await answer(true)
+    await expect(streak).toHaveText('1')
+    if (game.title === 'Colores compatibles') {
+      await expect(page.locator('button[data-option]', { hasText: /^Compatible ·/ })).toHaveCount(3)
+      await expect(page.locator('button[data-option]', { hasText: /^No compatible ·/ })).toHaveCount(3)
+    }
+    await expect(confirm).toBeEnabled({ timeout: 5000 })
+    expect(await swatch(), 'the next question is another colour').not.toBe(first)
+    await answer(false)
+    await expect(streak).toHaveText('0')
+    await expect(lives).toHaveAttribute('data-lives', '2')
+
+    // leaving and coming back keeps what was chosen and the record; no lives limit = no hearts
+    await button(page, 'Salir del ejercicio').click()
+    await page.locator('button', { hasText: game.title }).click()
+    await expect(page.getByText('Mejor racha: 1')).toBeVisible()
+    await button(page, 'EMPEZAR').click()
+    await expect(lives).toHaveAttribute('data-lives', '3')
+    await expect(page.getByText(/^\d+\.\ds$/)).toHaveCount(0)
+    await button(page, 'Salir del ejercicio').click()
+    await page.locator('button', { hasText: game.title }).click()
+    await button(page, 'Ilimitado').click(); await button(page, 'EMPEZAR').click()
+    await expect(lives).toHaveCount(0)
+    await answer(false)
+    await expect(confirm).toBeEnabled({ timeout: 5000 })
+
+    // 1 life and 5 seconds: not answering ends the game
+    await button(page, 'Salir del ejercicio').click()
+    await page.locator('button', { hasText: game.title }).click()
+    await button(page, '1').click(); await button(page, '5s').click(); await button(page, 'EMPEZAR').click()
+    await expect(page.getByText(/^\d+\.\ds$/)).toBeVisible()
+    await expect(page.getByText('¡Se acabó el tiempo!')).toBeVisible({ timeout: 8000 })
+    await expect(page.getByText('FIN DEL JUEGO')).toBeVisible({ timeout: 5000 })
+    await button(page, 'JUGAR DE NUEVO').click()
+    await expect(lives).toHaveAttribute('data-lives', '1')
+    await answer(false)
+    await expect(page.getByText('FIN DEL JUEGO')).toBeVisible({ timeout: 5000 })
+    await button(page, 'CONFIGURACIÓN').click()
+    await expect(page.locator('[data-glossary]')).toBeVisible()
+
+    await button(page, 'Salir del ejercicio').click()
+    await expect(page.getByRole('heading', { name: 'Entrenamiento' })).toBeVisible()
+    expect(await w.check()).toEqual([])
+  })
+}
+
 test('COVERAGE: every kind of question and every option the BACKEND declares was exercised with a real click', async ({ request }) => {
   const declared = (await (await request.get(`${BASE}/api/rekordbox-review/question-list`)).json()) as { optionsByKind: Record<string, string[]> }
   const kinds = Object.keys(declared.optionsByKind).sort()

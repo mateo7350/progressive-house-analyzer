@@ -1,16 +1,16 @@
 // Tests for the mix-trainer color-practice games (5 and 6): the shared
-// M/V/R color system plus each game's pure engine. Same manual runner
+// colour list plus each game's pure engine. Same manual runner
 // convention as the other devserver tests:
 //
 //   npx tsc devserver/__tests__/mixTrainerColorGames.test.ts --outDir <tmpdir> --module commonjs \
 //     --target es2020 --esModuleInterop --skipLibCheck --ignoreConfig --types node
 //   node <tmpdir>/devserver/__tests__/mixTrainerColorGames.test.js
 import assert from 'node:assert/strict'
-import { ALL_LETTERS, COLORS, LETTER_HELP, LETTER_LABEL, compatibilityTier, letterCodeLabel, sharedLetterCount, type MvrLetter } from '../../src/mix-trainer/shared/colorSystem'
+import { ARCS, COLORS, meaningLabel } from '../../src/mix-trainer/shared/colorSystem'
 import { getTimerPreference, setTimerPreference, timerLabel, TIMER_OPTIONS } from '../../src/mix-trainer/shared/timerPreference'
 import { getLivesPreference, setLivesPreference, livesLabel, LIVES_OPTIONS } from '../../src/mix-trainer/shared/livesPreference'
 import { checkAnswer, generateQuestion as generateMeaningQuestion, resolveOutcome as resolveMeaningOutcome } from '../../src/mix-trainer/games/game5/colorMeaningEngine'
-import { checkAnswers, generateQuestion as generateCompatQuestion, isCorrectPick, resolveOutcome as resolveCompatOutcome } from '../../src/mix-trainer/games/game6/colorCompatibilityEngine'
+import { checkAnswers, generateQuestion as generateCompatQuestion, isCorrectPick, resolveOutcome as resolveCompatOutcome, stepsLabel } from '../../src/mix-trainer/games/game6/colorCompatibilityEngine'
 
 let passed = 0
 function test(name: string, fn: () => void) {
@@ -30,55 +30,24 @@ function test(name: string, fn: () => void) {
   }
 })()
 
-const green = COLORS.find((c) => c.name === 'GREEN')!
-const red = COLORS.find((c) => c.name === 'RED')!
-const yellow = COLORS.find((c) => c.name === 'YELLOW')!
-const blue = COLORS.find((c) => c.name === 'BLUE')!
-const purple = COLORS.find((c) => c.name === 'PURPLE')!
+const byName = (name: string) => COLORS.find((c) => c.name === name)!
 
-test('COLORS has exactly the 8 rekordbox colors, each with a distinct M/V/R letter set', () => {
+test('eight colours: six arcs, Neutro and Voz, each with its own meaning', () => {
   assert.equal(COLORS.length, 8)
-  const codes = new Set(COLORS.map((c) => c.letters.slice().sort().join('')))
-  assert.equal(codes.size, 8)
+  assert.equal(ARCS.length, 6)
+  assert.equal(new Set(COLORS.map(meaningLabel)).size, 8)
+  assert.equal(meaningLabel(byName('GREEN')), 'Neutro')
+  assert.equal(meaningLabel(byName('PINK')), 'Voz')
+  assert.equal(meaningLabel(byName('ORANGE')), 'G/D · Em/Bm')
 })
 
-test('letterCodeLabel formats letters joined by "+", and shows a dash for no letters (GREEN)', () => {
-  assert.equal(letterCodeLabel(green), '—')
-  assert.equal(letterCodeLabel(blue), 'M+R')
-  assert.equal(letterCodeLabel(red), 'M+V+R')
+test('an answer button never names the colour it stands for', () => {
+  for (const c of COLORS) assert.ok(!meaningLabel(c).toLowerCase().includes(c.title.toLowerCase()), c.name)
 })
 
-test('LETTER_LABEL has the full Spanish names for M/V/R (Melodía V1\'s scheme, not the older H/V/R)', () => {
-  assert.equal(LETTER_LABEL.M, 'Melodía')
-  assert.equal(LETTER_LABEL.V, 'Voz')
-  assert.equal(LETTER_LABEL.R, 'Ritmo')
-  assert.deepEqual(ALL_LETTERS, ['M', 'V', 'R'])
-})
+// --- Game 5: what a colour means (one choice) ---
 
-test('LETTER_HELP explains each letter in plain language - no model/threshold jargon', () => {
-  for (const letter of ALL_LETTERS) assert.ok(LETTER_HELP[letter].length > 10)
-  for (const jargon of ['SegNet', 'umbral', 'threshold', 'modelo', 'score']) {
-    for (const letter of ALL_LETTERS) assert.ok(!LETTER_HELP[letter].toLowerCase().includes(jargon.toLowerCase()), `${letter}: "${jargon}"`)
-  }
-})
-
-test('sharedLetterCount is the size of the letter intersection', () => {
-  assert.equal(sharedLetterCount(green, red), 0)
-  assert.equal(sharedLetterCount(yellow, blue), 1) // both have M
-  assert.equal(sharedLetterCount(purple, red), 2) // V and R
-  assert.equal(sharedLetterCount(red, red), 3)
-})
-
-test('compatibilityTier: 0 shared = compatible, 1 = atencion, 2+ = cargado', () => {
-  assert.equal(compatibilityTier(green, red), 'compatible')
-  assert.equal(compatibilityTier(yellow, blue), 'atencion')
-  assert.equal(compatibilityTier(purple, red), 'cargado')
-  assert.equal(compatibilityTier(red, red), 'cargado')
-})
-
-// --- Game 5: Color Meaning (multi-select, exact match) ---
-
-test('game5 generateQuestion: never repeats the same color twice in a row', () => {
+test('game5 generateQuestion: never repeats the same colour twice in a row', () => {
   let q = generateMeaningQuestion()
   for (let i = 0; i < 30; i++) {
     const next = generateMeaningQuestion(q)
@@ -87,103 +56,72 @@ test('game5 generateQuestion: never repeats the same color twice in a row', () =
   }
 })
 
-test('game5 checkAnswer: correct only when marked is EXACTLY the color letters', () => {
-  const q = { color: purple } // letters: V, R
-  assert.equal(checkAnswer(q, new Set<MvrLetter>(['V', 'R'])), true)
-  assert.equal(checkAnswer(q, new Set<MvrLetter>(['R', 'V'])), true) // order doesn't matter
-})
-
-test('game5 checkAnswer: a subset (missing a letter) is wrong, no partial credit', () => {
-  const q = { color: purple } // V, R
-  assert.equal(checkAnswer(q, new Set<MvrLetter>(['V'])), false)
-  assert.equal(checkAnswer(q, new Set<MvrLetter>(['R'])), false)
-  assert.equal(checkAnswer(q, new Set<MvrLetter>()), false)
-})
-
-test('game5 checkAnswer: a superset (one extra letter) is wrong', () => {
-  const q = { color: purple } // V, R
-  assert.equal(checkAnswer(q, new Set<MvrLetter>(['M', 'V', 'R'])), false)
-})
-
-test('game5 checkAnswer: GREEN (no letters) is correct only with nothing marked', () => {
-  const q = { color: green }
-  assert.equal(checkAnswer(q, new Set<MvrLetter>()), true)
-  assert.equal(checkAnswer(q, new Set<MvrLetter>(['M'])), false)
-})
-
-test('game5 resolveOutcome: a timeout is always a failure regardless of what was marked', () => {
-  const q = { color: purple }
-  assert.equal(resolveMeaningOutcome(q, new Set<MvrLetter>(['V', 'R']), true), false)
-  assert.equal(resolveMeaningOutcome(q, new Set<MvrLetter>(['V', 'R']), false), true)
-})
-
-test('game5 checkAnswer: regression check for EVERY one of the 8 colors, including ORANGE and PURPLE', () => {
+test('game5 checkAnswer: only its own meaning is right, for each of the eight', () => {
   for (const color of COLORS) {
-    const q = { color }
-    assert.equal(checkAnswer(q, new Set(color.letters)), true, `${color.name} should accept its own exact letter set`)
-    // any strict subset (drop one letter) must be wrong
-    for (const dropped of color.letters) {
-      const subset = new Set(color.letters.filter((l) => l !== dropped))
-      assert.equal(checkAnswer(q, subset), false, `${color.name} minus "${dropped}" should be wrong`)
-    }
+    for (const other of COLORS) assert.equal(checkAnswer({ color }, other.name), color === other)
+    assert.equal(checkAnswer({ color }, null), false)
   }
-  // spelled out explicitly for the two colors that swapped vs the older H/V/R table (docs/MELODY_V1.md):
-  // ORANGE = Melodía + Voz (M+V), PURPLE = Voz + Ritmo (V+R) - distinct from PINK (V only).
-  const orange = COLORS.find((c) => c.name === 'ORANGE')!
-  assert.deepEqual(orange.letters.slice().sort(), ['M', 'V'])
-  assert.equal(checkAnswer({ color: orange }, new Set<MvrLetter>(['M', 'V'])), true)
-  assert.equal(checkAnswer({ color: orange }, new Set<MvrLetter>(['V'])), false) // that's PINK's answer, not ORANGE's
-
-  assert.deepEqual(purple.letters.slice().sort(), ['R', 'V'])
-  assert.notEqual(purple.hex, COLORS.find((c) => c.name === 'PINK')!.hex)
-  assert.equal(checkAnswer({ color: purple }, new Set<MvrLetter>(['V', 'R'])), true)
 })
 
-// --- Game 6: Color Compatibility (full 7-color list) ---
+test('game5 resolveOutcome: a timeout is always a failure', () => {
+  const q = { color: byName('PURPLE') }
+  assert.equal(resolveMeaningOutcome(q, 'PURPLE', true), false)
+  assert.equal(resolveMeaningOutcome(q, 'PURPLE', false), true)
+})
 
-test('game6 generateQuestion: candidates are ALL 7 other colors, none equal to the base', () => {
-  for (let i = 0; i < 20; i++) {
+// --- Game 6: which arcs mix ---
+
+test('game6: the six arcs are offered, the base included, and three are compatible: itself and its neighbours', () => {
+  const wheel = ARCS.map((c) => c.name)
+  for (let i = 0; i < 60; i++) {
     const q = generateCompatQuestion()
-    assert.equal(q.candidates.length, 7)
-    const names = q.candidates.map((c) => c.color.name)
-    assert.equal(new Set(names).size, 7)
-    assert.ok(!names.includes(q.base.name))
+    assert.equal(q.candidates.length, 6)
+    assert.equal(new Set(q.candidates.map((c) => c.color.name)).size, 6)
+    const at = wheel.indexOf(q.base.name)
+    const expected = [wheel[(at + 5) % 6], wheel[at], wheel[(at + 1) % 6]].sort()
+    assert.deepEqual(q.candidates.filter((c) => c.compatible).map((c) => c.color.name).sort(), expected)
+    assert.equal(q.candidates.find((c) => c.color.name === q.base.name)!.steps, 0)
   }
 })
 
-test('game6 generateQuestion: each candidate tier matches compatibilityTier(base, candidate)', () => {
+test('game6: Neutro and Voz never appear', () => {
+  for (let i = 0; i < 40; i++) {
+    const q = generateCompatQuestion()
+    for (const name of [q.base.name, ...q.candidates.map((c) => c.color.name)]) assert.ok(name !== 'GREEN' && name !== 'PINK')
+  }
+})
+
+test('game6 generateQuestion: never the same base twice in a row', () => {
+  let q = generateCompatQuestion()
+  for (let i = 0; i < 30; i++) {
+    const next = generateCompatQuestion(q)
+    assert.notEqual(next.base.name, q.base.name)
+    q = next
+  }
+})
+
+test('game6 stepsLabel', () => {
+  assert.deepEqual([0, 1, 2, 3].map(stepsLabel), ['mismo arco', 'vecino', 'a 2 pasos', 'a 3 pasos'])
+})
+
+test('game6 isCorrectPick / checkAnswers: every one of the six has to be right', () => {
   const q = generateCompatQuestion()
+  for (const c of q.candidates) assert.equal(isCorrectPick(c, c.compatible), true)
+  const perfect = new Set(q.candidates.filter((c) => c.compatible).map((c) => c.color.name))
+  assert.equal(checkAnswers(q, perfect), true)
   for (const c of q.candidates) {
-    assert.equal(c.tier, compatibilityTier(q.base, c.color))
+    const flipped = new Set(perfect)
+    if (flipped.has(c.color.name)) flipped.delete(c.color.name)
+    else flipped.add(c.color.name)
+    assert.equal(checkAnswers(q, flipped), false, c.color.name)
   }
 })
 
-test('game6 isCorrectPick: correct exactly when marked matches tier === compatible', () => {
-  const compatibleCandidate = { color: red, tier: 'compatible' as const }
-  const chargedCandidate = { color: red, tier: 'cargado' as const }
-  assert.equal(isCorrectPick(compatibleCandidate, true), true)
-  assert.equal(isCorrectPick(compatibleCandidate, false), false)
-  assert.equal(isCorrectPick(chargedCandidate, false), true)
-  assert.equal(isCorrectPick(chargedCandidate, true), false)
-})
-
-test('game6 checkAnswers: true only when every one of the 7 candidates is marked correctly', () => {
+test('game6 resolveOutcome: a timeout is always a failure', () => {
   const q = generateCompatQuestion()
-  const perfectMarks = new Set(q.candidates.filter((c) => c.tier === 'compatible').map((c) => c.color.name))
-  assert.equal(checkAnswers(q, perfectMarks), true)
-
-  const firstWrong = new Set(perfectMarks)
-  const flip = q.candidates[0]
-  if (firstWrong.has(flip!.color.name)) firstWrong.delete(flip!.color.name)
-  else firstWrong.add(flip!.color.name)
-  assert.equal(checkAnswers(q, firstWrong), false)
-})
-
-test('game6 resolveOutcome: a timeout is always a failure regardless of what was marked', () => {
-  const q = generateCompatQuestion()
-  const perfectMarks = new Set(q.candidates.filter((c) => c.tier === 'compatible').map((c) => c.color.name))
-  assert.equal(resolveCompatOutcome(q, perfectMarks, true), false)
-  assert.equal(resolveCompatOutcome(q, perfectMarks, false), true)
+  const perfect = new Set(q.candidates.filter((c) => c.compatible).map((c) => c.color.name))
+  assert.equal(resolveCompatOutcome(q, perfect, true), false)
+  assert.equal(resolveCompatOutcome(q, perfect, false), true)
 })
 
 // --- Timer preference (shared by both games, one storage key each) ---

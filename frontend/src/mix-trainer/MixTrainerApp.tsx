@@ -5,7 +5,7 @@
 // Their own layout/CSS/waveform/marker/scoring/timing code is untouched.
 //
 // Navigation is a simple 'menu' | 'quadrature-count' | 'pivot-match' |
-// 'free-pivot' | 'full-mix-planning' state. Each game is a REAL
+// 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility' state. Each game is a REAL
 // conditional mount - leaving a game (back to menu, or the whole Trainer
 // section closing) unmounts it entirely: EXIT SESSION, not hide-and-
 // resume. Entering a game (including re-entering the same one) always
@@ -23,10 +23,12 @@ import QuadratureCountGame from './games/game1/QuadratureCountGame'
 import PivotMatchGame from './games/game2/PivotMatchGame'
 import FreePivotEnergyGame from './games/game3/FreePivotEnergyGame'
 import FullMixPlanningGame from './games/game4/FullMixPlanningGame'
+import ColorMeaningGame from './games/game5/ColorMeaningGame'
+import ColorCompatibilityGame from './games/game6/ColorCompatibilityGame'
 import { colors, FONT_UI } from '../app/theme'
 import './trainerChrome.css'
 
-type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning'
+type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility'
 
 // Design "Shared Trainer gameplay component rules": Exit Session ends the
 // round immediately (no confirmation modal), same as the old "← MENU".
@@ -65,13 +67,13 @@ interface GameOption {
   description: string
 }
 
-// The two colour games (games/game5, game6) are not offered since d6ebbfd (P0 plan of 2026-12-12: «ocultar», not delete): they teach the old M/V/R colour code
-// and another definition of voice, neither of which PHA uses any more.
 const GAME_OPTIONS: GameOption[] = [
   { screen: 'quadrature-count', title: 'Contar cuadraturas', description: 'Entrená velocidad para contar cuadraturas entre dos puntos.' },
   { screen: 'pivot-match', title: 'Calzar el pivot', description: 'Entrená dónde lanzar el tema B para alinear los pivots.' },
   { screen: 'free-pivot', title: 'Pivot libre y energía', description: 'Elegí tus propios pivots y evaluá el tiempo y la continuidad de energía.' },
   { screen: 'full-mix-planning', title: 'Planificar una mezcla', description: 'Planificá una mezcla completa: Play → Pivot → Close, secciones y matching A/B.' },
+  { screen: 'color-meaning', title: 'Qué significa el color', description: 'Practicá el código de los memory cues: Neutro, Voz y los seis arcos.' },
+  { screen: 'color-compatibility', title: 'Colores compatibles', description: 'Practicá qué arcos se mezclan entre sí.' },
 ]
 
 // Decorative bars on each lobby card (design 08). Deterministic per card so
@@ -178,6 +180,19 @@ export default function MixTrainerApp({ onSessionChange }: { onSessionChange?: (
         </div>
       )}
 
+      {screen === 'color-meaning' && (
+        <div>
+          <ExitSessionButton onClick={() => setScreen('menu')} />
+          <ColorMeaningGame active />
+        </div>
+      )}
+
+      {screen === 'color-compatibility' && (
+        <div>
+          <ExitSessionButton onClick={() => setScreen('menu')} />
+          <ColorCompatibilityGame active />
+        </div>
+      )}
     </div>
   )
 }

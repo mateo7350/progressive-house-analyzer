@@ -48,6 +48,6 @@
     "src/mix-trainer/shared/timerPreference.ts",
     "src/mix-trainer/shared/livesPreference.ts",
     "src/mix-trainer/games/game5/colorMeaningEngine.ts",
-    "src/mix-trainer/games/game6/colorCompatibilityEngine.ts"
+    "src/mix-trainer/games/game6/colorCompatibilityEngine.ts", "src/mix-trainer/games/game6/arcWheel.generated.ts"
   ]
 }
