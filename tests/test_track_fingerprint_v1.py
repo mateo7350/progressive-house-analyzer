@@ -59,6 +59,20 @@ class CodeFingerprintTests(unittest.TestCase):
             fp2 = tf.code_fingerprint(root)
         self.assertNotEqual(fp1, fp2)
 
+    def test_line_endings_do_not_change_the_fingerprint(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for rel in tf.HARM_CODE_FILES:
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"a = 1\nb = 2\n")
+            lf = tf.code_fingerprint(root)
+            (root / tf.HARM_CODE_FILES[0]).write_bytes(b"a = 1\r\nb = 2\r\n")
+            one_crlf = tf.code_fingerprint(root)
+            (root / tf.HARM_CODE_FILES[1]).write_bytes(b"a = 1\r\nb = 2\n")  # mixed inside one file
+            mixed = tf.code_fingerprint(root)
+        self.assertEqual({lf}, {one_crlf, mixed})
+
     def test_a_missing_file_still_hashes_deterministically_not_crashes(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)  # none of HARM_CODE_FILES exist here

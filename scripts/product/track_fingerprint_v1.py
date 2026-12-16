@@ -47,16 +47,23 @@ def grid_fingerprint(grid: list[dict]) -> str:
     return hd.grid_fingerprint(grid)
 
 
-def code_fingerprint(root: Path | None = None) -> str:
-    """Hash of every file in HARM_CODE_FILES, in a fixed order - changes the instant any of them does,
-    regardless of which one or how."""
-    base = root or ROOT
+def hash_sources(read) -> str:
+    """The one hashing of HARM_CODE_FILES: ``read(rel) -> bytes | None``. Line endings are ignored (CRLF counts
+    as LF): git, an editor or a checkout can flip them without changing what the code computes, and that must
+    never turn the whole library stale."""
     h = hashlib.sha256()
     for rel in HARM_CODE_FILES:
-        path = base / rel
+        data = read(rel)
         h.update(rel.encode("utf-8"))
-        h.update(path.read_bytes() if path.is_file() else b"<missing>")
+        h.update(b"<missing>" if data is None else data.replace(b"\r\n", b"\n"))
     return h.hexdigest()
+
+
+def code_fingerprint(root: Path | None = None) -> str:
+    """Hash of every file in HARM_CODE_FILES, in a fixed order - changes the instant the content of any of
+    them does (line endings aside, see hash_sources())."""
+    base = root or ROOT
+    return hash_sources(lambda rel: (base / rel).read_bytes() if (base / rel).is_file() else None)
 
 
 def decisions_fingerprint(content_id: str, directory: Path | None = None) -> str:

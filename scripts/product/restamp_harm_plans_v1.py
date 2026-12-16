@@ -19,7 +19,7 @@ Safety rules (each one is tested):
   - DRY RUN by default; ``--apply`` is required to write, and writes go through harm_plan_store_v1 (atomic + .bak copy).
   - A plan is only touched when its stored code_fingerprint equals the fingerprint of the code as it was BEFORE the change
     (computed from git: ``--old-rev``, default HEAD). Anything else (stale for another reason) is left exactly as it is.
-  - Only the 8 HARM_CODE_FILES are compared; audio / grid / decisions fingerprints are never altered.
+  - Only the HARM_CODE_FILES are compared (line endings ignored); audio / grid / decisions fingerprints are never altered.
   - Blocked plans (an open compás question) are re-stamped too - their content does not depend on this change either.
   - Real data needs PHA_REAL_DATA_ACCESS=1 (pha_data_paths_v1), like every other script that touches data/.
 
@@ -29,7 +29,6 @@ Safety rules (each one is tested):
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import subprocess
 import sys
@@ -46,20 +45,12 @@ import build_harm_plan_v1 as bhp  # noqa: E402
 
 
 def code_fingerprint_at(rev: str, root: Path = ROOT) -> str:
-    """The code fingerprint the files in tf.HARM_CODE_FILES had at git revision ``rev`` (same hashing as
+    """The code fingerprint the files in tf.HARM_CODE_FILES had at git revision ``rev`` (the hashing of
     track_fingerprint_v1.code_fingerprint(), bytes straight from git)."""
-    h = hashlib.sha256()
-    for rel in tf.HARM_CODE_FILES:
-        h.update(rel.encode("utf-8"))
+    def read(rel: str) -> bytes | None:
         blob = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=root, capture_output=True)
-        data = blob.stdout if blob.returncode == 0 else b"<missing>"
-        on_disk = root / rel
-        # git hands back LF; the working files on Windows are CRLF (autocrlf) and code_fingerprint() hashes the bytes on disk
-        crlf, lf = b"\r" + b"\n", b"\n"
-        if crlf not in data and on_disk.is_file() and crlf in on_disk.read_bytes():
-            data = data.replace(lf, crlf)
-        h.update(data)
-    return h.hexdigest()
+        return blob.stdout if blob.returncode == 0 else None
+    return tf.hash_sources(read)
 
 
 def refilter_vocal_conflicts(plan: dict) -> list[dict]:
