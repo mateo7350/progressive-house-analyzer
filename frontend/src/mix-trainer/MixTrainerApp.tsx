@@ -69,8 +69,8 @@ interface GameOption {
 // and another definition of voice, neither of which PHA uses any more.
 const GAME_OPTIONS: GameOption[] = [
   { screen: 'quadrature-count', title: 'Contar cuadraturas', description: 'Entrená velocidad para contar cuadraturas entre dos puntos.' },
-  { screen: 'pivot-match', title: 'Calzar el pivot', description: 'Entrená dónde lanzar Track B para alinear pivots estructurales.' },
-  { screen: 'free-pivot', title: 'Pivot libre y energía', description: 'Elegí tus propios pivots y evaluá timing + continuidad de energía.' },
+  { screen: 'pivot-match', title: 'Calzar el pivot', description: 'Entrená dónde lanzar el tema B para alinear los pivots.' },
+  { screen: 'free-pivot', title: 'Pivot libre y energía', description: 'Elegí tus propios pivots y evaluá el tiempo y la continuidad de energía.' },
   { screen: 'full-mix-planning', title: 'Planificar una mezcla', description: 'Planificá una mezcla completa: Play → Pivot → Close, secciones y matching A/B.' },
 ]
 

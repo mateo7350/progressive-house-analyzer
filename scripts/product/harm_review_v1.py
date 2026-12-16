@@ -178,7 +178,7 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
             entry["planMissing"] = vq.new_library_native_file(audio_path) is not None
         entry["eligibilityReason"] = {
             hps.PENDIENTE: "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
-            hps.DESACTUALIZADO: f"Plan desactualizado ({st.get('detail')}) - hace falta recalcular.",
+            hps.DESACTUALIZADO: "El plan de este tema quedó viejo: hace falta recalcularlo.",
             hps.FALLO: f"El análisis falló: {st.get('detail')}",
             # 2026-11-04 (Bloque D point 1b): compás sin resolver is a real, valid disagreement between
             # evidence sources - never a system error - and it needs a real Review question, not a flag.

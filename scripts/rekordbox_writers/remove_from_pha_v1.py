@@ -71,7 +71,7 @@ def preview_remove(registry_track_id: str, registry_path: Path | None = None, de
     registry = TrackRegistry.load(registry_path)
     entry = registry.get_track(registry_track_id)
     if entry is None:
-        return {"ok": False, "error": "NOT_FOUND", "message": "Ese track ya no está en el registro de PHA."}
+        return {"ok": False, "error": "NOT_FOUND", "message": "Ese tema ya no está en el registro de PHA."}
     content_id = entry.rekordbox.content_id if entry.rekordbox else None
     track_id = entry.analysis.track_id if entry.analysis else None
     audio_path = entry.path.current_audio_path if entry.path else None
@@ -114,7 +114,7 @@ def remove_from_pha(registry_track_id: str, confirm: bool = False, registry_path
     registry = TrackRegistry.load(registry_path)
     entry = registry.get_track(registry_track_id)
     if entry is None:
-        raise RemoveBlocked("Ese track ya no está en el registro de PHA.", "NOT_FOUND")
+        raise RemoveBlocked("Ese tema ya no está en el registro de PHA.", "NOT_FOUND")
     content_id = entry.rekordbox.content_id if entry.rekordbox else None
     track_id = entry.analysis.track_id if entry.analysis else None
     audio_path = entry.path.current_audio_path if entry.path else None

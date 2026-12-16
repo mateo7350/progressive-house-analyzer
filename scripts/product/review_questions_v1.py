@@ -355,7 +355,7 @@ def answer_frase_unknown(content_id: str, store_dir: Path | None = None, decisio
     doc = hps.load(content_id, store_dir)
     unified_phase = ((doc or {}).get("plan") or {}).get("unified_phase") or {}
     if frase_question_state(content_id, store_dir, decisions_dir) is None:
-        raise ValueError("este track no tiene una pregunta de frase abierta")
+        raise ValueError("este tema no tiene una pregunta de frase abierta")
     fp = (doc or {}).get("fingerprints") or {}
     origin = int(unified_phase.get("origin", 0))
     return hd.record(content_id, "frase", grid_beat_index=origin, seconds=0.0, plan_origin=origin,

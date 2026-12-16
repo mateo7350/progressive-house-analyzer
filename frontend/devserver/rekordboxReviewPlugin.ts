@@ -98,7 +98,7 @@ async function resolveAudioPath(key: string): Promise<{ ok: true; path: string }
   const path = String(result.path ?? '')
   const ext = path.slice(path.lastIndexOf('.')).toLowerCase()
   if (!path || !AUDIO_EXTENSIONS.includes(ext) || !existsSync(path)) {
-    return { ok: false, status: 404, body: { ok: false, error: 'NO_AUDIO', message: 'No encuentro el archivo de audio de este track.' } }
+    return { ok: false, status: 404, body: { ok: false, error: 'NO_AUDIO', message: 'No encuentro el archivo de audio de este tema.' } }
   }
   audioPathCache.set(key, path)
   return { ok: true, path }

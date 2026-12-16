@@ -189,7 +189,7 @@ def run_delete_db(content_id: str, db_path: Path | None = None, out_dir: Path | 
     try:
         track = db.session.query(tables.DjmdContent).filter_by(ID=content_id).one_or_none()
         if track is None:
-            raise DeleteBlocked("Ese track ya no está en Rekordbox.", "UNKNOWN_TRACK")
+            raise DeleteBlocked("Ese tema ya no está en Rekordbox.", "UNKNOWN_TRACK")
         title, audio_path = track.Title, track.FolderPath
         before = sync.snapshot_cue_hashes(db.session, tables)
         # Every read-only guard passed: only now make the verified backup, then mutate.

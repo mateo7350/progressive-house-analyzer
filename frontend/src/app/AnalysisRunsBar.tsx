@@ -10,14 +10,14 @@ import { AnalysisQueueSchema, AnalysisQueueStopSchema, type AnalysisQueueStatus 
 
 const STAGE_LABEL: Record<string, string> = {
   starting: 'iniciando',
-  beat_anchor: 'beat/anchor',
-  quadratures: 'quadratures',
-  harmonic: 'armónico',
+  beat_anchor: 'grilla',
+  quadratures: 'cuadraturas',
+  harmonic: 'armonía',
   rhythm: 'ritmo',
-  kick_bars: 'kick',
+  kick_bars: 'kicks',
   melody: 'melodía',
   vocal: 'voz',
-  timeline: 'timeline',
+  timeline: 'línea de tiempo',
   memory_cues: 'memory cues',
   done: 'listo',
 }
@@ -143,7 +143,7 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
           {running && (
             <button
               onClick={stopRunning}
-              title="Corta el proceso de análisis (y sus workers de Melodía/Voz) y lo devuelve a la cola - no se reintenta solo"
+              title="Corta el análisis de este tema y lo devuelve a la cola; no se reintenta solo"
               style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.danger, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
             >
               Detener

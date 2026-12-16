@@ -39,7 +39,7 @@ export default function UnanalyzedTracksSection() {
     try {
       const body = await apiGet('/api/rekordbox-review/unanalyzed-tracks', UnanalyzedSchema, { acceptHttpError: true })
       if (!body.ok) {
-        setError(body.message ?? 'No pude buscar tracks sin analizar.')
+        setError(body.message ?? 'No pude buscar los temas sin analizar.')
         setTracks(null)
       } else {
         setRekordboxOpen(body.rekordboxOpen)
@@ -118,11 +118,11 @@ export default function UnanalyzedTracksSection() {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>Tracks sin analizar{tracks ? ` (${tracks.length})` : ''}</div>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>Temas de Rekordbox sin analizar{tracks ? ` (${tracks.length})` : ''}</div>
         <button style={loading ? buttonDisabled : smallBtn} onClick={() => void search()} disabled={loading}>
-          Buscar tracks nuevos
+          Volver a buscar en Rekordbox
         </button>
-        {loading && <LoadingIndicator label="Buscando tracks sin analizar…" />}
+        {loading && <LoadingIndicator label="Buscando en Rekordbox…" />}
         {tracks && tracks.length > 0 && (
           <button style={enqueuing ? buttonDisabled : { ...buttonPrimary, padding: '3px 10px', fontSize: 11 }} disabled={enqueuing} onClick={enqueueAll}>
             Analizar todos ({tracks.length})
@@ -133,22 +133,22 @@ export default function UnanalyzedTracksSection() {
             Analizar seleccionados ({selected.size})
           </button>
         )}
-        {enqueuing && <LoadingIndicator label="Encolando…" />}
+        {enqueuing && <LoadingIndicator label="Agregando a la cola…" />}
       </div>
       <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>
-        Compara tu biblioteca real de Rekordbox contra lo que PHA ya analizó, y encola el análisis real (el mismo de "Analyze", en la cola compartida del servidor - ver el progreso abajo) sobre lo que falte.
+        Temas de tu Rekordbox que PHA todavía no analizó. Analizarlos no escribe nada en Rekordbox; el progreso se ve abajo.
       </div>
       {error && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={error} /></div>}
       {enqueuedCount !== null && (
         <div style={{ fontSize: 11.5, color: colors.good, marginBottom: 8 }}>
-          {enqueuedCount} track{enqueuedCount === 1 ? '' : 's'} encolado{enqueuedCount === 1 ? '' : 's'} - mirá el progreso abajo.
+          {enqueuedCount} tema{enqueuedCount === 1 ? '' : 's'} en la cola: mirá el progreso abajo.
         </div>
       )}
       {tracks === null && !loading && !error && rekordboxOpen && (
-        <div style={{ fontSize: 11.5, color: colors.textFaint }}>Cerrá Rekordbox para buscar tracks nuevos.</div>
+        <div style={{ fontSize: 11.5, color: colors.textFaint }}>Cerrá Rekordbox para buscar.</div>
       )}
       {tracks !== null && tracks.length === 0 && (
-        <div style={{ fontSize: 11.5, color: colors.good }}>Todos tus tracks de Rekordbox ya pasaron por PHA.</div>
+        <div style={{ fontSize: 11.5, color: colors.good }}>Todos tus temas de Rekordbox ya pasaron por PHA.</div>
       )}
       {tracks !== null && tracks.length > 0 && (
         <ul style={{ margin: 0, paddingLeft: 0, fontSize: 12, lineHeight: 1.7, color: colors.textDim, listStyle: 'none' }}>

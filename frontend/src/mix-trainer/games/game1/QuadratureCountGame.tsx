@@ -14,7 +14,7 @@ import { realDeck } from '../../shared/deckState'
 import { loadBeatGrid } from '../../shared/beatGridData'
 import { DIFFICULTIES } from '../../shared/types'
 
-const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD', extreme: 'EXTREME' }
+const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'FÁCIL', medium: 'MEDIA', hard: 'DIFÍCIL', extreme: 'EXTREMA' }
 const DIFFICULTY_NEEDS_PSSI: Record<Difficulty, boolean> = { easy: true, medium: true, hard: false, extreme: false }
 
 type Screen = 'menu' | 'loading' | 'playing' | 'gameover'
@@ -114,12 +114,12 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
       loadBeatGrid(trackId),
     ])
     if (!realData || !gridData) {
-      setMenuError('No se pudo cargar el waveform/grid real de este track.')
+      setMenuError('No se pudo cargar la forma de onda o la grilla de este tema.')
       setScreen('menu')
       return
     }
     if (DIFFICULTY_NEEDS_PSSI[difficulty] && (!pssiData || pssiData.boundaries.length === 0)) {
-      setMenuError('Este track no tiene boundaries PSSI válidos para EASY/MEDIUM.')
+      setMenuError('Este tema no tiene frases de Rekordbox suficientes para Fácil o Media.')
       setScreen('menu')
       return
     }
@@ -178,7 +178,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>CONTAR CUADRATURAS</div>
         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
-          Mix Trainer — Game 1. ¿Cuántas cuadraturas hay entre A y B?
+          ¿Cuántas cuadraturas hay entre A y B?
         </div>
 
         {screen === 'menu' && (
@@ -188,7 +188,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
               {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>Cargando temas...</div>}
               {eligibleTracks !== null && eligibleTracks.length === 0 && (
                 <div style={{ fontSize: 12, color: 'oklch(0.72 0.12 25)' }}>
-                  No hay tracks elegibles todavía (necesitan estar importados a Rekordbox con ANLZ real).
+                  No hay temas que sirvan todavía: tienen que estar importados y analizados en Rekordbox.
                 </div>
               )}
               {eligibleTracks !== null && eligibleTracks.length > 0 && (
@@ -251,7 +251,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
           </div>
         )}
 
-        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando datos reales del track...</div>}
+        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando el tema...</div>}
 
         {screen === 'playing' && question && real && deck && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 18 }}>

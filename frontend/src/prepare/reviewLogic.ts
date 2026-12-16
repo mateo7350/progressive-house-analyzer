@@ -317,7 +317,7 @@ export function phraseLabel(entry: Pick<ReviewEntry, 'phrase'>): string | null {
   const p = entry.phrase
   if (!p) return null
   if (p.status === 'ALIGNED') {
-    const moved = p.shiftBeats ? ` · cues corridos ${p.shiftBeats > 0 ? '+' : '−'}${Math.abs(p.shiftBeats)} ${Math.abs(p.shiftBeats) === 1 ? 'pulso' : 'pulsos'}` : ''
+    const moved = p.shiftBeats ? ` · cues corridos ${p.shiftBeats > 0 ? '+' : '−'}${Math.abs(p.shiftBeats)} ${Math.abs(p.shiftBeats) === 1 ? 'beat' : 'beats'}` : ''
     return `Alineado a la frase, compás ${p.anchorBar}${moved}`
   }
   if (p.status === 'UNCERTAIN') return `Frase incierta: ${p.reason}`
@@ -482,7 +482,7 @@ export interface WriteInput {
 export function writeState(i: WriteInput): { enabled: boolean; reason: string | null } {
   const no = (reason: string) => ({ enabled: false, reason })
   const e = i.entry
-  if (!e) return no('Este track no está conectado a Rekordbox (solo datos de ejemplo).')
+  if (!e) return no('Este tema no está en Rekordbox.')
   if (i.writing) return no('Escribiendo…')
   if (i.saveBlock) return no(i.saveBlock)
   if (i.rekordboxOpen) return no('Cerrá Rekordbox para escribir.')
@@ -500,7 +500,7 @@ export function writeState(i: WriteInput): { enabled: boolean; reason: string | 
   if (i.preview.stateHash !== e.stateHash) return no('La vista previa quedó vieja: volvé a abrirla antes de escribir.')
   if (i.preview.afterStatus === 'NOOP') return no('Ya está al día: Rekordbox ya tiene exactamente estos cues.')
   if (i.preview.afterStatus !== 'OK') return no('No se puede escribir: ' + (i.preview.afterReasons.join('; ') || i.preview.afterStatus))
-  if (!e.eligible) return no(e.eligibilityReason || 'Este track todavía no se puede escribir.')
+  if (!e.eligible) return no(e.eligibilityReason || 'Este tema todavía no se puede escribir.')
   return { enabled: true, reason: null }
 }
 
@@ -509,14 +509,14 @@ export function writeState(i: WriteInput): { enabled: boolean; reason: string | 
 export function oldCuesStayWarning(preview: Pick<ReviewPreview, 'after' | 'currentInRekordbox'> | null): string | null {
   if (!preview || preview.after.length > 0 || preview.currentInRekordbox.length === 0) return null
   const n = preview.currentInRekordbox.length
-  return `Este track quedó sin cues propuestos, pero Rekordbox todavía tiene ${n} ${n === 1 ? 'memory cue' : 'memory cues'} de PHA de una escritura anterior: esos cues viejos NO se van a actualizar ni borrar.`
+  return `Este tema quedó sin cues propuestos, pero Rekordbox todavía tiene ${n} ${n === 1 ? 'memory cue' : 'memory cues'} de PHA de una escritura anterior: esos cues viejos NO se van a actualizar ni borrar.`
 }
 
 /** Writing replaces EVERY memory cue of the track: the ones PHA does not recognise are deleted too (they are recorded
  * first in output/.../replaced_memory_cues.json). Null when the track has none. */
 export function replacedCuesWarning(n: number | null | undefined): string | null {
   if (!n || n <= 0) return null
-  return `Rekordbox tiene ${n} ${n === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en este track: al escribir se ${n === 1 ? 'conserva' : 'conservan'} (PHA nunca los borra) y ${n === 1 ? 'ocupa' : 'ocupan'} lugar de los 10 memory cues que admite Rekordbox. Los hot cues no se tocan.`
+  return `Rekordbox tiene ${n} ${n === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en este tema: al escribir se ${n === 1 ? 'conserva' : 'conservan'} (PHA nunca los borra) y ${n === 1 ? 'ocupa' : 'ocupan'} lugar de los 10 memory cues que admite Rekordbox. Los hot cues no se tocan.`
 }
 
 /** What the write-confirm list says about the section hot cues of one track. */
@@ -748,7 +748,7 @@ export function formatMs(ms: number | null | undefined): string {
 // ---------------------------------------------------------------- bars and pulses
 export function barPulseLabel(bar: number | null | undefined, pulse: number | null | undefined): string {
   if (bar === null || bar === undefined || pulse === null || pulse === undefined) return '—'
-  return bar >= 1 ? `Compás ${bar} · pulso ${pulse}` : `Antes del compás 1 · pulso ${pulse}`
+  return bar >= 1 ? `Compás ${bar} · beat ${pulse}` : `Antes del compás 1 · beat ${pulse}`
 }
 
 // ---------------------------------------------------------------- "listen without leaving the app" (redesign point 0)
@@ -824,7 +824,7 @@ export function deleteConsequences(preview: DeletePreview): string[] {
   if (preview.playlists.length > 0) out.push(`Está en ${preview.playlists.length} ${preview.playlists.length === 1 ? 'playlist' : 'playlists'}: ${preview.playlists.join(', ')}`)
   if (preview.hasDecision) out.push('Se pierde la decisión guardada')
   if (preview.hasVocalAnswers) out.push('Se pierden las respuestas de voz guardadas')
-  if (preview.inTrackRegistry) out.push('Se quita del registro interno de tracks')
+  if (preview.inTrackRegistry) out.push('Se borra del registro interno de PHA')
   return out
 }
 
@@ -985,7 +985,7 @@ export const AVISO_META: Record<AvisoCode, { label: string; tone: 'danger' | 'wa
   sin_audio: { label: 'Falta el audio', tone: 'warn', why: 'El archivo de audio de este tema ya no está donde Rekordbox lo tiene registrado. Sin el audio, PHA no puede calcular sus cues.' },
   sin_grilla: { label: 'Sin grilla', tone: 'warn', why: 'Rekordbox no tiene la grilla de este tema: analizalo en Rekordbox y volvé.' },
   sin_importar: { label: 'Sin importar', tone: 'neutral', why: 'Todavía no está en Rekordbox: importalo y analizalo ahí.' },
-  sin_analizar: { label: 'Sin analizar', tone: 'neutral', why: 'El tema está en Rekordbox, pero PHA no tiene el análisis de su audio, así que no puede proponer cues.' },
+  sin_analizar: { label: 'Falta análisis', tone: 'neutral', why: 'El tema está en Rekordbox, pero PHA no tiene el análisis de su audio, así que no puede proponer cues.' },
 }
 
 /** A track PHA analysed, with its grid, that still has no plan: the plan is computed on its own within a minute or so of

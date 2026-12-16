@@ -76,7 +76,7 @@ export default function SectionsPanel(p: SectionsPanelProps) {
     <div data-sections-panel style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 8, padding: 10, marginBottom: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
         <b style={{ fontSize: 12.5 }}>Secciones de energía</b>
-        <button style={btn} onClick={p.onClose} title="Volver al waveform de siempre">Salir de Secciones</button>
+        <button style={btn} onClick={p.onClose} title="Volver a la forma de onda de siempre">Salir de Secciones</button>
       </div>
       <div style={{ fontSize: 11.5, color: colors.textDim, marginBottom: 8 }}>
         Poné la línea blanca donde cambia la sección y tocá el número de la transición. Se lleva al compás más cercano y te digo dónde quedó.

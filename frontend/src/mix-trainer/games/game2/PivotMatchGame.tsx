@@ -124,7 +124,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
 
     const eligibleTracks = await loadEligibleTracks()
     if (eligibleTracks.length < 2) {
-      setMenuError('No hay suficientes tracks elegibles todavía (necesitan estar importados a Rekordbox con ANLZ real).')
+      setMenuError('No hay suficientes temas que sirvan: tienen que estar importados y analizados en Rekordbox.')
       setScreen('menu')
       return
     }
@@ -150,14 +150,14 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
     }
 
     if (dataMap.size < 2) {
-      setMenuError('No hay suficientes tracks con datos reales completos (waveform + grid + PSSI + beat grid) para Pivot Match.')
+      setMenuError('No hay suficientes temas con forma de onda, grilla y frases de Rekordbox para este ejercicio.')
       setScreen('menu')
       return
     }
 
     const validQuestions = buildValidQuestions(Array.from(dataMap.values()))
     if (validQuestions.length === 0) {
-      setMenuError('Ningún par de tracks generó un Pivot A / Pivot B válido con la regla actual (MIN_POOL=4).')
+      setMenuError('Ningún par de temas generó un Pivot A / Pivot B válido con la regla actual (MIN_POOL=4).')
       setScreen('menu')
       return
     }
@@ -253,7 +253,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
       <div style={{ maxWidth: 1500, margin: '0 auto' }}>
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>CALZAR EL PIVOT</div>
         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
-          Mix Trainer — Game 2. Autosync ON. ¿En qué punto de Track A lanzarías Track B para que Pivot B coincida con Pivot A?
+          Autosync activado. ¿En qué punto del tema A lanzarías el tema B para que Pivot B coincida con Pivot A?
         </div>
 
         {screen === 'menu' && (
@@ -312,7 +312,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                   </button>
                 ))}
               </div>
-              <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginTop: 8 }}>Respuesta válida si |error| ≤ {validWindowBeats} beat(s). Fuera de esa ventana: GAME OVER.</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginTop: 8 }}>Respuesta válida si |error| ≤ {validWindowBeats} beat(s). Fuera de esa ventana termina el juego.</div>
             </div>
 
             {menuError && <div style={{ color: 'oklch(0.72 0.12 25)', fontSize: 12, marginBottom: 12 }}>{menuError}</div>}
@@ -325,7 +325,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
           </div>
         )}
 
-        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando datos reales de ambos tracks...</div>}
+        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando los dos temas...</div>}
 
         {(screen === 'playing' || screen === 'reveal') && question && deckA && deckB && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 18 }}>
@@ -341,7 +341,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
               {screen === 'reveal' && result && (
                 <div style={{ fontSize: 16, fontWeight: 700, color: BUCKET_COLOR[result.bucket] }}>
                   {BUCKET_LABEL[result.bucket]} ({result.errorBeats >= 0 ? '+' : ''}
-                  {result.errorBeats.toFixed(2)} pulsos) · +{result.points}
+                  {result.errorBeats.toFixed(2)} beats) · +{result.points}
                   <span style={{ marginLeft: 10, fontSize: 12, color: lastResultValid ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>
                     {lastResultValid ? `VÁLIDO (±${validWindowBeats} beat)` : `FUERA DE TOLERANCIA (±${validWindowBeats} beat)`}
                   </span>
@@ -366,7 +366,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
             {screen === 'playing' && (
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)', marginBottom: 12 }}>
-                  Click o arrastrá sobre el overview de Track A (izquierda) para elegir el beat de lanzamiento, luego confirmá.
+                  Hacé clic o arrastrá sobre la vista general del tema A (izquierda) para elegir el beat donde lanzar, y confirmá.
                 </div>
                 <button
                   onClick={submitAnswer}

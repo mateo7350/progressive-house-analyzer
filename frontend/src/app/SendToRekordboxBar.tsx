@@ -99,7 +99,7 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
           {running && (
             <button
               onClick={stopRunning}
-              title="Mata el proceso de envío si todavía no confirmó en Rekordbox - si ya había escrito, esto llega tarde y no deshace nada"
+              title="Corta el envío si Rekordbox todavía no lo confirmó; si ya se escribió, no deshace nada"
               style={{ marginLeft: 'auto', background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.danger, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
             >
               Detener

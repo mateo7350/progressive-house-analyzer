@@ -380,7 +380,7 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
     try:
         native_vocal = _native_vocal(old_row, path)
         if native_vocal is None:
-            hps.save_failure(content_id, "sin evidencia de voz (native vocal) para este track", fp, store_dir)
+            hps.save_failure(content_id, "sin evidencia de voz (native vocal) para este tema", fp, store_dir)
             return {**base, "result": "fallo_esperado", "detail": "sin evidencia de voz (native vocal)"}
         n_quadratures = _n_quadratures_upper_bound(grid)
         if n_quadratures <= 0:

@@ -103,8 +103,8 @@ export function classifyPlayTolerance(errorBeats: number): PlayToleranceResult {
  * matching classifyClick's own signed-error convention unchanged. */
 export function formatPlayError(errorBeats: number): string {
   const rounded = Math.round(Math.abs(errorBeats) * 100) / 100
-  if (rounded === 0) return '0 pulsos'
-  return `${rounded} pulsos ${errorBeats > 0 ? 'tarde' : 'antes'}`
+  if (rounded === 0) return '0 beats'
+  return `${rounded} beats ${errorBeats > 0 ? 'tarde' : 'antes'}`
 }
 
 /** HARD FACT (Game 4 spec §11 stage C): does the typed "PLAY -> PIVOT = X

@@ -97,7 +97,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
               style={{ ...(scanning ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', gap: 6, background: scanning ? undefined : 'transparent', border: `1px solid ${colors.inputBorder}`, color: scanning ? undefined : colors.textDim }}
             >
               <RefreshCw size={12} />
-              {scanning ? 'Buscando…' : 'Volver a buscar archivos nuevos'}
+              {scanning ? 'Buscando…' : 'Volver a revisar la carpeta'}
             </button>
             {scanInfo?.configured && (
               <span style={{ fontSize: 10.5, color: colors.textFaint }}>
@@ -105,7 +105,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
                 {scanInfo.invalid.length > 0 && ` · ${scanInfo.invalid.length} con problemas`}
               </span>
             )}
-            {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>Falta elegir la carpeta de la biblioteca nueva en Ajustes.</span>}
+            {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>Falta elegir la carpeta de la biblioteca en Ajustes.</span>}
           </div>
           {scanError && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{scanError}</div>}
           <div ref={finderBoxRef} style={{ maxHeight: finderBoxHeight, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.bg, padding: 16 }}>

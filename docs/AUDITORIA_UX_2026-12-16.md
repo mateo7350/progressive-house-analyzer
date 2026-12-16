@@ -132,7 +132,23 @@ la zona vacía; textos; pruebas que faltan.
 - Las capturas salen de la copia de pruebas: ahí todos los temas figuran «Recalculando… / 0 cues» porque sus planes
   quedaron viejos a propósito; no es el estado real.
 
+## Paso 2: textos y zona de Preparar (hecho)
+
+- **Zona vacía / tema de otra zona:** el tema abierto pertenece a la zona donde se abrió; las otras no lo muestran.
+  Prueba: `walk.spec` «the open track belongs to its zone».
+- **Vocabulario:** «tema» (no «track»), «beat» y «compases» (no «pulsos»; los saltos dicen 4 y 8 compases), «forma de
+  onda», juegos 1–4 en castellano. «Sin analizar» de Avisos pasó a «Falta análisis»; «Buscar tracks nuevos» a
+  «Volver a buscar en Rekordbox» y «Volver a buscar archivos nuevos» a «Volver a revisar la carpeta».
+- **Guardián:** `frontend/devserver/__tests__/uiTerms.test.ts` falla si vuelve un término prohibido en `src/`.
+- **Pendiente:** el catálogo único de textos (hoy solo `app/texts.ts` para el destino al importar) va con los chequeos
+  permanentes; los mensajes de Python y del servidor no los mira el guardián; los dos campos para pegar un link en
+  Descubrir; el editor de «Planificar una mezcla» (decisión 2) y los juegos 5 y 6 (decisión 1).
+
 ## Qué se borró
+
+- **Paso 2:** «Biblioteca vieja / nueva» y «Track de desarrollo» bajo el nombre del tema; el título repetido de
+  «Listos para escribir» y «Avisos»; el botón «Escribir los 0 listos…» y su renglón; la promesa de «cambiar la fase o
+  el corrimiento» (esos controles ya no existen); `removeEntry`, que no llamaba nadie.
 
 Todo en `design-v1`, sin push y sin tocar datos reales (los archivos de `data/` quedan como estaban).
 

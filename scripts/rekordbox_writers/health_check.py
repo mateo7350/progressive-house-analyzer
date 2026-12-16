@@ -54,8 +54,8 @@ def run_checks(*, root: Path = ROOT, db_path: Path | None = None, processes=None
                          "Encontrado (.venv-rekordbox-audit)." if audit_py.is_file() else "No encuentro .venv-rekordbox-audit.",
                          "" if audit_py.is_file() else "La app no puede leer ni escribir en Rekordbox sin ese entorno. No lo reinstales por tu cuenta: pedí ayuda."))
     checks.append(_check("venv_main", "Entorno principal de Python (.venv)", "ok" if main_py.is_file() else "warn",
-                         "Encontrado." if main_py.is_file() else "No encuentro .venv (solo hace falta para analizar tracks nuevos).",
-                         "" if main_py.is_file() else "Para analizar tracks nuevos pedí ayuda para prepararlo."))
+                         "Encontrado." if main_py.is_file() else "No encuentro .venv (solo hace falta para analizar temas nuevos).",
+                         "" if main_py.is_file() else "Para analizar temas nuevos pedí ayuda para prepararlo."))
 
     # 2. libraries
     try:
@@ -80,7 +80,7 @@ def run_checks(*, root: Path = ROOT, db_path: Path | None = None, processes=None
         except (OSError, subprocess.SubprocessError):
             ffmpeg_ok = False
     checks.append(_check("ffmpeg", "ffmpeg (para leer mp3)", "ok" if ffmpeg_ok else "warn",
-                         "Listo." if ffmpeg_ok else "No encuentro ffmpeg: no puedo detectar intros vacíos en tracks mp3 (los WAV sí funcionan).",
+                         "Listo." if ffmpeg_ok else "No encuentro ffmpeg: no puedo detectar intros vacíos en temas mp3 (los WAV sí funcionan).",
                          "" if ffmpeg_ok else "Instalá ffmpeg y agregalo al PATH (pedí ayuda si no sabés cómo)."))
 
     # 4. master.db

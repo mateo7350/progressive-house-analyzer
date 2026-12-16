@@ -91,7 +91,7 @@ test('writeState: every condition disables the button with a visible Spanish rea
   const base = entry({ decision: { ...approved }, eligible: true, flags: [] })
   const ok = { entry: base, rekordboxOpen: false, dirty: false, preview: preview(base), writing: false }
   assert.deepEqual(writeState(ok), { enabled: true, reason: null })
-  assert.match(writeState({ ...ok, entry: undefined }).reason!, /datos de ejemplo/)
+  assert.match(writeState({ ...ok, entry: undefined }).reason!, /no está en Rekordbox/)
   assert.match(writeState({ ...ok, writing: true }).reason!, /Escribiendo/)
   assert.equal(writeState({ ...ok, rekordboxOpen: true }).reason, 'Cerrá Rekordbox para escribir.')
   const blocked = entry({ decision: { ...approved }, flags: [flag('NO_GRID', 'blocker')] })
@@ -272,9 +272,9 @@ test('cueClipUrl/cueClipStartSeconds/cueClipDuration with full:true - "Escuchar 
 
 test('phrase rule is visible in plain Spanish', () => {
   const aligned = { phrase: { status: 'ALIGNED' as const, reason: '', anchorBar: 1, shiftBeats: 2, confidence: 'high' } }
-  assert.equal(phraseLabel(aligned), 'Alineado a la frase, compás 1 · cues corridos +2 pulsos')
+  assert.equal(phraseLabel(aligned), 'Alineado a la frase, compás 1 · cues corridos +2 beats')
   assert.equal(phraseLabel({ phrase: { ...aligned.phrase, shiftBeats: 0 } }), 'Alineado a la frase, compás 1')
-  assert.equal(phraseLabel({ phrase: { ...aligned.phrase, shiftBeats: -1 } }), 'Alineado a la frase, compás 1 · cues corridos −1 pulso')
+  assert.equal(phraseLabel({ phrase: { ...aligned.phrase, shiftBeats: -1 } }), 'Alineado a la frase, compás 1 · cues corridos −1 beat')
   assert.match(phraseLabel({ phrase: { status: 'UNCERTAIN', reason: 'Ningún corrimiento único.', anchorBar: 1, shiftBeats: null, confidence: null } })!, /^Frase incierta/)
   assert.match(phraseLabel({ phrase: { status: 'NO_ANCHOR', reason: 'No pude leer el audio.', anchorBar: null, shiftBeats: null, confidence: null } })!, /no aplicada/)
   assert.equal(phraseLabel({ phrase: { status: 'NO_DATA', reason: '', anchorBar: null, shiftBeats: null, confidence: null } }), null)

@@ -329,7 +329,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
     setScreen('loading')
     const [a, b] = await Promise.all([loadFullMixTrackData(trackAId), loadFullMixTrackData(trackBId)])
     if (!a || !b) {
-      setMenuError('Uno de los temas no sirve: necesita la forma de onda real de Rekordbox (importado) y su grilla de pulsos y medias cuadraturas.')
+      setMenuError('Uno de los temas no sirve: necesita la forma de onda real de Rekordbox (importado) y su grilla de beats y medias cuadraturas.')
       setScreen('menu')
       return
     }
@@ -785,7 +785,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
       screen === 'pivot'
         ? 'Hacé clic en la vista general resaltada de cada tema para poner el Pivot A y el Pivot B; se ajustan a la media cuadratura (0.5Q) más cercana. Podés volver a hacer clic las veces que quieras antes de confirmar.'
         : screen === 'play'
-          ? 'Hacé clic en la vista general del tema A; se ajusta a la grilla de pulsos.'
+          ? 'Hacé clic en la vista general del tema A; se ajusta a la grilla de beats.'
           : screen === 'close'
             ? 'Hacé clic en la vista general del tema B, después del Pivot B; se ajusta a la media cuadratura. El cierre de A indica cuánto sigue sonando el tema A, medido sobre el tema B.'
             : 'Describí la estructura de cada tema en la ventana compartida antes y después del Pivot: solo duraciones, nunca tiempos de inicio o fin.'
@@ -861,7 +861,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
               <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', color: colors.textFaint, textTransform: 'uppercase' }}>Entrenamiento · Planificar una mezcla</div>
               <div style={{ fontSize: 20, fontWeight: 800, marginTop: 2 }}>Armá la mezcla</div>
               <div style={{ fontSize: 12, color: colors.textFaint, marginTop: 4 }}>
-                Describe each track&apos;s structure in the shared PRE / POST window. Tap a Track A section, then a Track B section, to match them.
+                Describí la estructura de cada tema en la ventana compartida PRE / POST. Tocá una sección del tema A y después una del tema B para emparejarlas.
               </div>
             </div>
             <button
@@ -898,7 +898,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
               structurePct={longer > 0 ? Math.round((Math.min(structural.aEffectiveQuadratures, structural.bEffectiveQuadratures) / longer) * 100) : 0}
               messages={[
                 ...missingPhases.map((phase) => `Complete ${phase === 'pre-pivot' ? 'PRE-PIVOT' : 'POST-PIVOT'} before continuing.`),
-                ...(hasMainLoopViolation ? ['No se debe loopear la parte Main de un track.'] : []),
+                ...(hasMainLoopViolation ? ['No se debe loopear la parte Main de un tema.'] : []),
               ]}
               onBack={() => setScreen('close')}
               onContinue={() => setScreen('plan-complete')}

@@ -22,8 +22,8 @@ export type RunPython = (command: string, payload: Record<string, unknown>) => P
 export const MESSAGES_ES = {
   invalidJson: 'La solicitud no es válida.',
   unknownRoute: 'Ruta desconocida.',
-  badKey: 'Identificador de track inválido.',
-  needPreview: 'Abrí la vista previa de este track antes de escribir.',
+  badKey: 'Identificador de tema inválido.',
+  needPreview: 'Abrí la vista previa de este tema antes de escribir.',
   stalePreview: 'La vista previa quedó vieja: volvé a abrirla antes de escribir.',
   nothingToWrite: 'No hay tracks para escribir.',
   tooMany: 'Demasiados tracks en un solo lote.',
@@ -164,7 +164,7 @@ export function parseCueAudioQuery(query: URLSearchParams): { ok: true; value: C
 
 /** A non-empty, bounded list of safe keys - shared by the batch delete/forget routes (point 2's multi-select). */
 export function validateKeyList(keys: unknown): { ok: true; keys: string[] } | { ok: false; error: string; message: string } {
-  if (!Array.isArray(keys) || keys.length === 0) return { ok: false, error: 'NOTHING_SELECTED', message: 'No hay tracks seleccionados.' }
+  if (!Array.isArray(keys) || keys.length === 0) return { ok: false, error: 'NOTHING_SELECTED', message: 'No hay temas seleccionados.' }
   if (keys.length > MAX_WRITE_KEYS) return { ok: false, error: 'TOO_MANY', message: MESSAGES_ES.tooMany }
   if (!keys.every((k) => typeof k === 'string' && SAFE_KEY.test(k))) return { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey }
   return { ok: true, keys: keys as string[] }

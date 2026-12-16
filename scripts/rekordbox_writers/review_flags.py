@@ -70,9 +70,9 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
                            "No se pudo leer el análisis de este tema: se muestran cues guardadas, sin tus respuestas ni la regla actual. "
                            + plan["context_unreadable"]))
     if not in_rekordbox:
-        flags.append(_flag("NOT_IN_REKORDBOX", BLOCKER, "Importá el track en Rekordbox y esperá a que analice."))
+        flags.append(_flag("NOT_IN_REKORDBOX", BLOCKER, "Importá el tema en Rekordbox y esperá a que analice."))
     elif not grid:
-        flags.append(_flag("NO_GRID", BLOCKER, "Rekordbox todavía no tiene la grilla de beats de este track: esperá a que termine de analizar."))
+        flags.append(_flag("NO_GRID", BLOCKER, "Rekordbox todavía no tiene la grilla de beats de este tema: esperá a que termine de analizar."))
     # NO_CUES removed entirely (2026-10-21, FRENTE 2): a track with empty quadratures never reaches Review any
     # more - the batch pipeline (analyze_new_library_track_v1.py) retries a genuine exception and otherwise fails
     # the whole per-track run before this row is ever published, logging the failure to that track's own

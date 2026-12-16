@@ -22,7 +22,7 @@ def phase_bar_pulse(phase: int) -> int:
 
 
 def phase_sentence(phase: int) -> str:
-    return f"El compás real empieza en el pulso {phase_bar_pulse(phase)} de la grilla de Rekordbox."
+    return f"El compás real empieza en el beat {phase_bar_pulse(phase)} de la grilla de Rekordbox."
 
 
 class Locator:
@@ -70,4 +70,4 @@ class Locator:
 def bar_pulse_label(bar: int | None, pulse: int | None) -> str:
     if bar is None or pulse is None:
         return "—"
-    return f"Compás {bar} · pulso {pulse}" if bar >= 1 else f"Antes del compás 1 · pulso {pulse}"
+    return f"Compás {bar} · beat {pulse}" if bar >= 1 else f"Antes del compás 1 · beat {pulse}"

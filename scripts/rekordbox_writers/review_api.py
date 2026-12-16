@@ -292,7 +292,7 @@ def cmd_review_list(req: dict) -> dict:
                 # (which needs a real key).
                 e = {"contentId": None, "trackId": None, "name": t.get("track"), "path": t.get("path"), "hasGrid": False,
                      "status": hps.NO_IMPORTADO, "statusDetail": "no está importado a Rekordbox", "flags": [],
-                     "eligible": False, "eligibilityReason": "Importá y analizá el track en Rekordbox.", "manualEdit": False,
+                     "eligible": False, "eligibilityReason": "Importá y analizá el tema en Rekordbox.", "manualEdit": False,
                      "proposedCues": 0, "stale": False, "dbMatchesDecision": None, "stateHash": None,
                      "phrase": None, "vocalChanged": False, "manualCues": 0, "sectionPads": 0, "padNotes": [], "takeableHotCues": 0, "blockedInfo": None,
                      "sectionsState": "sin_marcar", "wouldWrite": None,
@@ -418,7 +418,7 @@ def cmd_preview(req: dict) -> dict:
         content_id = t.get("content_id")
         if not content_id:
             return {"ok": True, "key": key, "name": t.get("track"), "status": hps.PENDIENTE,
-                    "eligibilityReason": "Importá el track en Rekordbox y esperá a que analice.",
+                    "eligibilityReason": "Importá el tema en Rekordbox y esperá a que analice.",
                     "rekordboxOpen": bool(pid())}
         tr, _err = sync._find_track(db.session, tables, t)
         grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
@@ -446,16 +446,16 @@ def _cue_edit_context(key: str) -> tuple[str, dict, list[dict]]:
         t = _resolve(db, tables, key)
         content_id = t.get("content_id")
         if not content_id:
-            raise ApiError("NOT_IN_REKORDBOX", "Este track no está en Rekordbox.")
+            raise ApiError("NOT_IN_REKORDBOX", "Este tema no está en Rekordbox.")
         doc = hps.load(str(content_id))
         if not doc or not doc.get("plan"):
-            raise ApiError("NOT_VIGENTE", "Este track no tiene un plan HARM vigente - no hay cues para editar.")
+            raise ApiError("NOT_VIGENTE", "Este tema no tiene un plan vigente - no hay cues para editar.")
         tr, _err = sync._find_track(db.session, tables, t)
         grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
     finally:
         _close(db)
     if not grid:
-        raise ApiError("NO_GRID", "Este track no tiene grilla de Rekordbox: no se puede guardar el borrado.")
+        raise ApiError("NO_GRID", "Este tema no tiene grilla de Rekordbox: no se puede guardar el borrado.")
     return str(content_id), doc["plan"], grid
 
 
@@ -542,7 +542,7 @@ def _cmd_decision(req: dict) -> dict:
             raise ApiError("BAD_REQUEST", "Falta contentId o barResidue.")
         doc = hps.load(content_id)
         if not doc or not doc.get("blocked_info"):
-            raise ApiError("NOT_BLOCKED", "Este track no tiene una pregunta de compás abierta.")
+            raise ApiError("NOT_BLOCKED", "Este tema no tiene una pregunta de compás abierta.")
         if unknown:
             entry = rqv.answer_compas_unknown(content_id)
         else:
@@ -561,7 +561,7 @@ def _cmd_decision(req: dict) -> dict:
             raise ApiError("BAD_REQUEST", "Falta contentId o phraseResidue.")
         state = rqv.frase_question_state(content_id)  # a real phrase conflict OR the section marks' odd-mark question
         if state is None:
-            raise ApiError("NOT_BLOCKED", "Este track no tiene una pregunta de frase abierta.")
+            raise ApiError("NOT_BLOCKED", "Este tema no tiene una pregunta de frase abierta.")
         if unknown:
             entry = rqv.answer_frase_unknown(content_id)
         else:
@@ -777,7 +777,7 @@ def _check_plan_fingerprint(db, tables, adapter, key: str, t: dict, shown: str) 
 def _require_fingerprints(keys: list[str], fingerprints: dict) -> None:
     missing = [k for k in keys if not fingerprints.get(k)]
     if missing:
-        raise ApiError("FINGERPRINT_REQUIRED", "Falta la huella del plan mostrado: abrí la vista previa del track "
+        raise ApiError("FINGERPRINT_REQUIRED", "Falta la huella del plan mostrado: abrí la vista previa del tema "
                        "y volvé a intentar (nada se escribió).")
 
 
@@ -797,7 +797,7 @@ def cmd_write(req: dict) -> dict:
     whatever bug this very first write might reveal), and refuses more than one track per call."""
     keys = [str(k) for k in req.get("keys") or []]
     if not keys:
-        raise ApiError("NOTHING_TO_WRITE", "No hay tracks para escribir.")
+        raise ApiError("NOTHING_TO_WRITE", "No hay temas para escribir.")
     # Quality gate 2026-11-13 (what you SEE is what gets WRITTEN): ``planFingerprints`` = the stateHash of each plan
     # as the preview showed it. Both phases refuse when the plan changed since (a recompute, a new decision, a grid
     # change), and the real write (confirm) refuses outright without them.
@@ -961,7 +961,7 @@ def _resolve_content_id(db, tables, key: str) -> tuple[dict, str]:
     plan = _resolve(db, tables, key)
     tr, err = sync._find_track(db.session, tables, plan)
     if tr is None:
-        raise ApiError("NOT_IN_REKORDBOX", "Este track no está en Rekordbox: no hay nada que borrar ahí.")
+        raise ApiError("NOT_IN_REKORDBOX", "Este tema no está en Rekordbox: no hay nada que borrar ahí.")
     return plan, str(tr.ID)
 
 
@@ -1036,14 +1036,14 @@ def cmd_forget_track(req: dict) -> dict:
     a still-live track is unusual enough to need an explicit flag, never a stray click)."""
     key = str(req.get("key") or "")
     if not key:
-        raise ApiError("BAD_KEY", "Identificador de track inválido.")
+        raise ApiError("BAD_KEY", "Identificador de tema inválido.")
     confirm_still_in_rekordbox = bool(req.get("confirmStillInRekordbox"))
     db, tables, pid = _open_db()
     try:
         plan = _resolve(db, tables, key)
         tr, _err = sync._find_track(db.session, tables, plan)
         if tr is not None and not confirm_still_in_rekordbox:
-            raise ApiError("STILL_IN_REKORDBOX", "Este track todavía está en Rekordbox: usá «Sacar tema».")
+            raise ApiError("STILL_IN_REKORDBOX", "Este tema todavía está en Rekordbox: usá «Sacar tema».")
     finally:
         _close(db)
     decision, vocal_doc = _load_forget_state(key, plan)
@@ -1159,7 +1159,7 @@ def cmd_waveform_3band(req: dict) -> dict:
     """
     key = str(req.get("key") or "")
     if not key:
-        raise ApiError("BAD_KEY", "Identificador de track inválido.")
+        raise ApiError("BAD_KEY", "Identificador de tema inválido.")
     db, tables, pid = _open_db()
     try:
         # a playlist can hold a track PHA does not know: its ContentID is enough to read its own waveform

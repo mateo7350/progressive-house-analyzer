@@ -91,7 +91,7 @@ export async function apiRequest<S extends z.ZodType>(url: string, schema: S, op
   }
   const parsed = schema.safeParse(json)
   if (!parsed.success) {
-    throw remember(new ApiError('schema', url, `la respuesta no cumple el contrato: ${describeZodError(parsed.error)}`, { status }))
+    throw remember(new ApiError('schema', url, `la respuesta no tiene el formato esperado: ${describeZodError(parsed.error)}`, { status }))
   }
   return parsed.data as z.infer<S>
 }
@@ -116,6 +116,6 @@ export async function apiGetOptional<S extends z.ZodType>(url: string, schema: S
   if (status === 404) return null
   if (!ok) throw noteApiError(new ApiError('http', url, `HTTP ${status}`, { status }))
   const parsed = schema.safeParse(json)
-  if (!parsed.success) throw noteApiError(new ApiError('schema', url, `la respuesta no cumple el contrato: ${describeZodError(parsed.error)}`, { status }))
+  if (!parsed.success) throw noteApiError(new ApiError('schema', url, `la respuesta no tiene el formato esperado: ${describeZodError(parsed.error)}`, { status }))
   return parsed.data as z.infer<S>
 }

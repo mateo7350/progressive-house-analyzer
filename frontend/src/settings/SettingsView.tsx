@@ -2,7 +2,7 @@
 // server-side to frontend/.local/pha-config.json (devserver/localConfig.ts)
 // because the Subsonic download flow needs it. Kept deliberately plain - no cards, no
 // icons, no decoration - this is a technical config form.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { colors, inputStyle, buttonPrimary, cardStyle, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import HealthCheckPanel from '../prepare/HealthCheckPanel'
@@ -21,12 +21,13 @@ const rowStyle = { padding: '16px 18px', borderBottom: `1px solid ${colors.divid
 const labelStyle = { fontSize: 13, fontWeight: 700, marginBottom: 8 }
 const hintStyle = { fontSize: 12, color: colors.textFaint, marginTop: 6, lineHeight: 1.5 }
 
-function Field({ label, placeholder, hint, value, onChange }: { label: string; placeholder: string; hint: string; value: string; onChange: (v: string) => void }) {
+function Field({ label, placeholder, hint, value, onChange, children }: { label: string; placeholder: string; hint: string; value: string; onChange: (v: string) => void; children?: ReactNode }) {
   return (
     <div style={rowStyle}>
       <div style={labelStyle}>{label}</div>
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} style={inputStyle} />
       <div style={hintStyle}>{hint}</div>
+      {children}
     </div>
   )
 }
@@ -59,12 +60,19 @@ export default function SettingsView() {
 
       <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden' }}>
         <Field
-          label="Carpeta de la biblioteca nueva"
+          label="Carpeta de la biblioteca"
           placeholder="D:\DJ Library"
-          hint="Donde Descubrir guarda lo que descarga de tu colección de Bandcamp. Es una carpeta aparte de la biblioteca vieja."
+          hint="Donde Descubrir guarda lo que descarga de tu colección de Bandcamp."
           value={settings.newOfficialLibraryPath}
           onChange={(v) => set('newOfficialLibraryPath', v)}
-        />
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
+            <button onClick={handleSave} style={buttonPrimary}>
+              Guardar
+            </button>
+            {saved && <span style={{ fontSize: 12, color: colors.good }}>Guardado.</span>}
+          </div>
+        </Field>
 
         <div style={rowStyle}>
           <div style={labelStyle}>Credenciales de Subsonic (Bandcamp)</div>
@@ -73,13 +81,6 @@ export default function SettingsView() {
             {subsonicConfigured === true && '✓ Configuradas (se leen de frontend/.env.local)'}
             {subsonicConfigured === false && '✗ Sin configurar: copiá frontend/.env.local.example a frontend/.env.local y completá el usuario y la contraseña de Subsonic (Bandcamp → Fan Settings → Subsonic).'}
           </div>
-        </div>
-
-        <div style={{ padding: '16px 18px', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button onClick={handleSave} style={buttonPrimary}>
-            Guardar
-          </button>
-          {saved && <span style={{ fontSize: 12, color: colors.good }}>Guardado.</span>}
         </div>
       </div>
 

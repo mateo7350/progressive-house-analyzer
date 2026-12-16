@@ -35,7 +35,9 @@ export interface ReviewState {
   error: string | null
   notice: string | null
   selectedKey: string | null
-  select: (key: string | null) => void
+  /** The zone the open track was opened in: the other zones do not show it. */
+  selectedView: ReviewView
+  select: (key: string | null, view?: ReviewView) => void
   refresh: () => Promise<void>
   previews: Record<string, ReviewPreview>
   /** key -> the exact server error the last loadPreview(key) call failed with (e.g. a stale decision referencing
@@ -58,10 +60,7 @@ export interface ReviewState {
   lastWrite: (WriteResponse & { keys: string[] }) | null
   /** Drops the "Escrito en Rekordbox" box once that write has been undone. */
   clearLastWrite: () => void
-  /** key -> state hash of the preview for which the user confirmed "save anyway, nothing moves". */
-  /** "Eliminar track": drops it from the local list immediately (it's already gone, verified) - no refresh(). */
-  removeEntry: (key: string) => void
-  /** Batch delete/forget (point 2): same as removeEntry, for a whole set of keys in one state update. */
+  /** «Sacar tema»: drops the tracks from the local list at once (they are already gone, verified) - no refresh(). */
   removeEntries: (keys: string[]) => void
 }
 
@@ -79,7 +78,10 @@ export function useReviewState(): ReviewState {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [selection, setSelection] = useState<{ key: string | null; view: ReviewView }>({ key: null, view: 'revisar' })
+  const selectedKey = selection.key
+  // without a zone = «Para revisar», where Preparar lands (Biblioteca's «Abrir en Preparar»)
+  const select = useCallback((key: string | null, view: ReviewView = 'revisar') => setSelection({ key, view }), [])
   const [previews, setPreviews] = useState<Record<string, ReviewPreview>>({})
   const [previewErrors, setPreviewErrors] = useState<Record<string, string>>({})
   const [writing, setWriting] = useState(false)
@@ -155,10 +157,10 @@ export function useReviewState(): ReviewState {
       // Phase 1: the plan summary (nothing written). Refuses if a plan changed since the preview the user saw.
       const plan = await reviewApi.writePlan(keys, hashes)
       if (!plan.ok) return setNotice(plan.message)
-      if (plan.data.firstRealWriteEver) return setNotice('Esta sería la primera escritura real: confirmala primero desde la terminal (confirm-write-reviewed) y volvé a intentar.')
+      if (plan.data.firstRealWriteEver) return setNotice('No se escribió nada: en esta instalación todavía no se habilitó la primera escritura real en Rekordbox, y eso no se puede hacer desde la app.')
       if (plan.data.wouldWriteCount === 0) {
         const why = plan.data.summary.flatMap((r) => r.reasons).filter(Boolean).join('; ')
-        return setNotice(why ? `No se escribió nada: ${why}` : 'No se escribió nada: ningún track tiene cambios para escribir (ya está al día).')
+        return setNotice(why ? `No se escribió nada: ${why}` : 'No se escribió nada: ningún tema tiene cambios para escribir (ya está al día).')
       }
       // Phase 2: the real write (harm_write_v1.real_run), with the same fingerprints.
       const res = await reviewApi.write(keys, hashes)
@@ -174,22 +176,16 @@ export function useReviewState(): ReviewState {
 
   const clearLastWrite = useCallback(() => setLastWrite(null), [])
 
-  // "Eliminar track": the track is already gone (verified) by the time this runs - just drop it from the local
-  // list, like every other mutation here, instead of a full refresh() (spawns Python, re-reads everything).
-  const removeEntry = useCallback((key: string) => {
-    setEntries((es) => es.filter((e) => e.key !== key))
-    setSelectedKey((k) => (k === key ? null : k))
-  }, [])
-
-  // Batch delete/forget (point 2): same idea as removeEntry, for however many keys a batch actually succeeded on.
+  // «Sacar tema»: the tracks are already gone (verified) by the time this runs - just drop them from the local list,
+  // like every other mutation here, instead of a full refresh() (spawns Python, re-reads everything).
   const removeEntries = useCallback((keys: string[]) => {
     if (keys.length === 0) return
     const gone = new Set(keys)
     setEntries((es) => es.filter((e) => !gone.has(e.key)))
-    setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
+    setSelection((s) => (s.key !== null && gone.has(s.key) ? { ...s, key: null } : s))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, cuePanelKey, setCuePanelKey, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, selectedView: selection.view, select, refresh, previews, previewErrors, loadPreview, cuePanelKey, setCuePanelKey, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, removeEntries }
 }
 
 // ------------------------------------------------------------------ "Dudas" (2026-11-13, contrato único)
@@ -562,15 +558,15 @@ function Timeline({ entryKey, trackName, preview, draft, threeBand, currentTimeS
   return (
     <div style={{ marginBottom: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
-        <HelpIcon label="Cómo leer el waveform">
-          Arriba: zoom con la grilla de compás/pulso (acento = línea brillante y sólida, pulso normal = tenue y punteada). Abajo: el track completo. Los cues muestran su color de Rekordbox. Tocá cualquiera de los dos carriles para saltar el reproductor ahí.
+        <HelpIcon label="Cómo leer la forma de onda">
+          Arriba: zoom con la grilla de compás y beat (acento = línea brillante y sólida, beat normal = tenue y punteada). Abajo: el tema completo. Los cues muestran su color de Rekordbox. Tocá cualquiera de los dos carriles para saltar el reproductor ahí.
           <br /><br />
           Línea punteada naranja: primer sonido audible. Línea punteada de acento: el primer cue propuesto (tu punto de referencia).
         </HelpIcon>
       </div>
       {threeBand !== null && !threeBand.available && (
         <div style={{ fontSize: 10.5, color: colors.warn, marginBottom: 4 }}>
-          Rekordbox todavía no generó el análisis de forma de onda a color para este track: se ve la grilla y los cues, sin el relleno de la onda.
+          Rekordbox todavía no generó el análisis de forma de onda a color para este tema: se ve la grilla y los cues, sin el relleno de la onda.
         </div>
       )}
       <div
@@ -594,10 +590,10 @@ function Timeline({ entryKey, trackName, preview, draft, threeBand, currentTimeS
         />
       </div>
       <div style={{ display: 'flex', gap: 6, margin: '6px 0', flexWrap: 'wrap' }}>
-        <button style={smallBtn} onClick={() => onJumpPulses(-32)}>◀◀ −32 pulsos</button>
-        <button style={smallBtn} onClick={() => onJumpPulses(-16)}>◀ −16 pulsos</button>
-        <button style={smallBtn} onClick={() => onJumpPulses(16)}>+16 pulsos ▶</button>
-        <button style={smallBtn} onClick={() => onJumpPulses(32)}>+32 pulsos ▶▶</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(-32)}>◀◀ −8 compases</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(-16)}>◀ −4 compases</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(16)}>+4 compases ▶</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(32)}>+8 compases ▶▶</button>
       </div>
       <div data-rail="overview" data-highlight={focusSpans?.map((s) => s.color).join(' ')} style={{ height: 50, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
         <CDJOverview
@@ -694,17 +690,17 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
           <button
             disabled={playing}
-            title={playing ? 'CUE no hace nada mientras reproduce' : 'Ajusta la posición al pulso más cercano de la grilla, sin reproducir'}
+            title={playing ? 'CUE no hace nada mientras reproduce' : 'Ajusta la posición al beat más cercano de la grilla, sin reproducir'}
             style={playing ? smallBtnDisabled : smallBtn}
             onClick={handleCue}
           >
             CUE
           </button>
           <span style={{ fontSize: 10.5, color: colors.textFaint }}>
-            {full ? 'Reproduciendo el track completo.' : 'Fragmento alrededor del primer cue propuesto, con contexto antes y después. Se actualiza solo si cambiás la fase o el corrimiento.'}
+            {full ? 'Reproduciendo el tema completo.' : 'Fragmento alrededor del primer cue propuesto, con contexto antes y después.'}
           </span>
           <button
-            title={full ? 'Volver al fragmento acotado alrededor del primer cue propuesto' : 'Escuchar el track completo, para moverte libremente por él (tocando el carril de abajo, por ejemplo)'}
+            title={full ? 'Volver al fragmento acotado alrededor del primer cue propuesto' : 'Escuchar el tema completo, para moverte libremente por él (tocando el carril de abajo, por ejemplo)'}
             style={full ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
             onClick={() => onModeChange(full ? 'clip' : 'full')}
           >
@@ -713,7 +709,7 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
           {onSectionsModeChange && (
             <button
               data-sections-toggle
-              title={sectionsMode ? 'Volver al waveform de siempre' : 'Marcar dónde cambia la energía: Intro, Build Up, Main, Build Down, Outro'}
+              title={sectionsMode ? 'Volver a la forma de onda de siempre' : 'Marcar dónde cambia la energía: Intro, Build Up, Main, Build Down, Outro'}
               style={sectionsMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
               onClick={() => onSectionsModeChange(!sectionsMode)}
             >
@@ -1009,7 +1005,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
         <div>
           <div data-track-name style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{entry.name}</div>
           <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>
-            {entry.source === 'old' ? 'Biblioteca vieja' : entry.source === 'new' ? 'Biblioteca nueva' : 'Track de desarrollo'} · {entry.proposedCues} cues propuestos
+            {entry.proposedCues} cues propuestos
             {nQuestions > 0 ? ` · ${nQuestions} ${nQuestions === 1 ? 'pregunta' : 'preguntas'}` : ''}
           </div>
         </div>
@@ -1147,7 +1143,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
             const changes = vocalChangeDiff(preview.vocalBefore, preview.after)
             const neverWritten = preview.currentInRekordbox.length === 0
             const KIND: Record<VocalChangeKind, string> = { appeared: 'apareció', disappeared: 'desapareció', recolored: 'cambió de color', moved: 'se movió' }
-            const pos = (c: PreviewCue) => [c.bar != null ? `Compás ${c.bar}` : null, c.absolutePulse != null ? `pulso ${c.absolutePulse}` : null].filter(Boolean).join(' · ') || formatMs(c.ms ?? c.simple_ms)
+            const pos = (c: PreviewCue) => [c.bar != null ? `Compás ${c.bar}` : null, c.absolutePulse != null ? `beat ${c.absolutePulse}` : null].filter(Boolean).join(' · ') || formatMs(c.ms ?? c.simple_ms)
             const dot = (c: PreviewCue | null) => c && <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: swatch(c.color_label), margin: '0 4px', verticalAlign: -1 }} title={c.color_label ?? ''} />
             if (changes.length === 0 && preview.after.length > 0) return null
             return (
@@ -1156,12 +1152,12 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
                   {vocalChangesOpen ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />}
                   Ver cambios ({changes.length}) — por tus respuestas de voz
                 </button>
-                {preview.after.length === 0 && <div style={{ marginTop: 6, color: colors.warn, fontWeight: 600, fontSize: 12 }}>Con tus respuestas este track se queda sin ningún cue propuesto.</div>}
+                {preview.after.length === 0 && <div style={{ marginTop: 6, color: colors.warn, fontWeight: 600, fontSize: 12 }}>Con tus respuestas este tema se queda sin ningún cue propuesto.</div>}
                 {vocalChangesOpen && (
                   <div style={{ marginTop: 6, padding: '10px 12px', background: colors.accentWash, border: `1px solid ${colors.accent}`, borderRadius: 8, fontSize: 12 }}>
                     <div style={{ ...grey, marginBottom: 6 }}>
                       {neverWritten
-                        ? 'Este track todavía no tiene cues de PHA escritos en Rekordbox: acá se compara la propuesta de antes de tus respuestas con la de ahora.'
+                        ? 'Este tema todavía no tiene cues de PHA escritos en Rekordbox: acá se compara la propuesta de antes de tus respuestas con la de ahora.'
                         : 'Se compara la propuesta de antes de tus respuestas con la de ahora (lo que ya está escrito en Rekordbox se compara aparte).'}
                     </div>
                     {changes.map((ch, i) => (
@@ -1178,13 +1174,13 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
           })()}
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-            <button data-cues-panel-open style={smallBtn} onClick={() => setAdjustPanelOpen(true)} title="Ver y quitar cues de este track">⋯ Cues</button>
+            <button data-cues-panel-open style={smallBtn} onClick={() => setAdjustPanelOpen(true)} title="Ver y quitar cues de este tema">⋯ Cues</button>
           </div>
 
           {adjustPanelOpen && (
             <div
               role="complementary"
-              aria-label="Cues del track"
+              aria-label="Cues del tema"
               onClick={() => setAdjustPanelOpen(false)}
               style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 900, display: 'flex', justifyContent: 'flex-end' }}
             >
@@ -1193,7 +1189,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
                 style={{ width: 'min(440px, 94vw)', height: '100%', background: colors.card, borderLeft: `1px solid ${colors.cardBorder}`, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 4 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>Cues del track</div>
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>Cues del tema</div>
                   <button style={smallBtn} onClick={() => setAdjustPanelOpen(false)}>✕ Cerrar</button>
                 </div>
 
@@ -1315,7 +1311,9 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
     return a !== null && (!avisoFilter || a === avisoFilter)
   }), [listed, qi, q, view, kindFilter, avisoFilter, seccFilter])
 
-  const selected = entries.find((e) => e.key === state.selectedKey) ?? null
+  // a track opened in another zone is not shown here (one opened here stays open when an answer takes it off the list)
+  const openKey = state.selectedView === view ? state.selectedKey : null
+  const selected = entries.find((e) => e.key === openKey) ?? null
   const selectedIndex = selected ? visible.findIndex((e) => e.key === selected.key) : -1
   // An answered track can leave the current list: "next" is then whichever track slid into its place.
   const lastIndexRef = useRef(0)
@@ -1328,10 +1326,10 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
   const sectionsDirtyRef = useRef(false)
   const onSectionsDirty = useCallback((dirty: boolean) => { sectionsDirtyRef.current = dirty }, [])
   const goTo = (key: string | null) => {
-    if (key !== null && key === state.selectedKey) return
+    if (key !== null && key === openKey) return
     if (sectionsDirtyRef.current && !window.confirm('Tenés marcas de secciones sin guardar. Si salís de este tema se pierden. ¿Salir igual?')) return
     sectionsDirtyRef.current = false
-    state.select(key)
+    state.select(key, view)
   }
 
   // Ctrl+Z = «Deshacer»: undoes the last answer of this session (the fast keyboard queue makes a wrong key press likely). Not while typing,
@@ -1374,19 +1372,17 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
   return (
     <div ref={sectionRef} id={REVIEW_SECTION_ANCHOR_ID} data-review-view={view} style={{ marginBottom: 24, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16, background: colors.bg }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>
-          {view === 'revisar' ? <>Para revisar <span style={{ color: colors.warn }}>({questionsReady ? `${counts.revisar.questions} ${counts.revisar.questions === 1 ? 'pregunta' : 'preguntas'} en ${counts.revisar.tracks} ${counts.revisar.tracks === 1 ? 'tema' : 'temas'}` : '…'})</span></>
-            : view === 'escribir' ? <>Listos para escribir <span style={{ color: colors.good }}>({counts.escribir})</span></>
-            : <>Avisos <span style={{ color: colors.textFaint }}>({counts.avisos.tracks})</span></>}
-        </div>
+        {view === 'revisar' && <div style={{ fontWeight: 700, fontSize: 14 }}>
+          Para revisar <span style={{ color: colors.warn }}>({questionsReady ? `${counts.revisar.questions} ${counts.revisar.questions === 1 ? 'pregunta' : 'preguntas'} en ${counts.revisar.tracks} ${counts.revisar.tracks === 1 ? 'tema' : 'temas'}` : '…'})</span>
+        </div>}
         <span style={{ fontSize: 11, color: state.rekordboxOpen ? colors.warn : colors.textFaint }}>{state.rekordboxOpen ? 'Rekordbox está abierto: cerralo para escribir.' : 'Rekordbox cerrado'}</span>
         <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => void state.refresh()} disabled={state.loading}>
           <RefreshCw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />{state.loading ? 'Actualizando…' : 'Actualizar'}
         </button>
-        {view === 'escribir' && <button
+        {view === 'escribir' && writable.length > 0 && <button
           data-write-all
-          style={writable.length && !state.rekordboxOpen && !saveBlock ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
-          disabled={!writable.length || state.rekordboxOpen || state.writing || !!saveBlock}
+          style={!state.rekordboxOpen && !saveBlock ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
+          disabled={state.rekordboxOpen || state.writing || !!saveBlock}
           title={state.rekordboxOpen ? 'Cerrá Rekordbox para escribir.' : undefined}
           onClick={() => setWriteConfirm(writable)}
         >
@@ -1405,7 +1401,7 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
         <UndoLastWrite rekordboxOpen={state.rekordboxOpen} writing={state.writing} writeMarker={state.lastWrite}
           onUndone={(ids) => { state.clearLastWrite(); void state.refresh().then(() => Promise.all(ids.map((k) => state.loadPreview(k)))) }} />
       )}
-      {view === 'escribir' && (state.writing || state.rekordboxOpen || !writable.length || saveBlock) && (
+      {view === 'escribir' && (state.writing || state.rekordboxOpen || (!writable.length && counts.escribir > 0) || saveBlock) && (
         <div style={{ fontSize: 11.5, color: state.rekordboxOpen ? colors.warn : colors.textFaint, fontWeight: state.rekordboxOpen ? 600 : 400, marginBottom: 8 }}>
           {state.writing
             ? 'Escribiendo en Rekordbox…'
@@ -1485,7 +1481,7 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
           {visible.length === 0 && !state.loading && <div style={{ padding: 14, fontSize: 12, color: colors.textFaint }}>{emptyText}</div>}
           {visible.map((e) => {
             const marked = selectMode && selectedKeys.has(e.key)
-            const openHere = !selectMode && e.key === state.selectedKey
+            const openHere = !selectMode && e.key === openKey
             const nq = questionsOf(e)
             const aviso = view === 'avisos' ? avisoOf(e, qi) : null
             return (

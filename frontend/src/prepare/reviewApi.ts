@@ -14,7 +14,7 @@ import type { DecisionData } from './reviewLogic'
 export type { HealthReport, LastWrite, WriteResponse } from '../api/reviewSchemas'
 
 const BASE = '/api/rekordbox-review'
-const NO_SERVER = 'No pude comunicarme con el servidor local. ¿Está corriendo el dev server?'
+const NO_SERVER = 'No pude comunicarme con PHA. Fijate que siga abierto.'
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; message: string }
 
@@ -42,7 +42,7 @@ async function call<S extends z.ZodType>(method: 'GET' | 'POST', path: string, s
   const parsed = schema.safeParse(json)
   if (!parsed.success) {
     const detail = describeZodError(parsed.error)
-    noteApiError(new ApiError('schema', url, `la respuesta no cumple el contrato: ${detail}`, { status }))
+    noteApiError(new ApiError('schema', url, `la respuesta no tiene el formato esperado: ${detail}`, { status }))
     return { ok: false, error: 'CONTRACT', message: `La respuesta de ${path} no tiene el formato esperado (${detail}).` }
   }
   return { ok: true, data: parsed.data as z.infer<S> }

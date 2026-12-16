@@ -195,6 +195,32 @@ test('Prepare: 3 zones (Para revisar / Listos para escribir / Avisos), every tra
   expect(total).toBeGreaterThanOrEqual(213)
 })
 
+test('Prepare: the open track belongs to its zone: another zone, empty or not, does not show it', async ({ page }) => {
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await nav(page, 'Preparar').click()
+  await waitLoaded(page)
+  const detail = page.locator('[data-track-name]')
+  await openZone(page, 'revisar')
+  await rows(page).first().click()
+  const name = await detail.innerText()
+  for (const z of ['escribir', 'avisos'] as const) {
+    await openZone(page, z)
+    await expect(detail, `${z} does not show the track of «Para revisar»`).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Sacar tema' }), 'nor its buttons').toHaveCount(0)
+  }
+  await openZone(page, 'revisar')
+  await expect(detail, 'back in its zone it is still open').toHaveText(name)
+  // Biblioteca's «Abrir en Preparar» still lands on the track, in «Para revisar»
+  await nav(page, 'Biblioteca').click()
+  await page.locator('[data-playlist-rail] button', { hasText: 'Warm' }).click({ timeout: 90_000 })
+  await rows(page).first().click({ timeout: 120_000 })
+  await page.getByRole('button', { name: 'Abrir en Preparar' }).click()
+  await expect(detail).toBeVisible({ timeout: 300_000 })
+  const issues = await w.check()
+  expect(issues, issues.join(' | ')).toEqual([])
+})
+
 test('Listos para escribir: staged write dialog with the names, backup checkbox required, nothing is written', async ({ page }) => {
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })

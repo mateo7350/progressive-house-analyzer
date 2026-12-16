@@ -44,14 +44,14 @@ STATUS_NOOP = "NOOP"
 def after_status(write_report: dict | None) -> tuple[str, list[str]]:
     """(afterStatus, afterReasons) from the write dry-run report - a relabeling, never a re-decision."""
     if not write_report:
-        return "PENDIENTE_DE_ANALISIS", ["No hay vista previa de escritura para este track."]
+        return "PENDIENTE_DE_ANALISIS", ["No hay vista previa de escritura para este tema."]
     status = write_report.get("status")
     reasons = [str(r) for r in write_report.get("reasons") or []]
     if status == "WOULD_WRITE":
         return "OK", reasons
     if status == "NOOP_ALREADY_CURRENT":
         return STATUS_NOOP, ["Ya está al día: Rekordbox ya tiene exactamente estos cues."]
-    return str(status or "PENDIENTE_DE_ANALISIS"), reasons or ["Este track no se puede escribir todavía."]
+    return str(status or "PENDIENTE_DE_ANALISIS"), reasons or ["Este tema no se puede escribir todavía."]
 
 
 def _bar_pulse(loc: Locator, ms: float) -> tuple[int | None, int | None, int | None, float | None]:

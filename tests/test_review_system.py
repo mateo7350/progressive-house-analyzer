@@ -104,7 +104,7 @@ class FlagTests(unittest.TestCase):
         f = compute_flags(plan(BAR_STARTS), None, in_rekordbox=False)
         self.assertEqual(codes(f), ["NOT_IN_REKORDBOX"])
         self.assertEqual(summarize(f)["blockers"], ["NOT_IN_REKORDBOX"])
-        self.assertIn("Importá el track en Rekordbox", f[0]["reason_es"])
+        self.assertIn("Importá el tema en Rekordbox", f[0]["reason_es"])
 
     def test_audio_probe_detects_empty_intro(self):
         sr = 1000
@@ -431,8 +431,8 @@ class BarPulseTests(unittest.TestCase):
             self.assertEqual((p["bar"], p["pulse"], p["beat_index"]), (bar, pulse, idx), idx)
 
     def test_labels_in_spanish(self):
-        self.assertEqual(bp.bar_pulse_label(24, 3), "Compás 24 · pulso 3")
-        self.assertEqual(bp.bar_pulse_label(0, 3), "Antes del compás 1 · pulso 3")
+        self.assertEqual(bp.bar_pulse_label(24, 3), "Compás 24 · beat 3")
+        self.assertEqual(bp.bar_pulse_label(0, 3), "Antes del compás 1 · beat 3")
         self.assertEqual(bp.bar_pulse_label(None, 1), "—")
 
     def test_empty_grid_and_none(self):

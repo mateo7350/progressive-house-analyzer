@@ -129,7 +129,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
     setMenuError(null)
     if (!trackAId || !trackBId) return
     if (trackAId === trackBId) {
-      setMenuError('Elegí dos tracks distintos para Track A y Track B.')
+      setMenuError('Elegí dos temas distintos para A y B.')
       return
     }
     setScreen('loading')
@@ -142,7 +142,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
       loadBeatGrid(trackBId),
     ])
     if (!realA || !halfGridA || !beatGridA || !realB || !halfGridB || !beatGridB) {
-      setMenuError('No se pudieron cargar los datos reales completos de ambos tracks.')
+      setMenuError('No se pudieron cargar los datos reales completos de los dos temas.')
       setScreen('menu')
       return
     }
@@ -260,9 +260,9 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
   const phaseLabel: Record<Screen, string> = {
     menu: '',
     loading: '',
-    'pivot-a': 'FASE 1 — Elegí Pivot A sobre Track A (snap a media cuadratura, 16 beats)',
-    'pivot-b': 'FASE 2 — Elegí Pivot B sobre Track B (snap a media cuadratura, 16 beats)',
-    'select-launch': 'FASE 3 — Elegí dónde lanzar Track B sobre Track A (snap a beat real)',
+    'pivot-a': 'FASE 1 — Elegí el Pivot A sobre el tema A (se ajusta a media cuadratura, 16 beats)',
+    'pivot-b': 'FASE 2 — Elegí el Pivot B sobre el tema B (se ajusta a media cuadratura, 16 beats)',
+    'select-launch': 'FASE 3 — Elegí dónde lanzar el tema B sobre el tema A (se ajusta al beat)',
     reveal: 'RESULTADO',
   }
 
@@ -270,14 +270,14 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
     <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1500, margin: '0 auto' }}>
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>PIVOT LIBRE Y ENERGÍA</div>
-        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>Mix Trainer — Game 3. Autosync ON. Elegí tus propios pivots y evaluá timing + continuidad de energía.</div>
+        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>Autosync activado. Elegí tus propios pivots: se evalúa el tiempo y la continuidad de energía.</div>
 
         {screen === 'menu' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, maxWidth: 640 }}>
             {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 18 }}>Cargando temas...</div>}
             {eligibleTracks !== null && eligibleTracks.length < 2 && (
               <div style={{ fontSize: 12, color: 'oklch(0.72 0.12 25)', marginBottom: 18 }}>
-                No hay suficientes tracks elegibles todavía (necesitan estar importados a Rekordbox con ANLZ real).
+                No hay suficientes temas que sirvan: tienen que estar importados y analizados en Rekordbox.
               </div>
             )}
             {eligibleTracks !== null && eligibleTracks.length >= 2 && (
@@ -315,7 +315,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
             )}
 
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TIEMPO PARA EL LAUNCH (FASE 3)</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TIEMPO PARA LANZAR (FASE 3)</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {TIMER_OPTIONS_SECONDS.map((secs) => (
                   <button
@@ -379,7 +379,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
           </div>
         )}
 
-        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando datos reales de ambos tracks...</div>}
+        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando los dos temas...</div>}
 
         {screen !== 'menu' && screen !== 'loading' && deckA && deckB && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 18 }}>
@@ -439,7 +439,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
 
             {screen === 'select-launch' && (
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)', marginBottom: 12 }}>Click o arrastrá sobre el overview de Track A para elegir el beat de lanzamiento, luego confirmá.</div>
+                <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)', marginBottom: 12 }}>Hacé clic o arrastrá sobre la vista general del tema A para elegir el beat donde lanzar, y confirmá.</div>
                 <button
                   onClick={submitAnswer}
                   disabled={selectedLaunchBeatTimeSeconds == null}
@@ -465,17 +465,17 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                   <div style={{ flex: '1 1 320px', background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 16 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>TIEMPOS</div>
                     {timedOut || !result ? (
-                      <div style={{ color: 'oklch(0.72 0.12 25)', fontSize: 13 }}>TIMEOUT — no se envió un launch a tiempo.</div>
+                      <div style={{ color: 'oklch(0.72 0.12 25)', fontSize: 13 }}>SIN TIEMPO: no lanzaste a tiempo.</div>
                     ) : (
                       <>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
                           Lanzamiento ideal: <strong>{idealLaunch ? idealLaunch.timeSeconds.toFixed(2) : '—'}s</strong>
                         </div>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
-                          Tu launch: <strong>{result.snappedBeatTimeSeconds.toFixed(2)}s</strong>
+                          Tu lanzamiento: <strong>{result.snappedBeatTimeSeconds.toFixed(2)}s</strong>
                         </div>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 8 }}>
-                          Error: <strong>{result.errorBeats >= 0 ? '+' : ''}{result.errorBeats.toFixed(2)} pulsos</strong>
+                          Error: <strong>{result.errorBeats >= 0 ? '+' : ''}{result.errorBeats.toFixed(2)} beats</strong>
                         </div>
                         <div style={{ fontSize: 14, fontWeight: 700, color: BUCKET_COLOR[result.bucket] }}>{BUCKET_LABEL[result.bucket]}</div>
                         <div style={{ fontSize: 12, marginTop: 4, color: lastResultValid ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>
@@ -516,7 +516,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                     onClick={() => setScreen('menu')}
                     style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: 'pointer' }}
                   >
-                    CAMBIAR TRACKS
+                    CAMBIAR TEMAS
                   </button>
                 </div>
               </div>
