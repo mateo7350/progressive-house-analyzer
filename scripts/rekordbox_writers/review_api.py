@@ -965,24 +965,6 @@ def _resolve_content_id(db, tables, key: str) -> tuple[dict, str]:
     return plan, str(tr.ID)
 
 
-def cmd_delete_preview(req: dict) -> dict:
-    """Read-only: everything deleting this track would remove (name, playlists, cues, saved decisions/answers).
-    Never mutates master.db, the app's data, or the audio file - see delete_track_v1.preview_delete."""
-    key = str(req.get("key") or "")
-    if not key:
-        raise ApiError("BAD_KEY", "Identificador de track inválido.")
-    db, tables, pid = _open_db()
-    try:
-        _plan, content_id = _resolve_content_id(db, tables, key)
-    finally:
-        _close(db)
-    result = dt.preview_delete(content_id)
-    if not result.get("ok"):
-        raise ApiError(str(result.get("error", "UNKNOWN_TRACK")), str(result.get("message", "No encuentro ese track.")))
-    result["key"] = key
-    return result
-
-
 def _load_forget_state(key: str, plan: dict) -> tuple[dict | None, dict | None]:
     """(decision, vocal_doc) for `plan`, to archive via ft.forget_track() AFTER a real delete - must be READ before
     dt.delete_track() runs, since that call's own cleanup_sidecars() wipes review_decisions/vocal_answers for this
@@ -1022,13 +1004,13 @@ def _forget_siblings_by_path(path: str | None, already_forgotten_key: str) -> No
 
 
 def _forget_after_delete(key: str, plan: dict, decision: dict | None, vocal_doc: dict | None) -> None:
-    """Archives the plan the same way "Olvidar" does (forgotten_tracks.py), right after a real delete succeeds -
+    """Archives the plan the same way forgetting does (forgotten_tracks.py), right after a real delete succeeds -
     without this, the track's ORIGINAL source (old-library/new-library/dev file) still points at it, so it
-    reappears on the very next all_plans() call flagged NOT_IN_REKORDBOX, needing a second manual "Olvidar" step
+    reappears on the very next all_plans() call flagged NOT_IN_REKORDBOX, needing a second manual step
     for something that's already gone. Also forgets any sibling plan sharing the same audio path
     (_forget_siblings_by_path) - see that function's own docstring for why. Best-effort throughout: a failure
     here never un-deletes the track (already committed to Rekordbox and disk) - worst case it leaves one or more
-    ghost entries needing a manual "Olvidar" like before this existed."""
+    ghost entries to take out by hand."""
     try:
         ft.forget_track(key, plan, decision, vocal_doc)
     except Exception:  # noqa: BLE001 - archiving is a convenience on top of an already-successful delete, never fatal
@@ -1036,40 +1018,11 @@ def _forget_after_delete(key: str, plan: dict, decision: dict | None, vocal_doc:
     _forget_siblings_by_path(plan.get("path"), key)
 
 
-def cmd_delete(req: dict) -> dict:
-    """The REAL deletion: master.db (verified, all-or-nothing) -> move the audio file to "Eliminados" -> clean up
-    PHA's own data -> archive the plan itself (_forget_after_delete) so it doesn't linger as a NOT_IN_REKORDBOX
-    ghost needing a second "Olvidar". Requires Rekordbox closed AND an explicit ``confirm: true`` in the request
-    body - the frontend gates this behind its own two-step confirmation dialog; this command is never invoked
-    automatically."""
-    key = str(req.get("key") or "")
-    if not key:
-        raise ApiError("BAD_KEY", "Identificador de track inválido.")
-    if req.get("confirm") is not True:
-        raise ApiError("CONFIRM_REQUIRED", "Falta la confirmación explícita: no se borró nada.")
-    db, tables, pid = _open_db()
-    try:
-        if pid():
-            raise ApiError("REKORDBOX_OPEN", "Cerrá Rekordbox para borrar (también su Agent, si sigue abierto en segundo plano).")
-        plan, content_id = _resolve_content_id(db, tables, key)
-    finally:
-        _close(db)
-    decision, vocal_doc = _load_forget_state(key, plan)
-    try:
-        result = dt.delete_track(content_id, confirm=True, track_id=plan.get("track_id"))
-    except dt.DeleteBlocked as exc:
-        raise ApiError(exc.code, str(exc))
-    _forget_after_delete(key, plan, decision, vocal_doc)
-    _reset_plans_cache()
-    result["key"] = key
-    return result
-
-
 def cmd_forget_track(req: dict) -> dict:
-    """"Olvidar": removes a track from PHA's own review list - never touches Rekordbox (archives its
+    """Forgetting: removes a track from PHA's own review list - never touches Rekordbox (archives its
     plan/decision/vocal-answers into forgotten_tracks.py's list first, see its module docstring, then
     filters it out of known_tracks()) nor the track's original analysis source. By default refuses a
-    track that IS still in Rekordbox - "Eliminar track" (cmd_delete) is the path meant for actually
+    track that IS still in Rekordbox - cmd_delete_batch is the path meant for actually
     deleting it there, with its own stricter double confirmation.
 
     ``confirmStillInRekordbox`` (2026-11-10): an explicit, deliberate exception for the test library's own
@@ -1090,8 +1043,7 @@ def cmd_forget_track(req: dict) -> dict:
         plan = _resolve(db, tables, key)
         tr, _err = sync._find_track(db.session, tables, plan)
         if tr is not None and not confirm_still_in_rekordbox:
-            raise ApiError("STILL_IN_REKORDBOX", "Este track todavía está en Rekordbox: usá «Eliminar track» en vez de «Olvidar», "
-                           "o confirmá explícitamente que querés olvidarlo igual sin tocar Rekordbox.")
+            raise ApiError("STILL_IN_REKORDBOX", "Este track todavía está en Rekordbox: usá «Sacar tema».")
     finally:
         _close(db)
     decision, vocal_doc = _load_forget_state(key, plan)
@@ -1114,7 +1066,7 @@ def _batch_keys(req: dict) -> list[str]:
 def cmd_delete_preview_batch(req: dict) -> dict:
     """Read-only: preview_delete() for every given key, one row each - never a partial mutation (see
     cmd_delete_preview). A key not in Rekordbox reports its own NOT_IN_REKORDBOX row instead of raising, so the
-    frontend can show the whole batch (splitting it into "Eliminar" vs "Olvidar" candidates) in one dialog."""
+    frontend can show the whole batch (saying which ones are in Rekordbox) in one dialog."""
     keys = _batch_keys(req)
     db, tables, pid = _open_db()
     try:
@@ -1133,10 +1085,10 @@ def cmd_delete_preview_batch(req: dict) -> dict:
 
 
 def cmd_delete_batch(req: dict) -> dict:
-    """Batch "Eliminar track": the same all-or-nothing-PER-TRACK machinery as cmd_delete (backup, verified
+    """Deletes from Rekordbox, all-or-nothing PER TRACK (backup, verified
     transaction, readback), run in sequence for every given key - never one all-or-nothing transaction across
     multiple tracks (each track's own audio-file move and DB delete stay independently safe). Requires Rekordbox
-    closed AND confirm:true, exactly like the single-track version: the frontend's batch dialog gates this behind
+    closed AND confirm:true, and the frontend's dialog gates this behind
     the same rigor (an acknowledgement checkbox + a typed confirmation bound to the exact count), just without
     retyping every individual title. One track's failure (blocked, or an unexpected integrity abort) is reported as
     its own row and never hides whether the OTHER tracks in the same batch actually succeeded."""
@@ -1176,14 +1128,13 @@ def cmd_delete_batch(req: dict) -> dict:
 
 
 def cmd_forget_batch(req: dict) -> dict:
-    """Batch "Olvidar" - runs cmd_forget_track for every given key, one row each. No Rekordbox/confirm requirement
-    (matches the single-track version: nothing there to lose). A key still IN Rekordbox reports its own
-    STILL_IN_REKORDBOX row instead of raising - the frontend routes those through delete-batch instead."""
+    """Stops showing every given track (cmd_forget_track, one row each; nothing is deleted). A key still IN Rekordbox
+    reports its own STILL_IN_REKORDBOX row unless the request says confirmStillInRekordbox: "Sacar tema, solo de PHA"."""
     keys = _batch_keys(req)
     rows = []
     for key in keys:
         try:
-            rows.append(cmd_forget_track({"key": key}))
+            rows.append(cmd_forget_track({"key": key, "confirmStillInRekordbox": req.get("confirmStillInRekordbox") is True}))
         except ApiError as exc:
             rows.append({"ok": False, "key": key, "error": exc.code, "message": exc.message})
     return {"ok": True, "tracks": rows}
@@ -1276,7 +1227,7 @@ COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd
             "decision": cmd_decision, "fix-grid": cmd_fix_grid, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
             "last-write": cmd_last_write, "undo-write": cmd_undo_write,
-            "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
+            
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
             "waveform-3band": cmd_waveform_3band, "playlist-view": cmd_playlist_view, "unanalyzed-tracks": cmd_unanalyzed_tracks,
             "question-list": cmd_question_list, "playlist-folders": cmd_playlist_folders,

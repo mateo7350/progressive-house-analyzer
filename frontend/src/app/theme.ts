@@ -116,15 +116,6 @@ export const buttonSecondary: CSSProperties = {
   fontWeight: 600,
 }
 
-export const buttonGhost: CSSProperties = {
-  ...buttonBase,
-  background: 'transparent',
-  border: 'none',
-  color: colors.textDim,
-  fontWeight: 600,
-  padding: '0 12px',
-}
-
 export const buttonDisabled: CSSProperties = {
   ...buttonBase,
   background: 'transparent',

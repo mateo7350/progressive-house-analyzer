@@ -117,7 +117,7 @@ async function main() {
     const { handler } = makeHandler({
       write: { ok: false, error: 'REKORDBOX_OPEN', message: 'Cerrá Rekordbox para escribir.' },
       decision: { ok: false, error: 'NOT_IN_REKORDBOX', message: 'Importá el track en Rekordbox y esperá a que analice antes de decidir.' },
-      'delete-preview': { ok: false, error: 'UNKNOWN_TRACK', message: 'No conozco ese track.' },
+      'delete-preview-batch': { ok: false, error: 'UNKNOWN_TRACK', message: 'No conozco ese track.' },
       'review-list': { ok: false, error: 'INTERNAL', message: 'Error interno: x' },
     })
     handler.registry.record('5', 'h')
@@ -127,7 +127,7 @@ async function main() {
     const d = await handler.handle('POST', '/api/rekordbox-review/decision', q(), { kind: 'cue_delete', key: '5', seconds: 12 })
     assert.equal(d!.status, 409)
     assert.match(String(d!.body.message), /Importá el track/)
-    assert.equal((await handler.handle('GET', '/api/rekordbox-review/delete-preview', q('key=zzz'), null))!.status, 404)
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/delete-preview-batch', q(), { keys: ['zzz'] }))!.status, 404)
     assert.equal((await handler.handle('GET', '/api/rekordbox-review/review-list', q(), null))!.status, 500)
   })
 
@@ -257,13 +257,14 @@ async function main() {
     assert.match(String(res!.body.message), /No pude consultar Rekordbox/)
   })
 
-  await test('forget-track: validates the key before Python, and relays STILL_IN_REKORDBOX as 409', async () => {
-    const { handler, calls } = makeHandler({ 'forget-track': { ok: false, error: 'STILL_IN_REKORDBOX', message: 'x' } })
-    assert.equal((await handler.handle('POST', '/api/rekordbox-review/forget-track', q(), { key: '../evil' }))!.status, 400)
+  await test('forget-batch: validates the keys before Python; a track still in Rekordbox only with the explicit flag', async () => {
+    const { handler, calls } = makeHandler({ 'forget-batch': { ok: true, tracks: [] } })
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/forget-batch', q(), { keys: ['../evil'] }))!.status, 400)
     assert.equal(calls.length, 0)
-    const still = await handler.handle('POST', '/api/rekordbox-review/forget-track', q(), { key: '1' })
-    assert.equal(still!.status, 409)
-    assert.deepEqual(calls[0], { command: 'forget-track', payload: { key: '1' } })
+    await handler.handle('POST', '/api/rekordbox-review/forget-batch', q(), { keys: ['1'] })
+    await handler.handle('POST', '/api/rekordbox-review/forget-batch', q(), { keys: ['1'], confirmStillInRekordbox: 'yes' })
+    await handler.handle('POST', '/api/rekordbox-review/forget-batch', q(), { keys: ['1'], confirmStillInRekordbox: true })
+    assert.deepEqual(calls.map((c) => c.payload), [{ keys: ['1'] }, { keys: ['1'] }, { keys: ['1'], confirmStillInRekordbox: true }])
   })
 
   await test('fix-grid ("Corregí la grilla"): validates contentId before Python and forwards only that', async () => {
@@ -307,7 +308,7 @@ async function main() {
   await test('unsafe keys and unknown routes are rejected; other paths fall through', async () => {
     const { handler, calls } = makeHandler()
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '../../etc' }))!.status, 400)
-    assert.equal((await handler.handle('GET', '/api/rekordbox-review/delete-preview', q('key=a/b'), null))!.status, 400)
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/delete-preview-batch', q(), { keys: ['a/b'] }))!.status, 400)
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/nope', q(), {}))!.status, 404)
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/write', q(), null))!.status, 400)
     assert.equal(await handler.handle('GET', '/api/tracks', q(), null), null)
@@ -362,16 +363,7 @@ async function main() {
     assert.equal(parseCueAudioQuery(q('key=1&centerMs=0')).ok, true) // a cue right at the start of the track is valid
   })
 
-  // ---- "Eliminar track" (delete-preview / delete) -----------------------------------------------------------
-  await test('GET delete-preview validates the key and forwards it read-only, applying no changes', async () => {
-    const { handler, calls } = makeHandler({ 'delete-preview': { ok: true, key: '1', contentId: '1', title: 'X', path: 'p', playlists: [], cueCount: 0, cascadeCounts: {}, hasDecision: false, hasVocalAnswers: false, inTrackRegistry: false, rekordboxOpen: false } })
-    const bad = await handler.handle('GET', '/api/rekordbox-review/delete-preview', q('key=../../etc'), null)
-    assert.equal(bad!.status, 400)
-    const ok = await handler.handle('GET', '/api/rekordbox-review/delete-preview', q('key=1'), null)
-    assert.equal(ok!.status, 200)
-    assert.deepEqual(calls, [{ command: 'delete-preview', payload: { key: '1' } }])
-  })
-
+  // ---- «Sacar tema»: deleting from Rekordbox ---------------------------------------------------------------------
   await test('GET waveform-3band validates the key and forwards it read-only - real Rekordbox PWV6/PWV7, no audio decode', async () => {
     const { handler, calls } = makeHandler({ 'waveform-3band': { ok: true, available: true, resolutionHz: 150, durationSeconds: 200, detail: { low: [], mid: [], high: [] }, preview: { low: [], mid: [], high: [] } } })
     const bad = await handler.handle('GET', '/api/rekordbox-review/waveform-3band', q('key=../../etc'), null)
@@ -388,24 +380,16 @@ async function main() {
     assert.equal((res!.body as { available: boolean }).available, false)
   })
 
-  await test('POST delete refuses without confirm:true - never even reaches Python without it', async () => {
-    const { handler, calls } = makeHandler({ delete: { ok: true, key: '1' } })
-    const missing = await handler.handle('POST', '/api/rekordbox-review/delete', q(), { key: '1' })
-    assert.equal(missing!.status, 400)
-    assert.equal((missing!.body as { error: string }).error, 'CONFIRM_REQUIRED')
-    const falsy = await handler.handle('POST', '/api/rekordbox-review/delete', q(), { key: '1', confirm: false })
-    assert.equal(falsy!.status, 400)
-    assert.equal(calls.length, 0) // Python was never called for either
-  })
-
-  await test('POST delete validates the key and forwards confirm:true once both are present', async () => {
-    const { handler, calls } = makeHandler({ delete: { ok: true, key: '1', db: {}, audio: {}, sidecars: {} } })
-    const badKey = await handler.handle('POST', '/api/rekordbox-review/delete', q(), { key: '../x', confirm: true })
-    assert.equal(badKey!.status, 400)
+  await test('POST delete-batch refuses without confirm:true - never even reaches Python without it', async () => {
+    const { handler, calls } = makeHandler({ 'delete-batch': { ok: true, tracks: [] } })
+    for (const body of [{ keys: ['1'] }, { keys: ['1'], confirm: false }]) {
+      const res = await handler.handle('POST', '/api/rekordbox-review/delete-batch', q(), body)
+      assert.equal(res!.status, 400)
+      assert.equal((res!.body as { error: string }).error, 'CONFIRM_REQUIRED')
+    }
     assert.equal(calls.length, 0)
-    const ok = await handler.handle('POST', '/api/rekordbox-review/delete', q(), { key: '1', confirm: true })
-    assert.equal(ok!.status, 200)
-    assert.deepEqual(calls, [{ command: 'delete', payload: { key: '1', confirm: true } }])
+    await handler.handle('POST', '/api/rekordbox-review/delete-batch', q(), { keys: ['1'], confirm: true })
+    assert.deepEqual(calls, [{ command: 'delete-batch', payload: { keys: ['1'], confirm: true } }])
   })
 
   console.log(`\n${passed} tests passed`)

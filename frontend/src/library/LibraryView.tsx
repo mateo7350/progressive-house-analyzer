@@ -8,6 +8,7 @@ import { Plus, X } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, pageContentStyle, segmentedItem, segmentedTrack, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import { normalizePath, questionIndex } from '../prepare/reviewLogic'
+import RemoveTrackDialog, { type RemoveSelection } from '../prepare/RemoveTrackDialog'
 import { reviewApi } from '../prepare/reviewApi'
 import type { PlaylistView } from '../api/reviewSchemas'
 import type { DudasState, ReviewState } from '../prepare/ReviewSection'
@@ -26,7 +27,7 @@ import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { SkeletonRows } from '../app/LoadingSkeleton'
 import PreviewWaveform from '../discover/PreviewWaveform'
 import { apiFetchJson, apiTry } from '../api/client'
-import { AddLocalFilesSchema, CheckAnalyzedSchema, QueueAddSchema, RemovePreviewResponseSchema, RemoveResultSchema, SendPlanSchema, SendReportSchema, TrackListSchema, WaveformEnvelopeSchema, type SendAction, type TrackSummary } from '../api/phaSchemas'
+import { AddLocalFilesSchema, CheckAnalyzedSchema, QueueAddSchema, SendPlanSchema, SendReportSchema, TrackListSchema, WaveformEnvelopeSchema, type SendAction, type TrackSummary } from '../api/phaSchemas'
 
 const smallBtn = buttonSmall
 const td = { padding: '7px 6px', verticalAlign: 'middle' } as const
@@ -241,94 +242,24 @@ export default function LibraryView({
     setSendReport(null)
   }
 
-  // ---- "Quitar de PHA" (2026-10-14) - PHA-only removal, never touches Rekordbox (see remove_from_pha_v1.py's own
-  // module docstring). Distinct from "Enviar a Rekordbox" above: this is destructive (moves the audio file,
-  // deletes PHA's own records) and needs the same confirmation weight Prepare's existing "Eliminar track" already
-  // uses (a preview + one explicit "entiendo lo que esto hace" checkbox) - never silent, never one click. ----
-  interface RemovePreviewRow {
-    registryTrackId: string
-    label: string
-    ok: boolean
-    title?: string | null
-    stillInRekordbox?: boolean
-    rekordboxStatus?: string | null
-    message?: string
+  // ---- «Sacar tema»: the rows being taken out, shown in RemoveTrackDialog (null = closed). ----
+  const [removing, setRemoving] = useState<RemoveSelection[] | null>(null)
+  const unanalyzedByKey = new Map(unanalyzedImports.map((t) => [registryKey(t.registryTrackId), t]))
+  const entryByKey = new Map(review.entries.map((e) => [e.key, e]))
+  const startRemove = (keys: string[]) => {
+    const targets = keys.flatMap((k): RemoveSelection[] => {
+      const e = entryByKey.get(k)
+      if (e) return [{ id: k, key: k, path: e.path, label: e.name }]
+      const t = unanalyzedByKey.get(k)
+      return t ? [{ id: k, registryTrackId: t.registryTrackId, label: t.title || t.artist || 'Sin título' }] : []
+    })
+    if (targets.length > 0) setRemoving(targets)
   }
-  type RemovePhase = 'idle' | 'loading' | 'confirm' | 'removing' | 'done' | 'error'
-  const [removePhase, setRemovePhase] = useState<RemovePhase>('idle')
-  const [removePreviews, setRemovePreviews] = useState<RemovePreviewRow[]>([])
-  const [removeAck, setRemoveAck] = useState(false)
-  const [removeError, setRemoveError] = useState('')
-  const [removeResults, setRemoveResults] = useState<Array<{ registryTrackId: string; label: string; ok: boolean; message?: string }>>([])
-
-  // Library row key -> {registryTrackId, label}: the one lookup both the per-row trash icon and the batch
-  // "Quitar N de PHA" button need, built from data already on hand (no extra fetch) - real rows resolve through
-  // the same discoverInfoByPath the "Enviar a Rekordbox" eligibility check above already uses; virtual rows
-  // already carry their own registryTrackId directly. A row with neither (a pre-Registry "old"/"dev" track) has
-  // no entry here - the trash icon simply isn't offered for it (see LibraryPicker's own onRemove docstring).
-  const registryInfoByKey = new Map<string, { registryTrackId: string; label: string }>()
-  for (const e of review.entries) {
-    const info = discoverInfoByPath.get(normalizePath(e.path))
-    if (info) registryInfoByKey.set(e.key, { registryTrackId: info.registryTrackId, label: e.name })
-  }
-  for (const t of unanalyzedImports) {
-    registryInfoByKey.set(registryKey(t.registryTrackId), { registryTrackId: t.registryTrackId, label: t.title || t.artist || 'Sin título' })
-  }
-
-  const startRemovePreview = async (keys: string[]) => {
-    const targets = keys.map((k) => registryInfoByKey.get(k)).filter((x): x is { registryTrackId: string; label: string } => !!x)
-    if (targets.length === 0) return
-    setRemovePhase('loading')
-    setRemoveError('')
-    setRemovePreviews([])
-    setRemoveResults([])
-    try {
-      const previews = await Promise.all(
-        targets.map(async (t): Promise<RemovePreviewRow> => {
-          const res = await apiFetchJson(`/api/tracks/${encodeURIComponent(t.registryTrackId)}/remove-preview`)
-          const body = RemovePreviewResponseSchema.parse(res.json ?? {})
-          return {
-            registryTrackId: t.registryTrackId, label: t.label, ok: res.ok && body.ok !== false,
-            title: body.title, stillInRekordbox: body.stillInRekordbox, rekordboxStatus: body.rekordboxStatus,
-            message: body.message ?? undefined,
-          }
-        }),
-      )
-      setRemovePreviews(previews)
-      setRemovePhase('confirm')
-    } catch (err) {
-      setRemoveError(err instanceof Error ? err.message : String(err))
-      setRemovePhase('error')
-    }
-  }
-
-  const confirmRemove = async () => {
-    setRemovePhase('removing')
-    const valid = removePreviews.filter((p) => p.ok)
-    const results: Array<{ registryTrackId: string; label: string; ok: boolean; message?: string }> = []
-    for (const p of valid) {
-      try {
-        const res = await apiFetchJson(`/api/tracks/${encodeURIComponent(p.registryTrackId)}/remove`, { method: 'POST', body: { confirm: true } })
-        const body = RemoveResultSchema.parse(res.json ?? {})
-        results.push({ registryTrackId: p.registryTrackId, label: p.label, ok: res.ok && body.ok !== false, message: body.message ?? undefined })
-      } catch (err) {
-        results.push({ registryTrackId: p.registryTrackId, label: p.label, ok: false, message: err instanceof Error ? err.message : String(err) })
-      }
-    }
-    setRemoveResults(results)
-    setRemovePhase('done')
-    void review.refresh()
+  const finishRemove = (ids: string[]) => {
+    review.removeEntries(ids)
     refreshDiscoverInfo()
     setSelectedKeys(new Set())
     setSelectMode(false)
-  }
-
-  const cancelRemove = () => {
-    setRemovePhase('idle')
-    setRemovePreviews([])
-    setRemoveAck(false)
-    setRemoveError('')
-    setRemoveResults([])
   }
 
   // ---- "Agregar archivos" (2026-10-14) - the user's own WAV/AIFF files, without going through Discover/Bandcamp
@@ -584,11 +515,11 @@ export default function LibraryView({
               )
             })()}
             <button
-              style={selectedKeys.size === 0 || removePhase !== 'idle' ? buttonDisabled : { ...smallBtn, color: colors.danger, borderColor: colors.danger }}
-              disabled={selectedKeys.size === 0 || removePhase !== 'idle'}
-              onClick={() => void startRemovePreview([...selectedKeys])}
+              style={selectedKeys.size === 0 ? buttonDisabled : { ...smallBtn, color: colors.danger, borderColor: colors.danger }}
+              disabled={selectedKeys.size === 0}
+              onClick={() => startRemove([...selectedKeys])}
             >
-              Quitar de PHA {selectedKeys.size || ''}
+              Sacar {selectedKeys.size || ''}
             </button>
           </>
         )}
@@ -659,63 +590,7 @@ export default function LibraryView({
         </div>
       )}
 
-      {removePhase !== 'idle' && (
-        <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16, border: `1px solid ${colors.danger}` }}>
-          <div style={{ fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10, color: colors.danger }}>
-            Quitar de PHA
-            {removePhase === 'loading' && <LoadingIndicator label="Revisando qué se va a quitar…" />}
-          </div>
-          {removePhase === 'error' && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={removeError} /></div>}
-          {removePhase === 'confirm' && (
-            <div style={{ fontSize: 12, lineHeight: 1.7 }}>
-              <div style={{ marginBottom: 6, color: colors.textFaint }}>
-                Esto NO es reversible desde la app. El archivo de audio se mueve a una carpeta "Eliminados" junto a la biblioteca (no se borra directo); todo lo demás
-                (registro interno, respuestas guardadas, carpeta de análisis) se borra para siempre.
-              </div>
-              {removePreviews.map((p) => (
-                <div key={p.registryTrackId} style={{ padding: '6px 0', borderBottom: `1px solid ${colors.rowDivider}` }}>
-                  <div style={{ fontWeight: 600 }}>{p.label}</div>
-                  {!p.ok && <div style={{ color: colors.danger, fontSize: 11 }}>No se puede quitar: {p.message || 'error desconocido'}</div>}
-                  {p.ok && p.stillInRekordbox && (
-                    <div style={{ color: colors.warn, fontSize: 11 }}>
-                      Este tema ya está en tu Rekordbox real{p.rekordboxStatus ? ` (${p.rekordboxStatus})` : ''} - quitarlo de PHA NO lo borra de Rekordbox, solo deja de rastrearlo acá.
-                    </div>
-                  )}
-                </div>
-              ))}
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, cursor: 'pointer' }}>
-                <input type="checkbox" checked={removeAck} onChange={(e) => setRemoveAck(e.target.checked)} />
-                Entiendo que esto borra archivos y datos reales de PHA, y no se puede deshacer desde la app.
-              </label>
-              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                <button
-                  style={removeAck && removePreviews.some((p) => p.ok) ? { ...buttonPrimary, background: colors.danger } : buttonDisabled}
-                  disabled={!removeAck || !removePreviews.some((p) => p.ok)}
-                  onClick={() => void confirmRemove()}
-                >
-                  Quitar {removePreviews.filter((p) => p.ok).length} de PHA
-                </button>
-                <button style={smallBtn} onClick={cancelRemove}>
-                  Cancelar
-                </button>
-              </div>
-            </div>
-          )}
-          {removePhase === 'removing' && <LoadingIndicator label="Quitando de PHA…" />}
-          {removePhase === 'done' && (
-            <div style={{ fontSize: 12 }}>
-              {removeResults.map((r) => (
-                <div key={r.registryTrackId} style={{ padding: '4px 0', color: r.ok ? colors.good : colors.danger }}>
-                  {r.label}: {r.ok ? 'quitado de PHA' : `error - ${r.message || 'desconocido'}`}
-                </div>
-              ))}
-              <button style={{ ...smallBtn, marginTop: 8 }} onClick={cancelRemove}>
-                Cerrar
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      {removing && <RemoveTrackDialog selection={removing} onClose={() => setRemoving(null)} onDone={finishRemove} />}
 
       {sendPhase !== 'idle' && (
         <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16 }}>
@@ -820,7 +695,7 @@ export default function LibraryView({
                       <RekordboxStatusChip status={t.rekordboxStatus} />
                       <RatingColorBadge rating={t.rating} color={t.color} />
                       {!selectMode && (
-                        <button title="Quitar de PHA" onClick={() => void startRemovePreview([key])} style={{ background: 'transparent', border: 'none', color: colors.textFaint, cursor: 'pointer', padding: 2, display: 'flex' }}>
+                        <button title="Sacar tema" onClick={() => startRemove([key])} style={{ background: 'transparent', border: 'none', color: colors.textFaint, cursor: 'pointer', padding: 2, display: 'flex' }}>
                           <X size={12} />
                         </button>
                       )}
@@ -866,7 +741,7 @@ export default function LibraryView({
             onClose={() => setOpenKey(null)}
             onEditPlanningSections={(registryTrackId) => setPlanningEditor({ registryTrackId, name: opened.entry!.name })}
             onOpenInPrepare={onOpenTrack && opened.entry ? () => onOpenTrack(opened.entry!.key) : undefined}
-            onRemove={opened.entry && registryInfoByKey.has(opened.entry.key) ? () => void startRemovePreview([opened.entry!.key]) : undefined}
+            onRemove={opened.entry ? () => startRemove([opened.entry!.key]) : undefined}
           />
         )}
         {view && (

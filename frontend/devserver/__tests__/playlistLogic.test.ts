@@ -1,5 +1,5 @@
 // Tests for playlistLogic.ts (playlist tabs shared by "Para revisar" and "Vocales": grouping, persisted filter,
-// active-download-playlist-first resolution). Same manual runner convention as the other devserver tests:
+// which tab opens). Same manual runner convention as the other devserver tests:
 //
 //   npx tsc devserver/__tests__/playlistLogic.test.ts --outDir <tmpdir> --module commonjs --target es2022 \
 //     --esModuleInterop --skipLibCheck --ignoreConfig --types node

@@ -4,7 +4,7 @@
 // devserver/__tests__/apiContract.test.ts replay real saved responses through them).
 import { z } from 'zod'
 import type {
-  BarPos, BatchDeletePreviewRow, BatchDeleteResultRow, BatchForgetResultRow, CurrentCue, DecisionData, DeletePreview, DeleteResult,
+  BarPos, BatchDeletePreviewRow, BatchDeleteResultRow, BatchForgetResultRow, CurrentCue, DecisionData,
   DudaCandidate, DudaQuestion, PhaseCue, PhaseOption, PhraseInfo, PlaylistGroup, PreviewCue, ReviewEntry, ReviewFlag, ReviewPreview,
 } from '../prepare/reviewLogic'
 
@@ -242,7 +242,6 @@ const DeletePreviewShape = {
   key: str, contentId: str, title: str, path: str, playlists: z.array(str), cueCount: num, cascadeCounts: z.record(str, num),
   hasDecision: z.boolean(), hasVocalAnswers: z.boolean(), inTrackRegistry: z.boolean(), rekordboxOpen: z.boolean(),
 }
-export const DeletePreviewSchema: z.ZodType<DeletePreview> = z.object(DeletePreviewShape)
 
 const DeleteResultShape = {
   key: str,
@@ -250,7 +249,6 @@ const DeleteResultShape = {
   audio: z.object({ movedFrom: str, movedTo: strNull, error: strNull }),
   sidecars: z.object({ reviewDecisions: z.array(str), vocalAnswers: z.array(str), trackRegistry: strNull }),
 }
-export const DeleteResultSchema: z.ZodType<DeleteResult> = z.object(DeleteResultShape)
 
 const failRow = { ok: z.literal(false), key: str, error: str, message: str.optional() }
 export const BatchDeletePreviewSchema = z.object({
@@ -263,7 +261,6 @@ export const BatchDeleteSchema = z.object({
 export const BatchForgetSchema = z.object({
   tracks: z.array(z.union([z.object({ ok: z.literal(true), key: str, forgottenAt: str }), z.object(failRow)])),
 }) as unknown as z.ZodType<{ tracks: BatchForgetResultRow[] }>
-export const ForgetSchema = z.object({ key: str, forgottenAt: str })
 
 
 // ------------------------------------------------------------------ the playlist screen: Rekordbox as it is (read-only)

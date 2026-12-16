@@ -52,9 +52,7 @@ const WRITE_ROUTES: [string, Record<string, unknown>, string][] = [
   ['decision', { kind: 'compas', contentId: '123', barResidue: 1 }, 'decision'],
   ['decision', { kind: 'frase', contentId: '123', phraseResidue: 2 }, 'decision'],
   ['decision', { kind: 'voz', contentId: '123', startSeconds: 1, endSeconds: 2, answer: 'si' }, 'decision'],
-  ['forget-track', { key: 'k1' }, 'forget-track'],
   ['forget-batch', { keys: ['k1'] }, 'forget-batch'],
-  ['delete', { key: 'k1', confirm: true }, 'delete'],
   ['delete-batch', { keys: ['k1'], confirm: true }, 'delete-batch'],
 ]
 
@@ -99,8 +97,8 @@ async function main() {
   await test('switch on: every write command goes the usual way and never reaches the manager', async () => {
     const s = spies()
     const runner = createReviewPythonRunner({ spawnRun: s.spawnRun, createManager: s.createManager, env: { PHA_PYTHON_WORKERS: 'on' }, log: { info() {}, warn() {} } })
-    const writes = ['write', 'delete', 'delete-batch', 'decision',
-      'forget-track', 'forget-batch', 'unknown']
+    const writes = ['write', 'delete-batch', 'decision',
+      'forget-batch', 'unknown']
     for (const c of writes) await runner.runPython(c, { key: 'k1' })
     assert.deepEqual(s.managerCalls, [])
     assert.deepEqual(s.spawnCalls, writes)

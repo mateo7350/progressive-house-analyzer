@@ -27,14 +27,6 @@
    "expectOk": true
   },
   {
-   "file": "delete_preview_vigente.json",
-   "name": "delete-preview--vigente",
-   "state": "vigente, no doubts, decision approved",
-   "schema": "DeletePreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "preview_corrected.json",
    "name": "preview--corrected",
    "state": "vigente, user edited cues (decision corrected)",
@@ -47,14 +39,6 @@
    "name": "waveform-3band--corrected",
    "state": "vigente, user edited cues (decision corrected)",
    "schema": "ThreeBandWaveform",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
-   "file": "delete_preview_corrected.json",
-   "name": "delete-preview--corrected",
-   "state": "vigente, user edited cues (decision corrected)",
-   "schema": "DeletePreview",
    "httpStatus": 200,
    "expectOk": true
   },
@@ -75,14 +59,6 @@
    "expectOk": true
   },
   {
-   "file": "delete_preview_pending_decision.json",
-   "name": "delete-preview--pending-decision",
-   "state": "vigente, no human decision yet",
-   "schema": "DeletePreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "preview_unified_phase.json",
    "name": "preview--unified-phase",
    "state": "vigente with a compás/frase doubt",
@@ -99,14 +75,6 @@
    "expectOk": true
   },
   {
-   "file": "delete_preview_unified_phase.json",
-   "name": "delete-preview--unified-phase",
-   "state": "vigente with a compás/frase doubt",
-   "schema": "DeletePreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "preview_stale.json",
    "name": "preview--stale",
    "state": "decision stale vs current analysis",
@@ -119,14 +87,6 @@
    "name": "waveform-3band--stale",
    "state": "decision stale vs current analysis",
    "schema": "ThreeBandWaveform",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
-   "file": "delete_preview_stale.json",
-   "name": "delete-preview--stale",
-   "state": "decision stale vs current analysis",
-   "schema": "DeletePreview",
    "httpStatus": 200,
    "expectOk": true
   },

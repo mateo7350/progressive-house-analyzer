@@ -793,10 +793,9 @@ export function cueClipDuration(centerMs: number, pad = REVIEW_CLIP_PAD_SECONDS,
   return Math.max(0, centerMs / 1000 + pad - start)
 }
 
-// ---------------------------------------------------------------- "Eliminar track" (never runs without two confirmations)
+// ---------------------------------------------------------------- deleting from Rekordbox («Sacar tema»)
 // Matches scripts/rekordbox_writers/delete_track_v1.py's preview_delete()/delete_track() response shapes exactly
-// (field names already camelCase from review_api.py) - see DeleteTrackDialog.tsx for the UI, used from both
-// "Para revisar" and "Vocales".
+// (field names already camelCase from review_api.py) - see RemoveTrackDialog.tsx for the UI.
 export interface DeletePreview {
   key: string
   contentId: string
@@ -818,43 +817,13 @@ export interface DeleteResult {
   sidecars: { reviewDecisions: string[]; vocalAnswers: string[]; trackRegistry: string | null }
 }
 
-export interface DeleteDialogState {
-  /** The single confirmation: an explicit "entiendo lo que esto hace" checkbox - not pre-checked, never inferred. */
-  acknowledged: boolean
-}
-
-export const DEFAULT_DELETE_DIALOG_STATE: DeleteDialogState = { acknowledged: false }
-
-/**
- * Whether the final "Eliminar definitivamente" button may be pressed - requires a loaded preview, Rekordbox
- * closed, and the acknowledgement checkbox. No typed title retype (removed per explicit user request - the
- * checkbox plus the confirm button is enough friction; the preview above it already shows exactly what would be
- * deleted before this can be pressed).
- */
-export function canConfirmDelete(preview: DeletePreview | null, state: DeleteDialogState): boolean {
-  return !!preview && !preview.rekordboxOpen && state.acknowledged
-}
-
-// ---------------------------------------------------------------- "Olvidar" (a ghost track: deleted by hand in
-// Rekordbox, and its audio file, but still shown here - see forgotten_tracks.py). Deliberately NOT the same
-// confirmation weight as "Eliminar": there is nothing left in Rekordbox to lose, so one checkbox is enough.
-export interface ForgetDialogState {
-  acknowledged: boolean
-}
-
-export const DEFAULT_FORGET_DIALOG_STATE: ForgetDialogState = { acknowledged: false }
-
-export function canConfirmForget(state: ForgetDialogState): boolean {
-  return state.acknowledged
-}
-
 /** One line per non-empty consequence the preview reports - "esto borra..." bullets shown before the checkbox. */
 export function deleteConsequences(preview: DeletePreview): string[] {
   const out: string[] = []
   out.push(preview.cueCount > 0 ? `${preview.cueCount} ${preview.cueCount === 1 ? 'cue' : 'cues'} en Rekordbox` : 'Sin cues en Rekordbox')
   if (preview.playlists.length > 0) out.push(`Está en ${preview.playlists.length} ${preview.playlists.length === 1 ? 'playlist' : 'playlists'}: ${preview.playlists.join(', ')}`)
-  if (preview.hasDecision) out.push('Se pierde la decisión guardada en «Para revisar»')
-  if (preview.hasVocalAnswers) out.push('Se pierden las respuestas guardadas en «Vocales»')
+  if (preview.hasDecision) out.push('Se pierde la decisión guardada')
+  if (preview.hasVocalAnswers) out.push('Se pierden las respuestas de voz guardadas')
   if (preview.inTrackRegistry) out.push('Se quita del registro interno de tracks')
   return out
 }
@@ -874,67 +843,6 @@ export function toggleKeySelection(selected: ReadonlySet<string>, key: string): 
   if (next.has(key)) next.delete(key)
   else next.add(key)
   return next
-}
-
-/** Splits a selection into keys whose entry IS in Rekordbox (go through delete-batch, "Eliminar") vs NOT (go
- * through forget-batch, "Olvidar") - mirrors how a single track's DeleteTrackDialog picks between the two flows
- * (NOT_IN_REKORDBOX -> ghost -> "Olvidar" instead). A key with no matching entry (stale selection, e.g. the list
- * refreshed) is silently dropped rather than guessed at. */
-export function splitBatchTargets(entries: ReviewEntry[], keys: ReadonlySet<string>): { toDelete: string[]; toForget: string[] } {
-  const byKey = new Map(entries.map((e) => [e.key, e]))
-  const toDelete: string[] = []
-  const toForget: string[] = []
-  for (const key of keys) {
-    const e = byKey.get(key)
-    if (!e) continue
-    if (e.inRekordbox) toDelete.push(key)
-    else toForget.push(key)
-  }
-  return { toDelete, toForget }
-}
-
-export interface BatchDeleteDialogState {
-  acknowledged: boolean
-  typedConfirmation: string
-}
-
-export const DEFAULT_BATCH_DELETE_DIALOG_STATE: BatchDeleteDialogState = { acknowledged: false, typedConfirmation: '' }
-
-/** The phrase a batch delete requires typed back - bound to the exact count (not each individual title: retyping
- * N titles is the "tedious" thing point 2 explicitly asked to avoid), so a stray extra/missing selection still
- * gets caught before anything is deleted. */
-export function batchDeleteConfirmPhrase(count: number): string {
-  return `BORRAR ${count}`
-}
-
-/** Same rigor as canConfirmDelete (a checkbox AND a typed, exact confirmation, only while Rekordbox is closed),
- * generalized to a batch: the typed phrase is batchDeleteConfirmPhrase(count) instead of the track's own title. */
-export function canConfirmBatchDelete(count: number, rekordboxOpen: boolean, state: BatchDeleteDialogState): boolean {
-  if (count === 0 || rekordboxOpen) return false
-  if (!state.acknowledged) return false
-  return state.typedConfirmation.trim() === batchDeleteConfirmPhrase(count)
-}
-
-export interface BatchForgetDialogState {
-  acknowledged: boolean
-}
-
-export const DEFAULT_BATCH_FORGET_DIALOG_STATE: BatchForgetDialogState = { acknowledged: false }
-
-/** Same rigor as canConfirmForget (one checkbox, nothing else) - a batch of ghost tracks is still nothing lost
- * on Rekordbox's side, so it stays lighter than canConfirmBatchDelete. */
-export function canConfirmBatchForget(count: number, state: BatchForgetDialogState): boolean {
-  return count > 0 && state.acknowledged
-}
-
-/** Keys whose row actually succeeded (ok: true) - what the caller should drop from the local list afterward. */
-export function succeededKeys(rows: Array<{ ok: boolean; key: string }>): string[] {
-  return rows.filter((r) => r.ok).map((r) => r.key)
-}
-
-/** One line per failed row, for a plain-Spanish summary after a batch runs partway - never silently swallowed. */
-export function failureLines(rows: Array<{ ok: boolean; key: string; message?: string }>, nameByKey: Map<string, string>): string[] {
-  return rows.filter((r) => !r.ok).map((r) => `${nameByKey.get(r.key) ?? r.key}: ${r.message ?? 'no se pudo completar'}`)
 }
 
 // ---------------------------------------------------------------- "Secciones": the 5 energy sections (Intro → Build Up → Main → Build Down → Outro)

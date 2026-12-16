@@ -165,10 +165,14 @@ class RemoveFromPhaTestCase(unittest.TestCase):
         rid = self._register(audio, track_id="trk2", content_id="554433", rekordbox_status="analyzed")
         self.decisions_dir.mkdir()
         (self.decisions_dir / "554433.json").write_text("{}")  # keyed by ContentID now, not pha_<track_id>
+        Path(f"{audio}.pha.json").write_text("{}")
         result = self.remove(rid)
         self.assertTrue(result["ok"])
         self.assertNotIn(rid, json.loads(self.registry_path.read_text())["tracks"])
         self.assertFalse((self.decisions_dir / "554433.json").exists())
+        # Rekordbox points at this very file: it is not moved
+        self.assertTrue(audio.is_file() and Path(f"{audio}.pha.json").is_file())
+        self.assertEqual(result["audio"], {"movedFrom": None, "movedTo": None, "error": "KEPT_IN_REKORDBOX"})
 
     def test_remove_is_safe_to_retry_after_a_partial_previous_attempt(self):
         """Audio already moved, registry entry already gone (simulating a prior call that succeeded on those steps

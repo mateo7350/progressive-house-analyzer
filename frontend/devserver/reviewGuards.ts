@@ -342,11 +342,6 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         if (rawKind) payload.kind = rawKind
         return safe('question-list', payload)
       }
-      if (route === 'delete-preview' && method === 'GET') {
-        const key = query.get('key') ?? ''
-        if (!SAFE_KEY.test(key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        return safe('delete-preview', { key })
-      }
       if (route === 'waveform-3band' && method === 'GET') {
         // Real Rekordbox 3-band waveform (PWV6/PWV7 from the track's own ANLZ .2EX, via pyrekordbox) - read-only,
         // no audio decode. `available: false` in the response means Rekordbox hasn't generated that analysis for
@@ -375,10 +370,6 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         const res = await safe('preview', { key: body.key, decision: body.decision })
         if (res.status === 200) registry.record(String(res.body.key), res.body.stateHash as string | undefined)
         return res
-      }
-      if (route === 'forget-track') {
-        if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        return safe('forget-track', { key: body.key })
       }
       if (route === 'fix-grid') {
         // "Corregí la grilla" (compás): re-reads the track's real grid from Rekordbox's analysis file and recomputes
@@ -415,21 +406,15 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'delete-batch') {
         const keys = validateKeyList(body.keys)
         if (!keys.ok) return { status: 400, body: { ok: false, error: keys.error, message: keys.message } }
-        // Same rule as single delete: the explicit confirmation flag is REQUIRED here too, never just Python-side.
+        // The explicit confirmation flag is REQUIRED here too, never just Python-side.
         if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: 'Falta la confirmación explícita: no se borró nada.' } }
         return safe('delete-batch', { keys: keys.keys, confirm: true })
       }
       if (route === 'forget-batch') {
         const keys = validateKeyList(body.keys)
         if (!keys.ok) return { status: 400, body: { ok: false, error: keys.error, message: keys.message } }
-        return safe('forget-batch', { keys: keys.keys })
-      }
-      if (route === 'delete') {
-        if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        // The explicit confirmation flag is REQUIRED here too (not just validated Python-side) - a malformed or
-        // missing flag never even reaches the delete script.
-        if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: 'Falta la confirmación explícita: no se borró nada.' } }
-        return safe('delete', { key: body.key, confirm: true })
+        // still in Rekordbox: only hidden from PHA when the screen says so explicitly
+        return safe('forget-batch', { keys: keys.keys, ...(body.confirmStillInRekordbox === true ? { confirmStillInRekordbox: true } : {}) })
       }
       return { status: 404, body: { ok: false, error: 'UNKNOWN_ROUTE', message: MESSAGES_ES.unknownRoute } }
     },

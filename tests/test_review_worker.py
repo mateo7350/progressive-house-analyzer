@@ -26,7 +26,7 @@ sys.path.insert(0, str(WRITERS))
 import review_worker as rw  # noqa: E402
 
 # fix-grid spawns a recompute and writes the plan store (never Rekordbox): never a worker command
-WRITE_COMMANDS = {"write", "delete", "delete-batch", "decision", "forget-track", "forget-batch",
+WRITE_COMMANDS = {"write", "delete-batch", "decision", "forget-batch",
                   "confirm-write-reviewed", "fix-grid",
                   "undo-write", "last-write"}  # last-write only reads: kept out of the worker, it is asked once per write
 RB_PYTHON = ROOT / ".venv-rekordbox-audit" / "Scripts" / "python.exe"
@@ -66,7 +66,7 @@ class FakeApi:
 class WhitelistTests(unittest.TestCase):
     def test_write_commands_are_refused_and_never_executed(self):
         api = FakeApi()
-        for command in ("write", "delete", "decision", *sorted(WRITE_COMMANDS)):
+        for command in ("write", "decision", *sorted(WRITE_COMMANDS)):
             result = rw.handle(api, {"id": 1, "command": command, "payload": {"key": "1", "confirm": True}})
             self.assertEqual(result["error"], "COMMAND_NOT_ALLOWED", command)
         self.assertEqual(api.calls, [])  # not one of them ran
@@ -128,7 +128,7 @@ class RealWorkerProcessTests(unittest.TestCase):
         return json.loads(self.proc.stdout.readline().decode("utf-8"))
 
     def test_the_real_worker_refuses_write_delete_decision_and_retired_vocal_answer(self):
-        for i, command in enumerate(("write", "delete", "decision", "vocal-answer")):
+        for i, command in enumerate(("write", "delete-batch", "decision", "vocal-answer")):
             reply = self.ask({"id": i, "command": command, "payload": {"key": "999999999", "confirm": True}})
             self.assertEqual((reply["id"], reply["result"]["error"]), (i, "COMMAND_NOT_ALLOWED"))
 

@@ -5,8 +5,8 @@ import { normalizeTrackName } from '../app/trackLabel'
 import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
-  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, BatchPreviewSchema, DeletePreviewSchema, DeleteResultSchema,
-  DudasListSchema, ForgetSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
+  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, BatchPreviewSchema, 
+  DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
   ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
 } from '../api/reviewSchemas'
 import type { DecisionData } from './reviewLogic'
@@ -102,16 +102,10 @@ export const reviewApi = {
   /** Real Rekordbox 3-band waveform (PWV6/PWV7 from ANLZ, via pyrekordbox) - the one "Para revisar" actually draws.
    * `available: false` responses omit resolutionHz/durationSeconds/detail/preview entirely (nothing to send). */
   waveform3Band: (key: string) => call('GET', `waveform-3band?key=${encodeURIComponent(key)}`, ThreeBandWaveformSchema),
-  deletePreview: (key: string) => call('GET', `delete-preview?key=${encodeURIComponent(key)}`, DeletePreviewSchema),
-  /** Real deletion - NEVER call without the user having confirmed twice in the UI's own dialog first. */
-  deleteTrack: (key: string) => call('POST', 'delete', DeleteResultSchema, { key, confirm: true }),
-  /** "Olvidar": removes a track from PHA's own review list that is NOT in Rekordbox any more (deleted by hand,
-   * outside the app) - never touches Rekordbox nor the track's original analysis source (see forgotten_tracks.py).
-   * Refused (STILL_IN_REKORDBOX) if the track IS still there - use deleteTrack for that instead. */
-  forgetTrack: (key: string) => call('POST', 'forget-track', ForgetSchema, { key }),
   // ---- batch delete/forget (point 2: multi-select) - same underlying per-track operations, one call for many keys.
   deletePreviewBatch: (keys: string[]) => call('POST', 'delete-preview-batch', BatchDeletePreviewSchema, { keys }),
-  /** Real batch deletion - NEVER call without the user having confirmed via BatchDeleteDialog first. */
+  /** Deletes from Rekordbox - NEVER call without the user having confirmed in RemoveTrackDialog. */
   deleteBatch: (keys: string[]) => call('POST', 'delete-batch', BatchDeleteSchema, { keys, confirm: true }),
-  forgetBatch: (keys: string[]) => call('POST', 'forget-batch', BatchForgetSchema, { keys }),
+  /** Stops showing the tracks; nothing is deleted. `evenInRekordbox` for the ones that stay there. */
+  forgetBatch: (keys: string[], evenInRekordbox = false) => call('POST', 'forget-batch', BatchForgetSchema, { keys, ...(evenInRekordbox ? { confirmStillInRekordbox: true } : {}) }),
 }

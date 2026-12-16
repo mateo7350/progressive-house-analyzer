@@ -296,6 +296,13 @@ class BatchDeleteForgetTests(unittest.TestCase):
         self.assertEqual(rows["still-there"]["error"], "STILL_IN_REKORDBOX")
         self.assertTrue(rows["2"]["ok"])
 
+    def test_forget_batch_passes_on_only_an_explicit_confirm_still_in_rekordbox(self):
+        seen = []
+        with patch.object(api, "cmd_forget_track", side_effect=lambda req: seen.append(req["confirmStillInRekordbox"]) or {"ok": True, "key": req["key"]}):
+            for flag in ({}, {"confirmStillInRekordbox": "yes"}, {"confirmStillInRekordbox": True}):
+                api.cmd_forget_batch({"keys": ["1"], **flag})
+        self.assertEqual(seen, [False, False, True])
+
 
 class LoadForgetStateRealCallTests(unittest.TestCase):
     """F16 (2026-11-10): _load_forget_state() had a real NameError bug - it called _vocal_contexts(), which

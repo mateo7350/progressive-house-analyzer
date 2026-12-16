@@ -34,6 +34,7 @@
     "src/prepare/reviewWaveformAdapter.ts",
     "src/prepare/vocalLogic.ts",
     "src/prepare/playlistLogic.ts",
+    "src/prepare/removeTrackLogic.ts",
     "src/prepare/audioPlayerLogic.ts",
     "src/dj-ui/waveformSource.ts",
     "src/api/*.ts",

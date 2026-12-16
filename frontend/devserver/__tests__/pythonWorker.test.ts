@@ -176,7 +176,7 @@ async function main() {
   await test('write / delete / decision / vocal-answer (and more) are refused BEFORE reaching any process', async () => {
     const h = makeManager()
     const writes: [string, Record<string, unknown>][] = [
-      ['write', { key: '1' }], ['delete', { key: '1' }], ['delete-batch', { keys: ['1'] }], ['decision', { key: '1' }],
+      ['write', { key: '1' }], ['delete-batch', { keys: ['1'] }], ['decision', { key: '1' }],
       ['vocal-answer', { contentId: '1' }], ['vocal-answer-batch', {}], ['vocal-policy', { rule: 'x' }],
       ['forget', { key: '1' }], ['library-add', {}], ['anything-else', {}],
     ]

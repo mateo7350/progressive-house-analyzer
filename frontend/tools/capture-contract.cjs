@@ -72,8 +72,6 @@ async function main() {
     save({ name: `preview--${label}`, state, method: 'POST', url: `${API}/preview`, request: { key: t.key }, schema: 'ReviewPreview', response: r })
     const w = await call('GET', `${API}/waveform-3band?key=${encodeURIComponent(t.key)}`)
     save({ name: `waveform-3band--${label}`, state, method: 'GET', url: `${API}/waveform-3band?key=${encodeURIComponent(t.key)}`, schema: 'ThreeBandWaveform', response: w })
-    const dp = await call('GET', `${API}/delete-preview?key=${encodeURIComponent(t.key)}`)
-    save({ name: `delete-preview--${label}`, state, method: 'GET', url: `${API}/delete-preview?key=${encodeURIComponent(t.key)}`, schema: 'DeletePreview', response: dp, expectOk: dp.ok })
   }
   if (picks.notImported) {
     const t = picks.notImported

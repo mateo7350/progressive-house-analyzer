@@ -22,9 +22,10 @@
 8. Entrá a **Listos para escribir**. Abrí cualquier tema para ver su vista previa y tocá **Escribir los N listos…**. La escritura es **escalonada**: primero *Solo uno (para probar)* —elegí uno que tenga cues tuyos—, después *Unos diez*, después *Todos*. El cuadro lista los temas por nombre y exige tildar que entendés que PHA hace una copia de seguridad de Rekordbox antes de escribir. Es todo o nada. **Verificá**: debe decir «Guardado en disco: confirmado». Abrí Rekordbox y mirá los cues del track.
 
 ## Avisos: qué significa cada uno
-- **Sin importar**: el track no está en Rekordbox. Importalo (o *Olvidar* si no lo querés en PHA). **Sin analizar**: está en Rekordbox pero PHA todavía no lo calculó: Preparar → Tema por tema. **Sin grilla** (gris/naranja): Rekordbox todavía no analizó el track. Esperá a que termine (aparece la onda y el BPM).
+- **Sin importar**: el track no está en Rekordbox. Importalo (o *Sacar* si no lo querés en PHA). **Sin analizar**: está en Rekordbox pero PHA todavía no lo calculó: Preparar → Sin analizar. **Sin grilla** (gris/naranja): Rekordbox todavía no analizó el track. Esperá a que termine (aparece la onda y el BPM).
 - **Error del sistema** (rojo, solo errores reales): algo falló al calcular ese tema. Anotá el mensaje y no sigas escribiendo ese tema.
 - Más de 10 cues: si PHA logra comprimir, lo cuenta en *Qué decidió PHA*; si no puede, es una **pregunta** (qué cues quitar), no un aviso.
+- **Sacar tema** (en el tema abierto, en Biblioteca o con *Seleccionar* para varios) es la única forma de sacar algo. Antes de hacer nada muestra qué le va a pasar a cada tema. Si el tema está en Rekordbox pregunta si **también** sale de ahí: por defecto **No** (PHA deja de mostrarlo; Rekordbox y el archivo quedan como están). Con **Sí** se borra de Rekordbox (cerrado) y el audio va a la carpeta «Eliminados». Si no está en Rekordbox y PHA tiene su archivo, el audio va a «Eliminados» y se borran sus datos de PHA. No se deshace desde la app.
 
 ## Qué significan los chips de cada tema
 - **Compás corrido / ambiguo**: los cues del análisis no caen en el pulso 1 de Rekordbox. Elegí en qué pulso empieza el compás de verdad.

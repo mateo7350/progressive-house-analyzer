@@ -120,7 +120,7 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
         <span style={{ flex: 1 }} />
         {onOpenInPrepare && <button style={buttonSmall} onClick={onOpenInPrepare}>Abrir en Preparar</button>}
         {registryTrackId && <button style={buttonSmall} onClick={() => onEditPlanningSections(registryTrackId)}>Secciones para «Planificar una mezcla»</button>}
-        {onRemove && <button style={{ ...buttonSmall, color: colors.danger }} onClick={onRemove}>Quitar de PHA</button>}
+        {onRemove && <button style={{ ...buttonSmall, color: colors.danger }} onClick={onRemove}>Sacar tema</button>}
         <button aria-label="Cerrar detalle" onClick={onClose} style={{ ...buttonSmall, padding: '3px 6px' }}>
           <X size={12} />
         </button>

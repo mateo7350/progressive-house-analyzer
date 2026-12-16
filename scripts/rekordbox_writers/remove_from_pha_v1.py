@@ -1,7 +1,6 @@
-"""Library "Quitar de PHA" (2026-10-14): removes a track from PHA entirely, WITHOUT ever touching Rekordbox -
+"""The registry side of «Sacar tema»: removes a track's PHA data, WITHOUT ever touching Rekordbox -
 distinct from delete_track_v1.py (which deletes from Rekordbox's own master.db first, then cleans up PHA's side)
-and distinct from forgotten_tracks.py's "Olvidar" (which deletes nothing real, only archives a plan and hides it
-from "Para revisar"). This module never imports pyrekordbox, never opens master.db, by construction - if the
+and from forgotten_tracks.py (which deletes nothing, only archives a plan and stops showing the track). This module never imports pyrekordbox, never opens master.db, by construction - if the
 track already exists in the user's real Rekordbox library (rekordbox.content_id set on its Registry entry), it
 stays there exactly as it is; this only stops PHA from tracking/showing it.
 
@@ -12,7 +11,8 @@ of scope, same boundary send_to_rekordbox_v1.py and the Registry itself already 
 
 What gets removed (READ-ONLY preview first, exactly like delete_track_v1.py's own preview/confirm shape):
   1. The Registry entry itself (data/track_registry.json).
-  2. The audio file + its `.pha.json` sidecar (bandcampProxyPlugin.ts), MOVED (never unlinked outright) into an
+  2. The audio file + its `.pha.json` sidecar (bandcampProxyPlugin.ts), ONLY when the track has no ContentID (with one,
+     Rekordbox points at that file and it stays where it is), MOVED (never unlinked outright) into an
      "Eliminados" folder next to it - same reasoning and the same move_to_eliminados() delete_track_v1.py already
      uses, reused here directly: irreplaceable original data gets a recovery window, not a hard delete.
   3. review_decisions + vocal_answers + melody_answers + rhythm_answers for this track's decision_key(s)
@@ -22,7 +22,7 @@ What gets removed (READ-ONLY preview first, exactly like delete_track_v1.py's ow
      output artifacts always get in this codebase. Deleting this folder is also what makes the track stop
      appearing as a ghost in "Para revisar" - rekordbox_sync.plans_from_new_library() builds that list by
      scanning this exact directory, so a track with no folder here simply never becomes a plan again. No separate
-     "Olvidar"/forget_track step is needed for a 'new'-pipeline track for this reason.
+     forget_track step is needed for a 'new'-pipeline track for this reason.
 
 Usage:
     python remove_from_pha_v1.py --registry-track-id ID                 (preview only, nothing touched)
@@ -64,7 +64,7 @@ def _decision_keys(content_id: str | None, track_id: str | None) -> list[str]:
 
 def preview_remove(registry_track_id: str, registry_path: Path | None = None, decisions_dir: Path | None = None,
                     answers_dir: Path | None = None, new_library_dir: Path | None = None) -> dict:
-    """Everything "Quitar de PHA" would remove - never mutates anything. Never opens master.db (only reads cached
+    """Everything removing this track would take - never mutates anything. Never opens master.db (only reads cached
     Rekordbox facts already stored on the Registry entry from the last real sync)."""
     registry_path = Path(registry_path) if registry_path is not None else DEFAULT_REGISTRY_PATH
     new_library_dir = Path(new_library_dir) if new_library_dir is not None else NEW_LIBRARY_DIR
@@ -91,7 +91,7 @@ def preview_remove(registry_track_id: str, registry_path: Path | None = None, de
         "title": entry.metadata.title if entry.metadata else None, "artist": entry.metadata.artist if entry.metadata else None,
         "audioPath": audio_path, "contentId": content_id, "trackId": track_id, "rekordboxStatus": rekordbox_status,
         # True the moment a ContentID is on record at all - whether or not Rekordbox has since analyzed it, this
-        # track exists as a real DjmdContent row right now, and "Quitar de PHA" will never touch it.
+        # track exists as a real DjmdContent row right now, and this module will never touch it.
         "stillInRekordbox": content_id is not None,
         "hasDecision": has_decision, "hasVocalAnswers": has_vocal, "hasMelodyAnswers": has_melody, "hasRhythmAnswers": has_rhythm,
         "hasAnalysisFolder": bool(analysis_dir and analysis_dir.is_dir()),
@@ -119,9 +119,11 @@ def remove_from_pha(registry_track_id: str, confirm: bool = False, registry_path
     track_id = entry.analysis.track_id if entry.analysis else None
     audio_path = entry.path.current_audio_path if entry.path else None
 
-    audio_result = move_to_eliminados(audio_path) if audio_path else {"movedFrom": None, "movedTo": None, "error": "NO_AUDIO_PATH"}
-    pha_json_result = {"movedFrom": None, "movedTo": None, "error": "NO_AUDIO_PATH"}
-    if audio_path:
+    # A track with a ContentID is in Rekordbox, which points at this very file: moving it would break it there.
+    untouched = "KEPT_IN_REKORDBOX" if content_id else "NO_AUDIO_PATH"
+    audio_result = pha_json_result = {"movedFrom": None, "movedTo": None, "error": untouched}
+    if audio_path and not content_id:
+        audio_result = move_to_eliminados(audio_path)
         pha_json_result = move_to_eliminados(f"{audio_path}.pha.json")
 
     decisions_dir_p = rd.decisions_dir(decisions_dir)

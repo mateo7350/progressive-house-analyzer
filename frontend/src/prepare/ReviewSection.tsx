@@ -19,8 +19,7 @@ import { buildQueue, clampIndex, progressText, type QueueItem } from './question
 import { AudioExclusivityContext } from './audioExclusivity'
 import CDJWaveform from '../dj-ui/CDJWaveform'
 import CDJOverview from '../dj-ui/CDJOverview'
-import DeleteTrackDialog from './DeleteTrackDialog'
-import BatchDeleteDialog from './BatchDeleteDialog'
+import RemoveTrackDialog from './RemoveTrackDialog'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
 import { REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, cdjDetailDragMs, cdjDetailMsAtX, chipsFor, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, cueSectionSpans, initialDraftFor, draftToPayload, firstCueMs, formatMs, gridMarkers, isDirty, jumpByPulses, categoryOf, questionIndex, overviewMsAtFrac, phraseLabel, reasonLabel, triggerMarker, oldCuesStayWarning, replacedCuesWarning, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleKeySelection, toThreeBandWaveform, writeState, type DecisionData, type DudaQuestion, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, closeMarkWarning, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo, openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, avisoWhy as whyOfAviso, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind, type Severity, resultNotice } from './reviewLogic'
 
@@ -762,6 +761,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
 }) {
   // ONE view for the track: player + waveform, its open questions one at a time, what PHA decided on its own, the energy sections
   // (a layer over the same waveform) and the cue panel. No tabs and no "approve" step: answering is what changes the track.
+  const [removing, setRemoving] = useState(false) // «Sacar tema» open for this track
   const trackDudas = useMemo(() => dudas.questions.filter((q) => q.contentId === entry.contentId), [dudas.questions, entry.contentId])
   const overLimit = entry.status === 'vigente' && entry.flags.some((f) => f.code === 'OVER_LIMIT')
   const [splitGroups, setSplitGroups] = useState<ReadonlySet<string>>(new Set())
@@ -1016,7 +1016,8 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
         <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
           <button data-nav-prev disabled={!onPrev} style={onPrev ? smallBtn : smallBtnDisabled} onClick={onPrev}>‹ Anterior</button>
           <button data-nav-next disabled={!onNext} style={onNext ? smallBtn : smallBtnDisabled} onClick={onNext}>Siguiente ›</button>
-          <DeleteTrackDialog entryKey={entry.key} onDeleted={(key) => { state.removeEntry(key) }} />
+          <button style={{ ...smallBtn, color: colors.danger }} onClick={() => setRemoving(true)}>Sacar tema</button>
+          {removing && <RemoveTrackDialog selection={[{ id: entry.key, key: entry.key, path: entry.path, label: entry.name }]} onClose={() => setRemoving(false)} onDone={state.removeEntries} />}
         </div>
       </div>
 
@@ -1396,7 +1397,7 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
         </button>
         {selectMode && selectedKeys.size > 0 && (
           <button style={{ ...smallBtn, background: colors.dangerSolid, color: colors.accentText }} onClick={() => setBatchDialogOpen(true)}>
-            Eliminar/olvidar seleccionados ({selectedKeys.size})
+            Sacar seleccionados ({selectedKeys.size})
           </button>
         )}
       </div>
@@ -1512,11 +1513,11 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
                   {view === 'escribir' && <WriteMarkPill entry={e} />}
                   {view === 'avisos' && avisoOf(e, qi) === 'sin_importar' && (
                     <span
-                      role="button" tabIndex={0} title="Sacar este track de PHA (si no lo querés acá)"
+                      role="button" tabIndex={0} title="Sacar este tema (si no lo querés acá)"
                       style={{ ...smallBtn, fontSize: 10, padding: '1px 6px' }}
                       onClick={(ev) => { ev.stopPropagation(); setSelectedKeys(new Set([e.key])); setBatchDialogOpen(true) }}
                       onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.stopPropagation(); setSelectedKeys(new Set([e.key])); setBatchDialogOpen(true) } }}
-                    >Olvidar</span>
+                    >Sacar</span>
                   )}
                 </div>
               </button>
@@ -1539,10 +1540,8 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
       </div>
 
       {batchDialogOpen && (
-        <BatchDeleteDialog
-          keys={[...selectedKeys]}
-          entries={entries}
-          rekordboxOpen={state.rekordboxOpen}
+        <RemoveTrackDialog
+          selection={entries.filter((e) => selectedKeys.has(e.key)).map((e) => ({ id: e.key, key: e.key, path: e.path, label: e.name }))}
           onClose={() => setBatchDialogOpen(false)}
           onDone={(removed) => {
             state.removeEntries(removed)

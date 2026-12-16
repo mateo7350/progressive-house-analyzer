@@ -134,4 +134,14 @@ la zona vacía; textos; pruebas que faltan.
 
 ## Qué se borró
 
-Nada todavía.
+Todo en `design-v1`, sin push y sin tocar datos reales (los archivos de `data/` quedan como estaban).
+
+- **Editor de cuadraturas apagado**, con sus rutas y fixtures.
+- **Vocales viejo**: la lógica y las rutas sin llamador (queda solo el filtro de «un reproductor a la vez»).
+- **Pantallas y código del frontend inalcanzables**: edición vieja de cues en Review, tandas `.m3u8` de Ajustes, envoltorios de plugins, puntajes sin uso de «Planificar una mezcla».
+- **Pestaña «Tema por tema»** (decisión 4). El botón de secciones para «Planificar una mezcla» pasó al detalle de Biblioteca. Se perdió volver a analizar un tema ya analizado.
+- **Python**: scripts de una sola vez y funciones sin llamador.
+- **Gestión de librerías propias de PHA** (decisión 3).
+- **Registro automático de las descargas en un `.m3u8`** y la «playlist de descarga activa» que todavía decidía qué pestaña abría Review. Los `.m3u8` existentes quedan y siguen agrupando sus temas.
+- **Panel «Importar librería vieja»** con su trabajo de importación y los scripts que solo usaba él (decisión 7).
+- **«Quitar de PHA», «Eliminar» y «Olvidar»**, reemplazados por **«Sacar tema»** (decisión 5): dos diálogos, el panel de Biblioteca y los comandos de borrar/olvidar de a uno. Arregla de paso que «Quitar de PHA» movía el archivo de audio de un tema que seguía en Rekordbox.
