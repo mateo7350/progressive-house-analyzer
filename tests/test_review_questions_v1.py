@@ -528,49 +528,6 @@ SECTION_PLAN = {"blocked": False,
                                 "order_conflict": False}}
 
 
-class OpenSectionQuestionsTests(unittest.TestCase):
-    """2026-11-11 (Secciones de energía, Fase 1, point 2): an opt-in enrichment list, never an alarm - a
-    track only shows up while at least one of the 4 real tipos is still unanswered."""
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.store_dir = Path(self._tmp.name) / "store"
-        self.decisions_dir = Path(self._tmp.name) / "decisions"
-
-    def test_a_vigente_track_with_no_decisions_shows_all_four_slots_unanswered(self):
-        hps.save_plan("1", SECTION_PLAN, FP, self.store_dir)
-        qs = rq.open_section_questions(self.store_dir, self.decisions_dir)
-        self.assertEqual(len(qs), 1)
-        self.assertEqual({s["tipo"] for s in qs[0]["slots"]}, set(hd.SECCION_TIPOS))
-        self.assertTrue(all(s["status"] == "sin_responder" for s in qs[0]["slots"]))
-
-    def test_an_answered_marcado_slot_shows_its_snapped_position(self):
-        hps.save_plan("1", SECTION_PLAN, FP, self.store_dir)
-        rq.answer_section_question("1", "intro_buildup", "marcado", seconds=16.0, decisions_dir=self.decisions_dir)
-        qs = rq.open_section_questions(self.store_dir, self.decisions_dir)
-        slot = next(s for s in qs[0]["slots"] if s["tipo"] == "intro_buildup")
-        self.assertEqual(slot["status"], "marcado")
-        self.assertEqual(slot["snapped_seconds"], 16.0)
-
-    def test_a_no_existe_slot_shows_as_such(self):
-        hps.save_plan("1", SECTION_PLAN, FP, self.store_dir)
-        rq.answer_section_question("1", "buildup_main", "no_existe", decisions_dir=self.decisions_dir)
-        qs = rq.open_section_questions(self.store_dir, self.decisions_dir)
-        slot = next(s for s in qs[0]["slots"] if s["tipo"] == "buildup_main")
-        self.assertEqual(slot["status"], "no_existe")
-
-    def test_once_all_four_tipos_are_answered_the_track_stops_showing_up(self):
-        hps.save_plan("1", SECTION_PLAN, FP, self.store_dir)
-        for tipo in hd.SECCION_TIPOS:
-            rq.answer_section_question("1", tipo, "no_existe", decisions_dir=self.decisions_dir)
-        self.assertEqual(rq.open_section_questions(self.store_dir, self.decisions_dir), [])
-
-    def test_a_blocked_track_never_shows_up(self):
-        hps.save_blocked("1", CONFLICTO_INFO, FP, self.store_dir)
-        self.assertEqual(rq.open_section_questions(self.store_dir, self.decisions_dir), [])
-
-
 class AnswerSectionQuestionTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

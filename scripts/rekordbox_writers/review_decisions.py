@@ -23,15 +23,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import tempfile
-from datetime import datetime, timezone
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
-import decision_origin_v1 as dor  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DECISIONS_DIR = ROOT / "data" / "review_decisions"
@@ -99,70 +95,6 @@ def load_decision(key: str, directory: Path | None = None) -> dict | None:
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
 
 
-def validate_decision(d: dict, n_cues: int) -> dict:
-    """Return a cleaned copy or raise ValueError (Spanish message, safe to show)."""
-    status = d.get("status", "pending")
-    if status not in STATUSES:
-        raise ValueError("Estado de decisión inválido.")
-    phase = d.get("phase_offset_beats", 0)
-    if not isinstance(phase, int) or isinstance(phase, bool) or not 0 <= phase <= 3:
-        raise ValueError("La fase del compás debe ser 0, 1, 2 o 3 pulsos.")
-    gs = d.get("global_shift") or {}
-    bars, beats = gs.get("bars", 0), gs.get("beats", 0)
-    for v in (bars, beats):
-        if not isinstance(v, int) or isinstance(v, bool) or abs(v) > 64:
-            raise ValueError("El corrimiento global debe ser un entero entre -64 y 64.")
-    overrides = {}
-    for idx, ov in (d.get("cue_overrides") or {}).items():
-        if not str(idx).isdigit() or int(idx) >= n_cues:
-            raise ValueError(f"El cue {idx} no existe en la propuesta.")
-        action = ov.get("action")
-        if action == "delete":
-            overrides[str(idx)] = {"action": "delete"}
-        elif action == "move":
-            b = ov.get("bars", 0)
-            if not isinstance(b, int) or isinstance(b, bool) or abs(b) > 64:
-                raise ValueError("Mover un cue requiere un número entero de compases.")
-            overrides[str(idx)] = {"action": "move", "bars": b}
-        elif action == "pin":
-            ms = ov.get("ms")
-            if not isinstance(ms, (int, float)) or isinstance(ms, bool) or ms < 0:
-                raise ValueError("Fijar un cue requiere una posición válida en milisegundos.")
-            overrides[str(idx)] = {"action": "pin", "ms": float(ms)}
-        else:
-            raise ValueError("Acción de cue inválida (mover, quitar o fijar).")
-    return {"status": status, "phase_offset_beats": phase, "global_shift": {"bars": bars, "beats": beats},
-            "cue_overrides": overrides}
-
-
-def save_decision(key: str, plan: dict, fp: str | None, payload: dict, directory: Path | None = None,
-                  now: datetime | None = None) -> dict:
-    """Explicit user action. Keeps the previous decision in ``history`` (never silently lost)."""
-    directory = decisions_dir(directory)
-    origin = dor.check(directory)
-    clean = validate_decision(payload, len(plan.get("cues") or []))
-    old = load_decision(key, directory)
-    doc = empty_decision(key, plan, fp)
-    doc.update(clean)
-    doc["origin"] = origin
-    doc["decided_at"] = (now or datetime.now(timezone.utc)).isoformat()
-    hist = list((old or {}).get("history") or [])
-    if old:
-        hist.append({k: v for k, v in old.items() if k != "history"})
-    doc["history"] = hist[-MAX_HISTORY:]
-    if (old or {}).get("migrated_from"):
-        doc["migrated_from"] = old["migrated_from"]
-    Path(directory).mkdir(parents=True, exist_ok=True)
-    _path(key, directory).write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
-    return doc
-
-
-def restore_proposal(key: str, plan: dict, fp: str | None, directory: Path | None = None) -> dict:
-    """'Restaurar propuesta': back to pending with no corrections (the corrected one stays in history)."""
-    directory = decisions_dir(directory)
-    return save_decision(key, plan, fp, {"status": "pending"}, directory)
-
-
 def has_edits(decision: dict | None) -> bool:
     """True only for REAL user edits: a manual bar anchor (phase != 0), a global shift, per-cue moves or removed cues.
 
@@ -177,36 +109,3 @@ def has_edits(decision: dict | None) -> bool:
 
 def is_stale(decision: dict | None, current_fp: str | None) -> bool:
     return bool(decision) and decision.get("status") != "pending" and decision.get("fingerprint") != current_fp
-
-
-def usable(decision: dict | None, current_fp: str | None) -> bool:
-    """A decision the writer may act on: approved/corrected and not stale."""
-    return bool(decision) and decision.get("status") in ("approved", "corrected") and not is_stale(decision, current_fp)
-
-
-def migrate_to_content_id(plan: dict, content_id: str, directory: Path | None = None) -> bool:
-    """Copy pha_<track_id> -> <content_id> once the track appears in Rekordbox (old file kept).
-
-    Safe to run from several processes at once (review-list runs it, and more than one review-list can be in flight):
-    the copy is written complete to a temp file, then published with os.link, which atomically creates <content_id>
-    only if it does not exist yet. So it never overwrites a decision - one another process migrated first, or one the
-    user just saved - and nobody can ever read a half-written file. Returns True only for the call that created it."""
-    directory = decisions_dir(directory)
-    if not plan.get("track_id") or not content_id:
-        return False
-    src, dst = _path(f"pha_{plan['track_id']}", directory), _path(str(content_id), directory)
-    if not src.is_file() or dst.is_file():
-        return False
-    doc = json.loads(src.read_text(encoding="utf-8"))
-    doc.update({"key": str(content_id), "content_id": str(content_id), "migrated_from": src.name})
-    fd, tmp = tempfile.mkstemp(dir=str(directory), prefix=f".{dst.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(json.dumps(doc, indent=2, ensure_ascii=False))
-        try:
-            os.link(tmp, dst)  # atomic create-if-absent: FileExistsError if anyone got there first
-        except FileExistsError:
-            return False
-        return True
-    finally:
-        os.unlink(tmp)

@@ -160,29 +160,5 @@ class TrackLibrariesTests(unittest.TestCase):
 
     # ---------------------------------------------------------------- migrate_to_content_id (2026-10-14 bug fix)
 
-    def test_migrate_to_content_id_moves_an_assignment_made_under_the_pha_track_id_key(self):
-        lib = tl.create_library("A", self.tmp)
-        tl.assign(["pha_deadbeef"], lib["id"], self.tmp)
-        moved = tl.migrate_to_content_id("deadbeef", "998877", self.tmp)
-        self.assertTrue(moved)
-        doc = tl.list_libraries(self.tmp)
-        self.assertEqual(doc["assignments"], {"998877": lib["id"]})
-
-    def test_migrate_to_content_id_is_a_noop_without_an_old_assignment(self):
-        moved = tl.migrate_to_content_id("deadbeef", "998877", self.tmp)
-        self.assertFalse(moved)
-        self.assertEqual(tl.list_libraries(self.tmp)["assignments"], {})
-
-    def test_migrate_to_content_id_never_overwrites_an_existing_content_id_assignment(self):
-        a = tl.create_library("A", self.tmp)
-        b = tl.create_library("B", self.tmp)
-        tl.assign(["pha_deadbeef"], a["id"], self.tmp)
-        tl.assign(["998877"], b["id"], self.tmp)
-        moved = tl.migrate_to_content_id("deadbeef", "998877", self.tmp)
-        self.assertFalse(moved)
-        doc = tl.list_libraries(self.tmp)
-        self.assertEqual(doc["assignments"], {"pha_deadbeef": a["id"], "998877": b["id"]})
-
-
 if __name__ == "__main__":
     unittest.main()

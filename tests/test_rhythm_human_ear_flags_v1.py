@@ -16,11 +16,9 @@ for p in (ROOT, ROOT / "scripts" / "product", ROOT / "scripts" / "rekordbox_writ
 
 import review_flags as rf  # noqa: E402
 import rhythm_kick_floor as kf  # noqa: E402
-import vocal_questions as vq  # noqa: E402
 from rhythm_jump_rule import rhythm_bits  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "tests"))
-from test_preguntas_v1 import LEN, TempAnswers, make_ctx  # noqa: E402
 
 
 # ---------------------------------------------------------------------------------------- pure logic (rhythm_kick_floor)
@@ -155,89 +153,6 @@ class ReviewFlagWiringTests(unittest.TestCase):
         plan = {**self.base_plan(), "rhythm_review_flags": {"edge": [], "kick_filter": []}}
         flags = rf.compute_flags(plan, grid=None, in_rekordbox=False)
         self.assertFalse(any(f["code"] in ("KICK_FILTER_POSSIBLE", "RHYTHM_EDGE") for f in flags))
-
-
-# ---------------------------------------------------------------------------------------- vocal_questions.py glue
-class RhythmReviewFlagsCtxTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.saved_dir = kf.KICK_BARS_DIR
-        kf.KICK_BARS_DIR = Path(self.tmp.name)
-        kf.KICK_BARS_DIR.mkdir(parents=True, exist_ok=True)
-
-    def tearDown(self):
-        kf.KICK_BARS_DIR = self.saved_dir
-        self.tmp.cleanup()
-
-    def store(self, content_id, n, kickless_at, gradual=True, with_bands=True):
-        import json
-        qs = [{"quadrature": i + 1, "start_seconds": i * LEN, "end_seconds": (i + 1) * LEN} for i in range(n)]  # same timing make_ctx() uses
-        kick_db = grid8(n, kickless_at=kickless_at, gradual=gradual)
-        payload = kf.kick_bars_payload(qs, kick_db, stable_bands(n) if with_bands else None)
-        (kf.KICK_BARS_DIR / f"{content_id}.json").write_text(json.dumps(payload), encoding="utf-8")
-        return qs
-
-    def test_rhythm_review_flags_none_without_rhythm_activity(self):
-        ctx = {"content_id": "C1", "source": "old", "quadratures": [{"quadrature": 1, "start_seconds": 0.0, "end_seconds": 120.0}]}
-        self.assertIsNone(vq.rhythm_review_flags(ctx))
-
-    def test_rhythm_review_flags_finds_the_kick_filter_window(self):
-        n = 8
-        self.store("C2", n, kickless_at=(24, 32), gradual=True)
-        ctx = make_ctx(n=n, activity=[4.0] * n, rhythm=[1] * n)
-        ctx["content_id"] = "C2"
-        rflags = vq.rhythm_review_flags(ctx)
-        self.assertEqual([w["quadratures"] for w in rflags["kick_filter"]], [[4]])
-
-    def test_rhythm_review_flags_empty_without_other_bands_backfilled(self):
-        n = 8
-        self.store("C3", n, kickless_at=(24, 32), gradual=True, with_bands=False)
-        ctx = make_ctx(n=n, activity=[4.0] * n, rhythm=[1] * n)
-        ctx["content_id"] = "C3"
-        rflags = vq.rhythm_review_flags(ctx)
-        self.assertEqual(rflags["kick_filter"], [])  # kick evidence alone never fires the flag
-
-
-class RhythmQuestionsKickFilterTests(TempAnswers):
-    """build_bit_questions('rhythm') surfaces a kick-filter doubt with its own reason text."""
-
-    def setUp(self):
-        super().setUp()
-        self.ktmp = tempfile.TemporaryDirectory()
-        self.saved_dir = kf.KICK_BARS_DIR
-        kf.KICK_BARS_DIR = Path(self.ktmp.name)
-        kf.KICK_BARS_DIR.mkdir(parents=True, exist_ok=True)
-
-    def tearDown(self):
-        kf.KICK_BARS_DIR = self.saved_dir
-        self.ktmp.cleanup()
-        super().tearDown()
-
-    def test_kick_filter_quadrature_becomes_a_real_rhythm_question(self):
-        import json
-        n = 8
-        qs = [{"quadrature": i + 1, "start_seconds": i * LEN, "end_seconds": (i + 1) * LEN} for i in range(n)]  # same timing make_ctx() uses
-        kick_db = grid8(n, kickless_at=(24, 32), gradual=True)
-        (kf.KICK_BARS_DIR / "C4.json").write_text(json.dumps(kf.kick_bars_payload(qs, kick_db, stable_bands(n))), encoding="utf-8")
-        ctx = make_ctx(n=n, activity=[4.0] * n, rhythm=[1] * n)
-        ctx["content_id"] = "C4"
-        questions = vq.build_bit_questions(ctx, "rhythm")
-        q = next(q for q in questions if q["quadrature"] == 4)
-        self.assertIn(vq.RHYTHM_REASON_TEXT["kick_filter"], q["reasons"])
-        # answerable through the real si/no/no_se mechanism, same as any other rhythm doubt
-        entry = vq.save_answer(ctx, 4, "si", kind="rhythm")
-        self.assertEqual(entry["respuesta"], "si")
-        applied, stale, _ = vq.kind_answers(ctx, "rhythm")
-        self.assertEqual(applied.get(4), "si")
-
-    def test_no_kick_filter_evidence_means_no_extra_reason(self):
-        n = 5
-        activity = [0.0, 0.0, 0.0, 0.0, 0.0]
-        ctx = make_ctx(n=n, activity=activity, rhythm=[0] * n)
-        ctx["content_id"] = "C5"
-        questions = vq.build_bit_questions(ctx, "rhythm")
-        for q in questions:
-            self.assertNotIn(vq.RHYTHM_REASON_TEXT["kick_filter"], q["reasons"])
 
 
 if __name__ == "__main__":

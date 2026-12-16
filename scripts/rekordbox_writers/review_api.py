@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
 import decision_origin_v1 as dor  # noqa: E402 - imports nothing of ours, so it can come first
 
 # 2026-11-10 (safeguards round, point 4): this is one of the two real entry points allowed to touch the
-# real data/ directories (the other is review_cli_v1.py) - set BEFORE any import that reads
+# real data/ directories - set BEFORE any import that reads
 # pha_data_paths_v1's defaults, so this process never falls back to the no-real-access temp guard.
 dor.opt_in_real_data()
 os.environ.setdefault("PHA_DECISION_ORIGIN", "pantalla")  # decision_origin_v1: answers given here come from the app
@@ -68,17 +68,6 @@ FIRST_WRITE_REVIEWED_FLAG = ROOT / "data" / ".harm_write_first_review_confirmed.
 _GRID_OFFSET_INDEX: dict | None = None
 
 
-def _grid_offset_index() -> dict:
-    """data/grid_offset_review_v1.json: precomputed real-audio kick-vs-grid evidence per track (scripts/product/
-    grid_offset_review_v1.py), keyed by the SAME decision_key() every plan uses. Cached per process - this file
-    only changes when the measurement script is re-run offline, never at request time."""
-    global _GRID_OFFSET_INDEX
-    if _GRID_OFFSET_INDEX is None:
-        path = ROOT / "data" / "grid_offset_review_v1.json"
-        _GRID_OFFSET_INDEX = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    return _GRID_OFFSET_INDEX
-
-
 class ApiError(Exception):
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -86,33 +75,13 @@ class ApiError(Exception):
 
 
 def _pasa_a_bloque_c(route: str) -> dict:
-    """2026-11-02 (Paso b): every route the old scheme (H/V/R, M/V/R, the old per-cue 'decision' mechanism,
-    cmd_vocal_mark_beat's 'pin') depended on is gone - these routes are explicitly disabled, VISIBLY,
-    never silently accepting an action and dropping it. cmd_decision gets rebuilt in Bloque C as a thin
-    layer over the same function the terminal command (review_cli_v1.py) already uses to save answers,
-    through human_decisions_v1 - never its own decision logic. cmd_vocal_mark_beat is NOT rebuilt: 0 real
-    uses ever recorded (data/review_decisions/*.json has zero "pin" actions across the whole library) and
-    the user confirmed never using it.
-
-    BLOQUE C RULE (documented now, not implemented yet): every way of recording a human decision - Review
-    (this file's cmd_decision), Vocales (cmd_vocal_answer/cmd_vocal_batch_answer, if that screen ever comes
-    back), the terminal command (review_cli_v1.py) - must write exclusively through human_decisions_v1, and
-    must only ever be OFFERED to the user if that decision type has a real consumer in build_harm_plan(),
-    gated by A2's consumption control. Never ask a question whose answer will not be used. This is the
-    contract the thin layers above (screen, terminal) share; neither may grow its own decision logic."""
+    """A request for something the old scheme did is refused VISIBLY, never accepted and dropped. Every human
+    decision is written through human_decisions_v1 only."""
     raise ApiError("PASA_A_BLOQUE_C", f"'{route}' no está disponible todavía - se reconstruye en el "
                    "Bloque C sobre human_decisions_v1, nunca sobre el camino viejo.")
 
 
 _PLANS_CACHE: tuple[tuple, list[dict]] | None = None  # (inputs signature, plans)
-
-
-def _stat_entry(path: Path) -> tuple:
-    try:
-        st = path.stat()
-        return str(path), st.st_mtime_ns, st.st_size
-    except FileNotFoundError:
-        return str(path), None
 
 
 _SOURCE_PRIORITY = {"new": 0, "dev": 1, "old": 2}

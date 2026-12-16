@@ -538,47 +538,6 @@ def answer_vocal_question(content_id: str, start_seconds: float, end_seconds: fl
                      directory=decisions_dir)
 
 
-def open_section_questions(store_dir: Path | None = None, decisions_dir: Path | None = None) -> list[dict]:
-    """2026-11-11 (Secciones de energía, Fase 1, point 2): one entry per VIGENTE track that still has at
-    least one of mate's 4 section-boundary tipos unanswered - deliberately NOT a "something is wrong" alarm
-    like compás/frase/cue_conflict above; this is the opt-in enrichment screen mate asked for ("puedo ir
-    marcando a medida que descarga música nueva, no de una sola vez sobre toda la librería"). A track with
-    all 4 tipos already answered (any mix of "marcado"/"no_existe") never shows up here again.
-
-    Each slot answered "marcado" also carries the bar-1 the plan put it on (``section_plan.boundaries``).
-    ``order_conflict`` means this track's marks are out of order and none of them is being used."""
-    directory = hps.store_dir(store_dir)
-    out = []
-    for path in sorted(directory.glob("*.json")):
-        if ".bak." in path.name:
-            continue
-        content_id = path.stem
-        doc = hps.load(content_id, store_dir)
-        if not doc or not doc.get("plan") or doc["plan"].get("blocked"):
-            continue
-        decisions = hd.section_decisions(content_id, decisions_dir)
-        if all(decisions.get(tipo) is not None for tipo in hd.SECCION_TIPOS):
-            continue
-        by_tipo = {b["tipo"]: b for b in (doc["plan"].get("section_plan") or {}).get("boundaries", [])}
-        slots = []
-        for tipo in hd.SECCION_TIPOS:
-            d = decisions.get(tipo)
-            if d is None:
-                slots.append({"tipo": tipo, "status": "sin_responder"})
-                continue
-            if d["answer"] == "no_existe":
-                slots.append({"tipo": tipo, "status": "no_existe"})
-                continue
-            slot = {"tipo": tipo, "status": "marcado", "seconds": d["seconds"], "mmss": _mmss(d["seconds"])}
-            b = by_tipo.get(tipo)
-            if b is not None and b.get("bar_seconds") is not None:
-                slot.update({"snapped_seconds": b["bar_seconds"], "snapped_mmss": _mmss(b["bar_seconds"])})
-            slots.append(slot)
-        out.append({"content_id": content_id, "kind": "seccion", "slots": slots,
-                   "order_conflict": bool((doc["plan"].get("section_plan") or {}).get("order_conflict"))})
-    return out
-
-
 def answer_section_question(content_id: str, tipo: str, answer: str, seconds: float | None = None,
                             grid: list[dict] | None = None, decisions_dir: Path | None = None) -> dict:
     """The ONE writer, same pattern as compás/frase/voz - human_decisions_v1.record(), kind="seccion".

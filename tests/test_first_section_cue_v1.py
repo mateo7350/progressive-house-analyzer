@@ -67,19 +67,6 @@ class FingerprintExcludesFirstCueTests(unittest.TestCase):
         b = plan_with_cues([content_cue(0.0, "111")])
         self.assertNotEqual(rd.fingerprint(a, grid), rd.fingerprint(b, grid))
 
-    def test_an_approved_decision_does_not_go_stale_when_the_first_cue_is_added(self):
-        grid = make_grid(beats=40)
-        plan_before = plan_with_cues([content_cue(8.0), content_cue(16.0)])
-        fp_before = rd.fingerprint(plan_before, grid)
-        doc = rd.empty_decision("1", plan_before, fp_before)
-        doc["status"] = "approved"
-        # the SAME track, now recomputed WITH the new first-section cue in front
-        plan_after = plan_with_cues([first_section_cue(), content_cue(8.0), content_cue(16.0)])
-        fp_after = rd.fingerprint(plan_after, grid)
-        self.assertEqual(fp_before, fp_after)
-        self.assertFalse(rd.is_stale(doc, fp_after))
-        self.assertTrue(rd.usable(doc, fp_after))
-
     def test_an_approved_decision_still_goes_stale_for_a_real_content_change(self):
         grid = make_grid(beats=40)
         plan_before = plan_with_cues([first_section_cue(), content_cue(8.0, "101")])

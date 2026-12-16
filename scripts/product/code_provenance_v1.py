@@ -33,25 +33,9 @@ def stamp(result: dict, *source_paths: str | Path) -> dict:
     return {**result, "code_hash": code_hash(*source_paths), "generated_at": datetime.now(timezone.utc).isoformat()}
 
 
-def is_current(stored: dict | None, *source_paths: str | Path) -> bool:
-    """True only when `stored` carries a code_hash that matches the listed source files' CURRENT bytes. A dict
-    with no code_hash at all (old format, or never stamped) is never current - there is nothing to compare."""
-    if not stored or not stored.get("code_hash"):
-        return False
-    return stored["code_hash"] == code_hash(*source_paths)
-
-
 ROOT = Path(__file__).resolve().parents[2]
 # The real, direct dependencies unified_phase_v1.resolve()'s own behavior depends on - BAR/Anchor from
 # phase_anchors_v1.py included, since a change there changes resolve()'s real output even if resolve() itself
 # is untouched.
 UNIFIED_PHASE_SOURCES = (ROOT / "scripts" / "product" / "unified_phase_v1.py",
                          ROOT / "scripts" / "product" / "phase_anchors_v1.py")
-
-
-def unified_phase_code_hash() -> str:
-    return code_hash(*UNIFIED_PHASE_SOURCES)
-
-
-def unified_phase_is_current(stored: dict | None) -> bool:
-    return is_current(stored, *UNIFIED_PHASE_SOURCES)

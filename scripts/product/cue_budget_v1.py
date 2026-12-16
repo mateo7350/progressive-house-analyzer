@@ -44,65 +44,6 @@ def cost(shown, true):
     return DIST_COST[ring_dist(shown, true)]
 
 
-def compress(seq, K=10, weights=None):
-    """seq: lista de etiquetas por cuadratura. weights: peso por cuadratura
-    (p.ej. confianza del ajuste, o más peso en intro/outro donde se mezcla).
-    Devuelve (secciones, costo) con secciones = [(inicio, fin_excl, etiqueta)]."""
-    n = len(seq)
-    w = weights or [1.0] * n
-
-    # Costo de mostrar seq[i:j] como UNA sección. La etiqueta mostrada debe
-    # ser una que realmente aparece en el tramo: nunca se inventa un color.
-    seg = [[(inf, None)] * (n + 1) for _ in range(n)]
-    for i in range(n):
-        for j in range(i + 1, n + 1):
-            best = (inf, None)
-            for lab in set(seq[i:j]):
-                c = sum(w[t] * cost(lab, seq[t]) for t in range(i, j))
-                if c < best[0]:
-                    best = (c, lab)
-            seg[i][j] = best
-
-    # dp[k][j] = mejor costo cubriendo seq[:j] con exactamente k secciones
-    dp = [[inf] * (n + 1) for _ in range(K + 1)]
-    back = [[None] * (n + 1) for _ in range(K + 1)]
-    dp[0][0] = 0.0
-    for k in range(1, K + 1):
-        for j in range(1, n + 1):
-            for i in range(k - 1, j):
-                c = dp[k - 1][i] + seg[i][j][0]
-                if c < dp[k][j]:
-                    dp[k][j], back[k][j] = c, i
-
-    k_best = min(range(1, K + 1), key=lambda k: (dp[k][n], k))
-    out, j = [], n
-    for k in range(k_best, 0, -1):
-        i = back[k][j]
-        out.append((i, j, seg[i][j][1]))
-        j = i
-    out.reverse()
-    # fusionar secciones contiguas con la misma etiqueta (no gastan cue)
-    merged = []
-    for s in out:
-        if merged and merged[-1][2] == s[2]:
-            merged[-1] = (merged[-1][0], s[1], s[2])
-        else:
-            merged.append(s)
-    return merged, dp[k_best][n]
-
-
-def hidden_report(seq, sections):
-    """Lista lo que quedó oculto: (cuadratura, real, mostrado, distancia)."""
-    rep = []
-    for i, j, lab in sections:
-        for t in range(i, j):
-            if seq[t] != lab:
-                d = (ring_dist(lab, seq[t])
-                     if isinstance(lab, int) and isinstance(seq[t], int) else "N")
-                rep.append((t, seq[t], lab, d))
-    return rep
-
-
 def natural_sections(seq):
     out = []
     for t, lab in enumerate(seq):

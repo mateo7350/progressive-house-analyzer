@@ -12,17 +12,6 @@ def fake_downbeat(seconds):  # 0.5 s per pulse, bar-1 every 4 pulses (every 2 s)
     return int(round(seconds / 2.0)) * 4
 
 
-class SnapTests(unittest.TestCase):
-    def test_marks_land_on_bar1_pulses_only(self):
-        idx = sm.snap_marks_to_bar1([0.4, 9.2, 21.5], fake_downbeat)
-        self.assertEqual(idx, [0, 20, 44])
-        self.assertTrue(all(i % sm.BAR == 0 for i in idx))
-
-    def test_snap_ignores_the_phrase_grid(self):
-        # 8 s is bar-1 pulse 16 here; a mark at 6.1 s is nearest to bar-1 pulse 12 - NOT pushed to a phrase start (16)
-        self.assertEqual(sm.snap_marks_to_bar1([6.1], fake_downbeat), [12])
-
-
 class VoteTests(unittest.TestCase):
     def test_all_agree_defines_the_phrase_origin(self):
         v = sm.phrase_vote([8, 40, 88, 120])  # all = 8 mod 16

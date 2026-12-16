@@ -90,8 +90,8 @@ class LegacyResolutionTests(unittest.TestCase):
 class WiredWhereIntendedTests(unittest.TestCase):
     def test_only_the_intended_modules_import_the_policy(self):
         """Applied 2026-12-07 after the listening test: the plan builder (decides), the batch (marks the legacy answers and their
-        consumption), Dudas (asks) and the listening-prep script. Nothing else gets a second copy of the thresholds."""
-        allowed = {"vocal_conflict_policy_v1.py", "prepare_voz_listening_v1.py", "build_harm_plan_v1.py",
+        consumption), Dudas (asks). Nothing else gets a second copy of the thresholds."""
+        allowed = {"vocal_conflict_policy_v1.py", "build_harm_plan_v1.py",
                    "harm_library_batch_v1.py", "review_questions_v1.py"}
         offenders = []
         for sub in ("scripts", "src"):

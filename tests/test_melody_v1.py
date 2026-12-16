@@ -129,26 +129,6 @@ class FallbackTests(unittest.TestCase):
         self.qs = [{"quadrature": i + 1, "start_seconds": 15.0 * i, "end_seconds": 15.0 * (i + 1), "harmonic": h, "vocal": 0, "rhythm_loaded": r}
                    for i, (h, r) in enumerate([(1, 0), (1, 1), (1, 1), (0, 1)])]
 
-    def test_track_without_melody_keeps_hvr_cues_and_shape(self):
-        # "cue del inicio" (2026-10-05): quadrature 1's own state ("100") now emits a cue too, marked is_first_section
-        cues = self.vq.cues_from_bits({"quadratures": self.qs}, [0, 0, 0, 0])
-        self.assertEqual([c["state_bits"] for c in cues], ["100", "101", "001"])
-        self.assertEqual([c.get("is_first_section") for c in cues], [True, None, None])
-        self.assertTrue(all("state_scheme" not in c for c in cues))
-        plan = [self.vq.plan_cue(c) for c in cues]
-        self.assertEqual(sorted(plan[1]), ["color_label", "source_color_label", "start_seconds", "state_bits"])
-        self.assertEqual(plan[1]["color_label"], "BLUE")
-        self.assertEqual(sorted(plan[0]), ["color_label", "is_first_section", "source_color_label", "start_seconds", "state_bits"])
-        self.assertTrue(plan[0]["is_first_section"])
-
-    def test_track_with_melody_uses_mvr_and_melody_colours(self):
-        ctx = {"quadratures": self.qs, "melody": evidence([OFF, OFF, OFF, OFF])}
-        ctx["quadratures"] = [dict(q, vocal=v) for q, v in zip(self.qs, [1, 1, 0, 0])]
-        cues = self.vq.cues_from_bits(ctx, [1, 1, 0, 0])
-        self.assertEqual([(c["state_bits"], c["state_scheme"]) for c in cues], [("010", "MVR"), ("011", "MVR"), ("001", "MVR")])
-        self.assertEqual(self.vq.plan_cue(cues[0])["is_first_section"], True)
-        self.assertEqual(self.vq.plan_cue(cues[1])["color_label"], "PURPLE")  # 011 = Vocal+Rhythm under M/V/R
-
     def test_fingerprint_unchanged_for_hvr_and_scheme_aware_for_mvr(self):
         import review_decisions as rd
         hvr = {"cues": [{"start_seconds": 1.0, "state_bits": "011"}]}

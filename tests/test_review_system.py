@@ -352,66 +352,9 @@ class DecisionStoreTests(unittest.TestCase):
         self.plan = plan([2500 + 15, 4500 + 15, 6500 + 15])
         self.fp = rd.fingerprint(self.plan, GRID)
 
-    def test_save_load_and_history(self):
-        d1 = rd.save_decision("1", self.plan, self.fp, {"status": "approved"}, self.dir)
-        self.assertEqual(rd.load_decision("1", self.dir)["status"], "approved")
-        d2 = rd.save_decision("1", self.plan, self.fp, {"status": "corrected", "phase_offset_beats": 3}, self.dir)
-        self.assertEqual(len(d2["history"]), 1)
-        self.assertEqual(d2["history"][0]["status"], "approved")
-        self.assertTrue(rd.usable(d2, self.fp))
-        self.assertIsNotNone(d1["decided_at"])
-
-    def test_stale_when_grid_or_analysis_change_but_decision_survives(self):
-        rd.save_decision("1", self.plan, self.fp, {"status": "corrected", "phase_offset_beats": 2}, self.dir)
-        new_grid = [{**g, "time_ms": g["time_ms"] + 7} for g in GRID]
-        fp_grid = rd.fingerprint(self.plan, new_grid)
-        fp_plan = rd.fingerprint(plan([2500 + 15, 4500 + 15]), GRID)
-        self.assertNotEqual(fp_grid, self.fp)
-        self.assertNotEqual(fp_plan, self.fp)
-        dec = rd.load_decision("1", self.dir)  # a re-analysis never rewrites it
-        for fp in (fp_grid, fp_plan):
-            self.assertTrue(rd.is_stale(dec, fp))
-            self.assertFalse(rd.usable(dec, fp))
-        self.assertEqual(dec["phase_offset_beats"], 2)  # kept, not deleted
-        self.assertFalse(rd.is_stale(dec, self.fp))
-
-    def test_reanalysis_with_same_result_keeps_decision_valid(self):
-        rd.save_decision("1", self.plan, self.fp, {"status": "approved"}, self.dir)
-        again = plan([2500 + 15, 4500 + 15, 6500 + 15])
-        self.assertTrue(rd.usable(rd.load_decision("1", self.dir), rd.fingerprint(again, GRID)))
-
-    def test_restore_proposal_goes_back_to_pending_keeping_history(self):
-        rd.save_decision("1", self.plan, self.fp, {"status": "corrected", "cue_overrides": {"0": {"action": "delete"}}}, self.dir)
-        doc = rd.restore_proposal("1", self.plan, self.fp, self.dir)
-        self.assertEqual((doc["status"], doc["cue_overrides"]), ("pending", {}))
-        self.assertEqual(doc["history"][-1]["status"], "corrected")
-        self.assertFalse(rd.usable(doc, self.fp))
-
-    def test_validation_rejects_bad_input(self):
-        for bad in ({"status": "nope"}, {"phase_offset_beats": 4}, {"phase_offset_beats": -1},
-                    {"cue_overrides": {"9": {"action": "delete"}}}, {"cue_overrides": {"0": {"action": "fly"}}},
-                    {"global_shift": {"bars": 1000}}, {"cue_overrides": {"0": {"action": "pin"}}},
-                    {"cue_overrides": {"0": {"action": "pin", "ms": -1}}}, {"cue_overrides": {"0": {"action": "pin", "ms": "3000"}}}):
-            with self.assertRaises(ValueError, msg=str(bad)):
-                rd.validate_decision(bad, 3)
-
-    def test_validation_accepts_a_pin_override(self):
-        clean = rd.validate_decision({"cue_overrides": {"0": {"action": "pin", "ms": 4020.5}}}, 3)
-        self.assertEqual(clean["cue_overrides"], {"0": {"action": "pin", "ms": 4020.5}})
-
     def test_unsafe_key_rejected(self):
         with self.assertRaises(ValueError):
             rd.load_decision("../evil", self.dir)
-
-    def test_new_track_decision_migrates_to_content_id(self):
-        p = plan([3000 + 12], content_id=None, track_id="abc123")
-        self.assertEqual(rd.decision_key(p), "pha_abc123")
-        rd.save_decision("pha_abc123", p, "fp", {"status": "approved"}, self.dir)
-        self.assertTrue(rd.migrate_to_content_id(p, "555", self.dir))
-        moved = rd.load_decision("555", self.dir)
-        self.assertEqual((moved["status"], moved["migrated_from"]), ("approved", "pha_abc123.json"))
-        self.assertIsNotNone(rd.load_decision("pha_abc123", self.dir))  # original kept
-        self.assertFalse(rd.migrate_to_content_id(p, "555", self.dir))  # never overwrites
 
     def test_path_normalization(self):
         self.assertEqual(rd.normalize_path("C:\\DJ Library\\Band\\A.WAV"), rd.normalize_path("c:/dj library/band/a.wav"))

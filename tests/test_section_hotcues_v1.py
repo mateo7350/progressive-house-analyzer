@@ -189,26 +189,5 @@ class SnapshotKeepsHotCuesTests(unittest.TestCase):
         self.assertNotIn("hot_cues", ra.load_write_snapshot("1", self.dir))
 
 
-class RemarkRequestTests(unittest.TestCase):
-    """Marks whose position was lost: invisible to the pads, and the track asks for them until redone."""
-
-    def test_flagged_marks_stop_counting_until_every_one_is_marked_again(self):
-        import human_decisions_v1 as hd
-        with tempfile.TemporaryDirectory() as tmp:
-            d = Path(tmp)
-            record = lambda tipo, s: hd.record("1", "seccion", 0, s, 0, "q", "marcado", tipo=tipo, directory=d)
-            record("intro_buildup", 30.0)
-            record("buildup_main", 60.0)
-            self.assertIsNone(hd.sections_to_remark("1", d))
-            self.assertEqual(hd.request_section_remark("1", "volvé a marcar", d), 2)
-            self.assertEqual(set(hd.section_decisions("1", d).values()), {None})
-            self.assertEqual(len(hd.load("1", d, include_revoked=True)), 2)
-            record("intro_buildup", 32.0)
-            self.assertEqual(hd.sections_to_remark("1", d), "volvé a marcar")
-            record("buildup_main", 64.0)
-            self.assertIsNone(hd.sections_to_remark("1", d))
-            self.assertEqual(hd.request_section_remark("2", "x", d), 0)
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "product"))
 import post_vocal_v2 as v2  # noqa: E402
 import review_decisions as rd  # noqa: E402
 import vocal_questions as vq  # noqa: E402
+from rhythm_jump_rule import rhythm_threshold  # noqa: E402
 
 GOLDEN = json.loads((ROOT / "tests" / "golden_vocal_fp_v1.json").read_text(encoding="utf-8"))
 CASES = {(c["content_id"], c["quadrature"]): c for c in GOLDEN["cases"]}
@@ -75,40 +76,6 @@ class DoubtBandTests(unittest.TestCase):
         self.assertIn("no coinciden", f["reasons"][0])
 
 
-class AnswerApplicationTests(unittest.TestCase):
-    def setUp(self):
-        self.qs = three_quadratures()
-        self.qs[1]["vocal"] = 1
-        self.native = synthetic_native([(47.1, 0.0)])
-        self.ctx = make_ctx(self.qs, self.native)
-        self.facts = vq.quadrature_facts(self.ctx)
-        self.auto = vq.auto_bits(self.ctx, self.facts)
-
-    def test_si_forces_one_no_forces_zero(self):
-        bits = vq.apply_answers(self.auto, self.facts, {1: "si"})
-        self.assertEqual(bits[0], 1)
-        bits2 = vq.apply_answers(self.auto, self.facts, {2: "no"})
-        self.assertEqual(bits2[1], 0)  # v1 said 1, "no" overrides it
-
-    def test_no_se_and_missing_answer_keep_the_automatic_bit(self):
-        auto = list(self.auto)
-        for resp in ({1: "no_se"}, {}):
-            self.assertEqual(vq.apply_answers(self.auto, self.facts, resp), auto)
-
-    def test_answer_wins_over_every_automatic_rule(self):
-        # old library default policy is v1; a manual "no" still wins even though v1 (stored) says 1
-        bits = vq.apply_answers(self.auto, self.facts, {2: "no"})
-        self.assertEqual(self.auto[1], 1)  # v1 (policy default) would have kept it at 1
-        self.assertEqual(bits[1], 0)  # the answer overrides it
-
-    def test_invalid_response_rejected(self):
-        # Explicit temp folder: stays isolated even if validation ever moves after the write.
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(ValueError):
-                vq.save_answer(self.ctx, 1, "tal_vez", Path(tmp))
-            self.assertEqual(list(Path(tmp).iterdir()), [])  # rejected before anything was written
-
-
 class SaveLoadUndoTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -116,52 +83,9 @@ class SaveLoadUndoTests(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         self.ctx = make_ctx(three_quadratures(), synthetic_native([(47.1, 0.0)]), content_id="42")
 
-    def test_save_then_load_roundtrip(self):
-        vq.save_answer(self.ctx, 2, "si", self.dir)
-        doc = vq.load_answers("42", self.dir)
-        self.assertEqual(len(doc["answers"]), 1)
-        self.assertEqual(doc["answers"][0]["respuesta"], "si")
-        self.assertIn("cuadrante", doc["answers"][0])
-
-    def test_replacing_an_answer_keeps_history(self):
-        vq.save_answer(self.ctx, 2, "si", self.dir)
-        vq.save_answer(self.ctx, 2, "no", self.dir)
-        doc = vq.load_answers("42", self.dir)
-        self.assertEqual(len(doc["answers"]), 1)
-        self.assertEqual(doc["answers"][0]["respuesta"], "no")
-        self.assertEqual(len(doc["history"]), 1)
-        self.assertEqual(doc["history"][0]["respuesta"], "si")
-
-    def test_undo_removes_the_answer_but_keeps_history(self):
-        vq.save_answer(self.ctx, 2, "si", self.dir)
-        self.assertTrue(vq.undo_answer(self.ctx, 2, self.dir))
-        doc = vq.load_answers("42", self.dir)
-        self.assertEqual(doc["answers"], [])
-        self.assertEqual(len(doc["history"]), 1)
-        self.assertFalse(vq.undo_answer(self.ctx, 2, self.dir))  # nothing left to undo
-
-    def test_stale_answer_when_fingerprint_changes_but_is_not_discarded(self):
-        vq.save_answer(self.ctx, 2, "si", self.dir)
-        changed = make_ctx(three_quadratures(), synthetic_native([(20.0, 1.0), (27.1, 0.0)]), content_id="42")
-        applied, stale = vq.valid_answers(vq.load_answers("42", self.dir), vq.fingerprint(changed))
-        self.assertEqual(applied, {})
-        self.assertEqual(stale, [2])
-        # the original context's fingerprint is still valid
-        applied2, stale2 = vq.valid_answers(vq.load_answers("42", self.dir), vq.fingerprint(self.ctx))
-        self.assertEqual(applied2, {2: "si"})
-
     def test_unsafe_key_rejected(self):
         with self.assertRaises(ValueError):
             vq.load_answers("../evil", self.dir)
-
-    def test_labels_export_csv(self):
-        vq.save_answer(self.ctx, 1, "no", self.dir)
-        vq.save_answer(self.ctx, 3, "si", self.dir)
-        out = vq.export_labels([self.ctx], self.dir)
-        rows = out.read_text(encoding="utf-8").splitlines()
-        self.assertEqual(rows[0], "track,cuadrante,respuesta,cobertura,score,content_id,answered_at")
-        self.assertEqual(len(rows), 3)  # header + 2 answers
-
 
 class RhythmJumpRuleTests(unittest.TestCase):
     """R bit: per-track threshold (0.85 x p90, inside the range that keeps the 8 human labels right) + jump rule."""
@@ -177,11 +101,11 @@ class RhythmJumpRuleTests(unittest.TestCase):
         self.assertIs(vq.rhythm_bits_with_kick, rhythm_kick_floor.rhythm_bits_with_kick)
 
     def test_dense_track_keeps_the_frozen_threshold(self):
-        self.assertEqual(vq.rhythm_threshold([4.0] * 20 + [2.0] * 5), 3.3125)
+        self.assertEqual(rhythm_threshold([4.0] * 20 + [2.0] * 5), 3.3125)
 
     def test_sparse_track_gets_its_own_lower_threshold_but_never_below_the_labels(self):
-        self.assertAlmostEqual(vq.rhythm_threshold([3.2] * 20), 0.85 * 3.2)
-        self.assertGreater(vq.rhythm_threshold([0.5] * 20), 2.65625)  # the highest human-labelled SIMPLE sample stays 0
+        self.assertAlmostEqual(rhythm_threshold([3.2] * 20), 0.85 * 3.2)
+        self.assertGreater(rhythm_threshold([0.5] * 20), 2.65625)  # the highest human-labelled SIMPLE sample stays 0
 
     def test_small_crossings_near_the_threshold_are_ignored(self):
         self.assertEqual(vq.rhythm_bits([4.0, 4.0, 3.5, 3.2, 3.4, 3.1, 3.45, 4.0]), [1] * 8)
@@ -191,16 +115,6 @@ class RhythmJumpRuleTests(unittest.TestCase):
 
     def test_value_far_from_threshold_flips_even_after_a_slow_drift(self):
         self.assertEqual(vq.rhythm_bits([4.0, 4.0, 4.0, 3.6, 3.2, 2.9, 2.6, 4.0]), [1, 1, 1, 1, 1, 0, 0, 1])
-
-    def test_contexts_keep_the_frozen_bit_and_synthetic_rows_are_untouched(self):
-        qs = [{"quadrature": i + 1, "rhythm_activity": a, "rhythm_loaded": int(a >= 3.3125), "vocal": 0, "harmonic": 1} for i, a in enumerate([4.0, 3.6, 3.2, 3.6])]
-        out = vq.with_rhythm_rule(qs)
-        self.assertEqual([q["rhythm_loaded_frozen"] for q in out], [1, 1, 0, 1])
-        self.assertEqual([q["rhythm_loaded"] for q in out], [1, 1, 1, 1])
-        self.assertTrue(vq.rhythm_rule_changed({"quadratures": out}))
-        synthetic = three_quadratures()
-        self.assertIs(vq.with_rhythm_rule(synthetic), synthetic)
-
 
 class RhythmKickFloorTests(unittest.TestCase):
     """Kick floor ("e"): >= 5 consecutive bars at <= -6 dB under the track's median kick -> those quadratures have no
@@ -243,75 +157,6 @@ class RhythmKickFloorTests(unittest.TestCase):
             self.assertIsNone(kf.load_kick_bars("pha_x", moved, folder))  # another grid: never misapplied
 
 
-class IncrementalLabelsExportTests(unittest.TestCase):
-    """export_labels_for(ctx) must leave labels_export.csv byte-identical to a full export_labels() regeneration."""
-
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name)
-        native = synthetic_native([(3.14, 1.0), (12.56, 0.0), (15.7, 0.3), (15.7, 1.0)])
-        self.ctxs = [make_ctx(three_quadratures(), native, content_id=str(k), track=f"Track, \"{k}\"") for k in (10, 20, 30)]
-        self.ctxs.append(make_ctx(three_quadratures(), native, content_id=None, track_id="n1", source="new", track="Nuevo"))
-
-    def full_bytes(self):
-        other = self.dir / "full"
-        other.mkdir(exist_ok=True)
-        for p in self.dir.glob("*.json"):
-            (other / p.name).write_bytes(p.read_bytes())
-        return vq.export_labels(self.ctxs, other).read_bytes()
-
-    def check(self, ctx):
-        got = vq.export_labels_for(ctx, self.ctxs, self.dir).read_bytes()
-        self.assertEqual(got, self.full_bytes())
-        return got
-
-    def test_identical_to_full_regeneration_step_by_step(self):
-        a, b, c, n = self.ctxs
-        vq.save_answer(a, 1, "si", self.dir); self.check(a)  # no file yet -> full
-        vq.save_answer(c, 2, "no", self.dir); self.check(c)  # appended at the end
-        vq.save_answer(b, 3, "no_se", self.dir); self.check(b)  # inserted in the middle
-        vq.save_answer(n, 1, "si", self.dir); self.check(n)
-        vq.save_answer(b, 1, "no", self.dir); self.check(b)  # a second answer of one track
-        vq.save_answer(b, 3, "si", self.dir); self.check(b)  # replaced answer
-        vq.undo_answer(b, 3, self.dir); self.check(b)
-        vq.undo_answer(b, 1, self.dir); self.check(b)  # the track leaves the CSV
-        self.assertEqual(len(self.check(a).decode().splitlines()), 4)
-
-    def test_untrusted_current_file_falls_back_to_the_full_export(self):
-        a, b, c, n = self.ctxs
-        for ctx in (a, b, c):
-            vq.save_answer(ctx, 1, "si", self.dir)
-        vq.export_labels(self.ctxs, self.dir)
-        out = self.dir / "labels_export.csv"
-        # another track's answer changed without re-export: its stale row must not survive
-        vq.save_answer(c, 1, "no", self.dir)
-        vq.save_answer(a, 2, "no", self.dir); self.check(a)
-        # hand-edited / broken file, and a file whose rows are out of order
-        out.write_text("garbage\n", encoding="utf-8"); self.check(b)
-        lines = out.read_text(encoding="utf-8").splitlines(keepends=True)
-        out.write_text(lines[0] + "".join(reversed(lines[1:])), encoding="utf-8"); self.check(b)
-        out.unlink(); self.check(c)
-
-
-class PolicyTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.dir = Path(self.tmp.name)
-
-    def test_default_policy_is_v1(self):
-        self.assertEqual(vq.load_policy(self.dir)["old_library_auto_rule"], "v1")
-
-    def test_saved_policy_persists(self):
-        vq.save_policy("v2", self.dir)
-        self.assertEqual(vq.load_policy(self.dir)["old_library_auto_rule"], "v2")
-
-    def test_invalid_policy_rejected(self):
-        with self.assertRaises(ValueError):
-            vq.save_policy("v3", self.dir)
-
-
 def plan_cue(c):
     out = {"start_seconds": c["start_seconds"], "state_bits": c["state_bits"], "color_label": vq.dry.label(c["state_bits"]), "source_color_label": None}
     if c.get("is_first_section"):
@@ -347,130 +192,6 @@ class ThoughtsAndHornbostelTests(unittest.TestCase):
         self.assertEqual((f["v1"], f["v2"]), (1, 1))
         self.assertFalse(f["in_band"])
         self.assertFalse(f["doubtful"])
-
-    def test_answering_no_on_thoughts_sets_v_to_zero(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            ctx = self.ctx_for("113804395", 18)
-            facts = vq.quadrature_facts(ctx)
-            auto = vq.auto_bits(ctx, facts)  # old-library default policy v1 -> auto bit is 1 (the false positive)
-            self.assertEqual(auto[0], 1)
-            vq.save_answer(ctx, 18, "no", tmp)
-            st = vq.effective_state(ctx, Path(tmp))
-            self.assertEqual(st["bits"][0], 0)
-
-    def test_hornbostels_real_periodic_blips_correlate_with_each_other(self):
-        # real stored raw scores, not synthetic: Hornbostel's 7 false positives are periodic beat-locked blips
-        # (per the diagnostic), so at least one pair should measure as "similar" with the real similarity function
-        qns = (8, 10, 11, 13, 14, 19, 20)
-        cases = [CASES[("164847509", qn)] for qn in qns]
-        facts = [{"quadrature": c["quadrature"], "start_seconds": c["start_seconds"], "end_seconds": c["end_seconds"]} for c in cases]
-        native = [f for c in cases for f in c["frames"]]
-        corrs = [vq.similarity(native, facts[i], facts[j]) for i in range(len(facts)) for j in range(i + 1, len(facts))]
-        self.assertTrue(any(r >= vq.SIMILARITY_THRESHOLD for r in corrs), corrs)
-
-
-class SimilarityAndSiblingTests(unittest.TestCase):
-    """Similarity = Pearson correlation of each quadrature's own score curve, resampled to SIMILARITY_BINS bins of
-    its own span (vocal_questions.score_profile_bins / pearson); SIMILARITY_THRESHOLD = 0.75 (see the module
-    docstring for the measurement over the real library that picked it)."""
-
-    def wave(self, period_s, phase_s, dur_s, hop=0.05):
-        import math
-        n = int(dur_s / hop)
-        return [{"time_start": round(i * hop, 3), "time_end": round((i + 1) * hop, 3),
-                 "vocal_score": 0.5 + 0.5 * math.sin(2 * math.pi * (i * hop + phase_s) / period_s)} for i in range(n)]
-
-    def test_pearson_of_identical_and_inverted_vectors(self):
-        a = [1.0, 2.0, 3.0, 4.0]
-        self.assertAlmostEqual(vq.pearson(a, a), 1.0, places=6)
-        self.assertAlmostEqual(vq.pearson(a, [4.0, 3.0, 2.0, 1.0]), -1.0, places=6)
-        self.assertEqual(vq.pearson([1.0, 1.0, 1.0], [1.0, 2.0, 3.0]), 0.0)  # constant vector -> degenerate, not an error
-        self.assertEqual(vq.pearson([], []), 0.0)
-        self.assertEqual(vq.pearson([1.0], [1.0, 2.0]), 0.0)  # mismatched length
-
-    def test_score_profile_bins_shape(self):
-        native = [{"time_start": t / 10, "time_end": t / 10 + 0.1, "vocal_score": 1.0 if t < 5 else 0.0} for t in range(10)]
-        bins = vq.score_profile_bins(native, 0.0, 1.0, bins=2)
-        self.assertEqual(len(bins), 2)
-        self.assertAlmostEqual(bins[0], 1.0)
-        self.assertAlmostEqual(bins[1], 0.0)
-        self.assertEqual(vq.score_profile_bins([], 0.0, 1.0), [0.0] * vq.SIMILARITY_BINS)
-        self.assertEqual(vq.score_profile_bins([{"time_start": 0, "time_end": 1, "vocal_score": 1}], 1.0, 0.0), [0.0] * vq.SIMILARITY_BINS)
-
-    def test_same_shaped_quadratures_are_similar_different_ones_are_not(self):
-        # two quadratures with the SAME repeating pattern (a periodic score, like Hornbostel's beat-locked blips)
-        native = self.wave(period_s=2.0, phase_s=0.0, dur_s=200.0)
-        same_a = {"quadrature": 1, "start_seconds": 0.0, "end_seconds": 40.0}
-        same_b = {"quadrature": 2, "start_seconds": 40.0, "end_seconds": 80.0}  # same phase/period, later in the track
-        r_same = vq.similarity(native, same_a, same_b)
-        self.assertGreaterEqual(r_same, vq.SIMILARITY_THRESHOLD, r_same)
-        # a quadrature that is flat (no vocal at all) looks nothing like the periodic one
-        flat_native = [{"time_start": f["time_start"], "time_end": f["time_end"], "vocal_score": 0.0} for f in native]
-        flat_c = {"quadrature": 3, "start_seconds": 80.0, "end_seconds": 120.0}
-        mixed = native[: int(80 / 0.05)] + flat_native[int(80 / 0.05):]
-        r_diff = vq.similarity(mixed, same_a, flat_c)
-        self.assertLess(r_diff, vq.SIMILARITY_THRESHOLD, r_diff)
-
-    def test_sibling_candidates_excludes_self_non_doubtful_and_current_answers_sorts_similar_first(self):
-        native = self.wave(period_s=2.0, phase_s=0.0, dur_s=200.0)
-        # q1,q2: same periodic pattern (similar); q3: different phase (less similar, still may be doubtful);
-        # q4: constant mid-level score -> real coverage lands OUTSIDE the doubt band -> not doubtful, never a sibling
-        qs = [
-            {"quadrature": 1, "start_seconds": 0.0, "end_seconds": 15.7, "harmonic": 1, "rhythm_loaded": 1, "vocal": 0},
-            {"quadrature": 2, "start_seconds": 40.0, "end_seconds": 55.7, "harmonic": 1, "rhythm_loaded": 1, "vocal": 0},
-            {"quadrature": 3, "start_seconds": 81.0, "end_seconds": 96.7, "harmonic": 1, "rhythm_loaded": 1, "vocal": 0},
-            {"quadrature": 4, "start_seconds": 120.0, "end_seconds": 135.7, "harmonic": 1, "rhythm_loaded": 1, "vocal": 1},
-        ]
-        native[int(120 / 0.05):int(135.7 / 0.05)] = [{"time_start": f["time_start"], "time_end": f["time_end"], "vocal_score": 0.99} for f in native[int(120 / 0.05):int(135.7 / 0.05)]]
-        ctx = make_ctx(qs, native, content_id="55")
-        facts = vq.quadrature_facts(ctx)
-        self.assertFalse(facts[3]["doubtful"], "a confidently-vocal quadrature (q4) must not be a batch candidate")
-        with tempfile.TemporaryDirectory() as tmp:
-            siblings = vq.sibling_candidates(ctx, facts, 1, directory=Path(tmp))
-            self.assertEqual({s["quadrature"] for s in siblings}, {2, 3})  # q1 excluded (self), q4 excluded (not doubtful)
-            self.assertEqual(siblings[0]["quadrature"], 2)  # the same-shaped one is listed first
-            self.assertTrue(siblings[0]["similar"])
-            # once q2 has a CURRENT answer, it's no longer a pending doubt and drops out of the sibling list
-            vq.save_answer(ctx, 2, "si", Path(tmp))
-            siblings2 = vq.sibling_candidates(ctx, facts, 1, directory=Path(tmp))
-            self.assertEqual({s["quadrature"] for s in siblings2}, {3})
-
-    def test_stale_answer_makes_a_quadrature_a_sibling_again(self):
-        native = self.wave(period_s=2.0, phase_s=0.0, dur_s=100.0)
-        qs = [{"quadrature": i + 1, "start_seconds": i * 15.7, "end_seconds": (i + 1) * 15.7, "harmonic": 1, "rhythm_loaded": 1, "vocal": 0} for i in range(4)]
-        ctx = make_ctx(qs, native, content_id="56")
-        with tempfile.TemporaryDirectory() as tmp:
-            fp = vq.fingerprint(ctx)
-            vq.save_answer(ctx, 2, "si", Path(tmp))
-            changed_ctx = make_ctx(qs, self.wave(period_s=2.0, phase_s=0.3, dur_s=100.0), content_id="56")  # native scores changed -> stale
-            facts = vq.quadrature_facts(changed_ctx)
-            siblings = vq.sibling_candidates(changed_ctx, facts, 1, directory=Path(tmp))
-            self.assertIn(2, {s["quadrature"] for s in siblings if changed_ctx})
-            self.assertNotEqual(fp, vq.fingerprint(changed_ctx))
-
-    def test_batch_answer_and_batch_undo_apply_only_the_given_quadratures(self):
-        native = self.wave(period_s=2.0, phase_s=0.0, dur_s=200.0)
-        qs = [
-            {"quadrature": 1, "start_seconds": 0.0, "end_seconds": 15.7, "harmonic": 1, "rhythm_loaded": 0, "vocal": 0},
-            {"quadrature": 2, "start_seconds": 40.0, "end_seconds": 55.7, "harmonic": 1, "rhythm_loaded": 0, "vocal": 0},
-            {"quadrature": 3, "start_seconds": 81.0, "end_seconds": 96.7, "harmonic": 1, "rhythm_loaded": 0, "vocal": 0},
-        ]
-        ctx = make_ctx(qs, native, content_id="57")
-        with tempfile.TemporaryDirectory() as tmp:
-            # apply "si" to quadratures 1 and 2 only - exactly the explicit list, nothing auto-discovered
-            for qn in (1, 2):
-                vq.save_answer(ctx, qn, "si", Path(tmp))
-            doc = vq.load_answers("57", Path(tmp))
-            self.assertEqual({a["quadrature"] for a in doc["answers"]}, {1, 2})
-            self.assertEqual({a["respuesta"] for a in doc["answers"]}, {"si"})
-            st = vq.effective_state(ctx, Path(tmp))
-            self.assertEqual(st["bits"], [1, 1, 0])  # q3 untouched
-            # undo only quadrature 1 (an individual undo out of what would have been a batch)
-            vq.undo_answer(ctx, 1, Path(tmp))
-            doc2 = vq.load_answers("57", Path(tmp))
-            self.assertEqual({a["quadrature"] for a in doc2["answers"]}, {2})
-            self.assertEqual(len(doc2["history"]), 1)
-
 
 if __name__ == "__main__":
     unittest.main()

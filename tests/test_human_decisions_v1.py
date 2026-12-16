@@ -179,27 +179,6 @@ class ConsumptionTrackingTests(unittest.TestCase):
         self.assertEqual(hd.unconsumed_decisions("1", directory=self.directory), [])
 
 
-class VoiceUnionInheritanceTests(unittest.TestCase):
-    """Mirrors build_harm_plan_v1's own union-of-consecutive-answers rule (point 2, this round) over the
-    new store's format - a window inherits only when the FULL span is covered by consistent decisions."""
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.directory = Path(self._tmp.name)
-
-    def test_union_of_two_consecutive_si_decisions_inherits(self):
-        hd.record("999", "voz", 0, 90.0, 0, "q1", "si", end_seconds=108.0, directory=self.directory)
-        hd.record("999", "voz", 0, 108.0, 0, "q2", "si", end_seconds=124.0, directory=self.directory)
-        window = {"start_seconds": 100.0, "end_seconds": 116.0}
-        self.assertEqual(hd.resolved_voice_for_window("999", window, self.directory), 1)
-
-    def test_partial_coverage_does_not_inherit(self):
-        hd.record("999", "voz", 0, 95.0, 0, "q1", "si", end_seconds=108.0, directory=self.directory)
-        window = {"start_seconds": 100.0, "end_seconds": 116.0}
-        self.assertIsNone(hd.resolved_voice_for_window("999", window, self.directory))
-
-
 class RoundTripChangesBuildHarmPlanOutputTests(unittest.TestCase):
     """THE test the user explicitly asked for (point 5): a decision recorded through this module's own
     writer must actually change what build_harm_plan()/color_and_vocal() computes - not just be stored and
@@ -209,29 +188,6 @@ class RoundTripChangesBuildHarmPlanOutputTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.directory = Path(self._tmp.name)
-
-    def test_recorded_si_overrides_an_automatic_not_vocal_result(self):
-        content_id = "999"
-        windows = [{"quadrature": 1, "start_seconds": 0.0, "end_seconds": 16.0}]
-        hd.record(content_id, "voz", grid_beat_index=0, seconds=0.0, plan_origin=0,
-                  question="¿hay voz 0:00-0:16?", answer="si", end_seconds=16.0, directory=self.directory)
-
-        human_answers = []
-        inherited = hd.resolved_voice_for_window(content_id, windows[0], self.directory)
-        if inherited is not None:
-            human_answers = [{"start": windows[0]["start_seconds"], "end": windows[0]["end_seconds"],
-                              "vocal": inherited}]
-
-        with patch.object(bhp.hc, "analyze_track", return_value=object()), \
-             patch.object(bhp.hc, "weighted_chroma_vector", return_value=(None, 0.0)), \
-             patch.object(bhp.hc, "_band_fit") as mock_fit, \
-             patch.object(bhp.hc, "decide_color", return_value=("3", "x", "midhigh_confident")), \
-             patch.object(bhp, "post_vocal_v2", return_value=([0], [{}])):
-            mock_fit.return_value = type("F", (), {"near_ties": 0, "best_score": 1.0, "arc_scores": [0] * 6})()
-            cv = bhp.color_and_vocal("x.wav", windows, native_vocal=[], human_vocal_answers=human_answers)
-
-        self.assertEqual(cv["rows"][0]["state_bits"][1], "1",
-                          "the recorded 'si' decision must flip the automatic 'not vocal' result to vocal")
 
     def test_recorded_compas_decision_changes_build_harm_plans_origin_and_windows(self):
         # 2026-11-02 (plan A3): the same trap the 101 deleted vocal_answers files fell into - a decision

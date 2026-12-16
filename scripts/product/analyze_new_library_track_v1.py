@@ -274,8 +274,7 @@ def stage_rhythm(out_dir: Path, audio_path: Path, quadratures: list[dict], force
 
 def stage_kick_bars(out_dir: Path, audio_path: Path, quadratures: list[dict], force: bool) -> tuple[dict, dict]:
     """Per-bar kick energy for the rhythm kick floor (rhythm_kick_floor.py), plus the three OTHER percussive bands
-    ("Posible filtro de kick", docs/REVIEW_FLAGS_HUMAN_EAR_V1.md) in the SAME pass - so a New Library track never
-    needs the separate backfill_rhythm_other_bands_v1.py batch script. The other-bands computation is non-fatal:
+    ("Posible filtro de kick", docs/REVIEW_FLAGS_HUMAN_EAR_V1.md) in the SAME pass. The other-bands computation is non-fatal:
     if it raises, kick_db (required for the rhythm bit itself) is still written and the base analysis continues;
     the caller reports the failure via the returned status dict instead of raising. Returns (kick_bars.json
     payload, {"status": "OK"|"FAILED", ["error": str]})."""

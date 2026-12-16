@@ -7,7 +7,7 @@ review-list path, from a second pre-existing test with fake IDs) kept coming fro
 from relying on every test remembering to isolate itself.
 
 2026-11-10 (follow-up round, point 4): flipped the default. Real data access is now OPT-IN, granted only
-by ``PHA_REAL_DATA_ACCESS=1`` - set ONLY by the two real entry points (review_cli_v1.py, review_api.py,
+by ``PHA_REAL_DATA_ACCESS=1`` - set ONLY by the two real entry points (review_api.py,
 right at their own top, before any import of a module that reads these constants) BEFORE importing
 anything that reads these constants. Without that variable, every path below resolves under a
 process-unique temp directory instead of ``data/`` - ANY test, in ANY file, that never sets the variable

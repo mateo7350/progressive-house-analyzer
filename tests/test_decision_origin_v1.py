@@ -1,7 +1,6 @@
 """A decision remembers where it came from, and the real store refuses one that came from a test."""
 import os
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -12,7 +11,6 @@ sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 
 import decision_origin_v1 as dor  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
-import review_decisions as rd  # noqa: E402
 
 REAL = ROOT / "data" / "human_decisions"
 
@@ -22,18 +20,6 @@ def _record(directory):
 
 
 class OriginTests(unittest.TestCase):
-    def test_what_a_test_saves_says_so(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(_record(Path(tmp))["origin"], dor.TEST)
-            self.assertEqual(rd.save_decision("k", {"cues": []}, None, {"status": "pending"}, Path(tmp))["origin"], dor.TEST)
-
-    def test_the_real_stores_refuse_it_before_touching_anything(self):
-        before = sorted(p.name for p in REAL.glob("*")) if REAL.is_dir() else None
-        for write in (lambda: _record(REAL), lambda: hd.revoke_last("1", REAL),
-                      lambda: rd.save_decision("k", {"cues": []}, None, {"status": "pending"}, ROOT / "data" / "review_decisions")):
-            self.assertRaises(dor.TestDecisionInRealStore, write)
-        self.assertEqual(sorted(p.name for p in REAL.glob("*")) if REAL.is_dir() else None, before)
-
     def test_the_app_is_pantalla_and_an_automated_browser_is_a_test(self):
         outside_a_test = {k: v for k, v in os.environ.items() if k not in (dor.CHILD_OF_TEST_ENV, "PHA_TEST_RUN", "PHA_SANDBOX_DIR")}
         with mock.patch.dict(os.environ, {**outside_a_test, dor.SCREEN_ENV: dor.PANTALLA}, clear=True), \

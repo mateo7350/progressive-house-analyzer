@@ -39,26 +39,6 @@ def first_audible_ms_from_samples(mono: np.ndarray, sample_rate: int) -> float |
     return float(hits[0] * WINDOW_MS) if len(hits) else None
 
 
-def first_strong_onset_ms_from_samples(mono: np.ndarray, sample_rate: int) -> float | None:
-    """Start (ms) of the first window whose level is >= STRONG_ONSET_REL_DB relative to the p95 window RMS.
-
-    Separate from AUDIBLE_REL/first_audible_ms_from_samples (never shared, never retuned): that rule is deliberately
-    loose (~-26 dB) and used as a phase anchor elsewhere; a faint noise/breath intro can still cross it. This rule
-    is stricter, meant only to find where a track's first SECTION cue should sit - the first window with real
-    musical content, not just the first non-silent one."""
-    win = max(1, int(sample_rate * WINDOW_MS / 1000))
-    n = len(mono) // win
-    if n < 2:
-        return None
-    rms = np.sqrt((mono[: n * win].reshape(n, win) ** 2).mean(axis=1))
-    ref = float(np.percentile(rms, 95))
-    if ref <= 1e-6:
-        return None
-    thr = ref * (10.0 ** (STRONG_ONSET_REL_DB / 20.0))
-    hits = np.nonzero(rms >= thr)[0]
-    return float(hits[0] * WINDOW_MS) if len(hits) else None
-
-
 def _read_wav_head(path: Path) -> tuple[np.ndarray, int]:
     with wave.open(str(path), "rb") as w:
         ch, width, sr = w.getnchannels(), w.getsampwidth(), w.getframerate()
@@ -112,34 +92,6 @@ def first_audible_ms(path: str | Path, use_cache: bool = True) -> float | None:
     except (wave.Error, ValueError, OSError, EOFError):
         try:
             value = first_audible_ms_from_samples(*_read_with_ffmpeg(p))
-        except (ValueError, OSError, subprocess.SubprocessError):
-            value = None
-    if use_cache:
-        cache[key] = value
-        CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(json.dumps(cache), encoding="utf-8")
-    return value
-
-
-def first_strong_onset_ms(path: str | Path, use_cache: bool = True) -> float | None:
-    p = Path(path)
-    if not p.is_file():
-        return None
-    st = p.stat()
-    key = f"strong_onset_v1|{p.resolve().as_posix().lower()}|{st.st_mtime_ns}|{st.st_size}"
-    cache = {}
-    if use_cache and CACHE.is_file():
-        try:
-            cache = json.loads(CACHE.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            cache = {}
-    if key in cache:
-        return cache[key]
-    try:
-        value = first_strong_onset_ms_from_samples(*_read_wav_head(p))
-    except (wave.Error, ValueError, OSError, EOFError):
-        try:
-            value = first_strong_onset_ms_from_samples(*_read_with_ffmpeg(p))
         except (ValueError, OSError, subprocess.SubprocessError):
             value = None
     if use_cache:

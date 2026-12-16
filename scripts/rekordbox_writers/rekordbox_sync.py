@@ -55,11 +55,6 @@ def canonical_label(bits, scheme: str | None = None) -> str | None:
     return _LABEL_BY_INT.get(state_color(bits, scheme))
 
 
-def _scheme_of(cue: dict) -> dict:
-    """{"state_scheme": ...} for a Melody V1 cue, {} otherwise (H/V/R cue dicts keep their exact shape)."""
-    return {"state_scheme": cue["state_scheme"]} if cue.get("state_scheme") else {}
-
-
 def _cue(c: dict, source_label) -> dict:
     scheme = c.get("state_scheme")
     out = {"start_seconds": c["start_seconds"], "state_bits": c.get("state_bits"),
@@ -97,12 +92,6 @@ def _old_plan(r: dict) -> dict:
     if r.get("unified_phase"):  # FRENTE 2 (2026-10-21): precomputed scripts/product/unified_phase_v1.resolve()
         plan["unified_phase"] = r["unified_phase"]
     return plan
-
-
-def plans_from_old_library(summary_path: Path = OLD_LIBRARY) -> list[dict]:
-    """READY tracks of the frozen H/V/R library."""
-    rows = json.loads(Path(summary_path).read_text(encoding="utf-8"))["tracks"]
-    return [_old_plan(r) for r in rows if not r["needs_manual_review"]]
 
 
 def plans_from_old_library_all(summary_path: Path = OLD_LIBRARY) -> list[dict]:
@@ -270,5 +259,3 @@ def _release_db(db) -> None:
     db.close()
     if engine is not None:
         engine.dispose()
-
-

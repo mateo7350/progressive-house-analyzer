@@ -15,16 +15,9 @@ Rules (Opus + mate, 2026-12-09/10):
   * Nothing here writes or moves anything; it only reports."""
 from __future__ import annotations
 
-from typing import Callable
 
 BAR = 4  # pulses per compas
 PHRASE = 4 * BAR  # 16 pulses - the frase unit
-
-
-def snap_marks_to_bar1(marks_seconds: list[float], nearest_downbeat_index: Callable[[float], int]) -> list[int]:
-    """Each mark (absolute seconds) -> the grid pulse index of the nearest bar-1. ``nearest_downbeat_index`` is the
-    Locator method of the same name (injected so this module stays pure)."""
-    return [int(nearest_downbeat_index(float(s))) for s in marks_seconds]
 
 
 def phrase_vote(beat_indices: list[int]) -> dict:

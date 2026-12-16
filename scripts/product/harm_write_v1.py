@@ -1,6 +1,6 @@
 """harm_write_v1 (2026-11-02, plan B7; real_run() built 2026-11-10): the write command for HARM plans.
 
-HARD RULE (documented in review_cli_v1.py's own module docstring too): this command only writes plans
+HARD RULE: this command only writes plans
 that come from build_harm_plan(). A track with no valid HARM plan is "pendiente de análisis" - left
 alone, its current Rekordbox cues untouched, never guessed at or filled in from an older mechanism.
 

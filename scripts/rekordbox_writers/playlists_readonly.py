@@ -201,7 +201,3 @@ def assign_groups(tracks: list[dict], rb_playlists: list[dict], m3u8: dict[str, 
     if sum(g["active"] for g in ordered) > 1:
         ordered.sort(key=lambda g: (0 if g["active"] else 1, 0 if g["kind"] == "rekordbox" else 1, rank[g["kind"]], g["name"].lower()))
     return ordered, membership
-
-
-def group_sort_index(groups: list[dict]) -> dict[str, int]:
-    return {g["id"]: i for i, g in enumerate(groups)}

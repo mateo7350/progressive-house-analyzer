@@ -255,19 +255,6 @@ def section_decisions(content_id: str, directory: Path | None = None) -> dict:
     return out
 
 
-def request_section_remark(content_id: str, reason: str, directory: Path | None = None) -> int:
-    """Section marks whose real position was lost (saved snapped to the 8-bar block): they stay in the file as history,
-    stop existing for every consumer, and the track says why until they are marked again. Returns how many."""
-    decisions = _load_raw(content_id, directory)
-    live = [d for d in decisions if d["kind"] == "seccion" and not d.get("revoked_at")]
-    for d in live:
-        d["revoked_at"] = datetime.now().isoformat(timespec="seconds")
-        d["needs_remark"] = reason
-    if live:
-        _write(content_id, decisions, directory)
-    return len(live)
-
-
 def sections_to_remark(content_id: str, directory: Path | None = None) -> str | None:
     """The reason, while some transition flagged for re-marking has no newer answer."""
     answered = section_decisions(content_id, directory)
@@ -335,26 +322,3 @@ def resolution_for(resolutions: list[dict], human_time: float, tol: float = 1.0)
     """The latest answer given for the delete the person made at ``human_time`` (matched by TIME, never by number)."""
     match = [r for r in resolutions if abs(float(r["seconds"]) - float(human_time)) <= tol]
     return match[-1] if match else None
-
-
-def resolved_voice_for_window(content_id: str, window: dict, directory: Path | None = None,
-                              tol: float = 0.05):
-    """Locates closed 'voz' decisions covering this window's time span, by TIME - union-of-consecutive-
-    answers rule: the window inherits a verdict when the FULL span is covered by consistent (same-answer)
-    'voz' decisions, one or several together - never when only one decision is required to cover it alone.
-    'si'/'no' answers only; 'no_se_puede' records its own conservative default separately and is not itself
-    a vocal verdict here."""
-    start, end = float(window["start_seconds"]), float(window["end_seconds"])
-    duration = end - start
-    if duration <= 0:
-        return None
-    touching = [d for d in load(content_id, directory)
-                if d["kind"] == "voz" and d["closes"] and d["answer"] in ("si", "no")
-                and d["end_seconds"] is not None and _overlap(start, end, d["seconds"], d["end_seconds"]) > 0]
-    if not touching:
-        return None
-    covered = sum(_overlap(start, end, d["seconds"], d["end_seconds"]) for d in touching)
-    verdicts = {d["answer"] for d in touching}
-    if len(verdicts) == 1 and covered >= duration - tol:
-        return 1 if touching[0]["answer"] == "si" else 0
-    return None

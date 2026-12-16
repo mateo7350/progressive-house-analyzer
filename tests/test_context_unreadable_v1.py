@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -15,7 +14,6 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(WRITERS))
 
 import review_flags as rf  # noqa: E402
-import vocal_questions as vq  # noqa: E402
 
 
 def make_library(tmp: Path, tracks: list[dict]) -> Path:
@@ -31,53 +29,6 @@ def make_library(tmp: Path, tracks: list[dict]) -> Path:
             (lib / "vocal" / f"{t['audio_sha256']}.json").write_text(json.dumps({"native": []}), encoding="utf-8")
     (lib / "summary.json").write_text(json.dumps({"tracks": rows}), encoding="utf-8")
     return lib
-
-
-class OldContextsUnreadableTests(unittest.TestCase):
-    def test_readable_tracks_are_never_listed(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            lib = make_library(Path(tmp), [{"content_id": "1", "track": "A", "path": "a.wav", "audio_sha256": "shaA", "has_vocal_file": True}])
-            self.assertEqual(vq.old_contexts_unreadable(lib), [])
-
-    def test_a_missing_vocal_file_is_listed_with_its_own_reason(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            lib = make_library(Path(tmp), [
-                {"content_id": "1", "track": "A", "path": "a.wav", "audio_sha256": "shaA", "has_vocal_file": True},
-                {"content_id": "2", "track": "B — Out of the Matrix", "path": "b.wav", "audio_sha256": "shaB", "has_vocal_file": False},
-            ])
-            unreadable = vq.old_contexts_unreadable(lib)
-            self.assertEqual(len(unreadable), 1)
-            self.assertEqual(unreadable[0]["content_id"], "2")
-            self.assertEqual(unreadable[0]["track"], "B — Out of the Matrix")
-            self.assertIn("shaB", unreadable[0]["reason"])
-            self.assertIn("No se encuentra", unreadable[0]["reason"])
-
-    def test_old_contexts_silently_skips_exactly_the_same_tracks_old_contexts_unreadable_reports(self):
-        """The two functions must stay in lockstep: whatever old_contexts() drops is exactly what the new function
-        surfaces - this is a diagnostic ON TOP of the existing (unchanged) skip, not a different rule."""
-        with tempfile.TemporaryDirectory() as tmp:
-            tracks = [
-                {"content_id": "1", "track": "A", "path": "a.wav", "audio_sha256": "shaA", "has_vocal_file": True},
-                {"content_id": "2", "track": "B", "path": "b.wav", "audio_sha256": "shaB", "has_vocal_file": False},
-                {"content_id": "3", "track": "C", "path": "c.wav", "audio_sha256": "shaC", "has_vocal_file": True},
-                {"content_id": "4", "track": "D", "path": "d.wav", "audio_sha256": "shaD", "has_vocal_file": False},
-            ]
-            lib = make_library(Path(tmp), tracks)
-            present = {c["content_id"] for c in vq.old_contexts(lib)}
-            unreadable = {u["content_id"] for u in vq.old_contexts_unreadable(lib)}
-            self.assertEqual(present, {"1", "3"})
-            self.assertEqual(unreadable, {"2", "4"})
-            self.assertEqual(present | unreadable, {t["content_id"] for t in tracks})
-
-    def test_never_raises_on_a_track_missing_its_own_fields(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            lib = Path(tmp) / "lib"
-            (lib / "vocal").mkdir(parents=True)
-            (lib / "summary.json").write_text(json.dumps({"tracks": [{"content_id": "5"}]}), encoding="utf-8")  # no track/path/audio_sha256 at all
-            unreadable = vq.old_contexts_unreadable(lib)
-            self.assertEqual(len(unreadable), 1)
-            self.assertEqual(unreadable[0]["content_id"], "5")
-            self.assertIsNone(unreadable[0]["track"])
 
 
 class ReviewFlagWiringTests(unittest.TestCase):

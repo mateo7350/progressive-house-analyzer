@@ -70,47 +70,10 @@ class StampTests(unittest.TestCase):
             self.assertLessEqual(ts, t1 + 1)
 
 
-class IsCurrentTests(unittest.TestCase):
-    def test_none_or_missing_stored_is_never_current(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "a.py"
-            p.write_text("x\n", encoding="utf-8")
-            self.assertFalse(cp.is_current(None, p))
-            self.assertFalse(cp.is_current({}, p))
-            self.assertFalse(cp.is_current({"severity": "ninguna"}, p))  # the exact old-short-format case
-
-    def test_a_freshly_stamped_result_is_current_against_the_same_unchanged_source(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "a.py"
-            p.write_text("x\n", encoding="utf-8")
-            stamped = cp.stamp({"severity": "ninguna"}, p)
-            self.assertTrue(cp.is_current(stamped, p))
-
-    def test_a_stamped_result_goes_stale_once_the_source_changes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "a.py"
-            p.write_text("x\n", encoding="utf-8")
-            stamped = cp.stamp({}, p)
-            p.write_text("y\n", encoding="utf-8")  # code changed after this was generated
-            self.assertFalse(cp.is_current(stamped, p))
-
-
 class UnifiedPhaseConvenienceTests(unittest.TestCase):
     def test_unified_phase_sources_point_at_real_existing_files(self):
         for path in cp.UNIFIED_PHASE_SOURCES:
             self.assertTrue(path.is_file(), f"missing: {path}")
-
-    def test_old_short_format_unified_phase_is_never_current(self):
-        # the exact real shape found in the original 51 "Test Armonia" rows (2026-10-21, pre-FRENTE-2-full-dict):
-        # no code_hash at all, so it can never be "current" regardless of what resolve() looks like today.
-        old_short = {"severity": "ninguna", "message": "", "bar_status": "confirmado", "phrase_status": "insuficiente"}
-        self.assertFalse(cp.unified_phase_is_current(old_short))
-
-    def test_freshly_stamped_unified_phase_is_current(self):
-        fresh = cp.stamp({"origin": 32, "delta": 0, "bar_status": "confirmado", "phrase_status": "insuficiente",
-                          "severity": "ninguna", "message": ""}, *cp.UNIFIED_PHASE_SOURCES)
-        self.assertTrue(cp.unified_phase_is_current(fresh))
-
 
 if __name__ == "__main__":
     unittest.main()
