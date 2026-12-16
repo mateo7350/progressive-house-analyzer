@@ -6,7 +6,7 @@
 //     --target es2020 --esModuleInterop --skipLibCheck --ignoreConfig --types node
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
-import { REASON_ORDER, categoryOf, openKinds, questionIndex, audibleMarker, barBeatInBar, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, phraseLabel, reasonLabel, batchWritable, chipsFor, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, defaultDraft, draftFromEntry, draftToPayload, firstCueMs, gridMarkers, isDirty, jumpByPulses, mmSs, overviewMsAtFrac, triggerMarker, writeState, SECTION_GREY, SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type SectionDraft, type PreviewCue, type ReviewEntry, type ReviewFlag, type ReviewPreview } from '../../src/prepare/reviewLogic'
+import { REASON_ORDER, categoryOf, openKinds, questionIndex, audibleMarker, barBeatInBar, cdjDetailDragMs, cdjDetailMsAtX, phraseLabel, reasonLabel, batchWritable, chipsFor, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, defaultDraft, draftFromEntry, draftToPayload, firstCueMs, gridMarkers, isDirty, jumpByPulses, mmSs, overviewMsAtFrac, triggerMarker, writeState, SECTION_GREY, SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type SectionDraft, type ReviewEntry, type ReviewFlag, type ReviewPreview } from '../../src/prepare/reviewLogic'
 import { AVISO_CODES, AVISO_META, PLAN_MISSING_WHY, QUEUE_KINDS, avisoOf, avisoWhy, isReadyToWrite, zoneCounts, type DudaQuestion } from '../../src/prepare/reviewLogic'
 import { oldCuesStayWarning } from '../../src/prepare/reviewLogic'
 
@@ -282,47 +282,13 @@ test('phrase rule is visible in plain Spanish', () => {
   assert.equal(reasonLabel('UNIFIED_PHASE'), 'Compás/frase')
 })
 
-// ---- "this option changes nothing" guard (dreams: content 340282166) ------------------------------------------
-const DREAMS_STATES = ['101', '111', '101', '100', '110', '101', '100', '101', '100', '101']
-const STATE_COLOR: Record<string, number> = { '101': 6, '111': 1, '100': 3, '110': 7 }
-// what Rekordbox holds today for dreams (phase 2 + cue 5 moved one bar)
-const DREAMS_IN_REKORDBOX = [43684, 72775, 87321, 101866, 118230, 130957, 145503, 174594, 261866, 290957]
-// phase 2 WITHOUT the saved "cue 5 +1 bar" correction: the 5th cue would sit one bar earlier
-
-function dreamsCue(i: number, ms: number): PreviewCue {
-  const bits = DREAMS_STATES[i]!
-  return { index: i, cue: `PHA ${bits}`, state_bits: bits, color_label: null, color: STATE_COLOR[bits!] ?? null, analyzer_ms: DREAMS_IN_REKORDBOX[i]!, ms, simple_ms: ms, beat_in_bar: 3, shift_beats: 0, offset_ms: 0, bar: 24, pulse: 3 }
-}
-
-function dreamsPreview(afterMs: number[], over: Partial<ReviewPreview> = {}): ReviewPreview {
-  return preview(entry({ name: 'dreams', decision: { ...approved } }), {
-    after: afterMs.map((ms, i) => dreamsCue(i, ms)),
-    currentInRekordbox: DREAMS_IN_REKORDBOX.map((ms, i) => ({ ms, color: STATE_COLOR[DREAMS_STATES[i]!] ?? 0, comment: `PHA ${DREAMS_STATES[i]}`, bar: 24, pulse: 3 })),
-    ...over,
-  })
-}
-
-test('no-change guard: nothing in Rekordbox yet means everything is new; unusable previews give no verdict', () => {
-  const fresh = changeSummary(dreamsPreview(DREAMS_IN_REKORDBOX, { currentInRekordbox: [] }))!
-  assert.equal(fresh.noChange, false)
-  assert.equal(fresh.moved, 10)
-  assert.equal(changeSummary(null), null)
-  assert.equal(changeSummary(dreamsPreview(DREAMS_IN_REKORDBOX, { afterStatus: 'BLOCKED' })), null)
-  assert.equal(changeSummary(dreamsPreview(DREAMS_IN_REKORDBOX, { inRekordbox: false })), null)
-})
-
-test('no-change guard: Write is disabled with the notice until something changes or the user confirms', () => {
-  const e = entry({ decision: { ...approved }, eligible: true, key: '340282166' })
-  const p = dreamsPreview(DREAMS_IN_REKORDBOX, { ...e, stateHash: e.stateHash })
-  const base = { entry: e, rekordboxOpen: false, dirty: false, preview: p, writing: false }
-  assert.deepEqual(writeState({ ...base, noChange: false }), { enabled: true, reason: null })
-  const blocked = writeState({ ...base, noChange: true })
-  assert.equal(blocked.enabled, false)
-  assert.match(blocked.reason!, /^Esta opción no mueve ningún cue: ya están ahí\./)
-  assert.match(blocked.reason!, /confirmá que querés guardar igual/)
-  assert.deepEqual(writeState({ ...base, noChange: true, noChangeConfirmed: true }), { enabled: true, reason: null })
-  // the earlier conditions still win: Rekordbox open is reported first
-  assert.equal(writeState({ ...base, noChange: true, rekordboxOpen: true }).reason, 'Cerrá Rekordbox para escribir.')
+// ---- the write button when only the section hot cues change ----------------------------------------------------
+test('Write stays enabled when the memory cues are already in Rekordbox and only the section hot cues change', () => {
+  // the backend says there is something to write (afterStatus OK, eligible); identical memory cues are no reason to block
+  const e = entry({ eligible: true, wouldWrite: true })
+  const cue = { index: 0, cue: 'Am', state_bits: '101', color_label: null, color: 6, analyzer_ms: 1000, ms: 1000, simple_ms: 1000, beat_in_bar: 1, shift_beats: 0, offset_ms: 0, bar: 1, pulse: 1 }
+  const p = preview(e, { after: [cue], currentInRekordbox: [{ ms: 1000, color: 6, comment: 'Am', bar: 1, pulse: 1 }], stateHash: e.stateHash })
+  assert.deepEqual(writeState({ entry: e, rekordboxOpen: false, dirty: false, preview: p, writing: false }), { enabled: true, reason: null })
 })
 
 

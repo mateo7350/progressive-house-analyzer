@@ -22,7 +22,7 @@ import CDJOverview from '../dj-ui/CDJOverview'
 import DeleteTrackDialog from './DeleteTrackDialog'
 import BatchDeleteDialog from './BatchDeleteDialog'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
-import { REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, cdjDetailDragMs, cdjDetailMsAtX, changeSummary, chipsFor, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, cueSectionSpans, initialDraftFor, draftToPayload, firstCueMs, formatMs, gridMarkers, isDirty, jumpByPulses, categoryOf, questionIndex, overviewMsAtFrac, phraseLabel, reasonLabel, triggerMarker, oldCuesStayWarning, replacedCuesWarning, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleKeySelection, toThreeBandWaveform, writeState, type DecisionData, type DudaQuestion, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, closeMarkWarning, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo, openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, avisoWhy as whyOfAviso, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind, type Severity, resultNotice } from './reviewLogic'
+import { REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, cdjDetailDragMs, cdjDetailMsAtX, chipsFor, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, cueSectionSpans, initialDraftFor, draftToPayload, firstCueMs, formatMs, gridMarkers, isDirty, jumpByPulses, categoryOf, questionIndex, overviewMsAtFrac, phraseLabel, reasonLabel, triggerMarker, oldCuesStayWarning, replacedCuesWarning, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleKeySelection, toThreeBandWaveform, writeState, type DecisionData, type DudaQuestion, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, closeMarkWarning, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo, openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, avisoWhy as whyOfAviso, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind, type Severity, resultNotice } from './reviewLogic'
 
 // ------------------------------------------------------------------ shared state
 export interface ReviewState {
@@ -60,8 +60,6 @@ export interface ReviewState {
   /** Drops the "Escrito en Rekordbox" box once that write has been undone. */
   clearLastWrite: () => void
   /** key -> state hash of the preview for which the user confirmed "save anyway, nothing moves". */
-  noChangeOk: Record<string, string>
-  confirmNoChange: (key: string, hash: string | null) => void
   /** "Eliminar track": drops it from the local list immediately (it's already gone, verified) - no refresh(). */
   removeEntry: (key: string) => void
   /** Batch delete/forget (point 2): same as removeEntry, for a whole set of keys in one state update. */
@@ -87,16 +85,6 @@ export function useReviewState(): ReviewState {
   const [previewErrors, setPreviewErrors] = useState<Record<string, string>>({})
   const [writing, setWriting] = useState(false)
   const [lastWrite, setLastWrite] = useState<ReviewState['lastWrite']>(null)
-  const [noChangeOk, setNoChangeOk] = useState<Record<string, string>>({})
-  const confirmNoChange = useCallback((key: string, hash: string | null) => {
-    setNoChangeOk((prev) => {
-      const next = { ...prev }
-      if (hash) next[key] = hash
-      else delete next[key]
-      return next
-    })
-  }, [])
-
   const refresh = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -202,7 +190,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, cuePanelKey, setCuePanelKey, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, noChangeOk, confirmNoChange, removeEntry, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, cuePanelKey, setCuePanelKey, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, removeEntry, removeEntries }
 }
 
 // ------------------------------------------------------------------ "Dudas" (2026-11-13, contrato único)
@@ -394,15 +382,8 @@ const smallBtn = buttonSmall
 // above going smallBtn -> buttonDisabled the moment playback starts. Same disabled look, smallBtn's own sizing kept.
 const smallBtnDisabled = { ...smallBtn, background: buttonDisabled.background, border: buttonDisabled.border, color: buttonDisabled.color, cursor: buttonDisabled.cursor } as const
 
-/** "Nothing moves" flags for the write rule: the option equals what Rekordbox has, and whether the user confirmed it anyway. */
 /** A translucent block over both waveform rails. */
 type RailSpan = { startSeconds: number; endSeconds: number; color: string; opacity: number }
-
-function noChangeFlags(state: ReviewState, key: string, preview: ReviewPreview | null) {
-  const s = changeSummary(preview)
-  return { noChange: !!s?.noChange, noChangeConfirmed: !!preview && state.noChangeOk[key] === preview.stateHash }
-}
-
 
 // ------------------------------------------------------------------ "Escribir todos": confirm with the names
 /** Lists, by name, every track "Escribir todos" is about to write - nothing is written until "Escribir" here. */
@@ -462,7 +443,7 @@ function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: Re
 // ------------------------------------------------------------------ write box (shared by Review detail and Prepare)
 export function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefined; state: ReviewState; dirty: boolean }) {
   const preview = entry ? state.previews[entry.key] ?? null : null
-  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty, preview, writing: state.writing, saveBlock: (state.cueBusy ? CUE_BUSY : null), ...(entry ? noChangeFlags(state, entry.key, preview) : {}) })
+  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty, preview, writing: state.writing, saveBlock: (state.cueBusy ? CUE_BUSY : null) })
   const result = entry && state.lastWrite?.keys.includes(entry.key) ? state.lastWrite : null
   return (
     <div>
@@ -1590,7 +1571,7 @@ export function TrackReviewActions({ entry, state }: { entry: ReviewEntry | unde
   if (!entry) {
     return <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.5 }}>Este track no está conectado a Rekordbox (solo datos de ejemplo), así que no se puede escribir.</div>
   }
-  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty: false, preview: state.previews[entry.key] ?? null, writing: state.writing, saveBlock: (state.cueBusy ? CUE_BUSY : null), ...noChangeFlags(state, entry.key, state.previews[entry.key] ?? null) })
+  const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty: false, preview: state.previews[entry.key] ?? null, writing: state.writing, saveBlock: (state.cueBusy ? CUE_BUSY : null) })
   return (
     <>
       <button onClick={() => state.select(entry.key)} style={smallBtn}>Abrir en «Para revisar»</button>

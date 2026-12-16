@@ -475,11 +475,7 @@ export interface WriteInput {
   dirty: boolean
   preview: ReviewPreview | null
   writing: boolean
-  /** The chosen option leaves every cue exactly where Rekordbox already has it (see changeSummary). */
-  noChange?: boolean
-  /** The user explicitly confirmed saving/writing even though nothing moves. */
-  noChangeConfirmed?: boolean
-  /** saveBlockReason(state.saves): an approval still saving or not saved blocks EVERY write. */
+  /** A change still being saved blocks EVERY write. */
   saveBlock?: string | null
 }
 
@@ -505,26 +501,8 @@ export function writeState(i: WriteInput): { enabled: boolean; reason: string | 
   if (i.preview.stateHash !== e.stateHash) return no('La vista previa quedó vieja: volvé a abrirla antes de escribir.')
   if (i.preview.afterStatus === 'NOOP') return no('Ya está al día: Rekordbox ya tiene exactamente estos cues.')
   if (i.preview.afterStatus !== 'OK') return no('No se puede escribir: ' + (i.preview.afterReasons.join('; ') || i.preview.afterStatus))
-  if (i.noChange && !i.noChangeConfirmed) return no(`${NO_CHANGE_MESSAGE} Cambiá algo o confirmá que querés guardar igual.`)
   if (!e.eligible) return no(e.eligibilityReason || 'Este track todavía no se puede escribir.')
   return { enabled: true, reason: null }
-}
-
-// ---------------------------------------------------------------- "this changes nothing" guard
-export const NO_CHANGE_MESSAGE = 'Esta opción no mueve ningún cue: ya están ahí.'
-
-export interface ChangeSummary {
-  /** Cues of the chosen option that are NOT already in Rekordbox exactly like this (other position, colour or state). */
-  moved: number
-  /** Cues already in Rekordbox exactly like this (same time, colour and state). */
-  unchanged: number
-  /** Cues already in place and colour whose comment would change. */
-  relabelled?: number
-  /** Rekordbox PHA cues that would disappear (the option has fewer cues than Rekordbox has today). */
-  removed: number
-  total: number
-  /** Every cue is already where the option puts it and none would disappear. */
-  noChange: boolean
 }
 
 /** A track left with 0 proposed cues that still has PHA memory cues in Rekordbox from an earlier write: nothing
@@ -579,31 +557,6 @@ export function vocalChangeDiff(before: PreviewCue[], after: PreviewCue[]): Voca
   for (const b of leftB) out.push({ kind: 'disappeared', before: b, after: null })
   for (const a of leftA) out.push({ kind: 'appeared', before: null, after: a })
   return out.sort((x, y) => at((x.after ?? x.before) as PreviewCue) - at((y.after ?? y.before) as PreviewCue))
-}
-
-/** Compares the result of the current decision (preview.after) with what Rekordbox holds today (preview.currentInRekordbox). */
-export function changeSummary(p: ReviewPreview | null | undefined): ChangeSummary | null {
-  if (!p || !p.inRekordbox || p.afterStatus !== 'OK') return null
-  const pool = p.currentInRekordbox.map((c) => ({ ...c, used: false }))
-  let unchanged = 0
-  for (const a of p.after) {
-    const hit = pool.find((c) => !c.used && c.ms === a.ms && c.comment === a.cue && c.color === a.color)
-    if (hit) {
-      hit.used = true
-      unchanged++
-    }
-  }
-  let relabelled = 0
-  for (const a of p.after) {
-    const hit = pool.find((c) => !c.used && c.ms === a.ms && c.color === a.color && c.comment !== a.cue)
-    if (hit) {
-      hit.used = true
-      relabelled++
-    }
-  }
-  const moved = p.after.length - unchanged - relabelled
-  const removed = Math.max(0, p.currentInRekordbox.length - p.after.length)
-  return { moved, unchanged, ...(relabelled ? { relabelled } : {}), removed, total: p.after.length, noChange: moved === 0 && relabelled === 0 && p.currentInRekordbox.length === p.after.length }
 }
 
 // ---------------------------------------------------------------- CDJ-style waveform (dj-ui/CDJWaveform + CDJOverview)
