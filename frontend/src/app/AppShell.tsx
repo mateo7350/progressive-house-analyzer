@@ -11,6 +11,7 @@ import type { PlaylistSelection } from '../library/libraryPlaylists'
 import type { SectionsState } from '../library/librarySections'
 import DiscoverView from '../discover/DiscoverView'
 import PrepareView from '../prepare/PrepareView'
+import { confirmLeaveMarks } from '../prepare/unsavedMarks'
 import SettingsView from '../settings/SettingsView'
 import MixTrainerApp from '../mix-trainer/MixTrainerApp'
 import { useReviewState, useDudasState } from '../prepare/ReviewSection'
@@ -152,6 +153,11 @@ export default function AppShell() {
   // second "which track is focused" state - PrepareView always mounts fresh on a section switch (fully
   // unmounts/remounts, see the comment above `review`) with its own `prepTab` defaulting to 'review', so this
   // never needs to also force that tab - it's already where a fresh PrepareView lands.
+  function goSection(next: typeof section) {
+    if (next !== section && !confirmLeaveMarks()) return // leaving Preparar unmounts the open track
+    setSection(next)
+  }
+
   function openTrackInPrepare(key: string) {
     review.select(key)
     setSection('prepare')
@@ -202,13 +208,13 @@ export default function AppShell() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
             {NAV_ITEMS.map((item) => (
-              <NavButton key={item.id} label={item.label} icon={item.icon} active={section === item.id} collapsed={collapsed} onClick={() => setSection(item.id)} />
+              <NavButton key={item.id} label={item.label} icon={item.icon} active={section === item.id} collapsed={collapsed} onClick={() => goSection(item.id)} />
             ))}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, borderTop: `1px solid ${colors.divider}`, paddingTop: 8, marginTop: 8 }}>
             <NavButton label="Contraer" icon={collapsed ? PanelLeftOpen : PanelLeftClose} muted collapsed={collapsed} onClick={() => setCollapsed((c) => !c)} />
-            <NavButton label="Ajustes" icon={SettingsIcon} muted active={section === 'settings'} collapsed={collapsed} onClick={() => setSection('settings')} />
+            <NavButton label="Ajustes" icon={SettingsIcon} muted active={section === 'settings'} collapsed={collapsed} onClick={() => goSection('settings')} />
           </div>
         </nav>
       )}
@@ -268,7 +274,7 @@ export default function AppShell() {
         <SendToRekordboxBar sidebarWidth={sidebarWidth} />
         <AnalysisRunsBar sidebarWidth={sidebarWidth} onQueueChanged={handleQueueChanged} />
       </div>
-      <ImportNoticesBar sidebarWidth={sidebarWidth} onViewLibrary={() => setSection('library')} />
+      <ImportNoticesBar sidebarWidth={sidebarWidth} onViewLibrary={() => goSection('library')} />
     </div>
   )
 }

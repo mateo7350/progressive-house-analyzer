@@ -1,5 +1,9 @@
 // The words the screens use, in one place. Started with the playlist destination of an import; the rest of the
 // app's texts move here as each screen is reviewed.
+export const SECTION_TEXTS = {
+  leaveWithUnsavedMarks: 'Tenés marcas de secciones sin guardar. Si seguís se pierden. ¿Seguir igual?',
+} as const
+
 export const DESTINATION_TEXTS = {
   label: 'Playlist de destino',
   placeholder: 'Elegí la playlist…',

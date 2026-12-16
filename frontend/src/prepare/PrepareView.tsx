@@ -11,6 +11,7 @@ import { AudioExclusivityContext, useAudioExclusivity } from './audioExclusivity
 import UnanalyzedTracksSection from './UnanalyzedTracksSection'
 import { zoneCounts, type AvisoCode, type QueueKind } from './reviewLogic'
 import ZonesBar, { type Zone } from './ZonesBar'
+import { confirmLeaveMarks } from './unsavedMarks'
 
 type PrepTab = 'finder' | 'review' | 'escribir' | 'avisos'
 // The three zones (Para revisar / Listos para escribir / Avisos) are always on screen as cards (ZonesBar); this is the tool beside them.
@@ -21,6 +22,12 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   // `review` and `dudas` come from AppShell (never unmounted): leaving Preparar and coming back does not pay the
   // costly fetch again.
   const [prepTab, setPrepTab] = useState<PrepTab>('review')
+  // another tab unmounts the open track: with unsaved section marks, ask first
+  const goTab = (tab: PrepTab, before?: () => void) => {
+    if (tab !== prepTab && !confirmLeaveMarks()) return
+    before?.()
+    setPrepTab(tab)
+  }
   // what the list of each zone is narrowed to (a pill of its card)
   const [kindFilter, setKindFilter] = useState<QueueKind | null>(null)
   const [avisoFilter, setAvisoFilter] = useState<AvisoCode | null>(null)
@@ -69,16 +76,16 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
         counts={zoneCountsNow}
         active={ZONE_OF_TAB[prepTab] ?? null}
         ready={questionsReady}
-        onZone={(z) => setPrepTab(z === 'revisar' ? 'review' : z)}
-        onKind={(k) => { setKindFilter(k); setPrepTab('review') }}
-        onAviso={(c) => { setAvisoFilter(c); setPrepTab('avisos') }}
+        onZone={(z) => goTab(z === 'revisar' ? 'review' : z)}
+        onKind={(k) => goTab('review', () => setKindFilter(k))}
+        onAviso={(c) => goTab('avisos', () => setAvisoFilter(c))}
       />
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
         {PREP_TABS.map((t) => (
           <button
             key={t.id}
-            onClick={() => setPrepTab(t.id)}
+            onClick={() => goTab(t.id)}
             style={prepTab === t.id ? { ...buttonPrimary, padding: '5px 14px', fontSize: 12 } : { ...buttonPrimary, padding: '5px 14px', fontSize: 12, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim }}
           >
             {t.label}

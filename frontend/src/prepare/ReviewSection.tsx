@@ -20,6 +20,7 @@ import { AudioExclusivityContext } from './audioExclusivity'
 import CDJWaveform from '../dj-ui/CDJWaveform'
 import CDJOverview from '../dj-ui/CDJOverview'
 import RemoveTrackDialog from './RemoveTrackDialog'
+import { confirmLeaveMarks, setUnsavedMarks } from './unsavedMarks'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
 import { REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, cdjDetailDragMs, cdjDetailMsAtX, chipsFor, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, cueSectionSpans, initialDraftFor, draftToPayload, firstCueMs, formatMs, gridMarkers, isDirty, jumpByPulses, categoryOf, questionIndex, overviewMsAtFrac, phraseLabel, reasonLabel, triggerMarker, oldCuesStayWarning, replacedCuesWarning, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleKeySelection, toThreeBandWaveform, writeState, type DecisionData, type DudaQuestion, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, closeMarkWarning, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo, openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, avisoWhy as whyOfAviso, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind, type Severity, resultNotice } from './reviewLogic'
 
@@ -1322,13 +1323,9 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
   const nextKey = sessionPool ? (sessionPool[0]?.key ?? null) : (selectedIndex >= 0 ? visible[selectedIndex + 1] : visible[Math.min(lastIndexRef.current, visible.length - 1)])?.key ?? null
   const prevKey = selectedIndex > 0 ? visible[selectedIndex - 1]?.key ?? null : null
 
-  // Marks of the energy sections are a draft until saved: leaving the track (list, Anterior/Siguiente) asks first.
-  const sectionsDirtyRef = useRef(false)
-  const onSectionsDirty = useCallback((dirty: boolean) => { sectionsDirtyRef.current = dirty }, [])
   const goTo = (key: string | null) => {
     if (key !== null && key === openKey) return
-    if (sectionsDirtyRef.current && !window.confirm('Tenés marcas de secciones sin guardar. Si salís de este tema se pierden. ¿Salir igual?')) return
-    sectionsDirtyRef.current = false
+    if (!confirmLeaveMarks()) return
     state.select(key, view)
   }
 
@@ -1439,7 +1436,7 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
         <button data-sections-session style={sectionsSession ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
           title="Recorre los temas que todavía no tienen sus secciones marcadas, uno tras otro"
           onClick={() => {
-            if (sectionsSession) { setSectionsSession(false); return }
+            if (sectionsSession) { if (confirmLeaveMarks()) setSectionsSession(false); return }
             const first = listed.find((e) => e.status === 'vigente' && e.sectionsState !== 'completas')
             setSectionsSession(true)
             if (first) { setSeccFilter('sin_marcar'); goTo(first.key) }
@@ -1523,7 +1520,7 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
         <div style={{ flex: 1, minWidth: 0, maxHeight: listMaxHeight, overflowY: 'auto' }}>
           {selected ? (
             <ReviewDetail key={selected.key} entry={selected} state={state} dudas={dudas} view={view} sectionsMode={sectionsSession} setSectionsMode={setSectionsSession}
-              progress={progress} onSectionsDirty={onSectionsDirty} avisoWhy={avisoWhy}
+              progress={progress} onSectionsDirty={setUnsavedMarks} avisoWhy={avisoWhy}
               onPrev={prevKey ? () => goTo(prevKey) : undefined} onNext={nextKey ? () => goTo(nextKey) : undefined} />
           ) : (
             <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>

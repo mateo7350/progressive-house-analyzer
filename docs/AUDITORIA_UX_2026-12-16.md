@@ -69,7 +69,7 @@ control → efecto es parte de los chequeos permanentes.
 
 | Elemento | Veredicto | Por qué |
 |---|---|---|
-| Juegos 5 y 6 (`games/game5`, `game6`, `colorSystem`, `LetterGlossary`, `livesPreference`, `timerPreference`) | decidir (P1); recomiendo borrar | **ya no están en el menú** desde el 12/12: es código que la app no carga |
+| Juegos 5 y 6 (`games/game5`, `game6`, `colorSystem`, `LetterGlossary`, `livesPreference`, `timerPreference`) | decidir (P1); recomiendo borrar | **ya no están en el menú** desde el 12/12, a propósito: commit `d6ebbfd`, por el punto del P0 «Ocultar Color Meaning y Color Compatibility (enseñan el código M/V/R y otra definición de voz)». Pedía ocultar, no borrar. Es código que la app no carga |
 | Juegos 1–3 | queda | se corrigen textos: «Mix Trainer — Game 1», EASY/HARD, «±4 pulso», «Launch», «Autosync ON» |
 | «Planificar una mezcla» | decidir (P2) | pinta los memory cues del plan actual; su prueba de memoria y sus secciones son aparte de las secciones A–E. «Resume Memory Test» en inglés |
 | 0 de 75 controles en el recorrido | falta prueba | la lógica tiene pruebas unitarias; los botones no |
@@ -139,6 +139,8 @@ la zona vacía; textos; pruebas que faltan.
 - **Vocabulario:** «tema» (no «track»), «beat» y «compases» (no «pulsos»; los saltos dicen 4 y 8 compases), «forma de
   onda», juegos 1–4 en castellano. «Sin analizar» de Avisos pasó a «Falta análisis»; «Buscar tracks nuevos» a
   «Volver a buscar en Rekordbox» y «Volver a buscar archivos nuevos» a «Volver a revisar la carpeta».
+- **Marcas de secciones sin guardar:** cambiar de zona, de pestaña, de sección de la app o terminar la sesión de
+  marcado las perdía sin avisar. Ahora los cuatro preguntan, igual que cambiar de tema.
 - **Guardián:** `frontend/devserver/__tests__/uiTerms.test.ts` falla si vuelve un término prohibido en `src/`.
 - **Pendiente:** el catálogo único de textos (hoy solo `app/texts.ts` para el destino al importar) va con los chequeos
   permanentes; los mensajes de Python y del servidor no los mira el guardián; los dos campos para pegar un link en

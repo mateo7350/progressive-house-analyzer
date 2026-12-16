@@ -749,6 +749,25 @@ test('Secciones: a DRAFT until «Guardar secciones»; marked from the player, or
   await page.waitForTimeout(500)
   expect(asked, 'a warning about the unsaved marks').toMatch(/sin guardar/)
   expect(await value('intro_buildup'), 'dismissing keeps the draft').toBe(v1)
+  // every other way of taking the track off the screen asks too: another zone, a pill of a zone, another tab, another
+  // section of the app, ending the marking session
+  for (const [what, leave] of [
+    ['another zone', () => zoneCard(page, 'escribir').click()],
+    ['a zone pill', () => page.locator('[data-zone-aviso]').first().click()],
+    ['the «Sin analizar» tab', () => page.locator('main button', { hasText: /^Sin analizar$/ }).click()],
+    ['the menu', () => nav(page, 'Biblioteca').click()],
+    ['ending the session', () => page.locator('[data-sections-session]').click()],
+  ] as Array<[string, () => Promise<void>]>) {
+    asked = ''
+    page.once('dialog', (d) => { asked = d.message(); void d.dismiss() })
+    await leave()
+    await page.waitForTimeout(300)
+    expect(asked, `${what}: a warning about the unsaved marks`).toMatch(/sin guardar/)
+    expect(await value('intro_buildup'), `${what}: dismissing keeps the draft`).toBe(v1)
+  }
+  asked = ''
+  await zoneCard(page, 'revisar').click(); await nav(page, 'Preparar').click() // where we already are: nothing to ask
+  expect(asked).toBe('')
   await page.locator('[data-rail="overview"]').click({ position: { x: 200, y: 20 } }) // give the keyboard back to the player
   await page.waitForTimeout(400)
   await jump('ArrowRight', 8)

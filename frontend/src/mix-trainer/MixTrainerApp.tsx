@@ -65,7 +65,7 @@ interface GameOption {
   description: string
 }
 
-// The two colour games (games/game5, game6) are not offered (mate, 2026-12-12): they teach the old M/V/R colour code
+// The two colour games (games/game5, game6) are not offered since d6ebbfd (P0 plan of 2026-12-12: «ocultar», not delete): they teach the old M/V/R colour code
 // and another definition of voice, neither of which PHA uses any more.
 const GAME_OPTIONS: GameOption[] = [
   { screen: 'quadrature-count', title: 'Contar cuadraturas', description: 'Entrená velocidad para contar cuadraturas entre dos puntos.' },
