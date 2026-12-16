@@ -4,7 +4,7 @@
 // round's own design doc - influencing the ranking by artist/tags was explicitly ruled out, only exact-URL
 // exclusion was approved). Same key as everywhere else in Discover: sourceUrl (RecommendationResult.id).
 //
-// One file, not one-per-release (track_libraries.py's own reasoning: discards are few and small, every operation
+// One file, not one-per-release (discards are few and small, every operation
 // here needs to see all of them together anyway, for the "Descartados" list).
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -24,7 +24,7 @@ export interface DiscardedStore {
 }
 
 /** The discarded-releases store file. `undefined` means the module-level STORE_PATH, looked up at CALL time (not
- * bound as a default argument at import time) - same convention as track_libraries.py's own store_path(), so
+ * bound as a default argument at import time) - so
  * tests can point this at a temp file without touching data/. */
 function storePath(path?: string): string {
   return path ?? STORE_PATH

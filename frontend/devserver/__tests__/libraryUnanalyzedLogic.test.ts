@@ -21,7 +21,7 @@ async function main() {
     const key = registryKey('0dd3ba26-0226-476b-959e-e76742c1a5bd')
     assert.equal(key, 'registry_0dd3ba26-0226-476b-959e-e76742c1a5bd')
     assert.doesNotMatch(key, /:/)
-    assert.match(key, /^[A-Za-z0-9_.-]{1,80}$/) // track_libraries.py's SAFE_KEY, mirrored here
+    assert.match(key, /^[A-Za-z0-9_.-]{1,80}$/) // reviewGuards.ts's SAFE_KEY, mirrored here
   })
 
   await test('unanalyzedImportsFrom keeps imported/sent_pending_analysis tracks with no review.entries path match', () => {

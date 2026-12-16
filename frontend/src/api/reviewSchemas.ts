@@ -81,7 +81,6 @@ export const PlaylistGroupSchema: z.ZodType<PlaylistGroup> = z.object({
   questions: numNull.optional(), pending: numNull.optional(), keys: z.array(str).nullable().optional(), rekordboxTotal: numNull.optional(),
 })
 
-export const TrackLibrarySchema = z.object({ id: str, name: str, createdAt: str })
 
 const PreviewCueSchema: z.ZodType<PreviewCue> = z.object({
   index: numNull, cue: str, state_bits: str, color_label: strNull, color: numNull, analyzer_ms: num, ms: numNull, simple_ms: numNull,
@@ -266,10 +265,6 @@ export const BatchForgetSchema = z.object({
 }) as unknown as z.ZodType<{ tracks: BatchForgetResultRow[] }>
 export const ForgetSchema = z.object({ key: str, forgottenAt: str })
 
-export const LibraryListSchema = z.object({ libraries: z.array(TrackLibrarySchema), assignments: z.record(str, str) })
-export const LibraryOneSchema = z.object({ library: TrackLibrarySchema })
-export const LibraryDeleteSchema = z.object({ id: str })
-export const LibraryAssignSchema = z.object({ moved: num, libraryId: strNull })
 
 // ------------------------------------------------------------------ the playlist screen: Rekordbox as it is (read-only)
 export const PlaylistViewSchema = z.object({

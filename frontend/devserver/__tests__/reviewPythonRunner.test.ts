@@ -52,10 +52,6 @@ const WRITE_ROUTES: [string, Record<string, unknown>, string][] = [
   ['decision', { kind: 'compas', contentId: '123', barResidue: 1 }, 'decision'],
   ['decision', { kind: 'frase', contentId: '123', phraseResidue: 2 }, 'decision'],
   ['decision', { kind: 'voz', contentId: '123', startSeconds: 1, endSeconds: 2, answer: 'si' }, 'decision'],
-  ['library-create', { name: 'Nueva' }, 'library-create'],
-  ['library-rename', { id: 'lib1', name: 'Otra' }, 'library-rename'],
-  ['library-delete', { id: 'lib1' }, 'library-delete'],
-  ['library-assign', { keys: ['k1'], libraryId: 'lib1' }, 'library-assign'],
   ['forget-track', { key: 'k1' }, 'forget-track'],
   ['forget-batch', { keys: ['k1'] }, 'forget-batch'],
   ['delete', { key: 'k1', confirm: true }, 'delete'],
@@ -104,7 +100,7 @@ async function main() {
     const s = spies()
     const runner = createReviewPythonRunner({ spawnRun: s.spawnRun, createManager: s.createManager, env: { PHA_PYTHON_WORKERS: 'on' }, log: { info() {}, warn() {} } })
     const writes = ['write', 'delete', 'delete-batch', 'decision',
-      'library-create', 'library-rename', 'library-delete', 'library-assign', 'forget-track', 'forget-batch', 'unknown']
+      'forget-track', 'forget-batch', 'unknown']
     for (const c of writes) await runner.runPython(c, { key: 'k1' })
     assert.deepEqual(s.managerCalls, [])
     assert.deepEqual(s.spawnCalls, writes)
@@ -127,10 +123,10 @@ async function main() {
     assert.ok(w)
     assert.ok(!s.managerCalls.includes('write'))
     assert.ok(s.managerCalls.every((c) => WORKER_ALLOWED_COMMANDS.has(c)), s.managerCalls.join(','))
-    for (const route of ['health', 'review-list', 'library-list', 'unanalyzed-tracks', 'question-list']) {
+    for (const route of ['health', 'review-list', 'unanalyzed-tracks', 'question-list']) {
       await handler.handle('GET', `${REVIEW_BASE}/${route}`, new URLSearchParams(), {})
     }
-    assert.ok(['health', 'review-list', 'library-list', 'unanalyzed-tracks', 'question-list', 'preview'].every((c) => s.managerCalls.includes(c)))
+    assert.ok(['health', 'review-list', 'unanalyzed-tracks', 'question-list', 'preview'].every((c) => s.managerCalls.includes(c)))
     await runner.close()
   })
 

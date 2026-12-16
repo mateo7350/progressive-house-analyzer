@@ -15,19 +15,18 @@ What gets removed (READ-ONLY preview first, exactly like delete_track_v1.py's ow
   2. The audio file + its `.pha.json` sidecar (bandcampProxyPlugin.ts), MOVED (never unlinked outright) into an
      "Eliminados" folder next to it - same reasoning and the same move_to_eliminados() delete_track_v1.py already
      uses, reused here directly: irreplaceable original data gets a recovery window, not a hard delete.
-  3. The library assignment in data/track_libraries.json - checked under EVERY key scheme a track could have been
-     assigned under during its lifetime (registry_<id> before analysis, pha_<track_id> after analysis, the real
-     ContentID once matched in Rekordbox - see track_libraries.py's migrate_registry_key/migrate_to_content_id),
-     not just whichever one applies today.
-  4. review_decisions + vocal_answers + melody_answers + rhythm_answers for this track's decision_key(s)
+  3. review_decisions + vocal_answers + melody_answers + rhythm_answers for this track's decision_key(s)
      (ContentID and/or pha_<track_id>).
-  5. data/new_library_analysis/<track_id>/ - PERMANENTLY rmtree'd, not moved: this is PHA's own derived analysis
+  4. data/new_library_analysis/<track_id>/ - PERMANENTLY rmtree'd, not moved: this is PHA's own derived analysis
      output (regenerable by re-running Analyze), never original user data, so it gets the same treatment research/
      output artifacts always get in this codebase. Deleting this folder is also what makes the track stop
      appearing as a ghost in "Para revisar" - rekordbox_sync.plans_from_new_library() builds that list by
      scanning this exact directory, so a track with no folder here simply never becomes a plan again. No separate
      "Olvidar"/forget_track step is needed for a 'new'-pipeline track for this reason.
 
+Usage:
+    python remove_from_pha_v1.py --registry-track-id ID                 (preview only, nothing touched)
+    python remove_from_pha_v1.py --registry-track-id ID --confirm       (the real removal)
 Usage:
     python remove_from_pha_v1.py --registry-track-id ID                 (preview only, nothing touched)
     python remove_from_pha_v1.py --registry-track-id ID --confirm       (the real removal)
@@ -47,7 +46,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import review_decisions as rd  # noqa: E402
 import vocal_questions as vq  # noqa: E402
-import track_libraries as tl  # noqa: E402
 from delete_track_v1 import move_to_eliminados  # noqa: E402 - same "move, never unlink" helper, reused as-is
 from src.track_registry import DEFAULT_REGISTRY_PATH, TrackRegistry  # noqa: E402
 
@@ -64,14 +62,8 @@ def _decision_keys(content_id: str | None, track_id: str | None) -> list[str]:
     return [k for k in (content_id, f"pha_{track_id}" if track_id else None) if k]
 
 
-def _library_keys(registry_track_id: str, content_id: str | None, track_id: str | None) -> list[str]:
-    """Every key scheme track_libraries.json could have this track assigned under, across its whole lifetime -
-    see this module's own docstring point 3."""
-    return [k for k in (f"registry_{registry_track_id}", f"pha_{track_id}" if track_id else None, content_id) if k]
-
-
 def preview_remove(registry_track_id: str, registry_path: Path | None = None, decisions_dir: Path | None = None,
-                    answers_dir: Path | None = None, new_library_dir: Path | None = None, libraries_path: Path | None = None) -> dict:
+                    answers_dir: Path | None = None, new_library_dir: Path | None = None) -> dict:
     """Everything "Quitar de PHA" would remove - never mutates anything. Never opens master.db (only reads cached
     Rekordbox facts already stored on the Registry entry from the last real sync)."""
     registry_path = Path(registry_path) if registry_path is not None else DEFAULT_REGISTRY_PATH
@@ -94,10 +86,6 @@ def preview_remove(registry_track_id: str, registry_path: Path | None = None, de
     has_melody = any((melody_dir / f"{k}.json").is_file() for k in keys)
     has_rhythm = any((rhythm_dir / f"{k}.json").is_file() for k in keys)
     analysis_dir = (new_library_dir / track_id) if track_id else None
-    lib_doc = tl.load(libraries_path)
-    lib_keys = _library_keys(registry_track_id, content_id, track_id)
-    current_library_id = next((lib_doc["assignments"][k] for k in lib_keys if k in lib_doc["assignments"]), None)
-    current_library_name = next((lib["name"] for lib in lib_doc["libraries"] if lib["id"] == current_library_id), None) if current_library_id else None
     return {
         "ok": True, "registryTrackId": registry_track_id,
         "title": entry.metadata.title if entry.metadata else None, "artist": entry.metadata.artist if entry.metadata else None,
@@ -109,15 +97,14 @@ def preview_remove(registry_track_id: str, registry_path: Path | None = None, de
         "hasAnalysisFolder": bool(analysis_dir and analysis_dir.is_dir()),
         "audioFileExists": bool(audio_path and Path(audio_path).is_file()),
         "phaJsonExists": bool(audio_path and Path(f"{audio_path}.pha.json").is_file()),
-        "libraryName": current_library_name,
     }
 
 
 def remove_from_pha(registry_track_id: str, confirm: bool = False, registry_path: Path | None = None,
                      decisions_dir: Path | None = None, answers_dir: Path | None = None,
-                     new_library_dir: Path | None = None, libraries_path: Path | None = None) -> dict:
+                     new_library_dir: Path | None = None) -> dict:
     """The whole removal, in order: (1) move the audio file + .pha.json sidecar, (2) delete the sidecar JSON
-    stores (decisions/vocal/melody/rhythm answers) and the Registry entry, (3) unassign every library key, (4)
+    stores (decisions/vocal/melody/rhythm answers) and the Registry entry, (3)
     rmtree the analysis folder. Never raises past step 1 on a missing file/folder - a track that was already
     partly cleaned up (e.g. a previous attempt that failed partway) is safe to retry. Never touches master.db."""
     if not confirm:
@@ -149,13 +136,6 @@ def remove_from_pha(registry_track_id: str, confirm: bool = False, registry_path
                 f.unlink()
                 removed_sidecars[label].append(key)
 
-    # tl.assign()'s return value is just len(keys) attempted, not how many actually changed - check the real
-    # before/after assignments ourselves so `libraryUnassigned` means what it says.
-    lib_keys = _library_keys(registry_track_id, content_id, track_id)
-    had_assignment = any(k in tl.load(libraries_path)["assignments"] for k in lib_keys)
-    tl.assign(lib_keys, None, libraries_path)
-    moved_from_library = had_assignment
-
     def apply(entries: dict) -> bool:
         return entries.pop(registry_track_id, None) is not None
 
@@ -169,8 +149,7 @@ def remove_from_pha(registry_track_id: str, confirm: bool = False, registry_path
 
     return {
         "ok": True, "registryTrackId": registry_track_id, "registryRemoved": registry_removed,
-        "audio": audio_result, "phaJson": pha_json_result, "libraryUnassigned": moved_from_library,
-        "sidecarsRemoved": removed_sidecars, "analysisFolderRemoved": analysis_folder_removed,
+        "audio": audio_result, "phaJson": pha_json_result, "sidecarsRemoved": removed_sidecars, "analysisFolderRemoved": analysis_folder_removed,
     }
 
 

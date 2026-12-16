@@ -163,14 +163,6 @@
    "expectOk": true
   },
   {
-   "file": "library_list.json",
-   "name": "library-list",
-   "state": "user libraries + assignments",
-   "schema": "LibraryList",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "unanalyzed_tracks.json",
    "name": "unanalyzed-tracks",
    "state": "tracks in Rekordbox PHA has not analyzed",

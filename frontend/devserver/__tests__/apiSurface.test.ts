@@ -107,13 +107,7 @@ const SERVER_ROUTES_WITHOUT_UI_CALLER: Record<string, string> = {
   '/api/pha-identity': 'identity probe used by server/phaServer.ts to tell a PHA server from a foreign program on the port',
   '/api/tracks/rekordbox-sync': 'operational route (R5 sync, docs/TRACK_REGISTRY_V1_DESIGN.md) - no button in the UI today; candidate for removal',
 }
-const HIDDEN_LIBRARIES = "PHA's own libraries are no longer shown (mate, 2026-12-12: everything is organised by Rekordbox playlists); data and command kept"
 const PYTHON_COMMANDS_WITHOUT_FRONTEND_CALLER: Record<string, string> = {
-  'library-list': HIDDEN_LIBRARIES,
-  'library-create': HIDDEN_LIBRARIES,
-  'library-rename': HIDDEN_LIBRARIES,
-  'library-delete': HIDDEN_LIBRARIES,
-  'library-assign': HIDDEN_LIBRARIES,
   'confirm-write-reviewed': 'the "first real write reviewed" safety gate (cmd_write limits); confirmed from the terminal, not from the UI',
 }
 

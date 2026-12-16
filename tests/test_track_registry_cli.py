@@ -24,14 +24,12 @@ class TrackRegistryCliTests(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         self.registry = self.dir / "track_registry.json"
         self.new_library = self.dir / "new_library_analysis"
-        self.libraries = self.dir / "track_libraries.json"
         self.audio = self.dir / "Villa - One.wav"
         self.audio.write_bytes(b"audio")
 
     def cli(self, command, payload):
         proc = subprocess.run(
-            [sys.executable, str(CLI), command, "--registry-path", str(self.registry), "--new-library-dir", str(self.new_library),
-             "--libraries-path", str(self.libraries)],
+            [sys.executable, str(CLI), command, "--registry-path", str(self.registry), "--new-library-dir", str(self.new_library)],
             input=json.dumps(payload).encode("utf-8"), capture_output=True, timeout=120)
         return proc.returncode, json.loads(proc.stdout.decode("utf-8"))
 
@@ -129,25 +127,6 @@ class TrackRegistryCliTests(unittest.TestCase):
         self.assertIsNone(cleared["entry"]["analysis"]["track_id"])  # explicit null -> cleared
         self.assertEqual(cleared["entry"]["registry_track_id"], imported["entry"]["registry_track_id"])
         self.assertEqual(len(self.tracks()), 1)
-
-    def test_attach_analysis_ready_migrates_a_pending_library_assignment(self):
-        """2026-10-14 bug: a library picked for a "sin analizar" row (registry_<registryTrackId>, see
-        frontend/src/library/libraryUnanalyzedLogic.ts) must survive "Analizar" giving the track a real track_id,
-        landing on pha_<trackId> instead of being orphaned under the old key."""
-        sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
-        import track_libraries as tl
-        _, imported = self.import_()
-        rid = imported["entry"]["registry_track_id"]
-        lib = tl.create_library("Música actual", self.libraries)
-        tl.assign([f"registry_{rid}"], lib["id"], self.libraries)
-        self.cli("attach-analysis", {"audioPath": str(self.audio), "status": "READY", "trackId": "754bff2c192b1136"})
-        doc = tl.list_libraries(self.libraries)
-        self.assertEqual(doc["assignments"], {"pha_754bff2c192b1136": lib["id"]})
-
-    def test_attach_analysis_without_a_prior_assignment_writes_no_libraries_file(self):
-        _, imported = self.import_()
-        self.cli("attach-analysis", {"audioPath": str(self.audio), "status": "READY", "trackId": "754bff2c192b1136"})
-        self.assertFalse(self.libraries.exists())
 
     def test_attach_for_an_unregistered_file_returns_null_and_writes_nothing(self):
         self.import_()

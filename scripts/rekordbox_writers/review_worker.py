@@ -35,7 +35,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 ALLOWED_COMMANDS = frozenset({
-    "health", "library-list",
+    "health",
     "preview", "delete-preview", "delete-preview-batch", "waveform-3band", "unanalyzed-tracks", "review-list",
     "question-list", "playlist-folders", "playlists", "playlist-view",
 })

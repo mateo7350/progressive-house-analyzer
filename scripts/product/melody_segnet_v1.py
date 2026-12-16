@@ -178,19 +178,11 @@ def _items(keys: set[str]) -> list[tuple]:
 
 def main(argv=None) -> int:
     a = argparse.ArgumentParser()
-    a.add_argument("--library", help="name of a user library in data/track_libraries.json")
     a.add_argument("--keys", nargs="*", default=[])
     a.add_argument("--workers", type=int, default=1)
     a.add_argument("--force", action="store_true")
     args = a.parse_args(argv)
     keys = set(args.keys)
-    if args.library:
-        import track_libraries as tl
-        doc = tl.load()
-        lib = next((x for x in doc["libraries"] if x["name"] == args.library), None)
-        if lib is None:
-            raise SystemExit(f"No existe la librería {args.library!r}")
-        keys |= {k for k, v in doc["assignments"].items() if v == lib["id"]}
     items = _items(keys)
     missing = keys - {i[0] for i in items}
     if missing:

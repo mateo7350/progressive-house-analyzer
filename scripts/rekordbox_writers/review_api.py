@@ -36,7 +36,6 @@ import playlists_readonly as pl  # noqa: E402
 import unanalyzed_tracks as ut  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
 import forgotten_tracks as ft  # noqa: E402
-import track_libraries as tl  # noqa: E402
 from bar_positions import Locator, phase_bar_pulse, phase_sentence  # noqa: E402
 from review_flags import compute_flags  # noqa: E402
 
@@ -1242,60 +1241,6 @@ def cmd_waveform_3band(req: dict) -> dict:
     }
 
 
-# ------------------------------------------------------------------------------------------ user-defined libraries
-# Purely organizational (custom name, created/renamed/deleted/assigned freely by the user) - NOT the old/new/dev
-# `source` tag used everywhere above, which is a technical pipeline-provenance marker and is never touched here.
-# See track_libraries.py's own module docstring. Every track key here is the same decision_key() scheme used
-# throughout this file (Rekordbox ContentID, else `pha_<track_id>`). A library assignment survives a track
-# migrating from track_id to content_id via the explicit tl.migrate_to_content_id(...) call in cmd_review_list
-# below (mirroring rd.migrate_to_content_id); an assignment made before the track was even analyzed survives via
-# track_registry_cli.py's own tl.migrate_registry_key(...) call once "Analizar" gives it a track_id. Neither step
-# is automatic just because the key *scheme* matches - both migrations are real calls, not a side effect of this
-# comment (2026-10-14: this comment used to claim the parity existed when no caller actually did it).
-def cmd_library_list(req: dict) -> dict:
-    doc = tl.list_libraries()
-    return {"ok": True, "libraries": doc["libraries"], "assignments": doc["assignments"]}
-
-
-def cmd_library_create(req: dict) -> dict:
-    try:
-        lib = tl.create_library(str(req.get("name") or ""))
-    except ValueError as exc:
-        raise ApiError("BAD_NAME", str(exc))
-    return {"ok": True, "library": lib}
-
-
-def cmd_library_rename(req: dict) -> dict:
-    try:
-        lib = tl.rename_library(str(req.get("id") or ""), str(req.get("name") or ""))
-    except ValueError as exc:
-        raise ApiError("BAD_NAME", str(exc))
-    return {"ok": True, "library": lib}
-
-
-def cmd_library_delete(req: dict) -> dict:
-    library_id = str(req.get("id") or "")
-    try:
-        tl.delete_library(library_id)
-    except ValueError as exc:
-        raise ApiError("UNKNOWN_LIBRARY", str(exc))
-    return {"ok": True, "id": library_id}
-
-
-def cmd_library_assign(req: dict) -> dict:
-    keys = req.get("keys")
-    if not isinstance(keys, list) or not keys or not all(isinstance(k, str) for k in keys):
-        raise ApiError("BAD_KEY", "Lista de tracks inválida.")
-    library_id = req.get("libraryId")
-    if library_id is not None and not isinstance(library_id, str):
-        raise ApiError("BAD_LIBRARY", "Identificador de librería inválido.")
-    try:
-        moved = tl.assign(keys, library_id)
-    except ValueError as exc:
-        raise ApiError("BAD_ASSIGN", str(exc))
-    return {"ok": True, "moved": moved, "libraryId": library_id}
-
-
 def cmd_playlist_folders(req: dict) -> dict:
     """Existing Rekordbox PLAYLIST FOLDERS (DjmdPlaylist with Attribute==1), read-only, for the Settings target-
     playlist picker (2026-10-07, Discover "Fase 1" point 3) - never creates or writes anything. Reading is safe with
@@ -1334,8 +1279,7 @@ COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd
             "delete-preview": cmd_delete_preview, "delete": cmd_delete, "forget-track": cmd_forget_track,
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
             "waveform-3band": cmd_waveform_3band, "playlist-view": cmd_playlist_view, "unanalyzed-tracks": cmd_unanalyzed_tracks,
-            "question-list": cmd_question_list, "library-list": cmd_library_list, "library-create": cmd_library_create, "library-rename": cmd_library_rename,
-            "library-delete": cmd_library_delete, "library-assign": cmd_library_assign, "playlist-folders": cmd_playlist_folders,
+            "question-list": cmd_question_list, "playlist-folders": cmd_playlist_folders,
             "playlists": cmd_playlists}
 
 

@@ -33,7 +33,6 @@ from src.track_registry import (  # noqa: E402
     RegistrySourceConflictError,
     TrackRegistry,
 )
-import track_libraries as tl  # noqa: E402
 
 NEW_LIBRARY_DIR = ROOT / "data" / "new_library_analysis"
 EXIT_CONFLICT, EXIT_NOT_FOUND, EXIT_NOT_ANALYZED = 2, 3, 4
@@ -57,17 +56,10 @@ def register_import(registry: TrackRegistry, payload: dict) -> tuple[int, dict]:
     return 0, {"entry": entry.to_dict(), "created": created}
 
 
-def attach_analysis(registry: TrackRegistry, payload: dict, libraries_path: Path | None) -> tuple[int, dict]:
+def attach_analysis(registry: TrackRegistry, payload: dict) -> tuple[int, dict]:
     patch = {name: payload[key] for key, name in (("trackId", "track_id"), ("artifactDir", "artifact_dir"),
                                                    ("analyzedAt", "analyzed_at")) if key in payload}
     entry = registry.attach_analysis_run(payload["audioPath"], status=payload["status"], **patch)
-    # 2026-10-14: the track just got a real track_id (its first one, or re-analysis keeping the same one) - if the
-    # user had already put its "sin analizar" row in a library, move that assignment onto the real decision_key()
-    # now that one exists, instead of leaving it orphaned under the old registry_<id> key (see
-    # track_libraries.migrate_registry_key's own docstring for why).
-    track_id = patch.get("track_id")
-    if entry is not None and track_id:
-        tl.migrate_registry_key(entry.registry_track_id, f"pha_{track_id}", libraries_path)
     return 0, {"entry": entry.to_dict() if entry is not None else None}
 
 
@@ -99,7 +91,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", choices=("register-import", "attach-analysis", "ground-truth-sync"))
     parser.add_argument("--registry-path", type=Path, default=DEFAULT_REGISTRY_PATH)
     parser.add_argument("--new-library-dir", type=Path, default=NEW_LIBRARY_DIR)
-    parser.add_argument("--libraries-path", type=Path, default=None, help="data/track_libraries.json override, tests only")
     args = parser.parse_args(argv)
     # UTF-8 both ways regardless of the Windows console code page (titles with accents/ñ must survive the pipe).
     sys.stdout.reconfigure(encoding="utf-8")
@@ -108,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "register-import":
         code, out = register_import(registry, payload)
     elif args.command == "attach-analysis":
-        code, out = attach_analysis(registry, payload, args.libraries_path)
+        code, out = attach_analysis(registry, payload)
     else:
         code, out = ground_truth_sync(registry, payload, args.new_library_dir)
     sys.stdout.write(json.dumps(out, ensure_ascii=False))

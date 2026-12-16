@@ -5,7 +5,7 @@
 - Protocol: ready line, ids echoed, ping/invalidate, unreadable lines, results identical to the CLI.
 - stdout stays protocol-only even when a command prints (Python-level and C-level writes).
 - Shutdown: exits on stdin EOF and when its parent process dies (no orphans on Windows).
-The real-worker cases only send refused commands or read-only ones (library-list, vocal-policy without a rule); the
+The real-worker cases only send refused commands or read-only ones (health, vocal-policy without a rule); the
 print/shutdown cases use a fake review_api module, so data/ and master.db are never written.
 """
 import json
@@ -26,8 +26,8 @@ sys.path.insert(0, str(WRITERS))
 import review_worker as rw  # noqa: E402
 
 # fix-grid spawns a recompute and writes the plan store (never Rekordbox): never a worker command
-WRITE_COMMANDS = {"write", "delete", "delete-batch", "decision", "forget-track", "forget-batch", "library-create",
-                  "library-rename", "library-delete", "library-assign", "confirm-write-reviewed", "fix-grid",
+WRITE_COMMANDS = {"write", "delete", "delete-batch", "decision", "forget-track", "forget-batch",
+                  "confirm-write-reviewed", "fix-grid",
                   "undo-write", "last-write"}  # last-write only reads: kept out of the worker, it is asked once per write
 RB_PYTHON = ROOT / ".venv-rekordbox-audit" / "Scripts" / "python.exe"
 try:
@@ -76,7 +76,7 @@ class WhitelistTests(unittest.TestCase):
         for command in ("vocal-policy", "vocal-list", "vocal-siblings", "vocal-answer"):
             self.assertEqual(rw.handle(api, {"command": command, "payload": {}})["error"], "COMMAND_NOT_ALLOWED", command)
         self.assertEqual(api.calls, [])
-        self.assertEqual(rw.handle(api, {"command": "library-list", "payload": {}}), {"ok": True, "ran": "library-list"})
+        self.assertEqual(rw.handle(api, {"command": "health", "payload": {}}), {"ok": True, "ran": "health"})
 
     def test_unknown_and_malformed_requests_are_refused(self):
         api = FakeApi()
@@ -137,7 +137,7 @@ class RealWorkerProcessTests(unittest.TestCase):
         self.assertEqual(self.ask({"id": 7, "control": "invalidate"}), {"id": 7, "result": {"ok": True}})
         self.proc.stdin.write(b"this is not json\n"); self.proc.stdin.flush()
         self.assertEqual(json.loads(self.proc.stdout.readline())["result"]["error"], "BAD_REQUEST")
-        for command in ("library-list", "playlist-folders"):
+        for command in ("question-list", "playlist-folders"):
             cli = subprocess.run([str(RB_PYTHON), str(WRITERS / "review_api.py"), command], input=b"{}", capture_output=True, cwd=ROOT)
             self.assertEqual(self.ask({"id": 9, "command": command, "payload": {}})["result"], json.loads(cli.stdout.decode("utf-8")))
 

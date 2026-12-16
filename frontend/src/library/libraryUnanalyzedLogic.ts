@@ -14,7 +14,7 @@ export interface UnanalyzedImportInfo {
 }
 
 /** `registry_<id>`, never just the bare registryTrackId - keeps a virtual row's key distinct from any real
- * review.entries key, and still passes track_libraries.py's SAFE_KEY validation (no ':' allowed there). */
+ * review.entries key, and still passes the devserver's SAFE_KEY validation (no ':' allowed there). */
 export function registryKey(registryTrackId: string): string {
   return `registry_${registryTrackId}`
 }

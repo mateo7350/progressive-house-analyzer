@@ -18,7 +18,6 @@ if str(ROOT) not in sys.path:
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 
 import remove_from_pha_v1 as rfp  # noqa: E402
-import track_libraries as tl  # noqa: E402
 from src.track_registry import TrackRegistry  # noqa: E402
 
 
@@ -33,7 +32,6 @@ class RemoveFromPhaTestCase(unittest.TestCase):
         self.answers_dir = self.tmp / "vocal_answers"
         self.melody_dir = self.tmp / "melody_answers"
         self.rhythm_dir = self.tmp / "rhythm_answers"
-        self.libraries_path = self.tmp / "track_libraries.json"
         self.new_library_dir = self.tmp / "new_library_analysis"
         self.new_library_dir.mkdir()
         self._orig = {}
@@ -70,11 +68,11 @@ class RemoveFromPhaTestCase(unittest.TestCase):
 
     def preview(self, rid):
         return rfp.preview_remove(rid, registry_path=self.registry_path, decisions_dir=self.decisions_dir,
-                                   answers_dir=self.answers_dir, new_library_dir=self.new_library_dir, libraries_path=self.libraries_path)
+                                   answers_dir=self.answers_dir, new_library_dir=self.new_library_dir)
 
     def remove(self, rid, confirm=True):
         return rfp.remove_from_pha(rid, confirm=confirm, registry_path=self.registry_path, decisions_dir=self.decisions_dir,
-                                    answers_dir=self.answers_dir, new_library_dir=self.new_library_dir, libraries_path=self.libraries_path)
+                                    answers_dir=self.answers_dir, new_library_dir=self.new_library_dir)
 
     # ---------------------------------------------------------------- preview (read-only)
     def test_preview_unknown_registry_track_id(self):
@@ -105,7 +103,7 @@ class RemoveFromPhaTestCase(unittest.TestCase):
         self.assertEqual(self.registry_path.read_bytes(), before)
         self.assertTrue(audio.is_file())  # never moved
 
-    def test_preview_reports_existing_sidecars_and_library_assignment(self):
+    def test_preview_reports_existing_sidecars(self):
         audio = self._write_audio()
         rid = self._register(audio, track_id="trk1")
         self.decisions_dir.mkdir()
@@ -114,11 +112,8 @@ class RemoveFromPhaTestCase(unittest.TestCase):
         self.rhythm_dir.mkdir()
         for d in (self.decisions_dir, self.answers_dir, self.melody_dir, self.rhythm_dir):
             (d / "pha_trk1.json").write_text("{}")
-        lib = tl.create_library("Música actual", self.libraries_path)
-        tl.assign([f"registry_{rid}"], lib["id"], self.libraries_path)
         out = self.preview(rid)
         self.assertTrue(out["hasDecision"] and out["hasVocalAnswers"] and out["hasMelodyAnswers"] and out["hasRhythmAnswers"])
-        self.assertEqual(out["libraryName"], "Música actual")
 
     # ---------------------------------------------------------------- confirm gate
     def test_remove_without_confirm_raises_and_touches_nothing(self):
@@ -148,9 +143,6 @@ class RemoveFromPhaTestCase(unittest.TestCase):
         self.rhythm_dir.mkdir()
         for d in (self.decisions_dir, self.answers_dir, self.melody_dir, self.rhythm_dir):
             (d / "pha_trk1.json").write_text("{}")
-        lib = tl.create_library("Nuevos", self.libraries_path)
-        tl.assign([f"registry_{rid}"], lib["id"], self.libraries_path)
-
         result = self.remove(rid)
 
         self.assertTrue(result["ok"])
@@ -163,7 +155,6 @@ class RemoveFromPhaTestCase(unittest.TestCase):
         self.assertFalse((self.answers_dir / "pha_trk1.json").exists())
         self.assertFalse((self.melody_dir / "pha_trk1.json").exists())
         self.assertFalse((self.rhythm_dir / "pha_trk1.json").exists())
-        self.assertNotIn(f"registry_{rid}", tl.load(self.libraries_path)["assignments"])
         self.assertFalse(track_dir.is_dir())
 
     def test_remove_a_track_already_in_rekordbox_still_cleans_up_pha_side_only(self):
@@ -178,17 +169,6 @@ class RemoveFromPhaTestCase(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertNotIn(rid, json.loads(self.registry_path.read_text())["tracks"])
         self.assertFalse((self.decisions_dir / "554433.json").exists())
-
-    def test_remove_unassigns_a_library_assigned_under_the_content_id_key_too(self):
-        """A track assigned to a library AFTER being matched in Rekordbox is keyed by its real ContentID (see
-        track_libraries.migrate_to_content_id) - must be unassigned too, not just the registry_<id> form."""
-        audio = self._write_audio()
-        rid = self._register(audio, track_id="trk1", content_id="112233")
-        lib = tl.create_library("Música actual", self.libraries_path)
-        tl.assign(["112233"], lib["id"], self.libraries_path)
-        result = self.remove(rid)
-        self.assertTrue(result["libraryUnassigned"])
-        self.assertNotIn("112233", tl.load(self.libraries_path)["assignments"])
 
     def test_remove_is_safe_to_retry_after_a_partial_previous_attempt(self):
         """Audio already moved, registry entry already gone (simulating a prior call that succeeded on those steps

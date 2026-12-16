@@ -75,7 +75,7 @@ class ReviewApiStdoutIsPureJson(ProductionPathsMustStayUntouched, unittest.TestC
     def test_an_unknown_command_and_a_garbage_payload_still_answer_json(self):
         proc = self.run_command("definitely-not-a-command")
         self.assertEqual(json.loads(proc.stdout.decode("utf-8"))["error"], "BAD_COMMAND")
-        proc = subprocess.run([str(PYTHON), str(self.box / "scripts" / "rekordbox_writers" / "review_api.py"), "library-list"],
+        proc = subprocess.run([str(PYTHON), str(self.box / "scripts" / "rekordbox_writers" / "review_api.py"), "health"],
                               input=b"this is { not json", capture_output=True, env=self.env, cwd=str(self.box), timeout=120)
         doc = json.loads(proc.stdout.decode("utf-8"))
         self.assertIs(doc["ok"], False)

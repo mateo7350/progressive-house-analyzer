@@ -320,7 +320,6 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (!pathname.startsWith(REVIEW_BASE + '/')) return null
       const route = pathname.slice(REVIEW_BASE.length + 1)
       if (route === 'review-list' && method === 'GET') return safe('review-list', {})
-      if (route === 'library-list' && method === 'GET') return safe('library-list', {})
       if (route === 'unanalyzed-tracks' && method === 'GET') return safe('unanalyzed-tracks', {})
       if (route === 'playlist-folders' && method === 'GET') return safe('playlist-folders', {})
       if (route === 'playlists' && method === 'GET') return safe('playlists', {})
@@ -376,27 +375,6 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         const res = await safe('preview', { key: body.key, decision: body.decision })
         if (res.status === 200) registry.record(String(res.body.key), res.body.stateHash as string | undefined)
         return res
-      }
-      if (route === 'library-create') {
-        if (typeof body.name !== 'string') return { status: 400, body: { ok: false, error: 'BAD_NAME', message: 'Nombre inválido.' } }
-        return safe('library-create', { name: body.name })
-      }
-      if (route === 'library-rename') {
-        if (typeof body.id !== 'string' || !SAFE_KEY.test(body.id)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        if (typeof body.name !== 'string') return { status: 400, body: { ok: false, error: 'BAD_NAME', message: 'Nombre inválido.' } }
-        return safe('library-rename', { id: body.id, name: body.name })
-      }
-      if (route === 'library-delete') {
-        if (typeof body.id !== 'string' || !SAFE_KEY.test(body.id)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        return safe('library-delete', { id: body.id })
-      }
-      if (route === 'library-assign') {
-        const keys = validateKeyList(body.keys)
-        if (!keys.ok) return { status: 400, body: { ok: false, error: keys.error, message: keys.message } }
-        if (body.libraryId !== null && (typeof body.libraryId !== 'string' || !SAFE_KEY.test(body.libraryId))) {
-          return { status: 400, body: { ok: false, error: 'BAD_LIBRARY', message: 'Identificador de librería inválido.' } }
-        }
-        return safe('library-assign', { keys: keys.keys, libraryId: body.libraryId })
       }
       if (route === 'forget-track') {
         if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
