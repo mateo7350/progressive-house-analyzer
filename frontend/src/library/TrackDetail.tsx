@@ -72,7 +72,7 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
     player.current?.seekTo(ms / 1000)
   }
 
-  const real = useMemo(() => toRealTrackWaveform(waveKey ?? '', row.title, threeBand, null), [waveKey, row.title, threeBand])
+  const real = useMemo(() => toRealTrackWaveform(waveKey ?? '', row.title, threeBand), [waveKey, row.title, threeBand])
   const duration = real.meta.durationSeconds || row.durationSeconds || 0
   const source = useMemo(() => silentWaveformSource(duration || 1), [duration])
   const marked = useMemo(() => row.cues.map((c, index) => ({ ms: c.ms, index, color_label: c.color })), [row.cues])

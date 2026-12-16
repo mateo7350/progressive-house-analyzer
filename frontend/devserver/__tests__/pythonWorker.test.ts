@@ -49,7 +49,7 @@ def preview(payload):
         os.write(1, b"a C-level write to fd 1\\n")
     return {"ok": True, "via": "worker", "did": do}
 fake.ApiError = ApiError
-fake.COMMANDS = {"status": status, "review-list": slow, "preview": preview}
+fake.COMMANDS = {"health": status, "review-list": slow, "preview": preview}
 fake._reset_plans_cache = lambda: None
 sys.modules["review_api"] = fake
 import review_worker
@@ -192,7 +192,7 @@ async function main() {
   await test('normal use: a ready worker answers; the real interpreter is a separate child of the launcher', async () => {
     const h = makeManager()
     const pids = await ready(h)
-    const r = await h.m.run('status', {})
+    const r = await h.m.run('health', {})
     assert.equal(r.via, 'worker')
     assert.equal(r.pid, pids.real)
     if (process.platform === 'win32') assert.notEqual(pids.real, pids.launcher, 'venv launcher + real child')
@@ -204,11 +204,11 @@ async function main() {
 
   await test('the first request (worker not ready yet) is answered by plan B, never queued', async () => {
     const h = makeManager()
-    const r = await h.m.run('status', {})
+    const r = await h.m.run('health', {})
     assert.equal(r.via, 'fallback')
     assert.equal(h.m.stats().starts, 1, 'but it started the worker')
     await waitFor(() => h.m.stats().ready, 30_000, 'ready')
-    assert.equal((await h.m.run('status', {})).via, 'worker')
+    assert.equal((await h.m.run('health', {})).via, 'worker')
     await h.m.shutdown()
   })
 
@@ -219,14 +219,14 @@ async function main() {
     const slow = h.m.run('review-list', { sleep: 3 })
     await sleep(100)
     assert.equal(h.m.stats().busy, true)
-    const quick = await h.m.run('status', {})
+    const quick = await h.m.run('health', {})
     const quickMs = Date.now() - t0
     assert.equal(quick.via, 'fallback')
     assert.ok(quickMs < 1000, `answered in ${quickMs} ms`)
     const r = await slow
     assert.equal(r.via, 'worker')
     assert.ok(Date.now() - t0 >= 2900)
-    assert.equal((await h.m.run('status', {})).via, 'worker', 'free again')
+    assert.equal((await h.m.run('health', {})).via, 'worker', 'free again')
     await h.m.shutdown()
   })
 
@@ -261,9 +261,9 @@ async function main() {
     assert.equal(r.via, 'fallback')
     assert.equal(h.m.stats().failures, 1)
     await goneSoon([first.launcher, first.real])
-    assert.equal((await h.m.run('status', {})).via, 'fallback', 'no worker at that moment')
+    assert.equal((await h.m.run('health', {})).via, 'fallback', 'no worker at that moment')
     await waitFor(() => h.m.stats().ready, 30_000, 'new worker ready')
-    const again = await h.m.run('status', {})
+    const again = await h.m.run('health', {})
     assert.equal(again.via, 'worker')
     assert.notEqual(again.pid, first.real)
     assert.equal(h.m.stats().starts, 2)
@@ -273,7 +273,7 @@ async function main() {
   await test('garbage on stdout: discarded, tree killed, request retried in plan B', async () => {
     const h = makeManager({ raw: 'garbage' })
     const pids = await ready(h)
-    const r = await h.m.run('status', {})
+    const r = await h.m.run('health', {})
     assert.equal(r.via, 'fallback')
     assert.match(h.warnings.join('\n'), /no es JSON/)
     await goneSoon([pids.launcher, pids.real])
@@ -283,7 +283,7 @@ async function main() {
   await test('a response whose id matches no pending request: discarded, retried in plan B', async () => {
     const h = makeManager({ raw: 'wrong-id' })
     const pids = await ready(h)
-    const r = await h.m.run('status', {})
+    const r = await h.m.run('health', {})
     assert.equal(r.via, 'fallback')
     assert.match(h.warnings.join('\n'), /no corresponde a un pedido pendiente/)
     await goneSoon([pids.launcher, pids.real])
@@ -293,7 +293,7 @@ async function main() {
   await test('loose text that reaches stdout: discarded, retried in plan B', async () => {
     const h = makeManager({ raw: 'stray' })
     const pids = await ready(h)
-    const r = await h.m.run('status', {})
+    const r = await h.m.run('health', {})
     assert.equal(r.via, 'fallback')
     assert.match(h.warnings.join('\n'), /hello from a print/)
     await goneSoon([pids.launcher, pids.real])
@@ -320,7 +320,7 @@ async function main() {
     assert.equal(h.m.stats().disabled, true)
     assert.match(h.warnings.join('\n'), /3 fallas en 5 minutos.*resto de la sesión/)
     const starts = h.m.stats().starts
-    for (let i = 0; i < 3; i++) assert.equal((await h.m.run('status', {})).via, 'fallback')
+    for (let i = 0; i < 3; i++) assert.equal((await h.m.run('health', {})).via, 'fallback')
     h.m.start()
     assert.equal(h.m.stats().starts, starts, 'never started again')
     await h.m.shutdown()
@@ -337,19 +337,19 @@ async function main() {
     assert.equal(h.m.stats().failures, 4)
     assert.equal(h.m.stats().disabled, false)
     await ready(h)
-    assert.equal((await h.m.run('status', {})).via, 'worker')
+    assert.equal((await h.m.run('health', {})).via, 'worker')
     await h.m.shutdown()
   })
 
   await test('recycled after the maximum number of requests (old tree gone, new worker serves)', async () => {
     const h = makeManager({ maxRequests: 3 })
     const first = await ready(h)
-    for (let i = 0; i < 3; i++) assert.equal((await h.m.run('status', {})).via, 'worker')
+    for (let i = 0; i < 3; i++) assert.equal((await h.m.run('health', {})).via, 'worker')
     assert.equal(h.m.stats().recycles, 1)
     assert.match(h.infos.join('\n'), /reinicio planificado \(3 pedidos atendidos\)/)
     await goneSoon([first.launcher, first.real])
     await waitFor(() => h.m.stats().ready, 30_000, 'new worker ready')
-    const r = await h.m.run('status', {})
+    const r = await h.m.run('health', {})
     assert.equal(r.via, 'worker')
     assert.notEqual(r.pid, first.real)
     assert.equal(h.m.stats().failures, 0, 'a planned recycle is not a failure')
@@ -361,12 +361,12 @@ async function main() {
     let mb = 985 // the measured normal plateau
     const h = makeManager({ memoryCheckIntervalMs: 0, measureMemoryMb: async (pid) => { reported.push(pid); return mb } })
     const first = await ready(h)
-    await h.m.run('status', {})
+    await h.m.run('health', {})
     await sleep(100)
     assert.equal(h.m.stats().recycles, 0)
     assert.equal(reported[0], first.real, 'it measures the real interpreter, not the launcher')
     mb = 2500
-    await h.m.run('status', {})
+    await h.m.run('health', {})
     await waitFor(() => h.m.stats().recycles === 1, 5000, 'memory recycle')
     assert.match(h.infos.join('\n'), /memoria 2500 MB > tope 2048 MB/)
     await goneSoon([first.launcher, first.real])
@@ -387,13 +387,13 @@ async function main() {
     writeFileSync(join(codeDir, 'module.py'), 'X = 1\n')
     const h = makeManager({ watchDirs: [codeDir], watchIntervalMs: 0 })
     const first = await ready(h)
-    assert.equal((await h.m.run('status', {})).via, 'worker')
+    assert.equal((await h.m.run('health', {})).via, 'worker')
     writeFileSync(join(codeDir, 'module.py'), 'X = 22\n')
-    assert.equal((await h.m.run('status', {})).via, 'fallback', 'answered by fresh code while it restarts')
+    assert.equal((await h.m.run('health', {})).via, 'fallback', 'answered by fresh code while it restarts')
     assert.match(h.infos.join('\n'), /cambió el código Python/)
     await goneSoon([first.launcher, first.real])
     await waitFor(() => h.m.stats().ready, 30_000, 'new worker ready')
-    const r = await h.m.run('status', {})
+    const r = await h.m.run('health', {})
     assert.equal(r.via, 'worker')
     assert.notEqual(r.pid, first.real)
     await h.m.shutdown()
@@ -407,7 +407,7 @@ async function main() {
     const ms = Date.now() - t0
     assert.ok(ms >= 1900, `waited ${ms} ms`)
     await goneSoon([pids.launcher, pids.real], 3000)
-    assert.equal((await h.m.run('status', {})).via, 'fallback', 'after shutdown only plan B')
+    assert.equal((await h.m.run('health', {})).via, 'fallback', 'after shutdown only plan B')
   })
 
   const managerJs = join(__dirname, '..', 'pythonWorker.js')

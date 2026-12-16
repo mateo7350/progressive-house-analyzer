@@ -108,10 +108,6 @@ export function markBlockedRekordboxOpen(doc: SendQueueDocument, id: string, ret
   return withItem(doc, id, { status: 'blocked_rekordbox_open', error: 'Rekordbox está abierto - cerralo para que el envío siga solo.', nextRetryAt: retryAt })
 }
 
-export function pauseQueue(doc: SendQueueDocument): SendQueueDocument {
-  return { ...doc, paused: true }
-}
-
 export function resumeQueue(doc: SendQueueDocument): SendQueueDocument {
   return { ...doc, paused: false }
 }

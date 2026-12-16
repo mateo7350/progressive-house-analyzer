@@ -7,7 +7,7 @@ import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/c
 import {
   AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, BatchPreviewSchema, DeletePreviewSchema, DeleteResultSchema,
   DudasListSchema, ForgetSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
-  ReviewPreviewSchema, CueEditSchema, StatusSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
+  ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
 } from '../api/reviewSchemas'
 import type { DecisionData } from './reviewLogic'
 
@@ -58,7 +58,6 @@ export const reviewApi = {
     return res.ok ? { ...res, data: { ...res.data, tracks: res.data.tracks.map((t) => ({ ...t, name: normalizeTrackName(t.name) })) } } : res
   },
   playlistView: () => call('GET', 'playlist-view', PlaylistViewSchema),
-  status: (trackId: string) => call('GET', `status?trackId=${encodeURIComponent(trackId)}`, StatusSchema),
   preview: (key: string, decision?: DecisionPayload) => call('POST', 'preview', ReviewPreviewSchema, { key, decision }),
   previewBatch: (keys: string[]) => call('POST', 'preview', BatchPreviewSchema, { keys }),
   /** "Quitar": the cue's position in seconds (never its number in a list). The track is recalculated at once. */
@@ -100,8 +99,6 @@ export const reviewApi = {
     call('POST', 'decision', AnswerOkSchema, { kind: 'deshacer', contentId }),
   answerVoz: (contentId: string, startSeconds: number, endSeconds: number, answer: 'si' | 'no' | 'no_se_puede') =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'voz', contentId, startSeconds, endSeconds, answer }),
-  /** Mono envelope (blueDetail/overviewPreview) - kept working, currently unused: "Para revisar" draws mode='threeBand'. */
-  waveform: (key: string) => call('GET', `waveform?key=${encodeURIComponent(key)}`, z.object({ peaksPerSecond: z.number(), durationMs: z.number(), peaks: z.array(z.tuple([z.number(), z.number()])) })),
   /** Real Rekordbox 3-band waveform (PWV6/PWV7 from ANLZ, via pyrekordbox) - the one "Para revisar" actually draws.
    * `available: false` responses omit resolutionHz/durationSeconds/detail/preview entirely (nothing to send). */
   waveform3Band: (key: string) => call('GET', `waveform-3band?key=${encodeURIComponent(key)}`, ThreeBandWaveformSchema),

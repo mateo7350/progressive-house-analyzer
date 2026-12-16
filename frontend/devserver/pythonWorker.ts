@@ -27,7 +27,7 @@ export type RunPython = (command: string, payload: Record<string, unknown>) => P
 
 /** Same list as ALLOWED_COMMANDS in scripts/rekordbox_writers/review_worker.py (a test keeps them equal). */
 export const WORKER_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
-  'status', 'health', 'library-list', 'vocal-audio-info',
+  'health', 'library-list',
   'preview', 'delete-preview', 'delete-preview-batch', 'waveform-3band', 'unanalyzed-tracks', 'review-list',
   'question-list', 'playlist-folders', 'playlists', 'playlist-view',
 ])

@@ -163,14 +163,6 @@
    "expectOk": true
   },
   {
-   "file": "status.json",
-   "name": "status",
-   "state": "Rekordbox closed",
-   "schema": "Status",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "library_list.json",
    "name": "library-list",
    "state": "user libraries + assignments",

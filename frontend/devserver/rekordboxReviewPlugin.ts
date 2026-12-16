@@ -1,23 +1,19 @@
-// Dev-only Vite middleware for the Prepare "Para revisar" / "Vocales" flows. All logic lives in
+// Dev-only Vite middleware for the Prepare "Para revisar" flow. All logic lives in
 // scripts/rekordbox_writers/review_api.py (spawned under .venv-rekordbox-audit, the only venv with pyrekordbox) and in
 // reviewGuards.ts. master.db is only ever opened read-only, except by the `write` route, which runs the all-or-nothing
 // rekordbox_sync writer after every guard has passed.
 //
-// One route is not JSON: GET vocal-audio streams ONLY the audio fragment of one quadrature, for a track already
-// registered in the library. The client sends contentId + quadrature (validated in reviewGuards.ts); the filesystem
-// path is always resolved server-side by review_api.py (vocal-audio-info), from its own registered contexts - a
-// request naming an unregistered or arbitrary path is rejected there (UNKNOWN_TRACK / NO_AUDIO), and this file never
-// reads a path out of the request itself, so there is no path-traversal surface here.
+// One route is not JSON: GET cue-audio streams the audio of one review entry. The client sends the entry's key; the
+// filesystem path is always resolved server-side (review_api.py's `preview`), never read out of the request.
 import type { Plugin } from 'vite'
 import type { Middleware } from './middleware'
 import { existsSync } from 'node:fs'
 import { execFile, spawn } from 'node:child_process'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
-import { MESSAGES_ES, REVIEW_BASE, createReviewHandler, parseAudioClipQuery, parseCueAudioQuery, parseRangeHeader, parseWaveformQuery, type RunPython } from './reviewGuards'
-import { WAVEFORM_SAMPLE_RATE, waveformFor } from './waveformCache'
+import { MESSAGES_ES, REVIEW_BASE, createReviewHandler, parseCueAudioQuery, parseRangeHeader, type RunPython } from './reviewGuards'
 import { PythonWorkerManager, createReviewPythonRunner, type ReviewPythonRunner } from './pythonWorker'
-import { FRONTEND_DIR, REPO_ROOT } from './paths'
+import { REPO_ROOT } from './paths'
 
 const ROOT = REPO_ROOT
 const PYTHON = join(ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
@@ -25,14 +21,9 @@ const SCRIPT = join(ROOT, 'scripts', 'rekordbox_writers', 'review_api.py')
 const TIMEOUT_MS = 10 * 60 * 1000
 const MAX_BODY_BYTES = 1024 * 1024
 const AUDIO_ERROR_STATUS: Record<string, number> = { UNKNOWN_TRACK: 404, NO_AUDIO: 404, BAD_QUADRATURE: 400 }
-// Mirrors scripts/rekordbox_writers/vocal_questions.py's AUDIO_EXTENSIONS - the "Para revisar" audio player
-// (cue-audio/waveform) re-checks it here too, since its path comes from the `preview` command rather than a
-// command that already does this check itself (vocal-audio-info does; preview does not, because non-audio/mock
-// tracks are valid there).
+// The audio player re-checks the extension: the path comes from the `preview` command, where non-audio/mock
+// tracks are valid.
 const AUDIO_EXTENSIONS = ['.wav', '.mp3', '.flac', '.m4a', '.aiff', '.aif', '.ogg']
-// Gitignored local-runtime location (see frontend/.gitignore's `.local/`), same convention as localConfig.ts.
-const WAVEFORM_CACHE_DIR = join(FRONTEND_DIR, '.local', 'waveform-cache')
-
 const runPython: RunPython = (command, payload) =>
   new Promise((resolve, reject) => {
     if (!existsSync(PYTHON)) return reject(new Error(`python_not_found: ${PYTHON}`))
@@ -83,7 +74,7 @@ export function findFfmpeg(): Promise<string | null> {
 }
 
 // key -> resolved path, so a track already resolved once this session doesn't re-spawn Python (runPython('preview'))
-// on every single /cue-audio or /waveform request - confirmed via direct timing that this spawn alone costs ~1.5s
+// on every single /cue-audio request - confirmed via direct timing that this spawn alone costs ~1.5s
 // every time, on top of bufferAndServeWithRange's own (now-cached) transcode cost, part of the same "parece que
 // tiene que recargar" delay on any repeat action for a track already open. A key's audio path isn't expected to
 // change mid-session (relinking a track in Rekordbox while it's open for review isn't a supported workflow here).
@@ -91,8 +82,7 @@ const audioPathCache = new Map<string, string>()
 
 /** Re-asks the existing `preview` command for ``key``'s path, fresh - never a path the client might send. No
  * Python change needed: `preview` already returns `path` (it's how ReviewEntry.path reaches the browser in the
- * first place); this just calls it again and validates the result is a real, registered audio file. Shared by
- * /cue-audio and /waveform so both routes resolve a track's audio the exact same (safe) way. */
+ * first place); this just calls it again and validates the result is a real, registered audio file. */
 async function resolveAudioPath(key: string): Promise<{ ok: true; path: string } | { ok: false; status: number; body: Record<string, unknown> }> {
   const cachedPath = audioPathCache.get(key)
   if (cachedPath !== undefined) return { ok: true, path: cachedPath }
@@ -115,26 +105,7 @@ async function resolveAudioPath(key: string): Promise<{ ok: true; path: string }
   return { ok: true, path }
 }
 
-/** Decodes ``path`` to raw mono 16-bit PCM at WAVEFORM_SAMPLE_RATE via ffmpeg - only the waveform's envelope is
- * needed, not audio quality, so this stays low-rate and fast. Feeds waveformCache.waveformFor's ``decodePcm``. */
-function decodePcm(ffmpeg: string, path: string): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const args = ['-v', 'error', '-i', path, '-ac', '1', '-ar', String(WAVEFORM_SAMPLE_RATE), '-f', 's16le', '-']
-    const child = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
-    const chunks: Buffer[] = []
-    child.stdout.on('data', (d) => chunks.push(d))
-    let stderr = ''
-    child.stderr.on('data', (d) => (stderr += String(d)))
-    child.on('error', reject)
-    child.on('close', (code) => {
-      if (code !== 0) reject(new Error(stderr.slice(0, 300) || `ffmpeg exited with code ${code}`))
-      else resolve(Buffer.concat(chunks))
-    })
-  })
-}
-
-/** An ffmpeg cut of ``path`` (already server-resolved by the caller, never a client-given string) as mp3. Shared by
- * /vocal-audio and /cue-audio so the two routes stay byte-for-byte consistent. Built whole in memory and served with
+/** An ffmpeg cut of ``path`` (already server-resolved by the caller, never a client-given string) as mp3. Built whole in memory and served with
  * real Range support (bufferAndServeWithRange): a piped clip had no length and ignored Range, so jumping to a part
  * the browser had not downloaded yet restarted the clip from 0 instead of going there. */
 function streamClip(req: IncomingMessage, res: ServerResponse, send: (status: number, body: unknown) => void, ffmpeg: string, path: string, startSeconds: number, durationSeconds: number) {
@@ -255,27 +226,6 @@ export function createReviewApi(options: ReviewApiOptions = {}): ReviewApi {
       res.end(JSON.stringify(body))
     }
 
-    if (url.pathname === `${REVIEW_BASE}/vocal-audio` && req.method === 'GET') {
-      const parsed = parseAudioClipQuery(url.searchParams)
-      if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
-      let info: Record<string, unknown>
-      try {
-        info = await reviewRunner.runPython('vocal-audio-info', { contentId: parsed.value.contentId, quadrature: parsed.value.quadrature, pad: parsed.value.pad, full: parsed.value.full })
-      } catch (err) {
-        return send(500, { ok: false, error: 'PYTHON_FAILED', message: MESSAGES_ES.pythonFailed, detail: String(err) })
-      }
-      if (info.ok === false) {
-        const code = String(info.error ?? 'INTERNAL')
-        return send(AUDIO_ERROR_STATUS[code] ?? 500, { ok: false, error: code, message: info.message })
-      }
-      const ffmpeg = await findFfmpeg()
-      if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
-      // The path comes only from review_api.py's own resolution above, never from this request.
-      if (parsed.value.full) bufferAndServeWithRange(req, res, send, ffmpeg, String(info.path), Number(info.startSeconds))
-      else streamClip(req, res, send, ffmpeg, String(info.path), Number(info.startSeconds), Number(info.durationSeconds))
-      return
-    }
-
     if (url.pathname === `${REVIEW_BASE}/cue-audio` && req.method === 'GET') {
       const parsed = parseCueAudioQuery(url.searchParams)
       if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
@@ -291,21 +241,6 @@ export function createReviewApi(options: ReviewApiOptions = {}): ReviewApi {
       if (full) bufferAndServeWithRange(req, res, send, ffmpeg, resolved.path, startSeconds)
       else streamClip(req, res, send, ffmpeg, resolved.path, startSeconds, durationSeconds)
       return
-    }
-
-    if (url.pathname === `${REVIEW_BASE}/waveform` && req.method === 'GET') {
-      const parsed = parseWaveformQuery(url.searchParams)
-      if (!parsed.ok) return send(400, { ok: false, error: 'BAD_REQUEST', message: parsed.message })
-      const resolved = await resolveAudioPath(parsed.value.key)
-      if (!resolved.ok) return send(resolved.status, resolved.body)
-      const ffmpeg = await findFfmpeg()
-      if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
-      try {
-        const result = await waveformFor(WAVEFORM_CACHE_DIR, resolved.path, (path) => decodePcm(ffmpeg, path))
-        return send(200, { ok: true, ...result })
-      } catch (err) {
-        return send(500, { ok: false, error: 'WAVEFORM_FAILED', message: 'No pude generar la forma de onda de este track.', detail: String(err) })
-      }
     }
 
     let body: Record<string, unknown> | null = {}

@@ -2,8 +2,7 @@
 // revisar" both mount under the same AudioExclusivityContext.Provider (see PrepareView.tsx), so playing a clip in
 // either section always pauses whatever clip was playing in the other. Pure enough to keep separate from any one
 // section's file: no section-specific knowledge here, just a registry of "pause" callbacks keyed by an opaque id.
-import { createContext, useContext, useMemo, useRef } from 'react'
-import { othersToPause } from './vocalLogic'
+import { createContext, useMemo, useRef } from 'react'
 
 export interface AudioExclusivity {
   notifyPlaying: (id: string) => void
@@ -25,16 +24,9 @@ export function useAudioExclusivity(): AudioExclusivity {
         registry.current.delete(id)
       },
       notifyPlaying: (id: string) => {
-        for (const otherId of othersToPause([...registry.current.keys()], id)) registry.current.get(otherId)?.()
+        for (const [otherId, pause] of registry.current) if (otherId !== id) pause()
       },
     }),
     [],
   )
-}
-
-/** Convenience accessor for a single player: register/unregister its pause callback under `id`, and call this
- * whenever it starts playing. `exclusivity` is null outside a Provider (never happens in practice here, but every
- * caller stays safe without one - e.g. in isolation during future testing). */
-export function useAudioExclusivityContext(): AudioExclusivity | null {
-  return useContext(AudioExclusivityContext)
 }

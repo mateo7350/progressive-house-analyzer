@@ -974,20 +974,6 @@ export function jumpByPulses(grid: Array<[number, number]>, currentMs: number, d
   return grid[target]?.[0] ?? null
 }
 
-// ---------------------------------------------------------------- real waveform peaks (cached server-side, mono)
-// Mono [min, max] envelope from a plain ffmpeg decode of the audio file, cached server-side (see
-// frontend/devserver/waveformCache.ts). Feeds RealTrackWaveform's blueDetail/overviewPreview (mode='blue') in
-// reviewWaveformAdapter.ts - kept valid but currently UNUSED, since "Para revisar" draws mode='threeBand' with
-// REAL Rekordbox data instead (see ThreeBandWaveform below). Nothing here is a substitute for real per-band data;
-// an earlier attempt to approximate low/mid/high with 3 extra ffmpeg band-pass decodes of this same audio was
-// reverted - it was never real Rekordbox data and looked visibly wrong next to Mix Trainer's real PWV6/PWV7.
-export interface WaveformPeaks {
-  peaksPerSecond: number
-  durationMs: number
-  /** [min, max] pairs, each in -1..1, covering the WHOLE track at ``peaksPerSecond`` buckets/second. */
-  peaks: Array<[number, number]>
-}
-
 // ---------------------------------------------------------------- real 3-band waveform (ANLZ, cached server-side)
 // The REAL Rekordbox 3-band waveform - PWV6 (preview, 1200 fixed buckets) + PWV7 (detail, ~150 Hz), read straight
 // from the track's own ANLZ .2EX file via pyrekordbox (frontend/devserver's /waveform-3band route ->
@@ -1277,7 +1263,7 @@ export interface DeleteResult {
   key: string
   db: { ok: boolean; contentId: string; title: string; path: string; backup: string; integrity: string; othersUnchanged: boolean }
   audio: { movedFrom: string; movedTo: string | null; error: string | null }
-  sidecars: { reviewDecisions: string[]; vocalAnswers: string[]; trackRegistry: string | null; waveformCache: string | null }
+  sidecars: { reviewDecisions: string[]; vocalAnswers: string[]; trackRegistry: string | null }
 }
 
 export interface DeleteDialogState {

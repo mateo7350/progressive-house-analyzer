@@ -27,7 +27,7 @@ import {
   cueClipDuration, cueClipStartSeconds, cueClipUrl, cueComparison, cueMarkersWithTrimDimming, cueOverrideLabel, cueSectionSpans, decisionLabel, defaultDraft, draftFromEntry, initialDraftFor,
   draftToPayload, filterEntries, firstCueMs, formatMs, gridMarkers, hasCorrections, isDirty, jumpByPulses, categoryOf, questionIndex, overviewMsAtFrac, withPendingApprovals, phraseLabel, reasonLabel, resetCue, triggerMarker,
   shiftText, oldCuesStayWarning, replacedCuesWarning, saveBlockReason, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleDeleteCue, toggleKeySelection, toThreeBandWaveform, writeState,
-  type DecisionData, type DudaQuestion, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, type WaveformPeaks,
+  type DecisionData, type DudaQuestion, type PendingSave, type PlaylistGroup, type ReviewEntry, type ReviewFilter, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker,
   SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, closeMarkWarning, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo,
   openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, avisoWhy as whyOfAviso, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind,
   type Severity, resultNotice,
@@ -530,15 +530,12 @@ const CDJ_PX_PER_SECOND = 55
 const CDJ_PLAYHEAD_RATIO = 0.27
 const EMPTY_TRIM_SET: Set<number> = new Set()
 
-function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform, threeBand, currentTimeSeconds, triggerCenterMs, onSeek, onJumpPulses, focusSpans, trimCandidates, trimFlickerBright, sections }: {
+function Timeline({ entryKey, trackName, preview, draft, selectedIndex, threeBand, currentTimeSeconds, triggerCenterMs, onSeek, onJumpPulses, focusSpans, trimCandidates, trimFlickerBright, sections }: {
   entryKey: string
   trackName: string
   preview: ReviewPreview
   draft: DecisionData
   selectedIndex: number | null
-  /** Cached mono peaks (frontend/devserver/waveformCache.ts); feeds blueDetail/overviewPreview, unused since this
-   * draws mode='threeBand' - kept only so reviewWaveformAdapter.ts's RealTrackWaveform stays fully populated. */
-  waveform: WaveformPeaks | null
   /** REAL Rekordbox 3-band waveform (PWV6/PWV7 via pyrekordbox) - what this actually draws. Null while still
    * loading; once loaded, `available: false` means Rekordbox hasn't generated that analysis for this track yet -
    * shown as a plain note below, never a fabricated band. */
@@ -567,7 +564,7 @@ function Timeline({ entryKey, trackName, preview, draft, selectedIndex, waveform
    * marked transition. Undefined = the waveform is exactly what it always was. */
   sections?: { bands: ReturnType<typeof sectionBands>; marksMs: number[] }
 }) {
-  const real = useMemo(() => toRealTrackWaveform(entryKey, trackName, threeBand, waveform), [entryKey, trackName, threeBand, waveform])
+  const real = useMemo(() => toRealTrackWaveform(entryKey, trackName, threeBand), [entryKey, trackName, threeBand])
   const source = useMemo(() => silentWaveformSource(real.meta.durationSeconds || 1), [real])
   const durationMs = real.meta.durationSeconds * 1000
 
@@ -1133,7 +1130,6 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
             preview={preview ?? ({ ...entry, after: [], proposal: [], grid: [], firstAudibleMs: null } as unknown as ReviewPreview)}
             draft={draft}
             selectedIndex={selected}
-            waveform={null}
             threeBand={threeBand}
             currentTimeSeconds={currentTimeSeconds}
             triggerCenterMs={audioMode === 'full' ? centerMs : null}

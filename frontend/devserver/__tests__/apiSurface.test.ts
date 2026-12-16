@@ -99,15 +99,13 @@ function nodeCalledCommands(): Set<string> {
 }
 
 /** rekordbox-review routes the Node plugin serves itself (not forwarded to Python). */
-const NODE_NATIVE_REVIEW_ROUTES = ['waveform', 'cue-audio', 'vocal-audio']
+const NODE_NATIVE_REVIEW_ROUTES = ['cue-audio']
 
 // ---------------------------------------------------------------------------------------------------- allowlists
 // Each exception has to say WHY it is fine for the other side to be silent - an unexplained leftover fails the test.
 const SERVER_ROUTES_WITHOUT_UI_CALLER: Record<string, string> = {
   '/api/pha-identity': 'identity probe used by server/phaServer.ts to tell a PHA server from a foreign program on the port',
   '/api/tracks/rekordbox-sync': 'operational route (R5 sync, docs/TRACK_REGISTRY_V1_DESIGN.md) - no button in the UI today; candidate for removal',
-  '/api/tracks/send-queue/pause': 'queue control with no UI button today; candidate for removal',
-  '/api/tracks/send-queue/resume': 'queue control with no UI button today; candidate for removal',
 }
 const HIDDEN_LIBRARIES = "PHA's own libraries are no longer shown (mate, 2026-12-12: everything is organised by Rekordbox playlists); data and command kept"
 const PYTHON_COMMANDS_WITHOUT_FRONTEND_CALLER: Record<string, string> = {
@@ -117,7 +115,6 @@ const PYTHON_COMMANDS_WITHOUT_FRONTEND_CALLER: Record<string, string> = {
   'library-delete': HIDDEN_LIBRARIES,
   'library-assign': HIDDEN_LIBRARIES,
   'confirm-write-reviewed': 'the "first real write reviewed" safety gate (cmd_write limits); confirmed from the terminal, not from the UI',
-  'vocal-audio-info': 'called by the Node route GET /vocal-audio (rekordboxReviewPlugin.ts) - currently a disabled stub, see its docstring',
 }
 
 let passed = 0
@@ -182,8 +179,8 @@ test('every command the frontend sends through the review API passes the Node gu
   assert.deepEqual(unguarded, [], `commands without a Node guard route: ${unguarded.join(', ')}`)
 })
 
-test('the retired vocal-* commands are gone everywhere except the documented audio-info stub', () => {
-  const retired = ['vocal-list', 'vocal-answer', 'vocal-undo', 'vocal-batch-answer', 'vocal-batch-undo', 'vocal-siblings', 'vocal-policy', 'vocal-mark-beat']
+test('the retired vocal-* commands are gone everywhere', () => {
+  const retired = ['vocal-audio-info', 'vocal-list', 'vocal-answer', 'vocal-undo', 'vocal-batch-answer', 'vocal-batch-undo', 'vocal-siblings', 'vocal-policy', 'vocal-mark-beat']
   for (const c of retired) {
     assert.ok(!pyCmds.has(c), `${c} is still a Python command`)
     assert.ok(!feCmds.has(c), `${c} is still called by the frontend`)

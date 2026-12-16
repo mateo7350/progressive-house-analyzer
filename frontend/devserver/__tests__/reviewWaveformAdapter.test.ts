@@ -7,7 +7,7 @@
 //   node <tmpdir>/__tests__/reviewWaveformAdapter.test.js
 import assert from 'node:assert/strict'
 import { silentWaveformSource, toRealTrackWaveform } from '../../src/prepare/reviewWaveformAdapter'
-import type { ThreeBandWaveform, WaveformPeaks } from '../../src/prepare/reviewLogic'
+import type { ThreeBandWaveform } from '../../src/prepare/reviewLogic'
 
 let passed = 0
 function test(name: string, fn: () => void) {
@@ -82,18 +82,7 @@ test('toRealTrackWaveform never crashes on an empty (but available:true) detail/
 })
 
 // ---- the optional mono envelope (blueDetail/overviewPreview) - kept working, currently unused --------------------
-test('toRealTrackWaveform builds blueDetail/overviewPreview from the mono envelope when given', () => {
-  const w: WaveformPeaks = { peaksPerSecond: 20, durationMs: 1000, peaks: [[-1, 1], [-0.5, 0.5], [0, 0]] }
-  const real = toRealTrackWaveform('k', 't', threeBand(), w)
-  assert.equal(real.blueDetail.n, 3)
-  assert.equal(real.blueDetail.resolutionHz, 20)
-  assert.equal(real.blueDetail.heightRaw[0], 31) // full-scale amplitude -> max height
-  assert.equal(real.blueDetail.heightRaw[1], 15.5) // half amplitude -> half height
-  assert.equal(real.overviewPreview.n, 3)
-  assert.equal(real.overviewPreview.frontHeightRaw[0], 127)
-})
-
-test('toRealTrackWaveform gives valid placeholder blueDetail/overviewPreview when no mono envelope is given at all', () => {
+test('toRealTrackWaveform gives valid placeholder blueDetail/overviewPreview', () => {
   const real = toRealTrackWaveform('k', 't', threeBand())
   assert.equal(real.blueDetail.n, 1)
   assert.equal(real.overviewPreview.n, 1)

@@ -110,38 +110,11 @@ export interface WriteBody {
   confirmedRekordboxBackup?: unknown
 }
 
-export interface AudioClipRequest {
-  contentId: string
-  quadrature: number
-  pad: number
-  /** Stream the whole track instead of a pad-bounded clip around the quadrature (point 2's "reproducción
-   * extendida real") - `pad` is ignored server-side when this is set. */
-  full: boolean
-}
-
-/** GET .../vocal-audio?contentId=&quadrature=&pad=&full= - the only place a client-given path could sneak in, so
- * it is validated here (contentId/quadrature only; the actual filesystem path is always resolved server-side, in
- * scripts/rekordbox_writers/vocal_questions.py, from a registered library context - never from this request). */
-export function parseAudioClipQuery(query: URLSearchParams): { ok: true; value: AudioClipRequest } | { ok: false; message: string } {
-  const contentId = query.get('contentId') ?? ''
-  if (!SAFE_KEY.test(contentId)) return { ok: false, message: MESSAGES_ES.badKey }
-  const quadrature = Number(query.get('quadrature'))
-  if (!Number.isInteger(quadrature) || quadrature < 1 || quadrature > 999) return { ok: false, message: 'Cuadratura inválida.' }
-  let pad = 3
-  const padRaw = query.get('pad')
-  if (padRaw !== null) {
-    pad = Number(padRaw)
-    if (!Number.isFinite(pad) || pad < 0 || pad > 10) return { ok: false, message: 'El contexto debe ser de 0 a 10 segundos.' }
-  }
-  const full = query.get('full') === '1'
-  return { ok: true, value: { contentId, quadrature, pad, full } }
-}
-
 export interface CueAudioRequest {
   key: string
   centerMs: number
   pad: number
-  /** Stream the whole track instead of a pad-bounded clip around centerMs (mirrors vocal-audio's `full`) -
+  /** Stream the whole track instead of a pad-bounded clip around centerMs -
    * "Para revisar"'s own player had no way to hear more than the small clip around the first proposed cue. */
   full: boolean
 }
@@ -168,11 +141,10 @@ export function parseRangeHeader(rangeHeader: string | undefined, totalLength: n
 
 const MAX_CUE_MS = 6 * 60 * 60 * 1000 // 6h - generous upper bound, no track runs that long
 
-/** GET .../cue-audio?key=&centerMs=&pad=&full= - "Para revisar"'s audio player (redesign point 0). Mirrors
- * parseAudioClipQuery: the client only ever sends the review entry's key (validated the same way as every other
+/** GET .../cue-audio?key=&centerMs=&pad=&full= - "Para revisar"'s audio player (redesign point 0). The client only ever sends the review entry's key (validated the same way as every other
  * review route) and the cue's ms position it already has from the preview it loaded - never a filesystem path.
  * The path is re-resolved server-side (rekordboxReviewPlugin.ts asks review_api.py's existing `preview` command
- * for this key fresh), exactly like vocal-audio does through vocal_questions.py. */
+ * for this key fresh). */
 export function parseCueAudioQuery(query: URLSearchParams): { ok: true; value: CueAudioRequest } | { ok: false; message: string } {
   const key = query.get('key') ?? ''
   if (!SAFE_KEY.test(key)) return { ok: false, message: MESSAGES_ES.badKey }
@@ -188,18 +160,6 @@ export function parseCueAudioQuery(query: URLSearchParams): { ok: true; value: C
   }
   const full = query.get('full') === '1'
   return { ok: true, value: { key, centerMs, pad, full } }
-}
-
-export interface WaveformRequest {
-  key: string
-}
-
-/** GET .../waveform?key= - the real waveform behind "Para revisar"'s timeline. Only a key, same validation and
- * the same "path is always re-resolved server-side, never trusted from the request" rule as cue-audio. */
-export function parseWaveformQuery(query: URLSearchParams): { ok: true; value: WaveformRequest } | { ok: false; message: string } {
-  const key = query.get('key') ?? ''
-  if (!SAFE_KEY.test(key)) return { ok: false, message: MESSAGES_ES.badKey }
-  return { ok: true, value: { key } }
 }
 
 /** A non-empty, bounded list of safe keys - shared by the batch delete/forget routes (point 2's multi-select). */
@@ -359,11 +319,6 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
     async handle(method: string, pathname: string, query: URLSearchParams, body: Record<string, unknown> | null): Promise<ReviewResponse | null> {
       if (!pathname.startsWith(REVIEW_BASE + '/')) return null
       const route = pathname.slice(REVIEW_BASE.length + 1)
-      if (route === 'status' && method === 'GET') {
-        const trackId = query.get('trackId') ?? ''
-        if (trackId && !SAFE_KEY.test(trackId)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-        return safe('status', { trackId })
-      }
       if (route === 'review-list' && method === 'GET') return safe('review-list', {})
       if (route === 'library-list' && method === 'GET') return safe('library-list', {})
       if (route === 'unanalyzed-tracks' && method === 'GET') return safe('unanalyzed-tracks', {})

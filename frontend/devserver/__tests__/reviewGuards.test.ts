@@ -8,7 +8,7 @@
 //
 // No Python, no Rekordbox, no files: runPython is a fake.
 import assert from 'node:assert/strict'
-import { PreviewRegistry, checkWriteRequest, createReviewHandler, parseAudioClipQuery, parseCueAudioQuery, parseRangeHeader, parseWaveformQuery, validateDecisionBody, type RunPython } from '../reviewGuards'
+import { PreviewRegistry, checkWriteRequest, createReviewHandler, parseCueAudioQuery, parseRangeHeader, validateDecisionBody, type RunPython } from '../reviewGuards'
 
 let passed = 0
 async function test(name: string, fn: () => void | Promise<void>) {
@@ -117,7 +117,7 @@ async function main() {
     const { handler } = makeHandler({
       write: { ok: false, error: 'REKORDBOX_OPEN', message: 'Cerrá Rekordbox para escribir.' },
       decision: { ok: false, error: 'NOT_IN_REKORDBOX', message: 'Importá el track en Rekordbox y esperá a que analice antes de decidir.' },
-      status: { ok: false, error: 'UNKNOWN_TRACK', message: 'No conozco ese track.' },
+      'delete-preview': { ok: false, error: 'UNKNOWN_TRACK', message: 'No conozco ese track.' },
       'review-list': { ok: false, error: 'INTERNAL', message: 'Error interno: x' },
     })
     handler.registry.record('5', 'h')
@@ -127,7 +127,7 @@ async function main() {
     const d = await handler.handle('POST', '/api/rekordbox-review/decision', q(), { kind: 'cue_delete', key: '5', seconds: 12 })
     assert.equal(d!.status, 409)
     assert.match(String(d!.body.message), /Importá el track/)
-    assert.equal((await handler.handle('GET', '/api/rekordbox-review/status', q('trackId=zzz'), null))!.status, 404)
+    assert.equal((await handler.handle('GET', '/api/rekordbox-review/delete-preview', q('key=zzz'), null))!.status, 404)
     assert.equal((await handler.handle('GET', '/api/rekordbox-review/review-list', q(), null))!.status, 500)
   })
 
@@ -307,35 +307,11 @@ async function main() {
   await test('unsafe keys and unknown routes are rejected; other paths fall through', async () => {
     const { handler, calls } = makeHandler()
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/preview', q(), { key: '../../etc' }))!.status, 400)
-    assert.equal((await handler.handle('GET', '/api/rekordbox-review/status', q('trackId=a/b'), null))!.status, 400)
+    assert.equal((await handler.handle('GET', '/api/rekordbox-review/delete-preview', q('key=a/b'), null))!.status, 400)
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/nope', q(), {}))!.status, 404)
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/write', q(), null))!.status, 400)
     assert.equal(await handler.handle('GET', '/api/tracks', q(), null), null)
     assert.equal(calls.length, 0)
-  })
-
-  await test('parseAudioClipQuery: valid contentId/quadrature, default and bounded pad', () => {
-    const ok = parseAudioClipQuery(q('contentId=113804395&quadrature=18'))
-    assert.deepEqual(ok, { ok: true, value: { contentId: '113804395', quadrature: 18, pad: 3, full: false } })
-    const withPad = parseAudioClipQuery(q('contentId=113804395&quadrature=18&pad=5'))
-    assert.equal((withPad as { value: { pad: number } }).value.pad, 5)
-    assert.equal(parseAudioClipQuery(q('contentId=113804395&quadrature=18&pad=99')).ok, false)
-    assert.equal(parseAudioClipQuery(q('contentId=113804395&quadrature=18&pad=-1')).ok, false)
-  })
-
-  await test('parseAudioClipQuery: full=1 streams the whole track (point 2) - pad is still parsed but the server ignores it in that mode', () => {
-    const full = parseAudioClipQuery(q('contentId=113804395&quadrature=18&full=1'))
-    assert.deepEqual(full, { ok: true, value: { contentId: '113804395', quadrature: 18, pad: 3, full: true } })
-    assert.equal(parseAudioClipQuery(q('contentId=113804395&quadrature=18&full=0')).ok, true)
-    assert.equal((parseAudioClipQuery(q('contentId=113804395&quadrature=18&full=0')) as { value: { full: boolean } }).value.full, false)
-  })
-
-  await test('parseAudioClipQuery rejects unsafe contentId (no path traversal) and bad quadrature', () => {
-    assert.equal(parseAudioClipQuery(q('contentId=../../etc&quadrature=1')).ok, false)
-    assert.equal(parseAudioClipQuery(q('contentId=1&quadrature=abc')).ok, false)
-    assert.equal(parseAudioClipQuery(q('contentId=1&quadrature=1.5')).ok, false)
-    assert.equal(parseAudioClipQuery(q('contentId=1&quadrature=0')).ok, false)
-    assert.equal(parseAudioClipQuery(q('contentId=1')).ok, false)
   })
 
   await test('parseCueAudioQuery: valid key/centerMs, default and bounded pad ("Para revisar" audio player)', () => {
@@ -384,12 +360,6 @@ async function main() {
     assert.equal(parseCueAudioQuery(q('key=1&centerMs=999999999999')).ok, false)
     assert.equal(parseCueAudioQuery(q('key=1')).ok, false)
     assert.equal(parseCueAudioQuery(q('key=1&centerMs=0')).ok, true) // a cue right at the start of the track is valid
-  })
-
-  await test('parseWaveformQuery: valid key, safe-key validation only ("Para revisar" real waveform)', () => {
-    assert.deepEqual(parseWaveformQuery(q('key=1')), { ok: true, value: { key: '1' } })
-    assert.equal(parseWaveformQuery(q('key=../../etc')).ok, false)
-    assert.equal(parseWaveformQuery(q('')).ok, false)
   })
 
   // ---- "Eliminar track" (delete-preview / delete) -----------------------------------------------------------

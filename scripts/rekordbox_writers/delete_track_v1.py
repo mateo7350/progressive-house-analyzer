@@ -22,7 +22,6 @@ failure. Never runs rekordbox_sync's --write (no memory cues are ever written he
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import shutil
@@ -59,13 +58,6 @@ def _open_rekordbox_db(Rekordbox6Database, db_path: Path):
     if _TEST_UNLOCK_FALSE:
         kwargs["unlock"] = False
     return Rekordbox6Database(**kwargs)
-
-
-# Must match frontend/devserver/waveformPeaks.ts (PEAKS_PER_SECOND) and waveformCache.ts (WAVEFORM_SAMPLE_RATE) -
-# only used for the best-effort waveform-cache cleanup below.
-WAVEFORM_PEAKS_PER_SECOND = 20
-WAVEFORM_SAMPLE_RATE = 8000
-WAVEFORM_CACHE_DIR = ROOT / "frontend" / ".local" / "waveform-cache"
 
 
 class DeleteBlocked(RuntimeError):
@@ -280,25 +272,11 @@ def move_to_eliminados(audio_path: str) -> dict:
 
 
 # ---------------------------------------------------------------- PHA-side sidecar cleanup
-def _waveform_cache_hit(audio_path: str, mtime_ms: int) -> Path | None:
-    """Best-effort only: frontend/devserver/waveformCache.ts keys a cache file by
-    sha1(path|mtimeMs|peaksPerSecond|sampleRate), computed from whatever path string review_api.py's `preview`
-    command returned (not necessarily byte-identical to Rekordbox's own FolderPath). If the hash doesn't match
-    anything on disk this returns None - harmless: an orphaned cache file for a path nothing will ask for again
-    is dead weight, not a correctness bug, so this is not treated as a hard requirement."""
-    if not WAVEFORM_CACHE_DIR.is_dir():
-        return None
-    digest = hashlib.sha1(f"{audio_path}|{mtime_ms}|{WAVEFORM_PEAKS_PER_SECOND}|{WAVEFORM_SAMPLE_RATE}".encode()).hexdigest()
-    hit = WAVEFORM_CACHE_DIR / f"{digest}.json"
-    return hit if hit.is_file() else None
-
-
 def cleanup_sidecars(content_id: str, track_id: str | None, audio_path: str | None, *, decisions_dir: Path | None = None,
                       answers_dir: Path | None = None, registry_path: Path | None = None, re_export_labels: bool = True) -> dict:
     """Removes data/review_decisions, data/vocal_answers + data/melody_answers + data/rhythm_answers (2026-10-14:
     melody/rhythm were a real gap here - this cleaned up vocal's own answers but silently left melody/rhythm
-    doubts behind for a deleted track) and the track_registry entry for this track, plus (best-effort) its
-    waveform-cache file. Re-exports vocal labels afterward so the CSV stays in sync (tests pass re_export_labels=
+    doubts behind for a deleted track) and the track_registry entry for this track. Re-exports vocal labels afterward so the CSV stays in sync (tests pass re_export_labels=
     False to skip that - it globs the REAL library roots regardless of answers_dir)."""
     decisions_dir = rd.decisions_dir(decisions_dir)
     vocal_dir = vq.answers_dir(answers_dir)
@@ -307,10 +285,7 @@ def cleanup_sidecars(content_id: str, track_id: str | None, audio_path: str | No
     # they already redirect ANSWERS_DIR, by monkeypatching the vq module constants directly.
     kind_dirs = {"vocal": vocal_dir, "melody": vq.answers_dir(None, kind="melody"), "rhythm": vq.answers_dir(None, kind="rhythm")}
     registry_path = _or_current(registry_path, DEFAULT_REGISTRY_PATH)
-    removed = {"reviewDecisions": [], "vocalAnswers": [], "melodyAnswers": [], "rhythmAnswers": [], "trackRegistry": None, "waveformCache": None}
-    mtime_ms = None
-    if audio_path and Path(audio_path).is_file():
-        mtime_ms = int(Path(audio_path).stat().st_mtime * 1000)
+    removed = {"reviewDecisions": [], "vocalAnswers": [], "melodyAnswers": [], "rhythmAnswers": [], "trackRegistry": None}
     removed_keys = {"vocal": "vocalAnswers", "melody": "melodyAnswers", "rhythm": "rhythmAnswers"}
     for key in filter(None, [content_id, f"pha_{track_id}" if track_id else None]):
         f = decisions_dir / f"{key}.json"
@@ -328,11 +303,6 @@ def cleanup_sidecars(content_id: str, track_id: str | None, audio_path: str | No
             del entries[registry_id]
             reg_storage.write_raw(registry_path, SCHEMA_VERSION, entries)
             removed["trackRegistry"] = registry_id
-    if audio_path and mtime_ms is not None:
-        hit = _waveform_cache_hit(audio_path, mtime_ms)
-        if hit is not None:
-            hit.unlink()
-            removed["waveformCache"] = hit.name
     if re_export_labels:
         try:
             vq.export_labels(vq.old_contexts() + vq.new_contexts(), directory=vocal_dir)

@@ -93,7 +93,6 @@ async function main() {
   // ---- reads ----
   for (const [name, p, schema, state] of [
     ['health', 'health', 'Health', 'sandbox health check'],
-    ['status', 'status', 'Status', 'Rekordbox closed'],
     ['library-list', 'library-list', 'LibraryList', 'user libraries + assignments'],
     ['unanalyzed-tracks', 'unanalyzed-tracks', 'Unanalyzed', 'tracks in Rekordbox PHA has not analyzed'],
     ['playlist-folders', 'playlist-folders', 'PlaylistFolders', 'Rekordbox closed -> readable'],

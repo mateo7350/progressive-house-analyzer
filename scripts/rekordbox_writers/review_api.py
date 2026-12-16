@@ -414,28 +414,6 @@ def _resolve(db, tables, key: str, draft: dict | None = None):
     raise ApiError("UNKNOWN_TRACK", "No conozco ese track.")
 
 
-def cmd_status(req: dict) -> dict:
-    key = str(req.get("trackId") or req.get("key") or "")
-    db, tables, pid = _open_db()
-    try:
-        res = {"ok": True, "rekordboxOpen": bool(pid()), "inRekordbox": None, "hasPqtz": None, "contentId": None}
-        res["message"] = "Rekordbox está abierto: cerralo para escribir." if res["rekordboxOpen"] else "Rekordbox está cerrado."
-        if key:
-            plan = _resolve(db, tables, key)
-            tr, err = sync._find_track(db.session, tables, plan)
-            res["inRekordbox"] = tr is not None
-            if tr is None:
-                res["message"] = "Importá el track en Rekordbox y esperá a que analice."
-            else:
-                grid, gerr = sync.load_grid(tr)
-                res.update({"contentId": str(tr.ID), "hasPqtz": bool(grid)})
-                if not grid:
-                    res["message"] = "Rekordbox todavía no analizó este track: esperá a que termine."
-        return res
-    finally:
-        _close(db)
-
-
 def cmd_preview(req: dict) -> dict:
     """2026-11-02 (Paso a): HARM-only, via harm_review_v1.preview() - the exact same harm_write_v1.dry_run()
     report cmd_write uses, never a parallel simulation. A track with no vigente plan shows
@@ -1010,18 +988,6 @@ def cmd_question_list(req: dict) -> dict:
 
 
 
-def cmd_vocal_audio_info(req: dict) -> dict:
-    """2026-11-02 (Paso b): disabled (the old Vocales scheme this resolved clip paths for is gone). Kept ONLY
-    because the Node route GET /vocal-audio (rekordboxReviewPlugin.ts) still asks for it - that route feeds the
-    cuadratura mini-player in "Editar cuadraturas", which therefore cannot play audio until this is rebuilt on
-    the new decisions store. Every other vocal-* command was deleted in the 2026-11-13 quality gate."""
-    return _pasa_a_bloque_c("vocal-audio-info")
-
-
-
-
-
-
 def _resolve_content_id(db, tables, key: str) -> tuple[dict, str]:
     """(plan, contentId) for ``key`` - raises NOT_IN_REKORDBOX if the track isn't imported (nothing to delete there)."""
     plan = _resolve(db, tables, key)
@@ -1392,8 +1358,7 @@ def cmd_playlists(req: dict) -> dict:
     return {"ok": True, "rekordboxOpen": bool(pid()), "available": True, "playlists": playlists}
 
 
-COMMANDS = {"vocal-audio-info": cmd_vocal_audio_info,
-            "health": cmd_health, "status": cmd_status, "review-list": cmd_review_list, "preview": cmd_preview,
+COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd_preview,
             "decision": cmd_decision, "fix-grid": cmd_fix_grid, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
             "last-write": cmd_last_write, "undo-write": cmd_undo_write,

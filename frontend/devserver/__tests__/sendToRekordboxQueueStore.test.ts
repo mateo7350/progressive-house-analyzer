@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   emptySendQueue, addSendItems, nextRunnable, markRunning, markDone, markFailed, markBlockedRekordboxOpen,
-  pauseQueue, resumeQueue, retryItem, reconcileOnStartup, removeItem,
+  resumeQueue, retryItem, reconcileOnStartup, removeItem,
   loadQueueDoc, saveQueueDocAtomic, readLock, writeLockAtomic, removeLock, isPidAlive,
   type SendQueueDocument,
 } from '../sendToRekordboxQueueStore'
@@ -134,16 +134,6 @@ async function main() {
     assert.equal(doc.items[0]!.error, null)
   })
 
-  await test('pauseQueue/resumeQueue only flip the paused flag, items untouched', () => {
-    let doc = addSendItems(emptySendQueue(), [{ id: 'a', registryTrackId: 'r1', label: 'One' }], fixedNow)
-    doc = resumeQueue(doc)
-    assert.equal(doc.paused, false)
-    doc = pauseQueue(doc)
-    assert.equal(doc.paused, true)
-    assert.equal(doc.items.length, 1)
-  })
-
-  // ---------------------------------------------------------------- reconcileOnStartup (PID-checked, never by name)
   await test('reconcileOnStartup: no lock at all -> just pauses', () => {
     let doc = addSendItems(emptySendQueue(), [{ id: 'a', registryTrackId: 'r1', label: 'One' }], fixedNow)
     doc = resumeQueue(doc)

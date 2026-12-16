@@ -11,7 +11,7 @@ import {
   type SendQueueDocument, type SendQueueItem,
   loadQueueDoc, saveQueueDocAtomic, readLock, writeLockAtomic, removeLock, isPidAlive,
   addSendItems, nextRunnable, markRunning, markDone, markFailed, markBlockedRekordboxOpen,
-  pauseQueue, resumeQueue, retryItem, reconcileOnStartup, removeItem,
+  resumeQueue, retryItem, reconcileOnStartup, removeItem,
 } from './sendToRekordboxQueueStore'
 
 const DEFAULT_PYTHON_REKORDBOX_AUDIT = join(REPO_ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
@@ -114,18 +114,6 @@ export class SendToRekordboxQueueWorker {
     saveQueueDocAtomic(this.queuePath, doc)
     const addedIds = doc.items.filter((i) => !before.has(i.id)).map((i) => i.id)
     return { doc, addedIds }
-  }
-
-  pause(): SendQueueDocument {
-    const doc = pauseQueue(loadQueueDoc(this.queuePath))
-    saveQueueDocAtomic(this.queuePath, doc)
-    return doc
-  }
-
-  resume(): SendQueueDocument {
-    const doc = resumeQueue(loadQueueDoc(this.queuePath))
-    saveQueueDocAtomic(this.queuePath, doc)
-    return doc
   }
 
   retry(id: string): SendQueueDocument {

@@ -41,7 +41,6 @@ void test('sent, rejected, blocked by an open Rekordbox and failed are recorded 
     assert.equal(item('missing').error, 'SendError: el archivo no existe')
     assert.ok(readFileSync(script + '.calls', 'utf-8').split('\n').filter(Boolean).every((line) => line.endsWith('--apply')))
 
-    worker.pause()
     assert.equal(worker.retry(item('missing').id).items.find((i) => i.registryTrackId === 'missing')!.status, 'queued')
     assert.equal(worker.remove(item('mismatch').id).removed, true)
   } finally {

@@ -342,7 +342,7 @@ export function createTrackRegistryProxyApi(
 
     // ---- "Enviar a Rekordbox" automático (2026-10-14, point 1-4 of the import-automation design): persistent
     // queue, one registryTrackId at a time, mirrors analysisQueueWorker.ts's own HTTP surface (queue/add/pause/
-    // resume/retry/remove below) almost one to one. The Discover import flow (AppShell.tsx) is the ONLY caller
+    // retry/remove below) almost one to one. The Discover import flow (AppShell.tsx) is the ONLY caller
     // that auto-enqueues; the manual "Enviar a Rekordbox" button above (send-to-rekordbox) is untouched and keeps
     // working standalone - resolve()'s own "status must be 'imported'" check (send_to_rekordbox_v1.py) is what
     // keeps the two from ever double-sending the same track (see test_send_to_rekordbox_v1.py's own coverage).
@@ -373,14 +373,6 @@ export function createTrackRegistryProxyApi(
       }
       const { doc, addedIds } = sendQueueWorker.enqueue(normalized)
       sendJson(202, { ...doc, addedIds })
-      return
-    }
-    if (reqUrl.pathname === '/api/tracks/send-queue/pause' && req.method === 'POST') {
-      sendJson(200, sendQueueWorker.pause())
-      return
-    }
-    if (reqUrl.pathname === '/api/tracks/send-queue/resume' && req.method === 'POST') {
-      sendJson(200, sendQueueWorker.resume())
       return
     }
     if (reqUrl.pathname === '/api/tracks/send-queue/retry' && req.method === 'POST') {

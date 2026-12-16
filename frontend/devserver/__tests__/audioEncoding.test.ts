@@ -11,7 +11,7 @@ import { join } from 'node:path'
 
 const src = readFileSync(join(process.cwd(), 'devserver', 'rekordboxReviewPlugin.ts'), 'utf8')
 const mp3Args = src.split('\n').filter((l) => l.includes("'-f', 'mp3'"))
-assert.equal(mp3Args.length, 1, 'one ffmpeg MP3 command shared by /cue-audio and /vocal-audio')
+assert.equal(mp3Args.length, 1, 'one ffmpeg MP3 command behind /cue-audio')
 assert.ok(mp3Args[0]!.includes("'-b:a', '192k'"), 'constant bitrate')
 assert.ok(!mp3Args[0]!.includes("'-q:a'"), 'never VBR (-q:a) without a Xing header')
 assert.ok(mp3Args[0]!.includes("'-vn'"), 'cover art never goes into the stream')

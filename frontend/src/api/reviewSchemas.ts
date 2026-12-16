@@ -186,7 +186,6 @@ export const HealthReportSchema = z.object({
 export type HealthReport = z.infer<typeof HealthReportSchema>
 export const HealthSchema = z.object({ health: HealthReportSchema })
 
-export const StatusSchema = z.object({ rekordboxOpen: z.boolean(), inRekordbox: z.boolean().nullable(), hasPqtz: z.boolean().nullable(), contentId: strNull, message: str })
 
 const DudaCandidateSchema: z.ZodType<DudaCandidate> = z.object({
   bar_residue: num.optional(), phrase_residue: num.optional(), origin_beat: num, label: str, seconds: num.optional(), mmss: str.optional(),
@@ -255,7 +254,7 @@ const DeleteResultShape = {
   key: str,
   db: z.object({ ok: z.boolean(), contentId: str, title: str, path: str, backup: str, integrity: str, othersUnchanged: z.boolean() }),
   audio: z.object({ movedFrom: str, movedTo: strNull, error: strNull }),
-  sidecars: z.object({ reviewDecisions: z.array(str), vocalAnswers: z.array(str), trackRegistry: strNull, waveformCache: strNull }),
+  sidecars: z.object({ reviewDecisions: z.array(str), vocalAnswers: z.array(str), trackRegistry: strNull }),
 }
 export const DeleteResultSchema: z.ZodType<DeleteResult> = z.object(DeleteResultShape)
 

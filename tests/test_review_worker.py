@@ -82,7 +82,7 @@ class WhitelistTests(unittest.TestCase):
         api = FakeApi()
         self.assertEqual(rw.handle(api, {"command": "rm -rf", "payload": {}})["error"], "COMMAND_NOT_ALLOWED")
         self.assertEqual(rw.handle(api, {"command": None})["error"], "COMMAND_NOT_ALLOWED")
-        self.assertEqual(rw.handle(api, {"command": "status", "payload": ["x"]})["error"], "BAD_REQUEST")
+        self.assertEqual(rw.handle(api, {"command": "health", "payload": ["x"]})["error"], "BAD_REQUEST")
         self.assertEqual(api.calls, [])
 
     @unittest.skipUnless(HAS_PYREKORDBOX, "review_api needs pyrekordbox (.venv-rekordbox-audit)")
@@ -137,7 +137,7 @@ class RealWorkerProcessTests(unittest.TestCase):
         self.assertEqual(self.ask({"id": 7, "control": "invalidate"}), {"id": 7, "result": {"ok": True}})
         self.proc.stdin.write(b"this is not json\n"); self.proc.stdin.flush()
         self.assertEqual(json.loads(self.proc.stdout.readline())["result"]["error"], "BAD_REQUEST")
-        for command in ("library-list", "status"):
+        for command in ("library-list", "playlist-folders"):
             cli = subprocess.run([str(RB_PYTHON), str(WRITERS / "review_api.py"), command], input=b"{}", capture_output=True, cwd=ROOT)
             self.assertEqual(self.ask({"id": 9, "command": command, "payload": {}})["result"], json.loads(cli.stdout.decode("utf-8")))
 
@@ -158,7 +158,7 @@ def noisy(payload):
     sys.stderr.write("some warning\n")
     return {"ok": True, "noisy": True}
 fake.ApiError = ApiError
-fake.COMMANDS = {"status": noisy}
+fake.COMMANDS = {"health": noisy}
 fake._reset_plans_cache = lambda: None
 sys.modules["review_api"] = fake
 import review_worker
@@ -175,7 +175,7 @@ class IsolationAndShutdownTests(unittest.TestCase):
 
     def test_prints_inside_a_command_never_reach_the_protocol_stream(self):
         proc = self.start_fake_worker()
-        out, err = proc.communicate(input=b'{"id": 1, "command": "status", "payload": {}}\n{"id": 2, "control": "ping"}\n', timeout=60)
+        out, err = proc.communicate(input=b'{"id": 1, "command": "health", "payload": {}}\n{"id": 2, "control": "ping"}\n', timeout=60)
         lines = out.decode().splitlines()
         self.assertEqual([json.loads(l) for l in lines],
                          [{"id": None, "ready": True, "pid": json.loads(lines[0])["pid"]}, {"id": 1, "result": {"ok": True, "noisy": True}}, {"id": 2, "result": {"ok": True}}])

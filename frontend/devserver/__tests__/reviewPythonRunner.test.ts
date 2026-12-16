@@ -128,10 +128,10 @@ async function main() {
     assert.ok(w)
     assert.ok(!s.managerCalls.includes('write'))
     assert.ok(s.managerCalls.every((c) => WORKER_ALLOWED_COMMANDS.has(c)), s.managerCalls.join(','))
-    for (const route of ['status', 'review-list', 'library-list', 'unanalyzed-tracks', 'health', 'question-list']) {
+    for (const route of ['health', 'review-list', 'library-list', 'unanalyzed-tracks', 'question-list']) {
       await handler.handle('GET', `${REVIEW_BASE}/${route}`, new URLSearchParams(), {})
     }
-    assert.ok(['status', 'review-list', 'library-list', 'unanalyzed-tracks', 'health', 'question-list', 'preview'].every((c) => s.managerCalls.includes(c)))
+    assert.ok(['health', 'review-list', 'library-list', 'unanalyzed-tracks', 'question-list', 'preview'].every((c) => s.managerCalls.includes(c)))
     await runner.close()
   })
 
