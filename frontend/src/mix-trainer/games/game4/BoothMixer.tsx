@@ -234,9 +234,9 @@ export default function BoothMixer(props: Props) {
   return (
     <div style={{ background: 'oklch(0.10 0.008 250)', border: `1px solid ${HW_BORDER}`, borderTop: `2px solid ${colors.accent}`, borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-        <button onClick={props.onCyclePhase} style={iconBtn} title="Switch PRE / POST">◁</button>
+        <button onClick={props.onCyclePhase} style={iconBtn} title="Cambiar entre PRE y POST">◁</button>
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: colors.accent }}>{props.phaseLabel}</div>
-        <button onClick={props.onCyclePhase} style={iconBtn} title="Switch PRE / POST">▷</button>
+        <button onClick={props.onCyclePhase} style={iconBtn} title="Cambiar entre PRE y POST">▷</button>
       </div>
       <div style={{ height: 1, background: HW_BORDER }} />
 

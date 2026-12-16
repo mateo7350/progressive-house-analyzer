@@ -1,17 +1,4 @@
-// Display-only hex mapping for the memory cue color labels of the track's plan
-// (GREEN/AQUAMARINE/YELLOW/BLUE/PINK/PURPLE/ORANGE/RED). A label->hex lookup
-// for drawing a Marker on the CDJ screen; the color itself is decided by the plan.
-export const MEMORY_CUE_COLOR_HEX: Record<string, string> = {
-  GREEN: '#31b65b',
-  AQUAMARINE: '#25cdb4',
-  YELLOW: '#e2bc2d',
-  BLUE: '#3777dd',
-  PINK: '#e86eae',
-  PURPLE: '#9b59c8',
-  ORANGE: '#e88635',
-  RED: '#e64b4b',
-}
-
+// The memory cues of a track's current PHA plan, as the screens that draw them read them.
 import { apiGetOptional } from '../../../api/client'
 import { MemoryCuesSchema } from '../../../api/phaSchemas'
 
@@ -39,7 +26,7 @@ export async function loadMemoryCueProjection(trackId: string): Promise<MemoryCu
       cues: raw.cues.map((c) => ({ startSeconds: c.start_seconds, quadrature: c.quadrature, stateBits: c.state_bits, color: c.color })),
     }
   } catch (err) {
-    console.error('[memoryCueColors]', trackId, err)
+    console.error('[memoryCues]', trackId, err)
     return null
   }
 }

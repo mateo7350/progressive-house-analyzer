@@ -389,7 +389,7 @@ export function describeOccurrenceKey(key: string, sections: Section[]): string 
   const parsed = parseOccurrenceKey(key)
   const section = sections.find((s) => s.id === parsed.sectionId)
   if (!section) return null
-  return parsed.occurrenceType === 'loop' ? `Section ${section.order} — Loop ${parsed.loopIndex}` : `Section ${section.order} — Original`
+  return parsed.occurrenceType === 'loop' ? `Sección ${section.order} — loop ${parsed.loopIndex}` : `Sección ${section.order} — original`
 }
 
 export function describeOccurrenceKeys(keys: string[], sections: Section[]): string {

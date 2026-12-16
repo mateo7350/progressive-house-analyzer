@@ -53,12 +53,13 @@ import {
   type OccurrenceOrderRef,
   type MixStepInput,
   type MixStepComparison,
+  type MixStepIssue,
 } from './fullMixPlanningEngine'
 import type { PivotMatchResult } from '../../shared/pivotMatchTypes'
 import type { HalfQuadraturePosition } from '../../../data/halfQuadratureGridData'
 import type { Section, MatchLink, Phase, TrackSide, FullMixPlan } from './fullMixPlanningTypes'
 import { emptyMixPlan } from './fullMixPlanningTypes'
-import { MEMORY_CUE_COLOR_HEX } from './memoryCueColors'
+import CueLegend, { cueHex } from '../../shared/CueLegend'
 import BoothMixer, { type BoothSection, type BoothConnection } from './BoothMixer'
 import { colors, FONT_UI, FONT_MONO } from '../../../app/theme'
 
@@ -175,6 +176,13 @@ const SELECTION_COLOR = '#ffffff'
 const IDEAL_COLOR = '#ff36e0'
 const CLOSE_COLOR = '#ff8c1a'
 
+const ISSUE_TEXT: Record<MixStepIssue, string> = {
+  LOOP_FORGOTTEN: 'Faltó el loop',
+  LOOP_DIFFERENT: 'El loop es distinto',
+  BASE_DIFFERENT: 'La duración es distinta',
+  MATCH_CHANGED: 'El emparejamiento cambió',
+}
+
 function newId(): string {
   return Math.random().toString(36).slice(2, 10)
 }
@@ -214,7 +222,7 @@ function buildCueMarkers(data: FullMixTrackData): Marker[] {
   return data.memoryCues.cues.map((cue) => ({
     timeSeconds: cue.startSeconds,
     label: `CUE Q${cue.quadrature}`,
-    color: MEMORY_CUE_COLOR_HEX[cue.color] ?? '#888888',
+    color: cueHex(cue.color),
     style: 'dashed',
     glow: 6,
   }))
@@ -774,13 +782,13 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
 
     const titleBase =
       screen === 'pivot'
-        ? 'Mark Pivot'
+        ? 'Marcá los Pivot'
         : screen === 'play'
           ? 'Marcá el Play: cuándo darle play al tema B'
           : screen === 'close'
             ? 'Marcá el cierre de A (sobre el tema B)'
-            : 'Sections'
-    const title = reconstructing ? 'MEMORY TEST — Memory Recall' : titleBase
+            : 'Secciones'
+    const title = reconstructing ? 'PRUEBA DE MEMORIA' : titleBase
     const instructionBase =
       screen === 'pivot'
         ? 'Hacé clic en la vista general resaltada de cada tema para poner el Pivot A y el Pivot B; se ajustan a la media cuadratura (0.5Q) más cercana. Podés volver a hacer clic las veces que quieras antes de confirmar.'
@@ -842,7 +850,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         <div style={{ background: 'oklch(0.115 0.010 250)', border: '1px solid oklch(0.28 0.014 250)', borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
           <div style={{ background: 'oklch(0.08 0.008 250)', borderRadius: 8, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: side === 'B' ? colors.accent : colors.textDim }}>{side === 'A' ? 'DECK A · OUTGOING' : 'DECK B · INCOMING'}</div>
+              <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: side === 'B' ? colors.accent : colors.textDim }}>{side === 'A' ? 'DECK A · SALE' : 'DECK B · ENTRA'}</div>
               <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.real.meta.title}</div>
               <div style={{ fontSize: 11, color: colors.textFaint }}>{data.real.meta.artist}</div>
             </div>
@@ -893,21 +901,22 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
               onAdd={(side) => addSection(side, sectionsPhase)}
               connections={connections}
               onRemoveConnection={removeMatch}
-              structureLabel={`A ${structural.aEffectiveQuadratures}Q · B ${structural.bEffectiveQuadratures}Q — ${structural.consistent ? 'CONSISTENT' : `MISMATCH ${Math.abs(structural.deltaQuadratures)}Q`}`}
+              structureLabel={`A ${structural.aEffectiveQuadratures}Q · B ${structural.bEffectiveQuadratures}Q — ${structural.consistent ? 'COINCIDEN' : `DIFERENCIA ${Math.abs(structural.deltaQuadratures)}Q`}`}
               structureConsistent={structural.consistent}
               structurePct={longer > 0 ? Math.round((Math.min(structural.aEffectiveQuadratures, structural.bEffectiveQuadratures) / longer) * 100) : 0}
               messages={[
-                ...missingPhases.map((phase) => `Complete ${phase === 'pre-pivot' ? 'PRE-PIVOT' : 'POST-PIVOT'} before continuing.`),
+                ...missingPhases.map((phase) => `Completá ${phase === 'pre-pivot' ? 'PRE-PIVOT' : 'POST-PIVOT'} para seguir.`),
                 ...(hasMainLoopViolation ? ['No se debe loopear la parte Main de un tema.'] : []),
               ]}
               onBack={() => setScreen('close')}
               onContinue={() => setScreen('plan-complete')}
               onMemoryTest={() => (memory ? setScreen('mix-map') : startMemoryTest())}
-              memoryTestLabel={memory ? 'Resume Memory Test' : 'Memory Test'}
+              memoryTestLabel={memory ? 'Seguir la prueba de memoria' : 'Prueba de memoria'}
               continueDisabled={missingPhases.length > 0}
             />
             {deckPanel('B', dataB, deckB, markersB)}
           </div>
+          {guidance.showMemoryCues && <CueLegend />}
         </div>
       )
     }
@@ -925,6 +934,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
             <CDJScreen deck={deckB} mode="threeBand" isMaster={false} minimal markers={markersB} onOverviewPointer={pointerB ? (f, phase) => (phase === 'down' || phase === 'move') && pointerB(f) : undefined} />
           </div>
         </div>
+        {!reconstructing && guidance.showMemoryCues && <CueLegend />}
 
         {/* §2 (this revision): Back navigation. Only ever changes `screen` -
             never resets pivots/play/close/sections/loops/matches/memory
@@ -1385,7 +1395,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   }
 
   function formatOccurrenceRefs(refs: OccurrenceOrderRef[]): string {
-    return refs.map((r) => (r.occurrenceType === 'loop' ? `Section ${r.order} — Loop ${r.loopIndex}` : `Section ${r.order} — Original`)).join(', ')
+    return refs.map((r) => (r.occurrenceType === 'loop' ? `Sección ${r.order} — loop ${r.loopIndex}` : `Sección ${r.order} — original`)).join(', ')
   }
 
   return (
@@ -1451,7 +1461,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
             <div style={{ marginBottom: 2 }}>Tema A, efectivo: {structural.aEffectiveQuadratures}Q</div>
             <div style={{ marginBottom: 2 }}>Tema B, efectivo: {structural.bEffectiveQuadratures}Q</div>
             <strong style={{ color: structural.consistent ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>
-              {structural.consistent ? 'CONSISTENT' : `MISMATCH ${Math.abs(structural.deltaQuadratures)}Q`}
+              {structural.consistent ? 'COINCIDEN' : `DIFERENCIA ${Math.abs(structural.deltaQuadratures)}Q`}
             </strong>
             <div style={{ marginTop: 6, fontSize: 12.5, color: 'oklch(0.68 0.01 250)' }}>{plan.sections.filter((sec) => sec.phase === phase).map(renderSectionLine)}</div>
           </div>
@@ -1499,7 +1509,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
                 <div>
                   {v.aQuadratures}Q ↔ {v.bQuadratures}Q
                 </div>
-                <strong style={{ color: v.consistent ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>{v.consistent ? 'CONSISTENT' : 'MISMATCH'}</strong>
+                <strong style={{ color: v.consistent ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>{v.consistent ? 'COINCIDEN' : 'NO COINCIDEN'}</strong>
               </div>
             )
           })}
@@ -1583,7 +1593,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
                 <ul style={{ margin: '2px 0 0 18px', padding: 0 }}>
                   {c.issues.map((issue) => (
                     <li key={issue} style={{ color: 'oklch(0.72 0.12 25)', fontWeight: 700, fontSize: 12.5 }}>
-                      {issue.replace(/_/g, ' ')}
+                      {ISSUE_TEXT[issue]}
                     </li>
                   ))}
                 </ul>
@@ -1614,7 +1624,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
               <h2 style={{ marginTop: 30 }}>PRECISIÓN DE LA MEMORIA</h2>
               <p style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
                 Decisión por decisión: cómo reconstruiste a ciegas cada emparejamiento (y el loop que hizo falta). Los tiempos (Pivot, Play, Close) se dieron como fijos; no se vuelven a medir.
-                Compared against your original plan only, never against ground truth. Kept separate from PLAN VALIDATION above. No overall pass/fail.
+                Se compara solo contra tu plan original, no contra las secciones guardadas del tema, y va aparte de la validación del plan. No hay un aprobado general.
               </p>
               {renderPhaseSection('PRE-PIVOT', memPreMixSteps, 'pre-pivot')}
               {renderPhaseSection('POST-PIVOT', memPostMixSteps, 'post-pivot')}

@@ -9,9 +9,10 @@ import { useEffect, useState } from 'react'
 import { Plus, Trash2, Move, Save } from 'lucide-react'
 import { colors, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
-import CDJScreen from '../dj-ui/CDJScreen'
-import { createMockWaveformSource } from '../dj-ui/waveformSource'
-import type { DeckState } from '../dj-ui/mockData'
+import CDJOverview from '../dj-ui/CDJOverview'
+import CueLegend, { cueHex } from '../mix-trainer/shared/CueLegend'
+import { loadRealTrackWaveform, type RealTrackWaveform } from '../data/realWaveformData'
+import { loadMemoryCueProjection, type MemoryCueProjection } from '../mix-trainer/games/game4/memoryCues'
 import type { Marker } from '../dj-ui/markers'
 import { loadHalfQuadratureGrid, type HalfQuadratureGrid } from '../data/halfQuadratureGridData'
 import { findNearestHalfQuadraturePosition } from '../mix-trainer/games/game3/freePivotEnergyEngine'
@@ -41,6 +42,8 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
   // clear message here instead of a silent, wrong-path 404.
   const [analysisTrackId, setAnalysisTrackId] = useState<string | null>(null)
   const [grid, setGrid] = useState<HalfQuadratureGrid | null>(null)
+  const [real, setReal] = useState<RealTrackWaveform | null>(null)
+  const [cues, setCues] = useState<MemoryCueProjection | null>(null)
   const [boundaries, setBoundaries] = useState<GroundTruthBoundary[]>([])
   const [pendingIndex, setPendingIndex] = useState<number | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -81,8 +84,10 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       const resolvedAnalysisTrackId = prepare.analysisTrackId
       setAnalysisTrackId(resolvedAnalysisTrackId)
 
-      const [gridData, gtRes] = await Promise.all([
+      const [gridData, waveform, plan, gtRes] = await Promise.all([
         loadHalfQuadratureGrid(resolvedAnalysisTrackId),
+        loadRealTrackWaveform(resolvedAnalysisTrackId),
+        loadMemoryCueProjection(resolvedAnalysisTrackId),
         apiGet(`/api/pha-analysis/section-ground-truth?trackId=${encodeURIComponent(resolvedAnalysisTrackId)}`, SectionGroundTruthGetSchema),
       ])
       if (cancelled) return
@@ -91,7 +96,14 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
         setLoading(false)
         return
       }
+      if (!waveform) {
+        setLoadError('Este tema no tiene la forma de onda de Rekordbox: sin ella no se puede usar en «Planificar una mezcla».')
+        setLoading(false)
+        return
+      }
       setGrid(gridData)
+      setReal(waveform)
+      setCues(plan)
       if (gtRes.exists && gtRes.groundTruth) {
         const gt: SectionGroundTruth = gtRes.groundTruth
         setBoundaries(gt.boundaries)
@@ -106,30 +118,17 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
   }, [registryTrackId])
 
   if (loading) return <div style={{ color: colors.textDim, fontSize: 13 }}>Cargando la grilla…</div>
-  if (loadError || !grid || !analysisTrackId) return <div style={{ color: colors.danger, fontSize: 13 }}>{loadError}</div>
+  if (loadError || !grid || !real || !analysisTrackId) return <div style={{ color: colors.danger, fontSize: 13 }}>{loadError}</div>
 
   const sections = deriveSections(boundaries, grid)
   const errors = validateBoundaries(boundaries, grid)
   const sortedBoundaries = [...boundaries].sort((a, b) => a.halfQuadratureIndex - b.halfQuadratureIndex)
   const selected = sortedBoundaries.find((b) => b.id === selectedId) ?? null
 
-  const deck: DeckState = {
-    trackIndex: 0,
-    trackName: title,
-    artist,
-    bpm: 0,
-    key: '',
-    durationSeconds: grid.positions[grid.positions.length - 1]?.timeSeconds ?? 0,
-    currentTime: 0,
-    playing: false,
-    skin: 'threeBand',
-    waveform: createMockWaveformSource(1, grid.positions[grid.positions.length - 1]?.timeSeconds ?? 60, 122),
-    beatTimes: grid.positions.map((p) => p.timeSeconds),
-    phraseSegments: [],
-    real: null,
-  }
+  const duration = real.meta.durationSeconds
 
   const markers: Marker[] = [
+    ...(cues?.cues ?? []).map((c): Marker => ({ timeSeconds: c.startSeconds, label: `CUE Q${c.quadrature}`, color: cueHex(c.color), style: 'dashed' })),
     ...sortedBoundaries.map(
       (b): Marker => ({
         timeSeconds: grid.positions[b.halfQuadratureIndex]?.timeSeconds ?? 0,
@@ -153,7 +152,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
 
   function handlePointer(fracX: number) {
     if (!grid) return
-    const rawTime = fracX * deck.durationSeconds
+    const rawTime = fracX * duration
     const nearest = findNearestHalfQuadraturePosition(grid, rawTime)
     if (nearest) setPendingIndex(nearest.beatIndex / 16)
   }
@@ -232,17 +231,30 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
     <div style={pageContentStyle}>
       <SectionHeader title="Secciones para planificar una mezcla" subtitle={`${title} — ${artistLabel(artist)} · de a media cuadratura (0.5Q)`} />
       <button onClick={onClose} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, marginBottom: 16 }}>
-        ← Volver a Preparar
+        ← Volver a Biblioteca
       </button>
 
       <div style={{ marginBottom: 16, maxWidth: 900 }}>
-        <CDJScreen deck={deck} mode="threeBand" isMaster minimal markers={markers} onOverviewPointer={(fracX, phase) => (phase === 'down' || phase === 'move') && handlePointer(fracX)} />
+        <div data-section-waveform style={{ background: '#000', borderRadius: 6, padding: 8, height: 120 }}>
+          <CDJOverview
+            source={{ durationSeconds: duration, resolutionPerSecond: 0, sample: () => 0 }} // never sampled: `real` is drawn
+            real={real}
+            currentTimeSeconds={0}
+            mode="threeBand"
+            pxPerSecond={55}
+            playheadRatio={0.27}
+            minimal
+            markers={markers}
+            onOverviewPointer={(fracX, phase) => (phase === 'down' || phase === 'move') && handlePointer(fracX)}
+          />
+        </div>
+        {cues && <CueLegend />}
       </div>
 
       <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 14 }}>
         Hacé clic en la forma de onda para marcar la media cuadratura más cercana (marca blanca PENDIENTE) y agregala, o elegí un límite de abajo y movelo ahí.
         {pendingIndex != null && (
-          <span style={{ color: colors.text }}> Pendiente: {halfQuadratureIndexToLabel(pendingIndex)}.</span>
+          <span style={{ color: colors.text }}> Pendiente: <b data-pending>{halfQuadratureIndexToLabel(pendingIndex)}</b>.</span>
         )}
       </div>
 

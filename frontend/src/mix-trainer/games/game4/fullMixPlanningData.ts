@@ -32,7 +32,7 @@ import { loadRealTrackWaveform, type RealTrackWaveform } from '../../../data/rea
 import { loadEligibleTracks, type EligibleTrack } from '../../shared/gameData'
 import type { BeatGrid } from '../../shared/pivotMatchTypes'
 import type { SectionGroundTruth } from '../../../prepare/sectionGroundTruth'
-import { loadMemoryCueProjection, type MemoryCueProjection } from './memoryCueColors'
+import { loadMemoryCueProjection, type MemoryCueProjection } from './memoryCues'
 import { apiGetOptional } from '../../../api/client'
 import { SectionGroundTruthGetSchema } from '../../../api/phaSchemas'
 

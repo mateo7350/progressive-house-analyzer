@@ -113,7 +113,7 @@ la zona vacía; textos; pruebas que faltan.
 | # | Pregunta | Mi recomendación |
 |---|---|---|
 | P1 | ¿Borro el código de los juegos 5 y 6? | Respondida: **no**, se actualizan (hecho) |
-| P2 | «Planificar una mezcla» y su editor de secciones: ¿se quedan, se actualizan a las secciones A–E o se sacan? | si no lo usás, sacar los dos |
+| P2 | «Planificar una mezcla» y su editor de secciones: ¿se quedan, se actualizan a las secciones A–E o se sacan? | Respondida: **se actualizan**, no se sacan (hecho) |
 | P3 | ¿Borro el código de gestión de librerías? | sí |
 | P4 | ¿Saco «Tema por tema»? Lo propio es volver a analizar temas ya analizados (y desde ahí se abre el editor de P2) | sí, si el re-análisis no lo usás |
 | P5 | Para sacar un tema hay «Quitar de PHA», «Eliminar» y «Olvidar». ¿Qué querés poder hacer desde dónde? | un solo «Sacar tema», en Biblioteca, que pregunte si también de Rekordbox |
@@ -155,6 +155,16 @@ la zona vacía; textos; pruebas que faltan.
 - Se mantienen tiempo, vidas, racha, récord y fin del juego. Prueba en navegador: `walk.spec` «Entrenamiento · …».
 - **Se borró:** el código M/V/R (letras, sus combinaciones, los tres niveles «Compatible / Atención / Muy cargado»),
   `shared/LetterGlossary.tsx`, sus pruebas y la excepción de estos juegos en el guardián de términos.
+
+## «Planificar una mezcla» y su editor (hecho)
+
+- El juego y el editor no tenían el código de colores viejo: los marcadores salen del plan actual. Ahora los dos usan la
+  única tabla de colores (`shared/colorSystem.ts`) y muestran qué significa cada color (`shared/CueLegend.tsx`).
+- El editor dibujaba una onda inventada dentro de un reproductor de adorno; ahora es la onda de Rekordbox con los cues
+  del plan. Textos del juego en castellano.
+- Las secciones de ese editor (medias cuadraturas, sin nombre) **siguen aparte** de las marcas A–E de Preparar.
+- Prueba en navegador: `walk.spec` «Planificar una mezcla» y «section editor».
+- **Se borró:** la tabla de colores duplicada (`MEMORY_CUE_COLOR_HEX`) y la onda y el reproductor inventados del editor.
 
 ## Qué se borró
 
