@@ -120,7 +120,7 @@ test('the five sections open without a single error', async ({ page }) => {
   for (const label of ['Biblioteca', 'Descubrir', 'Preparar', 'Entrenamiento', 'Ajustes']) {
     await nav(page, label).click()
     await settle(page, 2500)
-    if (label === 'Preparar') for (const sub of ['Sin analizar', 'Tema por tema']) { await page.locator('main button', { hasText: sub }).first().click(); await settle(page, 1500) }
+    if (label === 'Preparar') { await page.locator('main button', { hasText: 'Sin analizar' }).first().click(); await settle(page, 1500) }
     sections[label] = 'opened'
     const issues = await w.check()
     expect(issues, `${label}: ${issues.join(' | ')}`).toEqual([])
@@ -153,7 +153,7 @@ test('Prepare: 3 zones (Para revisar / Listos para escribir / Avisos), every tra
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await nav(page, 'Preparar').click()
   await waitLoaded(page)
-  // the old tabs are gone: only «Sin analizar» / «Tema por tema» remain next to the zones
+  // the old tabs are gone: only «Sin analizar» remains next to the zones
   for (const stale of ['Review', 'Escribir']) expect(await page.locator('main button', { hasText: new RegExp(`^${stale}$`) }).count(), `«${stale}» is no longer a tab`).toBe(0)
   for (const z of ['revisar', 'escribir', 'avisos'] as const) await expect(zoneCard(page, z)).toBeVisible()
   await expect(zoneCard(page, 'avisos')).toContainText(/temas? que PHA no puede escribir así/)

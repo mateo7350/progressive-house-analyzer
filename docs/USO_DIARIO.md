@@ -10,7 +10,7 @@
    - **Para revisar**: las *preguntas* que solo vos podés responder (compás, frase, voz, conflicto de cue). El número cuenta preguntas, no temas.
    - **Listos para escribir**: los temas cuya escritura *cambiaría algo en Rekordbox*. **No hay que aprobar nada.** Un tema ya escrito y al día no aparece.
    - **Avisos**: temas que necesitan algo *fuera de PHA* (importarlos o analizarlos en Rekordbox, un error del sistema). No hay nada que responder acá.
-   Si el track es nuevo, analizalo primero con *Analizar* (Preparar → Tema por tema).
+   Si el track es nuevo, analizalo primero (Preparar → Sin analizar).
 5. **Respondé las preguntas** (Para revisar → *Empezar a responder*). Se muestran **de a una**, con «Pregunta 2 de 3 de este tema · 12 de 34».
    - Voz: **S** = sí hay voz, **N** = no hay voz, **U** = *Que decida PHA*. Si hay varios tramos de voz seguidos, una tarjeta los responde juntos; **Uno por uno** los separa.
    - Compás / frase: elegí un candidato (**1–9**) y escuchá con **Espacio**. Si no podés saberlo: *Usá la grilla de Rekordbox* (compás) o *Dejá las frases como están* (frase). El compás es «¿dónde cae el primer tiempo fuerte?»; la frase es «¿dónde arranca un bloque de 4 compases?».

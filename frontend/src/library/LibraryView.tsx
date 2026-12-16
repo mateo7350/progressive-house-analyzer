@@ -18,6 +18,8 @@ import PhasesView from './PhasesView'
 import { ColorLegend } from './trackBits'
 import { flattenTree, formatDuration, matchesQuery, nextSort, phasePlaylists, playlistNode, PLAYLIST_PREFIX, rowsFor, sortRows, totalSeconds, type Sort, type TrackRow } from './playlistView'
 import TrackDetail from './TrackDetail'
+import SectionGroundTruthEditor from '../prepare/SectionGroundTruthEditor'
+import { splitArtistTitle } from '../prepare/reviewLogic'
 import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend } from './libraryUnanalyzedLogic'
 import { readLocalAudioTags } from './localWavTags'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
@@ -92,6 +94,7 @@ export default function LibraryView({
   setMode: (m: LibraryMode) => void
 }) {
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const [planningEditor, setPlanningEditor] = useState<{ registryTrackId: string; name: string } | null>(null)
   const [sort, setSort] = useState<Sort | null>(null)
   const [view, setView] = useState<PlaylistView | null>(null)
   const [viewError, setViewError] = useState('')
@@ -479,6 +482,11 @@ export default function LibraryView({
     })
   }
 
+  if (planningEditor) {
+    const { artist, title } = splitArtistTitle(planningEditor.name)
+    return <SectionGroundTruthEditor registryTrackId={planningEditor.registryTrackId} title={title} artist={artist} onClose={() => setPlanningEditor(null)} />
+  }
+
   return (
     // the window's height: the content scrolls on its own and the open track and the legend stay below it
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -856,6 +864,7 @@ export default function LibraryView({
             previewError={opened.entry ? review.previewErrors[opened.entry.key] : undefined}
             loadPreview={(k) => void review.loadPreview(k)}
             onClose={() => setOpenKey(null)}
+            onEditPlanningSections={(registryTrackId) => setPlanningEditor({ registryTrackId, name: opened.entry!.name })}
             onOpenInPrepare={onOpenTrack && opened.entry ? () => onOpenTrack(opened.entry!.key) : undefined}
             onRemove={opened.entry && registryInfoByKey.has(opened.entry.key) ? () => void startRemovePreview([opened.entry!.key]) : undefined}
           />

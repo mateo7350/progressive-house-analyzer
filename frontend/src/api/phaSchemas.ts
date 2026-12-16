@@ -56,14 +56,6 @@ export const SendQueueStopSchema = SendQueueSchema.extend({ ok: z.boolean(), mes
 
 export const QueueAddSchema = z.looseObject({})
 
-// ---- analysis run / status
-export const AnalysisRunStartSchema = z.looseObject({ runId: str, error: str.nullish() })
-export const AnalysisRunErrorSchema = z.looseObject({ error: str.nullish() })
-export const AnalysisStatusSchema = z.looseObject({
-  status: z.looseObject({ stage: str.nullish() }).nullish(),
-  summary: z.looseObject({ final_status: z.enum(['READY', 'MANUAL_REVIEW', 'FAILED']) }).nullish(),
-})
-
 // ---- track registry summaries (devserver/trackRegistryStore.ts TrackSummary)
 export const TrackSummarySchema = z.looseObject({
   registryTrackId: str,

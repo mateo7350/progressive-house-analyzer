@@ -46,54 +46,6 @@ export function createAnalysisProxyApi(worker: AnalysisQueueWorker = new Analysi
       res.end(JSON.stringify(body))
     }
 
-    // ---- Compat shim: the lone "Analyze" button (PrepareView.tsx), "Analizar seleccionados"
-    // (BatchAnalyzeDialog.tsx) and "Reanalizar" (ReviewSection.tsx) all still call phaAnalysis.ts's
-    // runPhaAnalysis(), which POSTs here and polls /status - unchanged on the CLIENT side. What changed is that
-    // this now enqueues one item into the SAME shared queue/lock as "Analizar todos" (point 6), instead of
-    // spawning its own execFile per request - so none of those three call sites can race "Analizar todos" (or
-    // each other) into running Melody/Vocal twice at once.
-    if (reqUrl.pathname === '/api/pha-analysis/run' && req.method === 'POST') {
-      let body: Record<string, unknown>
-      try {
-        let raw = ''
-        for await (const chunk of req) raw += chunk
-        body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
-      } catch {
-        sendJson(400, { error: 'invalid_json_body' })
-        return
-      }
-      const audioPath = String(body.audioPath ?? '')
-      const sourceUrl = body.sourceUrl ? String(body.sourceUrl) : null
-      const force = body.force === true
-      if (!audioPath) {
-        sendJson(400, { error: 'missing_audioPath' })
-        return
-      }
-      const { addedIds } = worker.enqueue([{ audioPath, sourceUrl, force, label: audioPath.split(/[\\/]/).pop() || audioPath }])
-      sendJson(202, { runId: addedIds[0] })
-      return
-    }
-
-    if (reqUrl.pathname === '/api/pha-analysis/status' && req.method === 'GET') {
-      const runId = reqUrl.searchParams.get('runId') || ''
-      const current = worker.status()
-      const item = current.items.find((i) => i.id === runId)
-      if (!item) {
-        sendJson(404, { error: 'unknown_runId' })
-        return
-      }
-      if (item.status === 'queued' || item.status === 'running') {
-        sendJson(200, { status: { stage: item.status === 'running' ? current.currentStage : null }, summary: null })
-        return
-      }
-      const summary =
-        item.status === 'done'
-          ? { final_status: 'READY', track_id: item.trackId, output_dir: item.outputDir, finished_at: item.finishedAt }
-          : { final_status: 'FAILED', error: item.error }
-      sendJson(200, { status: null, summary })
-      return
-    }
-
     if (reqUrl.pathname === '/api/pha-analysis/queue' && req.method === 'GET') {
       sendJson(200, worker.status())
       return

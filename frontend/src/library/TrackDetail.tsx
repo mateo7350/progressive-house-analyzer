@@ -10,6 +10,8 @@ import CDJOverview from '../dj-ui/CDJOverview'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from '../prepare/ScrubbablePlayer'
 import { reviewApi } from '../prepare/reviewApi'
 import { silentWaveformSource, toRealTrackWaveform } from '../prepare/reviewWaveformAdapter'
+import { apiGet } from '../api/client'
+import { ByPathSchema } from '../api/phaSchemas'
 import {
   avisoOf, avisoWhy, cdjDetailDragMs, cdjDetailMsAtX, cueClipUrl, cueMarkers, cueSectionSpans, gridMarkers, mmSs, overviewMsAtFrac,
   toThreeBandWaveform, type QuestionIndex, type ReviewPreview, type ThreeBandWaveform,
@@ -21,7 +23,7 @@ import { Dot, hexOf, Stars } from './trackBits'
 const PX_PER_SECOND = 55
 const PLAYHEAD_RATIO = 0.27
 
-export default function TrackDetail({ row, qi, playlists, preview, previewError, loadPreview, onClose, onOpenInPrepare, onRemove }: {
+export default function TrackDetail({ row, qi, playlists, preview, previewError, loadPreview, onClose, onOpenInPrepare, onRemove, onEditPlanningSections }: {
   row: TrackRow
   qi: QuestionIndex
   playlists: string[]
@@ -31,6 +33,8 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
   onClose: () => void
   onOpenInPrepare?: () => void
   onRemove?: () => void
+  /** Opens the section editor of «Planificar una mezcla» (only for tracks PHA has in its registry). */
+  onEditPlanningSections: (registryTrackId: string) => void
 }) {
   const { entry, rb } = row
   const waveKey = row.contentId ?? entry?.key ?? null
@@ -52,6 +56,16 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
     })
     return () => { cancelled = true }
   }, [waveKey])
+
+  const [registryTrackId, setRegistryTrackId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!entry?.path) return
+    let cancelled = false
+    apiGet(`/api/tracks/by-path?path=${encodeURIComponent(entry.path)}`, ByPathSchema)
+      .then((body) => { if (!cancelled) setRegistryTrackId(body.registryTrackId) })
+      .catch(() => undefined) // not registered: no button
+    return () => { cancelled = true }
+  }, [entry?.path])
 
   const player = useRef<ScrubbablePlayerHandle>(null)
   const hasAudio = !!entry && !entry.audioMissing
@@ -105,6 +119,7 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
         <Dot color={row.color} />
         <span style={{ flex: 1 }} />
         {onOpenInPrepare && <button style={buttonSmall} onClick={onOpenInPrepare}>Abrir en Preparar</button>}
+        {registryTrackId && <button style={buttonSmall} onClick={() => onEditPlanningSections(registryTrackId)}>Secciones para «Planificar una mezcla»</button>}
         {onRemove && <button style={{ ...buttonSmall, color: colors.danger }} onClick={onRemove}>Quitar de PHA</button>}
         <button aria-label="Cerrar detalle" onClick={onClose} style={{ ...buttonSmall, padding: '3px 6px' }}>
           <X size={12} />
