@@ -145,3 +145,5 @@ Todo en `design-v1`, sin push y sin tocar datos reales (los archivos de `data/` 
 - **Registro automático de las descargas en un `.m3u8`** y la «playlist de descarga activa» que todavía decidía qué pestaña abría Review. Los `.m3u8` existentes quedan y siguen agrupando sus temas.
 - **Panel «Importar librería vieja»** con su trabajo de importación y los scripts que solo usaba él (decisión 7).
 - **«Quitar de PHA», «Eliminar» y «Olvidar»**, reemplazados por **«Sacar tema»** (decisión 5): dos diálogos, el panel de Biblioteca y los comandos de borrar/olvidar de a uno. Arregla de paso que «Quitar de PHA» movía el archivo de audio de un tema que seguía en Rekordbox.
+
+- **Destino fijo de Ajustes** («Playlist de Rekordbox»: playlist y carpeta) con su ruta de carpetas y el archivo de configuración que leía el envío a Rekordbox. Ahora la playlist se elige al importar (Descubrir y «Agregar archivos»), sin opción por defecto: tus fases, otra playlist, una nueva o «Decidir después» (queda en «Sin playlist»).

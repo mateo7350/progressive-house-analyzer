@@ -56,6 +56,13 @@ export const SendQueueStopSchema = SendQueueSchema.extend({ ok: z.boolean(), mes
 
 export const QueueAddSchema = z.looseObject({})
 
+// ---- where an import can go (review_api.py cmd_playlists): Rekordbox's playlists and folders, each with its path
+export const PlaylistDestinationsSchema = z.looseObject({
+  playlists: z.array(z.object({ id: str, path: str })),
+  folders: z.array(z.object({ id: str, path: str })),
+})
+export type PlaylistDestinations = z.infer<typeof PlaylistDestinationsSchema>
+
 // ---- track registry summaries (devserver/trackRegistryStore.ts TrackSummary)
 export const TrackSummarySchema = z.looseObject({
   registryTrackId: str,
@@ -67,6 +74,7 @@ export const TrackSummarySchema = z.looseObject({
   rekordboxStatus: z.enum(['imported', 'sent_pending_analysis', 'analyzed']).nullable(),
   rating: num.nullable(),
   color: str.nullable(),
+  playlistName: str.nullable(),
   isForgotten: z.boolean(),
 })
 export type TrackSummary = z.infer<typeof TrackSummarySchema>
@@ -77,7 +85,7 @@ export const ByPathSchema = z.looseObject({ registryTrackId: str.nullable() })
 const msgErr = { message: str.nullish(), error: str.nullish() }
 export const CheckAnalyzedSchema = z.looseObject({ rekordboxOpen: z.boolean().optional(), ...msgErr })
 export const SendActionSchema = z.object({
-  registry_track_id: str, title: str, audio_path: str, rating: num, color: str, playlist_name: str, folder_name: str.nullable(),
+  registry_track_id: str, title: str, audio_path: str, rating: num, color: str, playlist: str.nullable(),
 })
 export type SendAction = z.infer<typeof SendActionSchema>
 export const SendPlanSchema = z.looseObject({ actions: z.array(SendActionSchema).optional().transform((v) => v ?? []), ...msgErr })
@@ -94,7 +102,8 @@ const RawSidecarSchema = z.looseObject({
   title: z.string().optional(),
   artist: z.string().optional(),
   release: z.string().optional(),
-  rating: z.string().optional(),
+  // a number in the files «Agregar archivos» wrote until 2026-12-16
+  rating: z.union([z.string(), z.number()]).optional().transform((v) => (v === undefined ? undefined : String(v))),
   color: z.string().optional(),
   comment: z.string().optional(),
   acquisition: z.string().optional(),

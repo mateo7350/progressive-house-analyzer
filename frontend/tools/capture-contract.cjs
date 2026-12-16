@@ -92,8 +92,7 @@ async function main() {
   for (const [name, p, schema, state] of [
     ['health', 'health', 'Health', 'sandbox health check'],
     ['unanalyzed-tracks', 'unanalyzed-tracks', 'Unanalyzed', 'tracks in Rekordbox PHA has not analyzed'],
-    ['playlist-folders', 'playlist-folders', 'PlaylistFolders', 'Rekordbox closed -> readable'],
-    ['playlists', 'playlists', 'RealPlaylists', 'Rekordbox closed -> readable'],
+    ['playlists', 'playlists', 'PlaylistDestinations', 'Rekordbox closed -> readable'],
     ['playlist-view', 'playlist-view', 'PlaylistView', 'Rekordbox tree and collection'],
   ]) save({ name, state, method: 'GET', url: `${API}/${p}`, schema, response: await call('GET', `${API}/${p}`) })
 

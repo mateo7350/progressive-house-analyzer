@@ -27,14 +27,13 @@ export interface PhaApiOptions {
    * track into the REAL master.db, because "pausar la cola" was the only protection and a tick won the race
    * before the pause landed - see sendToRekordboxQueueWorker.stop()'s own docstring for the fix to that specific
    * race). STRUCTURAL rule from here on: any future live test of this queue (or of the analyzed-poller) MUST set
-   * these three from frontend/.env.local (PHA_SEND_TO_REKORDBOX_DB_PATH / _REGISTRY_PATH / _CONFIG_PATH, read in
+   * these two from frontend/.env.local (PHA_SEND_TO_REKORDBOX_DB_PATH / _REGISTRY_PATH, read in
    * vite.config.ts/server/phaServer.ts, same pattern as PHA_PYTHON_WORKERS) so the WHOLE running app - every
    * click, not just a one-off Node script - operates against a synthetic Rekordbox-schema SQLite db + registry
    * copy, never the real master.db, with no "pause in time" step required at all. Unset (the default) means real
    * production behavior, unchanged. */
   sendToRekordboxDbPath?: string
   sendToRekordboxRegistryPath?: string
-  sendToRekordboxConfigPath?: string
 }
 
 /** GET here answers {"app":"pha",...}: how a second start recognises an already running PHA on its port. */
@@ -79,7 +78,6 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
   // from a previous crash and always leaves the send queue paused (the next Discover import resumes it).
   const trackRegistry = createTrackRegistryProxyApi(
     new SendToRekordboxQueueWorker({
-      dbPath: options.sendToRekordboxDbPath, registryPath: options.sendToRekordboxRegistryPath, configPath: options.sendToRekordboxConfigPath,
     }),
     new RekordboxAnalyzedPoller({ dbPath: options.sendToRekordboxDbPath, registryPath: options.sendToRekordboxRegistryPath }),
   )

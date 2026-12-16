@@ -1,10 +1,13 @@
 // What the Library screen lists: Rekordbox's own playlists (read-only), in their own order. Pure, so it is tested
 // without rendering.
-import { avisoOf, AVISO_META, categoryOf, isReadyToWrite, type PlaylistGroup, type QuestionIndex, type ReviewEntry } from '../prepare/reviewLogic'
+import type { PlaylistView } from '../api/reviewSchemas'
+import { avisoOf, AVISO_META, categoryOf, isReadyToWrite, normalizePath, type PlaylistGroup, type QuestionIndex, type ReviewEntry } from '../prepare/reviewLogic'
 
 /** Rail entry: null = every track, 'pending' = Discover imports PHA has not analyzed yet, otherwise a group id. */
 export type PlaylistSelection = string | null
 export const PENDING_SELECTION = 'pending'
+/** PHA's group of tracks in no playlist (playlists_readonly.py). */
+export const NO_PLAYLIST_GROUP = 'none'
 
 export interface RailItem {
   id: string
@@ -19,6 +22,19 @@ export function railItems(groups: PlaylistGroup[]): RailItem[] {
     const parts = g.kind === 'rekordbox' ? g.name.split(' > ') : [g.kind === 'none' ? g.name : g.label]
     return { id: g.id, label: parts[parts.length - 1] ?? g.name, folder: parts.slice(0, -1).join(' > '), count: g.total }
   })
+}
+
+/** The rail with the imports that are in no playlist counted under "Sin playlist" (added if the group is empty). */
+export function railWithLoose(rail: RailItem[], loose: number): RailItem[] {
+  if (loose === 0) return rail
+  if (!rail.some((r) => r.id === NO_PLAYLIST_GROUP)) return [...rail, { id: NO_PLAYLIST_GROUP, label: 'Sin playlist', folder: '', count: loose }]
+  return rail.map((r) => (r.id === NO_PLAYLIST_GROUP ? { ...r, count: r.count + loose } : r))
+}
+
+/** Audio paths of every track that is in some playlist of Rekordbox. */
+export function pathsInPlaylists(view: PlaylistView | null): Set<string> {
+  const paths = (view?.tree ?? []).filter((n) => n.kind === 'playlist').flatMap((n) => n.contentIds).map((id) => view?.tracks[id]?.path ?? '')
+  return new Set(paths.filter(Boolean).map(normalizePath))
 }
 
 /** The tracks of the selection: a Rekordbox playlist in its own order, anything else as the list came. */

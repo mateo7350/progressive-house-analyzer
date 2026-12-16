@@ -29,7 +29,7 @@ export type RunPython = (command: string, payload: Record<string, unknown>) => P
 export const WORKER_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   'health',
   'preview', 'delete-preview-batch', 'waveform-3band', 'unanalyzed-tracks', 'review-list',
-  'question-list', 'playlist-folders', 'playlists', 'playlist-view',
+  'question-list', 'playlists', 'playlist-view',
 ])
 
 export const LONG_COMMANDS: ReadonlySet<string> = new Set(['review-list', 'unanalyzed-tracks', 'question-list'])

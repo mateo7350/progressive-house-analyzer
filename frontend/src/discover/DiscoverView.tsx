@@ -35,6 +35,9 @@ import { openInBandcampLabel } from './discoverViewLogic'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { apiFetchJson, apiTry } from '../api/client'
 import { DiscardedListSchema, DiscardResultSchema, ImportResultSchema, type DiscardedItem } from '../api/discoverSchemas'
+import DestinationPicker, { useDestinations } from '../library/DestinationPicker'
+import { destinationValue, NO_DESTINATION, type DestinationDraft } from '../library/destinationLogic'
+import { DESTINATION_TEXTS } from '../app/texts'
 
 const provider = new BandcampDiscoveryProvider()
 const collectionProvider = new BandcampSubsonicCollectionProvider()
@@ -135,6 +138,7 @@ interface ClassifyState {
   rating?: number
   color?: RekordboxColor
   comment: string
+  destination?: DestinationDraft
 }
 
 
@@ -152,6 +156,7 @@ interface ImportResult {
 }
 
 export default function DiscoverView({ onImported }: { onImported?: (result: ImportResult) => void } = {}) {
+  const destinations = useDestinations()
   const [query, setQuery] = useState('')
   const [genre, setGenre] = useState('all')
   // Only Free/NYP $0 is a live, client-side filter over `allResults` -
@@ -444,6 +449,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
     setImportError((prev) => ({ ...prev, [result.id]: '' }))
     try {
       const c = classify[result.id] ?? { comment: '' }
+      const destination = destinationValue(c.destination ?? NO_DESTINATION)
       const res = await apiFetchJson('/api/bandcamp-proxy/import', {
         method: 'POST',
         headers: {
@@ -457,6 +463,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           'X-PHA-Rating': encodeURIComponent(String(c.rating ?? '')),
           'X-PHA-Color': encodeURIComponent(c.color ?? ''),
           'X-PHA-Comment': encodeURIComponent(c.comment ?? ''),
+          'X-PHA-Destination': encodeURIComponent(destination ?? ''),
         },
         rawBody: file,
       })
@@ -687,10 +694,15 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           // 2026-10-07 (Discover "Fase 1" point 1): rating AND color are mandatory before importing - the backend
           // already refuses an import without both (defense in depth), but disabling it here is what actually
           // stops the user from trying and makes the reason visible instead of a failed request.
-          const missingClassification = !c.rating || !c.color
+          const missingClassification = !c.rating || !c.color || !destinationValue(c.destination ?? NO_DESTINATION)
           const importDisabled = impState === 'importing' || missingClassification
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <DestinationPicker
+                value={c.destination ?? NO_DESTINATION}
+                onChange={(destination) => setClassifyField(r.id, { destination })}
+                destinations={destinations}
+              />
               <button
                 onClick={() => handleOpenInBandcamp(r)}
                 style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
@@ -727,7 +739,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 />
               </label>
               {missingClassification && impState !== 'importing' && (
-                <div style={{ fontSize: 10.5, color: colors.warn }}>Elegí un rating y un color antes de importar.</div>
+                <div style={{ fontSize: 10.5, color: colors.warn }}>{DESTINATION_TEXTS.missingInDiscover}</div>
               )}
               {impState === 'importing' && <LoadingIndicator label="Importando…" />}
               {impState === 'error' && <LoadingErrorNotice message={importError[r.id] ?? 'Error desconocido'} />}

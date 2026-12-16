@@ -28,6 +28,24 @@ def normalize_path(p: str | None) -> str:
     return str(p or "").replace("\\", "/").rstrip("/").lower()
 
 
+def playlist_paths(session, tables) -> tuple[dict[str, str], dict[str, str]]:
+    """({playlist id: path}, {folder id: path}) for every normal playlist, empty ones too, and every folder; the path
+    is "Folder > Playlist". Smart lists are left out: nothing can be added to them. Query-only."""
+    by_id = {str(r.ID): r for r in session.query(tables.DjmdPlaylist).all() if not getattr(r, "rb_local_deleted", 0)}
+
+    def path_of(r) -> str:
+        names, seen = [], set()
+        while r is not None and str(r.ID) not in seen:
+            seen.add(str(r.ID))
+            names.append(str(r.Name))
+            r = by_id.get(str(r.ParentID))
+        return " > ".join(reversed(names))
+
+    playlists = {i: path_of(r) for i, r in by_id.items() if int(r.Attribute) == PLAYLIST_ATTRIBUTE}
+    folders = {i: path_of(r) for i, r in by_id.items() if int(r.Attribute) == FOLDER_ATTRIBUTE}
+    return playlists, folders
+
+
 def read_rekordbox_playlists(session, tables) -> list[dict]:
     """[{id, name, path, content_ids}] for every normal playlist that has tracks, in the playlist's own order.
     Query-only."""

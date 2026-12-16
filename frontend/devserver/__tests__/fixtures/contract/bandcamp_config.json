@@ -7,9 +7,7 @@
  "schema": "LocalConfig",
  "httpStatus": 200,
  "body": {
-  "newOfficialLibraryPath": "",
-  "rekordboxTargetPlaylistName": "",
-  "rekordboxTargetFolderName": null
+  "newOfficialLibraryPath": ""
  },
  "note": null
 }

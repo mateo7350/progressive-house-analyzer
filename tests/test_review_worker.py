@@ -137,7 +137,7 @@ class RealWorkerProcessTests(unittest.TestCase):
         self.assertEqual(self.ask({"id": 7, "control": "invalidate"}), {"id": 7, "result": {"ok": True}})
         self.proc.stdin.write(b"this is not json\n"); self.proc.stdin.flush()
         self.assertEqual(json.loads(self.proc.stdout.readline())["result"]["error"], "BAD_REQUEST")
-        for command in ("question-list", "playlist-folders"):
+        for command in ("question-list", "playlists"):
             cli = subprocess.run([str(RB_PYTHON), str(WRITERS / "review_api.py"), command], input=b"{}", capture_output=True, cwd=ROOT)
             self.assertEqual(self.ask({"id": 9, "command": command, "payload": {}})["result"], json.loads(cli.stdout.decode("utf-8")))
 

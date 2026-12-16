@@ -25,7 +25,7 @@ but the Registry's own "did this get sent" bookkeeping might lag and needs a hum
 
 Usage:
     .venv-rekordbox-audit/Scripts/python.exe send_to_rekordbox_v1.py --registry-track-ids ID1 [ID2 ...] [--apply]
-        [--db-path P] [--registry-path P] [--config-path P]
+        [--db-path P] [--registry-path P]
 
     .venv-rekordbox-audit/Scripts/python.exe send_to_rekordbox_v1.py --check-analyzed [--registry-path P] [--db-path P]
         Read-only: for every entry with rekordbox_status == "sent_pending_analysis", checks whether Rekordbox has
@@ -45,13 +45,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 
+import playlists_readonly as pl  # noqa: E402
 import rekordbox_sync as sync  # noqa: E402
 import review_decisions as rd  # noqa: E402
 import wav_info_tags as wit  # noqa: E402
 from src.track_registry import DEFAULT_REGISTRY_PATH, TrackRegistry, strip_artist_prefix  # noqa: E402
 
 OUT_ROOT = ROOT / "output" / "send_to_rekordbox_v1"
-CONFIG_PATH = ROOT / "frontend" / ".local" / "pha-config.json"
 # DjmdColor.ID (string) <-> color name - matches the real DjmdColor table (verified 2026-10-07) and the frontend's
 # own RekordboxColor order ('pink'|'red'|'orange'|'yellow'|'green'|'aqua'|'blue'|'purple').
 COLOR_NAME_TO_DJMD_COLOR_ID = {"pink": "1", "red": "2", "orange": "3", "yellow": "4", "green": "5", "aqua": "6", "blue": "7", "purple": "8"}
@@ -61,28 +61,25 @@ class SendError(RuntimeError):
     pass
 
 
-def _local_config(config_path: Path) -> dict:
-    if not config_path.is_file():
-        return {}
-    try:
-        return json.loads(config_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+def _destination_problem(path: str, playlists: dict[str, str], folders: dict[str, str]) -> str | None:
+    """Why ``path`` cannot be used as a destination, or None: it is one playlist, or it can be created."""
+    if list(playlists.values()).count(path) > 1:
+        return f"hay más de una playlist {path!r} en Rekordbox y no sé cuál es"
+    if path in playlists.values():
+        return None
+    parent, _, name = path.rpartition(" > ")
+    if not name.strip():
+        return f"nombre de playlist inválido: {path!r}"
+    if parent and list(folders.values()).count(parent) != 1:
+        return f"la carpeta {parent!r} no existe en Rekordbox (o hay más de una con ese nombre)"
+    return None
 
 
-def resolve(session, tables, registry: TrackRegistry, registry_track_ids: list[str], config: dict) -> tuple[list[dict], str | None]:
-    """Read-only validation against master.db AND the Registry; returns (one action dict per track, folder_id or
-    None for root). Raises SendError - nothing written - the moment anything doesn't check out."""
-    default_playlist = str(config.get("rekordboxTargetPlaylistName") or "").strip()
-    folder_name = str(config.get("rekordboxTargetFolderName") or "").strip() or None
-
-    folder_id = None
-    if folder_name:
-        folder = session.query(tables.DjmdPlaylist).filter_by(Name=folder_name, Attribute=1).one_or_none()
-        if folder is None:
-            raise SendError(f"la carpeta {folder_name!r} configurada en Settings no existe en Rekordbox - nada se envía")
-        folder_id = str(folder.ID)
-
+def resolve(session, tables, registry: TrackRegistry, registry_track_ids: list[str]) -> list[dict]:
+    """Read-only validation against master.db AND the Registry; one action dict per track. Each goes to the playlist
+    chosen when it was imported (its path), or to none ("Decidir después"). Raises SendError - nothing written - the
+    moment anything doesn't check out."""
+    playlists, folders = pl.playlist_paths(session, tables)
     actions: list[dict] = []
     seen_paths: set[str] = set()
     for rid in registry_track_ids:
@@ -97,9 +94,10 @@ def resolve(session, tables, registry: TrackRegistry, registry_track_ids: list[s
         color_id = COLOR_NAME_TO_DJMD_COLOR_ID.get(dc.color or "")
         if color_id is None:
             raise SendError(f"{rid}: color {dc.color!r} inválido o ausente - nada se envía")
-        playlist_name = (dc.playlist_name or default_playlist or "").strip()
-        if not playlist_name:
-            raise SendError(f"{rid}: sin playlist destino (ni guardada al importar, ni configurada en Settings) - nada se envía")
+        destination = (dc.playlist_name or "").strip() or None
+        problem = _destination_problem(destination, playlists, folders) if destination else None
+        if problem:
+            raise SendError(f"{rid}: {problem} - nada se envía")
         audio_path = Path(entry.path.current_audio_path)
         if not audio_path.is_file():
             raise SendError(f"{rid}: el archivo no existe en disco: {audio_path} - nada se envía")
@@ -124,17 +122,27 @@ def resolve(session, tables, registry: TrackRegistry, registry_track_ids: list[s
             "registry_track_id": rid, "title": title, "artist": artist,
             "title_source": "wav_tag" if wav_tags.get("INAM") else "registry", "audio_path": str(audio_path),
             "rating": dc.rating, "color": dc.color, "color_id": color_id,
-            "playlist_name": playlist_name, "folder_name": folder_name,
+            "playlist": destination,
         })
-    return actions, folder_id
+    return actions
 
 
-def _find_or_create_playlist(db, tables, name: str, folder_id: str | None):
-    parent_filter = {"ParentID": folder_id} if folder_id else {"ParentID": "root"}
-    existing = db.session.query(tables.DjmdPlaylist).filter_by(Name=name, Attribute=0, **parent_filter).one_or_none()
-    if existing is not None:
-        return existing
-    return db.create_playlist(name, parent=folder_id)
+def _append_to_playlist(db, tables, playlist, content) -> None:
+    """Adds the track after the last one, without renumbering the others. pyrekordbox numbers it "count + 1", which
+    lands in the middle of a playlist whose numbering has gaps."""
+    songs = db.session.query(tables.DjmdSongPlaylist).filter_by(PlaylistID=str(playlist.ID)).all()
+    last = max((int(s.TrackNo or 0) for s in songs), default=0)
+    song = db.add_to_playlist(playlist, content)
+    song.TrackNo = max(last + 1, int(song.TrackNo))
+
+
+def _find_or_create_playlist(db, tables, path: str):
+    playlists, folders = pl.playlist_paths(db.session, tables)
+    found = next((i for i, p in playlists.items() if p == path), None)
+    if found is not None:
+        return db.session.query(tables.DjmdPlaylist).filter_by(ID=found).one()
+    parent, _, name = path.rpartition(" > ")
+    return db.create_playlist(name.strip(), parent=next(i for i, p in folders.items() if p == parent) if parent else None)
 
 
 def _real_tag(value):
@@ -153,15 +161,15 @@ def _get_or_create_artist(db, tables, name: str):
     return db.add_artist(name=name)
 
 
-def _readback_one(session, tables, db, content_id: str, playlist_id: str, action: dict) -> bool:
+def _readback_one(session, tables, db, content_id: str, playlist_id: str | None, action: dict) -> bool:
     c = session.query(tables.DjmdContent).filter_by(ID=content_id).one()
-    songs = db.get_playlist_songs(PlaylistID=playlist_id).all()
+    in_place = playlist_id is None or any(s.ContentID == content_id for s in db.get_playlist_songs(PlaylistID=playlist_id).all())
     artist_ok = True
     if action.get("artist"):
         artist_row = session.query(tables.DjmdArtist).filter_by(ID=c.ArtistID).one_or_none() if c.ArtistID else None
         artist_ok = artist_row is not None and artist_row.Name == action["artist"]
     return (c.Title == action["title"] and c.Rating == action["rating"] and c.ColorID == action["color_id"]
-            and artist_ok and any(s.ContentID == content_id for s in songs))
+            and artist_ok and in_place)
 
 
 def cmd_check_analyzed(registry_path: Path, db_path: Path) -> dict:
@@ -210,7 +218,6 @@ def main(argv=None) -> int:
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--db-path", type=Path, default=None, help="default: the real Rekordbox master.db")
     parser.add_argument("--registry-path", type=Path, default=DEFAULT_REGISTRY_PATH)
-    parser.add_argument("--config-path", type=Path, default=CONFIG_PATH)
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     db_path = sync.db_path_or_default(args.db_path)
@@ -222,7 +229,6 @@ def main(argv=None) -> int:
     if not args.registry_track_ids:
         raise SendError("--registry-track-ids (o --check-analyzed) es requerido")
 
-    config = _local_config(args.config_path)
     Rekordbox6Database, tables, rekordbox_pid = sync._db_modules()
     if rekordbox_pid():
         raise SendError("BLOCKED_REKORDBOX_OPEN: cerrá Rekordbox (y su Agent) primero - nada se escribió")
@@ -230,7 +236,7 @@ def main(argv=None) -> int:
     registry = TrackRegistry.load(args.registry_path)
     db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
     try:
-        actions, folder_id = resolve(db.session, tables, registry, args.registry_track_ids, config)
+        actions = resolve(db.session, tables, registry, args.registry_track_ids)
     finally:
         sync._release_db(db)
 
@@ -258,20 +264,21 @@ def main(argv=None) -> int:
     db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
     results = []
     try:
-        playlist_cache: dict[tuple[str, str | None], object] = {}
+        targets: dict[str, object] = {}
         for a in actions:
-            key = (a["playlist_name"], a["folder_name"])
-            if key not in playlist_cache:
-                playlist_cache[key] = _find_or_create_playlist(db, tables, a["playlist_name"], folder_id)
-            pl = playlist_cache[key]
+            path = a["playlist"]
+            if path and path not in targets:
+                targets[path] = _find_or_create_playlist(db, tables, path)
+            target = targets.get(path)
             content = db.add_content(a["audio_path"], Title=a["title"], Rating=a["rating"], ColorID=a["color_id"])
             db.session.flush()
             if a.get("artist"):
                 content.ArtistID = _get_or_create_artist(db, tables, a["artist"]).ID
                 db.session.flush()
-            db.add_to_playlist(pl, content)
-            db.session.flush()
-            results.append({"registry_track_id": a["registry_track_id"], "content_id": str(content.ID), "playlist_id": str(pl.ID)})
+            if target is not None:
+                _append_to_playlist(db, tables, target, content)
+                db.session.flush()
+            results.append({"registry_track_id": a["registry_track_id"], "content_id": str(content.ID), "playlist_id": str(target.ID) if target is not None else None})
 
         for r, a in zip(results, actions):
             if not _readback_one(db.session, tables, db, r["content_id"], r["playlist_id"], a):
@@ -290,11 +297,11 @@ def main(argv=None) -> int:
         post = []
         for r, a in zip(results, actions):
             c = db.session.query(tables.DjmdContent).filter_by(ID=r["content_id"]).one()
-            songs = db.get_playlist_songs(PlaylistID=r["playlist_id"]).all()
+            songs = db.get_playlist_songs(PlaylistID=r["playlist_id"]).all() if r["playlist_id"] else []
             artist_row = db.session.query(tables.DjmdArtist).filter_by(ID=c.ArtistID).one_or_none() if c.ArtistID else None
             post.append({"registry_track_id": r["registry_track_id"], "content_id": r["content_id"],
                         "title": c.Title, "artist": artist_row.Name if artist_row else None,
-                        "rating": c.Rating, "color_id": c.ColorID, "in_playlist": any(s.ContentID == r["content_id"] for s in songs),
+                        "rating": c.Rating, "color_id": c.ColorID, "in_playlist": any(s.ContentID == r["content_id"] for s in songs) if r["playlist_id"] else None,
                         "folder_path": c.FolderPath, "analysis_data_path": c.AnalysisDataPath, "bpm": c.BPM, "length": c.Length,
                         "_expect_rating": a["rating"], "_expect_color_id": a["color_id"], "_expect_title": a["title"], "_expect_artist": a.get("artist")})
         sql = __import__("sqlalchemy").text
@@ -306,7 +313,7 @@ def main(argv=None) -> int:
 
     sha_after = sync.sha256(db_path)
     wal = Path(str(db_path) + "-wal")
-    all_rows_ok = all(p["rating"] == p["_expect_rating"] and p["color_id"] == p["_expect_color_id"] and p["in_playlist"]
+    all_rows_ok = all(p["rating"] == p["_expect_rating"] and p["color_id"] == p["_expect_color_id"] and p["in_playlist"] is not False
                        and p["title"] == p["_expect_title"] and p["artist"] == p["_expect_artist"] for p in post)
     passed = all_rows_ok and integrity == "ok" and sha_after != sha_before and (not wal.exists() or wal.stat().st_size == 0)
     for p in post:

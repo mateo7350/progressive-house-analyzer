@@ -3,7 +3,7 @@
 **Regla de oro: Rekordbox manda sobre dónde están los pulsos; vos mandás sobre dónde empieza el compás cuando hay duda. La app nunca pisa una corrección tuya.**
 
 ## Flujo de cada día
-1. **Descargá** el track y dejalo en tu carpeta de música.
+1. **Descargá** el track. Desde **Descubrir** o **Biblioteca → Agregar archivos** elegís al importarlo a qué playlist de Rekordbox va (o *Decidir después*: queda en «Sin playlist»).
 2. **Importalo en Rekordbox** y esperá a que termine de analizar (aparece la onda y el BPM).
 3. **Abrí la app** con doble clic en `iniciar_pha.bat` (se abre solo el navegador; cerrar la ventana negra la apaga).
 4. Entrá a **Preparar**. Arriba hay **tres zonas**; cada una es un número y se toca para abrirla:

@@ -104,6 +104,8 @@ export interface TrackSummary {
    * match yet (so no StatusPill/cues to show instead). */
   rating: number | null
   color: string | null
+  /** The playlist chosen at import time ('Folder > Name'); null = none ("Decidir después", or not an import). */
+  playlistName: string | null
   /** 2026-10-14 (Secret Love/Joggen bug): true once the track's decision_key (Rekordbox ContentID, else
    * `pha_<analysis track_id>`) is in data/review_decisions/_forgotten.json - i.e. "Olvidar track" already ran for
    * it. Library's "sin analizar todavía" virtual row (libraryUnanalyzedLogic.ts) must exclude these: forgetting a
@@ -161,6 +163,7 @@ export function listTrackSummaries(doc: RegistryDocument, forgottenKeys: Readonl
     rekordboxStatus: entry.discover_classification?.rekordbox_status ?? null,
     rating: entry.discover_classification?.rating ?? null,
     color: entry.discover_classification?.color ?? null,
+    playlistName: entry.discover_classification?.playlist_name ?? null,
     isForgotten:
       (entry.rekordbox.content_id !== null && forgottenKeys.has(entry.rekordbox.content_id)) ||
       (entry.analysis.track_id !== null && forgottenKeys.has(`pha_${entry.analysis.track_id}`)),

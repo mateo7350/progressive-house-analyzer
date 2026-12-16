@@ -232,17 +232,8 @@ async function main() {
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/health', q(), {}))!.status, 404) // never a write route
   })
 
-  await test('playlist-folders route is a read-only GET relayed to Python (2026-10-07, Discover "Fase 1" Settings picker)', async () => {
-    const report = { ok: true, rekordboxOpen: false, available: true, folders: [{ id: '2435141683', name: 'Todo' }] }
-    const { handler, calls } = makeHandler({ 'playlist-folders': report })
-    const res = await handler.handle('GET', '/api/rekordbox-review/playlist-folders', q(), null)
-    assert.equal(res!.status, 200)
-    assert.deepEqual(res!.body, report)
-    assert.deepEqual(calls, [{ command: 'playlist-folders', payload: {} }])
-  })
-
-  await test('playlists route is a read-only GET relayed to Python (2026-10-07, Discover "Fase 2" point 1 Settings picker)', async () => {
-    const report = { ok: true, rekordboxOpen: false, available: true, playlists: [{ id: '1', name: 'Groove', folderId: '2435141683', folderName: 'Todo' }] }
+  await test('playlists route is a read-only GET relayed to Python (the destination picker of an import)', async () => {
+    const report = { ok: true, playlists: [{ id: '1', path: 'Todo > Groove' }], folders: [{ id: '2', path: 'Todo' }] }
     const { handler, calls } = makeHandler({ playlists: report })
     const res = await handler.handle('GET', '/api/rekordbox-review/playlists', q(), null)
     assert.equal(res!.status, 200)

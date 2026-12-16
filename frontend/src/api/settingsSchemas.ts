@@ -4,22 +4,12 @@ import { z } from 'zod'
 const str = z.string()
 const num = z.number()
 
-// ---- Settings / local config / playlists
+// ---- Settings / local config
 export const LocalConfigSchema = z.looseObject({
   newOfficialLibraryPath: str.optional().transform((v) => v ?? ''),
-  rekordboxTargetPlaylistName: str.optional().transform((v) => v ?? ''),
-  rekordboxTargetFolderName: str.nullable().optional().transform((v) => v ?? ''),
 })
 export const ConfigSaveSchema = z.looseObject({})
 export const SubsonicStatusSchema = z.looseObject({ configured: z.boolean().optional() })
-export const PlaylistFoldersSchema = z.looseObject({
-  rekordboxOpen: z.boolean(), available: z.boolean(), folders: z.array(z.object({ id: str, name: str })),
-})
-export const RealPlaylistsSchema = z.looseObject({
-  available: z.boolean(),
-  playlists: z.array(z.object({ id: str, name: str, folderId: str.nullable(), folderName: str.nullable() })),
-})
-
 // ---- Prepare: unanalyzed tracks + analyzed poll
 export const UnanalyzedSchema = z.looseObject({
   ok: z.boolean(),

@@ -10,7 +10,7 @@ import type { z } from 'zod'
 import { describeZodError } from '../../src/api/client'
 import {
   AnalysisQueueSchema, ByPathSchema, LibraryScanSchema, MemoryCuesSchema, PrepareStatusSchema, RemovePreviewResponseSchema,
-  SectionGroundTruthGetSchema, SendQueueSchema, TrackListSchema, TrainerEligibleSchema,
+  SectionGroundTruthGetSchema, SendQueueSchema, TrackListSchema, PlaylistDestinationsSchema, TrainerEligibleSchema,
 } from '../../src/api/phaSchemas'
 import {
   BatchDeletePreviewSchema, BatchPreviewSchema, DudasListSchema, HealthSchema, ReviewEntrySchema, ReviewListSchema,
@@ -18,7 +18,7 @@ import {
 } from '../../src/api/reviewSchemas'
 import { DiscardedListSchema } from '../../src/api/discoverSchemas'
 import {
-  AnalyzedPollSchema, LocalConfigSchema, PlaylistFoldersSchema, RealPlaylistsSchema, SubsonicStatusSchema, UnanalyzedSchema,
+  AnalyzedPollSchema, LocalConfigSchema, SubsonicStatusSchema, UnanalyzedSchema,
 } from '../../src/api/settingsSchemas'
 
 const FIXTURES = join(process.cwd(), 'devserver', '__tests__', 'fixtures', 'contract')
@@ -26,7 +26,7 @@ const FIXTURES = join(process.cwd(), 'devserver', '__tests__', 'fixtures', 'cont
 const SCHEMAS: Record<string, z.ZodType> = {
   ReviewList: ReviewListSchema, ReviewPreview: ReviewPreviewSchema, ThreeBandWaveform: ThreeBandWaveformSchema, 
   BatchPreview: BatchPreviewSchema, BatchDeletePreview: BatchDeletePreviewSchema, DudasList: DudasListSchema, Health: HealthSchema,
-  Unanalyzed: UnanalyzedSchema, PlaylistFolders: PlaylistFoldersSchema, RealPlaylists: RealPlaylistsSchema, PlaylistView: PlaylistViewSchema,
+  Unanalyzed: UnanalyzedSchema, PlaylistDestinations: PlaylistDestinationsSchema, PlaylistView: PlaylistViewSchema,
   TrackList: TrackListSchema, TrainerEligible: TrainerEligibleSchema, AnalysisQueue: AnalysisQueueSchema, SendQueue: SendQueueSchema,
   AnalyzedPoll: AnalyzedPollSchema, LocalConfig: LocalConfigSchema, SubsonicStatus: SubsonicStatusSchema,
   DiscardedList: DiscardedListSchema, LibraryScan: LibraryScanSchema, PrepareStatus: PrepareStatusSchema,

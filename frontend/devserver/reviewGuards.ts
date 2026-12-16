@@ -321,7 +321,6 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       const route = pathname.slice(REVIEW_BASE.length + 1)
       if (route === 'review-list' && method === 'GET') return safe('review-list', {})
       if (route === 'unanalyzed-tracks' && method === 'GET') return safe('unanalyzed-tracks', {})
-      if (route === 'playlist-folders' && method === 'GET') return safe('playlist-folders', {})
       if (route === 'playlists' && method === 'GET') return safe('playlists', {})
       if (route === 'playlist-view' && method === 'GET') return safe('playlist-view', {})
       if (route === 'health' && method === 'GET') return safe('health', {})

@@ -12,7 +12,10 @@ import RemoveTrackDialog, { type RemoveSelection } from '../prepare/RemoveTrackD
 import { reviewApi } from '../prepare/reviewApi'
 import type { PlaylistView } from '../api/reviewSchemas'
 import type { DudasState, ReviewState } from '../prepare/ReviewSection'
-import { PENDING_SELECTION, railItems, type PlaylistSelection } from './libraryPlaylists'
+import { NO_PLAYLIST_GROUP, PENDING_SELECTION, pathsInPlaylists, railItems, railWithLoose, type PlaylistSelection } from './libraryPlaylists'
+import DestinationPicker, { useDestinations } from './DestinationPicker'
+import { destinationValue, NO_DESTINATION, type DestinationDraft } from './destinationLogic'
+import { DESTINATION_TEXTS } from '../app/texts'
 import PlaylistTree from './PlaylistTree'
 import PlaylistTable from './PlaylistTable'
 import PhasesView from './PhasesView'
@@ -21,7 +24,7 @@ import { flattenTree, formatDuration, matchesQuery, nextSort, phasePlaylists, pl
 import TrackDetail from './TrackDetail'
 import SectionGroundTruthEditor from '../prepare/SectionGroundTruthEditor'
 import { splitArtistTitle } from '../prepare/reviewLogic'
-import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend } from './libraryUnanalyzedLogic'
+import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend, withoutPlaylist } from './libraryUnanalyzedLogic'
 import { readLocalAudioTags } from './localWavTags'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { SkeletonRows } from '../app/LoadingSkeleton'
@@ -277,6 +280,8 @@ export default function LibraryView({
   const [localArtist, setLocalArtist] = useState('')
   const [localRating, setLocalRating] = useState<number | null>(null)
   const [localColor, setLocalColor] = useState<string | null>(null)
+  const [localDestination, setLocalDestination] = useState<DestinationDraft>(NO_DESTINATION)
+  const destinations = useDestinations()
   const [localPhase, setLocalPhase] = useState<'idle' | 'editing' | 'uploading' | 'error'>('idle')
   const [localError, setLocalError] = useState('')
   // Waveform preview (2026-10-15): fetched automatically as soon as the edit form opens, not on a play press like
@@ -312,6 +317,7 @@ export default function LibraryView({
     setLocalArtist(target.artist)
     setLocalRating(null)
     setLocalColor(null)
+    setLocalDestination(NO_DESTINATION)
     setLocalPhase('editing')
     setLocalError('')
     setLocalWaveform(null)
@@ -340,7 +346,8 @@ export default function LibraryView({
   }
 
   const confirmLocalFile = async () => {
-    if (localRating === null || !localColor) return
+    const destination = destinationValue(localDestination)
+    if (localRating === null || !localColor || !destination) return
     const current = localQueue[localIndex]
     if (!current) return
     setLocalPhase('uploading')
@@ -355,6 +362,7 @@ export default function LibraryView({
           'X-PHA-Artist': encodeURIComponent(isMissingArtist(localArtist) ? '' : localArtist),
           'X-PHA-Rating': encodeURIComponent(String(localRating)),
           'X-PHA-Color': encodeURIComponent(localColor),
+          'X-PHA-Destination': encodeURIComponent(destination),
         },
         rawBody: current.file,
       })
@@ -384,16 +392,17 @@ export default function LibraryView({
   // PHA's own groups go under Rekordbox's tree; its playlists too only while the tree could not be read
   const others = rail.filter((r) => !view || !r.id.startsWith(PLAYLIST_PREFIX))
   const node = playlistNode(view, playlist)
-  const known = playlist === null || !!node || (playlist === PENDING_SELECTION ? unanalyzedImports.length > 0 : rail.some((r) => r.id === playlist))
+  // Imports with no destination and in no playlist of Rekordbox are listed under "Sin playlist" with the rest of them
+  const loose = withoutPlaylist(unanalyzedImports, pathsInPlaylists(view), normalizePath)
+  const known = playlist === null || !!node || (playlist === PENDING_SELECTION ? unanalyzedImports.length > 0 : railWithLoose(rail, loose.length).some((r) => r.id === playlist))
   const selection = known || review.loading || (!view && !viewError) ? playlist : null
   const listed = selection === PENDING_SELECTION ? [] : rowsFor(selection, view, review.entries, review.groups, qi, review.loading && review.entries.length === 0)
   const inOrder = !!node
   const matches = (row: TrackRow) => matchesQuery(row, query) && (!sectionsFilter || row.sections === sectionsFilter)
   const rows = sortRows(listed.filter(matches), sort)
-  // Imports PHA has not analyzed have no playlist yet and no sections.
-  const filteredUnanalyzedImports = (selection === null || selection === PENDING_SELECTION) && !sectionsFilter
-    ? unanalyzedImports.filter((t) => matchesQuery({ title: t.title ?? '', artist: t.artist }, query))
-    : []
+  // Imports PHA has not analyzed have no sections.
+  const unanalyzedListed = selection === null || selection === PENDING_SELECTION ? unanalyzedImports : selection === NO_PLAYLIST_GROUP ? loose : []
+  const filteredUnanalyzedImports = sectionsFilter ? [] : unanalyzedListed.filter((t) => matchesQuery({ title: t.title ?? '', artist: t.artist }, query))
   const phases = phasePlaylists(view).map(({ phase, node: n }) => ({ phase, rows: n ? rowsFor(PLAYLIST_PREFIX + n.id, view, review.entries, review.groups, qi, review.loading && review.entries.length === 0) : null }))
   const opened = (mode === 'phases' ? phases.flatMap((p) => p.rows ?? []) : listed).find((r) => r.rowKey === openKey)
   const playlistsOf = (row: TrackRow) => row.contentId && view
@@ -572,11 +581,12 @@ export default function LibraryView({
                 ))}
               </div>
             </div>
-            {(localRating === null || !localColor) && <div style={{ fontSize: 10.5, color: colors.warn }}>Elegí un rating y un color antes de continuar.</div>}
+            <DestinationPicker value={localDestination} onChange={setLocalDestination} destinations={destinations} />
+            {(localRating === null || !localColor || !destinationValue(localDestination)) && <div style={{ fontSize: 10.5, color: colors.warn }}>{DESTINATION_TEXTS.missingInAdd}</div>}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <button
-                style={localRating !== null && localColor && localPhase !== 'uploading' ? buttonPrimary : buttonDisabled}
-                disabled={localRating === null || !localColor || localPhase === 'uploading'}
+                style={localRating !== null && localColor && destinationValue(localDestination) && localPhase !== 'uploading' ? buttonPrimary : buttonDisabled}
+                disabled={localRating === null || !localColor || !destinationValue(localDestination) || localPhase === 'uploading'}
                 onClick={() => void confirmLocalFile()}
               >
                 {localIndex + 1 < localQueue.length ? 'Confirmar y seguir' : 'Confirmar'}
@@ -607,7 +617,7 @@ export default function LibraryView({
                   <div style={{ fontWeight: 600 }}>{a.title}</div>
                   <div style={{ color: colors.textFaint, fontSize: 11, wordBreak: 'break-all' }}>{a.audio_path}</div>
                   <div style={{ color: colors.textDim, fontSize: 11 }}>
-                    rating {a.rating} · color {a.color} · playlist "{a.playlist_name}" {a.folder_name ? `(en "${a.folder_name}")` : '(raíz)'}
+                    rating {a.rating} · color {a.color} · {a.playlist ? `playlist "${a.playlist}"` : DESTINATION_TEXTS.noPlaylist}
                   </div>
                 </div>
               ))}
@@ -637,7 +647,7 @@ export default function LibraryView({
       {mode === 'phases' && <PhasesView columns={phases} matches={(r) => matchesQuery(r, query)} openKey={openKey} onOpen={(r) => setOpenKey(r.rowKey)} />}
 
       {mode === 'playlist' && <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-      <PlaylistTree tree={tree} others={others} total={review.entries.length + unanalyzedImports.length} pending={unanalyzedImports.length} selected={selection} onSelect={(id) => { setPlaylist(id); setSort(null) }} />
+      <PlaylistTree tree={tree} others={railWithLoose(others, loose.length)} total={review.entries.length + unanalyzedImports.length} pending={unanalyzedImports.length} selected={selection} onSelect={(id) => { setPlaylist(id); setSort(null) }} />
       {/* 2026-10-14: no more maxHeight/overflowY here - the table now grows/shrinks with its real content (a
           1-row search result is a 1-row-tall box, not an empty 1000px one) and the PAGE's own scroll (AppShell's
           <main style={{overflow:'auto'}}>) is what moves through a long list - Ctrl+F and normal scroll both work

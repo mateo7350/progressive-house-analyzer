@@ -17,7 +17,7 @@ import { join, extname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { readLocalConfig } from './localConfig'
-import { cleanTag, tagDownloadedFile, validateRatingAndColor } from './downloadFinalize'
+import { cleanTag, tagDownloadedFile, validateRatingAndColor, validateDestination } from './downloadFinalize'
 import { registerImportedTrack, ImportRegistrationConflictError, type RegistryWriterOptions } from './registryWriter'
 import { safeFilename, resolveNonCollidingPath, readRawBody, writeSidecar } from './localFileHelpers'
 import { IMPORTABLE_AUDIO_EXTS } from './bandcampProxyPlugin'
@@ -50,7 +50,12 @@ export function createLocalFileImportApi(registryOptions: RegistryWriterOptions 
         return
       }
       const color = decode(req.headers['x-pha-color'])
-      const { newOfficialLibraryPath, rekordboxTargetPlaylistName } = readLocalConfig()
+      const destination = validateDestination(decode(req.headers['x-pha-destination']))
+      if (!destination.ok) {
+        sendJson(400, { error: destination.error, message: destination.message })
+        return
+      }
+      const { newOfficialLibraryPath } = readLocalConfig()
       if (!newOfficialLibraryPath) {
         sendJson(400, { error: 'new_official_library_path_not_configured' })
         return
@@ -80,7 +85,7 @@ export function createLocalFileImportApi(registryOptions: RegistryWriterOptions 
         const filename = safeFilename(artist, title, ext)
         const destPath = resolveNonCollidingPath(newOfficialLibraryPath, filename)
         copyFileSync(stagedPath, destPath)
-        const sidecarPath = writeSidecar(destPath, { title, artist, rating: ratingColor.rating, color }, LOCAL_FILE_ACQUISITION)
+        const sidecarPath = writeSidecar(destPath, { title, artist, rating: String(ratingColor.rating), color }, LOCAL_FILE_ACQUISITION)
         // WAV only - tagDownloadedFile itself reports {status:'skipped', reason:'not_wav'} for AIFF, never throws.
         const metadata = tagDownloadedFile(destPath, { artist, title })
 
@@ -95,7 +100,7 @@ export function createLocalFileImportApi(registryOptions: RegistryWriterOptions 
             artist: artist || null,
             rating: ratingColor.rating,
             color,
-            playlistName: rekordboxTargetPlaylistName || null,
+            playlistName: destination.playlistName,
           }, registryOptions)
           registry = { registryTrackId: entry.registry_track_id, created }
         } catch (err) {

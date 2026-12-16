@@ -1192,35 +1192,16 @@ def cmd_waveform_3band(req: dict) -> dict:
     }
 
 
-def cmd_playlist_folders(req: dict) -> dict:
-    """Existing Rekordbox PLAYLIST FOLDERS (DjmdPlaylist with Attribute==1), read-only, for the Settings target-
-    playlist picker (2026-10-07, Discover "Fase 1" point 3) - never creates or writes anything. Reading is safe with
+def cmd_playlists(req: dict) -> dict:
+    """Where an imported track can go: Rekordbox's playlists and folders, each with its path. Read-only, also with
     Rekordbox open."""
     db, tables, pid = _open_db()
     try:
-        rows = db.session.query(tables.DjmdPlaylist).filter_by(Attribute=1).all()
-        folders = sorted(({"id": str(r.ID), "name": r.Name} for r in rows), key=lambda f: f["name"].lower())
+        playlists, folders = pl.playlist_paths(db.session, tables)
     finally:
         _close(db)
-    return {"ok": True, "rekordboxOpen": bool(pid()), "available": True, "folders": folders}
-
-
-def cmd_playlists(req: dict) -> dict:
-    """Existing Rekordbox PLAYLISTS (DjmdPlaylist with Attribute==0, i.e. not a folder), read-only, for the
-    Settings target-playlist picker (2026-10-07, Discover "Fase 2" point 1) - never creates or writes anything.
-    Reading is safe with Rekordbox open."""
-    db, tables, pid = _open_db()
-    try:
-        folders_by_id = {str(r.ID): r.Name for r in db.session.query(tables.DjmdPlaylist).filter_by(Attribute=1).all()}
-        rows = db.session.query(tables.DjmdPlaylist).filter_by(Attribute=0).all()
-        playlists = sorted(
-            ({"id": str(r.ID), "name": r.Name, "folderId": str(r.ParentID) if r.ParentID != "root" else None,
-              "folderName": folders_by_id.get(str(r.ParentID))} for r in rows),
-            key=lambda p: ((p["folderName"] or "").lower(), p["name"].lower()),
-        )
-    finally:
-        _close(db)
-    return {"ok": True, "rekordboxOpen": bool(pid()), "available": True, "playlists": playlists}
+    listed = lambda found: sorted(({"id": i, "path": p} for i, p in found.items()), key=lambda x: x["path"].lower())  # noqa: E731
+    return {"ok": True, "playlists": listed(playlists), "folders": listed(folders)}
 
 
 COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd_preview,
@@ -1230,7 +1211,7 @@ COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd
             
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
             "waveform-3band": cmd_waveform_3band, "playlist-view": cmd_playlist_view, "unanalyzed-tracks": cmd_unanalyzed_tracks,
-            "question-list": cmd_question_list, "playlist-folders": cmd_playlist_folders,
+            "question-list": cmd_question_list,
             "playlists": cmd_playlists}
 
 

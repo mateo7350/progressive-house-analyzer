@@ -27,7 +27,6 @@ export default defineConfig(({ mode }) => {
       pythonWorkers: env.PHA_PYTHON_WORKERS,
       sendToRekordboxDbPath: env.PHA_SEND_TO_REKORDBOX_DB_PATH || undefined,
       sendToRekordboxRegistryPath: env.PHA_SEND_TO_REKORDBOX_REGISTRY_PATH || undefined,
-      sendToRekordboxConfigPath: env.PHA_SEND_TO_REKORDBOX_CONFIG_PATH || undefined,
     })],
     server: { port: 5173 },
     build: {

@@ -94,7 +94,6 @@ class SendToRekordboxTestCase(unittest.TestCase):
         self.db_path = self.tmp / "test_master.db"
         self.assertNotEqual(self.db_path, sync.DB, "test must never point at the real master.db")
         self.registry_path = self.tmp / "track_registry.json"
-        self.config_path = self.tmp / "pha-config.json"
         self.library = self.tmp / "library"
         self.library.mkdir()
         self.db_path.touch()
@@ -155,9 +154,6 @@ class SendToRekordboxTestCase(unittest.TestCase):
         sync._db_modules = fake_db_modules
         self.addCleanup(setattr, sync, "_db_modules", self._orig_db_modules)
 
-    def _write_config(self, playlist_name="", folder_name="Todo"):
-        self.config_path.write_text(json.dumps({"rekordboxTargetPlaylistName": playlist_name, "rekordboxTargetFolderName": folder_name}), encoding="utf-8")
-
     def _write_audio(self, name="track.wav"):
         p = self.library / name
         p.write_bytes(b"fake audio")
@@ -207,26 +203,23 @@ class SendToRekordboxTestCase(unittest.TestCase):
         audio = self._write_audio()
         registry = TrackRegistry.load(self.registry_path)
         entry, _ = registry.register_import(source_platform="bandcamp", ingest_method="bandcamp_import", source_url="u", current_audio_path=str(audio))
-        self._write_config(playlist_name="X")
         with self.assertRaisesRegex(s2r.SendError, "sin rating"):
             s2r.main(["--registry-track-ids", entry.registry_track_id, "--db-path", str(self.db_path),
-                     "--registry-path", str(self.registry_path), "--config-path", str(self.config_path)])
+                     "--registry-path", str(self.registry_path)])
 
     def test_rejects_an_unknown_registry_track_id(self):
-        self._write_config(playlist_name="X")
         with self.assertRaisesRegex(s2r.SendError, "no existe en el Registro"):
             s2r.main(["--registry-track-ids", "nope", "--db-path", str(self.db_path),
-                     "--registry-path", str(self.registry_path), "--config-path", str(self.config_path)])
+                     "--registry-path", str(self.registry_path)])
 
     def test_rejects_an_entry_already_past_imported_status(self):
         audio = self._write_audio()
         rid = self._import_entry(audio, rekordbox_status="sent_pending_analysis")
-        self._write_config(playlist_name="X")
         with self.assertRaisesRegex(s2r.SendError, "no 'imported'"):
             s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path),
-                     "--registry-path", str(self.registry_path), "--config-path", str(self.config_path)])
+                     "--registry-path", str(self.registry_path)])
 
-    def test_falls_back_to_the_settings_playlist_when_the_entry_has_none_of_its_own(self):
+    def _dry_run(self, rid):
         import contextlib
         import io
 
@@ -234,37 +227,70 @@ class SendToRekordboxTestCase(unittest.TestCase):
             def reconfigure(self, **kwargs):  # main() calls sys.stdout.reconfigure(encoding="utf-8") - StringIO has no such method
                 pass
 
-        audio = self._write_audio()
-        rid = self._import_entry(audio, playlist_name=None)
-        self._write_config(playlist_name="From Settings")
         buf = _FakeStdout()
         with contextlib.redirect_stdout(buf):
-            code = s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path),
-                            "--registry-path", str(self.registry_path), "--config-path", str(self.config_path)])
+            code = s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path), "--registry-path", str(self.registry_path)])
         self.assertEqual(code, 0)
-        out = json.loads(buf.getvalue())
-        self.assertEqual(out["actions"][0]["playlist_name"], "From Settings")
+        return json.loads(buf.getvalue())
 
-    def test_rejects_when_neither_the_entry_nor_settings_have_a_playlist(self):
-        audio = self._write_audio()
-        rid = self._import_entry(audio, playlist_name=None)
-        self._write_config(playlist_name="")
-        with self.assertRaisesRegex(s2r.SendError, "sin playlist destino"):
-            s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path),
-                     "--registry-path", str(self.registry_path), "--config-path", str(self.config_path)])
+    def test_a_track_left_for_later_goes_to_no_playlist(self):
+        rid = self._import_entry(self._write_audio(), playlist_name=None)
+        self.assertIsNone(self._dry_run(rid)["actions"][0]["playlist"])
 
-    def test_rejects_when_the_configured_folder_does_not_exist(self):
-        audio = self._write_audio()
-        rid = self._import_entry(audio, playlist_name="X")
-        self._write_config(playlist_name="X", folder_name="No Existe")
+    def test_rejects_a_destination_inside_a_folder_that_does_not_exist(self):
+        rid = self._import_entry(self._write_audio(), playlist_name="No Existe > X")
         with self.assertRaisesRegex(s2r.SendError, "no existe en Rekordbox"):
-            s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path),
-                     "--registry-path", str(self.registry_path), "--config-path", str(self.config_path)])
+            self._dry_run(rid)
+
+    def test_rejects_a_destination_that_two_playlists_share(self):
+        rid = self._import_entry(self._write_audio(), playlist_name="Doble")
+        db = self._db()
+        try:
+            for pid in ("d1", "d2"):
+                db.add(make_row(tables.DjmdPlaylist, ID=pid, Name="Doble", Attribute=0, ParentID="root", SmartList="0"))
+            db.session.commit()
+        finally:
+            sync._release_db(db)
+        with self.assertRaisesRegex(s2r.SendError, "más de una playlist"):
+            self._dry_run(rid)
+
+    def test_apply_appends_at_the_end_of_the_chosen_playlist(self):
+        db = self._db()
+        try:
+            db.add(make_row(tables.DjmdPlaylist, ID="warm", Name="Warm", Attribute=0, ParentID="folder-1", SmartList="0"))
+            db.add(make_row(tables.DjmdContent, ID="700", FolderPath="C:/old.wav"))
+            db.add(make_row(tables.DjmdSongPlaylist, ID="sp-1", PlaylistID="warm", ContentID="700", TrackNo=1))
+            db.add(make_row(tables.DjmdContent, ID="701", FolderPath="C:/older.wav"))
+            db.add(make_row(tables.DjmdSongPlaylist, ID="sp-2", PlaylistID="warm", ContentID="701", TrackNo=5))  # a gap
+            db.session.commit()
+        finally:
+            sync._release_db(db)
+        rid = self._import_entry(self._write_audio(), playlist_name="Todo > Warm")
+        code = s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path), "--registry-path", str(self.registry_path), "--apply"])
+        self.assertEqual(code, 0)
+        content_id = TrackRegistry.load(self.registry_path).get_track(rid).rekordbox.content_id
+        db = self._db()
+        try:
+            songs = sorted(db.session.query(tables.DjmdSongPlaylist).filter_by(PlaylistID="warm").all(), key=lambda x: int(x.TrackNo))
+            self.assertEqual([(x.ContentID, int(x.TrackNo)) for x in songs], [("700", 1), ("701", 5), (content_id, 6)])
+        finally:
+            sync._release_db(db)
+
+    def test_apply_without_destination_adds_the_track_to_no_playlist(self):
+        rid = self._import_entry(self._write_audio(), playlist_name=None)
+        code = s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path), "--registry-path", str(self.registry_path), "--apply"])
+        self.assertEqual(code, 0)
+        db = self._db()
+        try:
+            self.assertEqual(db.session.query(tables.DjmdContent).count(), 1)
+            self.assertEqual(db.session.query(tables.DjmdSongPlaylist).count(), 0)
+            self.assertEqual(db.session.query(tables.DjmdPlaylist).filter_by(Attribute=0).count(), 0)
+        finally:
+            sync._release_db(db)
 
     def test_rejects_a_path_already_present_in_master_db_normalized(self):
         audio = self._write_audio("Track A.wav")
         rid = self._import_entry(audio, playlist_name="X")
-        self._write_config(playlist_name="X")
         db = self._db()
         try:
             db.add(make_row(tables.DjmdContent, ID="900", FolderPath=str(audio).replace("\\", "/").upper()))
@@ -273,15 +299,14 @@ class SendToRekordboxTestCase(unittest.TestCase):
             sync._release_db(db)
         with self.assertRaisesRegex(s2r.SendError, "ya existe en Rekordbox"):
             s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path),
-                     "--registry-path", str(self.registry_path), "--config-path", str(self.config_path)])
+                     "--registry-path", str(self.registry_path)])
 
     # ---------------------------------------------------------------- real write path (--apply)
     def test_apply_creates_content_and_playlist_and_advances_the_registry(self):
         audio = self._write_audio()
-        rid = self._import_entry(audio, rating=4, color="green", playlist_name="PHA Batch Test")
-        self._write_config(playlist_name="PHA Batch Test")
+        rid = self._import_entry(audio, rating=4, color="green", playlist_name="Todo > PHA Batch Test")
         code = s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path),
-                         "--registry-path", str(self.registry_path), "--config-path", str(self.config_path), "--apply"])
+                         "--registry-path", str(self.registry_path), "--apply"])
         self.assertEqual(code, 0)
 
         db = self._db()
@@ -303,8 +328,7 @@ class SendToRekordboxTestCase(unittest.TestCase):
 
     def test_apply_reuses_an_existing_playlist_in_the_same_folder_instead_of_duplicating_it(self):
         audio = self._write_audio()
-        rid = self._import_entry(audio, playlist_name="Existing List")
-        self._write_config(playlist_name="Existing List")
+        rid = self._import_entry(audio, playlist_name="Todo > Existing List")
         db = self._db()
         try:
             db.add(make_row(tables.DjmdPlaylist, ID="existing-pl", Name="Existing List", Attribute=0, ParentID="folder-1", SmartList="0"))
@@ -313,7 +337,7 @@ class SendToRekordboxTestCase(unittest.TestCase):
             sync._release_db(db)
 
         code = s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path),
-                         "--registry-path", str(self.registry_path), "--config-path", str(self.config_path), "--apply"])
+                         "--registry-path", str(self.registry_path), "--apply"])
         self.assertEqual(code, 0)
         db = self._db()
         try:
@@ -327,12 +351,11 @@ class SendToRekordboxTestCase(unittest.TestCase):
     def test_blocked_while_rekordbox_is_open(self):
         audio = self._write_audio()
         rid = self._import_entry(audio, playlist_name="X")
-        self._write_config(playlist_name="X")
         self._rekordbox_open = True
         before = sync.sha256(self.db_path)
         with self.assertRaisesRegex(s2r.SendError, "BLOCKED_REKORDBOX_OPEN"):
             s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path),
-                     "--registry-path", str(self.registry_path), "--config-path", str(self.config_path), "--apply"])
+                     "--registry-path", str(self.registry_path), "--apply"])
         self.assertEqual(sync.sha256(self.db_path), before)
 
     def test_all_or_nothing_a_failing_readback_rolls_back_the_whole_batch(self):
@@ -340,7 +363,6 @@ class SendToRekordboxTestCase(unittest.TestCase):
         audio2 = self._write_audio("two.wav")
         rid1 = self._import_entry(audio1, rating=3, color="green", playlist_name="Batch")
         rid2 = self._import_entry(audio2, rating=3, color="green", playlist_name="Batch")
-        self._write_config(playlist_name="Batch")
         before = sync.sha256(self.db_path)
 
         original = s2r._readback_one
@@ -356,7 +378,7 @@ class SendToRekordboxTestCase(unittest.TestCase):
         try:
             with self.assertRaisesRegex(s2r.SendError, "ABORT_PRE_COMMIT_READBACK_FAILED"):
                 s2r.main(["--registry-track-ids", rid1, rid2, "--db-path", str(self.db_path),
-                         "--registry-path", str(self.registry_path), "--config-path", str(self.config_path), "--apply"])
+                         "--registry-path", str(self.registry_path), "--apply"])
         finally:
             s2r._readback_one = original
 
@@ -444,9 +466,8 @@ class SendToRekordboxTestCase(unittest.TestCase):
                                             title="Agustin Buttini - Joggen", artist="Agustin Buttini",  # stale, pre-strip-fix shape
                                             rating=5, color="orange", playlist_name="Nuevos")
         rid = entry.registry_track_id
-        self._write_config(playlist_name="Nuevos")
         code = s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path),
-                         "--registry-path", str(self.registry_path), "--config-path", str(self.config_path), "--apply"])
+                         "--registry-path", str(self.registry_path), "--apply"])
         self.assertEqual(code, 0)
         db = self._db()
         try:
@@ -466,9 +487,8 @@ class SendToRekordboxTestCase(unittest.TestCase):
         doc = json.loads(self.registry_path.read_text(encoding="utf-8"))
         doc["tracks"][rid]["metadata"]["title"] = "A - track"
         self.registry_path.write_text(json.dumps(doc), encoding="utf-8")
-        self._write_config(playlist_name="X")
         code = s2r.main(["--registry-track-ids", rid, "--db-path", str(self.db_path),
-                         "--registry-path", str(self.registry_path), "--config-path", str(self.config_path), "--apply"])
+                         "--registry-path", str(self.registry_path), "--apply"])
         self.assertEqual(code, 0)
         db = self._db()
         try:
@@ -482,9 +502,8 @@ class SendToRekordboxTestCase(unittest.TestCase):
         audio2 = self._write_wav_with_tags("two.wav", title="Two", artist="Shared Artist")
         rid1 = self._import_entry(audio1, playlist_name="Batch")
         rid2 = self._import_entry(audio2, playlist_name="Batch")
-        self._write_config(playlist_name="Batch")
         code = s2r.main(["--registry-track-ids", rid1, rid2, "--db-path", str(self.db_path),
-                         "--registry-path", str(self.registry_path), "--config-path", str(self.config_path), "--apply"])
+                         "--registry-path", str(self.registry_path), "--apply"])
         self.assertEqual(code, 0)
         db = self._db()
         try:

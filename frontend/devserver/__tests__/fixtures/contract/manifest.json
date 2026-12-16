@@ -131,18 +131,10 @@
    "expectOk": true
   },
   {
-   "file": "playlist_folders.json",
-   "name": "playlist-folders",
-   "state": "Rekordbox closed -> readable",
-   "schema": "PlaylistFolders",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "playlists.json",
    "name": "playlists",
    "state": "Rekordbox closed -> readable",
-   "schema": "RealPlaylists",
+   "schema": "PlaylistDestinations",
    "httpStatus": 200,
    "expectOk": true
   },

@@ -4,54 +4,44 @@
  "method": "GET",
  "url": "/api/rekordbox-review/playlists",
  "request": null,
- "schema": "RealPlaylists",
+ "schema": "PlaylistDestinations",
  "httpStatus": 200,
  "body": {
   "ok": true,
-  "rekordboxOpen": false,
-  "available": true,
   "playlists": [
    {
     "id": "200000",
-    "name": "Lista de reproducción de análisis CUE",
-    "folderId": null,
-    "folderName": null
+    "path": "Lista de reproducción de análisis CUE"
    },
    {
     "id": "145161709",
-    "name": "Nuevos",
-    "folderId": null,
-    "folderName": null
+    "path": "Nuevos"
    },
    {
     "id": "6623570",
-    "name": "Test Armonía",
-    "folderId": null,
-    "folderName": null
+    "path": "Test Armonía"
    },
    {
     "id": "2507341152",
-    "name": "Closing",
-    "folderId": "2435141683",
-    "folderName": "Todo"
+    "path": "Todo > Closing"
    },
    {
     "id": "1762552478",
-    "name": "Groove",
-    "folderId": "2435141683",
-    "folderName": "Todo"
+    "path": "Todo > Groove"
    },
    {
     "id": "101613225",
-    "name": "Peak",
-    "folderId": "2435141683",
-    "folderName": "Todo"
+    "path": "Todo > Peak"
    },
    {
     "id": "2872838642",
-    "name": "Warm",
-    "folderId": "2435141683",
-    "folderName": "Todo"
+    "path": "Todo > Warm"
+   }
+  ],
+  "folders": [
+   {
+    "id": "2435141683",
+    "path": "Todo"
    }
   ]
  },

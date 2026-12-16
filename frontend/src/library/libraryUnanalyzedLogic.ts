@@ -87,3 +87,8 @@ export function resolveEligibleRegistryIds<T extends UnanalyzedImportInfo>(
   }
   return ids
 }
+
+/** The imports that are in no playlist: no destination chosen, and not put in one inside Rekordbox either. */
+export function withoutPlaylist<T extends UnanalyzedImportInfo & { playlistName: string | null }>(imports: T[], inPlaylists: Set<string>, normalizePath: (p: string) => string): T[] {
+  return imports.filter((t) => !t.playlistName && !inPlaylists.has(normalizePath(t.audioPath)))
+}

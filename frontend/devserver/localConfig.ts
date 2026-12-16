@@ -12,25 +12,18 @@ const CONFIG_FILE = 'pha-config.json'
 
 export interface LocalConfig {
   newOfficialLibraryPath: string
-  /** 2026-10-07 (Discover "Fase 1"): the Rekordbox playlist a Discover import's track is meant to end up in, once
-   * the (not yet implemented) "Enviar a Rekordbox" batch sender exists. Saving this NEVER creates anything in
-   * Rekordbox - it is read back at import time only to stamp the Registry's discover_classification.playlist_name.
-   * '' = none configured yet. */
-  rekordboxTargetPlaylistName: string
-  /** The existing Rekordbox FOLDER (DjmdPlaylist with Attribute=1) the target playlist would be created inside,
-   * by exact name - null = root (no folder). Never validated against Rekordbox from here; purely stored. */
-  rekordboxTargetFolderName: string | null
 }
 
-const DEFAULTS: LocalConfig = { newOfficialLibraryPath: '', rekordboxTargetPlaylistName: '', rekordboxTargetFolderName: null }
+const DEFAULTS: LocalConfig = { newOfficialLibraryPath: '' }
 
 // `configDir` defaults to frontend/.local; tests pass a temp dir.
 export function readLocalConfig(configDir: string = DEFAULT_CONFIG_DIR): LocalConfig {
   const CONFIG_PATH = join(configDir, CONFIG_FILE)
   try {
     if (!existsSync(CONFIG_PATH)) return { ...DEFAULTS }
-    const raw = readFileSync(CONFIG_PATH, 'utf-8')
-    return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<LocalConfig>) }
+    const raw = JSON.parse(readFileSync(CONFIG_PATH, 'utf-8')) as Partial<LocalConfig>
+    // only the settings that exist: keys of removed ones are dropped at the next save
+    return { newOfficialLibraryPath: raw.newOfficialLibraryPath ?? DEFAULTS.newOfficialLibraryPath }
   } catch {
     return { ...DEFAULTS }
   }

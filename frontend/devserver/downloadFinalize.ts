@@ -40,6 +40,19 @@ export function validateRatingAndColor(ratingRaw: string, colorRaw: string): Rat
   return { ok: true, rating }
 }
 
+export type DestinationValidation =
+  | { ok: true; playlistName: string | null }
+  | { ok: false; error: 'destination_required'; message: string }
+
+/** Every import says where the track goes (X-PHA-Destination): 'later' (no playlist) or 'playlist:<folder > name>'.
+ * Nothing is assigned on its own. */
+export function validateDestination(raw: string): DestinationValidation {
+  if (raw === 'later') return { ok: true, playlistName: null }
+  const path = raw.startsWith('playlist:') ? raw.slice('playlist:'.length).trim() : ''
+  if (path) return { ok: true, playlistName: path }
+  return { ok: false, error: 'destination_required', message: 'Elegí a qué playlist va (o «Decidir después») antes de importar.' }
+}
+
 export function stripArtistPrefix(title: string, artist: string): string {
   const a = artist.trim()
   const t = title.trim()

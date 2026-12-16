@@ -51,19 +51,19 @@ test.beforeAll(() => {
   rmSync(CONFIG, { force: true }) // the sandbox server's own settings, from an earlier run
 })
 
-test('Ajustes: the library folder and the Rekordbox playlist are saved', async ({ page }) => {
+test('Ajustes: the library folder is saved', async ({ page }) => {
   await open(page, 'Ajustes')
   await page.getByPlaceholder('D:\\DJ Library', { exact: true }).fill(LIBRARY)
   await page.getByRole('button', { name: 'Guardar' }).first().click()
   await expect.poll(() => config().newOfficialLibraryPath).toBe(LIBRARY)
-  const playlist = page.getByPlaceholder('p. ej. PHA Nuevos')
-  await expect(playlist).toBeVisible({ timeout: 120_000 })
-  await playlist.fill('PHA Prueba Pantalla')
-  await page.getByRole('button', { name: 'Guardar' }).nth(1).click()
-  await expect.poll(() => config().rekordboxTargetPlaylistName).toBe('PHA Prueba Pantalla')
 })
 
-test('Biblioteca: «Agregar archivos» copies the file, registers it and it reaches Rekordbox by the queue', async ({ page }) => {
+/** Rekordbox's playlists of the sandbox as the app reads them: path of the warm-up one, and who is in each. */
+const playlistView = async (page: Page) => (await (await page.request.get(`${BASE}/api/rekordbox-review/playlist-view`, { timeout: 300_000 })).json()) as {
+  tree: Array<{ id: string; name: string; kind: string; contentIds: string[] }>
+}
+
+test('Biblioteca: «Agregar archivos» copies the file, registers it and it ends up last in the chosen playlist', async ({ page }) => {
   expect(config().newOfficialLibraryPath).toBe(LIBRARY)
   await open(page, 'Biblioteca')
   await page.locator('input[type="file"]').setInputFiles({ name: 'uno.wav', mimeType: 'audio/wav', buffer: wav() })
@@ -71,16 +71,51 @@ test('Biblioteca: «Agregar archivos» copies the file, registers it and it reac
   await page.getByPlaceholder('Artista', { exact: true }).fill('PHA')
   await page.getByRole('button', { name: '★' }).nth(3).click()
   await page.getByTitle('pink', { exact: true }).click()
-  await page.getByRole('button', { name: 'Confirmar', exact: true }).click()
+  const confirm = page.getByRole('button', { name: 'Confirmar', exact: true })
+  await expect(confirm, 'no playlist is chosen on its own').toBeDisabled()
+  const picker = page.getByRole('combobox', { name: 'Playlist de destino' })
+  const warm = picker.locator('option', { hasText: /(^|> )warm$/i }).first()
+  await expect(warm).toBeAttached({ timeout: 300_000 })
+  const chosen = (await warm.textContent()) as string
+  await picker.selectOption({ label: chosen })
+  await confirm.click()
   await expect.poll(() => entry(UNO)?.discover_classification?.rekordbox_status, { timeout: 300_000 }).toBe('sent_pending_analysis')
   expect(existsSync(ownFile(UNO))).toBe(true)
   expect(entry(UNO)?.rekordbox.content_id).toBeTruthy()
+  const name = chosen.split(' > ').pop()
+  const target = (await playlistView(page)).tree.find((n) => n.kind === 'playlist' && n.name === name)
+  expect(target?.contentIds.at(-1), `last track of «${chosen}» in Rekordbox`).toBe(entry(UNO)?.rekordbox.content_id)
   await expect(virtualRow(page, UNO)).toBeVisible({ timeout: 120_000 })
+})
+
+test('Biblioteca: «Crear nueva…» creates the playlist in the chosen folder with the track in it', async ({ page }) => {
+  const title = `Pantalla Nueva ${RUN}`
+  const playlist = `PHA prueba ${RUN}`
+  await open(page, 'Biblioteca')
+  await page.locator('input[type="file"]').setInputFiles({ name: 'nueva.wav', mimeType: 'audio/wav', buffer: wav() })
+  await page.getByPlaceholder('Título', { exact: true }).fill(title)
+  await page.getByPlaceholder('Artista', { exact: true }).fill('PHA')
+  await page.getByRole('button', { name: '★' }).nth(3).click()
+  await page.getByTitle('pink', { exact: true }).click()
+  const confirm = page.getByRole('button', { name: 'Confirmar', exact: true })
+  await page.getByRole('combobox', { name: 'Playlist de destino' }).selectOption({ label: 'Crear nueva…' })
+  await expect(confirm, 'a new playlist needs a name').toBeDisabled()
+  await page.getByRole('textbox', { name: 'Nombre de la playlist nueva' }).fill(playlist)
+  const folders = page.getByRole('combobox', { name: 'Carpeta de la playlist nueva' })
+  await expect(folders.locator('option').nth(1)).toBeAttached({ timeout: 300_000 })
+  const folder = (await folders.locator('option').nth(1).textContent()) as string
+  await folders.selectOption({ label: folder })
+  await confirm.click()
+  await expect.poll(() => entry(title)?.discover_classification?.rekordbox_status, { timeout: 300_000 }).toBe('sent_pending_analysis')
+  const created = (await playlistView(page)).tree.filter((n) => n.kind === 'playlist' && n.name === playlist)
+  expect(created.map((n) => n.contentIds), 'one new playlist, holding the track').toEqual([[entry(title)?.rekordbox.content_id]])
+  const listed = (await (await page.request.get(`${BASE}/api/rekordbox-review/playlists`, { timeout: 300_000 })).json()) as { playlists: Array<{ path: string }> }
+  expect(listed.playlists.map((p) => p.path)).toContain(`${folder} > ${playlist}`)
 })
 
 test('Biblioteca: «Enviar a Rekordbox» shows the preview first and then sends', async ({ page }) => {
   const added = await page.request.post(`${BASE}/api/library/add-local-files`, {
-    headers: { 'X-PHA-Filename': 'dos.wav', 'X-PHA-Title': encodeURIComponent(DOS), 'X-PHA-Artist': 'PHA', 'X-PHA-Rating': '3', 'X-PHA-Color': 'blue', 'Content-Type': 'application/octet-stream' },
+    headers: { 'X-PHA-Filename': 'dos.wav', 'X-PHA-Title': encodeURIComponent(DOS), 'X-PHA-Artist': 'PHA', 'X-PHA-Rating': '3', 'X-PHA-Color': 'blue', 'Content-Type': 'application/octet-stream', 'X-PHA-Destination': 'later' },
     data: wav(),
   })
   expect(added.ok(), await added.text()).toBe(true)
@@ -90,14 +125,23 @@ test('Biblioteca: «Enviar a Rekordbox» shows the preview first and then sends'
   await page.getByRole('button', { name: /^Enviar a Rekordbox 1$/ }).click()
   await expect(page.getByText('Vista previa - nada se escribió todavía:')).toBeVisible({ timeout: 120_000 })
   expect(entry(DOS)?.discover_classification?.rekordbox_status, 'the preview sends nothing').toBe('imported')
+  await expect(page.getByText(/sin playlist/).first()).toBeVisible()
   await page.getByRole('button', { name: 'Confirmar y aplicar' }).click()
   await expect(page.getByText(/^Enviado\./)).toBeVisible({ timeout: 300_000 })
   expect(entry(DOS)?.discover_classification?.rekordbox_status).toBe('sent_pending_analysis')
+  const contentId = entry(DOS)?.rekordbox.content_id as string
+  expect(contentId).toBeTruthy()
+  expect((await playlistView(page)).tree.filter((n) => n.contentIds.includes(contentId)), '«Decidir después» adds it to no playlist').toEqual([])
+  // and it is listed under «Sin playlist»
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await nav(page, 'Biblioteca').click()
+  await page.locator('[data-playlist-rail] button', { hasText: 'Sin playlist' }).click({ timeout: 300_000 })
+  await expect(virtualRow(page, DOS)).toBeVisible({ timeout: 300_000 })
 })
 
 const addOwnFile = async (page: Page, name: string, title: string): Promise<void> => {
   const added = await page.request.post(`${BASE}/api/library/add-local-files`, {
-    headers: { 'X-PHA-Filename': name, 'X-PHA-Title': encodeURIComponent(title), 'X-PHA-Artist': 'PHA', 'X-PHA-Rating': '3', 'X-PHA-Color': 'blue', 'Content-Type': 'application/octet-stream' },
+    headers: { 'X-PHA-Filename': name, 'X-PHA-Title': encodeURIComponent(title), 'X-PHA-Artist': 'PHA', 'X-PHA-Rating': '3', 'X-PHA-Color': 'blue', 'Content-Type': 'application/octet-stream', 'X-PHA-Destination': 'later' },
     data: wav(),
   })
   expect(added.ok(), await added.text()).toBe(true)

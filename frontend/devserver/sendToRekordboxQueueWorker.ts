@@ -33,12 +33,11 @@ export interface SendToRekordboxQueueWorkerOptions {
   lockPath?: string
   pythonPath?: string
   sendScript?: string
-  /** Forwarded as --registry-path / --db-path / --config-path - isolated-copy tests only, same reasoning as
+  /** Forwarded as --registry-path / --db-path - isolated-copy tests only, same reasoning as
    * analysisQueueWorker.ts's own analysisOutputRoot/registryOptions (a script reached through a junction back to
    * the real repo must never fall back to its own real-repo default paths). */
   registryPath?: string
   dbPath?: string
-  configPath?: string
   timeoutMs?: number
   retryBlockedMs?: number
   now?: () => string
@@ -51,7 +50,6 @@ export class SendToRekordboxQueueWorker {
   private readonly sendScript: string
   private readonly registryPath: string | null
   private readonly dbPath: string | null
-  private readonly configPath: string | null
   private readonly timeoutMs: number
   private readonly retryBlockedMs: number
   private readonly now: () => string
@@ -73,7 +71,6 @@ export class SendToRekordboxQueueWorker {
     this.sendScript = options.sendScript ?? DEFAULT_SEND_SCRIPT
     this.registryPath = options.registryPath ?? null
     this.dbPath = options.dbPath ?? null
-    this.configPath = options.configPath ?? null
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
     this.retryBlockedMs = options.retryBlockedMs ?? DEFAULT_RETRY_BLOCKED_MS
     this.now = options.now ?? (() => new Date().toISOString())
@@ -196,7 +193,6 @@ export class SendToRekordboxQueueWorker {
     const args = [this.sendScript, '--registry-track-ids', registryTrackId, '--apply']
     if (this.registryPath) args.push('--registry-path', this.registryPath)
     if (this.dbPath) args.push('--db-path', this.dbPath)
-    if (this.configPath) args.push('--config-path', this.configPath)
     return args
   }
 

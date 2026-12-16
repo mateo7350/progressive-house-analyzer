@@ -2,13 +2,14 @@
 // disk afterwards. Everything lives in a temp folder (library, config, Track Registry, Python stand-ins).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Middleware } from '../middleware'
 import { readRegistry } from '../trackRegistryStore'
+import { LibraryScanSchema } from '../../src/api/phaSchemas'
 
 const REPO_ROOT = resolve(process.cwd(), '..')
 
@@ -45,24 +46,40 @@ void test('Ajustes, Agregar archivos, the Bandcamp import, and the section edito
     const library = join(dir, 'library')
     const entries = () => Object.values(readRegistry(registry.registryPath).tracks)
     const json = (doc: unknown) => JSON.stringify(doc)
-    const upload = (name: string, extra: Record<string, string> = {}) => ({ 'x-pha-filename': name, 'x-pha-title': 'Uno', 'x-pha-artist': 'Ana', 'x-pha-rating': '4', 'x-pha-color': 'Pink', ...extra })
+    const upload = (name: string, extra: Record<string, string> = {}) => ({ 'x-pha-filename': name, 'x-pha-title': 'Uno', 'x-pha-artist': 'Ana', 'x-pha-rating': '4', 'x-pha-color': 'Pink', 'x-pha-destination': encodeURIComponent('playlist:Todo > Warm'), ...extra })
 
     // without a library folder nothing is accepted
     assert.equal((await call(local, 'POST', '/api/library/add-local-files', upload('a.wav'), wav())).status, 400)
 
     // Ajustes: what is saved is what is read back, and a second save keeps the rest
     await call(bandcamp, 'POST', '/api/bandcamp-proxy/config', {}, json({ newOfficialLibraryPath: library }))
-    await call(bandcamp, 'POST', '/api/bandcamp-proxy/config', {}, json({ rekordboxTargetPlaylistName: 'Nuevos', rekordboxTargetFolderName: 'PHA' }))
+    await call(bandcamp, 'POST', '/api/bandcamp-proxy/config', {}, json({ rekordboxTargetPlaylistName: 'Nuevos' })) // a setting that no longer exists
     const config = (await call(bandcamp, 'GET', '/api/bandcamp-proxy/config')).body
-    assert.deepEqual([config.newOfficialLibraryPath, config.rekordboxTargetPlaylistName, config.rekordboxTargetFolderName], [library, 'Nuevos', 'PHA'])
+    assert.deepEqual(config, { newOfficialLibraryPath: library })
 
     // Agregar archivos
     const added = await call(local, 'POST', '/api/library/add-local-files', upload('a.wav'), wav())
     assert.equal(added.status, 200)
     assert.equal(added.body.audioPath, join(library, 'Ana - Uno.wav'))
     assert.ok(existsSync(join(library, 'Ana - Uno.wav.pha.json')))
+    // what «Sin analizar» reads afterwards, also from a file written with numeric stars
+    const scan = async () => LibraryScanSchema.parse((await call(bandcamp, 'GET', '/api/bandcamp-proxy/library-scan')).body).tracks.map((t) => t.sidecar.rating)
+    assert.deepEqual(await scan(), ['4'])
+    const sidecar = join(library, 'Ana - Uno.wav.pha.json')
+    const written = readFileSync(sidecar, 'utf-8')
+    writeFileSync(sidecar, written.replace('"rating": "4"', '"rating": 4'))
+    assert.deepEqual(await scan(), ['4'])
     assert.equal(entries().length, 1)
-    assert.deepEqual([entries()[0]!.discover_classification?.rating, entries()[0]!.discover_classification?.color, entries()[0]!.discover_classification?.playlist_name], [4, 'Pink', 'Nuevos'])
+    assert.deepEqual([entries()[0]!.discover_classification?.rating, entries()[0]!.discover_classification?.color, entries()[0]!.discover_classification?.playlist_name], [4, 'Pink', 'Todo > Warm'])
+
+    // the destination is never assigned on its own: without one nothing is saved, «Decidir después» stores none
+    for (const route of [[local, '/api/library/add-local-files'], [bandcamp, '/api/bandcamp-proxy/import']] as const) {
+      const refused = await call(route[0], 'POST', route[1], upload('c.wav', { 'x-pha-destination': '' }), wav())
+      assert.deepEqual([refused.status, refused.body.error], [400, 'destination_required'])
+    }
+    assert.equal(entries().length, 1)
+    await call(local, 'POST', '/api/library/add-local-files', upload('c.wav', { 'x-pha-title': 'Luego', 'x-pha-destination': 'later' }), wav())
+    assert.equal(entries().find((e) => e.metadata.title === 'Luego')?.discover_classification?.playlist_name ?? null, null)
 
     // a second file of the same name never overwrites the first; a wrong type or a missing rating saves nothing
     const again = await call(local, 'POST', '/api/library/add-local-files', upload('a.wav'), wav())
@@ -79,7 +96,7 @@ void test('Ajustes, Agregar archivos, the Bandcamp import, and the section edito
     assert.equal(imported.status, 200)
     assert.ok(existsSync(join(library, 'Ana - Dos.wav')), 'the artist is not repeated in the name')
     const dos = entries().find((e) => e.metadata.title === 'Dos')!
-    assert.deepEqual([dos.source.source_url, dos.source.source_platform, dos.discover_classification?.playlist_name], [url, 'bandcamp', 'Nuevos'])
+    assert.deepEqual([dos.source.source_url, dos.source.source_platform, dos.discover_classification?.playlist_name], [url, 'bandcamp', 'Todo > Warm'])
 
     // the section editor: saved, read back, the previous version kept; an invalid one changes nothing
     const analysisDir = join(dir, 'analysis')

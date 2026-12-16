@@ -31,6 +31,8 @@
     "src/library/playlistView.ts",
     "src/library/librarySections.ts",
     "src/library/libraryUnanalyzedLogic.ts",
+    "src/library/destinationLogic.ts",
+    "src/app/texts.ts",
     "src/prepare/reviewWaveformAdapter.ts",
     "src/prepare/vocalLogic.ts",
     "src/prepare/playlistLogic.ts",
