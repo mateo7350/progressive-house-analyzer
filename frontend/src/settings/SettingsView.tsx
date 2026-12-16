@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react'
 import { colors, inputStyle, buttonPrimary, cardStyle, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import HealthCheckPanel from '../prepare/HealthCheckPanel'
-import LibraryBackfillPanel from './LibraryBackfillPanel'
 import { apiTry } from '../api/client'
 import { ConfigSaveSchema, LocalConfigSchema, PlaylistFoldersSchema, RealPlaylistsSchema, SubsonicStatusSchema } from '../api/settingsSchemas'
 
@@ -212,7 +211,6 @@ export default function SettingsView() {
       </div>
 
       <RekordboxTargetPlaylistSection />
-      <LibraryBackfillPanel />
       <HealthCheckPanel />
     </div>
   )

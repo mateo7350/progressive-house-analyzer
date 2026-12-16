@@ -235,14 +235,6 @@
    "expectOk": true
   },
   {
-   "file": "library_backfill_status.json",
-   "name": "library-backfill-status",
-   "state": "backfill job (idle)",
-   "schema": "BackfillJob",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "bandcamp_config.json",
    "name": "bandcamp-config",
    "state": "local config (sandbox, fresh)",

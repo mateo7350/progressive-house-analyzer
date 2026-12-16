@@ -1,5 +1,5 @@
 // PHA's whole local API as ONE request handler, independent of Vite: the six APIs (Bandcamp/Subsonic, analysis,
-// track registry, Discover, Rekordbox review, library backfill) chained in the same order vite.config.ts used to
+// track registry, Discover, Rekordbox review) chained in the same order vite.config.ts used to
 // register them as six plugins. The Vite dev server mounts it through phaApiPlugin(); PHA's own server (next step)
 // mounts the very same handler, so there is a single version of every route.
 import type { Plugin } from 'vite'
@@ -7,7 +7,6 @@ import type { Middleware, Next } from './middleware'
 import { createAnalysisProxyApi } from './analysisProxyPlugin'
 import { createBandcampProxyApi } from './bandcampProxyPlugin'
 import { createDiscoverRecommendationsApi } from './discoverRecommendationsPlugin'
-import { createLibraryBackfillApi } from './libraryBackfillPlugin'
 import { createLocalFileImportApi } from './localFileImportPlugin'
 import { createLibraryWaveformPreviewApi } from './localAudioPreview'
 import { createReviewApi, type ReviewApiOptions } from './rekordboxReviewPlugin'
@@ -104,7 +103,6 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
     trackRegistry.handle,
     createDiscoverRecommendationsApi(),
     review.handle,
-    createLibraryBackfillApi(),
   ])
   let closing: Promise<void> | null = null
   return {

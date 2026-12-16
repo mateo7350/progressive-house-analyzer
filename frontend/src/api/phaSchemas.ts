@@ -1,5 +1,5 @@
 // Response contracts of PHA's Node-side endpoints (devserver/*Plugin.ts): pha-analysis, tracks registry, discover,
-// library backfill, settings. Types are derived with z.infer; see ./client.ts for how they are enforced.
+// settings. Types are derived with z.infer; see ./client.ts for how they are enforced.
 import { z } from 'zod'
 import type { SectionGroundTruth } from '../prepare/sectionGroundTruth'
 

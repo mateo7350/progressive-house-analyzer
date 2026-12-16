@@ -2,7 +2,7 @@
 // disk afterwards. Everything lives in a temp folder (library, config, Track Registry, Python stand-ins).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
@@ -31,7 +31,7 @@ function wav(): Buffer {
   return Buffer.concat([head, data])
 }
 
-void test('Ajustes, Agregar archivos, the Bandcamp import, the section editor and the library backfill save what they say', async () => {
+void test('Ajustes, Agregar archivos, the Bandcamp import, and the section editor save what they say', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pha-save-routes-'))
   const before = process.cwd()
   process.chdir(dir) // the config folder is <cwd>/.local, read when localConfig is loaded
@@ -39,7 +39,6 @@ void test('Ajustes, Agregar archivos, the Bandcamp import, the section editor an
     const { createBandcampProxyApi } = await import('../bandcampProxyPlugin')
     const { createLocalFileImportApi } = await import('../localFileImportPlugin')
     const { createAnalysisProxyApi } = await import('../analysisProxyPlugin')
-    const { createLibraryBackfillApi } = await import('../libraryBackfillPlugin')
     const registry = { repoRoot: REPO_ROOT, registryPath: join(dir, 'track_registry.json') }
     const bandcamp = createBandcampProxyApi(undefined, registry)
     const local = createLocalFileImportApi(registry)
@@ -94,33 +93,6 @@ void test('Ajustes, Agregar archivos, the Bandcamp import, the section editor an
     assert.deepEqual(saved.boundaries.map((b) => b.halfQuadratureIndex), [0, 8])
     assert.ok(readFileSync(join(analysisDir, 't1', 'section_ground_truth.json.bak'), 'utf-8').includes('"halfQuadratureIndex": 4'))
 
-    // Ajustes: library backfill start, pause, resume, reset. Node stands in for both Pythons.
-    const fake = join(dir, 'fake')
-    mkdirSync(join(fake, 'scripts', 'rekordbox_readers'), { recursive: true })
-    mkdirSync(join(fake, 'scripts', 'product'), { recursive: true })
-    const row = (id: string) => `{status:'ENTRY_OK',content_id:'${id}',folder_path:'x',title:'t',artist:'a',path_exists:true}`
-    writeFileSync(join(fake, 'scripts', 'rekordbox_readers', 'list_playlists_v1.py'), `console.log(JSON.stringify({status:'PLAYLIST_OK',entries:[${row('1')},${row('2')},${row('1')}]}))`)
-    writeFileSync(join(fake, 'scripts', 'product', 'register_rekordbox_track_v1.py'), `setTimeout(() => console.log(JSON.stringify({rekordboxSync:{imported_status:'NOT_IMPORTED'}})), 1500)`)
-    const backfill = createLibraryBackfillApi({ repoRoot: fake, pythonMain: process.execPath, pythonRekordbox: process.execPath })
-    const job = async () => (await call(backfill, 'GET', '/api/library-backfill/status')).body as { status: string; queue: Array<{ status: string }> }
-    const until = async (status: string) => {
-      const limit = Date.now() + 30_000
-      while ((await job()).status !== status) {
-        if (Date.now() > limit) throw new Error(`never ${status}`)
-        await new Promise((r) => setTimeout(r, 100))
-      }
-    }
-    assert.equal((await call(backfill, 'POST', '/api/library-backfill/start', {}, json({ playlistNames: ['X'] }))).status, 202)
-    assert.equal((await job()).queue.length, 2, 'a track listed twice is queued once')
-    assert.equal((await call(backfill, 'POST', '/api/library-backfill/reset')).status, 409, 'a running job is not erased')
-    await call(backfill, 'POST', '/api/library-backfill/pause')
-    await until('paused')
-    assert.deepEqual((await job()).queue.map((q) => q.status), ['not_eligible', 'pending'], 'pause stops between tracks')
-    await call(backfill, 'POST', '/api/library-backfill/resume')
-    await until('done')
-    assert.deepEqual((await job()).queue.map((q) => q.status), ['not_eligible', 'not_eligible'])
-    await call(backfill, 'POST', '/api/library-backfill/reset')
-    assert.deepEqual([(await job()).status, (await job()).queue.length], ['idle', 0])
   } finally {
     process.chdir(before)
     rmSync(dir, { recursive: true, force: true })

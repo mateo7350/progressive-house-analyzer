@@ -5,9 +5,8 @@
 // server.middlewares.use + manual pathname parsing pattern already used by
 // analysisProxyPlugin.ts / bandcampProxyPlugin.ts.
 //
-// Registration (registerTrack) is NOT exposed here - only
-// scripts/product/backfill_track_registry_v1.py (Python) creates entries,
-// per R2/R3 scope. This plugin is mostly read/refresh: ground-truth-sync
+// Registration (registerTrack) is NOT exposed here: entries are created by the import routes (registryWriter.ts).
+// This plugin is mostly read/refresh: ground-truth-sync
 // re-derives ground_truth.* from the real section_ground_truth.json file
 // (never writes that file itself, never invents a boundary count);
 // rekordbox-sync (R5) never opens master.db from Node at all - it only

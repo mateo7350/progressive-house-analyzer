@@ -81,7 +81,7 @@ async function main() {
     let reached = false
     const res = { set statusCode(s: number) { status = s }, setHeader() {}, end() {} } as unknown as ServerResponse
     for (const url of ['/api/rekordbox-review/write', '/api/rekordbox-review/decision', '/api/rekordbox-review/delete', '/api/bandcamp-proxy/subsonic/download',
-      '/api/library-backfill/start', '/api/tracks/rekordbox-sync', '/api/pha-analysis/queue/add', '/api/bandcamp-proxy/import']) {
+      '/api/tracks/rekordbox-sync', '/api/pha-analysis/queue/add', '/api/bandcamp-proxy/import']) {
       status = 0
       await api.handle(req({ host: H, 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' }, url), res, () => { reached = true })
       assert.equal(status, 403, url)

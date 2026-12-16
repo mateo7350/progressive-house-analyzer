@@ -106,7 +106,6 @@ async function main() {
     ['pha-analysis-queue', '/api/pha-analysis/queue', 'AnalysisQueue', 'analysis queue (idle)'],
     ['send-queue', '/api/tracks/send-queue', 'SendQueue', 'send-to-Rekordbox queue (idle)'],
     ['analyzed-poll-status', '/api/tracks/analyzed-poll-status', 'AnalyzedPoll', 'poller counter'],
-    ['library-backfill-status', '/api/library-backfill/status', 'BackfillJob', 'backfill job (idle)'],
     ['bandcamp-config', '/api/bandcamp-proxy/config', 'LocalConfig', 'local config (sandbox, fresh)'],
     ['bandcamp-subsonic-status', '/api/bandcamp-proxy/subsonic/status', 'SubsonicStatus', 'Subsonic not configured in the sandbox'],
     ['discover-discarded', '/api/discover/discarded', 'DiscardedList', 'discarded releases'],

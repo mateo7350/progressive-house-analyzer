@@ -18,7 +18,7 @@ import {
 } from '../../src/api/reviewSchemas'
 import { DiscardedListSchema } from '../../src/api/discoverSchemas'
 import {
-  AnalyzedPollSchema, BackfillJobSchema, LocalConfigSchema, PlaylistFoldersSchema, RealPlaylistsSchema, SubsonicStatusSchema, UnanalyzedSchema,
+  AnalyzedPollSchema, LocalConfigSchema, PlaylistFoldersSchema, RealPlaylistsSchema, SubsonicStatusSchema, UnanalyzedSchema,
 } from '../../src/api/settingsSchemas'
 
 const FIXTURES = join(process.cwd(), 'devserver', '__tests__', 'fixtures', 'contract')
@@ -28,7 +28,7 @@ const SCHEMAS: Record<string, z.ZodType> = {
   BatchPreview: BatchPreviewSchema, BatchDeletePreview: BatchDeletePreviewSchema, DudasList: DudasListSchema, Health: HealthSchema,
   Unanalyzed: UnanalyzedSchema, PlaylistFolders: PlaylistFoldersSchema, RealPlaylists: RealPlaylistsSchema, PlaylistView: PlaylistViewSchema,
   TrackList: TrackListSchema, TrainerEligible: TrainerEligibleSchema, AnalysisQueue: AnalysisQueueSchema, SendQueue: SendQueueSchema,
-  AnalyzedPoll: AnalyzedPollSchema, BackfillJob: BackfillJobSchema, LocalConfig: LocalConfigSchema, SubsonicStatus: SubsonicStatusSchema,
+  AnalyzedPoll: AnalyzedPollSchema, LocalConfig: LocalConfigSchema, SubsonicStatus: SubsonicStatusSchema,
   DiscardedList: DiscardedListSchema, LibraryScan: LibraryScanSchema, PrepareStatus: PrepareStatusSchema,
   ReviewEntry: ReviewEntrySchema, WritePlan: WritePlanSchema, WriteDone: WriteResponseSchema, LastWrite: LastWriteSchema,
   ByPath: ByPathSchema, RemovePreview: RemovePreviewResponseSchema, SectionGroundTruthGet: SectionGroundTruthGetSchema, MemoryCues: MemoryCuesSchema,
