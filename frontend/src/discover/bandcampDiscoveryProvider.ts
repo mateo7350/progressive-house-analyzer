@@ -50,8 +50,8 @@ const MAX_BROAD_RESULTS_PER_PAGE = 12
 // possible") - same order of magnitude as findFreeMatches()'s own
 // DEEP_MAX_PAGES=4/DEEP_MAX_METADATA_FETCHES=80 budget below, not a new
 // unbounded crawl.
-export const SEARCH_BROAD_PAGES = 3
-export const MAX_TOTAL_CANDIDATES = 90 // hard cap on tag/pricing lookups per normal search()
+const SEARCH_BROAD_PAGES = 3
+const MAX_TOTAL_CANDIDATES = 90 // hard cap on tag/pricing lookups per normal search()
 
 // STYLE SEARCH budget (docs/DISCOVER_V2_SEARCH_ARCHITECTURE.md §11/§12).
 // Values are conservative, not arbitrary: a real prototype run against
@@ -358,7 +358,7 @@ function relevanceFilter(results: DiscoveryResult[], includeReview: boolean | un
 // whitespace-only query never filters (returns true for everything) -
 // callers should still trim+check emptiness themselves before deciding
 // whether to call this, matching the existing `q ? filter : all` pattern.
-export function matchesKeyword(r: { title: string; artist: string; tags: string[] }, normalizedQuery: string): boolean {
+function matchesKeyword(r: { title: string; artist: string; tags: string[] }, normalizedQuery: string): boolean {
   if (!normalizedQuery) return true
   return `${r.title} ${r.artist} ${r.tags.join(' ')}`.toLowerCase().includes(normalizedQuery)
 }

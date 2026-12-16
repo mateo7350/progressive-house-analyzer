@@ -55,7 +55,7 @@ export const REKORDBOX_COLOR_HEX: Record<string, string> = {
 // One shared content width for every non-Trainer section (Library,
 // Discover, Prepare, Settings), centered. The Trainer's own wrapper is
 // intentionally left unconstrained - see AppShell.tsx.
-export const CONTENT_MAX_WIDTH = 1360
+const CONTENT_MAX_WIDTH = 1360
 
 export const cardStyle: CSSProperties = {
   background: colors.card,

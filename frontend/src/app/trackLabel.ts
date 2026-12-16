@@ -2,7 +2,7 @@
 // placeholder another tool left behind. Found 2026-12-09: a track showed "undefined — Escape Velocity" because the artist name itself
 // was the text "undefined" (written into the file's own tags by an earlier tool and read by Rekordbox).
 
-export const MISSING_ARTIST = 'Sin artista'
+const MISSING_ARTIST = 'Sin artista'
 
 // what "no artist" looks like when it has been turned into text on its way here (String(undefined), a tool's default, ...)
 const PLACEHOLDER_ARTISTS = new Set(['', 'undefined', 'null', 'none', 'nan', 'unknown artist', 'artista desconocido', 'unknown', 'n/a'])

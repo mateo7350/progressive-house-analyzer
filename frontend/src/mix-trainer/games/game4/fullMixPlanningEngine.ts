@@ -116,7 +116,7 @@ export function checkStatedQuadratures(stated: number, ideal: number): { correct
 
 // ---- Section duration validity (0.5Q or whole quadratures only) ----
 
-export function isValidSectionDuration(quadratures: number): boolean {
+function isValidSectionDuration(quadratures: number): boolean {
   return quadratures === 0.5 || (Number.isInteger(quadratures) && quadratures >= 1)
 }
 
@@ -145,7 +145,7 @@ export function validateSectionQuadratureInput(text: string): SectionInputValida
  * loop, so its length may be any positive multiple of 4 beats (1/8 Q; 32
  * beats = 1 Q), not only 0.5 / whole Q. Base section durations keep their
  * own 0.5-or-whole rule (isValidSectionDuration). */
-export function isValidLoopLength(quadratures: number): boolean {
+function isValidLoopLength(quadratures: number): boolean {
   return quadratures > 0 && Number.isInteger(quadratures * 8)
 }
 
@@ -192,7 +192,7 @@ export function effectiveQuadratures(section: Section): number {
 // Uses EFFECTIVE duration (base * (1+loops)), not base alone - a looped
 // section occupies more real time in the mix than its base value states.
 
-export function sumQuadratures(sections: Section[]): number {
+function sumQuadratures(sections: Section[]): number {
   return roundQ(sections.reduce((acc, s) => acc + effectiveQuadratures(s), 0))
 }
 
@@ -261,7 +261,7 @@ export function checkStructuralConsistency(sections: Section[], phase: Phase): S
 
 // ---- Section Ground Truth comparison (HUMAN/MUSICAL, never "wrong") ----
 
-export type GroundTruthDiffStatus = 'AVAILABLE' | 'NO_GROUND_TRUTH'
+type GroundTruthDiffStatus = 'AVAILABLE' | 'NO_GROUND_TRUTH'
 
 export interface GroundTruthWindowResult {
   status: GroundTruthDiffStatus
@@ -298,7 +298,7 @@ export function windowGroundTruth(groundTruth: SectionGroundTruth | null, grid: 
   return { status: 'AVAILABLE', sections: clipped }
 }
 
-export type SectionComparisonStatus = 'MATCH' | 'MISMATCH' | 'NO_GROUND_TRUTH'
+type SectionComparisonStatus = 'MATCH' | 'MISMATCH' | 'NO_GROUND_TRUTH'
 
 export interface SectionComparison {
   phase: Phase
@@ -370,7 +370,7 @@ export function parseOccurrenceKey(key: string): { sectionId: string; occurrence
  * null if the section (or, for a loop key, that specific loop repeat) no
  * longer exists (e.g. the user reduced Loop Count after already matching
  * a since-removed loop occurrence) - callers treat this as 0, not a crash. */
-export function resolveOccurrenceQuadratures(key: string, sections: Section[]): number | null {
+function resolveOccurrenceQuadratures(key: string, sections: Section[]): number | null {
   const parsed = parseOccurrenceKey(key)
   const section = sections.find((s) => s.id === parsed.sectionId)
   if (!section) return null
@@ -378,14 +378,14 @@ export function resolveOccurrenceQuadratures(key: string, sections: Section[]): 
   return match ? match.quadratures : null
 }
 
-export function sumOccurrenceKeys(keys: string[], sections: Section[]): number {
+function sumOccurrenceKeys(keys: string[], sections: Section[]): number {
   return roundQ(keys.reduce((acc, k) => acc + (resolveOccurrenceQuadratures(k, sections) ?? 0), 0))
 }
 
 /** Human label with no internal ids - "Section 1 — Original" / "Section 1
  * — Loop 2" - used by Reveal and the live Matching UI alike. null if the
  * key no longer resolves (section/loop removed since the match was made). */
-export function describeOccurrenceKey(key: string, sections: Section[]): string | null {
+function describeOccurrenceKey(key: string, sections: Section[]): string | null {
   const parsed = parseOccurrenceKey(key)
   const section = sections.find((s) => s.id === parsed.sectionId)
   if (!section) return null
@@ -466,12 +466,12 @@ function resolveOccurrenceRefs(keys: string[], sections: Section[]): OccurrenceO
 // then re-groups the existing per-occurrence match comparison back into
 // one entry per original decision, for Reveal's MEMORY ACCURACY (§20.8).
 
-export interface MixStepSectionRefInput {
+interface MixStepSectionRefInput {
   order: number
   quadratures: number
 }
 
-export interface MixStepLoopInput {
+interface MixStepLoopInput {
   track: TrackSide
   sectionOrder: number
   loopLengthQuadratures: number
@@ -486,7 +486,7 @@ export interface MixStepInput {
   loop: MixStepLoopInput | null
 }
 
-export interface MixStepConflict {
+interface MixStepConflict {
   track: TrackSide
   order: number
   reason: 'duration' | 'loop'
@@ -574,16 +574,16 @@ export type MixStepIssue = 'LOOP_FORGOTTEN' | 'LOOP_DIFFERENT' | 'BASE_DIFFERENT
 
 /** Presence/absence of the step itself - orthogonal to `issues`, which is
  * only meaningful when `presence === 'PAIRED'`. */
-export type MixStepPresence = 'PAIRED' | 'MIX_STEP_FORGOTTEN' | 'EXTRA_MIX_STEP'
+type MixStepPresence = 'PAIRED' | 'MIX_STEP_FORGOTTEN' | 'EXTRA_MIX_STEP'
 
-export interface MixStepLoopSnapshot {
+interface MixStepLoopSnapshot {
   track: TrackSide
   order: number
   loopLengthQuadratures: number
   loops: number
 }
 
-export interface MixStepSnapshot {
+interface MixStepSnapshot {
   aRefs: OccurrenceOrderRef[]
   bRefs: OccurrenceOrderRef[]
   loop: MixStepLoopSnapshot | null

@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const DEFAULT_CONFIG_DIR = join(process.cwd(), '.local')
+const DEFAULT_CONFIG_DIR = join(process.cwd(), '.local')
 const CONFIG_FILE = 'pha-config.json'
 
 export interface LocalConfig {

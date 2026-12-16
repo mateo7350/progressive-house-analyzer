@@ -6,9 +6,9 @@
 // one type, per docs/PRODUCT_ARCHITECTURE_V1.md section 2 (Track data
 // model) and section 4 (Data ownership / phaComputed vs rekordboxObserved).
 
-export type TrackSource = 'old_library' | 'bandcamp' | 'manual_import'
+type TrackSource = 'old_library' | 'bandcamp' | 'manual_import'
 
-export interface TrackIdentity {
+interface TrackIdentity {
   /** UI-local key only (currently the audio path for New Official Library
    * scan results, or a mock id elsewhere) - NOT a backend/product identity.
    * Do not use this to resolve artifacts or Ground Truth; use
@@ -51,12 +51,12 @@ export type RekordboxColor = 'pink' | 'red' | 'orange' | 'yellow' | 'green' | 'a
  * Rekordbox's, so conflating them into one field has historically caused
  * confusion in this project. `rekordboxObserved` is always a read-only
  * mirror; `phaComputed` is what PHA's own pipeline produced. */
-export interface DualObservedValue<T> {
+interface DualObservedValue<T> {
   phaComputed?: T
   rekordboxObserved?: T
 }
 
-export interface TrackDjMetadata {
+interface TrackDjMetadata {
   rating?: 1 | 2 | 3 | 4 | 5
   color?: RekordboxColor
   comment?: string
@@ -65,9 +65,9 @@ export interface TrackDjMetadata {
   durationSeconds?: number
 }
 
-export type ArtifactStatus = 'missing' | 'computed' | 'stale' | 'error'
+type ArtifactStatus = 'missing' | 'computed' | 'stale' | 'error'
 
-export interface AnalysisArtifactStatus {
+interface AnalysisArtifactStatus {
   status: ArtifactStatus
   computedAt?: string // ISO timestamp
 }
@@ -76,9 +76,9 @@ export interface AnalysisArtifactStatus {
  * purpose: PREPARE must be able to show "proposed but not approved" and
  * "approved but not written" as distinct states - analyzing must never
  * imply writing to Rekordbox. */
-export type MemoryCueStatus = 'none' | 'proposed' | 'manual_review' | 'approved' | 'written' | 'error'
+type MemoryCueStatus = 'none' | 'proposed' | 'manual_review' | 'approved' | 'written' | 'error'
 
-export interface MemoryCueArtifactStatus {
+interface MemoryCueArtifactStatus {
   status: MemoryCueStatus
   proposedAt?: string
   approvedAt?: string
@@ -99,7 +99,7 @@ export interface TrackAnalysisStatus {
  * `discovered`/`classified`/`downloaded` only apply to Discover-originated
  * tracks; Old Library / manually-imported tracks enter at `imported`. Both
  * paths converge at `analyzing`. See PRODUCT_ARCHITECTURE_V1.md §2-3. */
-export type WorkflowStatus =
+type WorkflowStatus =
   | 'discovered'
   | 'classified'
   | 'downloaded'

@@ -8,9 +8,9 @@
 // first line of defence so a bad request never reaches the write path.
 
 export const REVIEW_BASE = '/api/rekordbox-review'
-export const SAFE_KEY = /^[A-Za-z0-9_.-]{1,80}$/
-export const PREVIEW_TTL_MS = 10 * 60 * 1000
-export const MAX_WRITE_KEYS = 300
+const SAFE_KEY = /^[A-Za-z0-9_.-]{1,80}$/
+const PREVIEW_TTL_MS = 10 * 60 * 1000
+const MAX_WRITE_KEYS = 300
 
 export interface ReviewResponse {
   status: number
@@ -163,7 +163,7 @@ export function parseCueAudioQuery(query: URLSearchParams): { ok: true; value: C
 }
 
 /** A non-empty, bounded list of safe keys - shared by the batch delete/forget routes (point 2's multi-select). */
-export function validateKeyList(keys: unknown): { ok: true; keys: string[] } | { ok: false; error: string; message: string } {
+function validateKeyList(keys: unknown): { ok: true; keys: string[] } | { ok: false; error: string; message: string } {
   if (!Array.isArray(keys) || keys.length === 0) return { ok: false, error: 'NOTHING_SELECTED', message: 'No hay temas seleccionados.' }
   if (keys.length > MAX_WRITE_KEYS) return { ok: false, error: 'TOO_MANY', message: MESSAGES_ES.tooMany }
   if (!keys.every((k) => typeof k === 'string' && SAFE_KEY.test(k))) return { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey }
@@ -177,7 +177,7 @@ const isNonNegInt = (v: unknown): v is number => typeof v === 'number' && Number
 
 /** POST .../decision: ONE writer for every human decision (review_api.cmd_decision), selected by `kind`. Each kind's
  * fields are validated here before Python runs, and only those fields are forwarded (never the raw body). */
-export function validateDecisionRequest(body: Record<string, unknown>): { ok: true; payload: Record<string, unknown> } | { ok: false; error: string; message: string } {
+function validateDecisionRequest(body: Record<string, unknown>): { ok: true; payload: Record<string, unknown> } | { ok: false; error: string; message: string } {
   const bad = (error: string, message: string) => ({ ok: false as const, error, message })
   const kind = body.kind
   const contentId = body.contentId

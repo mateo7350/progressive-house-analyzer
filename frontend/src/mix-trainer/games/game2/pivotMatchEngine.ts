@@ -22,12 +22,12 @@ import type { BeatGrid, ClickBucket, PivotCandidate, PivotMatchQuestion, PivotMa
 
 export const DEFAULT_TIMER_SECONDS = 10.0
 export const TIMER_OPTIONS_SECONDS = [5, 10, 15, 20] as const
-export const MIN_POOL_QUADRATURES = 4
+const MIN_POOL_QUADRATURES = 4
 
 const PSSI_KIND_DOWN = 3
 const PSSI_KIND_CHORUS = 5
 
-export const POINTS: Record<ClickBucket, number> = { exact: 3, oneBeat: 2, oneBar: 1, wrong: 0 }
+const POINTS: Record<ClickBucket, number> = { exact: 3, oneBeat: 2, oneBar: 1, wrong: 0 }
 
 // Beat-error thresholds (confirmed). errorBeats is compared by absolute value.
 // These drive the EXACT/±1 BEAT/±1 BAR/WRONG feedback buckets only - they
@@ -62,7 +62,7 @@ function findQuadratureByIndex(grid: QuadratureGrid, index: number) {
 // isPivotOnQuadratureStart() below and its use in buildValidQuestions().
 const PIVOT_TIME_EPSILON_SECONDS = 1e-6
 
-export function isPivotOnQuadratureStart(pivot: PivotCandidate, grid: QuadratureGrid): boolean {
+function isPivotOnQuadratureStart(pivot: PivotCandidate, grid: QuadratureGrid): boolean {
   const entry = findQuadratureByIndex(grid, pivot.quadratureIndex)
   if (!entry) return false
   return Math.abs(entry.startSeconds - pivot.timeSeconds) <= PIVOT_TIME_EPSILON_SECONDS
@@ -70,7 +70,7 @@ export function isPivotOnQuadratureStart(pivot: PivotCandidate, grid: Quadrature
 
 /** Down-derived Pivot A candidates: real PSSI boundaries only, never a
  * random quadrature. */
-export function selectPivotACandidates(grid: QuadratureGrid, pssi: PssiBoundary[], minPool = MIN_POOL_QUADRATURES): PivotCandidate[] {
+function selectPivotACandidates(grid: QuadratureGrid, pssi: PssiBoundary[], minPool = MIN_POOL_QUADRATURES): PivotCandidate[] {
   const candidates: PivotCandidate[] = []
   for (const b of pssi) {
     if (b.kind !== PSSI_KIND_DOWN) continue
@@ -90,7 +90,7 @@ export function selectPivotACandidates(grid: QuadratureGrid, pssi: PssiBoundary[
 }
 
 /** Chorus-derived Pivot B candidates: real PSSI boundaries only. */
-export function selectPivotBCandidates(grid: QuadratureGrid, pssi: PssiBoundary[], minPool = MIN_POOL_QUADRATURES): PivotCandidate[] {
+function selectPivotBCandidates(grid: QuadratureGrid, pssi: PssiBoundary[], minPool = MIN_POOL_QUADRATURES): PivotCandidate[] {
   const candidates: PivotCandidate[] = []
   for (const b of pssi) {
     if (b.kind !== PSSI_KIND_CHORUS) continue
@@ -114,7 +114,7 @@ export function selectPivotBCandidates(grid: QuadratureGrid, pssi: PssiBoundary[
  * tracks that may have different native BPM. Returns null if the resulting
  * launch point falls outside Track A's own grid (invalid pairing - must be
  * excluded, not forced). */
-export function computeIdealLaunch(pivotA: PivotCandidate, pivotB: PivotCandidate, gridA: QuadratureGrid): { quadratureIndex: number; timeSeconds: number } | null {
+function computeIdealLaunch(pivotA: PivotCandidate, pivotB: PivotCandidate, gridA: QuadratureGrid): { quadratureIndex: number; timeSeconds: number } | null {
   const posPivotA = pivotA.quadratureIndex - 1
   const posPivotB = pivotB.quadratureIndex - 1 // distance of Pivot B from Track B's own start, in quadratures
   const idealLaunchPosition = posPivotA - posPivotB

@@ -81,7 +81,7 @@ export async function apiFetchJson(url: string, opts: RequestOptions = {}): Prom
 }
 
 /** Fetch `url`, parse JSON and validate with `schema`. Throws ApiError (never returns unvalidated data). */
-export async function apiRequest<S extends z.ZodType>(url: string, schema: S, opts: RequestOptions = {}): Promise<z.infer<S>> {
+async function apiRequest<S extends z.ZodType>(url: string, schema: S, opts: RequestOptions = {}): Promise<z.infer<S>> {
   const { status, ok, json } = await apiFetchJson(url, opts)
   if (!ok && !opts.acceptHttpError) {
     const sb = ServerErrorBody.safeParse(json)

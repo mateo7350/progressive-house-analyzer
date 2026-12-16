@@ -65,7 +65,7 @@ export function computeIdealLaunchFromBeatIndex(pivotA: FreePivot, pivotB: FreeP
   return gridA.positions.find((p) => p.beatIndex === idealBeatIndex) ?? null
 }
 
-export type EnergyDirection = 'RISE' | 'DROP' | 'NEUTRAL' | 'UNAVAILABLE'
+type EnergyDirection = 'RISE' | 'DROP' | 'NEUTRAL' | 'UNAVAILABLE'
 
 export interface EnergyContinuityResult {
   beforeDbfs: number | null

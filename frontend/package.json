@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "lint": "npm --prefix tools/lint exec -- eslint --config tools/lint/eslint.config.js --max-warnings 0 --no-warn-ignored src devserver server",
     "test": "node tools/run-tests.cjs",
-    "check": "tsc -b && npm run lint && npm test"
+    "unused": "node tools/lint/node_modules/knip/bin/knip.js",
+    "check": "tsc -b && npm run lint && npm run unused && npm test"
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.1.1",

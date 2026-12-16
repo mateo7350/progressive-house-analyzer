@@ -3,7 +3,7 @@
 // (never game over - a wrong answer only resets the streak, as before).
 export const LIVES_OPTIONS: (number | null)[] = [1, 3, 5, null]
 
-export const DEFAULT_LIVES = 3
+const DEFAULT_LIVES = 3
 
 export function livesLabel(lives: number | null): string {
   return lives === null ? 'Ilimitado' : String(lives)

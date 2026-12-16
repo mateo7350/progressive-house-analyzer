@@ -437,7 +437,7 @@ function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: Re
 }
 
 // ------------------------------------------------------------------ write box (shared by Review detail and Prepare)
-export function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefined; state: ReviewState; dirty: boolean }) {
+function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefined; state: ReviewState; dirty: boolean }) {
   const preview = entry ? state.previews[entry.key] ?? null : null
   const ws = writeState({ entry, rekordboxOpen: state.rekordboxOpen, dirty, preview, writing: state.writing, saveBlock: (state.cueBusy ? CUE_BUSY : null) })
   const result = entry && state.lastWrite?.keys.includes(entry.key) ? state.lastWrite : null

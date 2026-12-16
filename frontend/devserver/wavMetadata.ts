@@ -33,7 +33,7 @@ export type WavTagResult =
   | { status: 'skipped'; reason: 'no_tags' | 'not_wav' | 'unsupported_container' }
   | { status: 'error'; error: string }
 
-export interface WavChunk {
+interface WavChunk {
   id: string
   /** Offset of the chunk header (the 4-char id). */
   offset: number
@@ -43,7 +43,7 @@ export interface WavChunk {
   listType?: string
 }
 
-export interface WavLayout {
+interface WavLayout {
   fileSize: number
   riffSize: number
   chunks: WavChunk[]
@@ -51,7 +51,7 @@ export interface WavLayout {
   missingTailPad: boolean
 }
 
-export interface WavFormat {
+interface WavFormat {
   formatTag: number
   channels: number
   sampleRate: number
@@ -84,7 +84,7 @@ function readAt(fd: number, position: number, length: number): Buffer {
 /** Reads the chunk structure of a RIFF/WAVE file (headers only - never the
  * sample data). Throws WavParseError for anything that isn't a well-formed
  * 32-bit WAV whose RIFF size matches the file. */
-export function parseWavLayout(fd: number): WavLayout {
+function parseWavLayout(fd: number): WavLayout {
   const fileSize = fstatSync(fd).size
   const head = readAt(fd, 0, 12)
   if (head.length < 12 || head.toString('ascii', 0, 4) !== 'RIFF' || head.toString('ascii', 8, 12) !== 'WAVE') {
@@ -124,7 +124,7 @@ export function parseWavLayout(fd: number): WavLayout {
   return { fileSize, riffSize, chunks, missingTailPad }
 }
 
-export function readWavFormat(fd: number, layout: WavLayout): WavFormat {
+function readWavFormat(fd: number, layout: WavLayout): WavFormat {
   const fmt = layout.chunks.find((c) => c.id === 'fmt ')!
   if (fmt.size < 16) throw new WavParseError('malformed', 'fmt chunk is too small')
   const b = readAt(fd, fmt.offset + 8, 16)

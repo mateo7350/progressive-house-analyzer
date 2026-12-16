@@ -23,7 +23,7 @@ function pairKey(a: Endpoint, b: Endpoint): string {
  * starts. EASY/MEDIUM restrict the endpoint pool to PSSI boundaries already
  * snapped+filtered to <=2 beats by the export script; HARD/EXTREME use any
  * quadrature start in the grid. */
-export function buildValidPairs(difficulty: Difficulty, grid: QuadratureGrid, pssi: PssiBoundaries | null): Array<[Endpoint, Endpoint]> {
+function buildValidPairs(difficulty: Difficulty, grid: QuadratureGrid, pssi: PssiBoundaries | null): Array<[Endpoint, Endpoint]> {
   const usesPssi = difficulty === 'easy' || difficulty === 'medium'
   const endpoints: Endpoint[] = usesPssi
     ? (pssi?.boundaries ?? []).map((b) => ({ quadratureIndex: b.quadratureIndex, timeSeconds: b.timeSeconds, label: difficulty === 'easy' ? b.label : undefined }))

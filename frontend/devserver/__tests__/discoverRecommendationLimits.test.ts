@@ -13,7 +13,6 @@ import {
   BROAD_DISCOVERY_PAGES,
   interleaveRoundRobin,
   RecentlyShown,
-  maxRequestsPerRefresh,
 } from '../discoverRecommendationLimits'
 
 let failures = 0
@@ -36,8 +35,7 @@ test('a refresh is bounded to a small number of Bandcamp requests (was 100+)', (
   assert.ok(ENRICH_CONCURRENCY <= 4)
   assert.equal(BROAD_DISCOVERY_PAGES, 1)
   // 4 starter accounts + 1 followed account
-  assert.ok(maxRequestsPerRefresh(5) <= 35, String(maxRequestsPerRefresh(5)))
-  assert.ok(maxRequestsPerRefresh(5) < 130 / 3)
+  assert.ok(5 + 2 * BROAD_DISCOVERY_PAGES + ENRICH_BUDGET <= 35, 'account pages + broad pages + enriched releases')
 })
 
 test('interleaveRoundRobin spreads the budget across every source', () => {

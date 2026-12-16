@@ -6,7 +6,7 @@ export type Difficulty = 'easy' | 'medium' | 'hard' | 'extreme'
 
 export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'extreme']
 
-export interface QuadratureGridEntry {
+interface QuadratureGridEntry {
   index: number
   startSeconds: number
   endSeconds: number

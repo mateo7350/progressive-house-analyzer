@@ -7,7 +7,7 @@ const str = z.string()
 const num = z.number()
 
 // ---- section ground truth / memory cues / analysis
-export const SectionGroundTruthSchema: z.ZodType<SectionGroundTruth> = z.object({
+const SectionGroundTruthSchema: z.ZodType<SectionGroundTruth> = z.object({
   trackId: str,
   version: num,
   gridSnapshot: z.object({ beatsPerStep: num, positionCount: num }),
@@ -64,7 +64,7 @@ export const PlaylistDestinationsSchema = z.looseObject({
 export type PlaylistDestinations = z.infer<typeof PlaylistDestinationsSchema>
 
 // ---- track registry summaries (devserver/trackRegistryStore.ts TrackSummary)
-export const TrackSummarySchema = z.looseObject({
+const TrackSummarySchema = z.looseObject({
   registryTrackId: str,
   artist: str.nullable(),
   title: str.nullable(),
@@ -84,7 +84,7 @@ export const ByPathSchema = z.looseObject({ registryTrackId: str.nullable() })
 // ---- Library: send to Rekordbox, remove from PHA, local files, check-analyzed
 const msgErr = { message: str.nullish(), error: str.nullish() }
 export const CheckAnalyzedSchema = z.looseObject({ rekordboxOpen: z.boolean().optional(), ...msgErr })
-export const SendActionSchema = z.object({
+const SendActionSchema = z.object({
   registry_track_id: str, title: str, audio_path: str, rating: num, color: str, playlist: str.nullable(),
 })
 export type SendAction = z.infer<typeof SendActionSchema>

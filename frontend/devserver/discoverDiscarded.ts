@@ -12,7 +12,7 @@ import { REPO_ROOT } from './paths'
 
 const STORE_PATH = join(REPO_ROOT, 'data', 'discover_discarded.json')
 
-export interface DiscardedEntry {
+interface DiscardedEntry {
   title: string
   artist: string
   discardedAt: string

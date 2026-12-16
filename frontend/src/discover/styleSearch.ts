@@ -33,7 +33,7 @@
 //   open question in the design doc, subject to revision with more seed
 //   examples, not a frozen protocol.
 
-export interface WeightedTag {
+interface WeightedTag {
   tag: string
   weight: number
 }
@@ -60,7 +60,7 @@ export interface StyleCandidateInput {
   discoveredBy: string[]
 }
 
-export interface MatchedTagExplanation {
+interface MatchedTagExplanation {
   tag: string
   seedWeight: number
   poolSpecificity: number
@@ -77,7 +77,7 @@ export interface StyleScoreResult {
  * frozen protocol; safe to retune once more real seeds have been validated
  * the same way Simon Vuarambon was (real prototype run, qualitative
  * inspection of top-20, not just "code returns N records"). */
-export const MIN_STYLE_SCORE = 3.0
+const MIN_STYLE_SCORE = 3.0
 
 const ECOSYSTEM_ARTIST_BONUS = 2
 const ECOSYSTEM_LABEL_BONUS = 1
@@ -116,7 +116,7 @@ export function buildSeedProfile(
 /** Pure: pool-relative inverse document frequency, per tag. Returns a
  * lookup function rather than a plain Map so callers can't accidentally
  * treat a missing key as 0 vs. "never seen" differently than intended. */
-export function computePoolSpecificity(pool: StyleCandidateInput[]): (tag: string) => number {
+function computePoolSpecificity(pool: StyleCandidateInput[]): (tag: string) => number {
   const docCount = new Map<string, number>()
   for (const c of pool) {
     for (const t of new Set(c.tags.map(norm))) docCount.set(t, (docCount.get(t) ?? 0) + 1)
@@ -138,7 +138,7 @@ function ecosystemBonusFor(discoveredBy: string[]): number {
 /** Pure: scores one candidate against a seed profile + pool specificity
  * function. Fully explainable - every point of the score traces to a named
  * tag (or the ecosystem bonus), never a black box. */
-export function scoreCandidate(candidate: StyleCandidateInput, seedProfile: StyleSeedProfile, poolSpecificity: (tag: string) => number): StyleScoreResult {
+function scoreCandidate(candidate: StyleCandidateInput, seedProfile: StyleSeedProfile, poolSpecificity: (tag: string) => number): StyleScoreResult {
   const seedWeightByTag = new Map(seedProfile.weightedTags.map((w) => [w.tag, w.weight]))
   const matchedTags: MatchedTagExplanation[] = []
   let tagScore = 0

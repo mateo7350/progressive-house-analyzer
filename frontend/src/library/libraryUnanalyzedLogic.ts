@@ -54,7 +54,7 @@ export function unanalyzedImportsWhileReady<T extends UnanalyzedImportInfo>(
 /** Cues-column legend for a "sin analizar todavía" row, by rekordboxStatus (2026-10-07: distinct wording per
  * status - a track that was never sent reads very differently from one that's already in Rekordbox waiting on
  * its own analysis, which reads differently again from one Rekordbox already analyzed but PHA hasn't touched). */
-export const UNANALYZED_LEGEND: Record<string, string> = {
+const UNANALYZED_LEGEND: Record<string, string> = {
   imported: 'No enviado a Rekordbox',
   sent_pending_analysis: 'Esperando análisis de Rekordbox',
   analyzed: 'Falta análisis de PHA',

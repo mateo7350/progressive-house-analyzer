@@ -13,9 +13,9 @@ import { emptyAnalysisStatus, type RekordboxColor, type Track } from '../app/typ
 import { apiGet } from '../api/client'
 import { LibraryScanSchema, TrackListSchema, type RawScannedTrack } from '../api/phaSchemas'
 
-export type ScanInvalidReason = 'missing_sidecar' | 'orphaned_sidecar' | 'invalid_json' | 'duplicate_audio_path'
+type ScanInvalidReason = 'missing_sidecar' | 'orphaned_sidecar' | 'invalid_json' | 'duplicate_audio_path'
 
-export interface ScanInvalidEntry {
+interface ScanInvalidEntry {
   path: string
   reason: ScanInvalidReason
 }

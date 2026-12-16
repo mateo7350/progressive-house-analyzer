@@ -10,7 +10,7 @@
 import type { PLAN_STATUSES } from '../api/reviewSchemas'
 
 export type Severity = 'blocker' | 'review' | 'info' | 'retained'
-export type DecisionStatus = 'pending' | 'approved' | 'corrected'
+type DecisionStatus = 'pending' | 'approved' | 'corrected'
 
 export interface ReviewFlag {
   code: string
@@ -20,13 +20,13 @@ export interface ReviewFlag {
 }
 
 // 'move' stays because stored decisions can carry it.
-export type CueOverride = { action: 'move'; bars: number } | { action: 'delete' }
+type CueOverride = { action: 'move'; bars: number } | { action: 'delete' }
 
 /** "Dudas" (2026-11-13, contrato único): the new, unified schema - compás/frase/voz/conflictos de cues,
  * mixed by real (contentId, seconds) position - never a cuadratura index. melody/rhythm (H/V/R) are GONE;
  * see review_questions_v1.open_dudas_questions()'s own docstring (the backend's one source of truth for
  * this shape) for why. */
-export type DudaKind = 'compas' | 'frase' | 'voz' | 'cue_conflict' | 'revisar'
+type DudaKind = 'compas' | 'frase' | 'voz' | 'cue_conflict' | 'revisar'
 
 export interface DudaCandidate {
   bar_residue?: number
@@ -69,7 +69,7 @@ export interface DudaQuestion {
   newCueSeconds?: number
 }
 
-export const DUDA_KIND_LABEL: Record<DudaKind, string> = {
+const DUDA_KIND_LABEL: Record<DudaKind, string> = {
   compas: 'Compás', frase: 'Frase', voz: 'Voz', cue_conflict: 'Conflicto de cue', revisar: 'Revisar escuchando',
 }
 
@@ -435,7 +435,7 @@ export function initialDraftFor(e: Pick<ReviewEntry, 'decision' | 'stale'>): Dec
   return e.stale ? defaultDraft() : draftFromEntry(e)
 }
 
-export function hasCorrections(d: DecisionData): boolean {
+function hasCorrections(d: DecisionData): boolean {
   return d.phase_offset_beats !== 0 || d.global_shift.bars !== 0 || d.global_shift.beats !== 0 || Object.keys(d.cue_overrides).length > 0
 }
 
@@ -458,7 +458,7 @@ function core(d: DecisionData) {
 }
 
 /** Same corrections (status ignored): is there anything unsaved? */
-export function sameCorrections(a: DecisionData, b: DecisionData): boolean {
+function sameCorrections(a: DecisionData, b: DecisionData): boolean {
   return core(a) === core(b)
 }
 
@@ -810,7 +810,7 @@ export interface DeletePreview {
   rekordboxOpen: boolean
 }
 
-export interface DeleteResult {
+interface DeleteResult {
   key: string
   db: { ok: boolean; contentId: string; title: string; path: string; backup: string; integrity: string; othersUnchanged: boolean }
   audio: { movedFrom: string; movedTo: string | null; error: string | null }
@@ -854,12 +854,12 @@ export const SECTION_TRANSITIONS = [
   { tipo: 'builddown_outro', label: 'Build Down → Outro' },
 ] as const
 export type SectionTipo = (typeof SECTION_TRANSITIONS)[number]['tipo']
-export const SECTION_NAMES = ['Intro', 'Build Up', 'Main', 'Build Down', 'Outro'] as const
+const SECTION_NAMES = ['Intro', 'Build Up', 'Main', 'Build Down', 'Outro'] as const
 /** Neutral greys, NEVER the harmonic palette: colour on this waveform means harmony. Light = quiet (Intro/Outro), mid = Build Up/Down, dark = Main. */
 export const SECTION_GREY = ['#c9c9c9', '#8e8e8e', '#555555', '#8e8e8e', '#c9c9c9'] as const
 
 /** One slot of the 4: not marked yet, "this track does not have it", or a mark already carried to its 8-bar block. */
-export type SectionSlot = { status: 'sin_marcar' } | { status: 'no_existe' } | { status: 'marcado'; ms: number }
+type SectionSlot = { status: 'sin_marcar' } | { status: 'no_existe' } | { status: 'marcado'; ms: number }
 export type SectionDraft = Record<SectionTipo, SectionSlot>
 
 export const emptySectionDraft = (): SectionDraft =>
@@ -892,7 +892,7 @@ export function snapMark(ms: number, grid: Array<[number, number]>): { ms: numbe
   return at === null ? null : { ms: at }
 }
 
-export const MIN_SECTION_GAP_BARS = 4
+const MIN_SECTION_GAP_BARS = 4
 
 /** The "are you sure?" shown the moment a mark lands closer than 4 bars to another one (a slipped click or key); null
  * when it is far enough. Never a Review question or a lasting warning: the person can keep it. */
@@ -956,8 +956,8 @@ export function sectionDraftFromSaved(slots: SectionSavedSlot[], grid: Array<[nu
   return d
 }
 export interface SectionSavedSlot { tipo: string; label: string; status: 'sin_marcar' | 'marcado' | 'no_existe'; ms: number | null; bar: number | null; snappedMs: number | null; snappedBar: number | null }
-export interface SectionsPanelData { slots: SectionSavedSlot[]; names: string[]; orderConflict: boolean; complete: boolean }
-export interface PhaDecidedNote { kind: string; text: string }
+interface SectionsPanelData { slots: SectionSavedSlot[]; names: string[]; orderConflict: boolean; complete: boolean }
+interface PhaDecidedNote { kind: string; text: string }
 
 /** The bar number (1 = the first downbeat of the grid) a time falls in - the same count the backend's bar_positions.Locator uses. */
 export function barAtMs(grid: Array<[number, number]>, ms: number): number | null {

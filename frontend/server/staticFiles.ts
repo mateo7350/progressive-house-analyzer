@@ -11,7 +11,7 @@ import type { ServerResponse } from 'node:http'
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { Middleware } from '../devserver/middleware'
 
-export const CONTENT_TYPES: Record<string, string> = {
+const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.map': 'application/json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
@@ -43,7 +43,7 @@ export function parseByteRange(header: string | undefined, size: number): ByteRa
 }
 
 /** The file ``urlPath`` names inside ``root``, or null if it must not be served (see the rules above). */
-export async function resolveSafe(root: string, urlPath: string): Promise<string | null> {
+async function resolveSafe(root: string, urlPath: string): Promise<string | null> {
   let decoded: string
   try {
     decoded = decodeURIComponent(urlPath)

@@ -4,7 +4,7 @@
 // sample gathered in this session's Discovery Relevance research (Simon
 // Vuarambon's own releases, Bedrock/Moments label releases, and broad
 // electronic:new/top noise) - nothing here is guessed.
-export type RelevanceStatus = 'HIGH_MATCH' | 'MATCH' | 'REVIEW' | 'NO_MATCH'
+type RelevanceStatus = 'HIGH_MATCH' | 'MATCH' | 'REVIEW' | 'NO_MATCH'
 
 // STRONG POSITIVE: confirmed present on Simon Vuarambon's own releases
 // ("Life is My Teacher" had progressive house + melodic techno; "Morgana/

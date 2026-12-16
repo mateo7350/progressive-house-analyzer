@@ -63,7 +63,7 @@ export interface DiscoveryResult {
   styleMatchedTags?: Array<{ tag: string; contribution: number }>
 }
 
-export type DiscoverySort = 'top' | 'new' | 'pic' | 'most'
+type DiscoverySort = 'top' | 'new' | 'pic' | 'most'
 
 export interface DiscoverySearchFilters {
   tag?: string

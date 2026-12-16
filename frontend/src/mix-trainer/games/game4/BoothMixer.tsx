@@ -71,7 +71,7 @@ const SIZE_VALUES = [1, 4, 8, 16, 32, 64]
 // centering so their midpoints line up pixel-for-pixel.
 const CENTER_COL_WIDTH = 114
 
-export function loopLabel(beats: number): string {
+function loopLabel(beats: number): string {
   if (beats === 32) return '32b · 1Q'
   if (beats === 64) return '64b · 2Q'
   return `${beats}b`

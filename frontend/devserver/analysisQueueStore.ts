@@ -19,7 +19,7 @@ import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { mkdirSync } from 'node:fs'
 
-export type QueueItemStatus = 'queued' | 'running' | 'done' | 'failed'
+type QueueItemStatus = 'queued' | 'running' | 'done' | 'failed'
 
 export interface QueueItem {
   id: string

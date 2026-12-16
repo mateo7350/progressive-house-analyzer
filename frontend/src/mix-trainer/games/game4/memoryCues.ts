@@ -2,7 +2,7 @@
 import { apiGetOptional } from '../../../api/client'
 import { MemoryCuesSchema } from '../../../api/phaSchemas'
 
-export interface RealMemoryCue {
+interface RealMemoryCue {
   startSeconds: number
   quadrature: number
   stateBits: string

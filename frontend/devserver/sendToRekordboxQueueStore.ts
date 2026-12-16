@@ -17,7 +17,7 @@
 import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-export type SendQueueItemStatus = 'queued' | 'running' | 'blocked_rekordbox_open' | 'done' | 'failed'
+type SendQueueItemStatus = 'queued' | 'running' | 'blocked_rekordbox_open' | 'done' | 'failed'
 
 export interface SendQueueItem {
   id: string

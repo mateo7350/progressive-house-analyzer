@@ -197,7 +197,7 @@ async function mapConcurrent<T, R>(items: T[], limit: number, fn: (item: T) => P
   return results
 }
 
-export interface RecommendationResult {
+interface RecommendationResult {
   id: string
   title: string
   artist: string
@@ -351,7 +351,7 @@ async function buildOnce(excludeShown: boolean): Promise<{ recommendations: Reco
  * leaves fewer than a full page and Bandcamp answered cleanly, the "already
  * shown" memory is cleared and the page is built again (mostly served from
  * the upstream cache), so Refresh always has something to show. */
-export async function buildRecommendationsForCurrentTaste(): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number> }> {
+async function buildRecommendationsForCurrentTaste(): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number> }> {
   let result = await buildOnce(true)
   if (result.recommendations.length < MAX_RECOMMENDATIONS && recentlyShown.size > 0 && result.diagnostics.upstreamFailures === 0) {
     recentlyShown.clear()
@@ -365,7 +365,7 @@ export async function buildRecommendationsForCurrentTaste(): Promise<{ recommend
  * request time. `forceFresh` bypasses the shared 10-minute cache so an
  * expired/rejected signed URL is re-derived from a fresh page fetch. Never
  * persisted anywhere. */
-export async function resolveStreamUrl(releaseUrl: string, forceFresh: boolean, trackNum?: number): Promise<string | null> {
+async function resolveStreamUrl(releaseUrl: string, forceFresh: boolean, trackNum?: number): Promise<string | null> {
   // `trackNum` (album pages): that track's own stream; without it, the
   // release's first public stream (single tracks, recommendation cards).
   const pick = (tralbum: unknown) => (trackNum ? pickPublicStreamForTrack(tralbum, trackNum) : pickPublicStream(tralbum))

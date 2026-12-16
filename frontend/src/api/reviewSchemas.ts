@@ -13,7 +13,7 @@ const numNull = z.number().nullable()
 const str = z.string()
 const strNull = z.string().nullable()
 
-export const DecisionDataSchema: z.ZodType<DecisionData> = z.object({
+const DecisionDataSchema: z.ZodType<DecisionData> = z.object({
   status: z.enum(['pending', 'approved', 'corrected']),
   phase_offset_beats: num,
   global_shift: z.object({ bars: num, beats: num }),
@@ -21,14 +21,14 @@ export const DecisionDataSchema: z.ZodType<DecisionData> = z.object({
   decided_at: strNull.optional(),
 })
 
-export const ReviewFlagSchema: z.ZodType<ReviewFlag> = z.object({
+const ReviewFlagSchema: z.ZodType<ReviewFlag> = z.object({
   code: str,
   severity: z.enum(['blocker', 'review', 'info', 'retained']),
   reason_es: str,
   data: z.record(str, z.unknown()),
 })
 
-export const PhraseInfoSchema: z.ZodType<PhraseInfo> = z.object({
+const PhraseInfoSchema: z.ZodType<PhraseInfo> = z.object({
   status: z.enum(['ALIGNED', 'UNCERTAIN', 'NO_ANCHOR', 'NO_DATA']),
   reason: str,
   anchorBar: numNull,
@@ -76,7 +76,7 @@ const ReviewEntryObject = z.object({
 
 export const ReviewEntrySchema: z.ZodType<ReviewEntry> = ReviewEntryObject
 
-export const PlaylistGroupSchema: z.ZodType<PlaylistGroup> = z.object({
+const PlaylistGroupSchema: z.ZodType<PlaylistGroup> = z.object({
   id: str, name: str, kind: z.enum(['rekordbox', 'm3u8', 'registry', 'none']), label: str, total: num,
   questions: numNull.optional(), pending: numNull.optional(), keys: z.array(str).nullable().optional(), rekordboxTotal: numNull.optional(),
 })
@@ -128,7 +128,7 @@ export const ReviewListSchema = z.object({
   masterDbUnchanged: z.boolean(),
 })
 
-export const BatchPreviewRowSchema = z.object({
+const BatchPreviewRowSchema = z.object({
   key: str, name: str, stateHash: strNull, eligible: z.boolean(), eligibilityReason: strNull, dbMatchesDecision: z.boolean().nullable(), manualCues: num.optional(), sectionPads: num.optional(), padNotes: z.array(str).optional(),
 })
 export const BatchPreviewSchema = z.object({ tracks: z.array(BatchPreviewRowSchema), rekordboxOpen: z.boolean() })
@@ -169,8 +169,8 @@ export const LastWriteSchema = z.object({
 export type LastWrite = NonNullable<z.infer<typeof LastWriteSchema>['lastWrite']>
 export const UndoWriteSchema = z.object({ restoredCount: num, skippedCount: num, message: str })
 
-export const HealthCheckItemSchema = z.object({ id: str, label: str, status: z.enum(['ok', 'warn', 'fail']), message: str, fix: str })
-export const HealthReportSchema = z.object({
+const HealthCheckItemSchema = z.object({ id: str, label: str, status: z.enum(['ok', 'warn', 'fail']), message: str, fix: str })
+const HealthReportSchema = z.object({
   ok: z.boolean(),
   ready_to_write: z.boolean(),
   generated_at: str,
@@ -187,7 +187,7 @@ const DudaCandidateSchema: z.ZodType<DudaCandidate> = z.object({
 })
 /** Every kind of question Dudas can show. The browser walk's coverage check is built from THIS list: a new kind fails it until it has a case. */
 export const DUDA_KINDS = ['compas', 'frase', 'voz', 'cue_conflict', 'revisar'] as const
-export const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
+const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   id: str,
   kind: z.enum(DUDA_KINDS),
   contentId: str,

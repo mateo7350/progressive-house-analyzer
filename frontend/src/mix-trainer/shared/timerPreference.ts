@@ -4,7 +4,7 @@
 // preference never leaks between game5 and game6.
 export const TIMER_OPTIONS: (number | null)[] = [5, 10, 15, null]
 
-export const DEFAULT_TIMER_SECONDS = 10
+const DEFAULT_TIMER_SECONDS = 10
 
 export function timerLabel(seconds: number | null): string {
   return seconds === null ? 'Sin límite' : `${seconds}s`

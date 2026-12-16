@@ -22,7 +22,7 @@ import { registerImportedTrack, ImportRegistrationConflictError, type RegistryWr
 import { safeFilename, resolveNonCollidingPath, readRawBody, writeSidecar } from './localFileHelpers'
 import { IMPORTABLE_AUDIO_EXTS } from './bandcampProxyPlugin'
 
-export const LOCAL_FILE_ACQUISITION = 'MANUAL_LOCAL_FILE'
+const LOCAL_FILE_ACQUISITION = 'MANUAL_LOCAL_FILE'
 
 export function createLocalFileImportApi(registryOptions: RegistryWriterOptions = {}): Middleware {
   return async (req, res, next) => {

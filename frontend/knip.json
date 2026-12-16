@@ -1,0 +1,7 @@
+{
+  "$schema": "./tools/lint/node_modules/knip/schema.json",
+  "entry": ["server/phaServer.ts", "devserver/__tests__/*.test.ts", "e2e/*.spec.ts", "tools/*.cjs"],
+  "project": ["src/**/*.{ts,tsx}", "devserver/**/*.ts", "server/**/*.{ts,cjs}", "e2e/*.ts"],
+  "ignoreDependencies": ["typescript-eslint"],
+  "ignoreBinaries": ["tasklist", "netstat"]
+}

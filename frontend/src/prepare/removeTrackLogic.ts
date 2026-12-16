@@ -20,7 +20,7 @@ export interface RegistryFacts {
   message?: string
 }
 
-export type Where = 'rekordbox' | 'rekordbox_unanalyzed' | 'outside'
+type Where = 'rekordbox' | 'rekordbox_unanalyzed' | 'outside'
 
 export interface RemoveRow {
   target: RemoveTarget

@@ -66,7 +66,7 @@ const COLOR_HEX: Record<string, string> = {
 // top-level genre list simply has no such bucket. Narrowing toward
 // progressive house specifically stays the job of the keyword filter and
 // relevanceEngine.ts's tag rules, never this dropdown.
-export const GENRE_OPTIONS: Array<{ value: string; label: string }> = [
+const GENRE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'all', label: 'Todos los géneros' },
   { value: 'electronic', label: 'Electrónica' },
   { value: 'alternative', label: 'Alternativa' },

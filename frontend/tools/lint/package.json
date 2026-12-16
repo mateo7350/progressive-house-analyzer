@@ -6,6 +6,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.14.0",
+    "knip": "6.56.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2"
   }

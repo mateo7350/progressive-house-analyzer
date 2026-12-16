@@ -8,7 +8,7 @@
 // testable without a filesystem or an HTTP server.
 import { existsSync, readFileSync } from 'node:fs'
 
-export interface RegistryFileSignature {
+interface RegistryFileSignature {
   size_bytes: number
   mtime_ms: number
 }
@@ -207,7 +207,7 @@ export function getTrack(doc: RegistryDocument, registryTrackId: string): Regist
 
 // The one identity rule, mirrored from src/track_registry/schema.py normalize_audio_path: backslashes -> '/',
 // lower-cased (Windows paths are case-insensitive).
-export function normalizeAudioPath(path: string): string {
+function normalizeAudioPath(path: string): string {
   return path.replace(/\\/g, '/').toLowerCase()
 }
 

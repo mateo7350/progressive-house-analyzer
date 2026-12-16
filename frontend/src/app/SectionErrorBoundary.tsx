@@ -7,7 +7,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { getLastApiError } from '../api/client'
 import { buttonPrimary, buttonSecondary, colors, FONT_MONO } from './theme'
 
-export interface ErrorContext {
+interface ErrorContext {
   selectedTrackKey: string | null
   selectedTrackName: string | null
 }
@@ -27,7 +27,7 @@ interface State {
   copied: boolean
 }
 
-export function buildErrorDetail(section: string, error: Error, componentStack: string | null, context: ErrorContext | null, occurredAt: string | null): string {
+function buildErrorDetail(section: string, error: Error, componentStack: string | null, context: ErrorContext | null, occurredAt: string | null): string {
   const api = getLastApiError()
   return JSON.stringify(
     {

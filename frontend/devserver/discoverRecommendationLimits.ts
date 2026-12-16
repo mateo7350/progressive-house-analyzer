@@ -66,11 +66,3 @@ export class RecentlyShown {
     this.set.clear()
   }
 }
-
-/** Upper bound of Bandcamp requests one refresh can start (before the single
- * 429 retry each request may get): one discography page per account, the
- * broad discover pages (new + top), and the release pages enriched. The taste
- * enrichment of NEW Registry imports is extra but cached after its first run. */
-export function maxRequestsPerRefresh(accountCount: number): number {
-  return accountCount + 2 * BROAD_DISCOVERY_PAGES + ENRICH_BUDGET
-}

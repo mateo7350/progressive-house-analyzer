@@ -12,7 +12,7 @@ import { apiFetchJson, apiGet } from '../api/client'
 // this file never sees the Subsonic username/password, which stay
 // server-side only (frontend/.env.local, read by vite.config.ts).
 export type CollectionStatus = 'not_configured' | 'connected' | 'auth_failed' | 'unavailable'
-export type OwnedStatus = 'YES' | 'NO' | 'UNKNOWN'
+type OwnedStatus = 'YES' | 'NO' | 'UNKNOWN'
 
 export interface OwnedAlbum {
   id: string
@@ -53,7 +53,7 @@ export interface OwnedMatch {
   matchedAlbumId?: string
 }
 
-export interface BandcampCollectionProvider {
+interface BandcampCollectionProvider {
   connect(): Promise<CollectionStatus>
   getLibrary(): Promise<OwnedAlbum[]>
   findOwnedRelease(candidate: OwnedReleaseCandidate): Promise<OwnedMatch>

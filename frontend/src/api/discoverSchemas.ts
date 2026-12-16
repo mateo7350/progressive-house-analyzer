@@ -4,14 +4,14 @@ import type { PricingInfo } from '../discover/discoveryProvider'
 
 const str = z.string()
 
-export const PricingInfoSchema: z.ZodType<PricingInfo> = z.object({
+const PricingInfoSchema: z.ZodType<PricingInfo> = z.object({
   status: z.enum(['FREE_NYP', 'MINIMUM_PRICE', 'FIXED_PRICE', 'UNKNOWN']),
   minimumPrice: z.number().optional(),
   setPrice: z.number().optional(),
   currency: str.optional(),
 })
 
-export const RecommendationApiResultSchema = z.object({
+const RecommendationApiResultSchema = z.object({
   id: str, title: str, artist: str, sourceUrl: str, tags: z.array(str), pricing: PricingInfoSchema, discoveredBy: z.array(str),
   streamPath: str.optional(), waveformPath: str.optional(),
 })
@@ -24,7 +24,7 @@ export const RecommendationsSchema = z.looseObject({
 })
 export const RecommendationsErrorSchema = z.looseObject({ error: str.nullish() })
 
-export const DiscardedItemSchema = z.object({ url: str, title: str, artist: str, discardedAt: str })
+const DiscardedItemSchema = z.object({ url: str, title: str, artist: str, discardedAt: str })
 export type DiscardedItem = z.infer<typeof DiscardedItemSchema>
 export const DiscardedListSchema = z.looseObject({ discarded: z.array(DiscardedItemSchema).optional().transform((v) => v ?? []) })
 export const DiscardResultSchema = z.looseObject({})

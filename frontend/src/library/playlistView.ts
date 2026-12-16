@@ -6,7 +6,7 @@ import { splitArtistTitle, type PlaylistGroup, type QuestionIndex, type ReviewEn
 import { libraryStatus, tracksOf, type LibraryStatus, type PlaylistSelection } from './libraryPlaylists'
 import { SECTIONS_LABEL, sectionsOf, type SectionsState } from './librarySections'
 
-export type RbTrack = PlaylistView['tracks'][string]
+type RbTrack = PlaylistView['tracks'][string]
 export type TreeNode = PlaylistView['tree'][number]
 
 export interface StripCue { ms: number; color: string | null; comment?: string }

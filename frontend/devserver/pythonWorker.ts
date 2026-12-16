@@ -32,7 +32,7 @@ export const WORKER_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   'question-list', 'playlists', 'playlist-view',
 ])
 
-export const LONG_COMMANDS: ReadonlySet<string> = new Set(['review-list', 'unanalyzed-tracks', 'question-list'])
+const LONG_COMMANDS: ReadonlySet<string> = new Set(['review-list', 'unanalyzed-tracks', 'question-list'])
 
 // Measured on the real library (259 tracks, 466 read-only requests): ~67 MB at start, ~881 MB after the first
 // review-list, plateau ~985 MB, no growth over repeated review-lists. 2 GB leaves room for the library to roughly
@@ -47,7 +47,7 @@ export function pythonWorkersEnabled(env: NodeJS.ProcessEnv = process.env): bool
 }
 
 /** Whether this request may be sent to the worker at all (mirrors review_worker.check_allowed). */
-export function workerCommandAllowed(command: string, payload: Record<string, unknown>): boolean {
+function workerCommandAllowed(command: string, payload: Record<string, unknown>): boolean {
   if (!WORKER_ALLOWED_COMMANDS.has(command)) return false
   return true
 }
@@ -199,7 +199,7 @@ export function defaultMeasureMemoryMb(pid: number): Promise<number | null> {
 }
 
 /** mtime+size of every *.py under the watched directories (recursive), as one comparable string. */
-export function codeSignature(dirs: string[]): string {
+function codeSignature(dirs: string[]): string {
   const parts: string[] = []
   const walk = (dir: string) => {
     let entries
