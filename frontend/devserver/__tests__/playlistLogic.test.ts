@@ -31,7 +31,7 @@ class FakeStorage {
 ;(globalThis as unknown as { localStorage: FakeStorage }).localStorage = new FakeStorage()
 
 function group(over: Partial<PlaylistGroup> = {}): PlaylistGroup {
-  return { id: 'rb:1', name: 'Peak', kind: 'rekordbox', label: 'Peak', active: false, total: 3, ...over }
+  return { id: 'rb:1', name: 'Peak', kind: 'rekordbox', label: 'Peak', total: 3, ...over }
 }
 
 test('filterByGroup: ALL_GROUP returns everything; a group id filters by membership', () => {
@@ -52,17 +52,13 @@ test('resolveInitialGroup: persisted tab wins when it still exists', () => {
   assert.equal(resolveInitialGroup(groups, 'rb:2'), 'rb:2')
 })
 
-test('resolveInitialGroup: a persisted tab that no longer exists falls back to the active playlist', () => {
-  const groups = [group({ id: 'rb:1' }), group({ id: 'rb:2', active: true })]
-  assert.equal(resolveInitialGroup(groups, 'rb:9'), 'rb:2')
-})
-
-test('resolveInitialGroup: no persisted tab and no active playlist -> "Todas"', () => {
-  assert.equal(resolveInitialGroup([group({ active: false })], null), ALL_GROUP)
+test('resolveInitialGroup: no persisted tab, or one that no longer exists -> "Todos"', () => {
+  assert.equal(resolveInitialGroup([group({ id: 'rb:1' })], 'rb:9'), ALL_GROUP)
+  assert.equal(resolveInitialGroup([group({})], null), ALL_GROUP)
 })
 
 test('resolveInitialGroup: ALL_GROUP can itself be the persisted choice', () => {
-  assert.equal(resolveInitialGroup([group({ active: true })], ALL_GROUP), ALL_GROUP)
+  assert.equal(resolveInitialGroup([group({})], ALL_GROUP), ALL_GROUP)
 })
 
 test('groupLabel: "Sin playlist" uses its plain name; others use the full label (folder path / unimported tag)', () => {

@@ -15,13 +15,12 @@
 // parameters and identical frames.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeWavInfoTags, readWavInfo } from '../wavMetadata'
-import { cleanTag, finalizeDownload, stripArtistPrefix, tagDownloadedFile, validateRatingAndColor } from '../downloadFinalize'
-import { createPlaylist, readPlaylistEntries, playlistsDir } from '../downloadPlaylists'
+import { cleanTag, stripArtistPrefix, tagDownloadedFile, validateRatingAndColor } from '../downloadFinalize'
 
 let failures = 0
 function test(name: string, fn: (dir: string) => void) {
@@ -266,39 +265,12 @@ test('5b. non-WAV files (mp3/flac/RF64) are skipped and untouched; missing file 
   assert.equal(writeWavInfoTags(join(dir, 'missing.wav'), { artist: 'A', title: 'T' }).status, 'error')
 })
 
-test('5c. if metadata fails, the file is kept and it is STILL added to the active playlist', (dir) => {
-  createPlaylist(dir, 'PHA — Septiembre 2026')
-  const library = join(dir, 'library')
-  mkdirSync(library)
-  const broken = join(library, 'Artist - Broken.wav')
+test('5c. if metadata fails, the downloaded file is kept unmodified and the error is reported', (dir) => {
+  const broken = join(dir, 'Artist - Broken.wav')
   writeFileSync(broken, buildWav(CD_QUALITY).subarray(0, 500)) // truncated download
   const before = readFileSync(broken)
-
-  const result = finalizeDownload(dir, broken, { artist: 'Artist', title: 'Broken' }, 'Artist - Broken')
-  assert.equal(result.metadata.status, 'error') // clearly reported
-  assert.equal(result.playlist.status, 'added') // playlist step not blocked
-  assert.ok(existsSync(broken)) // file not deleted
-  assert.ok(readFileSync(broken).equals(before)) // and not modified
-  assert.deepEqual(readPlaylistEntries(join(playlistsDir(dir), 'PHA — Septiembre 2026.m3u8')), [broken])
-})
-
-test('5d. a good download goes metadata -> playlist: the playlist entry is the tagged file', (dir) => {
-  createPlaylist(dir, 'PHA — Septiembre 2026')
-  const library = join(dir, 'library')
-  mkdirSync(library)
-  const p = writeFixture(library, 'Artist - Track.wav', CD_QUALITY)
-  const result = finalizeDownload(dir, p, { artist: 'Artist', title: 'Track' }, 'Artist - Track')
-  assert.equal(result.metadata.status, 'written')
-  assert.equal(result.playlist.status, 'added')
-  assert.equal(readWavInfo(p).info.INAM, 'Track')
-  assert.deepEqual(readPlaylistEntries(join(playlistsDir(dir), 'PHA — Septiembre 2026.m3u8')), [p])
-})
-
-test('5e. with no active playlist the file is still tagged', (dir) => {
-  const p = writeFixture(dir, 'x.wav', CD_QUALITY)
-  const result = finalizeDownload(dir, p, { artist: 'A', title: 'T' })
-  assert.equal(result.metadata.status, 'written')
-  assert.equal(result.playlist.status, 'no_active_playlist')
+  assert.equal(tagDownloadedFile(broken, { artist: 'Artist', title: 'Broken' }).status, 'error')
+  assert.ok(readFileSync(broken).equals(before))
 })
 
 // ---- 6. Artist/Title come from the Bandcamp data, not the filename ----

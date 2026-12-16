@@ -164,21 +164,6 @@ class AssignGroupsTests(unittest.TestCase):
         self.assertEqual(groups[0]["id"], pl.NO_PLAYLIST["id"])
         self.assertEqual(groups[0]["name"], "Sin playlist")
 
-    def test_active_download_playlist_comes_first(self):
-        rb = [self.rb("1", "Peak", ["1"])]
-        m3u8 = {"Progressive": ["b.wav"]}
-        tracks = [{"key": "1", "content_id": "1", "path": "a.wav", "in_rekordbox": True}, {"key": "2", "content_id": None, "path": "b.wav", "in_rekordbox": False}]
-        groups, _ = pl.assign_groups(tracks, rb, m3u8, active="Progressive")
-        self.assertEqual(groups[0]["kind"], "m3u8")
-        self.assertTrue(groups[0]["active"])
-        self.assertFalse(groups[1]["active"])
-
-    def test_active_rekordbox_playlist_matched_by_last_path_segment(self):
-        rb = [self.rb("1", "Marcados > Groove", ["1"])]
-        tracks = [{"key": "1", "content_id": "1", "path": "a.wav", "in_rekordbox": True}]
-        groups, _ = pl.assign_groups(tracks, rb, {}, active="Groove")
-        self.assertTrue(groups[0]["active"])
-
     def test_sin_playlist_group_is_last(self):
         rb = [self.rb("1", "Peak", ["1"])]
         tracks = [{"key": "1", "content_id": "1", "path": "a.wav", "in_rekordbox": True}, {"key": "2", "content_id": "2", "path": "b.wav", "in_rekordbox": True}]
@@ -202,14 +187,6 @@ class M3u8ReadingTests(unittest.TestCase):
 
     def test_missing_directory_returns_empty(self):
         self.assertEqual(pl.read_m3u8_playlists(Path("/does/not/exist")), {})
-
-    def test_active_download_playlist_from_config(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            cfg = Path(tmp) / "pha-config.json"
-            cfg.write_text('{"activeDownloadPlaylist": "Progressive"}', encoding="utf-8")
-            self.assertEqual(pl.active_download_playlist(cfg), "Progressive")
-            self.assertEqual(pl.active_download_playlist(Path(tmp) / "missing.json"), "")
-
 
 class RegistryPlaylistNamesReadingTests(unittest.TestCase):
     """read_registry_playlist_names() - the Registry-side input to the Fase 2 point 3 fallback rule."""

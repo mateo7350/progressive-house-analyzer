@@ -8,7 +8,6 @@
  "httpStatus": 200,
  "body": {
   "newOfficialLibraryPath": "",
-  "activeDownloadPlaylist": "",
   "rekordboxTargetPlaylistName": "",
   "rekordboxTargetFolderName": null
  },

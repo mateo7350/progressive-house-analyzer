@@ -24,10 +24,9 @@ export function savePersistedPlaylistFilter(id: string | null): void {
   }
 }
 
-/** Persisted tab if it still exists, else the active download playlist, else "Todos". */
+/** Persisted tab if it still exists, else "Todos". */
 export function resolveInitialGroup(groups: PlaylistGroup[], persisted: string | null): string {
-  if (persisted === ALL_GROUP || (persisted && groups.some((g) => g.id === persisted))) return persisted as string
-  return groups.find((g) => g.active)?.id ?? ALL_GROUP
+  return persisted && groups.some((g) => g.id === persisted) ? persisted : ALL_GROUP
 }
 
 export function filterByGroup<T extends { groups?: string[] }>(items: T[], groupId: string): T[] {

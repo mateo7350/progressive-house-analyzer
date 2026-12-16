@@ -3,7 +3,7 @@ import test from 'node:test'
 import { libraryStatus, railItems, tracksOf } from '../../src/library/libraryPlaylists'
 import type { PlaylistGroup, ReviewEntry } from '../../src/prepare/reviewLogic'
 
-const group = (over: Partial<PlaylistGroup>): PlaylistGroup => ({ id: 'rb:1', name: 'Todo > Warm', kind: 'rekordbox', label: 'Todo > Warm', active: false, total: 2, ...over })
+const group = (over: Partial<PlaylistGroup>): PlaylistGroup => ({ id: 'rb:1', name: 'Todo > Warm', kind: 'rekordbox', label: 'Todo > Warm', total: 2, ...over })
 const tracks = [{ key: 'a', groups: ['rb:1'] }, { key: 'b', groups: ['rb:1'] }, { key: 'c', groups: ['none'] }]
 
 void test('railItems: a Rekordbox playlist shows its name under its folder', () => {

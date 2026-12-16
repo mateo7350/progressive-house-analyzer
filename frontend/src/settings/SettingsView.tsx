@@ -51,9 +51,7 @@ interface RealPlaylist {
   folderName: string | null
 }
 
-// 2026-10-07 (Discover "Fase 2" point 1): ONE playlist picker, the real Rekordbox one - no more separate
-// "Download Playlist" (.m3u8) section on screen (the files themselves are untouched, see downloadPlaylists.ts;
-// nothing here deletes them). Lists real playlists/folders from master.db (read-only - works whether Rekordbox
+// The one playlist picker: the Rekordbox playlist new imports go to. Lists real playlists/folders from master.db (read-only - works whether Rekordbox
 // is open or closed, same as every other read in this file; `available`/`rekordboxOpen` below just reflect what
 // the bulk scan itself reports) plus a free-text option for a brand-new name. An explicit "Guardar" button -
 // never autosave - matches the rest of this screen.
@@ -213,9 +211,6 @@ export default function SettingsView() {
         </div>
       </div>
 
-      {/* 2026-10-07 (Discover "Fase 2" point 1): DownloadPlaylistSection (.m3u8 "tandas") removed from the
-          screen - one playlist now, the real Rekordbox one, below. The component and its .m3u8 files are
-          untouched (playlists_readonly.py still reads them as a fallback - see assign_groups). */}
       <RekordboxTargetPlaylistSection />
       <LibraryBackfillPanel />
       <HealthCheckPanel />

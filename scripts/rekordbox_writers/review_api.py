@@ -244,7 +244,7 @@ def _group_tracks(entries: list[dict]) -> list[dict]:
 def _read_groups(db, tables, pid, tracks: list[dict]):
     """Playlist groups. Reading them is safe with Rekordbox open (only writing needs it closed)."""
     rb = pl.read_rekordbox_playlists(db.session, tables)
-    return (*pl.assign_groups(tracks, rb, pl.read_m3u8_playlists(), pl.active_download_playlist(),
+    return (*pl.assign_groups(tracks, rb, pl.read_m3u8_playlists(),
                               pl.read_registry_playlist_names()), True)
 
 

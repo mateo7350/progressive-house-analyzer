@@ -14322,7 +14322,6 @@
     "name": "Nuevos",
     "kind": "rekordbox",
     "label": "Nuevos",
-    "active": false,
     "total": 12,
     "keys": [
      "167882000",
@@ -14347,7 +14346,6 @@
     "name": "Test Armonía",
     "kind": "rekordbox",
     "label": "Test Armonía",
-    "active": false,
     "total": 23,
     "keys": [
      "261679069",
@@ -14383,7 +14381,6 @@
     "name": "Todo > Closing",
     "kind": "rekordbox",
     "label": "Todo > Closing",
-    "active": false,
     "total": 18,
     "keys": [
      "6406958",
@@ -14414,7 +14411,6 @@
     "name": "Todo > Groove",
     "kind": "rekordbox",
     "label": "Todo > Groove",
-    "active": false,
     "total": 107,
     "keys": [
      "108424102",
@@ -14534,7 +14530,6 @@
     "name": "Todo > Peak",
     "kind": "rekordbox",
     "label": "Todo > Peak",
-    "active": false,
     "total": 32,
     "keys": [
      "250178521",
@@ -14579,7 +14574,6 @@
     "name": "Todo > Warm",
     "kind": "rekordbox",
     "label": "Todo > Warm",
-    "active": false,
     "total": 34,
     "keys": [
      "12941114",
@@ -14626,7 +14620,6 @@
     "name": "Sin playlist",
     "kind": "none",
     "label": "Sin playlist",
-    "active": false,
     "total": 10,
     "questions": null,
     "pending": null,

@@ -10,7 +10,6 @@
   it is listed in) - so a track registered before this feature existed, or imported with no playlist chosen,
   keeps showing up exactly as before. Never both at once for the same track.
 * Everything else -> "Sin playlist". A track can be in several groups.
-* The active download playlist (activeDownloadPlaylist in frontend/.local/pha-config.json) goes first.
 """
 from __future__ import annotations
 
@@ -133,27 +132,18 @@ def read_registry_playlist_names(registry_path: Path | None = None) -> dict[str,
     return out
 
 
-def active_download_playlist(config_path: Path | None = None) -> str:
-    p = Path(config_path) if config_path else LOCAL_DIR / "pha-config.json"
-    try:
-        return str(json.loads(p.read_text(encoding="utf-8")).get("activeDownloadPlaylist") or "")
-    except (OSError, ValueError):
-        return ""
-
-
-def assign_groups(tracks: list[dict], rb_playlists: list[dict], m3u8: dict[str, list[str]], active: str = "",
+def assign_groups(tracks: list[dict], rb_playlists: list[dict], m3u8: dict[str, list[str]],
                   registry_playlist_names: dict[str, str] | None = None) -> tuple[list[dict], dict[str, list[str]]]:
     """tracks: [{key, content_id, path, in_rekordbox}] -> (groups, {track key: [group ids]}).
 
-    Group = {id, name, kind: rekordbox|registry|m3u8|none, label, active, total}. Order: the active download
-    playlist first, then Rekordbox playlists by path, then not-yet-imported groups (Registry playlist_name, or
+    Group = {id, name, kind: rekordbox|registry|m3u8|none, label, total}. Order: Rekordbox playlists by path, then not-yet-imported
+    groups (Registry playlist_name, or
     the old .m3u8 fallback), then "Sin playlist" last.
 
     ``registry_playlist_names``: {normalized audio path: playlist_name} (see read_registry_playlist_names) -
     checked BEFORE the .m3u8 lookup for a not-yet-imported track; a track with no entry there (or none at all)
     falls through to .m3u8 exactly as before 2026-10-07, so nothing already grouped there ever disappears.
     """
-    active_l = active.strip().lower()
     by_content: dict[str, list[dict]] = {}
     for pl in rb_playlists:
         for cid in pl["content_ids"]:
@@ -162,7 +152,7 @@ def assign_groups(tracks: list[dict], rb_playlists: list[dict], m3u8: dict[str, 
     groups: dict[str, dict] = {}
 
     def add(key: str, group: dict):
-        g = groups.setdefault(group["id"], {**group, "active": False, "total": 0})
+        g = groups.setdefault(group["id"], {**group, "total": 0})
         g["total"] += 1
         membership.setdefault(key, []).append(group["id"])
 
@@ -192,12 +182,6 @@ def assign_groups(tracks: list[dict], rb_playlists: list[dict], m3u8: dict[str, 
             members = [t for t in tracks if t.get("in_rekordbox") and str(t.get("content_id")) in position]
             group["keys"] = [t["key"] for t in sorted(members, key=lambda t: position[str(t["content_id"])])]
             group["rekordboxTotal"] = len(position)
-    for g in groups.values():
-        last = g["name"].split(" > ")[-1].strip().lower()
-        g["active"] = bool(active_l) and g["kind"] in ("rekordbox", "registry", "m3u8") and (last == active_l or g["name"].strip().lower() == active_l)
     rank = {"rekordbox": 1, "registry": 2, "m3u8": 2, "none": 3}
-    ordered = sorted(groups.values(), key=lambda g: (0 if g["active"] else 1, rank[g["kind"]], g["name"].lower()))
-    # an active Rekordbox playlist beats an active m3u8 of the same name
-    if sum(g["active"] for g in ordered) > 1:
-        ordered.sort(key=lambda g: (0 if g["active"] else 1, 0 if g["kind"] == "rekordbox" else 1, rank[g["kind"]], g["name"].lower()))
+    ordered = sorted(groups.values(), key=lambda g: (rank[g["kind"]], g["name"].lower()))
     return ordered, membership

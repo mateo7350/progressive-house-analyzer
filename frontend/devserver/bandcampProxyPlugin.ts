@@ -25,8 +25,8 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import * as subsonic from './subsonicClient'
 import type { SubsonicCredentials } from './subsonicClient'
-import { readLocalConfig, writeLocalConfig, DEFAULT_CONFIG_DIR } from './localConfig'
-import { cleanTag, stripArtistPrefix, tagDownloadedFile, finalizeDownload, validateRatingAndColor } from './downloadFinalize'
+import { readLocalConfig, writeLocalConfig } from './localConfig'
+import { cleanTag, stripArtistPrefix, tagDownloadedFile, validateRatingAndColor } from './downloadFinalize'
 import { registerImportedTrack, ImportRegistrationConflictError, type RegistryWriterOptions } from './registryWriter'
 import { safeFilename, resolveNonCollidingPath, readRawBody, writeSidecar } from './localFileHelpers'
 import { REPO_ROOT } from './paths'
@@ -527,11 +527,10 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
       }
       // Once the file is safely on disk (downloadFinalize.ts): write
       // Artist/Title into the WAV from the Bandcamp metadata Subsonic gave
-      // us for this song (never from the file name), then append it to the
-      // active Download Playlist. Both are additive to the response - a
-      // failure in either never fails the download.
-      const { metadata, playlist } = finalizeDownload(DEFAULT_CONFIG_DIR, destPath, { artist: cleanTag(body.artist), title: cleanTag(body.title) }, `${artist} - ${title}`)
-      sendJson(200, { audioPath: destPath, metadata, playlist })
+      // us for this song (never from the file name). A failure here never
+      // fails the download.
+      const metadata = tagDownloadedFile(destPath, { artist: cleanTag(body.artist), title: cleanTag(body.title) })
+      sendJson(200, { audioPath: destPath, metadata })
       return
     }
 
@@ -602,11 +601,8 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
           return
         }
 
-        // 2026-10-07 (Discover "Fase 2" point 2): the .m3u8 Download Playlist is no longer touched here - the
-        // target Rekordbox playlist for this import is whatever Settings has saved (rekordboxTargetPlaylistName),
-        // already passed into registerOne() below as discover_classification.playlist_name. Old .m3u8 files are
-        // left exactly as they are (never deleted); playlists_readonly.py's grouping falls back to reading them
-        // for any track that predates this change, so nothing already tracked there disappears.
+        // The target Rekordbox playlist for this import is whatever Settings has saved (rekordboxTargetPlaylistName),
+        // already passed into registerOne() below as discover_classification.playlist_name.
         const results: Array<{
           audioPath: string
           sidecarPath: string

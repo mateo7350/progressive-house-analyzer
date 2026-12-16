@@ -12,10 +12,6 @@ const CONFIG_FILE = 'pha-config.json'
 
 export interface LocalConfig {
   newOfficialLibraryPath: string
-  /** Id (file base name) of the active Download Playlist, '' = none. See
-   * downloadPlaylists.ts - the playlist files themselves live next to this
-   * config, in <configDir>/playlists. */
-  activeDownloadPlaylist: string
   /** 2026-10-07 (Discover "Fase 1"): the Rekordbox playlist a Discover import's track is meant to end up in, once
    * the (not yet implemented) "Enviar a Rekordbox" batch sender exists. Saving this NEVER creates anything in
    * Rekordbox - it is read back at import time only to stamp the Registry's discover_classification.playlist_name.
@@ -26,7 +22,7 @@ export interface LocalConfig {
   rekordboxTargetFolderName: string | null
 }
 
-const DEFAULTS: LocalConfig = { newOfficialLibraryPath: '', activeDownloadPlaylist: '', rekordboxTargetPlaylistName: '', rekordboxTargetFolderName: null }
+const DEFAULTS: LocalConfig = { newOfficialLibraryPath: '', rekordboxTargetPlaylistName: '', rekordboxTargetFolderName: null }
 
 // `configDir` defaults to frontend/.local; tests pass a temp dir.
 export function readLocalConfig(configDir: string = DEFAULT_CONFIG_DIR): LocalConfig {

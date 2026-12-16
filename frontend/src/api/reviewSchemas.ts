@@ -77,7 +77,7 @@ const ReviewEntryObject = z.object({
 export const ReviewEntrySchema: z.ZodType<ReviewEntry> = ReviewEntryObject
 
 export const PlaylistGroupSchema: z.ZodType<PlaylistGroup> = z.object({
-  id: str, name: str, kind: z.enum(['rekordbox', 'm3u8', 'registry', 'none']), label: str, active: z.boolean(), total: num,
+  id: str, name: str, kind: z.enum(['rekordbox', 'm3u8', 'registry', 'none']), label: str, total: num,
   questions: numNull.optional(), pending: numNull.optional(), keys: z.array(str).nullable().optional(), rekordboxTotal: numNull.optional(),
 })
 

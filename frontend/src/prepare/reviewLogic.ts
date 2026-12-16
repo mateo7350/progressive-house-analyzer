@@ -174,7 +174,6 @@ export interface PlaylistGroup {
   name: string
   kind: 'rekordbox' | 'm3u8' | 'registry' | 'none'
   label: string
-  active: boolean
   total: number
   questions?: number | null
   pending?: number | null
