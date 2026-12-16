@@ -6,8 +6,6 @@
 // one type, per docs/PRODUCT_ARCHITECTURE_V1.md section 2 (Track data
 // model) and section 4 (Data ownership / phaComputed vs rekordboxObserved).
 
-export type TrackLibrary = 'old' | 'new_official'
-
 export type TrackSource = 'old_library' | 'bandcamp' | 'manual_import'
 
 export interface TrackIdentity {
@@ -23,7 +21,6 @@ export interface TrackIdentity {
   release?: string
   source: TrackSource
   sourceUrl?: string
-  library: TrackLibrary
   audioPath?: string
   /** How this track's audio was obtained (e.g. "MANUAL_BANDCAMP_DOWNLOAD")
    * - only populated for tracks that came from a real import sidecar

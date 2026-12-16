@@ -71,7 +71,6 @@ function toTrack(raw: RawScannedTrack, registryIndex: Map<string, string>): Trac
       release: s.release || undefined,
       source: 'bandcamp',
       sourceUrl: s.sourceUrl || undefined,
-      library: 'new_official',
       audioPath: raw.audioPath,
       acquisition: s.acquisition || undefined,
       registryTrackId: registryIndex.get(raw.audioPath),
