@@ -1,7 +1,8 @@
 // The buttons outside «Para revisar» that save or remove something, clicked for real in the sandbox (:5199).
 // «Sacar tema» MOVES audio files, and the sandbox's copies of data/ point at the REAL audio: this file only really
 // removes files it creates inside the sandbox; for everything else the removing requests are stopped in the browser.
-import { test, expect, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 

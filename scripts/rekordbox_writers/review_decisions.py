@@ -31,9 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
 
 ROOT = Path(__file__).resolve().parents[2]
 DECISIONS_DIR = ROOT / "data" / "review_decisions"
-STATUSES = ("pending", "approved", "corrected")
 SAFE_KEY = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
-MAX_HISTORY = 20
 
 
 def decisions_dir(directory: Path | str | None = None) -> Path:

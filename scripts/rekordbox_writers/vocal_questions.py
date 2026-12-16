@@ -45,11 +45,7 @@ RHYTHM_ANSWERS_DIR = ROOT / "data" / "rhythm_answers"
 KINDS = ("vocal", "melody", "rhythm")
 LIBRARY = ROOT / "output" / "memory_cue_library_preparation_v1" / "full_frozen_hvr_v1"
 NEW_LIBRARY = ROOT / "data" / "new_library_analysis"
-RESPONSES = ("si", "no", "no_se")
 SAFE_KEY = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
-PROFILE_STEP = 0.25
-DEFAULT_POLICY = {"old_library_auto_rule": "v1"}  # "v2" only after the user accepts it
-COLOR_ES = {"GREEN": "verde", "AQUAMARINE": "aguamarina", "YELLOW": "amarillo", "BLUE": "azul", "PINK": "rosa", "PURPLE": "violeta", "ORANGE": "naranja", "RED": "rojo"}
 AUDIO_EXTENSIONS = (".wav", ".mp3", ".flac", ".m4a", ".aiff", ".aif", ".ogg")
 
 
@@ -250,7 +246,6 @@ _FACTS_CACHE: dict[tuple, tuple[list[dict], str]] = {}
 # what the user can batch): of the 361 doubtful quadratures found in that same library, 349 have >=1 other doubtful
 # quadrature in the same track (so the batch button can appear) and 164 have >=1 candidate at/above this threshold.
 SIMILARITY_BINS = 16
-SIMILARITY_THRESHOLD = 0.75
 
 
 # ------------------------------------------------------------------------------------------ answers (IO)
@@ -308,13 +303,3 @@ def _write_labels(directory: Path, rows: list[dict]) -> Path:
 # its own fingerprint, so an answer goes stale (kept, not applied) when the data it was given on changes. Questions
 # are only asked where there is a real doubt: Melody -> the "Evidencia breve" window or "Posible confusión";
 # Rhythm -> a flip "al borde" (rhythm_jump_rule.rhythm_edges, docs/REVIEW_FLAGS_HUMAN_EAR_V1.md).
-MELODY_REASON_TEXT = {
-    "breve": "Evidencia breve de melodía: una sola cuadratura con melodía, o vecina de una con algo de melodía.",
-    "grave": "La melodía detectada es muy grave: puede ser el bajo.",
-    "nota_fija": "Casi toda en la misma nota: puede ser un riff o una nota sostenida, no una melodía.",
-    "debil": "Muy poca melodía detectada en esta cuadratura.",
-}
-RHYTHM_REASON_TEXT = {
-    "edge": "El ritmo cambia por muy poco en esta cuadratura: escuchá si el cambio es real.",
-    "kick_filter": "El kick baja de a poco pero hats y shakers siguen: puede ser un filtro, no una caída real.",
-}

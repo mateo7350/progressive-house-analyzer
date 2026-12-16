@@ -126,15 +126,6 @@ def rhythm_bits_with_kick(activity: list[float], kick_db: list[list[float]] | No
     return rhythm_bits([0.0 if k else a for a, k in zip(activity, kickless)])
 
 
-def rhythm_edges_with_kick(activity: list[float], kick_db: list[list[float]] | None) -> list[bool]:
-    """rhythm_jump_rule.rhythm_edges on the SAME activity rhythm_bits_with_kick feeds the jump rule."""
-    from rhythm_jump_rule import rhythm_edges
-    if kick_db is None:
-        return rhythm_edges(activity)
-    kickless = kickless_quadratures(kick_db)
-    return rhythm_edges([0.0 if k else a for a, k in zip(activity, kickless)])
-
-
 # ---------------------------------------------------------------------------------------- "Posible filtro de kick"
 def _runs_covering(quadrature_bar_range: tuple[int, int], runs: list[tuple[int, int]]) -> list[tuple[int, int]]:
     """Which of the TRUE runs (as kickless_runs found them, never clipped to one quadrature) overlap this

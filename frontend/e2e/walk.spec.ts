@@ -2,7 +2,8 @@
 // error boundary, HTTP >= 400, invalid JSON from /api, failed request, or a visible contract-error notice.
 //
 //   (sandbox server running on :5199)   npx playwright test
-import { test, expect, type Page, type Locator } from '@playwright/test'
+import { type Page, type Locator } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { DUDA_KINDS } from '../src/api/reviewSchemas'

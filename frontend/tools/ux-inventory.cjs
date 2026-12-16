@@ -4,6 +4,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('./lint/node_modules/typescript')
+const { controlsIn } = require('./control-trace.cjs')
 
 const FRONT = path.resolve(__dirname, '..')
 const OUT = path.resolve(FRONT, '..', 'output', 'ux_audit')
@@ -110,8 +111,6 @@ const screensOf = (f) => {
 }
 
 // ---------- controls, visible texts, endpoints ----------
-const EVENT = /^on(Click|Change|Input|Submit|KeyDown|PointerDown|MouseDown|DoubleClick|Drop|Wheel)$/
-const NATIVE = new Set(['button', 'input', 'select', 'textarea', 'a'])
 const TEXT_ATTR = new Set(['title', 'placeholder', 'aria-label', 'alt', 'label', 'subtitle', 'description', 'hint', 'message', 'confirmLabel', 'emptyText'])
 const controls = []
 const texts = []
@@ -137,27 +136,6 @@ for (const [f, sf] of parsed) {
   if (isTest(f) || !product.has(f)) continue
   const front = rel(f).startsWith('src/')
   const visit = (n) => {
-    if (front && (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n))) {
-      const open = ts.isJsxElement(n) ? n.openingElement : n
-      const tag = open.tagName.getText(sf)
-      const attrs = {}
-      for (const a of open.attributes.properties) {
-        if (!ts.isJsxAttribute(a)) continue
-        const v = a.initializer
-        attrs[a.name.getText(sf)] = !v ? 'true' : ts.isStringLiteral(v) ? v.text : squash(v.getText(sf).slice(1, -1))
-      }
-      const events = Object.keys(attrs).filter((k) => EVENT.test(k))
-      const intrinsic = /^[a-z]/.test(tag)
-      // native controls, and any plain element that reacts to the pointer or keyboard
-      if (intrinsic && (NATIVE.has(tag) || events.length)) {
-        const label = labelOf(sf, n) || attrs['aria-label'] || attrs.title || attrs.placeholder || ''
-        controls.push({
-          file: rel(f), line: lineOf(sf, n), screens: screensOf(f), tag, type: attrs.type, label: squash(label).slice(0, 90),
-          handler: events.map((e) => `${e}=${attrs[e].slice(0, 60)}`).join(' '), data: Object.keys(attrs).filter((k) => k.startsWith('data-')),
-          disabled: attrs.disabled?.slice(0, 60), href: attrs.href,
-        })
-      }
-    }
     if (front) {
       let text = null
       if (ts.isJsxText(n)) text = n.text
@@ -178,6 +156,15 @@ for (const [f, sf] of parsed) {
     ts.forEachChild(n, visit)
   }
   visit(sf)
+  if (!front) continue
+  for (const c of controlsIn(sf, rel(f))) {
+    const label = labelOf(sf, c.node) || c.attrs['aria-label'] || c.attrs.title || c.attrs.placeholder || ''
+    controls.push({
+      id: c.id, file: rel(f), line: c.line, screens: screensOf(f), tag: c.tag, type: c.attrs.type, label: squash(label).slice(0, 90),
+      handler: c.events.map((e) => `${e}=${c.attrs[e].slice(0, 60)}`).join(' '), data: Object.keys(c.attrs).filter((k) => k.startsWith('data-')),
+      disabled: c.attrs.disabled?.slice(0, 60), href: c.attrs.href,
+    })
+  }
 }
 
 // which controls have something in the tests that names them

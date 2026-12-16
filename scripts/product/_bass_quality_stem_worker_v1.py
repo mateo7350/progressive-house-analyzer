@@ -28,7 +28,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DRUM_MODELS = ROOT / "output" / "rhythmic_layers_bakeoff1" / "models"
 DEMUCS_MODELS = ROOT / "output" / "layer_drumsep_probe" / "models"
-DRUM_STEM_NAMES = ("kick", "snare", "hh", "ride", "crash", "toms")
 
 
 def main():

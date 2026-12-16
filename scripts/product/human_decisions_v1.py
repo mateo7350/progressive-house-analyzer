@@ -55,7 +55,6 @@ import decision_origin_v1 as dor  # noqa: E402
 KINDS = ("voz", "frase", "compas", "cue", "seccion")
 CLOSING_ANSWERS = ("no_se_puede",)  # closes the question, adopts the conservative default, leaves Review
 PENDING_ANSWERS = ("no_se_por_ahora",)  # explicitly not an answer - stays pending, stays in the list
-CONSUMED_STATUSES = ("unconsumed", "respetada", "conflicto")
 
 # 2026-11-11 (Secciones de energía, Fase 1): the 4 transitions between mate's 5 fixed energy sections
 # (Intro -> Build Up -> Main -> Build Down -> Outro, no repetition, no separate "start of Intro" marker -

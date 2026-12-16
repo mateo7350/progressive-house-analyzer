@@ -40,3 +40,4 @@ frontend/public/
 
 # old batch-run logs (2026-10-22), not source
 /scripts/batch_run_2026-10-22.*
+/frontend/e2e/controls-exercised.txt

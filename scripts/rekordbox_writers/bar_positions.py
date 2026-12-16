@@ -16,15 +16,6 @@ from __future__ import annotations
 import bisect
 
 
-def phase_bar_pulse(phase: int) -> int:
-    """beat_in_bar every cue ends on under ``phase`` (0..3)."""
-    return ((phase % 4) + 4) % 4 + 1
-
-
-def phase_sentence(phase: int) -> str:
-    return f"El compás real empieza en el beat {phase_bar_pulse(phase)} de la grilla de Rekordbox."
-
-
 class Locator:
     """Maps a time to (bar, pulse) on a PQTZ grid."""
 

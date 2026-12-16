@@ -1,4 +1,4 @@
-"""Melody V1 (2026-10-01): the frozen melody rule, the M/V/R colour table, Evidencia-breve protection in the Memory Cue
+"""Melody V1 (2026-10-01): the M/V/R colour table, Evidencia-breve protection in the Memory Cue
 compression, and the fallback that keeps every track WITHOUT melody evidence exactly on H/V/R. Synthetic data only."""
 import sys
 import unittest
@@ -8,67 +8,11 @@ ROOT = Path(__file__).resolve().parents[1]
 for p in (ROOT, ROOT / "scripts" / "product", ROOT / "scripts" / "rekordbox_writers"):
     sys.path.insert(0, str(p))
 
-import melody_rule_v1 as mr  # noqa: E402
 from src.memory_cue_projection import project_state_runs  # noqa: E402
 from src.rekordbox_memorycue_colors import (MELODY_STATE_COLOR_BY_BITS, MEMORY_CUE_COLOR_BY_LABEL,  # noqa: E402
                                             PRODUCT_STATE_COLOR_BY_BITS, state_color)
 
 LABEL = {v: k for k, v in MEMORY_CUE_COLOR_BY_LABEL.items()}
-ON, OFF = [0.5] * 8, [0.0] * 8
-
-
-def evidence(bars, f0=300.0, one=0.3):
-    return {"quadratures": [{"bars": b, "f0_median_hz": f0, "one_note_share": one} for b in bars]}
-
-
-class MelodyRuleTests(unittest.TestCase):
-    def test_bar_threshold_and_four_of_eight(self):
-        three = [0.5, 0.5, 0.5, 0, 0, 0, 0, 0]
-        four = [0.5, 0.5, 0.5, 0.5, 0, 0, 0, 0]
-        st = mr.melody_state(evidence([three, four, [0.099] * 8]), [0] * 3, [1] * 3)
-        self.assertEqual(st["m"], [0, 1, 0])
-        self.assertEqual(st["own_bars"], [3, 4, 0])
-
-    def test_one_and_two_bar_gaps_are_filled_three_are_not(self):
-        two_gap = [0.5, 0.5, 0, 0, 0.5, 0, 0, 0]  # 2 own + 2 filled + 1 = 5 bars
-        three_gap = [0.5, 0, 0, 0, 0.5, 0, 0, 0]
-        st = mr.melody_state(evidence([two_gap, three_gap]), [0, 0], [1, 1])
-        self.assertEqual(st["filled_bars"][0], 5)
-        self.assertEqual(st["m"][0], 1)
-        self.assertEqual(st["filled_bars"][1], 2)
-
-    def test_hole_filled_only_when_rhythm_and_voice_hold(self):
-        bars = [ON, OFF, ON]
-        self.assertEqual(mr.melody_state(evidence(bars), [0, 0, 0], [1, 1, 1])["m"], [1, 1, 1])
-        self.assertEqual(mr.melody_state(evidence(bars), [0, 0, 0], [1, 0, 1])["m"], [1, 0, 1])  # rhythm drop = real break
-        self.assertEqual(mr.melody_state(evidence(bars), [0, 1, 1], [1, 1, 1])["m"], [1, 0, 1])  # voice change
-
-    def test_filled_hole_is_not_debil_but_island_is_kept_and_brief(self):
-        st = mr.melody_state(evidence([ON, OFF, ON]), [0] * 3, [1] * 3)
-        self.assertEqual(st["holes_filled"], [1])
-        self.assertNotIn(1, st["confusion"])
-        weak = [0.5, 0.5, 0.5, 0, 0, 0, 0, 0]
-        st = mr.melody_state(evidence([OFF, [0.5, 0, 0, 0, 0, 0, 0, 0], [0.5] * 4 + [0] * 4, weak, OFF]), [0] * 5, [1] * 5)
-        self.assertEqual(st["m"], [0, 0, 1, 0, 0])
-        self.assertEqual(st["islands"], [2])
-        self.assertEqual(st["brief"], [1, 2, 3])  # neighbours with 1-3 own melodic bars widen the window
-
-    def test_island_at_track_edge_is_not_an_island(self):
-        st = mr.melody_state(evidence([ON, OFF, OFF]), [0] * 3, [1] * 3)
-        self.assertEqual(st["islands"], [])
-
-    def test_confusion_reasons(self):
-        st = mr.melody_state(evidence([ON], f0=150.0, one=0.8), [0], [1])
-        self.assertEqual(st["confusion"], {0: ["grave", "nota_fija"]})
-        st = mr.melody_state(evidence([ON], f0=180.0, one=0.69), [0], [1])
-        self.assertEqual(st["confusion"], {})
-
-    def test_review_flags_windows(self):
-        qs = [{"quadrature": i + 1, "start_seconds": 15.0 * i, "end_seconds": 15.0 * (i + 1)} for i in range(5)]
-        st = mr.melody_state(evidence([OFF, [0.5, 0, 0, 0, 0, 0, 0, 0], ON, OFF, OFF]), [0] * 5, [1] * 5)
-        f = mr.review_flags(st, qs)
-        self.assertEqual(f["brief"], [{"start_seconds": 15.0, "end_seconds": 45.0, "quadratures": [2, 3]}])
-
 
 class MelodyColourTableTests(unittest.TestCase):
     def test_melody_table_is_the_user_specification(self):

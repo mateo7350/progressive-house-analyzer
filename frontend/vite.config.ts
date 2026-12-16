@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { phaApiPlugin } from './devserver/phaApi'
+import { createRequire } from 'node:module'
 
 export default defineConfig(({ mode }) => {
   // Server-side only - loaded from frontend/.env.local (gitignored, see
@@ -22,7 +23,10 @@ export default defineConfig(({ mode }) => {
   // testing the "Enviar a Rekordbox" queue/poller, instead of "pause in time" against the real master.db.
   return {
     // PHA's whole local API (devserver/phaApi.ts): the same handlers PHA's own server uses.
-    plugins: [react(), phaApiPlugin({
+    plugins: [
+      // sandbox browser runs only: marks every control so the tests can record which ones they touched
+      ...(env.PHA_TRACE_CONTROLS ? [createRequire(import.meta.url)(env.PHA_TRACE_CONTROLS)()] : []),
+      react(), phaApiPlugin({
       subsonicCreds: subsonicConfig,
       pythonWorkers: env.PHA_PYTHON_WORKERS,
       sendToRekordboxDbPath: env.PHA_SEND_TO_REKORDBOX_DB_PATH || undefined,

@@ -22,7 +22,6 @@ CACHE = ROOT / "output" / "review_cache" / "audio_probe.json"
 WINDOW_MS = 10
 ANALYZE_SECONDS = 20
 AUDIBLE_REL = 0.05  # window RMS >= 5% of the loudest-5% window of the first 20 s (~ -26 dB)
-STRONG_ONSET_REL_DB = -15.0  # window RMS >= this many dB below the p95 window (~17.8% of p95)
 
 
 def first_audible_ms_from_samples(mono: np.ndarray, sample_rate: int) -> float | None:

@@ -36,7 +36,7 @@ import playlists_readonly as pl  # noqa: E402
 import unanalyzed_tracks as ut  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
 import forgotten_tracks as ft  # noqa: E402
-from bar_positions import Locator, phase_bar_pulse, phase_sentence  # noqa: E402
+from bar_positions import Locator  # noqa: E402
 from review_flags import compute_flags  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
@@ -61,7 +61,6 @@ import export_rekordbox_waveform_for_trainer_v1 as waveform_export  # noqa: E402
 
 ROOT = sync.ROOT
 DB = sync.DB
-SOURCES = ("old", "new", "dev")
 FIRST_WRITE_REVIEWED_FLAG = ROOT / "data" / ".harm_write_first_review_confirmed.json"
 
 _GRID_OFFSET_INDEX: dict | None = None
