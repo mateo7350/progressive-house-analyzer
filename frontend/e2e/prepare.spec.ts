@@ -293,7 +293,7 @@ test('Preparar · Avisos: «Sacar» on a track that is not in Rekordbox asks fir
   })
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await nav(page, 'Preparar').click()
-  const pill = page.locator('[data-zone-aviso]').first() // the zone card offers each kind of aviso as a button
+  const pill = page.locator('[data-zone-aviso="sin_importar"]') // the zone card offers each kind of aviso as a button
   await expect(pill).toBeVisible({ timeout: 120_000 })
   await pill.click()
   await openZone(page, 'avisos')
