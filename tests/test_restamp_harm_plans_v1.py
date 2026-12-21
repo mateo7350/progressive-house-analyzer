@@ -194,3 +194,38 @@ class StampOnlyTests(unittest.TestCase):
         rs.restamp_store(OLD, NEW, self.store, apply=True, decisions_dir=self.decisions, stamp_only=True)
         self.assertEqual(path.read_bytes(), raw)
 
+
+class CuePlanOnlyTests(unittest.TestCase):
+    """2026-12-21: cue_plan_v1 / cue_plan_adapter_v1 joined HARM_CODE_FILES. Only a compressed plan whose stored cues differ
+    from what the current compression gives is left for a recompute; every other plan is just re-stamped."""
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store = Path(self._tmp.name) / "store"
+        stored = {"start_seconds": 309.67, "state_bits": "200"}
+        compressed = {**plan(True), "cue_plan_status": "comprimido", "rows": [{"state_bits": "200"}], "projected_cues": [stored]}
+        hps.save_plan("same", compressed, fp(OLD), self.store)
+        hps.save_plan("moved", compressed, fp(OLD), self.store)
+        hps.save_plan("plain", plan(True), fp(OLD), self.store)  # not compressed: the compression never ran for it
+        self._real = rs.cpa.compress_harm_quadratures
+        self.addCleanup(lambda: setattr(rs.cpa, "compress_harm_quadratures", self._real))
+
+    def _now_gives(self, bits):
+        rs.cpa.compress_harm_quadratures = lambda rows, cap: {"status": "comprimido", "cues": [{"start_seconds": 309.670001, "state_bits": bits}]}
+
+    def test_a_compressed_plan_that_the_current_compression_does_not_move_is_only_restamped(self):
+        self._now_gives("200")
+        report = rs.restamp_store(OLD, NEW, self.store, apply=True, stamp_only=True, cue_plan_only=True)
+        self.assertEqual((report["needs_recompute"], report["restamped"]), ([], 3))
+
+    def test_a_compressed_plan_whose_colour_would_change_is_left_stale_for_a_recompute(self):
+        self._now_gives("100")
+        report = rs.restamp_store(OLD, NEW, self.store, apply=True, stamp_only=True, cue_plan_only=True)
+        self.assertEqual(sorted(report["needs_recompute"]), ["moved", "same"])
+        self.assertEqual(hps.load("same", self.store)["fingerprints"]["code_fingerprint"], OLD)
+        self.assertEqual(hps.load("plain", self.store)["fingerprints"]["code_fingerprint"], NEW)
+
+    def test_the_colour_code_files_are_part_of_the_plan_fingerprint(self):
+        import track_fingerprint_v1 as tf
+        self.assertIn("scripts/product/cue_plan_v1.py", tf.HARM_CODE_FILES)
+        self.assertIn("scripts/product/cue_plan_adapter_v1.py", tf.HARM_CODE_FILES)

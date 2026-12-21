@@ -42,6 +42,7 @@ import harm_plan_store_v1 as hps  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
 import build_harm_plan_v1 as bhp  # noqa: E402
+import cue_plan_adapter_v1 as cpa  # noqa: E402
 
 
 def code_fingerprint_at(rev: str, root: Path = ROOT) -> str:
@@ -95,15 +96,33 @@ def has_compas_answer(content_id: str, decisions_dir: Path | None = None) -> boo
     return any(d["kind"] == "compas" and d["closes"] for d in hd.load(content_id, decisions_dir))
 
 
+def cue_plan_moves(plan: dict | None) -> bool:
+    """2026-12-21: True when a compressed plan's stored cues differ (time or colour) from what the CURRENT compression gives for
+    its own stored rows. Used when cue_plan_v1 / cue_plan_adapter_v1 joined HARM_CODE_FILES: only such plans can change, so only
+    they are left for a recompute; every other plan keeps its cues byte for byte and just gets the new stamp."""
+    if not plan or plan.get("cue_plan_status") != "comprimido" or not plan.get("rows"):
+        return False
+    now = cpa.compress_harm_quadratures(plan["rows"], cap=bhp.MAX_REKORDBOX_MEMORY_CUES)
+    if now["status"] != "comprimido":
+        return True
+
+    def key(cues):
+        return [(round(c["start_seconds"], 2), c["state_bits"]) for c in cues]
+    return key(now["cues"]) != key(plan.get("projected_cues") or [])
+
+
 def restamp_store(old_code_fp: str, new_code_fp: str, store_dir: Path | None = None, apply: bool = False,
                   decisions_dir: Path | None = None, stamp_only: bool = False, recompute_voice: bool = False,
-                  compas_only: bool = False) -> dict:
+                  compas_only: bool = False, cue_plan_only: bool = False) -> dict:
     """``stamp_only`` (2026-12-10): ONLY swap the stored code fingerprint - none of the migrations above (no cue tagging, no
     voice-conflict re-derivation, no decision is ever touched). For a code change that moves no computed value for most plans
     (the section-marks phrase vote only matters to tracks that have >= 3 section marks: those are left alone, reported under
     ``needs_recompute``, so the batch recomputes them).
     ``compas_only`` (with stamp_only, 2026-12-14): the change only matters where the person answered the compás, so those
-    are the ONLY ones left for a recompute (section marks and voice do not matter)."""
+    are the ONLY ones left for a recompute (section marks and voice do not matter).
+    ``cue_plan_only`` (with stamp_only, 2026-12-21): the change is only that cue_plan_v1 / cue_plan_adapter_v1 joined the
+    fingerprint (plus a deterministic tie-break): the ONLY plans left for a recompute are compressed plans whose stored cues
+    differ from what the current compression gives (``cue_plan_moves``)."""
     report = {"needs_recompute": [], "restamped": 0, "tagged_cues_in_plans": 0, "left_alone_other_code": 0, "left_alone_failed": 0,
               "already_current": 0, "vocal_conflicts_before": 0, "vocal_conflicts_after": 0,
               "voice_answers_released_from_conflict": 0, "details": []}
@@ -127,7 +146,8 @@ def restamp_store(old_code_fp: str, new_code_fp: str, store_dir: Path | None = N
             report["left_alone_other_code"] += 1
             report["details"].append({"content_id": cid, "why": "code fingerprint is neither the old nor the new one: stale for another reason"})
             continue
-        if stamp_only and (has_compas_answer(cid, decisions_dir) if compas_only
+        if stamp_only and (cue_plan_moves(doc.get("plan")) if cue_plan_only
+                           else has_compas_answer(cid, decisions_dir) if compas_only
                            else has_section_votes(cid, decisions_dir) or recompute_voice and has_voice(doc.get("plan"))):
             report["needs_recompute"].append(cid)
             continue
@@ -171,6 +191,7 @@ def main(argv=None) -> int:
     ap.add_argument("--stamp-only", action="store_true", help="only swap the code fingerprint (no migrations); tracks with >= 3 section marks are left for a recompute")
     ap.add_argument("--voice", action="store_true", help="with --stamp-only: also leave plans with a vocal quadrature for a recompute")
     ap.add_argument("--compas", action="store_true", help="with --stamp-only: leave only tracks with a compás answer for a recompute")
+    ap.add_argument("--cue-plan", action="store_true", help="with --stamp-only: leave only compressed plans whose cues the current compression changes for a recompute (lists them)")
     ap.add_argument("--old-code-fp", help="the old code fingerprint itself (for a copy of the repo that has no .git)")
     args = ap.parse_args(argv)
     old, new = args.old_code_fp or code_fingerprint_at(args.old_rev), tf.code_fingerprint()
@@ -178,8 +199,10 @@ def main(argv=None) -> int:
     if old == new:
         print("nothing to do: the code is the same as at", args.old_rev)
         return 0
-    report = restamp_store(old, new, apply=args.apply, stamp_only=args.stamp_only, recompute_voice=args.voice, compas_only=args.compas)
+    report = restamp_store(old, new, apply=args.apply, stamp_only=args.stamp_only, recompute_voice=args.voice, compas_only=args.compas, cue_plan_only=args.cue_plan)
     print(json.dumps({k: v for k, v in report.items() if k != "details"}, ensure_ascii=False))
+    if report["needs_recompute"]:
+        print("  left for a recompute:", ", ".join(report["needs_recompute"]))
     for d in report["details"][:20]:
         print("  left alone:", d)
     return 0

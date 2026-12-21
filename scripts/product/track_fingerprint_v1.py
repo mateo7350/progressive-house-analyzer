@@ -33,6 +33,10 @@ HARM_CODE_FILES = (
     "scripts/product/cue_times_v1.py",
     "scripts/product/local_marker_v1.py",
     "scripts/product/kick_anchor_review_v1.py",
+    # 2026-12-21: the colour of a compressed track's cues comes from these two. A tie-break that depended on set order
+    # (PYTHONHASHSEED) once gave the same section two colours in two runs; a change here must make stored plans stale.
+    "scripts/product/cue_plan_adapter_v1.py",
+    "scripts/product/cue_plan_v1.py",
 )
 
 

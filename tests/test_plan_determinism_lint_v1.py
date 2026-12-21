@@ -20,8 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "product"))
 import track_fingerprint_v1 as tf  # noqa: E402
 
 PLAN_MODULES = sorted(set(tf.HARM_CODE_FILES) | {
-    "scripts/product/cue_plan_v1.py", "scripts/product/cue_plan_adapter_v1.py", "scripts/product/cue_budget_v1.py",
-    "scripts/product/section_marks_v1.py", "src/memory_cue_projection.py"})
+    "scripts/product/cue_budget_v1.py", "scripts/product/section_marks_v1.py", "src/memory_cue_projection.py"})
 
 # (archivo, función que lo contiene) -> por qué el empate ya es determinista
 TIE_SAFE = {
