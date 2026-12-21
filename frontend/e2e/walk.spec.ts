@@ -537,10 +537,24 @@ test('Dudas · progress and skipping: "Pregunta N de M de este tema · X de Y", 
       sawProgress = true
       expect(await prog.first().innerText()).toMatch(/Pregunta \d+ de \d+ de este tema/)
       const next = page.locator('[data-queue-next]')
-      if (await next.count() && await next.isEnabled() && !skipped) { const before = await prog.first().innerText(); await next.click(); await page.waitForTimeout(250); expect(await prog.first().innerText()).not.toBe(before); skipped = true }
+      if (await next.count() && await next.isEnabled() && !skipped) { const before = await prog.first().innerText(); await next.click(); await page.waitForTimeout(250); expect(await prog.first().innerText()).not.toBe(before); skipped = true
+        const prev = page.locator('[data-queue-prev]')
+        await expect(prev, 'after moving on there is a previous question').toBeEnabled()
+        await prev.click(); await page.waitForTimeout(250)
+        expect(await prog.first().innerText(), '‹ Anterior goes back to the question we came from').toBe(before) }
     }
     const group = page.locator('[data-question-card][data-group]').first()
-    if (await group.count()) { sawGroup = true; await expect(group.locator('button[data-answer="split"]'), 'a voice group card offers "Uno por uno"').toBeVisible(); report.voiceGroup = (await group.innerText()).slice(0, 200) }
+    if (await group.count()) {
+      sawGroup = true
+      await expect(group.locator('button[data-answer="split"]'), 'a voice group card offers "Uno por uno"').toBeVisible()
+      report.voiceGroup = (await group.innerText()).slice(0, 200)
+      // «Uno por uno» turns the group into its single stretches: one question at a time instead of all together
+      const stretches = Number(await group.getAttribute('data-group'))
+      await group.locator('button[data-answer="split"]').click(); await page.waitForTimeout(400)
+      expect(stretches).toBeGreaterThan(1)
+      await expect(page.locator('[data-question-card]:not([data-group])').first(), `«Uno por uno»: the ${stretches} stretches are asked one at a time`).toBeVisible()
+      await expect(page.locator('[data-question-card][data-group]')).toHaveCount(0)
+    }
   }
   expect(sawProgress, 'a track with questions shows its progress').toBe(true)
   report.queue = { sawGroup, skipped }
@@ -879,6 +893,9 @@ test('Escribir, Deshacer la escritura and «Tomar mi cambio»: what Rekordbox (t
   await page.reload({ waitUntil: 'domcontentloaded' })
   await openReview(page)
   await openZone(page, 'escribir')
+  await page.locator('[data-undo-write-open]').click()
+  await page.getByRole('dialog', { name: 'Deshacer la última escritura' }).getByRole('button', { name: 'Cancelar' }).click() // asking and thinking better of it
+  await expect(page.locator('[data-undo-write-confirm]')).toHaveCount(0)
   await page.locator('[data-undo-write-open]').click()
   const undone = page.waitForResponse((r) => r.url().includes('/api/rekordbox-review/undo-write'), { timeout: 600_000 })
   await page.locator('[data-undo-write-confirm]').click()
