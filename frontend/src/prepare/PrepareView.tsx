@@ -80,19 +80,17 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
         onZone={(z) => goTab(z === 'revisar' ? 'review' : z)}
         onKind={(k) => goTab('review', () => setKindFilter(k))}
         onAviso={(c) => goTab('avisos', () => setAvisoFilter(c))}
-      />
-
-      <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
-        {PREP_TABS.map((t) => (
+        extra={PREP_TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => goTab(t.id)}
-            style={prepTab === t.id ? { ...buttonPrimary, padding: '5px 14px', fontSize: 12 } : { ...buttonPrimary, padding: '5px 14px', fontSize: 12, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim }}
+            style={prepTab === t.id ? { ...buttonPrimary, flex: 'none', padding: '5px 18px', fontSize: 12 } : { ...buttonPrimary, flex: 'none', padding: '5px 18px', fontSize: 12, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim }}
           >
             {t.label}
           </button>
         ))}
-      </div>
+      />
+
 
       {/* key={prepTab} replays the pha-enter fade-in (motion.css) on every tab switch. */}
       <div key={prepTab} className="pha-enter">

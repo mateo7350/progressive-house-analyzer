@@ -3,6 +3,7 @@
 // because the Subsonic download flow needs it. Kept deliberately plain - no cards, no
 // icons, no decoration - this is a technical config form.
 import { useEffect, useState, type ReactNode } from 'react'
+import { CheckCircle2, TriangleAlert } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, cardStyle, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import HealthCheckPanel from '../prepare/HealthCheckPanel'
@@ -79,8 +80,8 @@ export default function SettingsView() {
           <div style={labelStyle}>{T.settings.settingsView.credencialesDeSubsonicBandcamp}</div>
           <div style={{ fontSize: 12, lineHeight: 1.5, color: subsonicConfigured ? colors.good : colors.warn }}>
             {subsonicConfigured === null && T.settings.settingsView.revisando}
-            {subsonicConfigured === true && T.settings.settingsView.configuradasSeLeenDeFrontend}
-            {subsonicConfigured === false && T.settings.settingsView.sinConfigurarCopiaFrontendEnv}
+            {subsonicConfigured === true && <span style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}><CheckCircle2 size={14} style={{ flex: 'none', marginTop: 2 }} aria-hidden />{T.settings.settingsView.configuradasSeLeenDeFrontend}</span>}
+            {subsonicConfigured === false && <span style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}><TriangleAlert size={14} style={{ flex: 'none', marginTop: 2 }} aria-hidden />{T.settings.settingsView.sinConfigurarCopiaFrontendEnv}</span>}
           </div>
         </div>
       </div>

@@ -3,8 +3,8 @@
 
 export const settingsTexts = {
   settingsView: {
-    sinConfigurarCopiaFrontendEnv: '✗ Sin configurar: copiá frontend/.env.local.example a frontend/.env.local y completá el usuario y la contraseña de Subsonic (Bandcamp → Fan Settings → Subsonic).',
-    configuradasSeLeenDeFrontend: '✓ Configuradas (se leen de frontend/.env.local)',
+    sinConfigurarCopiaFrontendEnv: 'Sin configurar: copiá frontend/.env.local.example a frontend/.env.local y completá el usuario y la contraseña de Subsonic (Bandcamp → Fan Settings → Subsonic).',
+    configuradasSeLeenDeFrontend: 'Configuradas (se leen de frontend/.env.local)',
     revisando: 'Revisando…',
     credencialesDeSubsonicBandcamp: 'Credenciales de Subsonic (Bandcamp)',
     guardado: 'Guardado.',

@@ -111,7 +111,7 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
 
   const aviso = entry ? avisoOf(entry, qi) : null
   return (
-    <aside data-track-detail style={{ borderTop: `1px solid ${colors.cardBorderHover}`, background: colors.card, padding: '12px 14px', fontSize: 12, maxHeight: '48vh', overflowY: 'auto' }}>
+    <aside data-track-detail style={{ borderTop: `1px solid ${colors.cardBorderHover}`, background: colors.card, padding: '12px 14px', fontSize: 12, maxHeight: '42vh', overflowY: 'auto' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 14, fontWeight: 700 }}>{row.title}</span>
         <span style={{ color: colors.textDim }}>{artistLabel(row.artist)}</span>

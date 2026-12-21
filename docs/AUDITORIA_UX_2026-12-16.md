@@ -214,3 +214,14 @@ Todo en `design-v1`, sin push y sin tocar datos reales (los archivos de `data/` 
   «(sin título)»), «MIN_POOL=4» en un mensaje al usuario.
 - **Pendiente:** mensajes de Python y del servidor (no los mira el detector); palabras inglesas del juego de
   mezcla (Pivot, Play, Close, «DECK A») y del decorado de `CDJScreen` (PLAYER, TRACK, TEMPO, MASTER, KEY): decide mate.
+
+## Pulido visual (2026-12-21)
+
+- Subtítulos grises de las pantallas: de `textFaint` a `textDim` (más contraste).
+- Leyenda de colores de Biblioteca: letra 11→12,5 y cuadritos 9→11.
+- «Sin analizar» y los otros botones de pestaña van dentro de la fila de las tarjetas de zona (`ZonesBar` recibe `extra`).
+- Árbol de listas: el texto cortado muestra el nombre completo al pasar el mouse.
+- Panel de detalle de Biblioteca: altura máxima 48vh→42vh, para tapar menos filas.
+- Ajustes: «✓» y «✗» (glifos de texto dentro del catálogo) reemplazados por íconos de lucide-react (`CheckCircle2`, `TriangleAlert`).
+- **Se borró:** los glifos «✓ »/«✗ » de dos textos del catálogo; el bloque aparte de botones de pestaña en `PrepareView`.
+- Verificación: `npm run check` (53/53), 31 pruebas de navegador (prepare, library, walk) sin fallas.

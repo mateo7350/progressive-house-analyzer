@@ -1,6 +1,7 @@
 // The three zones of Prepare, always on screen: «Para revisar» (questions only the person can answer, by type), «Listos para escribir»
 // (tracks whose writing would change Rekordbox) and «Avisos» (what needs something outside PHA). The numbers come from zoneCounts(), the same
 // classification the lists use. Red is only for a real system error: «sin grilla» is orange, the rest grey.
+import type { ReactNode } from 'react'
 import { colors, pillStyle } from '../app/theme'
 import { AVISO_CODES, AVISO_META, QUEUE_KINDS, QUEUE_KIND_LABEL, type AvisoCode, type QueueKind, type ZoneCounts } from './reviewLogic'
 import { T } from '../texts'
@@ -12,7 +13,7 @@ const card = (active: boolean) => ({
   border: `1px solid ${active ? colors.accent : colors.cardBorder}`, background: active ? colors.accentWash : colors.card,
 })
 
-export default function ZonesBar({ counts, active, ready, onZone, onKind, onAviso }: {
+export default function ZonesBar({ counts, active, ready, onZone, onKind, onAviso, extra }: {
   counts: ZoneCounts
   active: Zone | null
   /** the questions have loaded: until then the question numbers would be wrong, so they show "…" */
@@ -20,6 +21,8 @@ export default function ZonesBar({ counts, active, ready, onZone, onKind, onAvis
   onZone: (z: Zone) => void
   onKind: (k: QueueKind) => void
   onAviso: (c: AvisoCode) => void
+  /** one more control at the end of the row of cards (the tool beside the zones) */
+  extra?: ReactNode
 }) {
   const n = (v: number) => (ready ? v : '…')
   const tone = (t: 'danger' | 'warn' | 'neutral') => (t === 'danger' ? pillStyle(colors.dangerWash, colors.danger) : t === 'warn' ? pillStyle(colors.warnWash, colors.warn) : pillStyle(colors.neutralWash, colors.textDim))
@@ -59,6 +62,7 @@ export default function ZonesBar({ counts, active, ready, onZone, onKind, onAvis
           ))}
         </div>
       </div>
+      {extra}
     </div>
   )
 }

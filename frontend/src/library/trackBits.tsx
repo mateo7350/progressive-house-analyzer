@@ -35,10 +35,10 @@ export function HarmonicStrip({ segments, durationSeconds, pending, height = 10 
 /** What each colour and pad means. Always on screen in the Library. */
 export function ColorLegend({ legend, pads }: { legend: PlaylistView['legend']; pads: PlaylistView['pads'] }) {
   return (
-    <div data-color-legend style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', alignItems: 'center', fontSize: 11, color: colors.textDim }}>
+    <div data-color-legend style={{ display: 'flex', flexWrap: 'wrap', gap: '5px 16px', alignItems: 'center', fontSize: 12.5, color: colors.textDim }}>
       {legend.map((l) => (
         <span key={l.color} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
-          <span style={{ width: 9, height: 9, borderRadius: 2, background: hexOf(l.color) }} />
+          <span style={{ width: 11, height: 11, borderRadius: 3, background: hexOf(l.color) }} />
           {l.text}
         </span>
       ))}

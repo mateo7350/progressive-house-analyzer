@@ -10,7 +10,7 @@ function Row({ label, count, active, depth = 0, onClick, title }: { label: strin
     <button
       onClick={onClick}
       disabled={!onClick}
-      title={title}
+      title={title ?? label}
       aria-pressed={active}
       style={{
         display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: `6px 12px 6px ${12 + depth * 14}px`, border: 'none',
