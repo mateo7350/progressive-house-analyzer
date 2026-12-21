@@ -73,7 +73,11 @@ def _segment_costs(seq, w, cap, max_bridge, approved=()):
     for i in range(n):
         for j in range(i + 1, n + 1):
             best = (inf, None)
-            for lab in set(seq[i:j]):                     # nunca se inventa una etiqueta
+            # nunca se inventa una etiqueta. Empate exacto de costo entre etiquetas: gana la que aparece PRIMERO en
+            # la sección (la que el DJ oye al llegar al cue). Se recorren en orden de aparición, nunca con set():
+            # el orden de un set de strings cambia con cada proceso (PYTHONHASHSEED) y el mismo tema salía con
+            # otro color según la corrida (2026-12-21, Abity: arco 3 / 4).
+            for lab in dict.fromkeys(seq[i:j]):
                 if lab == VOICE and not _bridge_ok(seq, i, j, max_bridge, approved):
                     continue
                 c = sum(w[t] * _cost(lab, seq[t], cap) for t in range(i, j))
