@@ -71,17 +71,25 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
   await page.getByRole('button', { name: 'Cancelar selección' }).click()
   await expect(page.getByRole('button', { name: 'Seleccionar temas' })).toBeVisible()
 
-  // the detail
-  await rows(page).first().click()
+  // the detail. A track the earlier tests added is a one-second stand-in file: the waveform checks need a real track
   const detail = page.locator('[data-track-detail]')
-  await expect(detail).toBeVisible({ timeout: 60_000 })
+  const seekBar = detail.locator('input[type="range"]') // the position is the player's seek bar (0..1000 of the track)
+  const timeText = detail.getByText(/^\d+:\d{2} \/ \d+:\d{2}$/)
+  const lengthOf = async (): Promise<number> => {
+    const [m, sec] = ((await timeText.innerText()).match(/\/ (\d+):(\d{2})/) ?? ['', '0', '0']).slice(1).map(Number)
+    return m! * 60 + sec!
+  }
+  let duration = 0
+  for (let i = 0; i < Math.min(await rows(page).count(), 8) && duration < 60; i++) {
+    await rows(page).nth(i).click()
+    await expect(detail).toBeVisible({ timeout: 60_000 })
+    await expect(seekBar).toBeEnabled({ timeout: 60_000 })
+    await expect.poll(lengthOf, 'the length of the track is known').toBeGreaterThan(0)
+    duration = await lengthOf()
+  }
+  expect(duration, 'a real track to press on').toBeGreaterThanOrEqual(60)
   const rail = detail.locator('[data-rail="detail"]')
   await expect(rail).toBeVisible({ timeout: 60_000 })
-  // the position is the player's seek bar (0..1000 of the track)
-  const seekBar = detail.locator('input[type="range"]')
-  await expect(seekBar).toBeEnabled({ timeout: 60_000 })
-  const [dm, ds] = ((await detail.getByText(/^\d+:\d{2} \/ \d+:\d{2}$/).innerText()).match(/\/ (\d+):(\d{2})/) ?? ['', '0', '0']).slice(1).map(Number)
-  const duration = dm! * 60 + ds!
   const position = async (): Promise<number> => (Number(await seekBar.inputValue()) / 1000) * duration
   const cue = detail.locator('button', { has: page.locator('span', { hasText: /^\d+:\d{2}$/ }) }).first()
   if (await cue.count()) {
@@ -90,6 +98,7 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
     await expect.poll(async () => Math.abs((await position()) - (m! * 60 + sec!)), 'a cue jumps there').toBeLessThan(2)
   }
   const before = await position()
+  await rail.scrollIntoViewIfNeeded()
   const b = (await rail.boundingBox())!
   await page.mouse.move(b.x + b.width * (before > duration / 2 ? 0.05 : 0.95), b.y + b.height / 2) // pressing far from the playhead jumps there
   await page.mouse.down()

@@ -288,7 +288,7 @@ test('Preparar · Avisos: «Sacar» on a track that is not in Rekordbox asks fir
   await page.route('**/api/rekordbox-review/review-list', async (route) => {
     const res = await route.fetch()
     const body = (await res.json()) as { tracks: Array<{ status: string; name: string }> }
-    for (const t of (body.tracks ?? []).filter((x) => x.status === 'vigente').slice(-12)) t.status = 'no_importado_a_rekordbox' // some of them have questions: those stay questions
+    for (const t of (body.tracks ?? []).filter((x) => x.status === 'vigente')) t.status = 'no_importado_a_rekordbox' // some of them have questions: those stay questions
     return route.fulfill({ response: res, json: body })
   })
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
