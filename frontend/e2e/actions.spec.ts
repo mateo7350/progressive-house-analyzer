@@ -83,7 +83,7 @@ test('Biblioteca: «Agregar archivos» copies the file, registers it and it ends
   await confirm.click()
   await expect.poll(() => entry(UNO)?.discover_classification?.rekordbox_status, { timeout: 300_000 }).toBe('sent_pending_analysis')
   expect(existsSync(ownFile(UNO))).toBe(true)
-  expect(entry(UNO)?.rekordbox.content_id).toBeTruthy()
+  await expect.poll(() => entry(UNO)?.rekordbox.content_id, { message: 'the registry also gets the Rekordbox id (stamped right after the status)', timeout: 60_000 }).toBeTruthy()
   const name = chosen.split(' > ').pop()
   const target = (await playlistView(page)).tree.find((n) => n.kind === 'playlist' && n.name === name)
   expect(target?.contentIds.at(-1), `last track of «${chosen}» in Rekordbox`).toBe(entry(UNO)?.rekordbox.content_id)

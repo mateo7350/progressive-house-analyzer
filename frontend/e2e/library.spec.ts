@@ -98,7 +98,7 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
     await expect.poll(async () => Math.abs((await position()) - (m! * 60 + sec!)), 'a cue jumps there').toBeLessThan(2)
   }
   // the rail seeks the audio element: until it is ready (the full track is transcoded first) a press cannot move anything
-  await expect.poll(() => page.evaluate(() => (document.querySelector('[data-track-detail] audio') as HTMLAudioElement | null)?.readyState ?? 0), 'the audio of the track is ready', { timeout: 120_000 }).toBeGreaterThanOrEqual(3)
+  await expect.poll(() => page.evaluate(() => (document.querySelector('[data-track-detail] audio') as HTMLAudioElement | null)?.readyState ?? 0), { message: 'the audio of the track is ready', timeout: 120_000 }).toBeGreaterThanOrEqual(3)
   const before = await position()
   await rail.scrollIntoViewIfNeeded()
   const b = (await rail.boundingBox())!
