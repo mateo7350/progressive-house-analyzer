@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { MESSAGES_ES, REVIEW_BASE, createReviewHandler, parseCueAudioQuery, parseRangeHeader, type RunPython } from './reviewGuards'
 import { PythonWorkerManager, createReviewPythonRunner, type ReviewPythonRunner } from './pythonWorker'
 import { REPO_ROOT } from './paths'
+import { T } from '../src/texts'
 
 const ROOT = REPO_ROOT
 const PYTHON = join(ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
@@ -98,7 +99,7 @@ async function resolveAudioPath(key: string): Promise<{ ok: true; path: string }
   const path = String(result.path ?? '')
   const ext = path.slice(path.lastIndexOf('.')).toLowerCase()
   if (!path || !AUDIO_EXTENSIONS.includes(ext) || !existsSync(path)) {
-    return { ok: false, status: 404, body: { ok: false, error: 'NO_AUDIO', message: 'No encuentro el archivo de audio de este tema.' } }
+    return { ok: false, status: 404, body: { ok: false, error: 'NO_AUDIO', message: T.server.rekordboxReviewPlugin.noEncuentroElArchivoDe } }
   }
   audioPathCache.set(key, path)
   return { ok: true, path }
@@ -174,12 +175,12 @@ function bufferAndServeWithRange(req: IncomingMessage, res: ServerResponse, send
   child.stdout.on('data', (d) => chunks.push(d))
   child.stderr.on('data', (d) => (stderr += String(d)))
   child.on('error', () => {
-    if (!res.headersSent) send(500, { ok: false, error: 'FFMPEG_FAILED', message: 'No pude preparar el audio.' })
+    if (!res.headersSent) send(500, { ok: false, error: 'FFMPEG_FAILED', message: T.server.rekordboxReviewPlugin.noPudePrepararElAudio2 })
   })
   child.on('close', (code) => {
     if (res.headersSent) return
     if (code !== 0) {
-      send(500, { ok: false, error: 'FFMPEG_FAILED', message: `No pude preparar el audio: ${stderr.slice(0, 200)}` })
+      send(500, { ok: false, error: 'FFMPEG_FAILED', message: T.server.rekordboxReviewPlugin.noPudePrepararElAudio(stderr.slice(0, 200)) })
       return
     }
     const buf = Buffer.concat(chunks)
@@ -236,7 +237,7 @@ export function createReviewApi(options: ReviewApiOptions = {}): ReviewApi {
       const startSeconds = full ? 0 : Math.max(0, centerMs / 1000 - pad)
       const durationSeconds = Math.max(0, centerMs / 1000 + pad - startSeconds)
       const ffmpeg = await findFfmpeg()
-      if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá «Revisar el sistema» en Configuración.' })
+      if (!ffmpeg) return send(500, { ok: false, error: 'NO_FFMPEG', message: T.server.rekordboxReviewPlugin.noEncuentroFfmpegRevisaRevisar })
       if (full) bufferAndServeWithRange(req, res, send, ffmpeg, resolved.path, startSeconds)
       else streamClip(req, res, send, ffmpeg, resolved.path, startSeconds, durationSeconds)
       return

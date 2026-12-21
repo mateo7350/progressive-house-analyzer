@@ -26,6 +26,7 @@ function decode(s) {
 }
 
 const AREA_OF = (file) => {
+  if (/^(devserver|server)\//.test(rel(file))) return 'server'
   const dir = rel(file).split('/')[1]
   return { 'mix-trainer': 'mixTrainer', 'dj-ui': 'djUi' }[dir] ?? (dir.includes('.') ? 'app' : dir)
 }

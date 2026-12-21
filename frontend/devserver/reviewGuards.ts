@@ -1,3 +1,4 @@
+import { T } from '../src/texts'
 // Pure logic for the Rekordbox review endpoints (no fs, no child processes, no vite):
 // input validation, the "preview must be recent and match the current state"
 // rule, error -> plain-Spanish messages, and the request router. The Vite
@@ -20,15 +21,15 @@ export interface ReviewResponse {
 export type RunPython = (command: string, payload: Record<string, unknown>) => Promise<Record<string, unknown>>
 
 export const MESSAGES_ES = {
-  invalidJson: 'La solicitud no es válida.',
-  unknownRoute: 'Ruta desconocida.',
-  badKey: 'Identificador de tema inválido.',
-  needPreview: 'Abrí la vista previa de este tema antes de escribir.',
-  stalePreview: 'La vista previa quedó vieja: volvé a abrirla antes de escribir.',
-  nothingToWrite: 'No hay tracks para escribir.',
-  tooMany: 'Demasiados tracks en un solo lote.',
-  rekordboxOpen: 'Cerrá Rekordbox para escribir.',
-  pythonFailed: 'No pude consultar Rekordbox. Revisá que el entorno de Python esté disponible.',
+  invalidJson: T.server.reviewGuards.laSolicitudNoEsValida,
+  unknownRoute: T.server.reviewGuards.rutaDesconocida,
+  badKey: T.server.reviewGuards.identificadorDeTemaInvalido,
+  needPreview: T.server.reviewGuards.abriLaVistaPreviaDe,
+  stalePreview: T.server.reviewGuards.laVistaPreviaQuedoVieja,
+  nothingToWrite: T.server.reviewGuards.noHayTracksParaEscribir,
+  tooMany: T.server.reviewGuards.demasiadosTracksEnUnSolo,
+  rekordboxOpen: T.server.reviewGuards.cerraRekordboxParaEscribir,
+  pythonFailed: T.server.reviewGuards.noPudeConsultarRekordboxRevisa,
 } as const
 
 const ERROR_STATUS: Record<string, number> = {
@@ -76,26 +77,26 @@ const isInt = (v: unknown, lo: number, hi: number) => typeof v === 'number' && N
 
 /** Validates the shape of a decision payload; returns a Spanish error or null. */
 export function validateDecisionBody(d: unknown): string | null {
-  if (d === null || typeof d !== 'object') return 'La decisión es inválida.'
+  if (d === null || typeof d !== 'object') return T.server.reviewGuards.laDecisionEsInvalida
   const x = d as Record<string, unknown>
-  if (x.status !== undefined && !['pending', 'approved', 'corrected'].includes(String(x.status))) return 'Estado de decisión inválido.'
-  if (x.phase_offset_beats !== undefined && !isInt(x.phase_offset_beats, 0, 3)) return 'La fase del compás debe ser 0, 1, 2 o 3 pulsos.'
+  if (x.status !== undefined && !['pending', 'approved', 'corrected'].includes(String(x.status))) return T.server.reviewGuards.estadoDeDecisionInvalido
+  if (x.phase_offset_beats !== undefined && !isInt(x.phase_offset_beats, 0, 3)) return T.server.reviewGuards.laFaseDelCompasDebe
   if (x.global_shift !== undefined) {
     const g = x.global_shift as Record<string, unknown>
-    if (g === null || typeof g !== 'object') return 'El corrimiento global es inválido.'
-    for (const k of ['bars', 'beats']) if (g[k] !== undefined && !isInt(g[k], -64, 64)) return 'El corrimiento global debe ser un entero entre -64 y 64.'
+    if (g === null || typeof g !== 'object') return T.server.reviewGuards.elCorrimientoGlobalEsInvalido
+    for (const k of ['bars', 'beats']) if (g[k] !== undefined && !isInt(g[k], -64, 64)) return T.server.reviewGuards.elCorrimientoGlobalDebeSer
   }
   if (x.cue_overrides !== undefined) {
     const o = x.cue_overrides as Record<string, unknown>
-    if (o === null || typeof o !== 'object') return 'Las correcciones de cues son inválidas.'
+    if (o === null || typeof o !== 'object') return T.server.reviewGuards.lasCorreccionesDeCuesSon
     for (const [idx, raw] of Object.entries(o)) {
       const ov = raw as Record<string, unknown>
-      if (!/^\d{1,3}$/.test(idx) || ov === null || typeof ov !== 'object') return 'Corrección de cue inválida.'
+      if (!/^\d{1,3}$/.test(idx) || ov === null || typeof ov !== 'object') return T.server.reviewGuards.correccionDeCueInvalida
       if (ov.action === 'move') {
-        if (ov.bars !== undefined && !isInt(ov.bars, -64, 64)) return 'Mover un cue requiere un número entero de compases.'
+        if (ov.bars !== undefined && !isInt(ov.bars, -64, 64)) return T.server.reviewGuards.moverUnCueRequiereUn
       } else if (ov.action === 'pin') {
-        if (typeof ov.ms !== 'number' || !Number.isFinite(ov.ms) || ov.ms < 0) return 'Fijar un cue requiere una posición válida en milisegundos.'
-      } else if (ov.action !== 'delete') return 'Acción de cue inválida (mover, quitar o fijar).'
+        if (typeof ov.ms !== 'number' || !Number.isFinite(ov.ms) || ov.ms < 0) return T.server.reviewGuards.fijarUnCueRequiereUna
+      } else if (ov.action !== 'delete') return T.server.reviewGuards.accionDeCueInvalidaMover
     }
   }
   return null
@@ -149,14 +150,14 @@ export function parseCueAudioQuery(query: URLSearchParams): { ok: true; value: C
   const key = query.get('key') ?? ''
   if (!SAFE_KEY.test(key)) return { ok: false, message: MESSAGES_ES.badKey }
   const centerMsRaw = query.get('centerMs')
-  if (centerMsRaw === null) return { ok: false, message: 'Posición de cue inválida.' }
+  if (centerMsRaw === null) return { ok: false, message: T.server.reviewGuards.posicionDeCueInvalida }
   const centerMs = Number(centerMsRaw)
-  if (!Number.isFinite(centerMs) || centerMs < 0 || centerMs > MAX_CUE_MS) return { ok: false, message: 'Posición de cue inválida.' }
+  if (!Number.isFinite(centerMs) || centerMs < 0 || centerMs > MAX_CUE_MS) return { ok: false, message: T.server.reviewGuards.posicionDeCueInvalida }
   let pad = 4
   const padRaw = query.get('pad')
   if (padRaw !== null) {
     pad = Number(padRaw)
-    if (!Number.isFinite(pad) || pad < 0 || pad > 10) return { ok: false, message: 'El contexto debe ser de 0 a 10 segundos.' }
+    if (!Number.isFinite(pad) || pad < 0 || pad > 10) return { ok: false, message: T.server.reviewGuards.elContextoDebeSerDe }
   }
   const full = query.get('full') === '1'
   return { ok: true, value: { key, centerMs, pad, full } }
@@ -164,7 +165,7 @@ export function parseCueAudioQuery(query: URLSearchParams): { ok: true; value: C
 
 /** A non-empty, bounded list of safe keys - shared by the batch delete/forget routes (point 2's multi-select). */
 function validateKeyList(keys: unknown): { ok: true; keys: string[] } | { ok: false; error: string; message: string } {
-  if (!Array.isArray(keys) || keys.length === 0) return { ok: false, error: 'NOTHING_SELECTED', message: 'No hay temas seleccionados.' }
+  if (!Array.isArray(keys) || keys.length === 0) return { ok: false, error: 'NOTHING_SELECTED', message: T.server.reviewGuards.noHayTemasSeleccionados }
   if (keys.length > MAX_WRITE_KEYS) return { ok: false, error: 'TOO_MANY', message: MESSAGES_ES.tooMany }
   if (!keys.every((k) => typeof k === 'string' && SAFE_KEY.test(k))) return { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey }
   return { ok: true, keys: keys as string[] }
@@ -185,13 +186,13 @@ function validateDecisionRequest(body: Record<string, unknown>): { ok: true; pay
   if (kind === 'cue_delete') {
     // "Quitar": the cue's POSITION in seconds, never its number in a list
     if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return bad('BAD_KEY', MESSAGES_ES.badKey)
-    if (!isFiniteNumber(body.seconds) || body.seconds < 0) return bad('BAD_REQUEST', 'Falta seconds (posición del cue).')
+    if (!isFiniteNumber(body.seconds) || body.seconds < 0) return bad('BAD_REQUEST', T.server.reviewGuards.faltaSecondsPosicionDelCue)
     return { ok: true, payload: { kind, key: body.key, seconds: body.seconds, recompute: true } }
   }
   if (kind === 'cue_undelete') {
     const e = needContentId()
     if (e) return e
-    if (typeof body.decisionId !== 'string' || !SAFE_KEY.test(body.decisionId)) return bad('BAD_REQUEST', 'Falta decisionId.')
+    if (typeof body.decisionId !== 'string' || !SAFE_KEY.test(body.decisionId)) return bad('BAD_REQUEST', T.server.reviewGuards.faltaDecisionid)
     return { ok: true, payload: { kind, contentId, decisionId: body.decisionId, recompute: true } }
   }
   if (kind === 'compas') {
@@ -199,21 +200,21 @@ function validateDecisionRequest(body: Record<string, unknown>): { ok: true; pay
     if (e) return e
     // `recompute: true` is added HERE, never taken from the client: answering recalculates the track right away
     if (body.answer === 'no_se_puede') return { ok: true, payload: { kind, contentId, answer: 'no_se_puede', recompute: true } }
-    if (!isNonNegInt(body.barResidue)) return bad('BAD_REQUEST', 'Falta barResidue (entero).')
+    if (!isNonNegInt(body.barResidue)) return bad('BAD_REQUEST', T.server.reviewGuards.faltaBarresidueEntero)
     return { ok: true, payload: { kind, contentId, barResidue: body.barResidue, recompute: true } }
   }
   if (kind === 'frase') {
     const e = needContentId()
     if (e) return e
     if (body.answer === 'no_se_puede') return { ok: true, payload: { kind, contentId, answer: 'no_se_puede', recompute: true } }
-    if (!isNonNegInt(body.phraseResidue)) return bad('BAD_REQUEST', 'Falta phraseResidue (entero).')
+    if (!isNonNegInt(body.phraseResidue)) return bad('BAD_REQUEST', T.server.reviewGuards.faltaPhraseresidueEntero)
     return { ok: true, payload: { kind, contentId, phraseResidue: body.phraseResidue, recompute: true } }
   }
   if (kind === 'voz') {
     const e = needContentId()
     if (e) return e
-    if (!isFiniteNumber(body.startSeconds) || !isFiniteNumber(body.endSeconds) || body.startSeconds < 0 || body.endSeconds <= body.startSeconds) return bad('BAD_REQUEST', 'Tramo de voz inválido.')
-    if (body.answer !== 'si' && body.answer !== 'no' && body.answer !== 'no_se_puede') return bad('BAD_REQUEST', "answer debe ser 'si', 'no' o 'no_se_puede'.")
+    if (!isFiniteNumber(body.startSeconds) || !isFiniteNumber(body.endSeconds) || body.startSeconds < 0 || body.endSeconds <= body.startSeconds) return bad('BAD_REQUEST', T.server.reviewGuards.tramoDeVozInvalido)
+    if (body.answer !== 'si' && body.answer !== 'no' && body.answer !== 'no_se_puede') return bad('BAD_REQUEST', T.server.reviewGuards.answerDebeSerSiNo)
     return { ok: true, payload: { kind, contentId, startSeconds: body.startSeconds, endSeconds: body.endSeconds, answer: body.answer, recompute: true } }
   }
   if (kind === 'deshacer') {
@@ -233,20 +234,20 @@ function validateDecisionRequest(body: Record<string, unknown>): { ok: true; pay
     const e = needContentId()
     if (e) return e
     const spans = body.spans
-    if (!Array.isArray(spans) || spans.length === 0 || spans.length > 64) return bad('BAD_REQUEST', 'Faltan los tramos de voz.')
+    if (!Array.isArray(spans) || spans.length === 0 || spans.length > 64) return bad('BAD_REQUEST', T.server.reviewGuards.faltanLosTramosDeVoz)
     const clean: { startSeconds: number; endSeconds: number }[] = []
     for (const sp of spans as Record<string, unknown>[]) {
-      if (!sp || !isFiniteNumber(sp.startSeconds) || !isFiniteNumber(sp.endSeconds) || sp.startSeconds < 0 || sp.endSeconds <= sp.startSeconds) return bad('BAD_REQUEST', 'Tramo de voz inválido.')
+      if (!sp || !isFiniteNumber(sp.startSeconds) || !isFiniteNumber(sp.endSeconds) || sp.startSeconds < 0 || sp.endSeconds <= sp.startSeconds) return bad('BAD_REQUEST', T.server.reviewGuards.tramoDeVozInvalido)
       clean.push({ startSeconds: sp.startSeconds, endSeconds: sp.endSeconds })
     }
-    if (body.answer !== 'si' && body.answer !== 'no' && body.answer !== 'no_se_puede') return bad('BAD_REQUEST', "answer debe ser 'si', 'no' o 'no_se_puede'.")
+    if (body.answer !== 'si' && body.answer !== 'no' && body.answer !== 'no_se_puede') return bad('BAD_REQUEST', T.server.reviewGuards.answerDebeSerSiNo)
     return { ok: true, payload: { kind, contentId, spans: clean, answer: body.answer, recompute: true } }
   }
   if (kind === 'cue_conflict') {
     const e = needContentId()
     if (e) return e
-    if (!isFiniteNumber(body.humanTime)) return bad('BAD_REQUEST', 'Falta humanTime (segundos).')
-    if (body.answer !== 'mantener_borrado' && body.answer !== 'aceptar_nuevo') return bad('BAD_REQUEST', "answer debe ser 'mantener_borrado' o 'aceptar_nuevo'.")
+    if (!isFiniteNumber(body.humanTime)) return bad('BAD_REQUEST', T.server.reviewGuards.faltaHumantimeSegundos)
+    if (body.answer !== 'mantener_borrado' && body.answer !== 'aceptar_nuevo') return bad('BAD_REQUEST', T.server.reviewGuards.answerDebeSerMantenerBorrado)
     return { ok: true, payload: { kind, contentId, humanTime: body.humanTime, answer: body.answer, recompute: true } }
   }
   if (kind === 'revisar') {
@@ -260,26 +261,26 @@ function validateDecisionRequest(body: Record<string, unknown>): { ok: true; pay
     const e = needContentId()
     if (e) return e
     const items = body.items
-    if (!Array.isArray(items) || items.length !== SECCION_TIPOS.length) return bad('BAD_REQUEST', 'Hay que mandar las 4 transiciones.')
+    if (!Array.isArray(items) || items.length !== SECCION_TIPOS.length) return bad('BAD_REQUEST', T.server.reviewGuards.hayQueMandarLas4)
     const clean: { tipo: string; answer: string; seconds?: number }[] = []
     for (const it of items as Record<string, unknown>[]) {
-      if (!it || !(SECCION_TIPOS as readonly unknown[]).includes(it.tipo)) return bad('BAD_REQUEST', 'tipo de sección inválido.')
-      if (!(SECCION_ANSWERS as readonly unknown[]).includes(it.answer)) return bad('BAD_REQUEST', "answer debe ser 'marcado' o 'no_existe'.")
-      if (it.answer === 'marcado' && !isFiniteNumber(it.seconds)) return bad('BAD_REQUEST', 'Una transición marcada necesita seconds.')
+      if (!it || !(SECCION_TIPOS as readonly unknown[]).includes(it.tipo)) return bad('BAD_REQUEST', T.server.reviewGuards.tipoDeSeccionInvalido)
+      if (!(SECCION_ANSWERS as readonly unknown[]).includes(it.answer)) return bad('BAD_REQUEST', T.server.reviewGuards.answerDebeSerMarcadoO)
+      if (it.answer === 'marcado' && !isFiniteNumber(it.seconds)) return bad('BAD_REQUEST', T.server.reviewGuards.unaTransicionMarcadaNecesitaSecond)
       clean.push({ tipo: it.tipo as string, answer: it.answer as string, ...(it.answer === 'marcado' ? { seconds: it.seconds as number } : {}) })
     }
-    if (new Set(clean.map((c) => c.tipo)).size !== clean.length) return bad('BAD_REQUEST', 'Una transición está repetida.')
+    if (new Set(clean.map((c) => c.tipo)).size !== clean.length) return bad('BAD_REQUEST', T.server.reviewGuards.unaTransicionEstaRepetida)
     return { ok: true, payload: { kind, contentId, items: clean, recompute: true } }
   }
   if (kind === 'seccion') {
     const e = needContentId()
     if (e) return e
-    if (!(SECCION_TIPOS as readonly unknown[]).includes(body.tipo)) return bad('BAD_REQUEST', 'tipo de sección inválido.')
-    if (!(SECCION_ANSWERS as readonly unknown[]).includes(body.answer)) return bad('BAD_REQUEST', "answer debe ser 'marcado' o 'no_existe'.")
-    if (body.seconds !== undefined && body.seconds !== null && !isFiniteNumber(body.seconds)) return bad('BAD_REQUEST', 'seconds inválido.')
+    if (!(SECCION_TIPOS as readonly unknown[]).includes(body.tipo)) return bad('BAD_REQUEST', T.server.reviewGuards.tipoDeSeccionInvalido)
+    if (!(SECCION_ANSWERS as readonly unknown[]).includes(body.answer)) return bad('BAD_REQUEST', T.server.reviewGuards.answerDebeSerMarcadoO)
+    if (body.seconds !== undefined && body.seconds !== null && !isFiniteNumber(body.seconds)) return bad('BAD_REQUEST', T.server.reviewGuards.secondsInvalido)
     return { ok: true, payload: { kind, contentId, tipo: body.tipo, answer: body.answer, ...(body.seconds === undefined || body.seconds === null ? {} : { seconds: body.seconds }) } }
   }
-  return bad('BAD_KIND', 'Tipo de decisión desconocido.')
+  return bad('BAD_KIND', T.server.reviewGuards.tipoDeDecisionDesconocido)
 }
 
 /** Preconditions checked in Node before anything is sent to the Python writer. */
@@ -394,7 +395,7 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       }
       if (route === 'undo-write') {
         // Writes master.db: the explicit flag is REQUIRED here too, plus which write the person was shown
-        if (body.confirm !== true || typeof body.writtenAt !== 'string') return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: 'Falta la confirmación explícita: no se deshizo nada.' } }
+        if (body.confirm !== true || typeof body.writtenAt !== 'string') return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNo2 } }
         return safe('undo-write', { confirm: true, writtenAt: body.writtenAt })
       }
       if (route === 'delete-preview-batch') {
@@ -406,7 +407,7 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         const keys = validateKeyList(body.keys)
         if (!keys.ok) return { status: 400, body: { ok: false, error: keys.error, message: keys.message } }
         // The explicit confirmation flag is REQUIRED here too, never just Python-side.
-        if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: 'Falta la confirmación explícita: no se borró nada.' } }
+        if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNo } }
         return safe('delete-batch', { keys: keys.keys, confirm: true })
       }
       if (route === 'forget-batch') {

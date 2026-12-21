@@ -30,6 +30,7 @@ import { cleanTag, stripArtistPrefix, tagDownloadedFile, validateRatingAndColor,
 import { registerImportedTrack, ImportRegistrationConflictError, type RegistryWriterOptions } from './registryWriter'
 import { safeFilename, resolveNonCollidingPath, readRawBody, writeSidecar } from './localFileHelpers'
 import { REPO_ROOT } from './paths'
+import { T } from '../src/texts'
 
 const ROOT = REPO_ROOT
 export const TRACK_REGISTRY_PATH = join(ROOT, 'data', 'track_registry.json')
@@ -490,7 +491,7 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
         return
       }
       const songId = String(body.songId ?? '')
-      const artist = String(body.artist ?? 'Unknown Artist')
+      const artist = String(body.artist ?? T.server.bandcampProxyPlugin.unknownArtist)
       const title = String(body.title ?? 'Untitled')
       const suffix = String(body.suffix ?? 'mp3')
       if (!songId) {
@@ -550,7 +551,7 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
       const meta: ImportMetadata = {
         sourceUrl: decode(req.headers['x-pha-source-url']),
         title: cleanTitle || 'Untitled',
-        artist: rawArtist || 'Unknown Artist',
+        artist: rawArtist || T.server.bandcampProxyPlugin.unknownArtist,
         release: decode(req.headers['x-pha-release']),
         pricingStatus: decode(req.headers['x-pha-pricing-status']),
         rating: decode(req.headers['x-pha-rating']),
@@ -562,7 +563,7 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
       // aac/m4a/ogg/alac/wma, and .zip releases) used to be accepted here too, which is how a .zip slipped
       // through in practice. See IMPORTABLE_AUDIO_EXTS's own comment above for the full reasoning.
       if (!IMPORTABLE_AUDIO_EXTS.has(ext)) {
-        sendJson(400, { error: 'unsupported_file_type', ext, message: `Formato no soportado (.${ext || '?'}) - solo se aceptan archivos .wav y .aiff/.aif.` })
+        sendJson(400, { error: 'unsupported_file_type', ext, message: T.server.bandcampProxyPlugin.formatoNoSoportadoSoloSe(ext || '?') })
         return
       }
       // Rating and color are mandatory for every Discover import (2026-10-07, Fase 1 point 1): the client already

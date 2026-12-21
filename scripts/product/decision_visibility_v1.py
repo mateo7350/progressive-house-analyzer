@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 
 import human_decisions_v1 as hd  # noqa: E402
+from texts_v1 import TXT  # noqa: E402
 
 QUESTION, RETAINED, REPLACED = "question", "retained", "replaced"
 
@@ -66,9 +67,7 @@ def _span(start: float, end: float) -> str:
 def unapplied_voice_notes(plan: dict | None) -> list[str]:
     """What the track screen says, one line per answer that was not applied."""
     said = {1: ("hay voz", "sin voz"), 0: ("no hay voz", "con voz")}
-    return [f"Tu respuesta «{said[a['vocal']][0]}» ({_span(a['start'], a['end'])}) no se aplicó en "
-            f"{', '.join(_span(*w) for w in a['windows'])}: ahí quedó «{said[a['vocal']][1]}», según el detector. "
-            "Tu respuesta sigue guardada."
+    return [TXT.decision_visibility_v1.tu_respuesta_no_se_aplico(said[a['vocal']][0], _span(a['start'], a['end']), ', '.join((_span(*w) for w in a['windows'])), said[a['vocal']][1])
             for a in unapplied_voice_answers(plan)]
 
 

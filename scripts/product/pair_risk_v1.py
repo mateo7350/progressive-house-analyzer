@@ -23,6 +23,7 @@ Garantías (test_pair_risk.py):
       primero; una ventana con riesgo nunca queda por encima de una sin riesgo.
 """
 from cue_budget_v1 import ring_dist
+from texts_v1 import TXT  # noqa: E402
 
 RISK, OK, UNKNOWN = "riesgo", "compatible", "desconocido"
 
@@ -69,7 +70,7 @@ def describe(w, sec=16):
         motivos = sorted({r for s, rs in w["detalle"] if s == RISK for r in rs})
         head = "RIESGO: " + "; ".join(motivos)
     elif w["desconocidos"] == 0:
-        head = "Sin riesgo, con evidencia en todo el tramo"
+        head = TXT.pair_risk_v1.sin_riesgo_con_evidencia_en
     else:
-        head = f"Sin riesgo detectado ({w['desconocidos']} de {len(w['detalle'])} cuadraturas sin evidencia)"
+        head = TXT.pair_risk_v1.sin_riesgo_detectado_de_cuadraturas(w['desconocidos'], len(w['detalle']))
     return f"A {t(w['A_desde'])} + B {t(w['B_desde'])}: {head}"

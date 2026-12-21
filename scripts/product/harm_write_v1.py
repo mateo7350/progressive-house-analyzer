@@ -61,6 +61,7 @@ import harmonic_comment_v1 as hcm  # noqa: E402
 from pha_data_paths_v1 import HARM_WRITE_INTENT_LOG_PATH as INTENT_LOG_PATH  # noqa: E402
 from pha_data_paths_v1 import HARM_GRID_CACHE_DIR, SECTION_HOTCUES_FLAG_PATH  # noqa: E402
 import section_hotcues_v1 as shc  # noqa: E402
+from texts_v1 import TXT  # noqa: E402
 
 # Inlined rather than imported from build_harm_plan_v1 (2026-11-02): that module pulls in librosa just to
 # define this dict, and no single venv in this repo has both librosa and pyrekordbox - this module needs
@@ -358,7 +359,7 @@ def take_hot_cue_changes(content_id: str, adapter, snapshot_dir: Path | None = N
     snapshot = ra.load_write_snapshot(content_id, snapshot_dir) or {}
     changes = shc.hand_changes(adapter.get_hot_cues(content_id), snapshot.get("hot_cues"))
     if not changes:
-        raise ValueError("No hay ningún hot cue de sección cambiado para tomar.")
+        raise ValueError(TXT.harm_write_v1.no_hay_ningun_hot_cue)
     marks = [c for c in changes if c["moved"] and c["pad"] != "A"]
     if marks:
         decisions = dict(hd.section_decisions(content_id, decisions_dir))
@@ -368,11 +369,10 @@ def take_hot_cue_changes(content_id: str, adapter, snapshot_dir: Path | None = N
         grid_path = Path(grid_cache_dir or HARM_GRID_CACHE_DIR) / f"{content_id}.json"
         rows = (((hps.load(content_id, store_dir) or {}).get("plan")) or {}).get("rows")
         if not grid_path.is_file() or not rows:
-            raise ValueError("Falta la grilla o el análisis de este tema: recalculalo y probá de nuevo.")
+            raise ValueError(TXT.harm_write_v1.falta_la_grilla_o_el)
         grid = json.loads(grid_path.read_text(encoding="utf-8"))["grid"]
         if shc.plan_pads_on_grid(decisions, grid, rows)["status"] != "ok":
-            raise ValueError("Donde quedó ese hot cue, las secciones quedan fuera de orden. Movelo en Rekordbox o "
-                             "corregí las marcas en Secciones.")
+            raise ValueError(TXT.harm_write_v1.donde_quedo_ese_hot_cue)
         import review_questions_v1 as rqv
         for c in marks:
             tipo = shc.TRANSITIONS[shc.PADS.index(c["pad"]) - 1]
@@ -404,13 +404,11 @@ def plan_track_hot_cues(content_id: str, adapter, snapshot_dir: Path | None = No
         return None
     if not hot_colors_confirmed():  # nothing to insert or delete: what is in Rekordbox and its ownership stay as they are
         return {"pads": {}, "insert": [], "delete": [], "keep": [], "previous_owned": [], "conflicts": [
-            {"pad": None, "state": "colores", "message": "Los hot cues de sección están en pausa hasta que confirmes "
-             "la prueba de colores: no se escribe ni se cambia ninguno."}]}
+            {"pad": None, "state": "colores", "message": TXT.harm_write_v1.los_hot_cues_de_seccion}]}
     import rekordbox_adapter_v1 as ra
     if pad_plan["status"] == "orden_inconsistente":
         return {"pads": {}, "insert": [], "delete": [], "keep": [], "previous_owned": [], "conflicts": [
-            {"pad": None, "state": "orden", "message": "Las marcas de sección de este tema están en un orden "
-             "imposible: no se escribe ningún hot cue hasta que las corrijas."}]}
+            {"pad": None, "state": "orden", "message": TXT.harm_write_v1.las_marcas_de_seccion_de}]}
     snapshot = ra.load_write_snapshot(str(content_id), snapshot_dir) or {}
     owned = snapshot.get("hot_cues") or []
     actions = shc.pad_actions(pad_plan["pads"], adapter.get_hot_cues(str(content_id)), owned)
@@ -431,7 +429,7 @@ def _apply_hot_cues(db, tables, track, hot: dict) -> tuple[set, list]:
         row = db.session.query(tables.DjmdCue).filter_by(ID=str(d["id"]), ContentID=track.ID).one_or_none()
         if (row is None or d["kind"] not in kinds or row.UUID != d["uuid"] or int(row.Kind) != d["kind"]
                 or int(row.InMsec) != d["in_ms"]):
-            raise WriteIntentMismatch(f"{track.ID}: the hot cue to replace is no longer as planned: {d}")
+            raise WriteIntentMismatch(TXT.harm_write_v1.the_hot_cue_to_replace(track.ID, d))
         db.session.delete(row)
         removed.add(str(d["id"]))
     db.session.flush()
@@ -487,8 +485,7 @@ def _apply_and_verify_write(db, tables, write_plans: list[dict]) -> list[dict]:
                 row = next((c for c in live.values()
                             if (int(c.InMsec), c.Comment) == (int(d["in_ms"]), d["comment"])), None)
             if row is None:
-                raise WriteIntentMismatch(f"{content_id}: expected to delete a cue at {d} that is no "
-                                          "longer live - something changed since this write plan was built")
+                raise WriteIntentMismatch(TXT.harm_write_v1.expected_to_delete_a_cue(content_id, d))
             doomed.append(live.pop(str(row.ID)))
         replaced = {str(c.ID) for c in doomed}
         other_before = _cue_rows(db, tables, track, skip=replaced)
@@ -970,16 +967,11 @@ def _plan_real_write(content_ids: list[str], store_dir: Path | None, snapshot_di
                     voice_suggestion = " " + cpv.message(detail)
                 reason_text = {
                     "irresoluble_por_voz": (
-                        f"Este tema necesita más de {MAX_REKORDBOX_MEMORY_CUES} cues para mostrar sus "
-                        "entradas de voz sin ocultarlas ni romper las garantías de color - no alcanza ni "
-                        "reservando todos los cues para PHA." + voice_suggestion),
+                        TXT.harm_write_v1.este_tema_necesita_mas_de(MAX_REKORDBOX_MEMORY_CUES) + voice_suggestion),
                     "sin_lugar_por_cues_conservados": (
-                        f"El usuario ya conserva {len(kept)} cue(s) propios en este tema - no queda lugar "
-                        f"para los cues de PHA bajo el límite real de {MAX_REKORDBOX_MEMORY_CUES}. Liberar "
-                        "alguno de esos cues daría más lugar."),
+                        TXT.harm_write_v1.el_usuario_ya_conserva_cue(len(kept), MAX_REKORDBOX_MEMORY_CUES)),
                     "no_rows_recompute_pending": (
-                        "Este plan se calculó antes de que existiera la compresión automática - "
-                        "recalculalo (misma caché de audio) para que pueda intentar comprimir."),
+                        TXT.harm_write_v1.este_plan_se_calculo_antes),
                 }[reason_code]
                 results[content_id] = {"status": "REVIEW_TOO_MANY_CUES", "kept_unrecognized": kept,
                                        "reason_code": reason_code, "reasons": [reason_text]}

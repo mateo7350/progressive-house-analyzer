@@ -30,6 +30,7 @@ from text_names_v1 import display_name  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
 import review_decisions as rd  # noqa: E402
 from review_flags import compute_flags, summarize  # noqa: E402
+from texts_v1 import TXT  # noqa: E402
 
 
 def _cached_audio_sha256(content_id, path, store_dir: Path | None = None) -> str | None:
@@ -177,12 +178,12 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
             import vocal_questions as vq
             entry["planMissing"] = vq.new_library_native_file(audio_path) is not None
         entry["eligibilityReason"] = {
-            hps.PENDIENTE: "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
-            hps.DESACTUALIZADO: "El plan de este tema quedó viejo: hace falta recalcularlo.",
+            hps.PENDIENTE: TXT.harm_review_v1.pendiente_de_reanalisis_todavia_no,
+            hps.DESACTUALIZADO: TXT.harm_review_v1.el_plan_de_este_tema,
             hps.FALLO: f"El análisis falló: {st.get('detail')}",
             # 2026-11-04 (Bloque D point 1b): compás sin resolver is a real, valid disagreement between
             # evidence sources - never a system error - and it needs a real Review question, not a flag.
-            hps.BLOQUEADO: f"Compás sin resolver: {st.get('detail')} (necesita tu respuesta en «Para revisar»).",
+            hps.BLOQUEADO: TXT.harm_review_v1.compas_sin_resolver_necesita_tu(st.get('detail')),
         }[st["status"]]
         if st["status"] == hps.BLOQUEADO:
             entry["blockedInfo"] = st.get("blocked_info")
@@ -228,8 +229,7 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
                  "proposedCues": len(plan["projected_cues"]), "stateHash": state_hash, "decision": decision,
                  "stale": rd.is_stale(decision, state_hash),
                  "eligible": summary["auto_eligible"] and not manual_edit["manual_edit"],
-                 "eligibilityReason": ("Edición manual detectada en Rekordbox desde la última escritura - "
-                                       "revisá antes de escribir." if manual_edit["manual_edit"]
+                 "eligibilityReason": (TXT.harm_review_v1.edicion_manual_detectada_en_rekordbox if manual_edit["manual_edit"]
                                        else (None if summary["auto_eligible"] else "Tiene dudas: revisalas."))})
     return entry
 

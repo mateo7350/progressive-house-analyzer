@@ -30,6 +30,7 @@ for _p in (ROOT / "scripts" / "rekordbox_writers", ROOT / "src", ROOT / "scripts
 import harm_write_v1 as hw  # noqa: E402
 import rekordbox_memorycue_colors as mc  # noqa: E402
 from bar_positions import Locator  # noqa: E402
+from texts_v1 import TXT  # noqa: E402
 
 _LABEL_BY_BITS: dict[str, str] = {}
 for _bits, _val in mc.HARMONIC_COMPAT_STATE_COLOR_BY_BITS.items():
@@ -44,14 +45,14 @@ STATUS_NOOP = "NOOP"
 def after_status(write_report: dict | None) -> tuple[str, list[str]]:
     """(afterStatus, afterReasons) from the write dry-run report - a relabeling, never a re-decision."""
     if not write_report:
-        return "PENDIENTE_DE_ANALISIS", ["No hay vista previa de escritura para este tema."]
+        return "PENDIENTE_DE_ANALISIS", [TXT.harm_preview_panel_v1.no_hay_vista_previa_de]
     status = write_report.get("status")
     reasons = [str(r) for r in write_report.get("reasons") or []]
     if status == "WOULD_WRITE":
         return "OK", reasons
     if status == "NOOP_ALREADY_CURRENT":
-        return STATUS_NOOP, ["Ya está al día: Rekordbox ya tiene exactamente estos cues."]
-    return str(status or "PENDIENTE_DE_ANALISIS"), reasons or ["Este tema no se puede escribir todavía."]
+        return STATUS_NOOP, [TXT.harm_preview_panel_v1.ya_esta_al_dia_rekordbox]
+    return str(status or "PENDIENTE_DE_ANALISIS"), reasons or [TXT.harm_preview_panel_v1.este_tema_no_se_puede]
 
 
 def _bar_pulse(loc: Locator, ms: float) -> tuple[int | None, int | None, int | None, float | None]:
@@ -129,36 +130,32 @@ def _pha_decided(plan: dict | None, loc) -> list[dict]:
     for r in p.get("human_vocal_replaced") or []:
         spans = ", ".join(f"{_mmss(a['start'])}–{_mmss(a['end'])}" for e in [r] for a in e.get("answers") or [])
         reason = str(r.get("reason") or "criterio anterior a la definición oficial").rstrip(". ")
-        out.append({"kind": "voz_reemplazada", "text": f"Una respuesta de voz tuya{f' ({spans})' if spans else ''} se reemplazó por el detector: "
-                    f"desde el 7/12 «voz» tiene una definición oficial (algo cantado que chocaría con otra vocal; los recortes cortos no cuentan) "
-                    f"y esa respuesta no la cumplía ({reason})."})
+        out.append({"kind": "voz_reemplazada", "text": TXT.harm_preview_panel_v1.una_respuesta_de_voz_tuya(f' ({spans})' if spans else '', reason)})
     replaced = list(p.get("human_cue_replaced") or [])
     if not replaced:  # a plan stored before 2026-12-09 only lists them among its conflicts
         replaced = [c for c in p.get("human_cue_decision_conflicts") or [] if c.get("kind") != "delete_overridden"]
     for r in replaced:
         # by KIND, never the reason stored in an older plan: those carried the previous (wrong) wording
-        out.append({"kind": "cue_reemplazado", "text": hd.CUE_REPLACED_REASON.get(r.get("kind"), "Un cue fijado a mano se reemplazó: HARM no admite cues fijados a mano.")})
+        out.append({"kind": "cue_reemplazado", "text": hd.CUE_REPLACED_REASON.get(r.get("kind"), TXT.harm_preview_panel_v1.un_cue_fijado_a_mano)})
     for r in p.get("human_phase_replaced") or []:
-        out.append({"kind": "fase_reemplazada", "text": str(r.get("reason") or "Una respuesta tuya sobre el compás o la frase ya no aplicaba y se reemplazó.")})
+        out.append({"kind": "fase_reemplazada", "text": str(r.get("reason") or TXT.harm_preview_panel_v1.una_respuesta_tuya_sobre_el)})
     for r in p.get("human_cue_deletes_kept") or []:
-        out.append({"kind": "borrado_mantenido", "text": f"Mantuvimos tu borrado: no hay cue cerca de {_mmss(r['human_time'])}."})
+        out.append({"kind": "borrado_mantenido", "text": TXT.harm_preview_panel_v1.mantuvimos_tu_borrado_no_hay(_mmss(r['human_time']))})
     for dis in (p.get("section_phrase_vote") or {}).get("dissenters") or []:
         # the odd mark is never moved: it is shown so mate can see which one disagrees with the other marks
         n = int(dis.get("bars_from_phrase_start") or 0)
-        out.append({"kind": "marca_seccion_discrepa", "text": f"La marca «{SECTION_TRANSITION_LABEL.get(dis.get('tipo'), 'sección')}» ({_mmss(dis['seconds'])}) "
-                    f"está a {n} {'compás' if n == 1 else 'compases'} de un inicio de frase, según las otras marcas. No la movimos."})
+        out.append({"kind": "marca_seccion_discrepa", "text": TXT.harm_preview_panel_v1.la_marca_esta_a_de(SECTION_TRANSITION_LABEL.get(dis.get('tipo'), 'sección'), _mmss(dis['seconds']), n, 'compás' if n == 1 else 'compases')})
     ties = (p.get("harm_review_flags") or {}).get("nonadjacent_tie") or []
     if ties:
         when = ", ".join(_mmss(w["start_seconds"]) for w in ties[:6]) + (" …" if len(ties) > 6 else "")
-        out.append({"kind": "empate_lejano", "text": f"En {len(ties)} {'bloque' if len(ties) == 1 else 'bloques'} ({when}) el análisis "
-                    "no pudo decidir entre dos colores lejanos: quedaron en Neutro. No hace falta que respondas nada."})
+        out.append({"kind": "empate_lejano", "text": TXT.harm_preview_panel_v1.en_el_analisis_no_pudo(len(ties), 'bloque' if len(ties) == 1 else 'bloques', when)})
     if p.get("harm_compressed"):
         bits = [str(r.get("state_bits")) for r in p.get("rows") or [] if isinstance(r, dict) and r.get("state_bits") is not None]
         changes = sum(1 for a, b in zip(bits, bits[1:]) if a != b) + 1 if bits else None
         kept = len(p.get("projected_cues") or [])
-        how = (f"El tema tenía {changes} cambios de color y Rekordbox admite 10 cues: se ocultaron los más chicos (quedaron {kept}). "
-               if changes else "El tema pasaba de 10 cues: se ocultaron cambios de color chicos. ")
-        out.append({"kind": "compresion", "text": how + "La voz y los límites de sección no se tocaron. Esto lo resolvió PHA solo: no hay nada que responder."})
+        how = (TXT.harm_preview_panel_v1.el_tema_tenia_cambios_de(changes, kept)
+               if changes else TXT.harm_preview_panel_v1.el_tema_pasaba_de_10)
+        out.append({"kind": "compresion", "text": how + TXT.harm_preview_panel_v1.la_voz_y_los_limites})
     return out
 
 
@@ -182,12 +179,11 @@ def _migrated_cue_notes(content_id: str, decisions_dir=None) -> list[dict]:
     out = []
     if n:
         what = "una posición" if n == 1 else f"{n} posiciones"
-        out.append({"kind": "migracion_anulada", "text": f"Anulada: migración con posición errónea ({what} de tus ediciones de cues en «Para revisar»). No se usa."})
+        out.append({"kind": "migracion_anulada", "text": TXT.harm_preview_panel_v1.anulada_migracion_con_posicion_erronea(what)})
     marker = hd.pending_listen(str(content_id), decisions_dir)
     if marker:
         k = int(marker.get("n_deletes") or 1)
-        out.append({"kind": "revisar_escuchando", "text": f"Tenés {'un borrado' if k == 1 else f'{k} borrados'} de cue en «Para revisar» que no se "
-                    f"{'puede' if k == 1 else 'pueden'} ubicar: revisá este tema escuchando."})
+        out.append({"kind": "revisar_escuchando", "text": TXT.harm_preview_panel_v1.tenes_de_cue_en_para('un borrado' if k == 1 else f'{k} borrados', 'puede' if k == 1 else 'pueden')})
     return out
 
 

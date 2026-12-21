@@ -9,6 +9,7 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { REPO_ROOT } from './paths'
+import { T } from '../src/texts'
 
 const STORE_PATH = join(REPO_ROOT, 'data', 'discover_discarded.json')
 
@@ -60,7 +61,7 @@ export function loadDiscardedUrls(path?: string): Set<string> {
 
 export function discard(url: string, title: string, artist: string, path?: string, now: () => string = () => new Date().toISOString()): DiscardedStore {
   const store = load(path)
-  store.discarded[url] = { title: title || '(untitled)', artist: artist || 'Artista desconocido', discardedAt: now() }
+  store.discarded[url] = { title: title || '(untitled)', artist: artist || T.server.discoverDiscarded.artistaDesconocido, discardedAt: now() }
   save(store, path)
   return store
 }

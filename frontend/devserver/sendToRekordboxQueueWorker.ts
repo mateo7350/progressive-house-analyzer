@@ -13,6 +13,7 @@ import {
   addSendItems, nextRunnable, markRunning, markDone, markFailed, markBlockedRekordboxOpen,
   resumeQueue, retryItem, reconcileOnStartup, removeItem,
 } from './sendToRekordboxQueueStore'
+import { T } from '../src/texts'
 
 const DEFAULT_PYTHON_REKORDBOX_AUDIT = join(REPO_ROOT, '.venv-rekordbox-audit', 'Scripts', 'python.exe')
 const DEFAULT_SEND_SCRIPT = join(REPO_ROOT, 'scripts', 'rekordbox_writers', 'send_to_rekordbox_v1.py')
@@ -146,11 +147,11 @@ export class SendToRekordboxQueueWorker {
    * than creating a second DjmdContent row, so a retry after an unknown-outcome stop can never double-send. */
   async stop(): Promise<{ doc: SendQueueDocument; ok: boolean; message?: string }> {
     const pid = this.currentChild?.pid
-    if (!pid) return { doc: loadQueueDoc(this.queuePath), ok: false, message: 'No hay ningún envío corriendo ahora mismo.' }
+    if (!pid) return { doc: loadQueueDoc(this.queuePath), ok: false, message: T.server.sendToRekordboxQueueWorker.noHayNingunEnvioCorriendo }
     const verified = await this.verifyPidIsSendProcess(pid)
     if (!verified) {
       console.warn('[send-to-rekordbox-queue] stop() refused: pid', pid, 'no longer looks like a send process - not touched')
-      return { doc: loadQueueDoc(this.queuePath), ok: false, message: `El PID ${pid} ya no corresponde a un proceso de envío - no se tocó nada.` }
+      return { doc: loadQueueDoc(this.queuePath), ok: false, message: T.server.sendToRekordboxQueueWorker.elPidYaNoCorresponde(pid) }
     }
     this.stoppedByUser = true
     await this.killProcessTree(pid)
@@ -219,7 +220,7 @@ export class SendToRekordboxQueueWorker {
       // state) is the correct landing spot regardless of whether the kill actually beat commit() or not.
       let doc = markFailed(
         loadQueueDoc(this.queuePath), item.id,
-        'Detenido por el usuario - no se sabe con certeza si llegó a escribirse en Rekordbox antes de pararse. Reintentar es seguro: si ya se había escrito, el chequeo de duplicados lo va a rechazar en vez de escribir una segunda vez.',
+        T.server.sendToRekordboxQueueWorker.detenidoPorElUsuarioNo,
       )
       saveQueueDocAtomic(this.queuePath, doc)
       return
@@ -245,21 +246,21 @@ export class SendToRekordboxQueueWorker {
       doc = markDone(doc, item.id, {
         contentId: row ? String(row.content_id ?? '') : null,
         finishedAt: this.now(),
-        registryUpdateWarning: registryErrors.length > 0 ? `El envío a Rekordbox se confirmó, pero no se pudo actualizar el estado en el Registro (ver output/send_to_rekordbox_v1/).` : null,
+        registryUpdateWarning: registryErrors.length > 0 ? T.server.sendToRekordboxQueueWorker.elEnvioARekordboxSe : null,
       })
     } else if (report && report.passed === false) {
       // A real post-write readback/integrity mismatch - genuinely wrong, never auto-retried.
-      doc = markFailed(doc, item.id, 'El envío se escribió pero la verificación posterior (readback/integrity) falló - revisá output/send_to_rekordbox_v1/.')
+      doc = markFailed(doc, item.id, T.server.sendToRekordboxQueueWorker.elEnvioSeEscribioPero)
     } else if (code === 0 && report) {
       // --apply was never passed in some other call path, or a dry-run report with no "passed" key reached here -
       // treated as a refusal rather than guessed at, since this worker always calls --apply.
-      doc = markFailed(doc, item.id, 'send_to_rekordbox_v1.py no devolvió un resultado de aplicación real (report sin "passed").')
+      doc = markFailed(doc, item.id, T.server.sendToRekordboxQueueWorker.sendToRekordboxV1Py)
     } else {
       // Nothing parseable on stdout: a SendError raised BEFORE any write (resolve()'s own validation), reported
       // only as a Python traceback on stderr. The last line is the exception's own message (e.g.
       // "send_to_rekordbox_v1.SendError: BLOCKED_REKORDBOX_OPEN: ..."), same convention the existing
       // /api/tracks/send-to-rekordbox route already uses.
-      const lastLine = (stderr || '').trim().split('\n').pop() || `exit code ${code}`
+      const lastLine = (stderr || '').trim().split('\n').pop() || T.server.sendToRekordboxQueueWorker.exitCode(code)
       if (lastLine.includes('BLOCKED_REKORDBOX_OPEN')) {
         const retryAt = new Date(Date.parse(this.now()) + this.retryBlockedMs).toISOString()
         doc = markBlockedRekordboxOpen(doc, item.id, retryAt)

@@ -50,6 +50,8 @@ import rekordbox_sync as sync  # noqa: E402
 import review_decisions as rd  # noqa: E402
 import wav_info_tags as wit  # noqa: E402
 from src.track_registry import DEFAULT_REGISTRY_PATH, TrackRegistry, strip_artist_prefix  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
+from texts_v1 import TXT  # noqa: E402
 
 OUT_ROOT = ROOT / "output" / "send_to_rekordbox_v1"
 # DjmdColor.ID (string) <-> color name - matches the real DjmdColor table (verified 2026-10-07) and the frontend's
@@ -64,14 +66,14 @@ class SendError(RuntimeError):
 def _destination_problem(path: str, playlists: dict[str, str], folders: dict[str, str]) -> str | None:
     """Why ``path`` cannot be used as a destination, or None: it is one playlist, or it can be created."""
     if list(playlists.values()).count(path) > 1:
-        return f"hay más de una playlist {path!r} en Rekordbox y no sé cuál es"
+        return TXT.send_to_rekordbox_v1.hay_mas_de_una_playlist(path)
     if path in playlists.values():
         return None
     parent, _, name = path.rpartition(" > ")
     if not name.strip():
         return f"nombre de playlist inválido: {path!r}"
     if parent and list(folders.values()).count(parent) != 1:
-        return f"la carpeta {parent!r} no existe en Rekordbox (o hay más de una con ese nombre)"
+        return TXT.send_to_rekordbox_v1.la_carpeta_no_existe_en(parent)
     return None
 
 
@@ -85,31 +87,31 @@ def resolve(session, tables, registry: TrackRegistry, registry_track_ids: list[s
     for rid in registry_track_ids:
         entry = registry.get_track(rid)
         if entry is None:
-            raise SendError(f"registryTrackId {rid!r} no existe en el Registro - nada se envía")
+            raise SendError(TXT.send_to_rekordbox_v1.registrytrackid_no_existe_en_el(rid))
         dc = entry.discover_classification
         if dc.rekordbox_status != "imported":
-            raise SendError(f"{rid}: estado actual es {dc.rekordbox_status.value!r}, no 'imported' - rehusado, nada se envía")
+            raise SendError(TXT.send_to_rekordbox_v1.estado_actual_es_no_imported(rid, dc.rekordbox_status.value))
         if dc.rating is None or not isinstance(dc.rating, int) or not 0 <= dc.rating <= 5:
-            raise SendError(f"{rid}: sin rating válido (0-5) - nada se envía")
+            raise SendError(TXT.send_to_rekordbox_v1.sin_rating_valido_0_5(rid))
         color_id = COLOR_NAME_TO_DJMD_COLOR_ID.get(dc.color or "")
         if color_id is None:
-            raise SendError(f"{rid}: color {dc.color!r} inválido o ausente - nada se envía")
+            raise SendError(TXT.send_to_rekordbox_v1.color_invalido_o_ausente_nada(rid, dc.color))
         destination = (dc.playlist_name or "").strip() or None
         problem = _destination_problem(destination, playlists, folders) if destination else None
         if problem:
             raise SendError(f"{rid}: {problem} - nada se envía")
         audio_path = Path(entry.path.current_audio_path)
         if not audio_path.is_file():
-            raise SendError(f"{rid}: el archivo no existe en disco: {audio_path} - nada se envía")
+            raise SendError(TXT.send_to_rekordbox_v1.el_archivo_no_existe_en(rid, audio_path))
         norm = rd.normalize_path(str(audio_path))
         if norm in seen_paths:
-            raise SendError(f"{rid}: ruta duplicada dentro de este mismo lote: {audio_path} - nada se envía")
+            raise SendError(TXT.send_to_rekordbox_v1.ruta_duplicada_dentro_de_este(rid, audio_path))
         seen_paths.add(norm)
         # Duplicate-by-path against the REAL database, normalized - never relies only on pyrekordbox's own
         # add_content() ValueError (which compares the raw string, case/slash-sensitive).
         existing = [c for c in session.query(tables.DjmdContent).all() if rd.normalize_path(str(c.FolderPath or "")) == norm]
         if existing:
-            raise SendError(f"{rid}: ya existe en Rekordbox (ContentID {existing[0].ID}, {existing[0].FolderPath!r}) - no se inserta de nuevo")
+            raise SendError(TXT.send_to_rekordbox_v1.ya_existe_en_rekordbox_contentid(rid, existing[0].ID, existing[0].FolderPath))
         # 2026-10-07 (Joggen title fix): Title/Artist come from the WAV's own RIFF INFO tags (IART/INAM) when
         # present - that's what actually ends up on disk, independent of whatever the registry's metadata.title
         # happened to capture at import time (which can predate a title-cleanup fix, as Joggen's did). Only when
@@ -227,11 +229,11 @@ def main(argv=None) -> int:
         return 0
 
     if not args.registry_track_ids:
-        raise SendError("--registry-track-ids (o --check-analyzed) es requerido")
+        raise SendError(TXT.send_to_rekordbox_v1.registry_track_ids_o_check)
 
     Rekordbox6Database, tables, rekordbox_pid = sync._db_modules()
     if rekordbox_pid():
-        raise SendError("BLOCKED_REKORDBOX_OPEN: cerrá Rekordbox (y su Agent) primero - nada se escribió")
+        raise SendError(TXT.send_to_rekordbox_v1.blocked_rekordbox_open_cerra_rekordbox)
 
     registry = TrackRegistry.load(args.registry_path)
     db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
@@ -282,9 +284,9 @@ def main(argv=None) -> int:
 
         for r, a in zip(results, actions):
             if not _readback_one(db.session, tables, db, r["content_id"], r["playlist_id"], a):
-                raise SendError(f"ABORT_PRE_COMMIT_READBACK_FAILED para {a['registry_track_id']} - todo el lote se revierte")
+                raise SendError(TXT.send_to_rekordbox_v1.abort_pre_commit_readback_failed(a['registry_track_id']))
         if rekordbox_pid():
-            raise SendError("BLOCKED_REKORDBOX_OPEN_BEFORE_COMMIT - todo el lote se revierte")
+            raise SendError(TXT.send_to_rekordbox_v1.blocked_rekordbox_open_before_commit)
         db.commit()
     except BaseException:
         db.rollback()

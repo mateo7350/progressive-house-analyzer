@@ -18,6 +18,7 @@
 import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { mkdirSync } from 'node:fs'
+import { T } from '../src/texts'
 
 type QueueItemStatus = 'queued' | 'running' | 'done' | 'failed'
 
@@ -138,7 +139,7 @@ export function reconcileOnStartup(doc: QueueDocument, lock: LockDocument | null
   if (isPidAlive(lock.pid)) return { doc: next, releaseLock: false }
   const item = next.items.find((i) => i.id === lock.itemId)
   if (item && item.status === 'running') {
-    next = markInterrupted(next, lock.itemId, `PID ${lock.pid} (dueño del lock desde ${lock.acquiredAt}) ya no existe - se retoma, no se marca como fallido.`)
+    next = markInterrupted(next, lock.itemId, T.server.analysisQueueStore.pidDuenoDelLockDesde(lock.pid, lock.acquiredAt))
   }
   return { doc: next, releaseLock: true }
 }

@@ -44,6 +44,7 @@ import human_decisions_v1 as hd  # noqa: E402
 import unified_phase_v1 as up  # noqa: E402
 import vocal_conflict_policy_v1 as vcp  # noqa: E402
 import bar_positions as bp  # noqa: E402
+from texts_v1 import TXT  # noqa: E402
 
 GRID_CACHE_DIR = ROOT / "data" / "harm_grid_cache"
 DEFAULT_VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
@@ -149,11 +150,7 @@ def candidates_for_blocked(blocked_info: dict, content_id: str, grid_cache_dir: 
 
 
 FIX_GRID_EXPLANATION = (
-    "Un conflicto entre anclas en distintas partes del tema suele significar que la grilla está corrida "
-    "en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si "
-    "en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - "
-    "ningún candidato sería correcto para todo el tema. Corregir la grilla cambia su huella; el track se "
-    "recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
+    TXT.review_questions_v1.un_conflicto_entre_anclas_en
 )
 
 
@@ -181,7 +178,7 @@ def open_compas_questions(store_dir: Path | None = None, grid_cache_dir: Path | 
         # this question automatically on the next D9 run, same as any other staleness trigger.
         out.append({"content_id": content_id, "kind": "compas", "bar_status": blocked_info["bar_status"],
                    "message": blocked_info.get("message"), "o_cur": blocked_info.get("o_cur"),
-                   "fix_grid_option": {"label": "Corregí la grilla en Rekordbox",
+                   "fix_grid_option": {"label": TXT.review_questions_v1.corregi_la_grilla_en_rekordbox,
                                        "explanation": FIX_GRID_EXPLANATION},
                    "candidates": candidates_for_blocked(blocked_info, content_id, grid_cache_dir)})
     return out
@@ -199,7 +196,7 @@ def answer_compas_question(content_id: str, chosen_bar_residue: int, candidates:
     itself never reads "si"/"no", only grid_beat_index (see unified_phase_v1.resolve()'s human_bar_residue)."""
     chosen = next((c for c in candidates if c["bar_residue"] == chosen_bar_residue), None)
     if chosen is None:
-        raise ValueError(f"bar_residue {chosen_bar_residue!r} no es uno de los candidatos reales ofrecidos")
+        raise ValueError(TXT.review_questions_v1.bar_residue_no_es_uno(chosen_bar_residue))
     doc = hps.load(content_id, store_dir)
     blocked_info = (doc or {}).get("blocked_info") or {}
     fp = (doc or {}).get("fingerprints") or {}
@@ -207,8 +204,7 @@ def answer_compas_question(content_id: str, chosen_bar_residue: int, candidates:
     return hd.record(content_id, "compas", grid_beat_index=chosen["origin_beat"],
                      seconds=chosen.get("seconds", 0.0),
                      plan_origin=blocked_info.get("o_cur", blocked_info.get("origin", 0)),
-                     question=f"Compás sin resolver ({blocked_info.get('bar_status', '?')}) - "
-                              "confirmado por el usuario (C8)",
+                     question=TXT.review_questions_v1.compas_sin_resolver_confirmado_por(blocked_info.get('bar_status', '?')),
                      answer=answer, grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
 
 
@@ -267,10 +263,10 @@ def candidates_for_section_vote(vote: dict, content_id: str, grid_cache_dir: Pat
 
     if agreeing:
         out.append(entry(residue, agreeing[0]["beat_index"], agreeing[0]["seconds"],
-                         f"Donde la ponen las otras {len(agreeing)} marcas"))
+                         TXT.review_questions_v1.donde_la_ponen_las_otras(len(agreeing))))
     for dis in vote.get("dissenters") or []:
         out.append(entry(dis["beat_index"] % up.PHRASE, dis["beat_index"], dis.get("seconds"),
-                         f"Acá, en la marca «{SECTION_TRANSITION_LABEL.get(dis.get('tipo'), 'sección')}»"))
+                         TXT.review_questions_v1.aca_en_la_marca(SECTION_TRANSITION_LABEL.get(dis.get('tipo'), 'sección'))))
     return out
 
 
@@ -299,8 +295,7 @@ def frase_question_state(content_id: str, store_dir: Path | None = None, decisio
             from harm_preview_panel_v1 import SECTION_TRANSITION_LABEL
             dis = vote["dissenters"][0]
             n = int(dis.get("bars_from_phrase_start") or 0)
-            context = (f"La marca «{SECTION_TRANSITION_LABEL.get(dis.get('tipo'), 'sección')}» ({_mmss(dis['seconds'])}) está a {n} "
-                       f"{'compás' if n == 1 else 'compases'} de un inicio de frase, según las otras marcas. ¿La frase arranca acá?")
+            context = (TXT.review_questions_v1.la_marca_esta_a_de(SECTION_TRANSITION_LABEL.get(dis.get('tipo'), 'sección'), _mmss(dis['seconds']), n, 'compás' if n == 1 else 'compases'))
             return {"source": "marcas", "message": dis["question"], "context": context, "origin": unified_phase.get("origin"),
                     "candidates": candidates}
     return None
@@ -343,7 +338,7 @@ def answer_compas_unknown(content_id: str, store_dir: Path | None = None, decisi
     fp = (doc or {}).get("fingerprints") or {}
     return hd.record(content_id, "compas", grid_beat_index=origin, seconds=(default or {}).get("seconds", 0.0),
                      plan_origin=blocked_info.get("o_cur", blocked_info.get("origin", 0)),
-                     question=f"Compás sin resolver ({blocked_info.get('bar_status', '?')}) - no se puede saber",
+                     question=TXT.review_questions_v1.compas_sin_resolver_no_se(blocked_info.get('bar_status', '?')),
                      answer="no_se_puede", conservative_default="resolver_origin",
                      grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
 
@@ -355,11 +350,11 @@ def answer_frase_unknown(content_id: str, store_dir: Path | None = None, decisio
     doc = hps.load(content_id, store_dir)
     unified_phase = ((doc or {}).get("plan") or {}).get("unified_phase") or {}
     if frase_question_state(content_id, store_dir, decisions_dir) is None:
-        raise ValueError("este tema no tiene una pregunta de frase abierta")
+        raise ValueError(TXT.review_questions_v1.este_tema_no_tiene_una)
     fp = (doc or {}).get("fingerprints") or {}
     origin = int(unified_phase.get("origin", 0))
     return hd.record(content_id, "frase", grid_beat_index=origin, seconds=0.0, plan_origin=origin,
-                     question="Frase sin resolver - no se puede saber", answer="no_se_puede",
+                     question=TXT.review_questions_v1.frase_sin_resolver_no_se, answer="no_se_puede",
                      conservative_default="origen_actual", grid_fingerprint_value=fp.get("grid_fingerprint"),
                      directory=decisions_dir)
 
@@ -370,14 +365,14 @@ def answer_frase_question(content_id: str, chosen_phrase_residue: int, candidate
     is always "no": there is no Rekordbox-vote concept at phrase level to ever agree with, unlike compás."""
     chosen = next((c for c in candidates if c["phrase_residue"] == chosen_phrase_residue), None)
     if chosen is None:
-        raise ValueError(f"phrase_residue {chosen_phrase_residue!r} no es uno de los candidatos reales ofrecidos")
+        raise ValueError(TXT.review_questions_v1.phrase_residue_no_es_uno(chosen_phrase_residue))
     doc = hps.load(content_id, store_dir)
     unified_phase = ((doc or {}).get("plan") or {}).get("unified_phase") or {}
     fp = (doc or {}).get("fingerprints") or {}
     return hd.record(content_id, "frase", grid_beat_index=chosen["origin_beat"],
                      seconds=chosen.get("seconds", 0.0),
                      plan_origin=unified_phase.get("origin", 0),
-                     question="Frase sin resolver (conflicto) - confirmado por el usuario (C8)",
+                     question=TXT.review_questions_v1.frase_sin_resolver_conflicto_confirmado,
                      answer="no", grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
 
 
@@ -393,15 +388,14 @@ def cue_conflict_text(conflict: dict) -> str:
     color = state_color(conflict.get("today_state_bits"), "HARM") if conflict.get("today_state_bits") else None
     if not when or color is None:
         return _CUE_CONFLICT_LABEL["delete_overridden"]
-    old = " (sobre el sistema de colores anterior)" if conflict.get("old_system") else ""
-    return (f"Borraste este cue el {int(when[8:10])}/{int(when[5:7])}{old}. El plan de hoy pone ahí un cue "
-            f"{_COLOR_ES[int(color)]}. Mientras no contestes, se respeta tu borrado.")
+    old = TXT.review_questions_v1.sobre_el_sistema_de_colores if conflict.get("old_system") else ""
+    return (TXT.review_questions_v1.borraste_este_cue_el_el(int(when[8:10]), int(when[5:7]), old, _COLOR_ES[int(color)]))
 
 
 _CUE_CONFLICT_LABEL = {
-    "delete_overridden": "El plan nuevo pone un cue donde habías borrado uno antes",
-    "move_or_pin_not_reconciled": "Habías movido/fijado un cue a mano - todavía no reconciliado con el plan nuevo",
-    "legacy_phase_override_not_reconciled": "Había un corrimiento de fase manual (versión vieja) todavía no reconciliado",
+    "delete_overridden": TXT.review_questions_v1.el_plan_nuevo_pone_un,
+    "move_or_pin_not_reconciled": TXT.review_questions_v1.habias_movido_fijado_un_cue,
+    "legacy_phase_override_not_reconciled": TXT.review_questions_v1.habia_un_corrimiento_de_fase,
 }
 
 
@@ -453,11 +447,11 @@ def answer_cue_conflict(content_id: str, human_time: float, choice: str,
     open_ = [c for c in (plan.get("human_cue_decision_conflicts") or []) if askable_cue_conflict(c)]
     chosen = next((c for c in open_ if abs(float(c["human_time"]) - float(human_time)) <= 1.0), None)
     if chosen is None:
-        raise ValueError("ese conflicto de cue ya no está abierto")
+        raise ValueError(TXT.review_questions_v1.ese_conflicto_de_cue_ya)
     fp = (doc or {}).get("fingerprints") or {}
     return hd.record(content_id, "cue", grid_beat_index=0, seconds=float(chosen["human_time"]),
                      plan_origin=((plan.get("unified_phase") or {}).get("origin", 0)), tipo=hd.CUE_CONFLICT_TIPO,
-                     question="El plan nuevo pone un cue donde habías borrado uno antes", answer=choice,
+                     question=TXT.review_questions_v1.el_plan_nuevo_pone_un, answer=choice,
                      grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
 
 
@@ -531,9 +525,9 @@ def answer_vocal_question(content_id: str, start_seconds: float, end_seconds: fl
     """The ONE writer, same pattern as compás/frase - human_decisions_v1.record(), kind="voz" (the exact
     kind human_voz_answers() already consumes)."""
     if answer not in ("si", "no", "no_se_puede"):
-        raise ValueError(f"answer debe ser 'si', 'no' o 'no_se_puede', no {answer!r}")
+        raise ValueError(TXT.review_questions_v1.answer_debe_ser_si_no(answer))
     return hd.record(content_id, "voz", grid_beat_index=0, seconds=start_seconds, end_seconds=end_seconds,
-                     plan_origin=0, question="¿Hay voz en este tramo? - confirmado por el usuario (C8)",
+                     plan_origin=0, question=TXT.review_questions_v1.hay_voz_en_este_tramo,
                      answer=answer, conservative_default="deteccion_automatica" if answer == "no_se_puede" else None,
                      directory=decisions_dir)
 
@@ -550,11 +544,11 @@ def answer_section_question(content_id: str, tipo: str, answer: str, seconds: fl
     (informational only - map_section_boundaries() locates everything by ``seconds``, same "locate by
     time, never by number" rule every other kind already follows)."""
     if tipo not in hd.SECCION_TIPOS:
-        raise ValueError(f"tipo {tipo!r} no es uno de los 4 límites reales ({hd.SECCION_TIPOS})")
+        raise ValueError(TXT.review_questions_v1.tipo_no_es_uno_de(tipo, hd.SECCION_TIPOS))
     if answer not in hd.SECCION_ANSWERS:
-        raise ValueError(f"answer debe ser 'marcado' o 'no_existe', no {answer!r}")
+        raise ValueError(TXT.review_questions_v1.answer_debe_ser_marcado_o(answer))
     if answer == "marcado" and seconds is None:
-        raise ValueError("falta 'seconds' para una marca 'marcado'")
+        raise ValueError(TXT.review_questions_v1.falta_seconds_para_una_marca)
     real_seconds = float(seconds) if answer == "marcado" else 0.0
     grid_beat_index, fp = 0, None
     if answer == "marcado" and grid:
@@ -563,7 +557,7 @@ def answer_section_question(content_id: str, tipo: str, answer: str, seconds: fl
         fp = hd.grid_fingerprint(grid)
     return hd.record(content_id, "seccion", grid_beat_index=grid_beat_index, seconds=real_seconds,
                      plan_origin=0, tipo=tipo,
-                     question=f"Límite de sección ({tipo}) - marcado por el usuario",
+                     question=TXT.review_questions_v1.limite_de_seccion_marcado_por(tipo),
                      answer=answer, grid_fingerprint_value=fp, directory=decisions_dir)
 
 
@@ -602,13 +596,13 @@ QUESTION_OPTIONS: dict[str, tuple[str, ...]] = {
 # retyped in the frontend. Compás and frase are different questions: compás is "where does beat 1 fall", frase is "where does a
 # 4-bar block start". The voice text is vocal_conflict_policy_v1's own (the official definition of "voz").
 QUESTION_PROMPT = {
-    "compas": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
-    "frase": "¿Dónde arranca un bloque de 4 compases?",
+    "compas": TXT.review_questions_v1.en_cual_de_estos_puntos,
+    "frase": TXT.review_questions_v1.donde_arranca_un_bloque_de,
     "voz": vcp.VOICE_QUESTION_TEXT,
 }
 # What "close it without choosing" does, said as its consequence (never a bare "No sé"). cue_conflict has no such button.
 QUESTION_CLOSE_LABEL = {
-    "compas": "Usá la grilla de Rekordbox",
+    "compas": TXT.review_questions_v1.usa_la_grilla_de_rekordbox,
     "frase": "Dejá las frases como están",
     "voz": "Que decida PHA",
 }
@@ -656,8 +650,7 @@ def open_listen_questions(store_dir: Path | None = None, decisions_dir: Path | N
             n = int(marker.get("n_deletes") or 1)
             what = "un cue" if n == 1 else f"{n} cues"
             out.append({"content_id": path.stem, "kind": "revisar",
-                        "message": f"Habías quitado {what} de este tema en «Para revisar» y no se puede saber cuál{'es' if n > 1 else ''}. "
-                                   "Escuchalo y, si sobra alguno, sacalo con «Quitar»."})
+                        "message": TXT.review_questions_v1.habias_quitado_de_este_tema(what, 'es' if n > 1 else '')})
     return out
 
 
@@ -665,10 +658,10 @@ def answer_listen(content_id: str, store_dir: Path | None = None, decisions_dir:
     """"Ya lo revisé": closes the track's open "listen to it" card."""
     marker = hd.pending_listen(content_id, decisions_dir)
     if marker is None:
-        raise ValueError("ese tema ya no está pendiente de revisar")
+        raise ValueError(TXT.review_questions_v1.ese_tema_ya_no_esta)
     fp = (hps.load(content_id, store_dir) or {}).get("fingerprints") or {}
     return hd.record(content_id, "cue", grid_beat_index=0, seconds=0.0, plan_origin=0, tipo=hd.CUE_LISTENED_TIPO,
-                     question="Revisá este tema escuchando", answer="si",
+                     question=TXT.review_questions_v1.revisa_este_tema_escuchando, answer="si",
                      grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
 
 
@@ -678,7 +671,7 @@ def validate_dudas_question(q: dict) -> None:
     "is this shaped right". Raises ValueError with a message naming the exact field - never a silent pass."""
     for field, types in _ENVELOPE_FIELDS.items():
         if field not in q:
-            raise ValueError(f"falta el campo {field!r} en una pregunta de Dudas: {q!r}")
+            raise ValueError(TXT.review_questions_v1.falta_el_campo_en_una(field, q))
         if not isinstance(q[field], types):
             raise ValueError(f"{field!r} tiene tipo {type(q[field]).__name__}, esperado uno de {types}: {q!r}")
     if q["kind"] not in QUESTION_KINDS:
@@ -691,7 +684,7 @@ def open_dudas_questions(store_dir: Path | None = None, decisions_dir: Path | No
     list. ``kind`` (optional): filters to just that kind - an unknown value raises ValueError (the caller,
     review_api.cmd_question_list, turns that into a clear 400, never a silent empty list)."""
     if kind is not None and kind not in QUESTION_KINDS:
-        raise ValueError(f"kind desconocido: {kind!r} (esperado uno de {QUESTION_KINDS} o None)")
+        raise ValueError(TXT.review_questions_v1.kind_desconocido_esperado_uno_de(kind, QUESTION_KINDS))
     out = []
     for q in open_compas_questions(store_dir, grid_cache_dir):
         candidates = q.get("candidates") or []

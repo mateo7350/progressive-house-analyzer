@@ -73,6 +73,7 @@ import review_decisions as rd  # noqa: E402
 import harm_feature_cache_v1 as hfc  # noqa: E402
 import harmonic_compat_color_v1 as hc  # noqa: E402
 import unified_phase_v1 as up  # noqa: E402
+from texts_v1 import TXT  # noqa: E402
 
 GRID_CACHE_DIR = ROOT / "data" / "harm_grid_cache"
 LOG_DIR = ROOT / "data" / "harm_batch_logs"
@@ -369,7 +370,7 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
         return {**base, "result": "pendiente", "detail": "sin grilla exportada - correr harm_grid_export_v1.py"}
     grid = cached["grid"]
     if not grid or not path or not Path(path).is_file():
-        return {**base, "result": "fallo_esperado", "detail": "audio no encontrado en disco"}
+        return {**base, "result": "fallo_esperado", "detail": TXT.harm_library_batch_v1.audio_no_encontrado_en_disco}
     fp = tf.compute_fingerprints(content_id, path, grid)
     status = hps.status(content_id, fp, store_dir)
     _mark_conservative_voz_consumption(content_id, decisions_dir)
@@ -380,8 +381,8 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
     try:
         native_vocal = _native_vocal(old_row, path)
         if native_vocal is None:
-            hps.save_failure(content_id, "sin evidencia de voz (native vocal) para este tema", fp, store_dir)
-            return {**base, "result": "fallo_esperado", "detail": "sin evidencia de voz (native vocal)"}
+            hps.save_failure(content_id, TXT.harm_library_batch_v1.sin_evidencia_de_voz_native, fp, store_dir)
+            return {**base, "result": "fallo_esperado", "detail": TXT.harm_library_batch_v1.sin_evidencia_de_voz_native_2}
         n_quadratures = _n_quadratures_upper_bound(grid)
         if n_quadratures <= 0:
             hps.save_failure(content_id, "grilla real demasiado corta para ninguna cuadratura completa", fp, store_dir)
@@ -628,7 +629,7 @@ def main() -> int:
         print(f"\n{result['n_unconsumed']} DECISIONES CERRADAS SIN CONSUMIR (A2, error real) - "
               f"ver {result['unconsumed_path']}")
     if result["n_silent_conflicts"]:
-        label = "ERROR REAL" if result["n_silent_conflict_errors"] else "brecha conocida, a la espera de una política"
+        label = "ERROR REAL" if result["n_silent_conflict_errors"] else TXT.harm_library_batch_v1.brecha_conocida_a_la_espera
         print(f"\n{result['n_silent_conflicts']} CONFLICTOS MUDOS (decisión humana que el plan no siguió y no se ve en ningún lado; "
               f"{label}): {result['silent_conflicts_by_kind']}")
     if result["n_errors"]:

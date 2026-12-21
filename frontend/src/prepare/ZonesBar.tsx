@@ -44,7 +44,7 @@ export default function ZonesBar({ counts, active, ready, onZone, onKind, onAvis
           <span data-zone-count style={{ fontSize: 22, fontWeight: 800, color: colors.good }}>{n(counts.escribir)}</span>
           <span style={{ fontSize: 12, color: colors.textDim }}>{counts.escribir === 1 ? T.prepare.zonesBar.temaConCambiosParaRekordbox : T.prepare.zonesBar.temasConCambiosParaRekordbox}</span>
         </div>
-        <div style={{ fontSize: 11.5, color: colors.textFaint, marginTop: 8 }}>{T.prepare.zonesBar.noHaceFaltaAprobarNada}</div>
+        <div style={{ fontSize: 11.5, color: colors.textFaint, marginTop: 8 }}>{T.prepare.zonesBar.unTemaYaEscritoYAlDia}</div>
       </div>
       <div data-zone="avisos" role="button" tabIndex={0} style={card(active === 'avisos')} onClick={() => onZone('avisos')} onKeyDown={(e) => { if (e.key === 'Enter') onZone('avisos') }}>
         <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>{T.prepare.zonesBar.avisos}</div>

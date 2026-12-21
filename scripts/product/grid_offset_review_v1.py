@@ -20,6 +20,7 @@ drifting case - if one ever surfaces, re-measure against it before trusting this
 rule against inventing thresholds without real-data validation.
 """
 import statistics
+from texts_v1 import TXT  # noqa: E402
 
 DETECTOR_BIAS_MS = 6.7
 THRESHOLD_MS = 50.0
@@ -46,9 +47,7 @@ def review(offsets_ms: list[float]) -> dict:
 
 def _message(calibrated_ms: float, drifting: bool) -> str:
     if drifting:
-        return ("El tempo de la grilla no sigue al audio: la distancia entre los golpes de kick y la grilla "
-                "cambia a lo largo del tema.")
+        return (TXT.grid_offset_review_v1.el_tempo_de_la_grilla)
     ms = abs(calibrated_ms)
     side, direction = ("después", "atrás") if calibrated_ms < 0 else ("antes", "adelante")
-    return (f"La grilla de Rekordbox marca el compás {ms:.0f} ms {side} del golpe real: corregila en Rekordbox "
-            f"moviéndola hacia {direction} esa cantidad.")
+    return (TXT.grid_offset_review_v1.la_grilla_de_rekordbox_marca(ms, side, direction))

@@ -16,6 +16,8 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
+from texts_v1 import TXT  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,26 +52,26 @@ def run_checks(*, root: Path = ROOT, db_path: Path | None = None, processes=None
     # 1. Python environments (only checks that the interpreters exist; never touches their contents)
     audit_py = Path(root) / ".venv-rekordbox-audit" / "Scripts" / "python.exe"
     main_py = Path(root) / ".venv" / "Scripts" / "python.exe"
-    checks.append(_check("venv_rekordbox", "Entorno de Python para Rekordbox", "ok" if audit_py.is_file() else "fail",
+    checks.append(_check("venv_rekordbox", TXT.health_check.entorno_de_python_para_rekordbox, "ok" if audit_py.is_file() else "fail",
                          "Encontrado (.venv-rekordbox-audit)." if audit_py.is_file() else "No encuentro .venv-rekordbox-audit.",
-                         "" if audit_py.is_file() else "La app no puede leer ni escribir en Rekordbox sin ese entorno. No lo reinstales por tu cuenta: pedí ayuda."))
+                         "" if audit_py.is_file() else TXT.health_check.la_app_no_puede_leer))
     checks.append(_check("venv_main", "Entorno principal de Python (.venv)", "ok" if main_py.is_file() else "warn",
-                         "Encontrado." if main_py.is_file() else "No encuentro .venv (solo hace falta para analizar temas nuevos).",
-                         "" if main_py.is_file() else "Para analizar temas nuevos pedí ayuda para prepararlo."))
+                         "Encontrado." if main_py.is_file() else TXT.health_check.no_encuentro_venv_solo_hace,
+                         "" if main_py.is_file() else TXT.health_check.para_analizar_temas_nuevos_pedi))
 
     # 2. libraries
     try:
         mod = import_module("pyrekordbox")
         checks.append(_check("pyrekordbox", "Lector de Rekordbox (pyrekordbox)", "ok", f"Disponible (versión {getattr(mod, '__version__', '?')})."))
     except ImportError:
-        checks.append(_check("pyrekordbox", "Lector de Rekordbox (pyrekordbox)", "fail", "pyrekordbox no está disponible en este Python.",
-                             "Abrí la app con iniciar_pha.bat: usa el entorno correcto."))
+        checks.append(_check("pyrekordbox", "Lector de Rekordbox (pyrekordbox)", "fail", TXT.health_check.pyrekordbox_no_esta_disponible_en,
+                             TXT.health_check.abri_la_app_con_iniciar))
     try:
         import_module("numpy")
         checks.append(_check("numpy", "Cálculo numérico (numpy)", "ok", "Disponible."))
     except ImportError:
-        checks.append(_check("numpy", "Cálculo numérico (numpy)", "warn", "numpy no está disponible: no puedo detectar intros vacíos.",
-                             "Abrí la app con iniciar_pha.bat."))
+        checks.append(_check("numpy", "Cálculo numérico (numpy)", "warn", TXT.health_check.numpy_no_esta_disponible_no,
+                             TXT.health_check.abri_la_app_con_iniciar_2))
 
     # 3. ffmpeg (mp3 / flac support for the audible-start detection)
     exe = which("ffmpeg")
@@ -80,8 +82,8 @@ def run_checks(*, root: Path = ROOT, db_path: Path | None = None, processes=None
         except (OSError, subprocess.SubprocessError):
             ffmpeg_ok = False
     checks.append(_check("ffmpeg", "ffmpeg (para leer mp3)", "ok" if ffmpeg_ok else "warn",
-                         "Listo." if ffmpeg_ok else "No encuentro ffmpeg: no puedo detectar intros vacíos en temas mp3 (los WAV sí funcionan).",
-                         "" if ffmpeg_ok else "Instalá ffmpeg y agregalo al PATH (pedí ayuda si no sabés cómo)."))
+                         "Listo." if ffmpeg_ok else TXT.health_check.no_encuentro_ffmpeg_no_puedo,
+                         "" if ffmpeg_ok else TXT.health_check.instala_ffmpeg_y_agregalo_al))
 
     # 4. master.db
     db_ok, size = False, 0
@@ -92,9 +94,9 @@ def run_checks(*, root: Path = ROOT, db_path: Path | None = None, processes=None
         db_ok = size > 0
     except OSError:
         db_ok = False
-    checks.append(_check("master_db", "Base de datos de Rekordbox (master.db)", "ok" if db_ok else "fail",
+    checks.append(_check("master_db", TXT.health_check.base_de_datos_de_rekordbox, "ok" if db_ok else "fail",
                          f"Encontrada: {db_path} ({size / MB:.0f} MB)." if db_ok else f"No puedo leer {db_path}.",
-                         "" if db_ok else "Abrí Rekordbox al menos una vez para que cree la biblioteca, y revisá que estás con el usuario de Windows correcto."))
+                         "" if db_ok else TXT.health_check.abri_rekordbox_al_menos_una))
 
     # 5. Rekordbox and its Agent closed
     from rekordbox_sync import find_rekordbox_process
@@ -104,10 +106,10 @@ def run_checks(*, root: Path = ROOT, db_path: Path | None = None, processes=None
     except ImportError as exc:  # psutil missing
         hit, proc_error = None, str(exc)
     if proc_error:
-        checks.append(_check("rekordbox_closed", "Rekordbox cerrado", "warn", "No pude revisar si Rekordbox está abierto.", "Cerrá Rekordbox a mano antes de escribir."))
+        checks.append(_check("rekordbox_closed", "Rekordbox cerrado", "warn", TXT.health_check.no_pude_revisar_si_rekordbox, TXT.health_check.cerra_rekordbox_a_mano_antes))
     elif hit:
-        checks.append(_check("rekordbox_closed", "Rekordbox cerrado", "warn", f"Hay un proceso de Rekordbox abierto ({hit[1]}).",
-                             "Cerrá Rekordbox (y su Agent: fijate en el área de notificaciones junto al reloj) antes de escribir."))
+        checks.append(_check("rekordbox_closed", "Rekordbox cerrado", "warn", TXT.health_check.hay_un_proceso_de_rekordbox(hit[1]),
+                             TXT.health_check.cerra_rekordbox_y_su_agent))
     else:
         checks.append(_check("rekordbox_closed", "Rekordbox cerrado", "ok", "Rekordbox y su Agent están cerrados."))
 
@@ -117,12 +119,12 @@ def run_checks(*, root: Path = ROOT, db_path: Path | None = None, processes=None
             free = disk_usage(db_path.parent).free
             need = size + BACKUP_MARGIN_BYTES
             good = free >= need
-            checks.append(_check("disk_space", "Espacio para la copia de seguridad", "ok" if good else "fail",
-                                 f"Hay {free / 1024 ** 3:.1f} GB libres; una copia necesita ~{need / MB:.0f} MB." if good
-                                 else f"Quedan {free / MB:.0f} MB libres y una copia necesita ~{need / MB:.0f} MB.",
-                                 "" if good else "Liberá espacio en el disco donde está Rekordbox antes de escribir."))
+            checks.append(_check("disk_space", TXT.health_check.espacio_para_la_copia_de, "ok" if good else "fail",
+                                 TXT.health_check.hay_gb_libres_una_copia(free / 1024 ** 3, need / MB) if good
+                                 else TXT.health_check.quedan_mb_libres_y_una(free / MB, need / MB),
+                                 "" if good else TXT.health_check.libera_espacio_en_el_disco))
         except OSError:
-            checks.append(_check("disk_space", "Espacio para la copia de seguridad", "warn", "No pude medir el espacio libre.", "Revisá que el disco tenga espacio."))
+            checks.append(_check("disk_space", TXT.health_check.espacio_para_la_copia_de, "warn", TXT.health_check.no_pude_medir_el_espacio, TXT.health_check.revisa_que_el_disco_tenga))
 
     # 7. accumulated backups: LIST ONLY, never deleted
     backups = {"count": 0, "total_mb": 0.0, "files": []}
@@ -133,20 +135,20 @@ def run_checks(*, root: Path = ROOT, db_path: Path | None = None, processes=None
         backups["files"] = [{"name": p.name, "mb": round(p.stat().st_size / MB, 1), "modified": datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")} for p in files]
         many = len(files) > BACKUP_WARN_COUNT or sum(p.stat().st_size for p in files) > BACKUP_WARN_BYTES
         checks.append(_check("backups", "Copias de seguridad acumuladas", "warn" if many else "ok",
-                             f"Hay {backups['count']} copias (.bak) que ocupan {backups['total_mb']:.0f} MB.",
-                             ("Nunca las borro sola. Cuando confirmes que Rekordbox anda bien, podés borrar a mano las más viejas (la lista está abajo, de la más vieja a la más nueva)."
+                             TXT.health_check.hay_copias_bak_que_ocupan(backups['count'], backups['total_mb']),
+                             (TXT.health_check.nunca_las_borro_sola_cuando
                               if many else "Nunca las borro sola.")))
 
     # 8. saved decisions (information)
     dec_dir = Path(root) / "data" / "human_decisions"
     n_dec = len(list(dec_dir.glob("*.json"))) if dec_dir.is_dir() else 0
-    checks.append(_check("decisions", "Respuestas guardadas", "ok", f"Hay respuestas tuyas de {n_dec} temas en data/human_decisions (no se pierden al re-analizar)."))
+    checks.append(_check("decisions", "Respuestas guardadas", "ok", TXT.health_check.hay_respuestas_tuyas_de_temas(n_dec)))
 
     blockers = {"venv_rekordbox", "pyrekordbox", "master_db", "disk_space"}
     fails = [c for c in checks if c["status"] == "fail"]
     ready = not fails and not any(c["id"] == "rekordbox_closed" and c["status"] != "ok" for c in checks)
     return {"ok": not fails, "ready_to_write": ready, "generated_at": datetime.now().isoformat(timespec="seconds"), "checks": checks, "backups": backups,
-            "summary": ("Todo listo para escribir." if ready else "Hay cosas para arreglar antes de escribir: " + "; ".join(c["label"] for c in checks if c["status"] != "ok" and (c["status"] == "fail" or c["id"] in blockers | {"rekordbox_closed"})) + ".")}
+            "summary": ("Todo listo para escribir." if ready else TXT.health_check.hay_cosas_para_arreglar_antes + "; ".join(c["label"] for c in checks if c["status"] != "ok" and (c["status"] == "fail" or c["id"] in blockers | {"rekordbox_closed"})) + ".")}
 
 
 if __name__ == "__main__":

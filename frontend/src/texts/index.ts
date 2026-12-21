@@ -7,6 +7,7 @@ import { djUiTexts } from './djUi'
 import { libraryTexts } from './library'
 import { mixTrainerTexts } from './mixTrainer'
 import { prepareTexts } from './prepare'
+import { serverTexts } from './server'
 import { settingsTexts } from './settings'
 
 export const T = {
@@ -18,5 +19,6 @@ export const T = {
   library: libraryTexts,
   mixTrainer: mixTrainerTexts,
   prepare: prepareTexts,
+  server: serverTexts,
   settings: settingsTexts,
 }

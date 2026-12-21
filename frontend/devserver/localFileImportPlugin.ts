@@ -21,6 +21,7 @@ import { cleanTag, tagDownloadedFile, validateRatingAndColor, validateDestinatio
 import { registerImportedTrack, ImportRegistrationConflictError, type RegistryWriterOptions } from './registryWriter'
 import { safeFilename, resolveNonCollidingPath, readRawBody, writeSidecar } from './localFileHelpers'
 import { IMPORTABLE_AUDIO_EXTS } from './bandcampProxyPlugin'
+import { T } from '../src/texts'
 
 const LOCAL_FILE_ACQUISITION = 'MANUAL_LOCAL_FILE'
 
@@ -39,7 +40,7 @@ export function createLocalFileImportApi(registryOptions: RegistryWriterOptions 
       const originalFilename = decode(req.headers['x-pha-filename'])
       const ext = extname(originalFilename).slice(1).toLowerCase()
       if (!IMPORTABLE_AUDIO_EXTS.has(ext)) {
-        sendJson(400, { error: 'unsupported_file_type', ext, message: `Formato no soportado (.${ext || '?'}) - solo se aceptan archivos .wav y .aiff/.aif.` })
+        sendJson(400, { error: 'unsupported_file_type', ext, message: T.server.localFileImportPlugin.formatoNoSoportadoSoloSe(ext || '?') })
         return
       }
       const title = cleanTag(decode(req.headers['x-pha-title']))

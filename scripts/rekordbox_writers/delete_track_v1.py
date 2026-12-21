@@ -42,6 +42,8 @@ import vocal_questions as vq  # noqa: E402
 import playlists_readonly as pl  # noqa: E402
 from src.track_registry import storage as reg_storage  # noqa: E402
 from src.track_registry.schema import DEFAULT_REGISTRY_PATH, SCHEMA_VERSION  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
+from texts_v1 import TXT  # noqa: E402
 
 DB = sync.DB
 DELETE_LOG = ROOT / "data" / "deleted_tracks_log.json"
@@ -118,7 +120,7 @@ def preview_delete(content_id: str, db_path: Path | None = None, decisions_dir: 
     try:
         track = db.session.query(tables.DjmdContent).filter_by(ID=content_id).one_or_none()
         if track is None:
-            return {"ok": False, "error": "UNKNOWN_TRACK", "message": "No encuentro ese track en Rekordbox."}
+            return {"ok": False, "error": "UNKNOWN_TRACK", "message": TXT.delete_track_v1.no_encuentro_ese_track_en}
         cascade_counts = {name: db.session.query(cls).filter_by(ContentID=content_id).count() for name, cls in _cascade_models(tables)}
         playlists = [p["name"] for p in pl.read_rekordbox_playlists(db.session, tables) if content_id in p["content_ids"]]
         title, path = track.Title, track.FolderPath
@@ -179,7 +181,7 @@ def run_delete_db(content_id: str, db_path: Path | None = None, out_dir: Path | 
     out_dir = _or_current(out_dir, OUT_DIR)
     Rekordbox6Database, tables, get_rekordbox_pid = sync._db_modules()
     if get_rekordbox_pid():
-        raise DeleteBlocked("Cerrá Rekordbox para borrar (también su Agent, si sigue abierto en segundo plano).", "REKORDBOX_OPEN")
+        raise DeleteBlocked(TXT.delete_track_v1.cerra_rekordbox_para_borrar_tambien, "REKORDBOX_OPEN")
     content_id = str(content_id)
     sha_before = sync.sha256(db_path)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -189,7 +191,7 @@ def run_delete_db(content_id: str, db_path: Path | None = None, out_dir: Path | 
     try:
         track = db.session.query(tables.DjmdContent).filter_by(ID=content_id).one_or_none()
         if track is None:
-            raise DeleteBlocked("Ese tema ya no está en Rekordbox.", "UNKNOWN_TRACK")
+            raise DeleteBlocked(TXT.delete_track_v1.ese_tema_ya_no_esta, "UNKNOWN_TRACK")
         title, audio_path = track.Title, track.FolderPath
         before = sync.snapshot_cue_hashes(db.session, tables)
         # Every read-only guard passed: only now make the verified backup, then mutate.
@@ -241,7 +243,7 @@ def run_delete_db(content_id: str, db_path: Path | None = None, out_dir: Path | 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"delete_{content_id}_{datetime.now():%Y%m%d_%H%M%S}.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     if not payload["ok"]:
-        raise DeleteBlocked(f"El borrado se hizo pero no se pudo confirmar del todo (ver backup {backup}).", "PERSISTENCE_UNCONFIRMED")
+        raise DeleteBlocked(TXT.delete_track_v1.el_borrado_se_hizo_pero(backup), "PERSISTENCE_UNCONFIRMED")
     return payload
 
 
@@ -327,7 +329,7 @@ def delete_track(content_id: str, confirm: bool = False, track_id: str | None = 
     sidecar stores. Never runs anything without confirm=True. The extra dir/path params exist only for tests;
     each None means the matching module-level default, resolved at call time by the function that uses it."""
     if not confirm:
-        raise DeleteBlocked("Falta confirmación explícita: no se borró nada.", "CONFIRM_REQUIRED")
+        raise DeleteBlocked(TXT.delete_track_v1.falta_confirmacion_explicita_no_se, "CONFIRM_REQUIRED")
     db_result = run_delete_db(str(content_id), db_path=db_path, out_dir=out_dir)
     move_result = move_to_eliminados(db_result["path"])
     sidecars = cleanup_sidecars(str(content_id), track_id, db_result["path"], decisions_dir=decisions_dir,

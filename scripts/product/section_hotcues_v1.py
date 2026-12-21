@@ -17,6 +17,7 @@ from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.rekordbox_memorycue_colors import state_color  # noqa: E402
+from texts_v1 import TXT  # noqa: E402
 
 PADS = ("A", "B", "C", "D", "E")
 # DjmdCue.Kind per pad letter (reconstructed from mate's own 16 test hot cues, 2026-12-10: Kind 4 is skipped).
@@ -116,10 +117,9 @@ def classify_pads(live_hot_cues: list[dict], snapshot_hot_cues: list[dict] | Non
 
 
 _CONFLICT_TEXT = {
-    AJENO: "El pad {pad} tiene un hot cue tuyo: PHA no lo toca, así que la marca de «{section}» no se escribe. "
-           "Si la querés ahí, borrá ese hot cue en Rekordbox y volvé a escribir.",
-    PHA_EDITADO: "Cambiaste en Rekordbox el hot cue de «{section}» (pad {pad}).",
-    PHA_BORRADO: "Borraste en Rekordbox el hot cue de «{section}» (pad {pad}).",
+    AJENO: TXT.section_hotcues_v1.el_pad_pad_tiene_un,
+    PHA_EDITADO: TXT.section_hotcues_v1.cambiaste_en_rekordbox_el_hot,
+    PHA_BORRADO: TXT.section_hotcues_v1.borraste_en_rekordbox_el_hot,
 }
 
 

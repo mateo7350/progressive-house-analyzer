@@ -21,6 +21,7 @@ import { findFfmpeg } from './rekordboxReviewPlugin'
 import { pcm16LEToSamples } from './waveformPeaks'
 import { rmsEnvelope, normalizeToOwnRange, PREVIEW_SAMPLE_RATE, PREVIEW_PEAKS_PER_SECOND, SCALE_PERCENTILE } from './discoverWaveformCache'
 import { IMPORTABLE_AUDIO_EXTS } from './bandcampProxyPlugin'
+import { T } from '../src/texts'
 
 /** Decodes the request body - piped straight into ffmpeg's stdin, never buffered to a file - to raw mono 16-bit
  * PCM. Rejects with ffmpeg's own stderr (truncated) on a non-zero exit, e.g. a file ffmpeg can't parse at all. */
@@ -34,7 +35,7 @@ export function decodePcmFromStdin(ffmpeg: string, req: IncomingMessage): Promis
     child.stderr.on('data', (d) => (stderr += String(d)))
     child.on('error', reject)
     child.on('close', (code) => {
-      if (code !== 0) reject(new Error(stderr.slice(0, 300) || `ffmpeg exited with code ${code}`))
+      if (code !== 0) reject(new Error(stderr.slice(0, 300) || T.server.localAudioPreview.ffmpegExitedWithCode(code)))
       else resolve(Buffer.concat(chunks))
     })
     req.on('error', (err) => {
@@ -62,19 +63,19 @@ export function createLibraryWaveformPreviewApi(): Middleware {
     const originalFilename = decodeHeader(req.headers['x-pha-filename'])
     const ext = extname(originalFilename).slice(1).toLowerCase()
     if (!IMPORTABLE_AUDIO_EXTS.has(ext)) {
-      sendJson(400, { error: 'unsupported_file_type', ext, message: `Formato no soportado (.${ext || '?'}) - solo se aceptan archivos .wav y .aiff/.aif.` })
+      sendJson(400, { error: 'unsupported_file_type', ext, message: T.server.localAudioPreview.formatoNoSoportadoSoloSe(ext || '?') })
       return
     }
     const ffmpeg = await findFfmpeg()
     if (!ffmpeg) {
-      sendJson(500, { error: 'NO_FFMPEG', message: 'No encuentro ffmpeg: revisá "Revisar el sistema" en Configuración.' })
+      sendJson(500, { error: 'NO_FFMPEG', message: T.server.localAudioPreview.noEncuentroFfmpegRevisaRevisar })
       return
     }
     try {
       const pcm = await decodePcmFromStdin(ffmpeg, req)
       const samples = pcm16LEToSamples(pcm)
       if (samples.length === 0) {
-        sendJson(400, { error: 'empty_or_undecodable', message: 'No pude leer audio de ese archivo.' })
+        sendJson(400, { error: 'empty_or_undecodable', message: T.server.localAudioPreview.noPudeLeerAudioDe })
         return
       }
       const raw = rmsEnvelope(samples, PREVIEW_SAMPLE_RATE, PREVIEW_PEAKS_PER_SECOND)

@@ -438,7 +438,7 @@ export const prepareTexts = {
     temasQuePhaNoPuede: 'temas que PHA no puede escribir así',
     temaQuePhaNoPuede: 'tema que PHA no puede escribir así',
     avisos: 'Avisos',
-    noHaceFaltaAprobarNada: 'No hace falta aprobar nada. Un tema ya escrito y al día no cuenta.',
+    unTemaYaEscritoYAlDia: 'Un tema ya escrito y al día no cuenta.',
     temasConCambiosParaRekordbox: 'temas con cambios para Rekordbox',
     temaConCambiosParaRekordbox: 'tema con cambios para Rekordbox',
     listosParaEscribir: 'Listos para escribir',

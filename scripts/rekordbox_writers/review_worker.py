@@ -29,6 +29,8 @@ import sys
 import threading
 import time
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
+from texts_v1 import TXT  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -43,13 +45,13 @@ ALLOWED_COMMANDS = frozenset({
 
 def refusal(command, reason: str) -> dict:
     return {"ok": False, "error": "COMMAND_NOT_ALLOWED",
-            "message": f"El proceso permanente solo atiende consultas de lectura ({reason}): {command!r} no se ejecutó."}
+            "message": TXT.review_worker.el_proceso_permanente_solo_atiende(reason, command)}
 
 
 def check_allowed(command, payload) -> dict | None:
     """None when the request may run here, else the refusal to send back (the command is never executed)."""
     if command not in ALLOWED_COMMANDS:
-        return refusal(command, "comando fuera de la lista blanca")
+        return refusal(command, TXT.review_worker.comando_fuera_de_la_lista)
     return None
 
 

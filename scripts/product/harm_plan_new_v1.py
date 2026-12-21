@@ -17,6 +17,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from texts_v1 import TXT  # noqa: E402
 
 os.environ.setdefault("PHA_REAL_DATA_ACCESS", "1")  # a real entry point, like review_api - before anything reads it
 
@@ -45,10 +46,10 @@ def compute(content_ids: list[str], known: list[dict], has_record, has_voice, ex
             out["skipped"].append(cid)
             continue
         if not t.get("path") or not Path(t["path"]).is_file():
-            out["failed"].append({"contentId": cid, "reason": "falta el archivo de audio"})
+            out["failed"].append({"contentId": cid, "reason": TXT.harm_plan_new_v1.falta_el_archivo_de_audio})
             continue
         if not has_voice(t["path"]):
-            out["failed"].append({"contentId": cid, "reason": "PHA no tiene el análisis de voz de este tema"})
+            out["failed"].append({"contentId": cid, "reason": TXT.harm_plan_new_v1.pha_no_tiene_el_analisis})
             continue
         exported = export(cid)
         if not exported["hasGrid"]:
@@ -60,7 +61,7 @@ def compute(content_ids: list[str], known: list[dict], has_record, has_voice, ex
         if done["ok"] and has_record(cid):
             out["computed"].append(cid)
         else:
-            out["failed"].append({"contentId": cid, "reason": (done.get("stderr") or done.get("stdout") or "el cálculo no dejó ningún plan")[-500:]})
+            out["failed"].append({"contentId": cid, "reason": (done.get("stderr") or done.get("stdout") or TXT.harm_plan_new_v1.el_calculo_no_dejo_ningun)[-500:]})
     return out
 
 

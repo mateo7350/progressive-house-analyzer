@@ -35,6 +35,8 @@ from rhythm_jump_rule import rhythm_bits  # noqa: E402,F401  (shared with the an
 from rhythm_kick_floor import KICK_BARS_DIR, RHYTHM_RULE, load_kick_bars, rhythm_bits_with_kick  # noqa: E402,F401  (shared with the analyzer)
 from melody_rule_v1 import MELODY_BARS_DIR, MELODY_RULE, load_melody_bars  # noqa: E402,F401
 from rhythm_jump_rule import RHYTHM_EDGE_MARGIN  # noqa: E402,F401
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
+from texts_v1 import TXT  # noqa: E402
 
 DOUBT_BAND = (0.12, 0.36)
 ANSWERS_DIR = ROOT / "data" / "vocal_answers"
@@ -222,7 +224,7 @@ def quadrature_facts(ctx: dict) -> list[dict]:
         v1 = int(q["vocal"])
         v2_bit = int(cov >= v2.MIN_REAL_COVERAGE)
         in_band = lo <= cov <= hi
-        reasons = (["Las dos reglas no coinciden."] if v1 != v2_bit else []) + (["La voz detectada es dudosa."] if in_band else [])
+        reasons = ([TXT.vocal_questions.las_dos_reglas_no_coinciden] if v1 != v2_bit else []) + ([TXT.vocal_questions.la_voz_detectada_es_dudosa] if in_band else [])
         facts.append({"quadrature": int(q["quadrature"]), "start_seconds": s, "end_seconds": e, "coverage": round(cov, 4), "v1": v1, "v2": v2_bit,
                       "mean_score": round(sum(scores) / len(scores), 4) if scores else 0.0, "max_score": round(max(scores), 4) if scores else 0.0,
                       "in_band": in_band, "doubtful": v1 != v2_bit or in_band, "reasons": reasons})

@@ -19,6 +19,7 @@ import {
   addItems, nextRunnable, markRunning, markDone, markFailed, markInterrupted, pauseQueue, resumeQueue, retryItem,
   reconcileOnStartup, removeItem,
 } from './analysisQueueStore'
+import { T } from '../src/texts'
 
 const DEFAULT_PYTHON_MAIN = join(REPO_ROOT, '.venv', 'Scripts', 'python.exe')
 const DEFAULT_ANALYZE_SCRIPT = join(REPO_ROOT, 'scripts', 'product', 'analyze_new_library_track_v1.py')
@@ -170,11 +171,11 @@ export class AnalysisQueueWorker {
    * itself again one tick later; the user must explicitly "Reanudar". */
   async stop(): Promise<{ doc: QueueDocument; ok: boolean; message?: string }> {
     const pid = this.currentChild?.pid
-    if (!pid) return { doc: loadQueueDoc(this.queuePath), ok: false, message: 'No hay ningún análisis corriendo ahora mismo.' }
+    if (!pid) return { doc: loadQueueDoc(this.queuePath), ok: false, message: T.server.analysisQueueWorker.noHayNingunAnalisisCorriendo }
     const verified = await this.verifyPidIsAnalyzeProcess(pid)
     if (!verified) {
       console.warn('[analysis-queue] stop() refused: pid', pid, 'no longer looks like an analyze process - not touched')
-      return { doc: loadQueueDoc(this.queuePath), ok: false, message: `El PID ${pid} ya no corresponde a un proceso de análisis - no se tocó nada.` }
+      return { doc: loadQueueDoc(this.queuePath), ok: false, message: T.server.analysisQueueWorker.elPidYaNoCorresponde(pid) }
     }
     await this.killProcessTree(pid)
     const doc = pauseQueue(loadQueueDoc(this.queuePath))
@@ -280,13 +281,13 @@ export class AnalysisQueueWorker {
       // point 5: a genuine failure, listed with its reason, never silently retried on its own.
       doc = markFailed(doc, item.id, summary.error ?? `final_status=${summary.final_status}`)
     } else if (timedOut) {
-      doc = markFailed(doc, item.id, `analyze timed out after ${Math.round(this.timeoutMs / 60000)} minutes`)
+      doc = markFailed(doc, item.id, T.server.analysisQueueWorker.analyzeTimedOutAfterMinutes(Math.round(this.timeoutMs / 60000)))
     } else {
       // No summary.json at all: analyze_new_library_track_v1.py's own run() always writes one, even on an
       // unexpected exception (see its bottom-level except Exception branch) - so a MISSING summary means
       // something external ended the process (closed window, power cut, OOM) before it ever got there. Point 2:
       // that is an interruption, not a failure - requeued, not failed.
-      doc = markInterrupted(doc, item.id, `process exited (code ${exitCode}) with no summary.json - likely cut externally, not a real pipeline failure`)
+      doc = markInterrupted(doc, item.id, T.server.analysisQueueWorker.processExitedCodeWithNo(exitCode))
     }
     saveQueueDocAtomic(this.queuePath, doc)
 

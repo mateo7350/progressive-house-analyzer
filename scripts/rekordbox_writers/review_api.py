@@ -58,6 +58,8 @@ from src.rekordbox_memorycue_colors import state_color  # noqa: E402
 # already uses (never reimplemented here), see cmd_waveform_3band below.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rekordbox_readers"))
 import export_rekordbox_waveform_for_trainer_v1 as waveform_export  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
+from texts_v1 import TXT  # noqa: E402
 
 ROOT = sync.ROOT
 DB = sync.DB
@@ -75,8 +77,7 @@ class ApiError(Exception):
 def _pasa_a_bloque_c(route: str) -> dict:
     """A request for something the old scheme did is refused VISIBLY, never accepted and dropped. Every human
     decision is written through human_decisions_v1 only."""
-    raise ApiError("PASA_A_BLOQUE_C", f"'{route}' no está disponible todavía - se reconstruye en el "
-                   "Bloque C sobre human_decisions_v1, nunca sobre el camino viejo.")
+    raise ApiError("PASA_A_BLOQUE_C", TXT.review_api.no_esta_disponible_todavia_se(route))
 
 
 _PLANS_CACHE: tuple[tuple, list[dict]] | None = None  # (inputs signature, plans)
@@ -220,7 +221,7 @@ def _reset_plans_cache() -> None:
 def _open_db():
     Db, tables, pid = sync._db_modules()
     if not DB.is_file():
-        raise ApiError("NO_DB", "No encuentro la base de datos de Rekordbox.")
+        raise ApiError("NO_DB", TXT.review_api.no_encuentro_la_base_de)
     db = Db(path=DB, db_dir=DB.parent)
     db.session.autoflush = False
     return db, tables, pid
@@ -233,7 +234,7 @@ def _close(db) -> None:
 
 def _need_closed_for_write(pid):
     if pid():  # rekordbox.exe OR its background Agent (rekordboxAgent.exe)
-        raise ApiError("REKORDBOX_OPEN", "Cerrá Rekordbox para escribir (también su Agent, si sigue abierto en segundo plano).")
+        raise ApiError("REKORDBOX_OPEN", TXT.review_api.cerra_rekordbox_para_escribir_tambien)
 
 
 def _group_tracks(entries: list[dict]) -> list[dict]:
@@ -291,7 +292,7 @@ def cmd_review_list(req: dict) -> dict:
                 # (which needs a real key).
                 e = {"contentId": None, "trackId": None, "name": t.get("track"), "path": t.get("path"), "hasGrid": False,
                      "status": hps.NO_IMPORTADO, "statusDetail": "no está importado a Rekordbox", "flags": [],
-                     "eligible": False, "eligibilityReason": "Importá y analizá el tema en Rekordbox.", "manualEdit": False,
+                     "eligible": False, "eligibilityReason": TXT.review_api.importa_y_analiza_el_tema, "manualEdit": False,
                      "proposedCues": 0, "stale": False, "dbMatchesDecision": None, "stateHash": None,
                      "phrase": None, "vocalChanged": False, "manualCues": 0, "sectionPads": 0, "padNotes": [], "takeableHotCues": 0, "blockedInfo": None,
                      "sectionsState": "sin_marcar", "wouldWrite": None,
@@ -398,7 +399,7 @@ def cmd_preview(req: dict) -> dict:
                     tr, _err = sync._find_track(db.session, tables, t)
                     grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
                 e = (hrv.track_entry(str(content_id), t.get("track"), t.get("path"), grid, adapter) if content_id
-                     else {"status": hps.PENDIENTE, "eligible": False, "eligibilityReason": "No está en Rekordbox.", "manualEdit": False})
+                     else {"status": hps.PENDIENTE, "eligible": False, "eligibilityReason": TXT.review_api.no_esta_en_rekordbox, "manualEdit": False})
                 rows.append({"key": key, "name": t.get("track"), "status": e["status"], "eligible": e["eligible"],
                             "eligibilityReason": e["eligibilityReason"], "manualEdit": e["manualEdit"],
                             # 2026-11-13 (contract fix): BatchPreviewRow.stateHash was never actually sent -
@@ -417,7 +418,7 @@ def cmd_preview(req: dict) -> dict:
         content_id = t.get("content_id")
         if not content_id:
             return {"ok": True, "key": key, "name": t.get("track"), "status": hps.PENDIENTE,
-                    "eligibilityReason": "Importá el tema en Rekordbox y esperá a que analice.",
+                    "eligibilityReason": TXT.review_api.importa_el_tema_en_rekordbox,
                     "rekordboxOpen": bool(pid())}
         tr, _err = sync._find_track(db.session, tables, t)
         grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
@@ -445,16 +446,16 @@ def _cue_edit_context(key: str) -> tuple[str, dict, list[dict]]:
         t = _resolve(db, tables, key)
         content_id = t.get("content_id")
         if not content_id:
-            raise ApiError("NOT_IN_REKORDBOX", "Este tema no está en Rekordbox.")
+            raise ApiError("NOT_IN_REKORDBOX", TXT.review_api.este_tema_no_esta_en_2)
         doc = hps.load(str(content_id))
         if not doc or not doc.get("plan"):
-            raise ApiError("NOT_VIGENTE", "Este tema no tiene un plan vigente - no hay cues para editar.")
+            raise ApiError("NOT_VIGENTE", TXT.review_api.este_tema_no_tiene_un)
         tr, _err = sync._find_track(db.session, tables, t)
         grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
     finally:
         _close(db)
     if not grid:
-        raise ApiError("NO_GRID", "Este tema no tiene grilla de Rekordbox: no se puede guardar el borrado.")
+        raise ApiError("NO_GRID", TXT.review_api.este_tema_no_tiene_grilla)
     return str(content_id), doc["plan"], grid
 
 
@@ -463,9 +464,9 @@ def _delete_cue(key: str, seconds: float) -> tuple[str, dict]:
     content_id, plan, grid = _cue_edit_context(key)
     cue = min(plan["projected_cues"], key=lambda c: abs(float(c["start_seconds"]) - seconds), default=None)
     if cue is None or abs(float(cue["start_seconds"]) - seconds) > 0.5:
-        raise ApiError("BAD_REQUEST", "Ese cue ya no está en el plan: volvé a abrir el tema.")
+        raise ApiError("BAD_REQUEST", TXT.review_api.ese_cue_ya_no_esta)
     if cue.get("is_first_section"):
-        raise ApiError("FIRST_CUE", "El primer cue del tema no se puede quitar: es el punto de partida.")
+        raise ApiError("FIRST_CUE", TXT.review_api.el_primer_cue_del_tema)
     at = float(cue["start_seconds"])
     index = Locator(grid).nearest_index(round(at * 1000))
     entry = rqv.hd.record_cue_delete(content_id, at, index or 0, cue["state_bits"], rqv.hd.grid_fingerprint(grid),
@@ -501,8 +502,8 @@ def _recompute_after_answer(content_id: str) -> dict:
 
 
 # the internal plan states in words a person reads (never "vigente" / "desactualizado" on screen)
-STATUS_WORDS = {"vigente": "al día", "bloqueado": "bloqueado: falta resolver el compás", "desactualizado": "recalculándose",
-                "pendiente_de_reanalisis": "pendiente de análisis", "no_importado_a_rekordbox": "sin importar a Rekordbox", "fallo": "con un error"}
+STATUS_WORDS = {"vigente": "al día", "bloqueado": TXT.review_api.bloqueado_falta_resolver_el_compas, "desactualizado": "recalculándose",
+                "pendiente_de_reanalisis": "pendiente de análisis", "no_importado_a_rekordbox": "sin importar a Rekordbox", "fallo": TXT.review_api.con_un_error}
 
 
 def status_words(status) -> str:
@@ -515,9 +516,9 @@ def _with_recompute(req: dict, content_id: str, response: dict) -> dict:
     r = _recompute_after_answer(content_id)
     response["recompute"] = r
     if r["ok"]:
-        response["message"] = f"Guardado y recalculado: el tema está {status_words(r['status'])}."
+        response["message"] = TXT.review_api.guardado_y_recalculado_el_tema(status_words(r['status']))
     else:
-        response["message"] = f"Guardado, pero no se pudo recalcular el tema ({r['error']}). Probá de nuevo o corré el Bloque D."
+        response["message"] = TXT.review_api.guardado_pero_no_se_pudo(r['error'])
     return response
 
 
@@ -541,7 +542,7 @@ def _cmd_decision(req: dict) -> dict:
             raise ApiError("BAD_REQUEST", "Falta contentId o barResidue.")
         doc = hps.load(content_id)
         if not doc or not doc.get("blocked_info"):
-            raise ApiError("NOT_BLOCKED", "Este tema no tiene una pregunta de compás abierta.")
+            raise ApiError("NOT_BLOCKED", TXT.review_api.este_tema_no_tiene_una)
         if unknown:
             entry = rqv.answer_compas_unknown(content_id)
         else:
@@ -551,7 +552,7 @@ def _cmd_decision(req: dict) -> dict:
             except ValueError as exc:
                 raise ApiError("BAD_CANDIDATE", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+               "message": TXT.review_api.guardado_se_recalcula_con_tu})
     if kind == "frase":
         content_id = str(req.get("contentId") or "")
         phrase_residue = req.get("phraseResidue")
@@ -560,7 +561,7 @@ def _cmd_decision(req: dict) -> dict:
             raise ApiError("BAD_REQUEST", "Falta contentId o phraseResidue.")
         state = rqv.frase_question_state(content_id)  # a real phrase conflict OR the section marks' odd-mark question
         if state is None:
-            raise ApiError("NOT_BLOCKED", "Este tema no tiene una pregunta de frase abierta.")
+            raise ApiError("NOT_BLOCKED", TXT.review_api.este_tema_no_tiene_una_2)
         if unknown:
             entry = rqv.answer_frase_unknown(content_id)
         else:
@@ -570,7 +571,7 @@ def _cmd_decision(req: dict) -> dict:
             except ValueError as exc:
                 raise ApiError("BAD_CANDIDATE", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+               "message": TXT.review_api.guardado_se_recalcula_con_tu})
     if kind == "voz":
         content_id = str(req.get("contentId") or "")
         start_seconds, end_seconds, answer = req.get("startSeconds"), req.get("endSeconds"), req.get("answer")
@@ -581,7 +582,7 @@ def _cmd_decision(req: dict) -> dict:
         except ValueError as exc:
             raise ApiError("BAD_REQUEST", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+               "message": TXT.review_api.guardado_se_recalcula_con_tu})
     if kind == "deshacer":
         # "Deshacer la última respuesta": revokes the person's latest answer on this track (history kept), recalculates, and says
         # what it was so the screen can show that question again.
@@ -590,10 +591,10 @@ def _cmd_decision(req: dict) -> dict:
             raise ApiError("BAD_REQUEST", "Falta contentId.")
         revoked = rqv.hd.revoke_last(content_id)
         if not revoked:
-            raise ApiError("NOTHING_TO_UNDO", "No hay ninguna respuesta tuya para deshacer en este tema.")
+            raise ApiError("NOTHING_TO_UNDO", TXT.review_api.no_hay_ninguna_respuesta_tuya)
         out = _with_recompute(req, content_id, {"ok": True, "undone": [{"kind": d["kind"], "tipo": d["tipo"], "answer": d["answer"],
                "seconds": d.get("seconds"), "endSeconds": d.get("end_seconds")} for d in revoked],
-               "message": "Deshecho: tu última respuesta se quitó."})
+               "message": TXT.review_api.deshecho_tu_ultima_respuesta_se})
         out["message"] = out["message"].replace("Guardado y recalculado", "Deshecho y recalculado").replace("Guardado, pero", "Deshecho, pero")
         return out
     if kind == "voz_grupo":
@@ -601,7 +602,7 @@ def _cmd_decision(req: dict) -> dict:
         content_id = str(req.get("contentId") or "")
         spans, answer = req.get("spans"), req.get("answer")
         if not content_id or not isinstance(spans, list) or not spans or answer not in ("si", "no", "no_se_puede"):
-            raise ApiError("BAD_REQUEST", "Falta contentId, spans (tramos) o answer ('si'/'no'/'no_se_puede').")
+            raise ApiError("BAD_REQUEST", TXT.review_api.falta_contentid_spans_tramos_o)
         ids = []
         try:
             for sp in spans:
@@ -610,7 +611,7 @@ def _cmd_decision(req: dict) -> dict:
         except (ValueError, TypeError, KeyError) as exc:
             raise ApiError("BAD_REQUEST", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionIds": ids, "answer": answer,
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+               "message": TXT.review_api.guardado_se_recalcula_con_tu})
     if kind == "cue_conflict":
         content_id = str(req.get("contentId") or "")
         human_time, answer = req.get("humanTime"), req.get("answer")
@@ -621,7 +622,7 @@ def _cmd_decision(req: dict) -> dict:
         except ValueError as exc:
             raise ApiError("BAD_REQUEST", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+               "message": TXT.review_api.guardado_se_recalcula_con_tu})
     if kind == "revisar":
         content_id = str(req.get("contentId") or "")
         if not content_id:
@@ -643,9 +644,9 @@ def _cmd_decision(req: dict) -> dict:
         if not content_id or not decision_id:
             raise ApiError("BAD_REQUEST", "Falta contentId o decisionId.")
         try:
-            rqv.hd.revoke(content_id, decision_id, "Devolviste el cue en Review")
+            rqv.hd.revoke(content_id, decision_id, TXT.review_api.devolviste_el_cue_en_review)
         except KeyError:
-            raise ApiError("BAD_REQUEST", "Ese borrado ya no está vigente.")
+            raise ApiError("BAD_REQUEST", TXT.review_api.ese_borrado_ya_no_esta)
         return _with_recompute(req, content_id, {"ok": True, "decisionId": decision_id, "message": "Cue devuelto."})
     if kind == "tomar_hotcue":
         content_id = str(req.get("contentId") or "")
@@ -659,7 +660,7 @@ def _cmd_decision(req: dict) -> dict:
         if taken["marked"]:
             said.append(f"Quedó como tu nueva marca: {', '.join(taken['marked'])}.")
         if taken["released"]:
-            said.append(f"Pasa a ser un hot cue tuyo y PHA no lo vuelve a tocar: {', '.join(taken['released'])}.")
+            said.append(TXT.review_api.pasa_a_ser_un_hot(', '.join(taken['released'])))
         out = _with_recompute(req, content_id, {"ok": True, "message": " ".join(said)})
         if req.get("recompute"):  # the recalculation line must not replace WHICH marks were taken and which hot cues are now yours
             out["message"] = " ".join([*said, out["message"]])
@@ -683,9 +684,9 @@ def _cmd_decision(req: dict) -> dict:
             return ((((doc or {}).get("plan") or {}).get("unified_phase") or {}).get("phrase_status")) == "conflicto"
         had_phrase_question = _phrase_open()
         out = _with_recompute(req, content_id, {"ok": True, "decisionIds": ids,
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+               "message": TXT.review_api.guardado_se_recalcula_con_tu})
         if had_phrase_question and out.get("recompute", {}).get("ok") and not _phrase_open():
-            out["message"] += " La pregunta de frase de este tema se resolvió con tus secciones."
+            out["message"] += TXT.review_api.la_pregunta_de_frase_de
             out["phraseResolvedBySections"] = True
         return out
     if kind == "seccion":
@@ -693,15 +694,14 @@ def _cmd_decision(req: dict) -> dict:
         tipo, answer = req.get("tipo"), req.get("answer")
         seconds = req.get("seconds")
         if not content_id or tipo not in rqv.hd.SECCION_TIPOS or answer not in rqv.hd.SECCION_ANSWERS:
-            raise ApiError("BAD_REQUEST", "Falta contentId, tipo (uno de los 4 límites reales) o answer "
-                           "('marcado'/'no_existe').")
+            raise ApiError("BAD_REQUEST", TXT.review_api.falta_contentid_tipo_uno_de)
         try:
             entry = rqv.answer_section_question(content_id, tipo, answer,
                                                 seconds=float(seconds) if seconds is not None else None)
         except ValueError as exc:
             raise ApiError("BAD_REQUEST", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": "Guardado - se recalcula con tu respuesta en la próxima corrida del Bloque D."})
+               "message": TXT.review_api.guardado_se_recalcula_con_tu})
     return _pasa_a_bloque_c("decision")
 
 
@@ -722,7 +722,7 @@ def cmd_fix_grid(req: dict) -> dict:
     finally:
         _close(db)
     if not export_result["hasGrid"]:
-        raise ApiError("NO_GRID", f"No se pudo leer la grilla real de Rekordbox: {export_result['reason']}")
+        raise ApiError("NO_GRID", TXT.review_api.no_se_pudo_leer_la(export_result['reason']))
     recompute = rqv.recompute_one_track(content_id)
     if not recompute["ok"]:
         detail = recompute["stderr"][-500:] if recompute["stderr"] else f"código {recompute['returncode']}"
@@ -736,13 +736,10 @@ def cmd_fix_grid(req: dict) -> dict:
     finally:
         _close(db)
     return {"ok": True, "rekordboxOpen": rekordbox_open,
-           "warning": ("Si acabás de corregir la grilla en Rekordbox, asegurate de haber guardado el "
-                       "cambio - y, para estar seguro, cerrá Rekordbox - antes de usar esta opción: la "
-                       "grilla real se lee del archivo de análisis en disco, no de lo que esté abierto "
-                       "en pantalla en este momento."),
+           "warning": (TXT.review_api.si_acabas_de_corregir_la),
            "status": entry["status"], "eligible": entry["eligible"],
            "eligibilityReason": entry["eligibilityReason"],
-           "message": f"Grilla re-exportada y tema recalculado: el tema está {status_words(entry['status'])}."}
+           "message": TXT.review_api.grilla_re_exportada_y_tema(status_words(entry['status']))}
 
 
 
@@ -769,15 +766,13 @@ def _check_plan_fingerprint(db, tables, adapter, key: str, t: dict, shown: str) 
     grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
     now = hrv.track_entry(str(t["content_id"]), t.get("track"), t.get("path"), grid, adapter).get("stateHash")
     if now != shown:
-        raise ApiError("PLAN_CHANGED", f"El plan de «{t.get('track') or key}» cambió desde la vista previa. "
-                       "Volvé a abrir «Corregir cues», revisalo y escribí de nuevo (nada se escribió).")
+        raise ApiError("PLAN_CHANGED", TXT.review_api.el_plan_de_cambio_desde(t.get('track') or key))
 
 
 def _require_fingerprints(keys: list[str], fingerprints: dict) -> None:
     missing = [k for k in keys if not fingerprints.get(k)]
     if missing:
-        raise ApiError("FINGERPRINT_REQUIRED", "Falta la huella del plan mostrado: abrí la vista previa del tema "
-                       "y volvé a intentar (nada se escribió).")
+        raise ApiError("FINGERPRINT_REQUIRED", TXT.review_api.falta_la_huella_del_plan)
 
 
 def cmd_write(req: dict) -> dict:
@@ -796,7 +791,7 @@ def cmd_write(req: dict) -> dict:
     whatever bug this very first write might reveal), and refuses more than one track per call."""
     keys = [str(k) for k in req.get("keys") or []]
     if not keys:
-        raise ApiError("NOTHING_TO_WRITE", "No hay temas para escribir.")
+        raise ApiError("NOTHING_TO_WRITE", TXT.review_api.no_hay_temas_para_escribir)
     # Quality gate 2026-11-13 (what you SEE is what gets WRITTEN): ``planFingerprints`` = the stateHash of each plan
     # as the preview showed it. Both phases refuse when the plan changed since (a recompute, a new decision, a grid
     # change), and the real write (confirm) refuses outright without them.
@@ -830,31 +825,26 @@ def cmd_write(req: dict) -> dict:
                 "wouldWriteCount": len(would_write), "skippedCount": len(skipped),
                 "firstRealWriteEver": first_time,
                 "backupFolder": str(DB.parent), "backupNamePattern": "master.db.PHA-antes-de-escribir-<fecha>-<N temas>.bak",
-                "message": ("Repasá el resumen. Antes de confirmar, hacé un backup de tu biblioteca desde el "
-                           "propio Rekordbox (menú Library > Backup Library) - independiente del backup "
-                           "automático de PHA." if first_time else
-                           "Repasá el resumen antes de confirmar. Nada se escribió todavía.")}
+                "message": (TXT.review_api.repasa_el_resumen_antes_de if first_time else
+                           TXT.review_api.repasa_el_resumen_antes_de_2)}
     if first_time:
         if str(req.get("literalConfirmation") or "").strip().lower() != "escribir":
             raise ApiError("LITERAL_CONFIRMATION_REQUIRED",
-                           "Para la primera escritura real, escribí literalmente 'escribir' para confirmar.")
+                           TXT.review_api.para_la_primera_escritura_real)
         if not req.get("confirmedRekordboxBackup"):
             raise ApiError("REKORDBOX_BACKUP_REQUIRED",
-                           "Confirmá que hiciste un backup de tu biblioteca desde el propio Rekordbox "
-                           "(Library > Backup Library) antes de escribir - no alcanza con el backup "
-                           "automático de PHA para esta primera vez.")
+                           TXT.review_api.confirma_que_hiciste_un_backup)
         if len(content_ids) > 1:
             raise ApiError("SINGLE_TRACK_LIMIT",
-                           "Hasta confirmar que revisaste el resultado en Rekordbox (cmd_confirm_write_reviewed), "
-                           "solo se puede escribir UN tema por corrida.")
+                           TXT.review_api.hasta_confirmar_que_revisaste_el)
     _require_fingerprints(keys, fingerprints)  # the real write only ever runs for plans the user was shown
     results = hw.real_run(content_ids)
     written = {k: v for k, v in results.items() if v["status"] == "WRITTEN"}
     pendientes = {k: v for k, v in results.items() if v["status"] != "WRITTEN"}
     return {"ok": True, "dryRun": False, "results": results, "writtenCount": len(written),
             "pendingCount": len(pendientes),
-            "message": (f"Se escribió {len(written)} tema(s) en Rekordbox." if written else
-                        "Nada se escribió - ningún tema quedó elegible.")}
+            "message": (TXT.review_api.se_escribio_tema_s_en(len(written)) if written else
+                        TXT.review_api.nada_se_escribio_ningun_tema)}
 
 
 def _track_names(content_ids: list[str]) -> dict[str, str]:
@@ -880,7 +870,7 @@ def cmd_undo_write(req: dict) -> dict:
     """Undoes the last write (harm_write_v1.undo_recorded_write): only PHA's own cues and section hot cues, only on
     the tracks that write touched. Needs ``confirm: true`` and the ``writtenAt`` the person was shown."""
     if req.get("confirm") is not True:
-        raise ApiError("CONFIRM_REQUIRED", "Falta la confirmación explícita: no se deshizo nada.")
+        raise ApiError("CONFIRM_REQUIRED", TXT.review_api.falta_la_confirmacion_explicita_no)
     db, tables, pid = _open_db()
     try:
         _need_closed_for_write(pid)
@@ -888,18 +878,17 @@ def cmd_undo_write(req: dict) -> dict:
         _close(db)
     result = hw.undo_recorded_write(DB, str(req.get("writtenAt") or ""))
     if result.get("reason") == "BLOCKED_REKORDBOX_OPEN":
-        raise ApiError("REKORDBOX_OPEN", "Cerrá Rekordbox para deshacer.")
+        raise ApiError("REKORDBOX_OPEN", TXT.review_api.cerra_rekordbox_para_deshacer)
     if result.get("reason") == "NOTHING_TO_UNDO":
-        raise ApiError("NOTHING_TO_UNDO", "No hay ninguna escritura para deshacer.")
+        raise ApiError("NOTHING_TO_UNDO", TXT.review_api.no_hay_ninguna_escritura_para)
     if result.get("reason") == "LAST_WRITE_CHANGED":
-        raise ApiError("PLAN_CHANGED", "Hubo otra escritura desde que viste este botón: revisá y volvé a intentar "
-                       "(no se deshizo nada).")
+        raise ApiError("PLAN_CHANGED", TXT.review_api.hubo_otra_escritura_desde_que)
     names = _track_names(result["skipped"])
-    left = (f" Sin tocar porque cambiaste sus cues en Rekordbox después de escribir: {', '.join(names.values())}."
+    left = (TXT.review_api.sin_tocar_porque_cambiaste_sus(', '.join(names.values()))
             if result["skipped"] else "")
     done = len(result["restored_tracks"])
     return {"ok": True, "restoredCount": done, "skippedCount": len(result["skipped"]),
-            "message": (f"Se deshizo la escritura en {done} tema(s)." if done else "No se deshizo nada.") + left}
+            "message": (TXT.review_api.se_deshizo_la_escritura_en(done) if done else "No se deshizo nada.") + left}
 
 
 def cmd_health(req: dict) -> dict:
@@ -927,9 +916,7 @@ def cmd_question_list(req: dict) -> dict:
     never silently ignored or treated as "no filter", which is exactly what let the mismatch go unnoticed."""
     requested_kind = req.get("kind")
     if requested_kind in _RETIRED_QUESTION_KINDS:
-        raise ApiError("RETIRED_KIND", f"'{requested_kind}' ya no existe - el esquema de voz/melodía/ritmo "
-                       "(H/V/R) está cerrado. Dudas ahora es compás/frase/voz/conflictos de cues, mezclados "
-                       "por tiempo, sin pedir un kind.")
+        raise ApiError("RETIRED_KIND", TXT.review_api.ya_no_existe_el_esquema(requested_kind))
     try:
         questions = rqv.open_dudas_questions(kind=requested_kind)
     except ValueError as exc:
@@ -960,7 +947,7 @@ def _resolve_content_id(db, tables, key: str) -> tuple[dict, str]:
     plan = _resolve(db, tables, key)
     tr, err = sync._find_track(db.session, tables, plan)
     if tr is None:
-        raise ApiError("NOT_IN_REKORDBOX", "Este tema no está en Rekordbox: no hay nada que borrar ahí.")
+        raise ApiError("NOT_IN_REKORDBOX", TXT.review_api.este_tema_no_esta_en)
     return plan, str(tr.ID)
 
 
@@ -1035,14 +1022,14 @@ def cmd_forget_track(req: dict) -> dict:
     a still-live track is unusual enough to need an explicit flag, never a stray click)."""
     key = str(req.get("key") or "")
     if not key:
-        raise ApiError("BAD_KEY", "Identificador de tema inválido.")
+        raise ApiError("BAD_KEY", TXT.review_api.identificador_de_tema_invalido)
     confirm_still_in_rekordbox = bool(req.get("confirmStillInRekordbox"))
     db, tables, pid = _open_db()
     try:
         plan = _resolve(db, tables, key)
         tr, _err = sync._find_track(db.session, tables, plan)
         if tr is not None and not confirm_still_in_rekordbox:
-            raise ApiError("STILL_IN_REKORDBOX", "Este tema todavía está en Rekordbox: usá «Sacar tema».")
+            raise ApiError("STILL_IN_REKORDBOX", TXT.review_api.este_tema_todavia_esta_en)
     finally:
         _close(db)
     decision, vocal_doc = _load_forget_state(key, plan)
@@ -1058,7 +1045,7 @@ MAX_BATCH_KEYS = 300  # matches the existing batch-preview slicing convention (c
 def _batch_keys(req: dict) -> list[str]:
     keys = [str(k) for k in (req.get("keys") or [])][:MAX_BATCH_KEYS]
     if not keys:
-        raise ApiError("NOTHING_SELECTED", "No hay tracks seleccionados.")
+        raise ApiError("NOTHING_SELECTED", TXT.review_api.no_hay_tracks_seleccionados)
     return keys
 
 
@@ -1093,11 +1080,11 @@ def cmd_delete_batch(req: dict) -> dict:
     its own row and never hides whether the OTHER tracks in the same batch actually succeeded."""
     keys = _batch_keys(req)
     if req.get("confirm") is not True:
-        raise ApiError("CONFIRM_REQUIRED", "Falta la confirmación explícita: no se borró nada.")
+        raise ApiError("CONFIRM_REQUIRED", TXT.review_api.falta_la_confirmacion_explicita_no_2)
     db, tables, pid = _open_db()
     try:
         if pid():
-            raise ApiError("REKORDBOX_OPEN", "Cerrá Rekordbox para borrar (también su Agent, si sigue abierto en segundo plano).")
+            raise ApiError("REKORDBOX_OPEN", TXT.review_api.cerra_rekordbox_para_borrar_tambien)
         resolved: list[tuple[str, dict | None, str | ApiError]] = []
         for key in keys:
             try:
@@ -1158,7 +1145,7 @@ def cmd_waveform_3band(req: dict) -> dict:
     """
     key = str(req.get("key") or "")
     if not key:
-        raise ApiError("BAD_KEY", "Identificador de tema inválido.")
+        raise ApiError("BAD_KEY", TXT.review_api.identificador_de_tema_invalido)
     db, tables, pid = _open_db()
     try:
         # a playlist can hold a track PHA does not know: its ContentID is enough to read its own waveform

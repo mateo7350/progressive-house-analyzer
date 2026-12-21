@@ -15,8 +15,8 @@ const FORBIDDEN = [
   /Mix Trainer/i, /\bAnalyze\b/, /\bClick\b/, /GAME OVER/, /confirm-write|desde la terminal/i, /fingerprint/i,
   /biblioteca (vieja|nueva)/i,
   // 2026-12-21 (mate): internal words and the old colour code do not reach the screen
-  /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b=?/, // a constant's name (MIN_POOL=4) is not a word
-  /aprobaci[oó]n/i, /\bvigentes?\b/i, /\bHARM\b/, /Bloque [A-Z]\b/, /\b(melod[ií]a|ritmo)\b.*\b(color|c[oó]digo)\b|\b(color|c[oó]digo)\b.*\b(melod[ií]a|ritmo)\b/i,
+  /\b(?!PHA_PORT\b)[A-Z][A-Z0-9]*_[A-Z0-9_]+\b=?/, // a constant's name (MIN_POOL=4) is not a word; PHA_PORT is the setting the person is told to change
+  /aprobaci[oó]n|aprobar/i, /\bvigentes?\b/i, /\bHARM\b/, /Bloque [A-Z]\b/, /\b(melod[ií]a|ritmo)\b.*\b(color|c[oó]digo)\b|\b(color|c[oó]digo)\b.*\b(melod[ií]a|ritmo)\b/i,
 ]
 
 function walk(dir: string, out: string[] = []): string[] {

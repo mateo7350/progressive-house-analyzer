@@ -8,7 +8,7 @@
 3. **Abrí la app** con doble clic en `iniciar_pha.bat` (se abre solo el navegador; cerrar la ventana negra la apaga).
 4. Entrá a **Preparar**. Arriba hay **tres zonas**; cada una es un número y se toca para abrirla:
    - **Para revisar**: las *preguntas* que solo vos podés responder (compás, frase, voz, conflicto de cue). El número cuenta preguntas, no temas.
-   - **Listos para escribir**: los temas cuya escritura *cambiaría algo en Rekordbox*. **No hay que aprobar nada.** Un tema ya escrito y al día no aparece.
+   - **Listos para escribir**: los temas cuya escritura *cambiaría algo en Rekordbox*. Un tema ya escrito y al día no aparece.
    - **Avisos**: temas que necesitan algo *fuera de PHA* (importarlos o analizarlos en Rekordbox, un error del sistema). No hay nada que responder acá.
    Si el tema es nuevo, analizalo primero (Preparar → Sin analizar).
 5. **Respondé las preguntas** (Para revisar → *Empezar a responder*). Se muestran **de a una**, con «Pregunta 2 de 3 de este tema · 12 de 34».

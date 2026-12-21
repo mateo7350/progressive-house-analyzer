@@ -7,6 +7,7 @@
 // manual imports). Nothing is ever inferred from the file name, and empty
 // values are simply not written.
 import { writeWavInfoTags, type WavTags, type WavTagResult } from './wavMetadata'
+import { T } from '../src/texts'
 
 /** A tag value from request data: a trimmed string, or '' for anything else. */
 export function cleanTag(value: unknown): string {
@@ -32,10 +33,10 @@ export type RatingColorValidation =
 export function validateRatingAndColor(ratingRaw: string, colorRaw: string): RatingColorValidation {
   const rating = ratingRaw === '' ? NaN : Number(ratingRaw)
   if (!Number.isInteger(rating) || rating < 0 || rating > 5) {
-    return { ok: false, error: 'rating_required', message: 'Elegí un rating (0 a 5 estrellas) antes de importar.' }
+    return { ok: false, error: 'rating_required', message: T.server.downloadFinalize.elegiUnRating0A }
   }
   if (!colorRaw) {
-    return { ok: false, error: 'color_required', message: 'Elegí un color antes de importar.' }
+    return { ok: false, error: 'color_required', message: T.server.downloadFinalize.elegiUnColorAntesDe }
   }
   return { ok: true, rating }
 }
@@ -50,7 +51,7 @@ export function validateDestination(raw: string): DestinationValidation {
   if (raw === 'later') return { ok: true, playlistName: null }
   const path = raw.startsWith('playlist:') ? raw.slice('playlist:'.length).trim() : ''
   if (path) return { ok: true, playlistName: path }
-  return { ok: false, error: 'destination_required', message: 'Elegí a qué playlist va (o «Decidir después») antes de importar.' }
+  return { ok: false, error: 'destination_required', message: T.server.downloadFinalize.elegiAQuePlaylistVa }
 }
 
 export function stripArtistPrefix(title: string, artist: string): string {

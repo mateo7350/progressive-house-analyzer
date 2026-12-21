@@ -14,6 +14,7 @@ Rules (Opus + mate, 2026-12-09/10):
     phrase start here?"). With no clear majority the vote is inconclusive - nothing is decided.
   * Nothing here writes or moves anything; it only reports."""
 from __future__ import annotations
+from texts_v1 import TXT  # noqa: E402
 
 
 BAR = 4  # pulses per compas
@@ -44,6 +45,6 @@ def phrase_vote(beat_indices: list[int]) -> dict:
                 bars = min((r - top) % PHRASE, (top - r) % PHRASE) // BAR
                 dissenters.append({
                     "index": i, "beat_index": beat_indices[i], "bars_from_phrase_start": int(bars),
-                    "question": f"Esta marca está a {bars} {'compás' if bars == 1 else 'compases'} de un inicio de frase, ¿la frase arranca acá?"})
+                    "question": TXT.section_marks_v1.esta_marca_esta_a_de(bars, 'compás' if bars == 1 else 'compases')})
         return {"status": "majority", "residue": top, "dissenters": dissenters}
     return {"status": "inconclusive", "residue": None, "dissenters": []}

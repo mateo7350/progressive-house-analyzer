@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
+from texts_v1 import TXT  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -67,12 +69,12 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
     flags: list[dict] = []
     if plan.get("context_unreadable"):  # docs/PENDIENTES.md: never a silent fallback to frozen cues
         flags.append(_flag("CONTEXT_UNREADABLE", REVIEW,
-                           "No se pudo leer el análisis de este tema: se muestran cues guardadas, sin tus respuestas ni la regla actual. "
+                           TXT.review_flags.no_se_pudo_leer_el
                            + plan["context_unreadable"]))
     if not in_rekordbox:
-        flags.append(_flag("NOT_IN_REKORDBOX", BLOCKER, "Importá el tema en Rekordbox y esperá a que analice."))
+        flags.append(_flag("NOT_IN_REKORDBOX", BLOCKER, TXT.review_flags.importa_el_tema_en_rekordbox))
     elif not grid:
-        flags.append(_flag("NO_GRID", BLOCKER, "Rekordbox todavía no tiene la grilla de beats de este tema: esperá a que termine de analizar."))
+        flags.append(_flag("NO_GRID", BLOCKER, TXT.review_flags.rekordbox_todavia_no_tiene_la))
     # NO_CUES removed entirely (2026-10-21, FRENTE 2): a track with empty quadratures never reaches Review any
     # more - the batch pipeline (analyze_new_library_track_v1.py) retries a genuine exception and otherwise fails
     # the whole per-track run before this row is ever published, logging the failure to that track's own
@@ -84,16 +86,16 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
     # lost their other doubts). The only plan validator is now build_harm_plan_v1.validate_harm_plan(), applied when the plan
     # is built: an invalid plan is a SYSTEM error (plan status FALLO), never a Review flag.
     if n > CUE_LIMIT:
-        flags.append(_flag("OVER_LIMIT", REVIEW, f"Se proponen {n} cues y Rekordbox admite {CUE_LIMIT}: elegí cuáles quitar.", cues=n))
+        flags.append(_flag("OVER_LIMIT", REVIEW, TXT.review_flags.se_proponen_cues_y_rekordbox(n, CUE_LIMIT), cues=n))
     # FEW_CUES removed entirely (2026-10-21, user decision): it only ever duplicated `n` (already available for
     # OVER_LIMIT and anything else that needs a cue count) behind a flag object nothing read once it stopped
     # blocking approval. No dead "info" branch kept around for a hypothetical future use.
     if plan.get("vocal_changed") and plan.get("answer_kinds"):  # melody/rhythm answers took part (Preguntas)
         kinds = " y ".join(ANSWER_KIND_ES.get(k, k) for k in plan["answer_kinds"])
-        flags.append(_flag("QUESTION_ANSWER_CHANGED", REVIEW, f"Cambió por tus respuestas de {kinds}: mirá la vista previa (antes y después) antes de escribir.",
+        flags.append(_flag("QUESTION_ANSWER_CHANGED", REVIEW, TXT.review_flags.cambio_por_tus_respuestas_de(kinds),
                            base_cues=len(plan.get("vocal_base_cues") or []), cues=n, kinds=plan["answer_kinds"]))
     elif plan.get("vocal_changed"):  # the cues were recomputed from the user's vocal answers (never written on their own)
-        flags.append(_flag("VOCAL_ANSWER_CHANGED", REVIEW, "Cambió por tu respuesta de voz: mirá la vista previa (antes y después) antes de escribir.",
+        flags.append(_flag("VOCAL_ANSWER_CHANGED", REVIEW, TXT.review_flags.cambio_por_tu_respuesta_de,
                            base_cues=len(plan.get("vocal_base_cues") or []), cues=n))
     # Harmonic Compatibility's OWN doubts (2026-10-16) - built from the HPSS+chroma arc-fit confidence
     # (scripts/product/harmonic_compat_color_v1.py), only ever present when is_harm
@@ -102,12 +104,12 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
     if harm.get("low_confidence"):
         where = ", ".join(_mm_ss(w["start_seconds"]) for w in harm["low_confidence"])
         flags.append(_flag("ARC_LOW_CONFIDENCE", REVIEW,
-                           f"Confianza baja en el ajuste de escala en {where}: confirmá por oído si el color es correcto.",
+                           TXT.review_flags.confianza_baja_en_el_ajuste(where),
                            windows=harm["low_confidence"]))
     if harm.get("low_band_fallback"):
         where = ", ".join(_mm_ss(w["start_seconds"]) for w in harm["low_band_fallback"])
         flags.append(_flag("ARC_LOW_BAND_FALLBACK", REVIEW,
-                           f"Color decidido por la banda grave (la banda media/aguda no tenía energía real) en {where}: confirmá por oído.",
+                           TXT.review_flags.color_decidido_por_la_banda(where),
                            windows=harm["low_band_fallback"]))
     if not (in_rekordbox and grid and n):
         return flags

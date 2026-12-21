@@ -48,6 +48,8 @@ import review_decisions as rd  # noqa: E402
 import vocal_questions as vq  # noqa: E402
 from delete_track_v1 import move_to_eliminados  # noqa: E402 - same "move, never unlink" helper, reused as-is
 from src.track_registry import DEFAULT_REGISTRY_PATH, TrackRegistry  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
+from texts_v1 import TXT  # noqa: E402
 
 NEW_LIBRARY_DIR = ROOT / "data" / "new_library_analysis"
 
@@ -71,7 +73,7 @@ def preview_remove(registry_track_id: str, registry_path: Path | None = None, de
     registry = TrackRegistry.load(registry_path)
     entry = registry.get_track(registry_track_id)
     if entry is None:
-        return {"ok": False, "error": "NOT_FOUND", "message": "Ese tema ya no está en el registro de PHA."}
+        return {"ok": False, "error": "NOT_FOUND", "message": TXT.remove_from_pha_v1.ese_tema_ya_no_esta}
     content_id = entry.rekordbox.content_id if entry.rekordbox else None
     track_id = entry.analysis.track_id if entry.analysis else None
     audio_path = entry.path.current_audio_path if entry.path else None
@@ -108,13 +110,13 @@ def remove_from_pha(registry_track_id: str, confirm: bool = False, registry_path
     rmtree the analysis folder. Never raises past step 1 on a missing file/folder - a track that was already
     partly cleaned up (e.g. a previous attempt that failed partway) is safe to retry. Never touches master.db."""
     if not confirm:
-        raise RemoveBlocked("Falta confirmación explícita: no se quitó nada.", "CONFIRM_REQUIRED")
+        raise RemoveBlocked(TXT.remove_from_pha_v1.falta_confirmacion_explicita_no_se, "CONFIRM_REQUIRED")
     registry_path = Path(registry_path) if registry_path is not None else DEFAULT_REGISTRY_PATH
     new_library_dir = Path(new_library_dir) if new_library_dir is not None else NEW_LIBRARY_DIR
     registry = TrackRegistry.load(registry_path)
     entry = registry.get_track(registry_track_id)
     if entry is None:
-        raise RemoveBlocked("Ese tema ya no está en el registro de PHA.", "NOT_FOUND")
+        raise RemoveBlocked(TXT.remove_from_pha_v1.ese_tema_ya_no_esta, "NOT_FOUND")
     content_id = entry.rekordbox.content_id if entry.rekordbox else None
     track_id = entry.analysis.track_id if entry.analysis else None
     audio_path = entry.path.current_audio_path if entry.path else None

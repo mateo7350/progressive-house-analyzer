@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 import track_fingerprint_v1 as tf  # noqa: E402
 from pha_data_paths_v1 import HARM_PLAN_STORE_DIR as DEFAULT_STORE_DIR  # noqa: E402
+from texts_v1 import TXT  # noqa: E402
 
 VIGENTE = "vigente"
 DESACTUALIZADO = "desactualizado"
@@ -114,7 +115,7 @@ def status(content_id: str, current_fingerprints: dict | None, directory: Path |
     or one where fingerprints genuinely could not be computed) skips the staleness check and falls straight
     through to its own failed_reason/blocked_info, same as before this round."""
     if current_fingerprints is None:
-        return {"status": PENDIENTE, "detail": "sin grilla o audio legible para calcular huellas"}
+        return {"status": PENDIENTE, "detail": TXT.harm_plan_store_v1.sin_grilla_o_audio_legible}
     doc = load(content_id, directory)
     if doc is None:
         return {"status": PENDIENTE, "detail": "sin plan HARM calculado todavía"}

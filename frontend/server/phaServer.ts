@@ -20,6 +20,7 @@ import { chainMiddlewares, createPhaApi, PHA_IDENTITY_PATH, type PhaApi } from '
 import { createRequestGuard } from '../devserver/requestGuard'
 import { loadEnvLikeVite } from './envFile'
 import { createStaticHandler, IMMUTABLE_CACHE, REVALIDATE_CACHE } from './staticFiles'
+import { T } from '../src/texts'
 
 export const DEFAULT_PORT = 5173
 export const HOST = '127.0.0.1'
@@ -28,9 +29,9 @@ export const SHUTDOWN_TIMEOUT_MS = 5000
 export class PortInUseError extends Error {
   constructor(readonly port: number, readonly pha: boolean, readonly owner: { pid: number; name: string } | null) {
     super(pha
-      ? `La app PHA ya está abierta en el puerto ${port}.`
-      : `El puerto ${port} lo está usando otro programa${owner ? `: ${owner.name} (proceso ${owner.pid})` : ''}. ` +
-        'Cerralo, o elegí otro puerto con PHA_PORT en frontend/.env.local. No toqué nada.')
+      ? T.server.phaServer.laAppPhaYaEsta(port)
+      : T.server.phaServer.elPuertoLoEstaUsando(port, owner ? `: ${owner.name} (proceso ${owner.pid})` : '') +
+        T.server.phaServer.cerraloOElegiOtroPuerto)
   }
 }
 
@@ -141,7 +142,7 @@ export async function startPhaServer(options: PhaServerOptions = {}): Promise<Ru
       if (res.headersSent) return void res.end()
       res.statusCode = err ? 500 : 404
       res.setHeader('Content-Type', 'text/plain; charset=utf-8')
-      res.end(err ? 'Error interno.' : 'No encontrado.')
+      res.end(err ? T.server.phaServer.errorInterno : T.server.phaServer.noEncontrado)
       if (err) log(`[pha-server] error: ${String(err)}`)
     })
   })

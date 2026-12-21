@@ -28,6 +28,7 @@
 // response shapes differ, the mapping layer (bandcampCollectionProvider.ts)
 // is where that gets adjusted, not here.
 import { createHash, randomBytes } from 'node:crypto'
+import { T } from '../src/texts'
 
 export interface SubsonicCredentials {
   username: string
@@ -115,7 +116,7 @@ export async function downloadSong(creds: SubsonicCredentials, songId: string): 
   const url = `${SUBSONIC_BASE}/download.view?${params.toString()}`
   try {
     const res = await fetch(url, { headers: { 'User-Agent': 'PHA/0.1' } })
-    if (!res.ok || !res.body) return { ok: false, error: `download_failed (status ${res.status})` }
+    if (!res.ok || !res.body) return { ok: false, error: T.server.subsonicClient.downloadFailedStatus(res.status) }
     // Subsonic reports errors (e.g. an unknown song id) with HTTP 200 and a small JSON/XML document instead of
     // audio: never hand that to the caller as a file to save.
     const type = res.headers.get('content-type') ?? ''
@@ -127,7 +128,7 @@ export async function downloadSong(creds: SubsonicCredentials, songId: string): 
       } catch {
         message = /message="([^"]*)"/.exec(text)?.[1] ?? ''
       }
-      return { ok: false, error: `download_rejected: ${redact(message || 'Bandcamp no devolvió audio para esta canción', creds)}` }
+      return { ok: false, error: `download_rejected: ${redact(message || T.server.subsonicClient.bandcampNoDevolvioAudioPara, creds)}` }
     }
     return { ok: true, response: res }
   } catch (err) {

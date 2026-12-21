@@ -23,7 +23,13 @@ function walk(dir, out = []) {
   }
   return out
 }
-const sourceFiles = () => walk(path.join(FRONT, 'src')).filter((f) => !SKIP_FILE.test(rel(f)))
+// the server's files (devserver/, server/): a message a person reads vs. what only a developer reads
+const isServerFile = (file) => /^(devserver|server)\//.test(rel(file))
+// developer-only text, never shown on a screen: protocol errors, parsers, log lines, seed data, shell commands
+const DEV_ONLY_FILES = /^(devserver\/(pythonWorker|wavMetadata|discoverRecommendationsPlugin|discoverTasteMemory|trackRegistryStore|registryWriter|analysisProxyPlugin|discoverWaveformCache|requestGuard)\.ts|server\/(envFile|staticFiles)\.ts)$/
+const DEV_ONLY_CALLS = /^(console\.|log\b|\(deps\.log|this\.o\.log|this\.fail|res\.setHeader|errors\.push)/
+const sourceFiles = () => [...walk(path.join(FRONT, 'src')), ...walk(path.join(FRONT, 'devserver')), ...walk(path.join(FRONT, 'server'))]
+  .filter((f) => !SKIP_FILE.test(rel(f)) && !DEV_ONLY_FILES.test(rel(f)))
 
 // one UPPERCASE word is a code (GET, READY, PINK) unless it is one the screens show
 const SPANISH_UPPER = new Set(['REINTENTAR', 'PUNTOS', 'EMPEZAR', 'DIFICULTAD', 'TEMA', 'EXTREMA', 'MEDIA', 'SIGUIENTE', 'ENVIAR', 'TIEMPOS', 'RESULTADO', 'RECORDADO', 'COINCIDEN', 'EMPAREJADOS', 'ESTRUCTURA', 'INCORRECTO', 'CORRECTO', 'MAL', 'ACEPTABLE', 'CONFIRMAR', 'RACHA', 'PENDIENTE', 'FÁCIL', 'DIFÍCIL'])
@@ -87,11 +93,22 @@ function scanFile(file, source) {
   const src = source ?? fs.readFileSync(file, 'utf8')
   const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
   const found = []
+  const server = isServerFile(file)
   const add = (node, kind, value, extra = {}) => found.push({ file: rel(file), line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1, kind, value, node, sf, ...extra })
   const visit = (n) => {
     if (ts.isJsxText(n)) {
       const v = jsxValue(n.text)
       if (v && hasLetters(v) && !/^[{}()<>&;·•|/\\,.:\-–—…+*=?!¿¡'"«»\s\d]*$/.test(v)) add(n, 'jsx', v)
+    } else if (server && (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateExpression(n))) {
+      // server: every sentence that is not developer-only text (a log line, an exception, a list of words, a command)
+      const text = ts.isTemplateExpression(n) ? n.head.text + n.templateSpans.map((x) => '\0' + x.literal.text).join('') : n.text
+      const plain = text.replace(/\0/g, ' ')
+      const p = n.parent
+      const call = ts.isCallExpression(p) ? p.expression.getText() : ts.isNewExpression(p) ? 'new ' + p.expression.getText() : ''
+      const dev = ts.isImportDeclaration(p) || ts.isLiteralTypeNode(p) || ts.isArrayLiteralExpression(p) || ts.isCaseClause(p) || DEV_ONLY_CALLS.test(call) || /^new \w*Error$/.test(call)
+        || ts.isTemplateSpan(p) || (ts.isPropertyAssignment(p) && p.name === n) || (ts.isBinaryExpression(p) && /^(===|!==|==|!=)$/.test(p.operatorToken.getText()))
+        || (ts.isPropertyAssignment(p) && /^(artist|userAgent|accept|referer|origin)$/.test(p.name.getText()))
+      if (!dev && isSentence(plain) && !CSS_LIKE.test(plain) && !/^(https?:|\/|[a-z-]+\/)/.test(plain) && !/^(GET|POST|HEAD|Mozilla\/)/.test(plain)) add(n, 'server', text)
     } else if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateExpression(n)) {
       if (ts.isTemplateExpression(n) || !(ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n))) {
         const ctx = context(n)

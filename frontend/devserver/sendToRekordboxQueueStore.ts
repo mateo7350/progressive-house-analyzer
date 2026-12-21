@@ -16,6 +16,7 @@
 //     same way (never killed/trusted by name).
 import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { T } from '../src/texts'
 
 type SendQueueItemStatus = 'queued' | 'running' | 'blocked_rekordbox_open' | 'done' | 'failed'
 
@@ -105,7 +106,7 @@ export function markFailed(doc: SendQueueDocument, id: string, error: string): S
  * ISO timestamp the caller computed (now + the retry interval); nextRunnable() won't pick this item again before
  * then. */
 export function markBlockedRekordboxOpen(doc: SendQueueDocument, id: string, retryAt: string): SendQueueDocument {
-  return withItem(doc, id, { status: 'blocked_rekordbox_open', error: 'Rekordbox está abierto - cerralo para que el envío siga solo.', nextRetryAt: retryAt })
+  return withItem(doc, id, { status: 'blocked_rekordbox_open', error: T.server.sendToRekordboxQueueStore.rekordboxEstaAbiertoCerraloPara, nextRetryAt: retryAt })
 }
 
 export function resumeQueue(doc: SendQueueDocument): SendQueueDocument {
