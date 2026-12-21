@@ -201,6 +201,8 @@ test('Biblioteca: «Agregar archivos» cancelled, a row of an unanalyzed import 
   await expect(page.getByText('1 seleccionados')).toBeVisible()
   await row.locator('td').nth(1).click()
   await expect(page.getByText('0 seleccionados')).toBeVisible()
+  await row.locator('td').first().click({ position: { x: 1, y: 1 } }) // beside the box, in its own cell: nothing happens
+  await expect(page.getByText('0 seleccionados')).toBeVisible()
   await row.locator('input[type="checkbox"]').check()
   await expect(page.getByText('1 seleccionados')).toBeVisible()
 

@@ -40,6 +40,7 @@ test('Barra de análisis: Detener, Pausar/Reanudar, Quitar, Reintentar and Cerra
       { id: 'd', label: 'Tema fallido D', status: 'failed', error: 'se cortó' },
     ],
   }
+  await fakeQueue(page, '/api/tracks/send-queue', { paused: false, items: [] }, []) // the other bar stays empty
   await fakeQueue(page, '/api/pha-analysis/queue', queue, calls)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByText('Análisis: 0 de 4')).toBeVisible({ timeout: 30_000 })
@@ -79,16 +80,21 @@ test('Barra de «Enviar a Rekordbox»: Detener, Cancelar (en cola, pendiente, fa
       { id: 'q', label: 'Envío en cola', status: 'queued' },
       { id: 'k', label: 'Envío pendiente de cerrar', status: 'blocked_rekordbox_open' },
       { id: 'f', label: 'Envío fallido', status: 'failed', error: 'no se pudo' },
+      { id: 'g', label: 'Envío fallido para cancelar', status: 'failed', error: 'tampoco' },
     ],
   }
+  await fakeQueue(page, '/api/pha-analysis/queue', { paused: false, items: [] }, []) // the other bar stays empty
   await fakeQueue(page, '/api/tracks/send-queue', queue, calls)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('Enviando a Rekordbox: 0 de 4')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Enviando a Rekordbox: 0 de 5')).toBeVisible({ timeout: 30_000 })
 
   await page.getByRole('button', { name: 'Cancelar', exact: true }).first().click() // the queued one
   await expect(page.getByText('Envío en cola')).toHaveCount(0)
   await page.getByRole('button', { name: 'Cancelar', exact: true }).first().click() // the one waiting for Rekordbox to close
   await expect(page.getByText('Envío pendiente de cerrar')).toHaveCount(0)
+  await page.locator('div', { hasText: 'Envío fallido para cancelar' }).filter({ has: page.getByRole('button', { name: 'Reintentar' }) }).last()
+    .getByRole('button', { name: 'Cancelar', exact: true }).click() // a failed one is cancelled with its own button
+  await expect(page.getByText('Envío fallido para cancelar')).toHaveCount(0)
   await page.getByRole('button', { name: 'Reintentar', exact: true }).click()
   await expect(page.getByText('Envío fallido'), 'retried: it is queued again').toBeVisible()
   await expect(page.getByText('no se pudo')).toHaveCount(0)
@@ -103,5 +109,5 @@ test('Barra de «Enviar a Rekordbox»: Detener, Cancelar (en cola, pendiente, fa
   await expect(page.getByText(/el registro quedó con aviso/)).toBeVisible()
   await page.getByRole('button', { name: 'Cerrar', exact: true }).click()
   await expect(page.getByText(/^Enviado a Rekordbox/)).toHaveCount(0)
-  expect(calls).toEqual(expect.arrayContaining(['remove q', 'remove k', 'retry f', 'remove f', 'stop', 'remove x', 'remove y']))
+  expect(calls).toEqual(expect.arrayContaining(['remove q', 'remove k', 'remove g', 'retry f', 'remove f', 'stop', 'remove x', 'remove y']))
 })

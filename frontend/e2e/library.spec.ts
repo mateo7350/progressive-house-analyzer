@@ -62,6 +62,11 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
   await expect(page.getByText('0 seleccionados')).toBeVisible()
   await rows(page).nth(1).locator('td').nth(2).click()
   await expect(page.getByText('1 seleccionados'), 'clicking the row selects it').toBeVisible()
+  await rows(page).nth(1).locator('td').first().click({ position: { x: 1, y: 1 } }) // the checkbox's own cell: a click beside the box does nothing
+  await expect(page.getByText('1 seleccionados')).toBeVisible()
+  await rows(page).nth(1).locator('td').nth(2).click()
+  await expect(page.getByText('0 seleccionados')).toBeVisible()
+  await rows(page).nth(1).locator('td').nth(2).click()
   await expect(page.locator('[data-track-detail]'), 'in selection mode no detail opens').toHaveCount(0)
   await page.getByRole('button', { name: 'Cancelar selección' }).click()
   await expect(page.getByRole('button', { name: 'Seleccionar temas' })).toBeVisible()

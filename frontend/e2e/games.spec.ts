@@ -148,3 +148,87 @@ test('Entrenamiento · «Pivot libre y energía»: both tracks, timer, tolerance
   await expect(button(page, 'EMPEZAR'), 'CAMBIAR TEMAS goes back to the menu').toBeVisible()
   expect(problems).toEqual([])
 })
+
+test('Entrenamiento · «Planificar una mezcla» (options, returns, memory test from the booth and its loops)', async ({ page }) => {
+  const problems = problemsOf(page)
+  await openGame(page, 'Planificar una mezcla')
+  await page.evaluate(() => localStorage.removeItem('mixtrainer.fullMixPlanning.guidance'))
+  const [a, b] = [page.locator('select').nth(0), page.locator('select').nth(1)]
+  await expect(a).toBeVisible({ timeout: 120_000 })
+  const ids = await a.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))
+  const withCues: string[] = []
+  for (const id of ids) {
+    const body = (await (await page.request.get(`${BASE}/api/pha-analysis/memory-cues?trackId=${id}`)).json()) as { exists: boolean }
+    if (body.exists) withCues.push(id)
+    if (withCues.length === 2) break
+  }
+  expect(withCues.length, 'two tracks with a plan').toBe(2)
+  await a.selectOption(withCues[0]!); await b.selectOption(withCues[1]!)
+
+  // the options screen: every aid toggles, «← Volver» goes back to the menu
+  await button(page, 'Empezar').click()
+  for (const label of ['Dejar a la vista las marcas de Pivot', 'Dejar a la vista la marca de Play', 'Dejar a la vista la marca de Close', 'Mostrar guías de cuadratura']) {
+    const box = page.getByLabel(label)
+    const was = await box.isChecked()
+    await box.click()
+    expect(await box.isChecked(), `«${label}» toggles`).toBe(!was)
+    await box.click()
+    expect(await box.isChecked()).toBe(was)
+  }
+  await button(page, '← Volver').click()
+  await expect(a, 'back at the menu').toBeVisible()
+  await button(page, 'Empezar').click()
+  await button(page, 'Empezar').click()
+
+  const canvas = (i: number): Locator => page.locator('canvas').nth(i)
+  await expect(page.getByRole('heading', { name: 'Marcá los Pivot' })).toBeVisible({ timeout: 120_000 })
+  await clickAt(canvas(1), 0.4); await clickAt(canvas(3), 0.3)
+  await button(page, 'Confirmar Pivot').click()
+  await clickAt(canvas(1), 0.2)
+  await page.locator('input[type="number"]').fill('4')
+  await button(page, 'ENVIAR').click()
+  await button(page, 'Seguir con el cierre').click()
+  // «← Volver» of the close screen goes back to the result of Play, which continues again
+  await button(page, '← Volver').click()
+  await expect(page.getByText('Punto de Play:')).toBeVisible()
+  await button(page, 'Seguir con el cierre').click()
+  await clickAt(canvas(3), 0.8)
+  await page.getByRole('button', { name: /^Confirmar el cierre de A/ }).click()
+
+  // the booth: ◁ and ▷ both change PRE/POST; «← Volver» goes back to the close; the memory test starts from here
+  await expect(page.getByText('Armá la mezcla')).toBeVisible()
+  const phase = page.getByTitle('Cambiar entre PRE y POST').first().locator('xpath=following-sibling::div[1]')
+  const phase0 = await phase.innerText()
+  await page.getByRole('button', { name: '◁' }).first().click()
+  expect(await phase.innerText(), '◁ changes the phase').not.toBe(phase0)
+  await page.getByRole('button', { name: '▷' }).first().click()
+  expect(await phase.innerText(), '▷ changes it back').toBe(phase0)
+  await button(page, '← Volver').click()
+  await expect(page.getByRole('button', { name: /^Confirmar el cierre de A/ })).toBeVisible()
+  await page.getByRole('button', { name: /^Confirmar el cierre de A/ }).click()
+  await expect(button(page, 'Prueba de memoria'), 'the memory test needs sections to remember').toBeDisabled()
+  const add = page.getByTitle('Agregar sección')
+  await add.nth(0).click(); await add.nth(1).click() // PRE ...
+  await page.getByTitle('Cambiar entre PRE y POST').first().click()
+  await add.nth(0).click(); await add.nth(1).click() // ... and POST
+  await button(page, 'Prueba de memoria').click()
+  await expect(page.locator('canvas'), 'the memory test has no waveforms').toHaveCount(0)
+
+  // the loop of a step: side, section, length and repetitions are each editable
+  await page.getByRole('button', { name: '+ Agregar paso de mezcla' }).first().click()
+  await button(page, '+ Agregar loop').click()
+  const loop = button(page, 'Quitar loop').locator('xpath=ancestor::div[1]')
+  const side = loop.locator('select').nth(0)
+  await side.selectOption('B')
+  await expect(side).toHaveValue('B')
+  await button(page, '+ agregar sección A').click()
+  await page.getByPlaceholder('#').nth(0).fill('1'); await page.getByPlaceholder('Q').nth(0).fill('1')
+  await side.selectOption('A')
+  const section = loop.locator('select').nth(1)
+  await section.selectOption({ index: 1 })
+  expect(await section.inputValue(), 'a section of that side is chosen').not.toBe('')
+  const length = loop.getByRole('textbox').nth(0); const count = loop.getByRole('textbox').nth(1)
+  await length.fill('2'); await expect(length).toHaveValue('2')
+  await count.fill('3'); await expect(count).toHaveValue('3')
+  expect(problems).toEqual([])
+})
