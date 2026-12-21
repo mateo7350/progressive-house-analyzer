@@ -1,0 +1,143 @@
+// «Biblioteca» (read-only parts): search, filters, check, selection, detail, phases and the «Sacar tema» dialog closed
+// every way, clicked for real in the sandbox (:5199). Nothing here removes anything: the dialog is only ever cancelled.
+import { type Page } from '@playwright/test'
+import { test, expect } from './fixtures'
+
+const BASE = process.env.PHA_E2E_BASE ?? 'http://localhost:5199'
+if (!/:5199$/.test(BASE)) throw new Error(`refusing to run against ${BASE}: only the sandbox server on :5199`)
+
+const rows = (page: Page) => page.locator('[data-playlist-table] [data-track-row]')
+async function openWarm(page: Page): Promise<void> {
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await page.locator('nav button', { hasText: 'Biblioteca' }).first().click()
+  await page.locator('[data-playlist-rail] button', { hasText: 'Warm' }).click({ timeout: 120_000 })
+  await expect(rows(page).first()).toBeVisible({ timeout: 120_000 })
+}
+
+test('Biblioteca: search and its clear button, the «Secciones» filter, «Actualizar estados»', async ({ page }) => {
+  await openWarm(page)
+  const all = await rows(page).count()
+  expect(all).toBeGreaterThan(1)
+  const firstTitle = ((await rows(page).first().innerText()).split('\n')[0] ?? '').trim()
+  const search = page.getByPlaceholder('Buscar título o artista')
+  await search.fill(firstTitle.slice(0, 6))
+  await expect(page.getByText(`Filtro activo: "${firstTitle.slice(0, 6)}"`)).toBeVisible()
+  expect(await rows(page).count(), 'the search narrows the list').toBeLessThanOrEqual(all)
+  await search.fill('zzzz-no-existe')
+  await expect(rows(page)).toHaveCount(0)
+  await page.getByText(/^Filtro activo/).locator('button').click()
+  await expect(search).toHaveValue('')
+  await expect(rows(page), 'clearing brings every track back').toHaveCount(all)
+
+  // «Secciones» filter: choosing a state keeps only those tracks (the count in its own button), choosing it again lifts it
+  const buttons = page.locator('[data-sections-filter] button')
+  const n = await buttons.count()
+  expect(n).toBeGreaterThan(1)
+  let tried = 0
+  for (let i = 0; i < n; i++) {
+    const b = buttons.nth(i)
+    const count = Number(((await b.innerText()).match(/\((\d+)\)/) ?? ['', '0'])[1])
+    await b.click()
+    await expect(rows(page), `«${(await b.innerText()).trim()}» shows exactly its tracks`).toHaveCount(count)
+    await b.click()
+    await expect(rows(page)).toHaveCount(all)
+    tried++
+  }
+  expect(tried).toBe(n)
+
+  const refresh = page.getByRole('button', { name: 'Actualizar estados' })
+  await refresh.click()
+  await expect(refresh, 'it is busy while it checks').toBeDisabled()
+  await expect(refresh, 'the check finishes').toBeEnabled({ timeout: 300_000 })
+})
+
+test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (cues, rails) and «Sacar tema» closed every way', async ({ page }) => {
+  await openWarm(page)
+  // selection: the checkbox cell does not also open/toggle twice; the row click toggles
+  await page.getByRole('button', { name: 'Seleccionar temas' }).click()
+  const box = rows(page).first().locator('input[type="checkbox"]')
+  await box.check()
+  await expect(page.getByText('1 seleccionados')).toBeVisible()
+  await box.uncheck()
+  await expect(page.getByText('0 seleccionados')).toBeVisible()
+  await rows(page).nth(1).locator('td').nth(2).click()
+  await expect(page.getByText('1 seleccionados'), 'clicking the row selects it').toBeVisible()
+  await expect(page.locator('[data-track-detail]'), 'in selection mode no detail opens').toHaveCount(0)
+  await page.getByRole('button', { name: 'Cancelar selección' }).click()
+  await expect(page.getByRole('button', { name: 'Seleccionar temas' })).toBeVisible()
+
+  // the detail
+  await rows(page).first().click()
+  const detail = page.locator('[data-track-detail]')
+  await expect(detail).toBeVisible({ timeout: 60_000 })
+  const rail = detail.locator('[data-rail="detail"]')
+  await expect(rail).toBeVisible({ timeout: 60_000 })
+  // the position is the player's seek bar (0..1000 of the track)
+  const seekBar = detail.locator('input[type="range"]')
+  await expect(seekBar).toBeEnabled({ timeout: 60_000 })
+  const [dm, ds] = ((await detail.getByText(/^\d+:\d{2} \/ \d+:\d{2}$/).innerText()).match(/\/ (\d+):(\d{2})/) ?? ['', '0', '0']).slice(1).map(Number)
+  const duration = dm! * 60 + ds!
+  const position = async (): Promise<number> => (Number(await seekBar.inputValue()) / 1000) * duration
+  const cue = detail.locator('button', { has: page.locator('span', { hasText: /^\d+:\d{2}$/ }) }).first()
+  if (await cue.count()) {
+    const [m, sec] = ((await cue.innerText()).match(/(\d+):(\d{2})/) ?? ['', '0', '0']).slice(1).map(Number)
+    await cue.click()
+    await expect.poll(async () => Math.abs((await position()) - (m! * 60 + sec!)), 'a cue jumps there').toBeLessThan(2)
+  }
+  const before = await position()
+  const b = (await rail.boundingBox())!
+  await page.mouse.move(b.x + b.width * 0.95, b.y + b.height / 2) // pressing away from the playhead jumps there
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect.poll(async () => Math.abs((await position()) - before), 'pressing on the waveform moves the position').toBeGreaterThan(0.5)
+  const pressed = await position()
+  await page.mouse.move(b.x + b.width * 0.5, b.y + b.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width * 0.1, b.y + b.height / 2, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(async () => Math.abs((await position()) - pressed), 'dragging it scrubs').toBeGreaterThan(0.5)
+
+  // the player: its own seek bar, play/pause and speed
+  await seekBar.fill('800')
+  await expect.poll(async () => Math.abs((await position()) - duration * 0.8), 'the seek bar moves the position').toBeLessThan(duration * 0.05)
+  await detail.getByRole('button', { name: 'Pausar' }).click().catch(() => undefined)
+  const play = detail.getByRole('button', { name: /^(Reproducir|Pausar)$/ })
+  const label0 = await play.getAttribute('aria-label')
+  await play.click()
+  await expect(play, 'play/pause toggles').not.toHaveAttribute('aria-label', label0 ?? '')
+  await play.click()
+  const speed = detail.getByRole('button', { name: /^Velocidad de reproducción/ })
+  const rate0 = await speed.getAttribute('data-playback-rate')
+  await speed.click()
+  await expect(speed, 'the speed changes').not.toHaveAttribute('data-playback-rate', rate0 ?? '')
+  await speed.click(); await speed.click()
+
+  // «Sacar tema»: the dialog closes with Cancelar, with the backdrop, and the choice radios change what it says
+  const dialog = page.getByRole('dialog', { name: 'Sacar tema' })
+  for (const how of ['Cancelar', 'backdrop'] as const) {
+    await detail.getByRole('button', { name: 'Sacar tema' }).click()
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Sacar', exact: true })).toBeDisabled({ timeout: 120_000 })
+    const rb = dialog.getByLabel('Sí, también de Rekordbox')
+    if (await rb.count()) {
+      await rb.check()
+      await expect(dialog.getByRole('button', { name: 'Sacar', exact: true }), 'changing the answer asks for the confirmation again').toBeDisabled()
+      await dialog.getByLabel('No, solo de PHA').check()
+    }
+    if (how === 'Cancelar') await dialog.getByRole('button', { name: 'Cancelar' }).click()
+    else await page.mouse.click(5, 5)
+    await expect(dialog).toBeHidden()
+  }
+  await detail.getByRole('button', { name: 'Cerrar detalle' }).click()
+  await expect(detail).toHaveCount(0)
+})
+
+test('Biblioteca · «Fases»: a track in a phase opens its detail', async ({ page }) => {
+  await openWarm(page)
+  await page.locator('main button', { hasText: /^Fases$/ }).click()
+  const phase = page.locator('[data-phase="Warm"] button').first()
+  await expect(phase).toBeVisible({ timeout: 120_000 })
+  await phase.click()
+  await expect(phase).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-track-detail]')).toBeVisible({ timeout: 60_000 })
+})

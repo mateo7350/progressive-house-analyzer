@@ -15,6 +15,7 @@ const RUN = String(Date.now()).slice(-6)
 const UNO = `Pantalla Uno ${RUN}`
 const DOS = `Pantalla Dos ${RUN}`
 const TRES = `Pantalla Tres ${RUN}`
+const CUATRO = `Pantalla Cuatro ${RUN}`
 
 const json = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T
 const CONFIG = join(SANDBOX, 'frontend', '.local', 'pha-config.json')
@@ -183,6 +184,42 @@ test('Biblioteca: «Sacar» (selection) of a track that is not in Rekordbox move
   expect(existsSync(join(LIBRARY, 'Eliminados', file.slice(LIBRARY.length + 1))), 'kept in Eliminados').toBe(true)
 })
 
+test('Biblioteca: «Agregar archivos» cancelled, a row of an unanalyzed import selected by click, «Enviar a Rekordbox» cancelled and then closed', async ({ page }) => {
+  await addOwnFile(page, 'cuatro.wav', CUATRO)
+  await open(page, 'Biblioteca')
+  // «Agregar archivos» → the form → «Cancelar» leaves nothing behind
+  await page.locator('input[type="file"]').setInputFiles({ name: 'cancelado.wav', mimeType: 'audio/wav', buffer: wav() })
+  await expect(page.getByText('Agregar archivo 1 de 1: cancelado.wav')).toBeVisible({ timeout: 120_000 })
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await expect(page.getByText('Agregar archivo 1 de 1')).toHaveCount(0)
+
+  // the imported track waits unanalyzed: in selection mode a click on its row selects it, the checkbox cell does not select it twice
+  await page.getByRole('button', { name: 'Seleccionar temas' }).click({ timeout: 300_000 })
+  const row = virtualRow(page, CUATRO)
+  await expect(row).toBeVisible({ timeout: 300_000 })
+  await row.locator('td').nth(1).click()
+  await expect(page.getByText('1 seleccionados')).toBeVisible()
+  await row.locator('td').nth(1).click()
+  await expect(page.getByText('0 seleccionados')).toBeVisible()
+  await row.locator('input[type="checkbox"]').check()
+  await expect(page.getByText('1 seleccionados')).toBeVisible()
+
+  // the preview, cancelled: nothing was sent
+  await page.getByRole('button', { name: /^Enviar a Rekordbox 1$/ }).click()
+  await expect(page.getByText('Vista previa - nada se escribió todavía:')).toBeVisible({ timeout: 120_000 })
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await expect(page.getByText('Vista previa - nada se escribió todavía:')).toHaveCount(0)
+  expect(entry(CUATRO)?.discover_classification?.rekordbox_status, 'cancelled: not sent').toBe('imported')
+
+  // and sent, then the report is closed
+  await page.getByRole('button', { name: /^Enviar a Rekordbox 1$/ }).click()
+  await page.getByRole('button', { name: 'Confirmar y aplicar' }).click({ timeout: 120_000 })
+  await expect(page.getByText(/^Enviado\./)).toBeVisible({ timeout: 300_000 })
+  await page.getByRole('main').getByRole('button', { name: 'Cerrar', exact: true }).click() // the report's, not the bar's
+  await expect(page.getByText(/^Enviado\./)).toHaveCount(0)
+  expect(entry(CUATRO)?.discover_classification?.rekordbox_status).toBe('sent_pending_analysis')
+})
+
 async function openSelection(page: Page, zone: 'avisos' | 'escribir' | 'revisar'): Promise<void> {
   await open(page, 'Preparar')
   await page.locator(`[data-zone="${zone}"]`).click()
@@ -203,6 +240,9 @@ async function catchRemovals(page: Page): Promise<Array<{ url: string; body: unk
 
 test('Avisos: «Sacar» on a track that is not in Rekordbox forgets it and never asks for a Rekordbox delete', async ({ page }) => {
   const sent = await catchRemovals(page)
+  await open(page, 'Preparar')
+  await expect(page.locator('[data-zone="avisos"] [data-zone-count]')).not.toHaveText('…', { timeout: 300_000 })
+  test.skip(Number((await page.locator('[data-zone="avisos"] [data-zone-count]').innerText()).trim()) === 0, 'no aviso in this data')
   await openSelection(page, 'avisos')
   const row = page.locator('[data-track-row]').filter({ has: page.getByRole('button', { name: 'Sacar' }) }).first()
   test.skip((await row.count()) === 0, 'no track without import in this data')
