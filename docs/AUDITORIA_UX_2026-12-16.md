@@ -185,3 +185,32 @@ Todo en `design-v1`, sin push y sin tocar datos reales (los archivos de `data/` 
 - **«Quitar de PHA», «Eliminar» y «Olvidar»**, reemplazados por **«Sacar tema»** (decisión 5): dos diálogos, el panel de Biblioteca y los comandos de borrar/olvidar de a uno. Arregla de paso que «Quitar de PHA» movía el archivo de audio de un tema que seguía en Rekordbox.
 
 - **Destino fijo de Ajustes** («Playlist de Rekordbox»: playlist y carpeta) con su ruta de carpetas y el archivo de configuración que leía el envío a Rekordbox. Ahora la playlist se elige al importar (Descubrir y «Agregar archivos»), sin opción por defecto: tus fases, otra playlist, una nueva o «Decidir después» (queda en «Sin playlist»).
+
+
+## Cobertura de controles (hecho, 2026-12-21)
+
+- 271 de 271 controles de la app tocados por una prueba de navegador con efecto verificado
+  (`npm run coverage:controls` falla si queda uno sin tocar). La corrida completa se confirmó estable en 4 corridas
+  seguidas: las fallas que aparecieron fueron siempre de las pruebas (orden, estado, esperas), nunca de la app.
+- **Un error real que apareció:** «Dudas · compás» daba dos colores distintos al contestar y al recalcular. Causa:
+  `cue_plan_v1._segment_costs` recorría un `set` de etiquetas, así que un empate exacto de costo lo resolvía el orden
+  interno del proceso (`PYTHONHASHSEED`). Ahora el empate lo gana la etiqueta que aparece primero en la sección. Pruebas:
+  `tests/test_cue_plan_tiebreak_v1.py` y `tests/test_plan_determinism_lint_v1.py` (el lint falla si un módulo del plan
+  recorre un `set` o usa `min`/`max` sin desempate explícito).
+- `cue_plan_v1` y `cue_plan_adapter_v1` entraron a `HARM_CODE_FILES`: si cambian, los planes guardados quedan
+  desactualizados. Se re-estamparon 201 planes sin recalcular (`restamp_harm_plans_v1.py --stamp-only --cue-plan`) y se
+  recalcularon 2 (`220139152`: un cue pasó de `200` a `100`; `46876478` quedó igual). Backup en `C:\phc\backup_harm_plans_20261221`.
+
+## Catálogo único de textos (hecho, 2026-12-21)
+
+- **Dónde:** `frontend/src/texts/` (`T.<pantalla>.<archivo>.<texto>`; `index.ts` junta todo). Una frase con valores es
+  una función (`T.library.libraryView.seleccionados(n)`); singular/plural en `T.common.elegir`.
+- **Reglas permanentes:** `devserver/__tests__/looseTexts.test.ts` falla si un componente trae un texto propio
+  (detector: `tools/text-scan.cjs`); `uiTerms.test.ts` falla si el catálogo o el código traen un término prohibido
+  (lista ampliada: aprobación, vigente, HARM, «Bloque X», melodía/ritmo como código de color, nombres de constantes).
+- **Cómo se movió:** `tools/texts-codemod.cjs` (mecánico: el valor del catálogo es exactamente lo que la pantalla mostraba).
+  Para un texto nuevo que el detector marca: `node tools/texts-codemod.cjs --file=<archivo> --apply`.
+- **Se borró:** `src/app/texts.ts` (sus textos pasaron al catálogo), «(root)» y «(untitled)» en inglés (ahora «(raíz)» y
+  «(sin título)»), «MIN_POOL=4» en un mensaje al usuario.
+- **Pendiente:** mensajes de Python y del servidor (no los mira el detector); palabras inglesas del juego de
+  mezcla (Pivot, Play, Close, «DECK A») y del decorado de `CDJScreen` (PLAYER, TRACK, TEMPO, MASTER, KEY): decide mate.
