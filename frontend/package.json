@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "coverage:controls": "node tools/control-coverage.cjs",
     "dev": "vite",
     "build": "tsc -b && vite build && npm run build:server",
     "build:server": "tsc -p tsconfig.server.json && node server/mark-commonjs.cjs",

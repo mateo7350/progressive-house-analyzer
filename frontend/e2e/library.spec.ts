@@ -91,7 +91,7 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
   }
   const before = await position()
   const b = (await rail.boundingBox())!
-  await page.mouse.move(b.x + b.width * 0.95, b.y + b.height / 2) // pressing away from the playhead jumps there
+  await page.mouse.move(b.x + b.width * (before > duration / 2 ? 0.05 : 0.95), b.y + b.height / 2) // pressing far from the playhead jumps there
   await page.mouse.down()
   await page.mouse.up()
   await expect.poll(async () => Math.abs((await position()) - before), 'pressing on the waveform moves the position').toBeGreaterThan(0.5)

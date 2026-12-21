@@ -22,3 +22,4 @@ for (const f of walk(path.join(served, 'src'))) {
 }
 console.log(missing.join('\n'))
 console.log(`${total - missing.length} of ${total} controls touched by a browser test`)
+if (missing.length) process.exitCode = 1 // a control no browser test touches fails the check
