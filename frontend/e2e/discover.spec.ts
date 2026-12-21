@@ -267,3 +267,63 @@ test('Descubrir · links: «Cargar temas» of a release, «Mirar» one link, and
   await linkInput.press('Enter')
   await expect(page.getByText(`Lanzamiento ${RUN}`, { exact: true }).first()).toBeVisible({ timeout: 60_000 })
 })
+
+test('Avisos de importación (Ver en Biblioteca, Cerrar) and the section error screen (Copiar detalle, Reintentar)', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE })
+  await mockNetwork(page, context)
+  await open(page)
+  const classify = async (title: string): Promise<Locator> => {
+    const c = card(page, title)
+    await expect(c).toBeVisible({ timeout: 60_000 })
+    await c.getByRole('button', { name: '★' }).nth(2).click()
+    await c.getByTitle('blue', { exact: true }).click()
+    await c.getByRole('combobox', { name: 'Playlist de destino' }).selectOption('later')
+    return c
+  }
+  const file = { name: 'tema.wav', mimeType: 'audio/wav', buffer: wav(1) }
+
+  // a failed import: a red notice with the reason, closed with its X
+  await page.route('**/api/bandcamp-proxy/import', (r) => json(r, { message: 'el archivo no es un wav válido' }, 400))
+  const c3 = await classify(`Disco ${RUN} 3`)
+  await c3.locator('input[type="file"]').setInputFiles(file)
+  await expect(page.getByText('No se pudo importar')).toBeVisible()
+  await expect(page.getByText('el archivo no es un wav válido').first()).toBeVisible()
+  await page.getByTitle('Cerrar', { exact: true }).click()
+  await expect(page.getByText('No se pudo importar')).toHaveCount(0)
+
+  // a good one: «Ver en Biblioteca» goes there
+  await page.route('**/api/bandcamp-proxy/import', (r) => json(r, { files: [{ audioPath: 'C:\\fixture\\ok.wav' }] }))
+  const c4 = await classify(`Disco ${RUN} 4`)
+  await c4.locator('input[type="file"]').setInputFiles(file)
+  await expect(page.getByText(/^Importado:/)).toBeVisible()
+  await page.getByRole('button', { name: 'Ver en Biblioteca' }).click()
+  await expect(page.locator('nav button', { hasText: 'Biblioteca' }).first()).toBeVisible()
+  await expect(page.getByPlaceholder(/Buscar/).first()).toBeVisible({ timeout: 60_000 })
+
+  // a render crash inside a section shows its own screen; the rest of the app keeps working
+  await page.locator('nav button', { hasText: 'Descubrir' }).first().click()
+  await expect(page.getByText(`Disco ${RUN} 0`, { exact: true })).toBeVisible({ timeout: 60_000 })
+  await page.evaluate(() => {
+    const el = [...document.querySelectorAll('button[title="Escuchar / pausar"], button[title^="Escuchar"], button[title^="Sin audio"]')][0] as HTMLElement
+    const key = Object.keys(el).find((k) => k.startsWith('__reactFiber$')) as string
+    let fiber = (el as unknown as Record<string, any>)[key] // eslint-disable-line @typescript-eslint/no-explicit-any
+    while (fiber) {
+      for (let hook = fiber.memoizedState; hook && typeof hook === 'object'; hook = hook.next) {
+        const v = hook.memoizedState
+        if (Array.isArray(v) && v.length > 5 && v[0]?.pricing && hook.queue?.dispatch) { hook.queue.dispatch([{ id: 'roto', title: 'x', artist: 'y', tags: [], sourceUrl: 'u' }]); return }
+      }
+      fiber = fiber.return
+    }
+    throw new Error('the results state was not found')
+  })
+  await expect(page.getByTestId('section-error')).toBeVisible()
+  await expect(page.getByText('Algo se rompió en «')).toBeVisible()
+  await page.getByTestId('copy-error-detail').click()
+  await expect(page.getByTestId('copy-error-detail')).toHaveText('Copiado ✓')
+  const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as { section: string; error: { message: string } }
+  expect(copied.error.message.length, 'the copied detail carries the error').toBeGreaterThan(0)
+  await expect(page.locator('nav button', { hasText: 'Biblioteca' }).first(), 'the rest of the app is still there').toBeVisible()
+  await page.getByRole('button', { name: 'Reintentar', exact: true }).click()
+  await expect(page.getByTestId('section-error')).toHaveCount(0)
+  await expect(page.getByText(`Disco ${RUN} 0`, { exact: true }), 'the section loads again').toBeVisible({ timeout: 60_000 })
+})
