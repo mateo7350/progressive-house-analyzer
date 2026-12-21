@@ -53,6 +53,7 @@ import cue_plan_adapter_v1 as cpa  # noqa: E402
 import section_marks_v1 as sm  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
 import vocal_conflict_policy_v1 as vcp  # noqa: E402 - the final policy for old-era voice answers
+from plan_texts_v1 import PTXT  # noqa: E402
 
 CUADRATURA = 32  # one quadrature = 32 pulses (matches cue_times_v1.CUADRATURA / track_plan_v1.CUADRATURA)
 _LABEL_BY_INT = {0: "PINK", 1: "RED", 2: "ORANGE", 3: "YELLOW", 4: "GREEN", 5: "AQUAMARINE", 6: "BLUE", 7: "PURPLE"}
@@ -404,8 +405,7 @@ def reconcile_global_shift(old_cue0_ms: float, grid_sorted: list[dict], shift_ba
     return {"beat_humano": beat_humano, "resolved_origin": resolved_origin, "diff": diff,
             "agrees_frase": agrees_frase, "agrees_cuadratura": agrees_cuadratura, "agrees": agrees_frase,
             "message": None if agrees_frase else
-            ("Conflicto real: tu corrección de compás guardada (global_shift) no coincide con la evidencia "
-             "nueva - escuchá y confirmá.")}
+            (PTXT.build_harm_plan_v1.conflicto_real_tu_correccion_de)}
 
 
 def load_human_vocal_answers(content_key: str, answers_dir=None) -> list[dict]:

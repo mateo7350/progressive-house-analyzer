@@ -37,6 +37,7 @@ HARM_CODE_FILES = (
     # (PYTHONHASHSEED) once gave the same section two colours in two runs; a change here must make stored plans stale.
     "scripts/product/cue_plan_adapter_v1.py",
     "scripts/product/cue_plan_v1.py",
+    "scripts/product/plan_texts_v1.py",
 )
 
 

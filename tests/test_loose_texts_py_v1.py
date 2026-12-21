@@ -1,6 +1,6 @@
 """A Spanish sentence a person reads is never a literal in the Python code: it lives in scripts/product/texts_v1.py
 (2026-12-21). Same rule as the screens' (frontend/devserver/__tests__/looseTexts.test.ts); the detector is
-scripts/dev/pytexts_v1.py. The files of the plan fingerprint wait for mate's OK (editing one makes every stored plan stale)."""
+scripts/dev/pytexts_v1.py. The words of the plan-fingerprint files live in plan_texts_v1.py, itself part of the fingerprint."""
 import sys
 import unittest
 from pathlib import Path
@@ -19,11 +19,15 @@ class LooseTextsPyTests(unittest.TestCase):
         loose = [f"{p.relative_to(ROOT).as_posix()}:{h['line']}  {h['text'][:100]!r}" for p in files for h in pt.scan(p)]
         self.assertEqual(loose, [], "move them with: python scripts/dev/pytexts_v1.py --apply")
 
-    def test_the_files_waiting_for_the_plan_fingerprint_are_exactly_the_fingerprinted_ones(self):
+    def test_the_files_of_the_plan_fingerprint_are_scanned_and_keep_their_words_in_the_fingerprinted_catalog(self):
         import track_fingerprint_v1 as tf
+        scanned = {p.relative_to(ROOT).as_posix() for p in pt.files()}
         for rel in pt.pending_files():
-            self.assertIn(rel, tf.HARM_CODE_FILES)
-            self.assertNotIn(ROOT / rel, pt.files())
+            if rel.endswith("plan_texts_v1.py"):
+                continue  # the catalog itself
+            self.assertIn(rel, scanned)
+            self.assertEqual(pt.catalog_of(ROOT / rel)[0].name, "plan_texts_v1.py")
+        self.assertIn("scripts/product/plan_texts_v1.py", tf.HARM_CODE_FILES)  # a word inside a stored plan is part of what computed it
 
     def test_the_catalog_has_no_empty_message(self):
         import texts_v1

@@ -20,6 +20,7 @@ Garantías (test_cue_times.py):
 """
 import numpy as np
 from phase_anchors_v1 import BAR
+from plan_texts_v1 import PTXT  # noqa: E402
 
 CUADRATURA = 32
 TOL_S = 0.002          # sólo redondeo numérico: los cues derivados son exactos
@@ -40,7 +41,7 @@ def derive_cue_times(grid, origin, section_starts):
         if q == 0 and idx < 0:
             idx = first_bar_index(origin)                         # T3
         if not (0 <= idx < len(grid)):
-            raise IndexError(f"cuadratura {q}: índice {idx} fuera de la grilla")
+            raise IndexError(PTXT.cue_times_v1.cuadratura_indice_fuera_de_la(q, idx))
         out.append((idx, float(grid[idx])))
     return out
 

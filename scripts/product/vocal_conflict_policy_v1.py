@@ -18,6 +18,7 @@ from __future__ import annotations
 import sys
 from datetime import datetime
 from pathlib import Path
+from plan_texts_v1 import PTXT  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
@@ -28,12 +29,12 @@ MIN_CONFLICT_OVERLAP_SECONDS = 1.0
 
 ROCE, INTERMEDIO, SUSTANCIAL = "roce", "intermedio", "sustancial"
 SUSTANCIAL_FRACTION = 0.75  # 24 of the window's 32 pulses
-REPLACED_REASON = "criterio anterior a HARM; reemplazada según la muestra escuchada el 7/12"
+REPLACED_REASON = PTXT.vocal_conflict_policy_v1.criterio_anterior_a_harm_reemplazada
 
 # 2026-12-07 - THE OFFICIAL DEFINITION OF "VOZ" (decided by the person after listening to 5 stretches; 0 of 5 were sustained voice):
 # "Voz" es algo cantado que chocaría con otra vocal en una mezcla. Los recortes cortos no cuentan.
-VOICE_DEFINITION = "Voz es algo cantado que chocaría con otra vocal en una mezcla. Los recortes cortos no cuentan."
-VOICE_QUESTION_TEXT = "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)"
+VOICE_DEFINITION = PTXT.vocal_conflict_policy_v1.voz_es_algo_cantado_que
+VOICE_QUESTION_TEXT = PTXT.vocal_conflict_policy_v1.hay_algo_cantado_que_chocaria
 
 # THE FINAL POLICY, for every voice answer of the old Vocales era (decision source LEGACY_SOURCE), in conflict or not:
 #   detector coverage < 0.30, old "hay voz"                         -> REPLACED: the plan uses the automatic voice

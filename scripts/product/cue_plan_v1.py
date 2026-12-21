@@ -26,6 +26,7 @@ Garantías (test_cue_plan.py):
 from math import inf
 from cue_budget_v1 import (NEUTRAL, VOICE, DIST_COST, NEUTRAL_OVER_COLOR,
                         COLOR_OVER_NEUTRAL, ring_dist, natural_sections)
+from plan_texts_v1 import PTXT  # noqa: E402
 
 VOICE_BRIDGE = 5.0     # por cuadratura: más caro que ocultar 2 pasos, menos que un opuesto
 MAX_BRIDGE = 2         # cuadraturas (≈ 32 s): hueco demasiado corto para meter otra voz
@@ -195,14 +196,10 @@ def message(plan, seconds_per_cuadratura=16):
         return ""
     t = lambda q: f"{int(q * seconds_per_cuadratura) // 60}:{int(q * seconds_per_cuadratura) % 60:02d}"
     m = plan["minimo_a_unir"]
-    lines = [f"Este tema necesita al menos {plan['min_cues']} cues para mostrar sus "
-             f"{plan['secciones_voz']} entradas de voz; Rekordbox admite {plan['limite']} "
-             f"(faltan {plan['faltan']}).",
-             f"Elegí al menos {m} hueco{'s' if m != 1 else ''} instrumental{'es' if m != 1 else ''} "
-             "para mostrar la voz de corrido (de más corto a más largo):"]
+    lines = [PTXT.cue_plan_v1.este_tema_necesita_al_menos(plan['min_cues'], plan['secciones_voz'], plan['limite'], plan['faltan']),
+             PTXT.cue_plan_v1.elegi_al_menos_hueco_instrumental(m, 's' if m != 1 else '', 'es' if m != 1 else '')]
     for s in plan["sugerencias"]:
         lines.append(f"  • {t(s['desde'])}–{t(s['hasta'] + 1)}: hueco de "
                      f"{s['cuadraturas']} cuadraturas, ahorra {s['ahorra_cues']} cues")
-    lines.append("Ninguna voz queda oculta: sólo se marca como voz un tramo instrumental "
-                 "entre dos voces.")
+    lines.append(PTXT.cue_plan_v1.ninguna_voz_queda_oculta_solo)
     return "\n".join(lines)

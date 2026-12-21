@@ -48,6 +48,7 @@ U8. Determinístico e independiente del orden de las anclas.
 """
 from dataclasses import dataclass, field
 from phase_anchors_v1 import Anchor, BAR
+from plan_texts_v1 import PTXT  # noqa: E402
 
 PHRASE = 16          # 4 compases (validado: 93.8% de anclas de kick, mod 16)
 MIN_SUPPORT = 2
@@ -114,7 +115,7 @@ def resolve(anchors, o_cur, rb_bar_residue=0, human_bar_residue=None,
         support = {"compás": len(anchors), "fuente_compás": "humano"}
     elif not anchors:
         return Decision(o_cur, 0, "sin_verificar", "no_evaluada", INFO,
-                        "Compás 1 según Rekordbox, sin ancla que lo verifique.",
+                        PTXT.unified_phase_v1.compas_1_segun_rekordbox_sin,
                         {"compás": 0})
     else:
         p = _agree(bar_votes)
@@ -125,8 +126,7 @@ def resolve(anchors, o_cur, rb_bar_residue=0, human_bar_residue=None,
             # Review question that wants to show the raw disagreement rather than just "no hay segundo
             # candidato". Purely additive to ``support`` - never changes which branch is taken or why.
             return Decision(o_cur, 0, "conflicto", "no_evaluada", BLOCK,
-                            "Las anclas no coinciden en dónde cae el compás 1: "
-                            "escuchá y confirmá.",
+                            PTXT.unified_phase_v1.las_anclas_no_coinciden_en,
                             {"compás": len(anchors), "bar_candidate_rb": rb_bar_residue % BAR,
                              "bar_candidate_anchor": None, "bar_votes": bar_votes})
         n_support = len(anchors) + (1 if p == rb_bar_residue % BAR else 0)  # U2
@@ -135,8 +135,7 @@ def resolve(anchors, o_cur, rb_bar_residue=0, human_bar_residue=None,
             # the (insufficiently-supported) anchor itself says - so Review can ask "¿cuál es el real?"
             # with both real numbers, never just a blocked status with no way forward.
             return Decision(o_cur, 0, "insuficiente", "no_evaluada", BLOCK,
-                            "Una sola ancla contradice el compás 1 de Rekordbox: "
-                            "escuchá y confirmá.",
+                            PTXT.unified_phase_v1.una_sola_ancla_contradice_el,
                             {"compás": n_support, "bar_candidate_rb": rb_bar_residue % BAR,
                              "bar_candidate_anchor": p})
         bar_origin = _nearest(o_cur, p, BAR)
@@ -187,7 +186,7 @@ def resolve(anchors, o_cur, rb_bar_residue=0, human_bar_residue=None,
                      + (f" y {len(kicks)} en frase)." if phrase_status == "autocorregido"
                         else ")."))
     if phrase_blocks:
-        notes.append("No pude confirmar dónde arranca la frase: escuchá y confirmá.")
+        notes.append(PTXT.unified_phase_v1.no_pude_confirmar_donde_arranca)
     severity = BLOCK if phrase_blocks else (INFO if corrected else NONE)
     msg = " ".join(notes)
     support["frase"] = len(kicks)
