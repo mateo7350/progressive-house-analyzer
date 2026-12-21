@@ -23,6 +23,7 @@ import RemoveTrackDialog from './RemoveTrackDialog'
 import { confirmLeaveMarks, setUnsavedMarks } from './unsavedMarks'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
 import { REVIEW_CLIP_PAD_SECONDS, REVIEW_SECTION_ANCHOR_ID, audibleMarker, barPulseLabel, batchWritable, cdjDetailDragMs, cdjDetailMsAtX, chipsFor, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, cueSectionSpans, initialDraftFor, draftToPayload, firstCueMs, formatMs, gridMarkers, isDirty, jumpByPulses, categoryOf, questionIndex, overviewMsAtFrac, phraseLabel, reasonLabel, triggerMarker, oldCuesStayWarning, replacedCuesWarning, vocalChangeDiff, type PreviewCue, type VocalChangeKind, toggleKeySelection, toThreeBandWaveform, writeState, type DecisionData, type DudaQuestion, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker, SECTION_GREY, SECTION_TRANSITIONS, sectionBands, sectionDraftFromSaved, emptySectionDraft, snapMark, sectionPadsSummary, closeMarkWarning, sectionLandedMessage, sectionsComplete, sectionsHaveOrderError, barAtMs, type SectionDraft, type SectionTipo, openKinds, QUEUE_KINDS, QUEUE_KIND_LABEL, AVISO_CODES, AVISO_META, avisoOf, avisoWhy as whyOfAviso, isReadyToWrite, zoneCounts, type AvisoCode, type QueueKind, type Severity, resultNotice } from './reviewLogic'
+import { T } from '../texts'
 
 // ------------------------------------------------------------------ shared state
 export interface ReviewState {
@@ -65,7 +66,7 @@ export interface ReviewState {
   removeEntries: (keys: string[]) => void
 }
 
-const CUE_BUSY = 'Esperá: se está guardando un cambio de cues.'
+const CUE_BUSY = T.prepare.reviewSection.esperaSeEstaGuardandoUn
 
 export function useReviewState(): ReviewState {
   const [entries, setEntries] = useState<ReviewEntry[]>([])
@@ -152,16 +153,16 @@ export function useReviewState(): ReviewState {
         const batch = await reviewApi.previewBatch(keys)
         if (!batch.ok) return setNotice(batch.message)
         const bad = batch.data.tracks.find((t) => !t.eligible || !t.stateHash)
-        if (bad) return setNotice(`No se escribió nada: ${bad.name}: ${bad.eligibilityReason || 'no se puede escribir'}`)
+        if (bad) return setNotice(T.prepare.reviewSection.noSeEscribioNada2(bad.name, bad.eligibilityReason || T.prepare.reviewSection.noSePuedeEscribir))
         hashes = Object.fromEntries(batch.data.tracks.map((t) => [t.key, t.stateHash as string]))
       }
       // Phase 1: the plan summary (nothing written). Refuses if a plan changed since the preview the user saw.
       const plan = await reviewApi.writePlan(keys, hashes)
       if (!plan.ok) return setNotice(plan.message)
-      if (plan.data.firstRealWriteEver) return setNotice('No se escribió nada: en esta instalación todavía no se habilitó la primera escritura real en Rekordbox, y eso no se puede hacer desde la app.')
+      if (plan.data.firstRealWriteEver) return setNotice(T.prepare.reviewSection.noSeEscribioNadaEn)
       if (plan.data.wouldWriteCount === 0) {
         const why = plan.data.summary.flatMap((r) => r.reasons).filter(Boolean).join('; ')
-        return setNotice(why ? `No se escribió nada: ${why}` : 'No se escribió nada: ningún tema tiene cambios para escribir (ya está al día).')
+        return setNotice(why ? T.prepare.reviewSection.noSeEscribioNada(why) : T.prepare.reviewSection.noSeEscribioNadaNingun)
       }
       // Phase 2: the real write (harm_write_v1.real_run), with the same fingerprints.
       const res = await reviewApi.write(keys, hashes)
@@ -256,7 +257,7 @@ export function useDudasState(onChanged?: () => void): DudasState {
     const res = await call
     setAnswering(null)
     if (!res.ok) { setAnswerError(res.message); return }
-    setNotices((n) => ({ ...n, [first.contentId]: res.data.message ?? 'Guardado.' }))
+    setNotices((n) => ({ ...n, [first.contentId]: res.data.message ?? T.prepare.reviewSection.guardado }))
     setUndoStack((s) => [...s, first.contentId])
     setQuestions((qs) => qs.filter((x) => !closed.some((c) => c.id === x.id)))
     void refresh(true)
@@ -285,7 +286,7 @@ export function useDudasState(onChanged?: () => void): DudasState {
     setAnswering(q.id)
     const res = await reviewApi.fixGrid(q.contentId)
     setAnswering(null)
-    setNotices((n) => ({ ...n, [q.contentId]: res.ok ? `${res.data.message} ${res.data.warning}` : `No se pudo corregir la grilla: ${res.message}` }))
+    setNotices((n) => ({ ...n, [q.contentId]: res.ok ? `${res.data.message} ${res.data.warning}` : T.prepare.reviewSection.noSePudoCorregirLa(res.message) }))
     if (!res.ok) return
     void refresh(true) // the question closes by itself when the recomputed plan is no longer blocked
     onChanged?.()
@@ -294,12 +295,12 @@ export function useDudasState(onChanged?: () => void): DudasState {
   const undoLast = useCallback(async (): Promise<string | null> => {
     const contentId = undoStack[undoStack.length - 1]
     if (!contentId || answering) return null
-    setAnswering(`undo:${contentId}`)
+    setAnswering(T.prepare.reviewSection.undo(contentId))
     const res = await reviewApi.undoAnswer(contentId)
     setAnswering(null)
     if (!res.ok) { setAnswerError(res.message); setUndoStack((s) => s.slice(0, -1)); return null }
     setUndoStack((s) => s.slice(0, -1))
-    setNotices((n) => ({ ...n, [contentId]: res.data.message ?? 'Deshecho.' }))
+    setNotices((n) => ({ ...n, [contentId]: res.data.message ?? T.prepare.reviewSection.deshecho }))
     await refresh(true) // the undone question is asked again
     onChanged?.()
     return contentId
@@ -388,11 +389,11 @@ function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: Re
   // Nothing is written until the box about the Rekordbox backup is ticked and the button pressed.
   const first = tracks.find((e) => (e.manualCues ?? 0) > 0) ?? tracks[0]
   const stages: Array<{ id: 'uno' | 'diez' | 'todos'; label: string; tracks: ReviewEntry[] }> = [
-    { id: 'uno', label: 'Solo uno (para probar)', tracks: first ? [first] : [] },
-    { id: 'diez', label: 'Unos diez', tracks: tracks.slice(0, 10) },
-    { id: 'todos', label: `Todos (${tracks.length})`, tracks },
+    { id: 'uno', label: T.prepare.reviewSection.soloUnoParaProbar, tracks: first ? [first] : [] },
+    { id: 'diez', label: T.prepare.reviewSection.unosDiez, tracks: tracks.slice(0, 10) },
+    { id: 'todos', label: T.prepare.reviewSection.todos2(tracks.length), tracks },
   ]
-  const [stage, setStage] = useState<'uno' | 'diez' | 'todos'>(tracks.length > 1 ? 'uno' : 'todos')
+  const [stage, setStage] = useState<'uno' | 'diez' | 'todos'>(T.common.elegir.unoTodos(tracks.length > 1))
   const [backupOk, setBackupOk] = useState(false)
   const chosen = stages.find((x) => x.id === stage)!.tracks
   const withForeign = chosen.filter((e) => (e.manualCues ?? 0) > 0)
@@ -400,8 +401,8 @@ function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: Re
   return (
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div style={{ background: colors.card, border: `1px solid ${colors.inputBorder}`, borderRadius: 10, padding: 18, width: 'min(560px, 92vw)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>Se van a escribir {chosen.length} {chosen.length === 1 ? 'tema' : 'temas'} de {scope} en Rekordbox</div>
-        <div style={{ fontSize: 12, color: colors.textDim }}>Es todo o nada. Revisá la lista por nombre:</div>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>{T.prepare.reviewSection.seVanAEscribirDe(chosen.length, T.common.elegir.temaTemas(chosen.length === 1), scope)}</div>
+        <div style={{ fontSize: 12, color: colors.textDim }}>{T.prepare.reviewSection.esTodoONadaRevisa}</div>
         {tracks.length > 1 && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {stages.map((x) => (
@@ -411,25 +412,25 @@ function WriteConfirmDialog({ tracks, scope, onCancel, onConfirm }: { tracks: Re
         )}
         {nForeign > 0 && (
           <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>
-            Hay {nForeign} {nForeign === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en {withForeign.length} {withForeign.length === 1 ? 'tema' : 'temas'} (marcados abajo): se conservan, PHA nunca los borra. Tus hot cues tampoco se tocan.
+            {T.prepare.reviewSection.hay}{nForeign} {nForeign === 1 ? T.prepare.reviewSection.memoryCueQueNoEs : T.prepare.reviewSection.memoryCuesQueNoSon}{T.prepare.reviewSection.dePhaEn}{withForeign.length} {T.common.elegir.temaTemas(withForeign.length === 1)}{T.prepare.reviewSection.marcadosAbajoSeConservanPha}
           </div>
         )}
         <ol data-write-list style={{ margin: 0, paddingLeft: 22, overflowY: 'auto', fontSize: 12, lineHeight: 1.6, border: `1px solid ${colors.rowDivider}`, borderRadius: 6, padding: '6px 6px 6px 28px' }}>
           {chosen.map((e) => (
             <li key={e.key}>
               {e.name || e.key}
-              {(e.manualCues ?? 0) > 0 && <span style={{ color: colors.warn, fontWeight: 600 }}> — conserva {e.manualCues} {e.manualCues === 1 ? 'cue que no es' : 'cues que no son'} de PHA</span>}
+              {(e.manualCues ?? 0) > 0 && <span style={{ color: colors.warn, fontWeight: 600 }}>{T.prepare.reviewSection.conserva}{e.manualCues} {e.manualCues === 1 ? T.prepare.reviewSection.cueQueNoEs : T.prepare.reviewSection.cuesQueNoSon}{T.prepare.reviewSection.dePha}</span>}
               {sectionPadsSummary(e.sectionPads, e.padNotes) && <div data-pad-note style={{ color: e.padNotes?.length ? colors.warn : colors.textDim }}>{sectionPadsSummary(e.sectionPads, e.padNotes)}</div>}
             </li>
           ))}
         </ol>
         <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: colors.text, cursor: 'pointer', lineHeight: 1.5 }}>
           <input data-write-backup type="checkbox" checked={backupOk} onChange={(e) => setBackupOk(e.target.checked)} style={{ marginTop: 2 }} />
-          <span>Entiendo que PHA hace una copia de seguridad de la base de Rekordbox antes de escribir, y que la escritura se puede deshacer desde esa copia.</span>
+          <span>{T.prepare.reviewSection.entiendoQuePhaHaceUna}</span>
         </label>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button style={smallBtn} onClick={onCancel}>Cancelar</button>
-          <button data-write-confirm disabled={!backupOk || chosen.length === 0} style={backupOk && chosen.length > 0 ? { ...buttonPrimary, background: colors.dangerSolid } : buttonDisabled} onClick={() => onConfirm(chosen.map((e) => e.key))}>Escribir {chosen.length === 1 ? 'este tema' : `estos ${chosen.length}`} en Rekordbox</button>
+          <button style={smallBtn} onClick={onCancel}>{T.prepare.reviewSection.cancelar}</button>
+          <button data-write-confirm disabled={!backupOk || chosen.length === 0} style={backupOk && chosen.length > 0 ? { ...buttonPrimary, background: colors.dangerSolid } : buttonDisabled} onClick={() => onConfirm(chosen.map((e) => e.key))}>{T.prepare.reviewSection.escribir}{chosen.length === 1 ? T.prepare.reviewSection.esteTema : T.prepare.reviewSection.estos(chosen.length)}{T.prepare.reviewSection.enRekordbox}</button>
         </div>
       </div>
     </div>
@@ -448,7 +449,7 @@ function WriteBox({ entry, state, dirty }: { entry: ReviewEntry | undefined; sta
         onClick={() => entry && state.writeKeys([entry.key])}
         style={ws.enabled ? { ...buttonPrimary, background: colors.dangerSolid } : buttonDisabled}
       >
-        Escribir en Rekordbox
+        {T.prepare.reviewSection.escribirEnRekordbox}
       </button>
       {ws.reason && <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 6, lineHeight: 1.5 }}>{ws.reason}</div>}
       {replacedCuesWarning(preview?.manualCues ?? entry?.manualCues) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginTop: 6, lineHeight: 1.5 }}>{replacedCuesWarning(preview?.manualCues ?? entry?.manualCues)}</div>}
@@ -464,8 +465,8 @@ function WriteResult({ result }: { result: NonNullable<ReviewState['lastWrite']>
   const allOk = result.writtenCount > 0 && result.pendingCount === 0
   return (
     <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: allOk ? colors.goodWash : colors.dangerWash, fontSize: 11, lineHeight: 1.6, color: colors.text }}>
-      <div style={{ fontWeight: 700, color: allOk ? colors.good : colors.warn }}>{allOk ? 'Escrito en Rekordbox' : 'Revisá el resultado'}</div>
-      <div>{result.writtenCount} escritos · {result.pendingCount} sin escribir</div>
+      <div style={{ fontWeight: 700, color: allOk ? colors.good : colors.warn }}>{allOk ? T.prepare.reviewSection.escritoEnRekordbox : T.prepare.reviewSection.revisaElResultado}</div>
+      <div>{T.prepare.reviewSection.escritosSinEscribir(result.writtenCount, result.pendingCount)}</div>
       <div>{result.message}</div>
       {rows.filter(([, r]) => r.status !== 'WRITTEN').map(([id, r]) => (
         <div key={id} style={{ color: colors.textFaint }}>{id}: {r.status}{r.reasons && r.reasons.length ? ` - ${r.reasons.join('; ')}` : ''}</div>
@@ -559,15 +560,15 @@ function Timeline({ entryKey, trackName, preview, draft, threeBand, currentTimeS
   return (
     <div style={{ marginBottom: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
-        <HelpIcon label="Cómo leer la forma de onda">
-          Arriba: zoom con la grilla de compás y beat (acento = línea brillante y sólida, beat normal = tenue y punteada). Abajo: el tema completo. Los cues muestran su color de Rekordbox. Tocá cualquiera de los dos carriles para saltar el reproductor ahí.
+        <HelpIcon label={T.prepare.reviewSection.comoLeerLaFormaDe}>
+          {T.prepare.reviewSection.arribaZoomConLaGrilla}
           <br /><br />
-          Línea punteada naranja: primer sonido audible. Línea punteada de acento: el primer cue propuesto (tu punto de referencia).
+          {T.prepare.reviewSection.lineaPunteadaNaranjaPrimerSonido}
         </HelpIcon>
       </div>
       {threeBand !== null && !threeBand.available && (
         <div style={{ fontSize: 10.5, color: colors.warn, marginBottom: 4 }}>
-          Rekordbox todavía no generó el análisis de forma de onda a color para este tema: se ve la grilla y los cues, sin el relleno de la onda.
+          {T.prepare.reviewSection.rekordboxTodaviaNoGeneroEl}
         </div>
       )}
       <div
@@ -591,10 +592,10 @@ function Timeline({ entryKey, trackName, preview, draft, threeBand, currentTimeS
         />
       </div>
       <div style={{ display: 'flex', gap: 6, margin: '6px 0', flexWrap: 'wrap' }}>
-        <button style={smallBtn} onClick={() => onJumpPulses(-32)}>◀◀ −8 compases</button>
-        <button style={smallBtn} onClick={() => onJumpPulses(-16)}>◀ −4 compases</button>
-        <button style={smallBtn} onClick={() => onJumpPulses(16)}>+4 compases ▶</button>
-        <button style={smallBtn} onClick={() => onJumpPulses(32)}>+8 compases ▶▶</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(-32)}>{T.prepare.reviewSection.t8Compases2}</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(-16)}>{T.prepare.reviewSection.t4Compases2}</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(16)}>{T.prepare.reviewSection.t4Compases}</button>
+        <button style={smallBtn} onClick={() => onJumpPulses(32)}>{T.prepare.reviewSection.t8Compases}</button>
       </div>
       <div data-rail="overview" data-highlight={focusSpans?.map((s) => s.color).join(' ')} style={{ height: 50, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
         <CDJOverview
@@ -613,7 +614,7 @@ function Timeline({ entryKey, trackName, preview, draft, threeBand, currentTimeS
         // the named bands, to the same scale as the full-track rail right above (the canvas draws no text)
         <div data-sections-strip style={{ position: 'relative', height: 18, marginTop: 3, borderRadius: 4, overflow: 'hidden', background: colors.neutralWash }}>
           {sections.bands.map((b, i) => (
-            <div key={i} title={b.name ?? 'Sin nombre: falta marcar una transición vecina'} style={{ position: 'absolute', top: 0, bottom: 0, left: `${(b.startMs / durationMs) * 100}%`, width: `${((b.endMs - b.startMs) / durationMs) * 100}%`, background: b.grey ?? 'transparent', opacity: 0.85, color: b.grey && b.grey !== SECTION_GREY[2] ? '#15181c' : '#f3f4f6', fontSize: 10.5, fontWeight: 700, lineHeight: '18px', paddingLeft: 5, whiteSpace: 'nowrap', overflow: 'hidden', borderLeft: i > 0 ? '1px solid #0b0d0f' : undefined }}>
+            <div key={i} title={b.name ?? T.prepare.reviewSection.sinNombreFaltaMarcarUna} style={{ position: 'absolute', top: 0, bottom: 0, left: `${(b.startMs / durationMs) * 100}%`, width: `${((b.endMs - b.startMs) / durationMs) * 100}%`, background: b.grey ?? 'transparent', opacity: 0.85, color: b.grey && b.grey !== SECTION_GREY[2] ? '#15181c' : '#f3f4f6', fontSize: 10.5, fontWeight: 700, lineHeight: '18px', paddingLeft: 5, whiteSpace: 'nowrap', overflow: 'hidden', borderLeft: i > 0 ? '1px solid #0b0d0f' : undefined }}>
               {b.name ?? ''}
             </div>
           ))}
@@ -649,7 +650,7 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
     const exclusivity = useContext(AudioExclusivityContext)
     const centerMs = preview ? firstCueMs(preview) : null
     const full = mode === 'full'
-    const id = `review:${entryKey}`
+    const id = T.prepare.reviewSection.review(entryKey)
     // CUE (point 2): paused -> snap to the nearest grid pulse, in place; playing -> do nothing. Deliberately not
     // the full Rekordbox CUE behavior (hold-to-preview-then-return-on-release) - just this one simplified rule,
     // as asked. Tracks its own `playing` (rather than trusting the parent's, which drives the smoothing rAF loop
@@ -667,7 +668,7 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
       getCurrentTime: () => playerRef.current?.getCurrentTime() ?? 0,
     }), [])
     if (centerMs === null) {
-      return <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>Todavía no hay un cue propuesto para escuchar.</div>
+      return <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>{T.prepare.reviewSection.todaviaNoHayUnCue}</div>
     }
     const handleCue = () => {
       if (playing || !preview) return
@@ -691,30 +692,30 @@ const CueAudioPlayer = forwardRef<ScrubbablePlayerHandle, {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
           <button
             disabled={playing}
-            title={playing ? 'CUE no hace nada mientras reproduce' : 'Ajusta la posición al beat más cercano de la grilla, sin reproducir'}
+            title={playing ? T.prepare.reviewSection.cueNoHaceNadaMientras : T.prepare.reviewSection.ajustaLaPosicionAlBeat}
             style={playing ? smallBtnDisabled : smallBtn}
             onClick={handleCue}
           >
-            CUE
+            {T.prepare.reviewSection.cue}
           </button>
           <span style={{ fontSize: 10.5, color: colors.textFaint }}>
-            {full ? 'Reproduciendo el tema completo.' : 'Fragmento alrededor del primer cue propuesto, con contexto antes y después.'}
+            {full ? T.prepare.reviewSection.reproduciendoElTemaCompleto : T.prepare.reviewSection.fragmentoAlrededorDelPrimerCue}
           </span>
           <button
-            title={full ? 'Volver al fragmento acotado alrededor del primer cue propuesto' : 'Escuchar el tema completo, para moverte libremente por él (tocando el carril de abajo, por ejemplo)'}
+            title={full ? T.prepare.reviewSection.volverAlFragmentoAcotadoAlrededor : T.prepare.reviewSection.escucharElTemaCompletoPara}
             style={full ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
             onClick={() => onModeChange(full ? 'clip' : 'full')}
           >
-            {full ? 'Volver al fragmento' : 'Escuchar completo'}
+            {full ? T.prepare.reviewSection.volverAlFragmento : T.prepare.reviewSection.escucharCompleto}
           </button>
           {onSectionsModeChange && (
             <button
               data-sections-toggle
-              title={sectionsMode ? 'Volver a la forma de onda de siempre' : 'Marcar dónde cambia la energía: Intro, Build Up, Main, Build Down, Outro'}
+              title={sectionsMode ? T.prepare.reviewSection.volverALaFormaDe : T.prepare.reviewSection.marcarDondeCambiaLaEnergia}
               style={sectionsMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
               onClick={() => onSectionsModeChange(!sectionsMode)}
             >
-              {sectionsMode ? 'Salir de Secciones' : 'Secciones'}
+              {sectionsMode ? T.prepare.reviewSection.salirDeSecciones : T.prepare.reviewSection.secciones3}
             </button>
           )}
         </div>
@@ -734,13 +735,13 @@ function TakeHotCue({ entry, state }: { entry: ReviewEntry; state: ReviewState }
     setBusy(true)
     const res = await reviewApi.takeHotCue(entry.contentId)
     setBusy(false)
-    setSaid({ key: entry.key, text: res.ok ? (res.data.message ?? 'Listo.') : res.message })
+    setSaid({ key: entry.key, text: res.ok ? (res.data.message ?? T.prepare.reviewSection.listo) : res.message })
     if (res.ok) void state.refresh()
   }
   if (!entry.takeableHotCues && !message) return null
   return (
     <div style={{ marginTop: 6 }}>
-      {!!entry.takeableHotCues && <button data-take-hotcue disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void take()}>{busy ? 'Recalculando…' : 'Tomar mi cambio como la nueva marca'}</button>}
+      {!!entry.takeableHotCues && <button data-take-hotcue disabled={busy} style={busy ? buttonDisabled : smallBtn} onClick={() => void take()}>{busy ? T.prepare.reviewSection.recalculando : T.prepare.reviewSection.tomarMiCambioComoLa}</button>}
       {message && <div data-take-hotcue-result style={{ fontSize: 11.5, color: colors.textDim, marginTop: 4, lineHeight: 1.5 }}>{message}</div>}
     </div>
   )
@@ -832,7 +833,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
 
   // ---- "Secciones" ---------------------------------------------------------------------------------------------
   const changeSectionsMode = (on: boolean) => {
-    if (!on && sectionsDirty && !window.confirm('Tenés marcas de secciones sin guardar. Si salís de Secciones se pierden. ¿Salir igual?')) return
+    if (!on && sectionsDirty && !window.confirm(T.prepare.reviewSection.tenesMarcasDeSeccionesSin)) return
     setSectionsMode(on)
     setSectionResult(null)
     setSectionMsg(null)
@@ -872,7 +873,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
   const markSection = (i: number) => {
     if (!sectionsMode || !preview) return
     const snapped = snapMark(playheadMs ?? 0, preview.grid)
-    if (!snapped) { setSectionMsg('Este tema no tiene grilla de Rekordbox: no se puede marcar.'); return }
+    if (!snapped) { setSectionMsg(T.prepare.reviewSection.esteTemaNoTieneGrilla); return }
     const text = closeMarkWarning(sectionDraft, SECTION_TRANSITIONS[i]!.tipo, snapped.ms, preview.grid)
     setSectionSel(i)
     setSectionResult(null)
@@ -891,7 +892,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
     setSectionDraft((d) => ({ ...d, [tr.tipo]: { status: 'no_existe' } }))
     setSectionSel(i)
     setSectionResult(null)
-    setSectionMsg(`${tr.label}: este tema no la tiene.`)
+    setSectionMsg(T.prepare.reviewSection.esteTemaNoLaTiene(tr.label))
   }
   const clearSection = (i: number) => {
     const tr = SECTION_TRANSITIONS[i]!
@@ -913,10 +914,10 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
     })
     const res = await reviewApi.saveSections(entry.contentId, items)
     setSectionSaving(false)
-    if (!res.ok) { setSectionResult(`No se pudo guardar: ${res.message}`); return }
+    if (!res.ok) { setSectionResult(T.prepare.reviewSection.noSePudoGuardar(res.message)); return }
     sectionBaseline.current = JSON.stringify(sectionDraft) // saved: no longer a draft
     onSectionsDirty(false)
-    setSectionResult(res.data.message ?? 'Guardado.')
+    setSectionResult(res.data.message ?? T.prepare.reviewSection.guardado)
     void state.refresh()
     void dudas.refresh()
     if (andNext && onNext) onNext()
@@ -1006,14 +1007,13 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
         <div>
           <div data-track-name style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{entry.name}</div>
           <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 10 }}>
-            {entry.proposedCues} cues propuestos
-            {nQuestions > 0 ? ` · ${nQuestions} ${nQuestions === 1 ? 'pregunta' : 'preguntas'}` : ''}
+            {T.prepare.reviewSection.cuesPropuestos(entry.proposedCues, nQuestions > 0 ? ` · ${nQuestions} ${T.common.elegir.preguntaPreguntas(nQuestions === 1)}` : '')}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-          <button data-nav-prev disabled={!onPrev} style={onPrev ? smallBtn : smallBtnDisabled} onClick={onPrev}>‹ Anterior</button>
-          <button data-nav-next disabled={!onNext} style={onNext ? smallBtn : smallBtnDisabled} onClick={onNext}>Siguiente ›</button>
-          <button style={{ ...smallBtn, color: colors.danger }} onClick={() => setRemoving(true)}>Sacar tema</button>
+          <button data-nav-prev disabled={!onPrev} style={onPrev ? smallBtn : smallBtnDisabled} onClick={onPrev}>{T.prepare.reviewSection.anterior}</button>
+          <button data-nav-next disabled={!onNext} style={onNext ? smallBtn : smallBtnDisabled} onClick={onNext}>{T.prepare.reviewSection.siguiente}</button>
+          <button style={{ ...smallBtn, color: colors.danger }} onClick={() => setRemoving(true)}>{T.prepare.reviewSection.sacarTema}</button>
           {removing && <RemoveTrackDialog selection={[{ id: entry.key, key: entry.key, path: entry.path, label: entry.name }]} onClose={() => setRemoving(false)} onDone={state.removeEntries} />}
         </div>
       </div>
@@ -1036,7 +1036,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
           {!preview && previewError && (
             <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12, marginBottom: 10 }}>
               <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
-              <span>No se pudo cargar el reproductor: {previewError}</span>
+              <span>{T.prepare.reviewSection.noSePudoCargarEl(previewError)}</span>
             </div>
           )}
           <CueAudioPlayer ref={cuePlayerRef} entryKey={entry.key} preview={preview} onTimeUpdate={setPlayheadSeconds} onPlayingChange={setCuePlaying} mode={audioMode} onModeChange={setAudioMode} sectionsMode={sectionsMode} onSectionsModeChange={changeSectionsMode} />
@@ -1059,7 +1059,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
             <div data-testid="dudas-result" style={{ fontSize: 12, color: colors.textDim, padding: '8px 10px', marginBottom: 10, borderRadius: 8, background: colors.accentWash }}>
               {resultNotice({ serverMessage: dudas.notices[entry.contentId] ?? '', remaining: dudas.questions.filter((q) => q.contentId === entry.contentId).length + (entry.status === 'vigente' && entry.flags.some((f) => f.code === 'OVER_LIMIT') ? 1 : 0), status: entry.status, wouldWrite: entry.wouldWrite })}
               {dudas.undoStack[dudas.undoStack.length - 1] === entry.contentId && (
-                <button data-undo disabled={!!dudas.answering} style={{ ...smallBtn, marginLeft: 10 }} title="Quita tu última respuesta y vuelve a preguntar (Ctrl+Z)" onClick={() => void dudas.undoLast()}>Deshacer <span style={{ opacity: 0.6 }}>Ctrl+Z</span></button>
+                <button data-undo disabled={!!dudas.answering} style={{ ...smallBtn, marginLeft: 10 }} title={T.prepare.reviewSection.quitaTuUltimaRespuestaY} onClick={() => void dudas.undoLast()}>{T.prepare.reviewSection.deshacer}<span style={{ opacity: 0.6 }}>{T.prepare.reviewSection.ctrlZ}</span></button>
               )}
             </div>
           )}
@@ -1070,7 +1070,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
               selected={sectionSel}
               grid={preview?.grid ?? []}
               playheadMs={playheadMs ?? 0}
-              unavailable={!preview ? 'Cargando el tema…' : preview.grid.length === 0 ? 'Este tema no tiene grilla de Rekordbox: no se puede marcar.' : null}
+              unavailable={!preview ? T.prepare.reviewSection.cargandoElTema : preview.grid.length === 0 ? T.prepare.reviewSection.esteTemaNoTieneGrilla : null}
               message={sectionMsg}
               confirmText={closeMark?.key === entry.key ? closeMark.text : null}
               onConfirmMark={() => { if (closeMark?.key === entry.key) placeMark(closeMark.i, closeMark.ms) }}
@@ -1093,27 +1093,27 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
               {dudas.answerError && (
                 <div data-answer-error style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, marginBottom: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12 }}>
                   <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
-                  <span>No se pudo guardar esa respuesta: {dudas.answerError}. La pregunta sigue abierta.</span>
+                  <span>{T.prepare.reviewSection.noSePudoGuardarEsa(dudas.answerError)}</span>
                 </div>
               )}
               {dudas.error ? (
                 <div style={{ display: 'flex', gap: 8, padding: '8px 10px', borderRadius: 8, background: colors.dangerWash, color: colors.danger, fontSize: 12 }}>
                   <AlertTriangle size={14} style={{ flex: 'none', marginTop: 1 }} />
-                  <span>No se pudieron leer las preguntas: {dudas.error}</span>
+                  <span>{T.prepare.reviewSection.noSePudieronLeerLas(dudas.error)}</span>
                 </div>
               ) : dudas.loading && queue.length === 0 ? (
-                <div style={{ fontSize: 12, color: colors.textFaint, padding: 8 }}>Cargando preguntas…</div>
+                <div style={{ fontSize: 12, color: colors.textFaint, padding: 8 }}>{T.prepare.reviewSection.cargandoPreguntas}</div>
               ) : !current ? (
                 <div data-no-questions style={{ fontSize: 12, color: colors.textFaint, padding: '8px 2px' }}>
-                  Este tema no tiene preguntas.{view === 'revisar' ? ' Si no quedó nada por responder, pasa solo a «Listos para escribir».' : ''}
+                  {T.prepare.reviewSection.esteTemaNoTienePreguntas}{view === 'revisar' ? T.prepare.reviewSection.siNoQuedoNadaPor : ''}
                 </div>
               ) : (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
                     <span data-question-progress style={{ fontSize: 12, color: colors.textDim, fontWeight: 600 }}>{progressText(shownIndex, queue.length, progress.sessionTotal, progress.remaining)}</span>
                     <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-                      <button data-queue-prev disabled={shownIndex === 0} style={shownIndex === 0 ? smallBtnDisabled : smallBtn} onClick={() => setQueueIndex(shownIndex - 1)} title="Pregunta anterior de este tema">←</button>
-                      <button data-queue-next disabled={shownIndex >= queue.length - 1} style={shownIndex >= queue.length - 1 ? smallBtnDisabled : smallBtn} onClick={() => setQueueIndex(shownIndex + 1)} title="Saltear: pasa a la pregunta siguiente de este tema (queda abierta)">→ Saltear</button>
+                      <button data-queue-prev disabled={shownIndex === 0} style={shownIndex === 0 ? smallBtnDisabled : smallBtn} onClick={() => setQueueIndex(shownIndex - 1)} title={T.prepare.reviewSection.preguntaAnteriorDeEsteTema}>←</button>
+                      <button data-queue-next disabled={shownIndex >= queue.length - 1} style={shownIndex >= queue.length - 1 ? smallBtnDisabled : smallBtn} onClick={() => setQueueIndex(shownIndex + 1)} title={T.prepare.reviewSection.saltearPasaALaPregunta}>{T.prepare.reviewSection.saltear}</button>
                     </span>
                   </div>
                   <QuestionCard item={current} busy={busy} closeAvailable={closeAvailable} overLimitCount={entry.proposedCues} actions={actions} keysEnabled={!adjustPanelOpen} />
@@ -1126,40 +1126,40 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
             <div style={{ marginBottom: 10 }}>
               <button data-pha-toggle aria-expanded={phaOpen} style={{ ...smallBtn, display: 'flex', alignItems: 'center', gap: 4 }} onClick={() => setPhaOpen((v) => !v)}>
                 {phaOpen ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />}
-                Qué decidió PHA ({noteCount})
+                {T.prepare.reviewSection.queDecidioPha}{noteCount})
               </button>
               {phaOpen && (
                 <div data-pha-decided style={{ marginTop: 6, padding: '10px 12px', background: colors.inputBg, borderRadius: 8, fontSize: 12, color: colors.textDim, lineHeight: 1.6 }}>
-                  <div style={{ ...grey, marginBottom: 4 }}>Cosas que PHA resolvió por su cuenta. No hay nada que responder acá.</div>
+                  <div style={{ ...grey, marginBottom: 4 }}>{T.prepare.reviewSection.cosasQuePhaResolvioPor}</div>
                   {(preview?.phaDecided ?? []).map((n, i) => <div key={i} data-pha-note={n.kind} style={{ marginBottom: 3 }}>• {n.text}</div>)}
                 </div>
               )}
             </div>
           )}
 
-          {preview && preview.afterStatus !== 'OK' && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 8 }}>Con estos cambios no se puede escribir: {preview.afterReasons.join('; ')}</div>}
+          {preview && preview.afterStatus !== 'OK' && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 8 }}>{T.prepare.reviewSection.conEstosCambiosNoSe(preview.afterReasons.join('; '))}</div>}
           {preview && replacedCuesWarning(preview.manualCues) && <div style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600, marginBottom: 8 }}>{replacedCuesWarning(preview.manualCues)}</div>}
 
           {!sectionsMode && preview && preview.vocalBefore && (() => {
             const changes = vocalChangeDiff(preview.vocalBefore, preview.after)
             const neverWritten = preview.currentInRekordbox.length === 0
-            const KIND: Record<VocalChangeKind, string> = { appeared: 'apareció', disappeared: 'desapareció', recolored: 'cambió de color', moved: 'se movió' }
-            const pos = (c: PreviewCue) => [c.bar != null ? `Compás ${c.bar}` : null, c.absolutePulse != null ? `beat ${c.absolutePulse}` : null].filter(Boolean).join(' · ') || formatMs(c.ms ?? c.simple_ms)
+            const KIND: Record<VocalChangeKind, string> = { appeared: T.prepare.reviewSection.aparecio, disappeared: T.prepare.reviewSection.desaparecio, recolored: T.prepare.reviewSection.cambioDeColor, moved: T.prepare.reviewSection.seMovio }
+            const pos = (c: PreviewCue) => [c.bar != null ? T.prepare.reviewSection.compas2(c.bar) : null, c.absolutePulse != null ? T.prepare.reviewSection.beat(c.absolutePulse) : null].filter(Boolean).join(' · ') || formatMs(c.ms ?? c.simple_ms)
             const dot = (c: PreviewCue | null) => c && <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: swatch(c.color_label), margin: '0 4px', verticalAlign: -1 }} title={c.color_label ?? ''} />
             if (changes.length === 0 && preview.after.length > 0) return null
             return (
               <div style={{ marginBottom: 10 }}>
                 <button style={{ ...smallBtn, display: 'flex', alignItems: 'center', gap: 4 }} onClick={() => setVocalChangesOpen((v) => !v)}>
                   {vocalChangesOpen ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />}
-                  Ver cambios ({changes.length}) — por tus respuestas de voz
+                  {T.prepare.reviewSection.verCambios}{changes.length}{T.prepare.reviewSection.porTusRespuestasDeVoz}
                 </button>
-                {preview.after.length === 0 && <div style={{ marginTop: 6, color: colors.warn, fontWeight: 600, fontSize: 12 }}>Con tus respuestas este tema se queda sin ningún cue propuesto.</div>}
+                {preview.after.length === 0 && <div style={{ marginTop: 6, color: colors.warn, fontWeight: 600, fontSize: 12 }}>{T.prepare.reviewSection.conTusRespuestasEsteTema}</div>}
                 {vocalChangesOpen && (
                   <div style={{ marginTop: 6, padding: '10px 12px', background: colors.accentWash, border: `1px solid ${colors.accent}`, borderRadius: 8, fontSize: 12 }}>
                     <div style={{ ...grey, marginBottom: 6 }}>
                       {neverWritten
-                        ? 'Este tema todavía no tiene cues de PHA escritos en Rekordbox: acá se compara la propuesta de antes de tus respuestas con la de ahora.'
-                        : 'Se compara la propuesta de antes de tus respuestas con la de ahora (lo que ya está escrito en Rekordbox se compara aparte).'}
+                        ? T.prepare.reviewSection.esteTemaTodaviaNoTiene
+                        : T.prepare.reviewSection.seComparaLaPropuestaDe}
                     </div>
                     {changes.map((ch, i) => (
                       <div key={i} style={{ marginBottom: 2 }}>
@@ -1175,13 +1175,13 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
           })()}
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-            <button data-cues-panel-open style={smallBtn} onClick={() => setAdjustPanelOpen(true)} title="Ver y quitar cues de este tema">⋯ Cues</button>
+            <button data-cues-panel-open style={smallBtn} onClick={() => setAdjustPanelOpen(true)} title={T.prepare.reviewSection.verYQuitarCuesDe}>{T.prepare.reviewSection.cues}</button>
           </div>
 
           {adjustPanelOpen && (
             <div
               role="complementary"
-              aria-label="Cues del tema"
+              aria-label={T.prepare.reviewSection.cuesDelTema}
               onClick={() => setAdjustPanelOpen(false)}
               style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 900, display: 'flex', justifyContent: 'flex-end' }}
             >
@@ -1190,32 +1190,32 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
                 style={{ width: 'min(440px, 94vw)', height: '100%', background: colors.card, borderLeft: `1px solid ${colors.cardBorder}`, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 4 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>Cues del tema</div>
-                  <button style={smallBtn} onClick={() => setAdjustPanelOpen(false)}>✕ Cerrar</button>
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>{T.prepare.reviewSection.cuesDelTema}</div>
+                  <button style={smallBtn} onClick={() => setAdjustPanelOpen(false)}>{T.prepare.reviewSection.cerrar}</button>
                 </div>
 
                 {preview && (
                   <div style={{ fontSize: 11.5, color: colors.textDim, lineHeight: 1.7, marginBottom: 12, padding: '8px 10px', background: colors.inputBg, borderRadius: 8 }}>
-                    <div>En la grilla de Rekordbox, el <b>compás 1</b> empieza en {formatMs(preview.bar1Ms)}.</div>
+                    <div>{T.prepare.reviewSection.enLaGrillaDeRekordbox}<b>{T.prepare.reviewSection.compas1}</b>{T.prepare.reviewSection.empiezaEn}{formatMs(preview.bar1Ms)}.</div>
                     {phraseLabel(preview) && <div style={{ color: preview.phrase?.status === 'ALIGNED' ? colors.good : colors.warn, fontWeight: 600 }}>{phraseLabel(preview)}</div>}
-                    {preview.firstAudible && <div>Primer sonido: <b>{barPulseLabel(preview.firstAudible.bar, preview.firstAudible.pulse)}</b> <span style={grey}>({formatMs(preview.firstAudible.ms)})</span></div>}
+                    {preview.firstAudible && <div>{T.prepare.reviewSection.primerSonido}<b>{barPulseLabel(preview.firstAudible.bar, preview.firstAudible.pulse)}</b> <span style={grey}>({formatMs(preview.firstAudible.ms)})</span></div>}
                   </div>
                 )}
 
                 <table data-cue-table style={{ width: '100%', fontSize: 11.5, borderCollapse: 'collapse', marginBottom: 12 }}>
                   <thead>
-                    <tr><th style={th}>#</th><th style={th}>Color</th><th style={th}>Posición</th><th /></tr>
+                    <tr><th style={th}>#</th><th style={th}>{T.prepare.reviewSection.color}</th><th style={th}>{T.prepare.reviewSection.posicion}</th><th /></tr>
                   </thead>
                   <tbody>
                     {(preview?.after ?? []).map((c, i) => (
                       <tr key={`${c.analyzer_ms}`} data-cue-row={Math.round(c.analyzer_ms)} style={{ borderTop: `1px solid ${colors.rowDivider}` }}>
                         <td style={td}>{i + 1}</td>
                         <td style={td}><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: swatch(c.color_label), marginRight: 6 }} />{c.cue}</td>
-                        <td style={td}>{c.bar != null ? `Compás ${c.bar} · ` : ''}{formatMs(c.analyzer_ms)}</td>
+                        <td style={td}>{c.bar != null ? T.prepare.reviewSection.compas(c.bar) : ''}{formatMs(c.analyzer_ms)}</td>
                         <td style={{ ...td, whiteSpace: 'nowrap', textAlign: 'right' }}>
                           {c.first
-                            ? <span style={grey}>primer cue</span>
-                            : <button data-cue-delete disabled={state.cueBusy} style={state.cueBusy ? smallBtnDisabled : smallBtn} onClick={() => void state.deleteCue(entry.key, c.analyzer_ms / 1000)}>Quitar</button>}
+                            ? <span style={grey}>{T.prepare.reviewSection.primerCue}</span>
+                            : <button data-cue-delete disabled={state.cueBusy} style={state.cueBusy ? smallBtnDisabled : smallBtn} onClick={() => void state.deleteCue(entry.key, c.analyzer_ms / 1000)}>{T.prepare.reviewSection.quitar}</button>}
                         </td>
                       </tr>
                     ))}
@@ -1223,17 +1223,17 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
                 </table>
                 {(preview?.deletedCues?.length ?? 0) > 0 && (
                   <div data-deleted-cues style={{ marginBottom: 12 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Quitados por vos</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{T.prepare.reviewSection.quitadosPorVos}</div>
                     {preview?.deletedCues?.map((d) => (
                       <div key={d.decisionId} data-deleted-cue={d.ms} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: colors.textDim, padding: '4px 6px', borderTop: `1px solid ${colors.rowDivider}` }}>
                         <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: swatch(d.colorLabel) }} />
                         <span style={{ flex: 1, textDecoration: 'line-through' }}>{formatMs(d.ms)}</span>
-                        <button data-cue-undelete disabled={state.cueBusy || !entry.contentId} style={state.cueBusy ? smallBtnDisabled : smallBtn} onClick={() => void state.undeleteCue(entry.key, entry.contentId ?? '', d.decisionId)}>Devolver</button>
+                        <button data-cue-undelete disabled={state.cueBusy || !entry.contentId} style={state.cueBusy ? smallBtnDisabled : smallBtn} onClick={() => void state.undeleteCue(entry.key, entry.contentId ?? '', d.decisionId)}>{T.prepare.reviewSection.devolver}</button>
                       </div>
                     ))}
                   </div>
                 )}
-                {state.cueBusy && <div style={{ fontSize: 11.5, color: colors.textFaint }}>Guardando y recalculando…</div>}
+                {state.cueBusy && <div style={{ fontSize: 11.5, color: colors.textFaint }}>{T.prepare.reviewSection.guardandoYRecalculando}</div>}
               </div>
             </div>
           )}
@@ -1352,10 +1352,10 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
   const saveBlock = (state.cueBusy ? CUE_BUSY : null)
   const writable = useMemo(() => batchWritable(byPlaylist).filter((e) => isReadyToWrite(e, qi)), [byPlaylist, qi])
   const scopeGroup = playlist === ALL_GROUP ? null : groups.find((g) => g.id === playlist) ?? null
-  const scopeLabel = scopeGroup ? `«${groupLabel(scopeGroup)}»` : 'todas las playlists'
+  const scopeLabel = scopeGroup ? `«${groupLabel(scopeGroup)}»` : T.prepare.reviewSection.todasLasPlaylists
   const filterSummary = [
     scopeGroup ? groupLabel(scopeGroup) : null,
-    seccFilter ? `Secciones: ${seccFilter.replace('_', ' ')}` : null,
+    seccFilter ? T.prepare.reviewSection.secciones2(seccFilter.replace('_', ' ')) : null,
   ].filter(Boolean).join(' · ')
   const pill = (active: boolean, label: string, n: number | string, onClick: () => void, testId?: string) => (
     <button key={label} data-filter-pill={testId} onClick={onClick} style={{ ...smallBtn, ...(active ? { background: colors.accent, color: colors.accentText } : {}) }}>
@@ -1364,33 +1364,33 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
   )
   const progress = { sessionTotal, remaining: remainingTotal }
   const avisoWhy = view === 'avisos' && selected ? (() => { const a = avisoOf(selected, qi); return a ? whyOfAviso(selected, a) : null })() : null
-  const emptyText = view === 'revisar' ? 'No hay temas con preguntas en este filtro.' : view === 'escribir' ? 'No hay temas listos para escribir: ninguno tiene cambios pendientes para Rekordbox.' : 'No hay avisos.'
+  const emptyText = view === 'revisar' ? T.prepare.reviewSection.noHayTemasConPreguntas : view === 'escribir' ? T.prepare.reviewSection.noHayTemasListosPara2 : T.prepare.reviewSection.noHayAvisos
 
   return (
     <div ref={sectionRef} id={REVIEW_SECTION_ANCHOR_ID} data-review-view={view} style={{ marginBottom: 24, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16, background: colors.bg }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
         {view === 'revisar' && <div style={{ fontWeight: 700, fontSize: 14 }}>
-          Para revisar <span style={{ color: colors.warn }}>({questionsReady ? `${counts.revisar.questions} ${counts.revisar.questions === 1 ? 'pregunta' : 'preguntas'} en ${counts.revisar.tracks} ${counts.revisar.tracks === 1 ? 'tema' : 'temas'}` : '…'})</span>
+          {T.prepare.reviewSection.paraRevisar}<span style={{ color: colors.warn }}>({questionsReady ? T.prepare.reviewSection.en(counts.revisar.questions, T.common.elegir.preguntaPreguntas(counts.revisar.questions === 1), counts.revisar.tracks, T.common.elegir.temaTemas(counts.revisar.tracks === 1)) : '…'})</span>
         </div>}
-        <span style={{ fontSize: 11, color: state.rekordboxOpen ? colors.warn : colors.textFaint }}>{state.rekordboxOpen ? 'Rekordbox está abierto: cerralo para escribir.' : 'Rekordbox cerrado'}</span>
+        <span style={{ fontSize: 11, color: state.rekordboxOpen ? colors.warn : colors.textFaint }}>{state.rekordboxOpen ? T.prepare.reviewSection.rekordboxEstaAbiertoCerraloPara : T.prepare.reviewSection.rekordboxCerrado}</span>
         <button style={{ ...smallBtn, marginLeft: 'auto' }} onClick={() => void state.refresh()} disabled={state.loading}>
-          <RefreshCw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />{state.loading ? 'Actualizando…' : 'Actualizar'}
+          <RefreshCw size={11} style={{ marginRight: 4, verticalAlign: -1 }} />{state.loading ? T.prepare.reviewSection.actualizando : T.prepare.reviewSection.actualizar}
         </button>
         {view === 'escribir' && writable.length > 0 && <button
           data-write-all
           style={!state.rekordboxOpen && !saveBlock ? { ...smallBtn, background: colors.dangerSolid, color: colors.accentText } : buttonDisabled}
           disabled={state.rekordboxOpen || state.writing || !!saveBlock}
-          title={state.rekordboxOpen ? 'Cerrá Rekordbox para escribir.' : undefined}
+          title={state.rekordboxOpen ? T.prepare.reviewSection.cerraRekordboxParaEscribir : undefined}
           onClick={() => setWriteConfirm(writable)}
         >
-          Escribir los {writable.length} listos de {scopeLabel}…
+          {T.prepare.reviewSection.escribirLosListosDe(writable.length, scopeLabel)}
         </button>}
         <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
-          {selectMode ? 'Cancelar selección' : 'Seleccionar'}
+          {selectMode ? T.prepare.reviewSection.cancelarSeleccion : T.prepare.reviewSection.seleccionar}
         </button>
         {selectMode && selectedKeys.size > 0 && (
           <button style={{ ...smallBtn, background: colors.dangerSolid, color: colors.accentText }} onClick={() => setBatchDialogOpen(true)}>
-            Sacar seleccionados ({selectedKeys.size})
+            {T.prepare.reviewSection.sacarSeleccionados(selectedKeys.size)}
           </button>
         )}
       </div>
@@ -1401,29 +1401,29 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
       {view === 'escribir' && (state.writing || state.rekordboxOpen || (!writable.length && counts.escribir > 0) || saveBlock) && (
         <div style={{ fontSize: 11.5, color: state.rekordboxOpen ? colors.warn : colors.textFaint, fontWeight: state.rekordboxOpen ? 600 : 400, marginBottom: 8 }}>
           {state.writing
-            ? 'Escribiendo en Rekordbox…'
+            ? T.prepare.reviewSection.escribiendoEnRekordbox
             : saveBlock
               ? saveBlock
             : state.rekordboxOpen
-              ? 'Para escribir, cerrá Rekordbox (y su Agent, el ícono junto al reloj).'
-              : `No hay temas listos para escribir en ${scopeLabel}.`}
+              ? T.prepare.reviewSection.paraEscribirCerraRekordboxY
+              : T.prepare.reviewSection.noHayTemasListosPara(scopeLabel)}
         </div>
       )}
       {view === 'escribir' && (
         <div style={{ fontSize: 11.5, color: colors.textFaint, marginBottom: 8 }}>
-          «Listo» = escribirlo cambiaría algo en Rekordbox. Un tema ya escrito y al día no aparece acá. Abrí cualquiera para ver su vista previa antes de escribir.
+          {T.prepare.reviewSection.listoEscribirloCambiariaAlgoEn}
         </div>
       )}
       {/* the sub-filter of each zone: the question types of «Para revisar» / the aviso types of «Avisos» (the same numbers as the zone cards) */}
       {view === 'revisar' && (
         <div data-kind-pills style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-          {pill(kindFilter === null, 'Todas', questionsReady ? counts.revisar.questions : '…', () => onKindFilter?.(null), 'all')}
+          {pill(kindFilter === null, T.prepare.reviewSection.todas, questionsReady ? counts.revisar.questions : '…', () => onKindFilter?.(null), 'all')}
           {QUEUE_KINDS.map((k) => pill(kindFilter === k, QUEUE_KIND_LABEL[k], questionsReady ? counts.revisar.byKind[k] : '…', () => onKindFilter?.(kindFilter === k ? null : k), k))}
         </div>
       )}
       {view === 'avisos' && (
         <div data-aviso-pills style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-          {pill(avisoFilter === null, 'Todos', counts.avisos.tracks, () => onAvisoFilter?.(null), 'all')}
+          {pill(avisoFilter === null, T.prepare.reviewSection.todos, counts.avisos.tracks, () => onAvisoFilter?.(null), 'all')}
           {AVISO_CODES.map((c) => pill(avisoFilter === c, AVISO_META[c].label, counts.avisos.byCode[c], () => onAvisoFilter?.(avisoFilter === c ? null : c), c))}
         </div>
       )}
@@ -1431,25 +1431,25 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
         <button style={smallBtn} onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen}>
           {filtersOpen ? <ChevronDown size={11} style={{ verticalAlign: -1 }} /> : <ChevronRight size={11} style={{ verticalAlign: -1 }} />}
-          {' '}Filtros{filterSummary ? ` (${filterSummary})` : ''}
+          {' '}{T.prepare.reviewSection.filtros}{filterSummary ? ` (${filterSummary})` : ''}
         </button>
         <button data-sections-session style={sectionsSession ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn}
-          title="Recorre los temas que todavía no tienen sus secciones marcadas, uno tras otro"
+          title={T.prepare.reviewSection.recorreLosTemasQueTodavia}
           onClick={() => {
             if (sectionsSession) { if (confirmLeaveMarks()) setSectionsSession(false); return }
             const first = listed.find((e) => e.status === 'vigente' && e.sectionsState !== 'completas')
             setSectionsSession(true)
             if (first) { setSeccFilter('sin_marcar'); goTo(first.key) }
           }}>
-          {sectionsSession ? 'Terminar de marcar secciones' : 'Marcar secciones'}
+          {sectionsSession ? T.prepare.reviewSection.terminarDeMarcarSecciones : T.prepare.reviewSection.marcarSecciones}
         </button>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar…" style={{ marginLeft: 'auto', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '3px 8px', fontSize: 11 }} />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={T.prepare.reviewSection.buscar} style={{ marginLeft: 'auto', background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, padding: '3px 8px', fontSize: 11 }} />
       </div>
       {filtersOpen && (
       <>
       {groups.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-          <button onClick={() => choosePlaylist(ALL_GROUP)} style={{ ...smallBtn, ...(playlist === ALL_GROUP ? { background: colors.accent, color: colors.accentText } : {}) }}>Todas</button>
+          <button onClick={() => choosePlaylist(ALL_GROUP)} style={{ ...smallBtn, ...(playlist === ALL_GROUP ? { background: colors.accent, color: colors.accentText } : {}) }}>{T.prepare.reviewSection.todas}</button>
           {groups.map((g) => (
             <button key={g.id} onClick={() => choosePlaylist(g.id)} title={groupLabel(g)} style={{ ...smallBtn, ...(playlist === g.id ? { background: colors.accent, color: colors.accentText } : {}) }}>
               {groupLabel(g)} ({g.total})
@@ -1458,8 +1458,8 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
         </div>
       )}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-        <span style={{ fontSize: 11, color: colors.textFaint }}>Secciones de energía:</span>
-        {pill(seccFilter === null, 'Todas', listed.filter((e) => e.status === 'vigente').length, () => setSeccFilter(null))}
+        <span style={{ fontSize: 11, color: colors.textFaint }}>{T.prepare.reviewSection.seccionesDeEnergia}</span>
+        {pill(seccFilter === null, T.prepare.reviewSection.todas, listed.filter((e) => e.status === 'vigente').length, () => setSeccFilter(null))}
         {(['sin_marcar', 'parciales', 'completas'] as const).map((k) => pill(seccFilter === k, k.replace('_', ' '), listed.filter((e) => e.status === 'vigente' && e.sectionsState === k).length, () => setSeccFilter(seccFilter === k ? null : k)))}
       </div>
       </>
@@ -1497,20 +1497,20 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
                   <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
                 </div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4, alignItems: 'center' }}>
-                  {view === 'revisar' && nq > 0 && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: colors.warnWash, color: colors.warn, whiteSpace: 'nowrap' }}>{nq} {nq === 1 ? 'pregunta' : 'preguntas'}</span>}
+                  {view === 'revisar' && nq > 0 && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: colors.warnWash, color: colors.warn, whiteSpace: 'nowrap' }}>{nq} {T.common.elegir.preguntaPreguntas(nq === 1)}</span>}
                   {aviso && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, whiteSpace: 'nowrap', background: AVISO_META[aviso].tone === 'danger' ? colors.dangerWash : AVISO_META[aviso].tone === 'warn' ? colors.warnWash : colors.neutralWash, color: AVISO_META[aviso].tone === 'danger' ? colors.danger : AVISO_META[aviso].tone === 'warn' ? colors.warn : colors.textDim }}>{AVISO_META[aviso].label}</span>}
                   {view !== 'avisos' && chipsFor(e).filter((c) => c.code !== 'OVER_LIMIT').map((c) => <Chip key={c.code} code={c.code} severity={c.severity} title={c.title} label={c.label} />)}
                   <span style={{ fontSize: 10, color: colors.textFaint, marginLeft: 'auto' }}>
-                    {e.status === 'vigente' ? `Secciones: ${(e.sectionsState ?? 'sin_marcar').replace('_', ' ')} · ` : ''}{e.proposedCues} cues
+                    {e.status === 'vigente' ? T.prepare.reviewSection.secciones((e.sectionsState ?? 'sin_marcar').replace('_', ' ')) : ''}{e.proposedCues}{T.prepare.reviewSection.cues2}
                   </span>
                   {view === 'escribir' && <WriteMarkPill entry={e} />}
                   {view === 'avisos' && avisoOf(e, qi) === 'sin_importar' && (
                     <span
-                      role="button" tabIndex={0} title="Sacar este tema (si no lo querés acá)"
+                      role="button" tabIndex={0} title={T.prepare.reviewSection.sacarEsteTemaSiNo}
                       style={{ ...smallBtn, fontSize: 10, padding: '1px 6px' }}
                       onClick={(ev) => { ev.stopPropagation(); setSelectedKeys(new Set([e.key])); setBatchDialogOpen(true) }}
                       onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.stopPropagation(); setSelectedKeys(new Set([e.key])); setBatchDialogOpen(true) } }}
-                    >Sacar</span>
+                    >{T.prepare.reviewSection.sacar}</span>
                   )}
                 </div>
               </button>
@@ -1525,8 +1525,8 @@ export default function ReviewSection({ state, dudas, view = 'revisar', kindFilt
           ) : (
             <div style={{ fontSize: 12, color: colors.textFaint, padding: 14 }}>
               {view === 'revisar' && visible.length > 0
-                ? <button data-start-queue style={smallBtn} onClick={() => goTo(visible[0]!.key)}>Empezar a responder: {visible[0]!.name}</button>
-                : 'Elegí un tema de la lista.'}
+                ? <button data-start-queue style={smallBtn} onClick={() => goTo(visible[0]!.key)}>{T.prepare.reviewSection.empezarAResponder(visible[0]!.name)}</button>
+                : T.prepare.reviewSection.elegiUnTemaDeLa}
             </div>
           )}
         </div>

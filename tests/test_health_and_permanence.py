@@ -163,7 +163,7 @@ class PermanenceFilesTests(unittest.TestCase):
         settings = (ROOT / "frontend" / "src" / "settings" / "SettingsView.tsx").read_text(encoding="utf-8")
         self.assertIn("HealthCheckPanel", settings)
         panel = (ROOT / "frontend" / "src" / "prepare" / "HealthCheckPanel.tsx").read_text(encoding="utf-8")
-        self.assertIn("Revisar ahora", panel)
+        self.assertIn("Revisar ahora", (ROOT / "frontend" / "src" / "texts" / "prepare.ts").read_text(encoding="utf-8"))  # the words live in the catalog
         self.assertNotIn("DELETE", panel)  # the panel only reads; there is no delete/repair call
         self.assertNotIn("method: 'POST'", panel)
 

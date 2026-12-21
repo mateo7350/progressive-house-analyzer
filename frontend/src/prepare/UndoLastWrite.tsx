@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { buttonDisabled, buttonSmall, colors } from '../app/theme'
 import { reviewApi, type LastWrite } from './reviewApi'
+import { T } from '../texts'
 
 const smallBtn = buttonSmall
 
@@ -42,22 +43,22 @@ export function UndoLastWrite({ rekordboxOpen, writing, writeMarker, onUndone }:
     <div data-undo-write style={{ marginBottom: 8, fontSize: 11.5, lineHeight: 1.6, color: colors.text }}>
       {last && !asking && (
         <button data-undo-write-open style={blocked ? buttonDisabled : smallBtn} disabled={blocked}
-          title={rekordboxOpen ? 'Cerrá Rekordbox para deshacer.' : undefined}
+          title={rekordboxOpen ? T.prepare.undoLastWrite.cerraRekordboxParaDeshacer : undefined}
           onClick={() => { setMessage(null); setAsking(true) }}>
-          Deshacer la última escritura ({n} {n === 1 ? 'tema' : 'temas'}, {new Date(last.writtenAt).toLocaleString('es-AR', { hour12: false })})
+          {T.prepare.undoLastWrite.deshacerLaUltimaEscritura2(n, T.common.elegir.temaTemas(n === 1), new Date(last.writtenAt).toLocaleString('es-AR', { hour12: false }))}
         </button>
       )}
       {last && asking && (
-        <div role="dialog" aria-label="Deshacer la última escritura" style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 8, padding: '8px 10px' }}>
-          <div>En {n === 1 ? 'este tema' : 'estos temas'}, los cues y hot cues de PHA vuelven a como estaban antes de escribir. Los tuyos no se tocan.</div>
+        <div role="dialog" aria-label={T.prepare.undoLastWrite.deshacerLaUltimaEscritura} style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 8, padding: '8px 10px' }}>
+          <div>{T.prepare.undoLastWrite.en}{n === 1 ? T.prepare.undoLastWrite.esteTema : T.prepare.undoLastWrite.estosTemas}{T.prepare.undoLastWrite.losCuesYHotCues}</div>
           <ul style={{ margin: '4px 0', paddingLeft: 18, maxHeight: 120, overflowY: 'auto' }}>
             {last.tracks.map((t) => <li key={t.contentId}>{t.name}</li>)}
           </ul>
           <div style={{ display: 'flex', gap: 8 }}>
             <button data-undo-write-confirm style={blocked ? buttonDisabled : { ...smallBtn, background: colors.dangerSolid, color: colors.accentText }} disabled={blocked} onClick={() => void undo(last)}>
-              {busy ? 'Deshaciendo…' : 'Sí, deshacer'}
+              {busy ? T.prepare.undoLastWrite.deshaciendo : T.prepare.undoLastWrite.siDeshacer}
             </button>
-            <button style={smallBtn} disabled={busy} onClick={() => setAsking(false)}>Cancelar</button>
+            <button style={smallBtn} disabled={busy} onClick={() => setAsking(false)}>{T.prepare.undoLastWrite.cancelar}</button>
           </div>
         </div>
       )}

@@ -2,6 +2,7 @@
 // one of six harmonic arcs. tests/test_color_games_match_pha.py holds this list to the tables the app writes with
 // (HARMONIC_COMPAT_STATE_COLOR_BY_BITS and harmonic_comment_v1.ARC_TEXT). Which arcs mix with which is NOT here: it
 // lives inside game 6, the only screen allowed to say it.
+import { T } from '../../texts'
 export interface MixColor {
   /** Rekordbox's colour label. */
   name: string
@@ -17,14 +18,14 @@ export interface MixColor {
 }
 
 export const COLORS: MixColor[] = [
-  { name: 'RED', hex: '#e64b4b', bits: '100', title: 'Rojo', keys: 'F/C · Dm/Am', camelot: '7–8', help: 'Arco de Fa y Do.' },
-  { name: 'ORANGE', hex: '#e88635', bits: '200', title: 'Naranja', keys: 'G/D · Em/Bm', camelot: '9–10', help: 'Arco de Sol y Re.' },
-  { name: 'YELLOW', hex: '#e2bc2d', bits: '300', title: 'Amarillo', keys: 'A/E · F#m/Dbm', camelot: '11–12', help: 'Arco de La y Mi.' },
-  { name: 'AQUAMARINE', hex: '#25cdb4', bits: '400', title: 'Aqua', keys: 'B/F# · Abm/Ebm', camelot: '1–2', help: 'Arco de Si y Fa#.' },
-  { name: 'BLUE', hex: '#3777dd', bits: '500', title: 'Azul', keys: 'Db/Ab · Bbm/Fm', camelot: '3–4', help: 'Arco de Reb y Lab.' },
-  { name: 'PURPLE', hex: '#9b59c8', bits: '600', title: 'Violeta', keys: 'Eb/Bb · Cm/Gm', camelot: '5–6', help: 'Arco de Mib y Sib.' },
-  { name: 'GREEN', hex: '#31b65b', bits: '000', title: 'Verde', keys: null, camelot: null, help: 'Neutro: sin un arco claro.' },
-  { name: 'PINK', hex: '#e86eae', bits: '010', title: 'Rosa', keys: null, camelot: null, help: 'Voz: algo cantado que chocaría con otra voz. Dos voces a la vez chocan.' },
+  { name: 'RED', hex: '#e64b4b', bits: '100', title: T.mixTrainer.colorSystem.rojo, keys: T.mixTrainer.colorSystem.fCDmAm, camelot: '7–8', help: T.mixTrainer.colorSystem.arcoDeFaYDo },
+  { name: 'ORANGE', hex: '#e88635', bits: '200', title: T.mixTrainer.colorSystem.naranja, keys: T.mixTrainer.colorSystem.gDEmBm, camelot: '9–10', help: T.mixTrainer.colorSystem.arcoDeSolYRe },
+  { name: 'YELLOW', hex: '#e2bc2d', bits: '300', title: T.mixTrainer.colorSystem.amarillo, keys: T.mixTrainer.colorSystem.aEFMDbm, camelot: '11–12', help: T.mixTrainer.colorSystem.arcoDeLaYMi },
+  { name: 'AQUAMARINE', hex: '#25cdb4', bits: '400', title: T.mixTrainer.colorSystem.aqua, keys: T.mixTrainer.colorSystem.bFAbmEbm, camelot: '1–2', help: T.mixTrainer.colorSystem.arcoDeSiYFa },
+  { name: 'BLUE', hex: '#3777dd', bits: '500', title: T.mixTrainer.colorSystem.azul, keys: T.mixTrainer.colorSystem.dbAbBbmFm, camelot: '3–4', help: T.mixTrainer.colorSystem.arcoDeRebYLab },
+  { name: 'PURPLE', hex: '#9b59c8', bits: '600', title: T.mixTrainer.colorSystem.violeta, keys: T.mixTrainer.colorSystem.ebBbCmGm, camelot: '5–6', help: T.mixTrainer.colorSystem.arcoDeMibYSib },
+  { name: 'GREEN', hex: '#31b65b', bits: '000', title: T.mixTrainer.colorSystem.verde, keys: null, camelot: null, help: T.mixTrainer.colorSystem.neutroSinUnArcoClaro },
+  { name: 'PINK', hex: '#e86eae', bits: '010', title: T.mixTrainer.colorSystem.rosa, keys: null, camelot: null, help: T.mixTrainer.colorSystem.vozAlgoCantadoQueChocaria },
 ]
 
 /** The six arcs, in the order of the wheel. */
@@ -33,7 +34,7 @@ export const ARCS: MixColor[] = COLORS.filter((c) => c.keys !== null)
 /** What a colour means, without naming the colour (an answer button must not give it away). */
 export function meaningLabel(color: MixColor): string {
   if (color.keys) return color.keys
-  return color.name === 'PINK' ? 'Voz' : 'Neutro'
+  return color.name === 'PINK' ? T.mixTrainer.colorSystem.voz : T.mixTrainer.colorSystem.neutro
 }
 
 /** Fisher-Yates shuffle, returns a new array. */

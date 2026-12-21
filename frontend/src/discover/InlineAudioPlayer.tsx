@@ -14,6 +14,7 @@ import { usePlaybackRate } from '../app/usePlaybackRate'
 import PreviewWaveform from './PreviewWaveform'
 import { apiGetOptional } from '../api/client'
 import { WaveformEnvelopeSchema } from '../api/phaSchemas'
+import { T } from '../texts'
 
 function fmt(sec: number): string {
   if (!isFinite(sec) || sec < 0) sec = 0
@@ -156,9 +157,9 @@ export default function InlineAudioPlayer({
   if (failed) {
     return (
       <div style={{ fontSize: 10.5, color: colors.textFaint, display: 'flex', gap: 8, alignItems: 'center' }}>
-        El audio no está disponible ahora.
+        {T.discover.inlineAudioPlayer.elAudioNoEstaDisponible}
         <button onClick={retry} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, fontSize: 10.5, padding: '2px 8px', cursor: 'pointer' }}>
-          Reintentar
+          {T.discover.inlineAudioPlayer.reintentar}
         </button>
       </div>
     )
@@ -170,7 +171,7 @@ export default function InlineAudioPlayer({
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <button
         onClick={togglePlay}
-        aria-label={playing ? 'Pausar' : 'Escuchar'}
+        aria-label={playing ? T.discover.inlineAudioPlayer.pausar : T.discover.inlineAudioPlayer.escuchar}
         style={{ background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, width: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}
       >
         {playing ? <Pause size={13} /> : <Play size={13} />}
@@ -192,8 +193,8 @@ export default function InlineAudioPlayer({
       </span>
       <button
         onClick={() => cyclePlaybackRate()}
-        aria-label={`Velocidad ${playbackRateLabel(rate)}`}
-        title="Velocidad: x1 → x1.5 → x2"
+        aria-label={T.discover.inlineAudioPlayer.velocidad(playbackRateLabel(rate))}
+        title={T.discover.inlineAudioPlayer.velocidadX1X15X2}
         data-playback-rate={rate}
         style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT_MONO, fontSize: 10.5, fontWeight: 700,
           background: rate === 1 ? 'transparent' : colors.accent, color: rate === 1 ? colors.textDim : colors.accentText, border: `1px solid ${rate === 1 ? colors.inputBorder : colors.accent}` }}

@@ -8,6 +8,7 @@
 // hardware glow, like the physical CDJ beat-loop buttons in the reference.
 import type { CSSProperties, ReactNode } from 'react'
 import { colors, FONT_MONO } from '../../../app/theme'
+import { T } from '../../../texts'
 
 export interface BoothSection {
   id: string
@@ -72,8 +73,8 @@ const SIZE_VALUES = [1, 4, 8, 16, 32, 64]
 const CENTER_COL_WIDTH = 114
 
 function loopLabel(beats: number): string {
-  if (beats === 32) return '32b · 1Q'
-  if (beats === 64) return '64b · 2Q'
+  if (beats === 32) return T.mixTrainer.game4BoothMixer.b321q
+  if (beats === 64) return T.mixTrainer.game4BoothMixer.b642q
   return `${beats}b`
 }
 
@@ -145,7 +146,7 @@ function SectionCard({
             e.stopPropagation()
             props.onRemove(side, section.id)
           }}
-          title="Quitar sección"
+          title={T.mixTrainer.game4BoothMixer.quitarSeccion}
           style={{ ...iconBtn, color: 'oklch(0.40 0.012 250)', fontSize: 12, fontWeight: 700 }}
         >
           ✕
@@ -204,7 +205,7 @@ function SectionCard({
           )
         })}
       </div>
-      {section.invalidLoop && <div style={{ textAlign: 'center', fontSize: 9, color: colors.danger }}>Sin loop en Main</div>}
+      {section.invalidLoop && <div style={{ textAlign: 'center', fontSize: 9, color: colors.danger }}>{T.mixTrainer.game4BoothMixer.sinLoopEnMain}</div>}
 
       <div style={{ background: 'oklch(0.07 0.006 250)', borderRadius: 8, padding: '10px 8px 6px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', gap: 10 }}>
         <LoopKnob seed={4} active={lit(4)} onTap={() => props.onLoopTap(side, section.id, 4)} />
@@ -223,7 +224,7 @@ export default function BoothMixer(props: Props) {
       ))}
       <button
         onClick={() => props.onAdd(side)}
-        title="Agregar sección"
+        title={T.mixTrainer.game4BoothMixer.agregarSeccion}
         style={{ width: 30, height: 30, borderRadius: '50%', border: `1px solid ${HW_BORDER}`, background: 'transparent', color: colors.textDim, fontSize: 14, cursor: 'pointer', alignSelf: 'center', fontFamily: 'inherit' }}
       >
         +
@@ -234,9 +235,9 @@ export default function BoothMixer(props: Props) {
   return (
     <div style={{ background: 'oklch(0.10 0.008 250)', border: `1px solid ${HW_BORDER}`, borderTop: `2px solid ${colors.accent}`, borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-        <button onClick={props.onCyclePhase} style={iconBtn} title="Cambiar entre PRE y POST">◁</button>
+        <button onClick={props.onCyclePhase} style={iconBtn} title={T.mixTrainer.game4BoothMixer.cambiarEntrePreYPost}>◁</button>
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: colors.accent }}>{props.phaseLabel}</div>
-        <button onClick={props.onCyclePhase} style={iconBtn} title="Cambiar entre PRE y POST">▷</button>
+        <button onClick={props.onCyclePhase} style={iconBtn} title={T.mixTrainer.game4BoothMixer.cambiarEntrePreYPost}>▷</button>
       </div>
       <div style={{ height: 1, background: HW_BORDER }} />
 
@@ -257,13 +258,13 @@ export default function BoothMixer(props: Props) {
       </div>
 
       <div style={{ height: 1, background: HW_BORDER }} />
-      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.05em', color: colors.textFaint, textAlign: 'center' }}>SECCIONES EMPAREJADAS</div>
+      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.05em', color: colors.textFaint, textAlign: 'center' }}>{T.mixTrainer.game4BoothMixer.seccionesEmparejadas}</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', minHeight: 26 }}>
         {props.connections.map((c) => (
           <button
             key={c.id}
             onClick={() => props.onRemoveConnection(c.id)}
-            title="Clic para quitar"
+            title={T.mixTrainer.game4BoothMixer.clicParaQuitar}
             style={{
               padding: '4px 10px',
               borderRadius: 999,
@@ -304,14 +305,14 @@ export default function BoothMixer(props: Props) {
         </button>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={props.onBack} style={{ height: 34, padding: '0 14px', borderRadius: 6, border: `1px solid ${colors.inputBorder}`, background: 'transparent', color: colors.text, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-            ← Volver
+            {T.mixTrainer.game4BoothMixer.volver}
           </button>
           <button
             onClick={props.onContinue}
             disabled={props.continueDisabled}
             style={{ flex: 1, height: 34, borderRadius: 6, border: 'none', background: colors.accent, color: colors.accentText, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
           >
-            Seguir →
+            {T.mixTrainer.game4BoothMixer.seguir}
           </button>
         </div>
       </div>

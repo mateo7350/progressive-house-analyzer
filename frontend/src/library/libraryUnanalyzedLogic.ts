@@ -3,6 +3,7 @@
 // analysis pipeline on it, so it has no cues/decision/write-mark - see LibraryView.tsx's own header comment on
 // why review.entries excludes it). Extracted here, separate from LibraryView.tsx's JSX, purely so this can be
 // unit-tested without rendering a component - same convention as reviewLogic.ts/discoverViewLogic.ts.
+import { T } from '../texts'
 export interface UnanalyzedImportInfo {
   registryTrackId: string
   audioPath: string
@@ -55,13 +56,13 @@ export function unanalyzedImportsWhileReady<T extends UnanalyzedImportInfo>(
  * status - a track that was never sent reads very differently from one that's already in Rekordbox waiting on
  * its own analysis, which reads differently again from one Rekordbox already analyzed but PHA hasn't touched). */
 const UNANALYZED_LEGEND: Record<string, string> = {
-  imported: 'No enviado a Rekordbox',
-  sent_pending_analysis: 'Esperando análisis de Rekordbox',
-  analyzed: 'Falta análisis de PHA',
+  imported: T.library.libraryUnanalyzedLogic.noEnviadoARekordbox,
+  sent_pending_analysis: T.library.libraryUnanalyzedLogic.esperandoAnalisisDeRekordbox,
+  analyzed: T.library.libraryUnanalyzedLogic.faltaAnalisisDePha,
 }
 
 export function unanalyzedLegend(rekordboxStatus: string | null): string {
-  return (rekordboxStatus && UNANALYZED_LEGEND[rekordboxStatus]) || 'Sin analizar'
+  return (rekordboxStatus && UNANALYZED_LEGEND[rekordboxStatus]) || T.library.libraryUnanalyzedLogic.sinAnalizar
 }
 
 /** The "Enviar a Rekordbox" selection resolver: a selected key is EITHER a real review.entries key (resolved via

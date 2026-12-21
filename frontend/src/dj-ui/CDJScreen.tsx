@@ -9,6 +9,7 @@ import CDJWaveform, { type WaveformMode } from './CDJWaveform'
 import CDJOverview from './CDJOverview'
 import { fmtClock, fmtElapsed, type DeckState } from './mockData'
 import type { Marker } from './markers'
+import { T } from '../texts'
 
 interface CDJScreenProps {
   deck: DeckState
@@ -60,7 +61,7 @@ export default function CDJScreen({ deck, mode, isMaster, markers, minimal, onOv
                 color: '#888',
               }}
             >
-              USB
+              {T.djUi.cDJScreen.usb}
             </div>
             <div
               style={{
@@ -76,10 +77,10 @@ export default function CDJScreen({ deck, mode, isMaster, markers, minimal, onOv
             </div>
             {deck.real && (
               <div
-                title={`Rekordbox ANLZ: ${deck.real.provenance.anlzExtFile}`}
+                title={T.djUi.cDJScreen.rekordboxAnlz(deck.real.provenance.anlzExtFile)}
                 style={{ fontSize: 8, background: '#1f6e5c', color: '#d7fff2', padding: '2px 5px', borderRadius: 2, fontWeight: 700, flex: 'none' }}
               >
-                REKORDBOX DATA
+                {T.djUi.cDJScreen.rekordboxData}
               </div>
             )}
           </div>
@@ -108,22 +109,22 @@ export default function CDJScreen({ deck, mode, isMaster, markers, minimal, onOv
         <div style={{ display: 'flex', alignItems: 'stretch', justifyContent: 'space-between', gap: 14, padding: '14px 0 8px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 10, color: '#8b8f97', minWidth: 44 }}>
             <div>
-              PLAYER
+              {T.djUi.cDJScreen.player}
               <div style={{ fontSize: 14, color: '#e8e8ea', fontWeight: 700 }}>00</div>
             </div>
             <div>
-              TRACK
+              {T.djUi.cDJScreen.track}
               <div style={{ fontSize: 14, color: '#e8e8ea', fontWeight: 700 }}>{String(deck.trackIndex).padStart(2, '0')}</div>
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 9, color: '#8b8f97', letterSpacing: 1 }}>REMAIN</div>
+            <div style={{ fontSize: 9, color: '#8b8f97', letterSpacing: 1 }}>{T.djUi.cDJScreen.remain}</div>
             <div style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>
               {fmtClock(deck.durationSeconds - deck.currentTime)}
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 9, color: '#8b8f97', letterSpacing: 1 }}>TEMPO</div>
+            <div style={{ fontSize: 9, color: '#8b8f97', letterSpacing: 1 }}>{T.djUi.cDJScreen.tempo}</div>
             <div style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace', fontSize: 16, color: '#c7c9cd', marginTop: 6 }}>±0.00%</div>
           </div>
           <div style={{ textAlign: 'right' }}>
@@ -140,7 +141,7 @@ export default function CDJScreen({ deck, mode, isMaster, markers, minimal, onOv
                   marginBottom: 2,
                 }}
               >
-                MASTER
+                {T.djUi.cDJScreen.master}
               </div>
             )}
             <div style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace', fontSize: 34, fontWeight: 700, color: '#ff8c1a', lineHeight: 1 }}>
@@ -150,12 +151,12 @@ export default function CDJScreen({ deck, mode, isMaster, markers, minimal, onOv
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 8 }}>
-          <div style={{ fontSize: 9, background: '#2a2d33', color: '#9a9ea5', padding: '3px 6px', borderRadius: 2, flex: 'none' }}>QUANTIZE 1/2</div>
+          <div style={{ fontSize: 9, background: '#2a2d33', color: '#9a9ea5', padding: '3px 6px', borderRadius: 2, flex: 'none' }}>{T.djUi.cDJScreen.quantize12}</div>
           <div style={{ flex: 1, height: 55 }}>
             <CDJOverview source={deck.waveform} real={deck.real} currentTimeSeconds={deck.currentTime} mode={mode} pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} markers={markers} minimal={minimal} onOverviewPointer={onOverviewPointer} />
           </div>
           <div style={{ textAlign: 'right', flex: 'none' }}>
-            <div style={{ fontSize: 9, color: '#8b8f97' }}>KEY</div>
+            <div style={{ fontSize: 9, color: '#8b8f97' }}>{T.djUi.cDJScreen.key}</div>
             <div style={{ fontSize: 20, fontWeight: 700 }}>{deck.key}</div>
           </div>
         </div>

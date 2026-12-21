@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { Check, X, AlertTriangle } from 'lucide-react'
 import { colors, buttonPrimary, motion } from './theme'
 import { subscribe, getNotices, dismissNotice } from './importNoticesStore'
+import { T } from '../texts'
 
 export default function ImportNoticesBar({ sidebarWidth, onViewLibrary }: { sidebarWidth: number; onViewLibrary: () => void }) {
   const notices = useSyncExternalStore(subscribe, getNotices)
@@ -27,7 +28,7 @@ export default function ImportNoticesBar({ sidebarWidth, onViewLibrary }: { side
         overflowY: 'auto',
         borderBottom: `1px solid ${colors.cardBorder}`,
         background: colors.sidebar,
-        transition: `left ${motion.base} ${motion.ease}`,
+        transition: T.app.importNoticesBar.left(motion.base, motion.ease),
       }}
     >
       {notices.map((n) => {
@@ -47,18 +48,18 @@ export default function ImportNoticesBar({ sidebarWidth, onViewLibrary }: { side
             {isError ? <AlertTriangle size={15} color={colors.danger} style={{ flex: 'none' }} /> : <Check size={15} color={colors.good} style={{ flex: 'none' }} />}
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {isError ? 'No se pudo importar' : 'Importado'}: {n.artist} – {n.title}
+                {isError ? T.app.importNoticesBar.noSePudoImportar : T.app.importNoticesBar.importado}: {n.artist} – {n.title}
               </div>
               {isError && n.message && <div style={{ fontSize: 12, color: colors.textDim, marginTop: 2 }}>{n.message}</div>}
             </div>
             {!isError && (
               <button onClick={onViewLibrary} style={{ ...buttonPrimary, flex: 'none', padding: '6px 12px', fontSize: 12 }}>
-                Ver en Biblioteca
+                {T.app.importNoticesBar.verEnBiblioteca}
               </button>
             )}
             <button
               onClick={() => dismissNotice(n.id)}
-              title="Cerrar"
+              title={T.app.importNoticesBar.cerrar}
               style={{ background: 'transparent', border: 'none', color: colors.textFaint, cursor: 'pointer', padding: 4, display: 'flex', flex: 'none' }}
             >
               <X size={14} />

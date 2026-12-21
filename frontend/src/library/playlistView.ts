@@ -5,6 +5,7 @@ import type { PlaylistView } from '../api/reviewSchemas'
 import { splitArtistTitle, type PlaylistGroup, type QuestionIndex, type ReviewEntry } from '../prepare/reviewLogic'
 import { libraryStatus, tracksOf, type LibraryStatus, type PlaylistSelection } from './libraryPlaylists'
 import { SECTIONS_LABEL, sectionsOf, type SectionsState } from './librarySections'
+import { T } from '../texts'
 
 type RbTrack = PlaylistView['tracks'][string]
 export type TreeNode = PlaylistView['tree'][number]
@@ -60,7 +61,7 @@ function makeRow(rowKey: string, contentId: string | null, entry: ReviewEntry | 
     cues, pending, segments: segmentsOf(cues, durationSeconds),
     voice: cues.length ? cues.some((c) => c.color === 'pink') : null,
     sections: entry ? sectionsOf(entry) : null,
-    status: entry ? libraryStatus(entry, qi) : { label: 'No está en PHA', tone: 'neutral' },
+    status: entry ? libraryStatus(entry, qi) : { label: T.library.playlistView.noEstaEnPha, tone: 'neutral' },
     position,
   }
 }
@@ -99,7 +100,7 @@ export function nextSort(current: Sort | null, column: SortColumn): Sort | null 
 }
 
 // Rekordbox's own key spellings, in wheel order (1A, 1B, 2A, ...), so sorting by key keeps neighbours together.
-const WHEEL = ['Abm', 'B', 'Ebm', 'F#', 'Bbm', 'Db', 'Fm', 'Ab', 'Cm', 'Eb', 'Gm', 'Bb', 'Dm', 'F', 'Am', 'C', 'Em', 'G', 'Bm', 'D', 'F#m', 'A', 'Dbm', 'E']
+const WHEEL = [T.library.playlistView.abm, 'B', T.library.playlistView.ebm, 'F#', T.library.playlistView.bbm, T.library.playlistView.db, T.library.playlistView.fm, T.library.playlistView.ab, T.library.playlistView.cm, T.library.playlistView.eb, T.library.playlistView.gm, T.library.playlistView.bb, T.library.playlistView.dm, 'F', T.library.playlistView.am, 'C', T.library.playlistView.em, 'G', T.library.playlistView.bm, 'D', 'F#m', 'A', T.library.playlistView.dbm, 'E']
 const COLOR_ORDER = ['pink', 'red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple']
 
 function sortValue(row: TrackRow, column: SortColumn): string | number | null {
@@ -175,7 +176,7 @@ export function flattenTree(nodes: TreeNode[]): TreeItem[] {
   return out
 }
 
-export const PHASES = ['Warm', 'Groove', 'Peak', 'Closing'] as const
+export const PHASES = [T.library.playlistView.warm, T.library.playlistView.groove, T.library.playlistView.peak, T.library.playlistView.closing] as const
 
 /** mate's four phase playlists, found by name; null when Rekordbox has none with that name. */
 export function phasePlaylists(view: PlaylistView | null): Array<{ phase: string; node: TreeNode | null }> {

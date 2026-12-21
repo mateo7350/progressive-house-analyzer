@@ -15,7 +15,6 @@ import type { DudasState, ReviewState } from '../prepare/ReviewSection'
 import { NO_PLAYLIST_GROUP, PENDING_SELECTION, pathsInPlaylists, railItems, railWithLoose, type PlaylistSelection } from './libraryPlaylists'
 import DestinationPicker, { useDestinations } from './DestinationPicker'
 import { destinationValue, NO_DESTINATION, type DestinationDraft } from './destinationLogic'
-import { DESTINATION_TEXTS } from '../app/texts'
 import PlaylistTree from './PlaylistTree'
 import PlaylistTable from './PlaylistTable'
 import PhasesView from './PhasesView'
@@ -31,6 +30,7 @@ import { SkeletonRows } from '../app/LoadingSkeleton'
 import PreviewWaveform from '../discover/PreviewWaveform'
 import { apiFetchJson, apiTry } from '../api/client'
 import { AddLocalFilesSchema, CheckAnalyzedSchema, QueueAddSchema, SendPlanSchema, SendReportSchema, TrackListSchema, WaveformEnvelopeSchema, type SendAction, type TrackSummary } from '../api/phaSchemas'
+import { T } from '../texts'
 
 const smallBtn = buttonSmall
 const td = { padding: '7px 6px', verticalAlign: 'middle' } as const
@@ -49,7 +49,7 @@ function LibraryRow({ children, onClick, clickable, title }: { children: ReactNo
 // implemented) "Enviar a Rekordbox" flow - null (no chip at all) for any track that never went through Discover's
 // import ("importado" must never be confused with "este track no tiene este dato"). Only 'imported' can occur
 // today; the other two values exist in the Registry schema already for the phases this one doesn't build yet.
-const REKORDBOX_STATUS_LABEL: Record<string, string> = { imported: 'Importado', sent_pending_analysis: 'Enviado', analyzed: 'Analizado' }
+const REKORDBOX_STATUS_LABEL: Record<string, string> = { imported: T.library.libraryView.importado, sent_pending_analysis: T.library.libraryView.enviado, analyzed: T.library.libraryView.analizado }
 
 function RekordboxStatusChip({ status }: { status: string | null }) {
   if (!status) return null
@@ -141,7 +141,7 @@ export default function LibraryView({
       const body = CheckAnalyzedSchema.parse(res.json ?? {})
       if (!res.ok) {
         setCheckState('error')
-        setCheckMessage(body.message || body.error || `HTTP ${res.status}`)
+        setCheckMessage(body.message || body.error || T.library.libraryView.http(res.status))
         return
       }
       if (body.rekordboxOpen) {
@@ -205,7 +205,7 @@ export default function LibraryView({
       const res = await apiFetchJson('/api/tracks/send-to-rekordbox', { method: 'POST', body: { registryTrackIds: ids } })
       const body = SendPlanSchema.parse(res.json ?? {})
       if (!res.ok) {
-        setSendError(body.message || body.error || `HTTP ${res.status}`)
+        setSendError(body.message || body.error || T.library.libraryView.http(res.status))
         setSendPhase('error')
         return
       }
@@ -224,7 +224,7 @@ export default function LibraryView({
       const body = SendReportSchema.parse(res.json ?? {})
       setSendReport(body)
       if (!res.ok && res.status !== 207) {
-        setSendError(body.message || body.error || `HTTP ${res.status}`)
+        setSendError(body.message || body.error || T.library.libraryView.http(res.status))
         setSendPhase('error')
         return
       }
@@ -254,7 +254,7 @@ export default function LibraryView({
       const e = entryByKey.get(k)
       if (e) return [{ id: k, key: k, path: e.path, label: e.name }]
       const t = unanalyzedByKey.get(k)
-      return t ? [{ id: k, registryTrackId: t.registryTrackId, label: t.title || t.artist || 'Sin título' }] : []
+      return t ? [{ id: k, registryTrackId: t.registryTrackId, label: t.title || t.artist || T.library.libraryView.sinTitulo }] : []
     })
     if (targets.length > 0) setRemoving(targets)
   }
@@ -367,7 +367,7 @@ export default function LibraryView({
         rawBody: current.file,
       })
       const body = AddLocalFilesSchema.parse(res.json ?? {})
-      if (!res.ok) throw new Error(body.message || body.error || `HTTP ${res.status}`)
+      if (!res.ok) throw new Error(body.message || body.error || T.library.libraryView.http(res.status))
       // Same auto-enqueue "Enviar a Rekordbox" a Discover import already gets (AppShell.tsx's handleImported) -
       // "Agregar archivos" is just another way a track enters PHA, point B.5 of the approved design.
       const registryTrackId = body.registry?.registryTrackId ?? null
@@ -433,30 +433,30 @@ export default function LibraryView({
     <div data-library-scroll style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
     <div style={{ ...pageContentStyle, maxWidth: 1640, paddingBottom: 12 }}>
       <SectionHeader
-        title="Biblioteca"
+        title={T.library.libraryView.biblioteca}
         subtitle={
           review.loading && review.entries.length === 0
-            ? 'Cargando biblioteca…' // first load: no real count exists yet - never show one, not even "0 de 0"
+            ? T.library.libraryView.cargandoBiblioteca // first load: no real count exists yet - never show one, not even "0 de 0"
             : mode === 'phases'
-              ? 'Warm, Groove, Peak y Closing, en el orden de Rekordbox'
+              ? T.library.libraryView.warmGroovePeakYClosing
               : node
                 ? `${node.name} · ${node.contentIds.length} temas · ${formatDuration(totalSeconds(listed))}`
                 : `${rows.length + filteredUnanalyzedImports.length} de ${review.entries.length + unanalyzedImports.length} temas`
         }
-        right={review.loading && review.entries.length > 0 ? <LoadingIndicator label="Actualizando biblioteca…" /> : undefined}
+        right={review.loading && review.entries.length > 0 ? <LoadingIndicator label={T.library.libraryView.actualizandoBiblioteca} /> : undefined}
       />
 
       <div style={{ ...segmentedTrack, alignSelf: 'flex-start', marginBottom: 10 }}>
         {(['playlist', 'phases'] as const).map((m) => (
           <button key={m} onClick={() => { setMode(m); setOpenKey(null) }} style={segmentedItem(mode === m)}>
-            {m === 'playlist' ? 'Playlist' : 'Fases'}
+            {m === 'playlist' ? T.library.libraryView.playlist2 : T.library.libraryView.fases}
           </button>
         ))}
       </div>
-      {viewError && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={`No se pudieron leer las playlists de Rekordbox: ${viewError}`} /></div>}
+      {viewError && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={T.library.libraryView.noSePudieronLeerLas(viewError)} /></div>}
 
       {mode === 'playlist' && <div data-sections-filter style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <span style={{ fontSize: 11, color: colors.textFaint }}>Secciones:</span>
+        <span style={{ fontSize: 11, color: colors.textFaint }}>{T.library.libraryView.secciones}</span>
         {(Object.keys(SECTIONS_LABEL) as SectionsState[]).map((k) => (
           <button key={k} onClick={() => setSectionsFilter(sectionsFilter === k ? null : k)} style={segmentedItem(sectionsFilter === k)}>
             {SECTIONS_LABEL[k]} ({listed.filter((r) => r.sections === k).length})
@@ -470,7 +470,7 @@ export default function LibraryView({
             "Import Downloaded File" input already uses). */}
         <label style={{ ...smallBtn, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
           <Plus size={12} style={{ marginRight: 4, verticalAlign: -1 }} />
-          Agregar archivos
+          {T.library.libraryView.agregarArchivos}
           <input
             type="file"
             multiple
@@ -482,29 +482,29 @@ export default function LibraryView({
             }}
           />
         </label>
-        <input placeholder="Buscar título o artista" value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, maxWidth: 260 }} />
+        <input placeholder={T.library.libraryView.buscarTituloOArtista} value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, maxWidth: 260 }} />
         {query.trim() !== '' && (
           <span style={{ ...pillStyle(colors.accentWash, colors.accentHover), display: 'flex', alignItems: 'center', gap: 6 }}>
-            Filtro activo: "{query}"
+            {T.library.libraryView.filtroActivo}{query}"
             <button onClick={() => setQuery('')} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'flex' }}>
               <X size={11} />
             </button>
           </span>
         )}
         <button style={checkState === 'checking' ? buttonDisabled : smallBtn} disabled={checkState === 'checking'} onClick={() => void runCheckAnalyzed()}>
-          Actualizar estados
+          {T.library.libraryView.actualizarEstados}
         </button>
-        {checkState === 'checking' && <LoadingIndicator label="Actualizando estados…" />}
+        {checkState === 'checking' && <LoadingIndicator label={T.library.libraryView.actualizandoEstados} />}
         {checkState === 'rekordbox_open' && (
-          <span style={{ fontSize: 11.5, color: colors.warn }}>Rekordbox está abierto - cerralo para poder chequear si hay temas recién analizados.</span>
+          <span style={{ fontSize: 11.5, color: colors.warn }}>{T.library.libraryView.rekordboxEstaAbiertoCerraloPara}</span>
         )}
         {checkState === 'error' && <LoadingErrorNotice message={checkMessage} />}
         {mode === 'playlist' && <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
-          {selectMode ? 'Cancelar selección' : 'Seleccionar temas'}
+          {selectMode ? T.library.libraryView.cancelarSeleccion : T.library.libraryView.seleccionarTemas}
         </button>}
         {mode === 'playlist' && selectMode && (
           <>
-            <span style={{ fontSize: 11.5, color: colors.textFaint }}>{selectedKeys.size} seleccionados</span>
+            <span style={{ fontSize: 11.5, color: colors.textFaint }}>{T.library.libraryView.seleccionados(selectedKeys.size)}</span>
             {(() => {
               const n = eligibleSelectedIds().length
               // sendPhase !== 'idle' (2026-10-07): while a dry-run/apply is already showing, a second click here
@@ -517,9 +517,9 @@ export default function LibraryView({
                   style={disabled ? buttonDisabled : buttonPrimary}
                   disabled={disabled}
                   onClick={() => void startSendDryRun()}
-                  title={!n ? 'Seleccioná al menos un tema con estado "Importado"' : ''}
+                  title={!n ? T.library.libraryView.seleccionaAlMenosUnTema : ''}
                 >
-                  Enviar a Rekordbox {n || ''}
+                  {T.library.libraryView.enviarARekordbox2}{n || ''}
                 </button>
               )
             })()}
@@ -528,7 +528,7 @@ export default function LibraryView({
               disabled={selectedKeys.size === 0}
               onClick={() => startRemove([...selectedKeys])}
             >
-              Sacar {selectedKeys.size || ''}
+              {T.library.libraryView.sacar}{selectedKeys.size || ''}
             </button>
           </>
         )}
@@ -537,18 +537,18 @@ export default function LibraryView({
       {localPhase !== 'idle' && localQueue[localIndex] && (
         <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 8 }}>
-            Agregar archivo {localIndex + 1} de {localQueue.length}: {localQueue[localIndex].file.name}
+            {T.library.libraryView.agregarArchivoDe(localIndex + 1, localQueue.length, localQueue[localIndex].file.name)}
           </div>
           {localPhase === 'error' && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={localError} /></div>}
-          {localWaveformLoading && <div style={{ fontSize: 10.5, color: colors.textFaint, marginBottom: 8 }}>Generando forma de onda…</div>}
+          {localWaveformLoading && <div style={{ fontSize: 10.5, color: colors.textFaint, marginBottom: 8 }}>{T.library.libraryView.generandoFormaDeOnda}</div>}
           {localWaveform && (
             <div style={{ maxWidth: 560, marginBottom: 10 }}>
               <PreviewWaveform envelope={localWaveform.envelope} durationSeconds={localWaveform.durationMs / 1000} height={32} />
             </div>
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 420, fontSize: 12 }}>
-            <input placeholder="Título" value={localTitle} onChange={(e) => setLocalTitle(e.target.value)} style={inputStyle} />
-            <input placeholder="Artista" value={localArtist} onChange={(e) => setLocalArtist(e.target.value)} style={inputStyle} />
+            <input placeholder={T.library.libraryView.titulo} value={localTitle} onChange={(e) => setLocalTitle(e.target.value)} style={inputStyle} />
+            <input placeholder={T.library.libraryView.artista} value={localArtist} onChange={(e) => setLocalArtist(e.target.value)} style={inputStyle} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ display: 'flex', gap: 1 }}>
                 {[1, 2, 3, 4, 5].map((n) => (
@@ -582,19 +582,19 @@ export default function LibraryView({
               </div>
             </div>
             <DestinationPicker value={localDestination} onChange={setLocalDestination} destinations={destinations} />
-            {(localRating === null || !localColor || !destinationValue(localDestination)) && <div style={{ fontSize: 10.5, color: colors.warn }}>{DESTINATION_TEXTS.missingInAdd}</div>}
+            {(localRating === null || !localColor || !destinationValue(localDestination)) && <div style={{ fontSize: 10.5, color: colors.warn }}>{T.library.destinationPicker.missingInAdd}</div>}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <button
                 style={localRating !== null && localColor && destinationValue(localDestination) && localPhase !== 'uploading' ? buttonPrimary : buttonDisabled}
                 disabled={localRating === null || !localColor || !destinationValue(localDestination) || localPhase === 'uploading'}
                 onClick={() => void confirmLocalFile()}
               >
-                {localIndex + 1 < localQueue.length ? 'Confirmar y seguir' : 'Confirmar'}
+                {localIndex + 1 < localQueue.length ? T.library.libraryView.confirmarYSeguir : T.library.libraryView.confirmar}
               </button>
               <button style={smallBtn} disabled={localPhase === 'uploading'} onClick={cancelLocalQueue}>
-                Cancelar
+                {T.library.libraryView.cancelar}
               </button>
-              {localPhase === 'uploading' && <LoadingIndicator label="Agregando…" />}
+              {localPhase === 'uploading' && <LoadingIndicator label={T.library.libraryView.agregando} />}
             </div>
           </div>
         </div>
@@ -605,39 +605,39 @@ export default function LibraryView({
       {sendPhase !== 'idle' && (
         <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
-            Enviar a Rekordbox
-            {sendPhase === 'dry_run' && sendPlan.length === 0 && <LoadingIndicator label="Generando vista previa…" />}
+            {T.library.libraryView.enviarARekordbox}
+            {sendPhase === 'dry_run' && sendPlan.length === 0 && <LoadingIndicator label={T.library.libraryView.generandoVistaPrevia} />}
           </div>
           {sendPhase === 'error' && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={sendError} /></div>}
           {(sendPhase === 'dry_run' || sendPhase === 'applying') && sendPlan.length > 0 && (
             <div style={{ fontSize: 12, lineHeight: 1.7 }}>
-              <div style={{ marginBottom: 6, color: colors.textFaint }}>Vista previa - nada se escribió todavía:</div>
+              <div style={{ marginBottom: 6, color: colors.textFaint }}>{T.library.libraryView.vistaPreviaNadaSeEscribio}</div>
               {sendPlan.map((a) => (
                 <div key={a.registry_track_id} style={{ padding: '6px 0', borderBottom: `1px solid ${colors.rowDivider}` }}>
                   <div style={{ fontWeight: 600 }}>{a.title}</div>
                   <div style={{ color: colors.textFaint, fontSize: 11, wordBreak: 'break-all' }}>{a.audio_path}</div>
                   <div style={{ color: colors.textDim, fontSize: 11 }}>
-                    rating {a.rating} · color {a.color} · {a.playlist ? `playlist "${a.playlist}"` : DESTINATION_TEXTS.noPlaylist}
+                    {T.library.libraryView.ratingColor(a.rating, a.color, a.playlist ? T.library.libraryView.playlist(a.playlist) : T.library.destinationPicker.noPlaylist)}
                   </div>
                 </div>
               ))}
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 <button style={sendPhase === 'applying' ? buttonDisabled : buttonPrimary} disabled={sendPhase === 'applying'} onClick={() => void confirmSend()}>
-                  Confirmar y aplicar
+                  {T.library.libraryView.confirmarYAplicar}
                 </button>
                 <button style={smallBtn} disabled={sendPhase === 'applying'} onClick={cancelSend}>
-                  Cancelar
+                  {T.library.libraryView.cancelar}
                 </button>
-                {sendPhase === 'applying' && <LoadingIndicator label="Escribiendo en Rekordbox…" />}
+                {sendPhase === 'applying' && <LoadingIndicator label={T.library.libraryView.escribiendoEnRekordbox} />}
               </div>
             </div>
           )}
           {sendPhase === 'done' && sendReport && (
             <div style={{ fontSize: 12 }}>
-              <div style={{ color: colors.good, marginBottom: 6 }}>Enviado. {(sendReport.registry_update_errors as unknown[] | undefined)?.length ? 'Atención: el registro no se pudo actualizar para algunos temas (ver abajo) - en Rekordbox ya quedaron escritos.' : ''}</div>
+              <div style={{ color: colors.good, marginBottom: 6 }}>{T.library.libraryView.enviado2((sendReport.registry_update_errors as unknown[] | undefined)?.length ? T.library.libraryView.atencionElRegistroNoSe : '')}</div>
               <pre style={{ fontSize: 10.5, color: colors.textFaint, whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: 200, overflowY: 'auto' }}>{JSON.stringify(sendReport, null, 2)}</pre>
               <button style={smallBtn} onClick={cancelSend}>
-                Cerrar
+                {T.library.libraryView.cerrar}
               </button>
             </div>
           )}
@@ -670,7 +670,7 @@ export default function LibraryView({
             <>
             {filteredUnanalyzedImports.map((t) => {
               const key = registryKey(t.registryTrackId)
-              const name = t.title || t.artist || 'Sin título'
+              const name = t.title || t.artist || T.library.libraryView.sinTitulo
               // 'analyzed' (2026-10-07, Joggen's case) is already a real Rekordbox track - never selectable for
               // "Enviar a Rekordbox" (resolveEligibleRegistryIds already refuses it too; disabling the checkbox
               // here makes that visible instead of a silent no-op), and its legend says PHA's OWN pipeline is
@@ -682,7 +682,7 @@ export default function LibraryView({
               // default and a tooltip explains why, instead of looking clickable and doing nothing.
               const rowClick = () => (selectMode ? (alreadyInRekordbox ? undefined : toggleSelected(key)) : undefined)
               return (
-                <LibraryRow key={key} onClick={rowClick} clickable={selectMode && !alreadyInRekordbox} title={selectMode ? undefined : 'Todavía no analizado por PHA'}>
+                <LibraryRow key={key} onClick={rowClick} clickable={selectMode && !alreadyInRekordbox} title={selectMode ? undefined : T.library.libraryView.todaviaNoAnalizadoPorPha}>
                   {selectMode && (
                     <td style={td} onClick={(ev) => ev.stopPropagation()}>
                       <input
@@ -690,7 +690,7 @@ export default function LibraryView({
                         checked={selectedKeys.has(key)}
                         disabled={alreadyInRekordbox}
                         onChange={() => toggleSelected(key)}
-                        title={alreadyInRekordbox ? 'Ya está en Rekordbox - no se puede volver a enviar' : undefined}
+                        title={alreadyInRekordbox ? T.library.libraryView.yaEstaEnRekordboxNo : undefined}
                       />
                     </td>
                   )}
@@ -705,7 +705,7 @@ export default function LibraryView({
                       <RekordboxStatusChip status={t.rekordboxStatus} />
                       <RatingColorBadge rating={t.rating} color={t.color} />
                       {!selectMode && (
-                        <button title="Sacar tema" onClick={() => startRemove([key])} style={{ background: 'transparent', border: 'none', color: colors.textFaint, cursor: 'pointer', padding: 2, display: 'flex' }}>
+                        <button title={T.library.libraryView.sacarTema} onClick={() => startRemove([key])} style={{ background: 'transparent', border: 'none', color: colors.textFaint, cursor: 'pointer', padding: 2, display: 'flex' }}>
                           <X size={12} />
                         </button>
                       )}
@@ -724,7 +724,7 @@ export default function LibraryView({
             {rows.length === 0 && filteredUnanalyzedImports.length === 0 && !review.loading && (
               <tr>
                 <td colSpan={columns} style={{ padding: 24, textAlign: 'center', color: colors.textFaint }}>
-                  Ningún tema coincide con este filtro.
+                  {T.library.libraryView.ningunTemaCoincideConEste}
                 </td>
               </tr>
             )}

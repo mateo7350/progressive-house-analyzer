@@ -1,11 +1,12 @@
 // One place that decides how "Artist — Title" is shown. A missing artist is ALWAYS «Sin artista», never an empty string, never the
 // placeholder another tool left behind. Found 2026-12-09: a track showed "undefined — Escape Velocity" because the artist name itself
 // was the text "undefined" (written into the file's own tags by an earlier tool and read by Rekordbox).
+import { T } from '../texts'
 
-const MISSING_ARTIST = 'Sin artista'
+const MISSING_ARTIST = T.app.trackLabel.sinArtista
 
 // what "no artist" looks like when it has been turned into text on its way here (String(undefined), a tool's default, ...)
-const PLACEHOLDER_ARTISTS = new Set(['', 'undefined', 'null', 'none', 'nan', 'unknown artist', 'artista desconocido', 'unknown', 'n/a'])
+const PLACEHOLDER_ARTISTS = new Set(['', 'undefined', 'null', 'none', 'nan', T.app.trackLabel.unknownArtist, T.app.trackLabel.artistaDesconocido, 'unknown', 'n/a'])
 
 export function isMissingArtist(artist: unknown): boolean {
   return typeof artist !== 'string' || PLACEHOLDER_ARTISTS.has(artist.trim().toLowerCase())
@@ -18,7 +19,7 @@ export function artistLabel(artist: unknown): string {
 
 /** "Artist — Title", with «Sin artista» when the artist is missing. */
 export function trackLabel(artist: unknown, title: unknown): string {
-  const t = typeof title === 'string' && title.trim() ? title.trim() : 'Sin título'
+  const t = typeof title === 'string' && title.trim() ? title.trim() : T.app.trackLabel.sinTitulo
   return `${artistLabel(artist)} — ${t}`
 }
 

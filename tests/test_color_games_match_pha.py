@@ -21,9 +21,21 @@ from src.rekordbox_memorycue_colors import HARMONIC_COMPAT_STATE_COLOR_BY_BITS, 
 
 TRAINER = ROOT / "frontend" / "src" / "mix-trainer"
 WHEEL_FILE = TRAINER / "games" / "game6" / "arcWheel.generated.ts"
-ENTRY = re.compile(r"\{ name: '([A-Z]+)', hex: '#[0-9a-f]{6}', bits: '([0-6][01][01])', title: '[^']+', "
-                   r"keys: (null|'[^']*'), camelot: (null|'[^']*')")
+ENTRY = re.compile(r"\{ name: '([A-Z]+)', hex: '#[0-9a-f]{6}', bits: '([0-6][01][01])', title: [^,]+, "
+                   r"keys: (null|T\.mixTrainer\.colorSystem\.\w+), camelot: (null|'[^']*')")
 LABEL_BY_INT = {v: k for k, v in MEMORY_CUE_COLOR_BY_LABEL.items()}
+
+
+CATALOG = ROOT / "frontend" / "src" / "texts" / "mixTrainer.ts"
+
+
+def catalog_text(ref: str) -> str:
+    """The words behind ``T.mixTrainer.colorSystem.<key>``: the screens keep no words of their own (src/texts/)."""
+    if ref == "null":
+        return ref
+    key = ref.rsplit(".", 1)[1]
+    block = CATALOG.read_text(encoding="utf-8").split("  colorSystem: {", 1)[1].split("\n  },", 1)[0]
+    return re.search(r"^\s+" + key + r": '([^']*)',", block, re.M).group(1)
 
 
 def official_label(bits: str) -> str:
@@ -55,7 +67,7 @@ class ColorGamesTests(unittest.TestCase):
             if bits[0] == "0":
                 self.assertEqual((keys, camelot), ("null", "null"), name)
             else:
-                self.assertEqual((camelot.strip("'"), keys.strip("'")), ARC_TEXT[bits[0]], name)
+                self.assertEqual((camelot.strip("'"), catalog_text(keys)), ARC_TEXT[bits[0]], name)
 
     def test_game_6_uses_the_systems_own_distance(self):
         text = WHEEL_FILE.read_text(encoding="utf-8").replace("\r\n", "\n")

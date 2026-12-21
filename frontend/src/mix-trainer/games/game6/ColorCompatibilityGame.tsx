@@ -12,6 +12,7 @@ import { getHighScore, reportScore } from './highScoreStorage'
 import { WheelGlossary } from './WheelGlossary'
 import { TIMER_OPTIONS, getTimerPreference, setTimerPreference, timerLabel } from '../../shared/timerPreference'
 import { LIVES_OPTIONS, getLivesPreference, livesLabel, setLivesPreference } from '../../shared/livesPreference'
+import { T } from '../../../texts'
 
 const TIMER_STORAGE_KEY = 'mixtrainer.colorCompatibility.timerSeconds'
 const LIVES_STORAGE_KEY = 'mixtrainer.colorCompatibility.lives'
@@ -114,13 +115,13 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
     return (
       <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
         <div style={{ maxWidth: 640, margin: '0 auto' }}>
-          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>COLORES COMPATIBLES</div>
+          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game6ColorCompatibilityGame.coloresCompatibles}</div>
           <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
-            Marcá los colores compatibles con el color base.
+            {T.mixTrainer.game6ColorCompatibilityGame.marcaLosColoresCompatiblesCon}
           </div>
 
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24 }}>
-            <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 10 }}>TIEMPO POR PREGUNTA</div>
+            <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 10 }}>{T.mixTrainer.game6ColorCompatibilityGame.tiempoPorPregunta}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
               {TIMER_OPTIONS.map((opt) => (
                 <button
@@ -144,7 +145,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
               ))}
             </div>
 
-            <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 10 }}>CANTIDAD DE VIDAS</div>
+            <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 10 }}>{T.mixTrainer.game6ColorCompatibilityGame.cantidadDeVidas}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
               {LIVES_OPTIONS.map((opt) => (
                 <button
@@ -171,14 +172,14 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
             <WheelGlossary />
 
             <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginBottom: 20 }}>
-              Mejor racha: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+              {T.mixTrainer.game6ColorCompatibilityGame.mejorRacha}<strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
 
             <button
               onClick={startGame}
               style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'pointer', letterSpacing: 0.5 }}
             >
-              EMPEZAR
+              {T.mixTrainer.game6ColorCompatibilityGame.empezar}
             </button>
           </div>
         </div>
@@ -190,26 +191,26 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
     return (
       <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
         <div style={{ maxWidth: 640, margin: '0 auto' }}>
-          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 20 }}>COLORES COMPATIBLES</div>
+          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 20 }}>{T.mixTrainer.game6ColorCompatibilityGame.coloresCompatibles}</div>
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, textAlign: 'center' }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>FIN DEL JUEGO</div>
-            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>RACHA</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>{T.mixTrainer.game6ColorCompatibilityGame.finDelJuego}</div>
+            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>{T.mixTrainer.game6ColorCompatibilityGame.racha2}</div>
             <div style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>{finalStreak}</div>
             <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-              Mejor racha: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+              {T.mixTrainer.game6ColorCompatibilityGame.mejorRacha}<strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
             <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
               <button
                 onClick={startGame}
                 style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                JUGAR DE NUEVO
+                {T.mixTrainer.game6ColorCompatibilityGame.jugarDeNuevo}
               </button>
               <button
                 onClick={() => setScreen('setup')}
                 style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                CONFIGURACIÓN
+                {T.mixTrainer.game6ColorCompatibilityGame.configuracion}
               </button>
             </div>
           </div>
@@ -221,22 +222,22 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
   return (
     <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 640, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>COLORES COMPATIBLES</div>
+        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game6ColorCompatibilityGame.coloresCompatibles}</div>
         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
-          Marcá los colores compatibles con el color base.
+          {T.mixTrainer.game6ColorCompatibilityGame.marcaLosColoresCompatiblesCon}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-            RACHA <strong data-streak style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{streak}</strong>
+            {T.mixTrainer.game6ColorCompatibilityGame.racha}<strong data-streak style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{streak}</strong>
           </div>
           {timerSeconds !== null && (
             <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 18, fontWeight: 700, color: timeLeft <= timerSeconds * 0.3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)' }}>
-              {timeLeft.toFixed(1)}s
+              {T.mixTrainer.game6ColorCompatibilityGame.s(timeLeft.toFixed(1))}
             </div>
           )}
           <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-            MEJOR <strong style={{ color: 'oklch(0.60 0.135 280)', fontSize: 16 }}>{highScore}</strong>
+            {T.mixTrainer.game6ColorCompatibilityGame.mejor}<strong style={{ color: 'oklch(0.60 0.135 280)', fontSize: 16 }}>{highScore}</strong>
           </div>
         </div>
         {lives !== null && (
@@ -253,9 +254,9 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
 
         <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24 }}>
           <div style={{ textAlign: 'center', marginBottom: 20 }}>
-            <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 8 }}>COLOR BASE</div>
+            <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 8 }}>{T.mixTrainer.game6ColorCompatibilityGame.colorBase}</div>
             <div data-swatch={question.base.name} style={{ width: 56, height: 56, borderRadius: '50%', background: question.base.hex, margin: '0 auto', border: '3px solid rgba(255,255,255,0.35)', boxShadow: '0 0 0 1px rgba(0,0,0,0.4)' }} />
-            {feedback?.timedOut && <div style={{ fontSize: 12, color: 'oklch(0.72 0.12 25)', marginTop: 8 }}>¡Se acabó el tiempo!</div>}
+            {feedback?.timedOut && <div style={{ fontSize: 12, color: 'oklch(0.72 0.12 25)', marginTop: 8 }}>{T.mixTrainer.game6ColorCompatibilityGame.seAcaboElTiempo}</div>}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 18 }}>
@@ -290,7 +291,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
                 >
                   <div style={{ width: 30, height: 30, borderRadius: '50%', background: c.color.hex, border: '2px solid rgba(255,255,255,0.25)', boxShadow: '0 0 0 1px rgba(0,0,0,0.4)' }} />
                   {feedback && (
-                    <div style={{ fontSize: 10, fontWeight: 700, textAlign: 'center' }}>{c.compatible ? 'Compatible' : 'No compatible'} · {stepsLabel(c.steps)}</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, textAlign: 'center' }}>{c.compatible ? T.mixTrainer.game6ColorCompatibilityGame.compatible : T.mixTrainer.game6ColorCompatibilityGame.noCompatible} · {stepsLabel(c.steps)}</div>
                   )}
                 </button>
               )
@@ -313,7 +314,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
                 letterSpacing: 0.5,
               }}
             >
-              CONFIRMAR
+              {T.mixTrainer.game6ColorCompatibilityGame.confirmar}
             </button>
           </div>
         </div>

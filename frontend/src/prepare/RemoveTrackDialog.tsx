@@ -12,6 +12,7 @@ import {
   DEFAULT_REMOVE_DIALOG_STATE, canConfirmRemove, classify, outcomeText, planRemoval, rekordboxDeletions, removeConfirmPhrase,
   type RegistryFacts, type RemoveRow, type RemoveTarget,
 } from './removeTrackLogic'
+import { T } from '../texts'
 
 /** A selected track as the screens know it: `path` finds its registry entry when the screen does not have the id. */
 export type RemoveSelection = RemoveTarget & { path?: string }
@@ -61,7 +62,7 @@ async function removeRows(rows: RemoveRow[], alsoRekordbox: boolean): Promise<{ 
     if (failed.has(target.id)) continue // it stayed in the list: its files and data stay too
     const res = await apiFetchJson(`/api/tracks/${encodeURIComponent(registryTrackId)}/remove`, { method: 'POST', body: { confirm: true } })
     const body = RemoveResultSchema.parse(res.json ?? {})
-    if (!res.ok || body.ok === false) failed.set(target.id, body.message ?? 'No se pudo sacar.')
+    if (!res.ok || body.ok === false) failed.set(target.id, body.message ?? T.prepare.removeTrackDialog.noSePudoSacar)
   }
   const attempted = rows.filter((r) => !r.blocked)
   return {
@@ -123,15 +124,15 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
 
   return (
     <div onClick={() => !removing && onClose()} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div role="dialog" aria-label="Sacar tema" onClick={(e) => e.stopPropagation()} style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 20, maxWidth: 520, width: '90%', maxHeight: '85vh', overflowY: 'auto', fontSize: 12, lineHeight: 1.6 }}>
+      <div role="dialog" aria-label={T.prepare.removeTrackDialog.sacarTema} onClick={(e) => e.stopPropagation()} style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 20, maxWidth: 520, width: '90%', maxHeight: '85vh', overflowY: 'auto', fontSize: 12, lineHeight: 1.6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <AlertTriangle size={16} color={colors.danger} />
-          <div style={{ fontWeight: 700, fontSize: 14 }}>{targets.length === 1 ? 'Sacar tema' : `Sacar ${targets.length} temas`}</div>
+          <div style={{ fontWeight: 700, fontSize: 14 }}>{targets.length === 1 ? T.prepare.removeTrackDialog.sacarTema : T.prepare.removeTrackDialog.sacarTemas(targets.length)}</div>
         </div>
 
         {!rows && !error && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: colors.textFaint }}>
-            <SkeletonLine width={140} height={12} /> Revisando qué se va a sacar…
+            <SkeletonLine width={140} height={12} />{T.prepare.removeTrackDialog.revisandoQueSeVaA}
           </div>
         )}
         {error && <div style={{ color: colors.danger, marginBottom: 10 }}>{error}</div>}
@@ -139,7 +140,7 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
         {failures && (
           <>
             {failures.map((line) => <div key={line} style={{ color: colors.danger }}>{line}</div>)}
-            <button style={{ ...buttonSmall, marginTop: 10 }} onClick={onClose}>Cerrar</button>
+            <button style={{ ...buttonSmall, marginTop: 10 }} onClick={onClose}>{T.prepare.removeTrackDialog.cerrar}</button>
           </>
         )}
 
@@ -147,9 +148,9 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
           <>
             {inRekordbox > 0 && (
               <div style={{ marginBottom: 10 }}>
-                <div style={{ fontWeight: 700, marginBottom: 4 }}>¿También sacarlo de Rekordbox?</div>
-                {radio(false, 'No, solo de PHA')}
-                {radio(true, 'Sí, también de Rekordbox')}
+                <div style={{ fontWeight: 700, marginBottom: 4 }}>{T.prepare.removeTrackDialog.tambienSacarloDeRekordbox}</div>
+                {radio(false, T.prepare.removeTrackDialog.noSoloDePha)}
+                {radio(true, T.prepare.removeTrackDialog.siTambienDeRekordbox)}
               </div>
             )}
             {rows.map((row) => (
@@ -165,25 +166,25 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
             ))}
             {deletions > 0 && rekordboxOpen && (
               <div style={{ color: colors.danger, margin: '10px 0', padding: '8px 10px', background: colors.dangerWash, borderRadius: 8 }}>
-                Cerrá Rekordbox para poder sacarlo de ahí.
+                {T.prepare.removeTrackDialog.cerraRekordboxParaPoderSacarlo}
               </div>
             )}
             <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, margin: '12px 0', cursor: 'pointer' }}>
               <input type="checkbox" checked={state.acknowledged} disabled={removing} onChange={(e) => setState({ ...state, acknowledged: e.target.checked })} style={{ marginTop: 2 }} />
-              <span>Entiendo lo que va a pasar y que no se puede deshacer desde la app.</span>
+              <span>{T.prepare.removeTrackDialog.entiendoLoQueVaA}</span>
             </label>
             {deletions > 1 && (
               <div style={{ marginBottom: 12 }}>
-                Escribí <b>{removeConfirmPhrase(deletions)}</b> para borrar {deletions} temas de Rekordbox:
+                {T.prepare.removeTrackDialog.escribi}<b>{removeConfirmPhrase(deletions)}</b>{T.prepare.removeTrackDialog.paraBorrar}{deletions}{T.prepare.removeTrackDialog.temasDeRekordbox}
                 <input value={state.typed} disabled={removing} placeholder={removeConfirmPhrase(deletions)} onChange={(e) => setState({ ...state, typed: e.target.value })}
                   style={{ marginLeft: 8, background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, borderRadius: 6, color: colors.text, padding: '4px 8px' }} />
               </div>
             )}
             <div style={{ display: 'flex', gap: 8 }}>
               <button disabled={!canConfirm || removing} style={canConfirm && !removing ? { ...buttonPrimary, background: colors.dangerSolid } : buttonDisabled} onClick={() => void confirm()}>
-                {removing ? 'Sacando…' : 'Sacar'}
+                {removing ? T.prepare.removeTrackDialog.sacando : T.prepare.removeTrackDialog.sacar}
               </button>
-              <button disabled={removing} style={buttonSmall} onClick={onClose}>Cancelar</button>
+              <button disabled={removing} style={buttonSmall} onClick={onClose}>{T.prepare.removeTrackDialog.cancelar}</button>
             </div>
           </>
         )}

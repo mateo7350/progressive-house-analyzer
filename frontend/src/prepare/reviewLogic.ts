@@ -8,6 +8,7 @@
 // never overwrites a user correction (stale decisions are shown, not erased).
 
 import type { PLAN_STATUSES } from '../api/reviewSchemas'
+import { T } from '../texts'
 
 export type Severity = 'blocker' | 'review' | 'info' | 'retained'
 type DecisionStatus = 'pending' | 'approved' | 'corrected'
@@ -70,14 +71,14 @@ export interface DudaQuestion {
 }
 
 const DUDA_KIND_LABEL: Record<DudaKind, string> = {
-  compas: 'Compás', frase: 'Frase', voz: 'Voz', cue_conflict: 'Conflicto de cue', revisar: 'Revisar escuchando',
+  compas: T.prepare.reviewLogic.compas, frase: T.prepare.reviewLogic.frase, voz: T.prepare.reviewLogic.voz, cue_conflict: T.prepare.reviewLogic.conflictoDeCue, revisar: T.prepare.reviewLogic.revisarEscuchando,
 }
 
 /** Every kind of question the person can be asked: the backend's four, plus the one the compression could not solve
  * (a track that still has more cues than Rekordbox admits - it is answered by choosing which cue to remove). */
 export type QueueKind = DudaKind | 'over_limit'
 export const QUEUE_KINDS: readonly QueueKind[] = ['compas', 'frase', 'voz', 'cue_conflict', 'revisar', 'over_limit']
-export const QUEUE_KIND_LABEL: Record<QueueKind, string> = { ...DUDA_KIND_LABEL, over_limit: 'Demasiados cues' }
+export const QUEUE_KIND_LABEL: Record<QueueKind, string> = { ...DUDA_KIND_LABEL, over_limit: T.prepare.reviewLogic.demasiadosCues }
 
 export interface DecisionData {
   status: DecisionStatus
@@ -278,10 +279,10 @@ export interface ReviewPreview extends Omit<ReviewEntry, 'groups'> {
 // devserver/__tests__/fixtures/producible_flag_codes.json; reviewLogic.test.ts compares it with these two lists) fails if a
 // label exists for a code nobody produces, or a produced code has no label.
 export const REASON_LABEL: Record<string, string> = {
-  NO_GRID: 'Sin grilla',
-  OVER_LIMIT: 'Más de 10 cues',
-  UNIFIED_PHASE: 'Compás/frase',
-  ARC_LOW_BAND_FALLBACK: 'Color por banda grave',
+  NO_GRID: T.prepare.reviewLogic.sinGrilla,
+  OVER_LIMIT: T.prepare.reviewLogic.masDe10Cues,
+  UNIFIED_PHASE: T.prepare.reviewLogic.compasFrase,
+  ARC_LOW_BAND_FALLBACK: T.prepare.reviewLogic.colorPorBandaGrave,
 }
 
 export const REASON_ORDER = ['NO_GRID', 'OVER_LIMIT', 'UNIFIED_PHASE', 'ARC_LOW_BAND_FALLBACK']
@@ -308,8 +309,8 @@ export function chipsFor(entry: ReviewEntry): Chip[] {
 
 const STATUS_CHIP: Record<StatusClass, 'blocker' | 'review' | 'info' | null> = { duda: 'review', aviso_proceso: 'info', error: 'blocker', al_dia: null }
 const STATUS_LABEL: Record<PlanStatus, string> = {
-  vigente: 'Al día', bloqueado: 'Compás sin resolver', desactualizado: 'Recalculando…',
-  pendiente_de_reanalisis: 'Importá o analizá en Rekordbox', fallo: 'Error del sistema', no_importado_a_rekordbox: 'No está en Rekordbox',
+  vigente: T.prepare.reviewLogic.alDia, bloqueado: T.prepare.reviewLogic.compasSinResolver, desactualizado: T.prepare.reviewLogic.recalculando,
+  pendiente_de_reanalisis: T.prepare.reviewLogic.importaOAnalizaEnRekordbox, fallo: T.prepare.reviewLogic.errorDelSistema, no_importado_a_rekordbox: T.prepare.reviewLogic.noEstaEnRekordbox,
 }
 
 /** "Alineado a la frase, compás N" (high confidence, applied automatically) or why the rule could not decide; null when not relevant. */
@@ -317,11 +318,11 @@ export function phraseLabel(entry: Pick<ReviewEntry, 'phrase'>): string | null {
   const p = entry.phrase
   if (!p) return null
   if (p.status === 'ALIGNED') {
-    const moved = p.shiftBeats ? ` · cues corridos ${p.shiftBeats > 0 ? '+' : '−'}${Math.abs(p.shiftBeats)} ${Math.abs(p.shiftBeats) === 1 ? 'beat' : 'beats'}` : ''
-    return `Alineado a la frase, compás ${p.anchorBar}${moved}`
+    const moved = p.shiftBeats ? T.prepare.reviewLogic.cuesCorridos(p.shiftBeats > 0 ? '+' : '−', Math.abs(p.shiftBeats), T.common.elegir.beatBeats(Math.abs(p.shiftBeats) === 1)) : ''
+    return T.prepare.reviewLogic.alineadoALaFraseCompas(p.anchorBar, moved)
   }
-  if (p.status === 'UNCERTAIN') return `Frase incierta: ${p.reason}`
-  if (p.status === 'NO_ANCHOR') return `Regla de frase no aplicada: ${p.reason}`
+  if (p.status === 'UNCERTAIN') return T.prepare.reviewLogic.fraseIncierta(p.reason)
+  if (p.status === 'NO_ANCHOR') return T.prepare.reviewLogic.reglaDeFraseNoAplicada(p.reason)
   return null
 }
 
@@ -482,25 +483,25 @@ export interface WriteInput {
 export function writeState(i: WriteInput): { enabled: boolean; reason: string | null } {
   const no = (reason: string) => ({ enabled: false, reason })
   const e = i.entry
-  if (!e) return no('Este tema no está en Rekordbox.')
-  if (i.writing) return no('Escribiendo…')
+  if (!e) return no(T.prepare.reviewLogic.esteTemaNoEstaEn)
+  if (i.writing) return no(T.prepare.reviewLogic.escribiendo)
   if (i.saveBlock) return no(i.saveBlock)
-  if (i.rekordboxOpen) return no('Cerrá Rekordbox para escribir.')
+  if (i.rekordboxOpen) return no(T.prepare.reviewLogic.cerraRekordboxParaEscribir)
   const blocker = e.flags.find((f) => f.severity === 'blocker')
   if (blocker) return no(blocker.reason_es)
   // 2026-11-13 (contrato único, point 4): "Aprobar" is retired - the real gate going forward is e.eligible
   // (summary.auto_eligible && !manualEdit, the same check harm_review_v1.track_entry() already computes),
   // checked below. A 'pending' decision.status no longer blocks writing by itself - it never had a real
   // consumer at write time (confirmed: harm_write_v1 never reads review_decisions.usable()).
-  if (i.dirty) return no('Tenés cambios sin guardar: guardalos y mirá la vista previa de nuevo.')
+  if (i.dirty) return no(T.prepare.reviewLogic.tenesCambiosSinGuardarGuardalos)
   // a `stale` decision (made on an older plan) never blocks: the write does not read it, and the screen has no way to
   // renew it - it left 145 of 170 writable tracks stuck (2026-12-10). The preview-hash check below is what protects
   // "what you see is what gets written".
-  if (!i.preview) return no('Abrí la vista previa antes de escribir.')
-  if (i.preview.stateHash !== e.stateHash) return no('La vista previa quedó vieja: volvé a abrirla antes de escribir.')
-  if (i.preview.afterStatus === 'NOOP') return no('Ya está al día: Rekordbox ya tiene exactamente estos cues.')
-  if (i.preview.afterStatus !== 'OK') return no('No se puede escribir: ' + (i.preview.afterReasons.join('; ') || i.preview.afterStatus))
-  if (!e.eligible) return no(e.eligibilityReason || 'Este tema todavía no se puede escribir.')
+  if (!i.preview) return no(T.prepare.reviewLogic.abriLaVistaPreviaAntes)
+  if (i.preview.stateHash !== e.stateHash) return no(T.prepare.reviewLogic.laVistaPreviaQuedoVieja)
+  if (i.preview.afterStatus === 'NOOP') return no(T.prepare.reviewLogic.yaEstaAlDiaRekordbox)
+  if (i.preview.afterStatus !== 'OK') return no(T.prepare.reviewLogic.noSePuedeEscribir + (i.preview.afterReasons.join('; ') || i.preview.afterStatus))
+  if (!e.eligible) return no(e.eligibilityReason || T.prepare.reviewLogic.esteTemaTodaviaNoSe)
   return { enabled: true, reason: null }
 }
 
@@ -509,19 +510,19 @@ export function writeState(i: WriteInput): { enabled: boolean; reason: string | 
 export function oldCuesStayWarning(preview: Pick<ReviewPreview, 'after' | 'currentInRekordbox'> | null): string | null {
   if (!preview || preview.after.length > 0 || preview.currentInRekordbox.length === 0) return null
   const n = preview.currentInRekordbox.length
-  return `Este tema quedó sin cues propuestos, pero Rekordbox todavía tiene ${n} ${n === 1 ? 'memory cue' : 'memory cues'} de PHA de una escritura anterior: esos cues viejos NO se van a actualizar ni borrar.`
+  return T.prepare.reviewLogic.esteTemaQuedoSinCues(n, n === 1 ? T.prepare.reviewLogic.memoryCue : T.prepare.reviewLogic.memoryCues)
 }
 
 /** Writing replaces EVERY memory cue of the track: the ones PHA does not recognise are deleted too (they are recorded
  * first in output/.../replaced_memory_cues.json). Null when the track has none. */
 export function replacedCuesWarning(n: number | null | undefined): string | null {
   if (!n || n <= 0) return null
-  return `Rekordbox tiene ${n} ${n === 1 ? 'memory cue que no es' : 'memory cues que no son'} de PHA en este tema: al escribir se ${n === 1 ? 'conserva' : 'conservan'} (PHA nunca los borra) y ${n === 1 ? 'ocupa' : 'ocupan'} lugar de los 10 memory cues que admite Rekordbox. Los hot cues no se tocan.`
+  return T.prepare.reviewLogic.rekordboxTieneDePhaEn(n, n === 1 ? T.prepare.reviewLogic.memoryCueQueNoEs : T.prepare.reviewLogic.memoryCuesQueNoSon, n === 1 ? 'conserva' : 'conservan', n === 1 ? 'ocupa' : 'ocupan')
 }
 
 /** What the write-confirm list says about the section hot cues of one track. */
 export function sectionPadsSummary(pads: number | null | undefined, notes: string[] | null | undefined): string {
-  const parts = pads ? [`${pads} ${pads === 1 ? 'hot cue de sección' : 'hot cues de sección'}`] : []
+  const parts = pads ? [`${pads} ${pads === 1 ? T.prepare.reviewLogic.hotCueDeSeccion : T.prepare.reviewLogic.hotCuesDeSeccion}`] : []
   if (notes?.length) parts.push(...notes)
   return parts.join(' · ')
 }
@@ -748,7 +749,7 @@ export function formatMs(ms: number | null | undefined): string {
 // ---------------------------------------------------------------- bars and pulses
 export function barPulseLabel(bar: number | null | undefined, pulse: number | null | undefined): string {
   if (bar === null || bar === undefined || pulse === null || pulse === undefined) return '—'
-  return bar >= 1 ? `Compás ${bar} · beat ${pulse}` : `Antes del compás 1 · beat ${pulse}`
+  return bar >= 1 ? T.prepare.reviewLogic.compasBeat(bar, pulse) : T.prepare.reviewLogic.antesDelCompas1Beat(pulse)
 }
 
 // ---------------------------------------------------------------- "listen without leaving the app" (redesign point 0)
@@ -820,11 +821,11 @@ interface DeleteResult {
 /** One line per non-empty consequence the preview reports - "esto borra..." bullets shown before the checkbox. */
 export function deleteConsequences(preview: DeletePreview): string[] {
   const out: string[] = []
-  out.push(preview.cueCount > 0 ? `${preview.cueCount} ${preview.cueCount === 1 ? 'cue' : 'cues'} en Rekordbox` : 'Sin cues en Rekordbox')
-  if (preview.playlists.length > 0) out.push(`Está en ${preview.playlists.length} ${preview.playlists.length === 1 ? 'playlist' : 'playlists'}: ${preview.playlists.join(', ')}`)
-  if (preview.hasDecision) out.push('Se pierde la decisión guardada')
-  if (preview.hasVocalAnswers) out.push('Se pierden las respuestas de voz guardadas')
-  if (preview.inTrackRegistry) out.push('Se borra del registro interno de PHA')
+  out.push(preview.cueCount > 0 ? T.prepare.reviewLogic.enRekordbox(preview.cueCount, T.common.elegir.cueCues(preview.cueCount === 1)) : T.prepare.reviewLogic.sinCuesEnRekordbox)
+  if (preview.playlists.length > 0) out.push(T.prepare.reviewLogic.estaEn(preview.playlists.length, preview.playlists.length === 1 ? 'playlist' : 'playlists', preview.playlists.join(', ')))
+  if (preview.hasDecision) out.push(T.prepare.reviewLogic.sePierdeLaDecisionGuardada)
+  if (preview.hasVocalAnswers) out.push(T.prepare.reviewLogic.sePierdenLasRespuestasDe)
+  if (preview.inTrackRegistry) out.push(T.prepare.reviewLogic.seBorraDelRegistroInterno)
   return out
 }
 
@@ -848,13 +849,13 @@ export function toggleKeySelection(selected: ReadonlySet<string>, key: string): 
 // ---------------------------------------------------------------- "Secciones": the 5 energy sections (Intro → Build Up → Main → Build Down → Outro)
 /** The 4 transitions between the 5 sections, in their FIXED order (the same one the backend validates - human_decisions_v1.SECCION_TIPOS). */
 export const SECTION_TRANSITIONS = [
-  { tipo: 'intro_buildup', label: 'Intro → Build Up' },
-  { tipo: 'buildup_main', label: 'Build Up → Main' },
-  { tipo: 'main_builddown', label: 'Main → Build Down' },
-  { tipo: 'builddown_outro', label: 'Build Down → Outro' },
+  { tipo: 'intro_buildup', label: T.prepare.reviewLogic.introBuildUp },
+  { tipo: 'buildup_main', label: T.prepare.reviewLogic.buildUpMain },
+  { tipo: 'main_builddown', label: T.prepare.reviewLogic.mainBuildDown },
+  { tipo: 'builddown_outro', label: T.prepare.reviewLogic.buildDownOutro },
 ] as const
 export type SectionTipo = (typeof SECTION_TRANSITIONS)[number]['tipo']
-const SECTION_NAMES = ['Intro', 'Build Up', 'Main', 'Build Down', 'Outro'] as const
+const SECTION_NAMES = [T.prepare.reviewLogic.intro, T.prepare.reviewLogic.buildUp, T.prepare.reviewLogic.main, T.prepare.reviewLogic.buildDown, T.prepare.reviewLogic.outro] as const
 /** Neutral greys, NEVER the harmonic palette: colour on this waveform means harmony. Light = quiet (Intro/Outro), mid = Build Up/Down, dark = Main. */
 export const SECTION_GREY = ['#c9c9c9', '#8e8e8e', '#555555', '#8e8e8e', '#c9c9c9'] as const
 
@@ -872,8 +873,8 @@ export function sectionOrderErrors(draft: SectionDraft): Record<SectionTipo, str
   for (let a = 0; a < marked.length; a++) {
     for (let b = a + 1; b < marked.length; b++) {
       if (marked[b]!.s.ms <= marked[a]!.s.ms) {
-        out[marked[b]!.t.tipo] ??= `Tiene que ir después de «${marked[a]!.t.label}» (${mmSs(marked[a]!.s.ms / 1000)})`
-        out[marked[a]!.t.tipo] ??= `Tiene que ir antes de «${marked[b]!.t.label}» (${mmSs(marked[b]!.s.ms / 1000)})`
+        out[marked[b]!.t.tipo] ??= T.prepare.reviewLogic.tieneQueIrDespuesDe(marked[a]!.t.label, mmSs(marked[a]!.s.ms / 1000))
+        out[marked[a]!.t.tipo] ??= T.prepare.reviewLogic.tieneQueIrAntesDe(marked[b]!.t.label, mmSs(marked[b]!.s.ms / 1000))
       }
     }
   }
@@ -904,7 +905,7 @@ export function closeMarkWarning(draft: SectionDraft, tipo: SectionTipo, ms: num
     if (other.tipo === tipo || s.status !== 'marcado') continue
     const gap = Math.abs((barAtMs(grid, s.ms) ?? bar) - bar)
     if (gap < MIN_SECTION_GAP_BARS) {
-      return `¿Seguro? Quedan muy juntas: ${gap === 0 ? 'en el mismo compás que' : `a ${gap} ${gap === 1 ? 'compás' : 'compases'} de`} «${other.label}».`
+      return T.prepare.reviewLogic.seguroQuedanMuyJuntas(gap === 0 ? T.prepare.reviewLogic.enElMismoCompasQue : `a ${gap} ${gap === 1 ? T.prepare.reviewLogic.compas3 : 'compases'} de`, other.label)
     }
   }
   return null
@@ -940,7 +941,7 @@ const sectionsHaveOrderErrorFor = (draft: SectionDraft, i: number): boolean => s
 
 /** "Marcado: quedó en 3:12 (compás 97)" - shown the instant a mark is taken, so the person sees WHERE it landed. */
 export function sectionLandedMessage(tipoLabel: string, ms: number, bar: number | null): string {
-  return `${tipoLabel}: quedó en ${mmSs(ms / 1000)}${bar !== null ? ` (compás ${bar})` : ''}, el compás más cercano.`
+  return T.prepare.reviewLogic.quedoEnElCompasMas(tipoLabel, mmSs(ms / 1000), bar !== null ? T.prepare.reviewLogic.compas2(bar) : '')
 }
 
 /** The saved state the backend reports (preview.sections.slots) turned into a draft, each mark where it was saved. */
@@ -980,17 +981,17 @@ export type AvisoCode = 'error' | 'cambio_manual' | 'sin_audio' | 'sin_grilla' |
 export const AVISO_CODES: readonly AvisoCode[] = ['error', 'cambio_manual', 'sin_audio', 'sin_grilla', 'sin_importar', 'sin_analizar']
 /** tone: red is ONLY for a real system error; "sin grilla" is orange (warn); the rest is grey. */
 export const AVISO_META: Record<AvisoCode, { label: string; tone: 'danger' | 'warn' | 'neutral'; why: string }> = {
-  error: { label: 'Error del sistema', tone: 'danger', why: 'PHA falló al calcular este tema. Si se repite, avisá: no hay nada que responder acá.' },
-  cambio_manual: { label: 'Cambiado en Rekordbox', tone: 'warn', why: 'Cambiaste en Rekordbox algo que PHA había escrito: PHA conserva tu cambio y no escribe este tema.' },
-  sin_audio: { label: 'Falta el audio', tone: 'warn', why: 'El archivo de audio de este tema ya no está donde Rekordbox lo tiene registrado. Sin el audio, PHA no puede calcular sus cues.' },
-  sin_grilla: { label: 'Sin grilla', tone: 'warn', why: 'Rekordbox no tiene la grilla de este tema: analizalo en Rekordbox y volvé.' },
-  sin_importar: { label: 'Sin importar', tone: 'neutral', why: 'Todavía no está en Rekordbox: importalo y analizalo ahí.' },
-  sin_analizar: { label: 'Falta análisis', tone: 'neutral', why: 'El tema está en Rekordbox, pero PHA no tiene el análisis de su audio, así que no puede proponer cues.' },
+  error: { label: T.prepare.reviewLogic.errorDelSistema, tone: 'danger', why: T.prepare.reviewLogic.phaFalloAlCalcularEste },
+  cambio_manual: { label: T.prepare.reviewLogic.cambiadoEnRekordbox, tone: 'warn', why: T.prepare.reviewLogic.cambiasteEnRekordboxAlgoQue },
+  sin_audio: { label: T.prepare.reviewLogic.faltaElAudio, tone: 'warn', why: T.prepare.reviewLogic.elArchivoDeAudioDe },
+  sin_grilla: { label: T.prepare.reviewLogic.sinGrilla, tone: 'warn', why: T.prepare.reviewLogic.rekordboxNoTieneLaGrilla },
+  sin_importar: { label: T.prepare.reviewLogic.sinImportar, tone: 'neutral', why: T.prepare.reviewLogic.todaviaNoEstaEnRekordbox },
+  sin_analizar: { label: T.prepare.reviewLogic.faltaAnalisis, tone: 'neutral', why: T.prepare.reviewLogic.elTemaEstaEnRekordbox },
 }
 
 /** A track PHA analysed, with its grid, that still has no plan: the plan is computed on its own within a minute or so of
  * Rekordbox finishing - one that stays here is a system error, never something to wait for quietly. */
-export const PLAN_MISSING_WHY = 'PHA analizó este tema pero no le armó el plan de cues. Se calcula solo en los próximos minutos; si sigue acá, es un error del sistema.'
+export const PLAN_MISSING_WHY = T.prepare.reviewLogic.phaAnalizoEsteTemaPero
 
 /** The sentence shown for a track's aviso (the code's own, or the more exact one this track has). */
 export function avisoWhy(e: Pick<ReviewEntry, 'planMissing'>, code: AvisoCode): string {
@@ -1048,10 +1049,10 @@ export function zoneCounts(entries: ReviewEntry[], questions: ReadonlyArray<Pick
  * left, or that the track is done and where it went. A failed recalculation keeps the server's own message (it says what to do). */
 export function resultNotice(i: { serverMessage: string; remaining: number; status: string; wouldWrite: boolean | null | undefined }): string {
   if (/no se pudo/i.test(i.serverMessage)) return i.serverMessage
-  const undone = i.serverMessage.startsWith('Deshecho') ? 'Deshecho. ' : ''
-  if (i.remaining > 0) return `${undone}Quedan ${i.remaining} ${i.remaining === 1 ? 'pregunta' : 'preguntas'} en este tema.`
+  const undone = i.serverMessage.startsWith('Deshecho') ? T.prepare.reviewLogic.deshecho : ''
+  if (i.remaining > 0) return T.prepare.reviewLogic.quedanEnEsteTema(undone, i.remaining, T.common.elegir.preguntaPreguntas(i.remaining === 1))
   if (i.status !== 'vigente') return i.serverMessage
-  if (i.wouldWrite === true) return `${undone}Listo. No quedan preguntas en este tema: pasó a Listos para escribir.`
-  if (i.wouldWrite === false) return `${undone}Listo. No quedan preguntas en este tema; Rekordbox ya tiene estos cues.`
-  return `${undone}Listo. No quedan preguntas en este tema.`
+  if (i.wouldWrite === true) return T.prepare.reviewLogic.listoNoQuedanPreguntasEn3(undone)
+  if (i.wouldWrite === false) return T.prepare.reviewLogic.listoNoQuedanPreguntasEn2(undone)
+  return T.prepare.reviewLogic.listoNoQuedanPreguntasEn(undone)
 }

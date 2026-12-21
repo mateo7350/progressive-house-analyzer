@@ -8,6 +8,7 @@ import SectionHeader from '../app/SectionHeader'
 import HealthCheckPanel from '../prepare/HealthCheckPanel'
 import { apiTry } from '../api/client'
 import { ConfigSaveSchema, LocalConfigSchema, SubsonicStatusSchema } from '../api/settingsSchemas'
+import { T } from '../texts'
 
 interface SettingsState {
   newOfficialLibraryPath: string
@@ -56,30 +57,30 @@ export default function SettingsView() {
 
   return (
     <div style={pageContentStyle}>
-      <SectionHeader title="Ajustes" />
+      <SectionHeader title={T.settings.settingsView.ajustes} />
 
       <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden' }}>
         <Field
-          label="Carpeta de la biblioteca"
-          placeholder="D:\DJ Library"
-          hint="Donde Descubrir guarda lo que descarga de tu colección de Bandcamp."
+          label={T.settings.settingsView.carpetaDeLaBiblioteca}
+          placeholder={T.settings.settingsView.dDjLibrary}
+          hint={T.settings.settingsView.dondeDescubrirGuardaLoQue}
           value={settings.newOfficialLibraryPath}
           onChange={(v) => set('newOfficialLibraryPath', v)}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
             <button onClick={handleSave} style={buttonPrimary}>
-              Guardar
+              {T.settings.settingsView.guardar}
             </button>
-            {saved && <span style={{ fontSize: 12, color: colors.good }}>Guardado.</span>}
+            {saved && <span style={{ fontSize: 12, color: colors.good }}>{T.settings.settingsView.guardado}</span>}
           </div>
         </Field>
 
         <div style={rowStyle}>
-          <div style={labelStyle}>Credenciales de Subsonic (Bandcamp)</div>
+          <div style={labelStyle}>{T.settings.settingsView.credencialesDeSubsonicBandcamp}</div>
           <div style={{ fontSize: 12, lineHeight: 1.5, color: subsonicConfigured ? colors.good : colors.warn }}>
-            {subsonicConfigured === null && 'Revisando…'}
-            {subsonicConfigured === true && '✓ Configuradas (se leen de frontend/.env.local)'}
-            {subsonicConfigured === false && '✗ Sin configurar: copiá frontend/.env.local.example a frontend/.env.local y completá el usuario y la contraseña de Subsonic (Bandcamp → Fan Settings → Subsonic).'}
+            {subsonicConfigured === null && T.settings.settingsView.revisando}
+            {subsonicConfigured === true && T.settings.settingsView.configuradasSeLeenDeFrontend}
+            {subsonicConfigured === false && T.settings.settingsView.sinConfigurarCopiaFrontendEnv}
           </div>
         </div>
       </div>

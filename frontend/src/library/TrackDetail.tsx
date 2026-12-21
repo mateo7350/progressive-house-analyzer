@@ -19,6 +19,7 @@ import {
 import { SECTIONS_LABEL } from './librarySections'
 import type { TrackRow } from './playlistView'
 import { Dot, hexOf, Stars } from './trackBits'
+import { T } from '../texts'
 
 const PX_PER_SECOND = 55
 const PLAYHEAD_RATIO = 0.27
@@ -114,14 +115,14 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
       <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 14, fontWeight: 700 }}>{row.title}</span>
         <span style={{ color: colors.textDim }}>{artistLabel(row.artist)}</span>
-        <span style={{ color: colors.textDim, fontFamily: FONT_MONO }}>{row.bpm !== null ? row.bpm.toFixed(2) : '—'} BPM · {row.tone ?? '—'}</span>
+        <span style={{ color: colors.textDim, fontFamily: FONT_MONO }}>{row.bpm !== null ? row.bpm.toFixed(2) : '—'}{T.library.trackDetail.bpm}{row.tone ?? '—'}</span>
         <Stars rating={row.rating} />
         <Dot color={row.color} />
         <span style={{ flex: 1 }} />
-        {onOpenInPrepare && <button style={buttonSmall} onClick={onOpenInPrepare}>Abrir en Preparar</button>}
-        {registryTrackId && <button style={buttonSmall} onClick={() => onEditPlanningSections(registryTrackId)}>Secciones para «Planificar una mezcla»</button>}
-        {onRemove && <button style={{ ...buttonSmall, color: colors.danger }} onClick={onRemove}>Sacar tema</button>}
-        <button aria-label="Cerrar detalle" onClick={onClose} style={{ ...buttonSmall, padding: '3px 6px' }}>
+        {onOpenInPrepare && <button style={buttonSmall} onClick={onOpenInPrepare}>{T.library.trackDetail.abrirEnPreparar}</button>}
+        {registryTrackId && <button style={buttonSmall} onClick={() => onEditPlanningSections(registryTrackId)}>{T.library.trackDetail.seccionesParaPlanificarUnaMezcla}</button>}
+        {onRemove && <button style={{ ...buttonSmall, color: colors.danger }} onClick={onRemove}>{T.library.trackDetail.sacarTema}</button>}
+        <button aria-label={T.library.trackDetail.cerrarDetalle} onClick={onClose} style={{ ...buttonSmall, padding: '3px 6px' }}>
           <X size={12} />
         </button>
       </div>
@@ -138,10 +139,10 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
             <CDJOverview source={source} real={real} currentTimeSeconds={seconds} mode="threeBand" pxPerSecond={PX_PER_SECOND}
               playheadRatio={PLAYHEAD_RATIO} markers={cueMks} onOverviewPointer={(frac: number) => seek(overviewMsAtFrac(frac, duration * 1000))} />
           </div>
-          {threeBand && !threeBand.available && <div style={{ color: colors.warn, fontSize: 11 }}>Rekordbox todavía no generó la forma de onda a color de este tema.</div>}
+          {threeBand && !threeBand.available && <div style={{ color: colors.warn, fontSize: 11 }}>{T.library.trackDetail.rekordboxTodaviaNoGeneroLa}</div>}
         </>
       )}
-      {waveError && <div style={{ color: colors.textFaint, marginTop: 8 }}>No se pudo leer la forma de onda.</div>}
+      {waveError && <div style={{ color: colors.textFaint, marginTop: 8 }}>{T.library.trackDetail.noSePudoLeerLa}</div>}
 
       {hasAudio && (
         <div style={{ marginTop: 8 }}>
@@ -151,21 +152,21 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
 
       <div style={{ display: 'flex', gap: 24, marginTop: 10, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 12, rowGap: 4, flex: '1 1 320px', minWidth: 0 }}>
-          <span style={{ color: colors.textFaint }}>Estado</span>
+          <span style={{ color: colors.textFaint }}>{T.library.trackDetail.estado}</span>
           <span style={{ color: colors.textDim }}>{row.status.label}</span>
-          <span style={{ color: colors.textFaint }}>Secciones</span>
+          <span style={{ color: colors.textFaint }}>{T.library.trackDetail.secciones}</span>
           <span style={{ color: colors.textDim }}>{row.sections ? SECTIONS_LABEL[row.sections] : '—'}</span>
-          <span style={{ color: colors.textFaint }}>Playlists</span>
-          <span style={{ color: colors.textDim }}>{playlists.length ? playlists.join(' · ') : 'Ninguna'}</span>
-          <span style={{ color: colors.textFaint }}>Archivo</span>
+          <span style={{ color: colors.textFaint }}>{T.library.trackDetail.playlists}</span>
+          <span style={{ color: colors.textDim }}>{playlists.length ? playlists.join(' · ') : T.library.trackDetail.ninguna}</span>
+          <span style={{ color: colors.textFaint }}>{T.library.trackDetail.archivo}</span>
           <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{entry?.path ?? rb?.path ?? '—'}</span>
           {aviso && entry && <span style={{ gridColumn: '1 / -1', color: colors.textDim, lineHeight: 1.5 }}>{avisoWhy(entry, aviso)}</span>}
         </div>
         <div style={{ flex: '1 1 320px', minWidth: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, marginBottom: 4 }}>
-            {row.pending ? 'Cues de PHA, todavía sin escribir en Rekordbox' : 'Memory cues en Rekordbox'}
+            {row.pending ? T.library.trackDetail.cuesDePhaTodaviaSin : T.library.trackDetail.memoryCuesEnRekordbox}
           </div>
-          {row.cues.length === 0 && <div style={{ color: colors.textFaint }}>Ninguno todavía.</div>}
+          {row.cues.length === 0 && <div style={{ color: colors.textFaint }}>{T.library.trackDetail.ningunoTodavia}</div>}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 14px' }}>
             {row.cues.map((c, i) => (
               <button key={i} onClick={() => seek(c.ms)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0, background: 'transparent', border: 'none', cursor: 'pointer', color: colors.textDim, font: 'inherit' }}>

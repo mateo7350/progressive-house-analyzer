@@ -2,6 +2,7 @@
 // without rendering.
 import type { PlaylistView } from '../api/reviewSchemas'
 import { avisoOf, AVISO_META, categoryOf, isReadyToWrite, normalizePath, type PlaylistGroup, type QuestionIndex, type ReviewEntry } from '../prepare/reviewLogic'
+import { T } from '../texts'
 
 /** Rail entry: null = every track, 'pending' = Discover imports PHA has not analyzed yet, otherwise a group id. */
 export type PlaylistSelection = string | null
@@ -27,7 +28,7 @@ export function railItems(groups: PlaylistGroup[]): RailItem[] {
 /** The rail with the imports that are in no playlist counted under "Sin playlist" (added if the group is empty). */
 export function railWithLoose(rail: RailItem[], loose: number): RailItem[] {
   if (loose === 0) return rail
-  if (!rail.some((r) => r.id === NO_PLAYLIST_GROUP)) return [...rail, { id: NO_PLAYLIST_GROUP, label: 'Sin playlist', folder: '', count: loose }]
+  if (!rail.some((r) => r.id === NO_PLAYLIST_GROUP)) return [...rail, { id: NO_PLAYLIST_GROUP, label: T.library.libraryPlaylists.sinPlaylist, folder: '', count: loose }]
   return rail.map((r) => (r.id === NO_PLAYLIST_GROUP ? { ...r, count: r.count + loose } : r))
 }
 
@@ -55,10 +56,10 @@ export interface LibraryStatus {
 
 /** One word on where the track stands - the same classification Prepare's three zones use. */
 export function libraryStatus(e: ReviewEntry, qi: QuestionIndex): LibraryStatus {
-  if (categoryOf(e, qi) === 'duda') return { label: 'Tiene preguntas', tone: 'warn' }
+  if (categoryOf(e, qi) === 'duda') return { label: T.library.libraryPlaylists.tienePreguntas, tone: 'warn' }
   const aviso = avisoOf(e, qi)
   if (aviso) return { label: AVISO_META[aviso].label, tone: AVISO_META[aviso].tone }
-  if (isReadyToWrite(e, qi)) return { label: 'Listo para escribir', tone: 'good' }
-  if (e.status === 'vigente' && e.wouldWrite === false) return { label: 'Al día en Rekordbox', tone: 'neutral' }
+  if (isReadyToWrite(e, qi)) return { label: T.library.libraryPlaylists.listoParaEscribir, tone: 'good' }
+  if (e.status === 'vigente' && e.wouldWrite === false) return { label: T.library.libraryPlaylists.alDiaEnRekordbox, tone: 'neutral' }
   return { label: '—', tone: 'neutral' }
 }

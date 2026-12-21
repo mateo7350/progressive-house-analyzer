@@ -4,6 +4,7 @@
 // indigo accent, oklch(0.60 0.135 280). Waveform/CDJ visuals are NOT part
 // of this system: they stay owned by src/dj-ui/ (frozen).
 import type { CSSProperties } from 'react'
+import { T } from '../texts'
 
 export const FONT_UI = "'Manrope', Helvetica, Arial, sans-serif"
 export const FONT_MONO = "'JetBrains Mono', ui-monospace, Consolas, monospace"
@@ -97,7 +98,7 @@ const buttonBase: CSSProperties = {
   fontSize: 13,
   cursor: 'pointer',
   boxSizing: 'border-box',
-  transition: `background ${motion.base} ${motion.ease}, border-color ${motion.base} ${motion.ease}, color ${motion.base} ${motion.ease}`,
+  transition: T.app.theme.backgroundBorderColorColor(motion.base, motion.ease, motion.base, motion.ease, motion.base, motion.ease),
 }
 
 export const buttonPrimary: CSSProperties = {
@@ -168,7 +169,7 @@ export function segmentedItem(active: boolean): CSSProperties {
     fontWeight: 700,
     background: active ? colors.accent : 'transparent',
     color: active ? colors.accentText : colors.textDim,
-    transition: `background ${motion.base} ${motion.ease}, color ${motion.base} ${motion.ease}`,
+    transition: T.app.theme.backgroundColor(motion.base, motion.ease, motion.base, motion.ease),
   }
 }
 

@@ -2,6 +2,7 @@
 // Pure decisions for RemoveTrackDialog.tsx: where each selected track is, which calls take it out, and when the
 // confirm button may be pressed. The one question is whether it ALSO leaves Rekordbox; the default is no.
 import type { BatchDeletePreviewRow, DeletePreview } from './reviewLogic'
+import { T } from '../texts'
 
 export interface RemoveTarget {
   /** Unique in the selection (the screen's own row key). */
@@ -34,8 +35,8 @@ export interface RemoveRow {
 export function classify(target: RemoveTarget, deleteRow: BatchDeletePreviewRow | undefined, registry: RegistryFacts | undefined): RemoveRow {
   if (deleteRow?.ok) return { target, where: 'rekordbox', preview: deleteRow }
   if (deleteRow && deleteRow.error !== 'NOT_IN_REKORDBOX') return { target, where: 'outside', blocked: deleteRow.message ?? deleteRow.error }
-  if (target.registryTrackId && !registry?.ok) return { target, where: 'outside', blocked: registry?.message ?? 'No pude leer este tema.' }
-  if (!target.key && !target.registryTrackId) return { target, where: 'outside', blocked: 'PHA no tiene datos de este tema.' }
+  if (target.registryTrackId && !registry?.ok) return { target, where: 'outside', blocked: registry?.message ?? T.prepare.removeTrackLogic.noPudeLeerEsteTema }
+  if (!target.key && !target.registryTrackId) return { target, where: 'outside', blocked: T.prepare.removeTrackLogic.phaNoTieneDatosDe }
   return { target, where: !target.key && registry?.stillInRekordbox ? 'rekordbox_unanalyzed' : 'outside' }
 }
 
@@ -66,7 +67,7 @@ export function planRemoval(rows: RemoveRow[], alsoRekordbox: boolean): RemovePl
 
 /** More than one track leaving Rekordbox at once also needs this typed back. */
 export function removeConfirmPhrase(count: number): string {
-  return `BORRAR ${count}`
+  return T.prepare.removeTrackLogic.borrar(count)
 }
 
 export interface RemoveDialogState {
@@ -90,16 +91,16 @@ export function canConfirmRemove(rows: RemoveRow[], rekordboxOpen: boolean, stat
 
 /** What happens to one track, in the words shown before confirming. */
 export function outcomeText(row: RemoveRow, alsoRekordbox: boolean): string {
-  if (row.blocked) return `No se puede sacar: ${row.blocked}`
+  if (row.blocked) return T.prepare.removeTrackLogic.noSePuedeSacar(row.blocked)
   if (row.where === 'rekordbox') {
     return alsoRekordbox
-      ? 'Se borra de Rekordbox y su archivo de audio se mueve a «Eliminados».'
-      : 'PHA deja de mostrarlo. Rekordbox y el archivo de audio quedan como están.'
+      ? T.prepare.removeTrackLogic.seBorraDeRekordboxY
+      : T.prepare.removeTrackLogic.phaDejaDeMostrarloRekordbox
   }
   if (row.where === 'rekordbox_unanalyzed') {
-    return 'Se borran sus datos de PHA. Rekordbox y el archivo de audio quedan como están; de Rekordbox borralo a mano (PHA todavía no lo analizó).'
+    return T.prepare.removeTrackLogic.seBorranSusDatosDe
   }
   return row.target.registryTrackId
-    ? 'No está en Rekordbox: se borran sus datos de PHA y su archivo de audio se mueve a «Eliminados».'
-    : 'No está en Rekordbox: PHA deja de mostrarlo.'
+    ? T.prepare.removeTrackLogic.noEstaEnRekordboxSe
+    : T.prepare.removeTrackLogic.noEstaEnRekordboxPha
 }

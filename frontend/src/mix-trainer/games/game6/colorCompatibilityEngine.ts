@@ -3,6 +3,7 @@
 // two neighbours. Neutro and Voz are not part of this game.
 import { ARCS, shuffled, type MixColor } from '../../shared/colorSystem'
 import { ARC_WHEEL } from './arcWheel.generated'
+import { T } from '../../../texts'
 
 export interface Candidate {
   color: MixColor
@@ -28,8 +29,8 @@ export function generateQuestion(previous?: CompatibilityQuestion | null): Compa
 }
 
 export function stepsLabel(steps: number): string {
-  if (steps === 0) return 'mismo arco'
-  return steps === 1 ? 'vecino' : `a ${steps} pasos`
+  if (steps === 0) return T.mixTrainer.game6ColorCompatibilityEngine.mismoArco
+  return steps === 1 ? T.mixTrainer.game6ColorCompatibilityEngine.vecino : T.mixTrainer.game6ColorCompatibilityEngine.aPasos(steps)
 }
 
 export function isCorrectPick(candidate: Candidate, marked: boolean): boolean {

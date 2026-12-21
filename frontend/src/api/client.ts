@@ -3,6 +3,7 @@
 // exact field, instead of surfacing later as "cannot read properties of undefined" deep inside a component.
 // Frontend types are derived from the schemas (z.infer) - see ./schemas.ts.
 import { z } from 'zod'
+import { T } from '../texts'
 
 export type ApiErrorKind = 'network' | 'http' | 'json' | 'schema'
 
@@ -29,8 +30,8 @@ export class ApiError extends Error {
 
 /** Readable list of what is wrong in a schema failure ("tracks.3.name: expected string, received undefined"). */
 export function describeZodError(err: z.ZodError, limit = 5): string {
-  const lines = err.issues.slice(0, limit).map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
-  if (err.issues.length > limit) lines.push(`… y ${err.issues.length - limit} más`)
+  const lines = err.issues.slice(0, limit).map((i) => `${i.path.join('.') || T.api.client.raiz}: ${i.message}`)
+  if (err.issues.length > limit) lines.push(T.api.client.yMas(err.issues.length - limit))
   return lines.join('; ')
 }
 
@@ -76,7 +77,7 @@ export async function apiFetchJson(url: string, opts: RequestOptions = {}): Prom
     // A failing status with a non-JSON body (an HTML error page, plain text) is reported through status/ok with
     // json=null so callers can still classify it (e.g. 429); only a SUCCESS status with a broken body is an error.
     if (!res.ok) return { status: res.status, ok: false, json: null }
-    throw remember(new ApiError('json', url, `respuesta no es JSON válido: ${text.slice(0, 120)}`, { status: res.status }))
+    throw remember(new ApiError('json', url, T.api.client.respuestaNoEsJsonValido(text.slice(0, 120)), { status: res.status }))
   }
 }
 
@@ -85,13 +86,13 @@ async function apiRequest<S extends z.ZodType>(url: string, schema: S, opts: Req
   const { status, ok, json } = await apiFetchJson(url, opts)
   if (!ok && !opts.acceptHttpError) {
     const sb = ServerErrorBody.safeParse(json)
-    throw remember(new ApiError('http', url, `HTTP ${status}${sb.success && sb.data.message ? `: ${sb.data.message}` : ''}`, {
+    throw remember(new ApiError('http', url, T.api.client.http2(status, sb.success && sb.data.message ? `: ${sb.data.message}` : ''), {
       status, serverError: sb.success ? sb.data.error ?? null : null, serverMessage: sb.success ? sb.data.message ?? null : null,
     }))
   }
   const parsed = schema.safeParse(json)
   if (!parsed.success) {
-    throw remember(new ApiError('schema', url, `la respuesta no tiene el formato esperado: ${describeZodError(parsed.error)}`, { status }))
+    throw remember(new ApiError('schema', url, T.api.client.laRespuestaNoTieneEl(describeZodError(parsed.error)), { status }))
   }
   return parsed.data as z.infer<S>
 }
@@ -114,8 +115,8 @@ export async function apiTry<S extends z.ZodType>(url: string, schema: S, opts: 
 export async function apiGetOptional<S extends z.ZodType>(url: string, schema: S, opts: Omit<RequestOptions, 'method' | 'body'> = {}): Promise<z.infer<S> | null> {
   const { status, ok, json } = await apiFetchJson(url, { ...opts, method: 'GET' })
   if (status === 404) return null
-  if (!ok) throw noteApiError(new ApiError('http', url, `HTTP ${status}`, { status }))
+  if (!ok) throw noteApiError(new ApiError('http', url, T.api.client.http(status), { status }))
   const parsed = schema.safeParse(json)
-  if (!parsed.success) throw noteApiError(new ApiError('schema', url, `la respuesta no tiene el formato esperado: ${describeZodError(parsed.error)}`, { status }))
+  if (!parsed.success) throw noteApiError(new ApiError('schema', url, T.api.client.laRespuestaNoTieneEl(describeZodError(parsed.error)), { status }))
   return parsed.data as z.infer<S>
 }

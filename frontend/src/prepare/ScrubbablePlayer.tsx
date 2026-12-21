@@ -8,6 +8,7 @@ import { formatTime, isValidDuration, seekBarToTime, seekBarValue, SEEK_BAR_MAX 
 import { applyPlaybackRate, cyclePlaybackRate, playbackRateLabel } from '../app/playbackRate'
 import { usePlaybackRate } from '../app/usePlaybackRate'
 import LoadingIndicator from '../app/LoadingIndicator'
+import { T } from '../texts'
 
 export interface ScrubbablePlayerHandle {
   /** Jumps to ``seconds`` into the clip and starts playing - e.g. "Ir a donde detectó voz". */
@@ -147,7 +148,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <button
         onClick={toggle}
-        aria-label={playing ? 'Pausar' : 'Reproducir'}
+        aria-label={playing ? T.prepare.scrubbablePlayer.pausar : T.prepare.scrubbablePlayer.reproducir}
         style={{ ...buttonPrimary, display: 'flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 30, padding: 0, flex: 'none' }}
       >
         {playing ? <Pause size={14} /> : <Play size={14} />}
@@ -167,11 +168,11 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO, flex: 'none' }}>
         {formatTime(current)} / {formatTime(duration)}
       </span>
-      {preparing && <LoadingIndicator label="Preparando audio…" />}
+      {preparing && <LoadingIndicator label={T.prepare.scrubbablePlayer.preparandoAudio} />}
       <button
         onClick={() => cyclePlaybackRate()}
-        aria-label={`Velocidad de reproducción ${playbackRateLabel(rate)}`}
-        title="Velocidad de reproducción: x1 → x1.5 → x2"
+        aria-label={T.prepare.scrubbablePlayer.velocidadDeReproduccion(playbackRateLabel(rate))}
+        title={T.prepare.scrubbablePlayer.velocidadDeReproduccionX1X1}
         data-playback-rate={rate}
         style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT_MONO, fontSize: 10.5, fontWeight: 700,
           background: rate === 1 ? 'transparent' : colors.accent, color: rate === 1 ? colors.textDim : colors.accentText, border: `1px solid ${rate === 1 ? colors.inputBorder : colors.accent}` }}

@@ -35,6 +35,7 @@ import type { SectionGroundTruth } from '../../../prepare/sectionGroundTruth'
 import { loadMemoryCueProjection, type MemoryCueProjection } from './memoryCues'
 import { apiGetOptional } from '../../../api/client'
 import { SectionGroundTruthGetSchema } from '../../../api/phaSchemas'
+import { T } from '../../../texts'
 
 export type FullMixTrackDef = EligibleTrack
 export { loadEligibleTracks }
@@ -59,7 +60,7 @@ async function fetchGroundTruth(trackId: string): Promise<SectionGroundTruth | n
     const body = await apiGetOptional(`/api/pha-analysis/section-ground-truth?trackId=${encodeURIComponent(trackId)}`, SectionGroundTruthGetSchema)
     return body?.exists ? body.groundTruth ?? null : null
   } catch (err) {
-    console.error('[fullMixPlanningData] ground truth', trackId, err)
+    console.error(T.mixTrainer.game4FullMixPlanningData.fullmixplanningdataGroundTruth, trackId, err)
     return null
   }
 }

@@ -27,6 +27,7 @@ import ColorMeaningGame from './games/game5/ColorMeaningGame'
 import ColorCompatibilityGame from './games/game6/ColorCompatibilityGame'
 import { colors, FONT_UI } from '../app/theme'
 import './trainerChrome.css'
+import { T } from '../texts'
 
 type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility'
 
@@ -56,7 +57,7 @@ function ExitSessionButton({ onClick }: { onClick: () => void }) {
         cursor: 'pointer',
       }}
     >
-      Salir del ejercicio
+      {T.mixTrainer.mixTrainerApp.salirDelEjercicio}
     </button>
   )
 }
@@ -68,12 +69,12 @@ interface GameOption {
 }
 
 const GAME_OPTIONS: GameOption[] = [
-  { screen: 'quadrature-count', title: 'Contar cuadraturas', description: 'Entrená velocidad para contar cuadraturas entre dos puntos.' },
-  { screen: 'pivot-match', title: 'Calzar el pivot', description: 'Entrená dónde lanzar el tema B para alinear los pivots.' },
-  { screen: 'free-pivot', title: 'Pivot libre y energía', description: 'Elegí tus propios pivots y evaluá el tiempo y la continuidad de energía.' },
-  { screen: 'full-mix-planning', title: 'Planificar una mezcla', description: 'Planificá una mezcla completa: Play → Pivot → Close, secciones y matching A/B.' },
-  { screen: 'color-meaning', title: 'Qué significa el color', description: 'Practicá el código de los memory cues: Neutro, Voz y los seis arcos.' },
-  { screen: 'color-compatibility', title: 'Colores compatibles', description: 'Practicá qué arcos se mezclan entre sí.' },
+  { screen: 'quadrature-count', title: T.mixTrainer.mixTrainerApp.contarCuadraturas, description: T.mixTrainer.mixTrainerApp.entrenaVelocidadParaContarCuadratu },
+  { screen: 'pivot-match', title: T.mixTrainer.mixTrainerApp.calzarElPivot, description: T.mixTrainer.mixTrainerApp.entrenaDondeLanzarElTema },
+  { screen: 'free-pivot', title: T.mixTrainer.mixTrainerApp.pivotLibreYEnergia, description: T.mixTrainer.mixTrainerApp.elegiTusPropiosPivotsY },
+  { screen: 'full-mix-planning', title: T.mixTrainer.mixTrainerApp.planificarUnaMezcla, description: T.mixTrainer.mixTrainerApp.planificaUnaMezclaCompletaPlay },
+  { screen: 'color-meaning', title: T.mixTrainer.mixTrainerApp.queSignificaElColor, description: T.mixTrainer.mixTrainerApp.practicaElCodigoDeLos },
+  { screen: 'color-compatibility', title: T.mixTrainer.mixTrainerApp.coloresCompatibles, description: T.mixTrainer.mixTrainerApp.practicaQueArcosSeMezclan },
 ]
 
 // Decorative bars on each lobby card (design 08). Deterministic per card so
@@ -125,8 +126,8 @@ function MenuView({ onSelect }: { onSelect: (screen: Screen) => void }) {
   return (
     <div style={{ minHeight: '100vh', background: colors.bg, fontFamily: FONT_UI, color: colors.text, padding: '28px 32px 48px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1360, margin: '0 auto' }}>
-        <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.01em', margin: '0 0 4px' }}>Entrenamiento</h1>
-        <div style={{ fontSize: 13, color: colors.textFaint, marginBottom: 24 }}>Elegí un ejercicio.</div>
+        <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.01em', margin: '0 0 4px' }}>{T.mixTrainer.mixTrainerApp.entrenamiento}</h1>
+        <div style={{ fontSize: 13, color: colors.textFaint, marginBottom: 24 }}>{T.mixTrainer.mixTrainerApp.elegiUnEjercicio}</div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
           {GAME_OPTIONS.map((opt, i) => (

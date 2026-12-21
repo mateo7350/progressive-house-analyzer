@@ -3,6 +3,7 @@
 // classification the lists use. Red is only for a real system error: «sin grilla» is orange, the rest grey.
 import { colors, pillStyle } from '../app/theme'
 import { AVISO_CODES, AVISO_META, QUEUE_KINDS, QUEUE_KIND_LABEL, type AvisoCode, type QueueKind, type ZoneCounts } from './reviewLogic'
+import { T } from '../texts'
 
 export type Zone = 'revisar' | 'escribir' | 'avisos'
 
@@ -25,10 +26,10 @@ export default function ZonesBar({ counts, active, ready, onZone, onKind, onAvis
   return (
     <div data-zones style={{ display: 'flex', gap: 10, alignItems: 'stretch', marginBottom: 14 }}>
       <div data-zone="revisar" role="button" tabIndex={0} style={card(active === 'revisar')} onClick={() => onZone('revisar')} onKeyDown={(e) => { if (e.key === 'Enter') onZone('revisar') }}>
-        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>Para revisar</div>
+        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>{T.prepare.zonesBar.paraRevisar}</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <span data-zone-count style={{ fontSize: 22, fontWeight: 800, color: colors.warn }}>{n(counts.revisar.questions)}</span>
-          <span style={{ fontSize: 12, color: colors.textDim }}>{counts.revisar.questions === 1 ? 'pregunta' : 'preguntas'}</span>
+          <span style={{ fontSize: 12, color: colors.textDim }}>{T.common.elegir.preguntaPreguntas(counts.revisar.questions === 1)}</span>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
           {QUEUE_KINDS.filter((k) => !ready || counts.revisar.byKind[k] > 0).map((k) => (
@@ -38,18 +39,18 @@ export default function ZonesBar({ counts, active, ready, onZone, onKind, onAvis
         </div>
       </div>
       <div data-zone="escribir" role="button" tabIndex={0} style={card(active === 'escribir')} onClick={() => onZone('escribir')} onKeyDown={(e) => { if (e.key === 'Enter') onZone('escribir') }}>
-        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>Listos para escribir</div>
+        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>{T.prepare.zonesBar.listosParaEscribir}</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <span data-zone-count style={{ fontSize: 22, fontWeight: 800, color: colors.good }}>{n(counts.escribir)}</span>
-          <span style={{ fontSize: 12, color: colors.textDim }}>{counts.escribir === 1 ? 'tema con cambios para Rekordbox' : 'temas con cambios para Rekordbox'}</span>
+          <span style={{ fontSize: 12, color: colors.textDim }}>{counts.escribir === 1 ? T.prepare.zonesBar.temaConCambiosParaRekordbox : T.prepare.zonesBar.temasConCambiosParaRekordbox}</span>
         </div>
-        <div style={{ fontSize: 11.5, color: colors.textFaint, marginTop: 8 }}>No hace falta aprobar nada. Un tema ya escrito y al día no cuenta.</div>
+        <div style={{ fontSize: 11.5, color: colors.textFaint, marginTop: 8 }}>{T.prepare.zonesBar.noHaceFaltaAprobarNada}</div>
       </div>
       <div data-zone="avisos" role="button" tabIndex={0} style={card(active === 'avisos')} onClick={() => onZone('avisos')} onKeyDown={(e) => { if (e.key === 'Enter') onZone('avisos') }}>
-        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>Avisos</div>
+        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>{T.prepare.zonesBar.avisos}</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <span data-zone-count style={{ fontSize: 22, fontWeight: 800 }}>{counts.avisos.tracks}</span>
-          <span style={{ fontSize: 12, color: colors.textDim }}>{counts.avisos.tracks === 1 ? 'tema que PHA no puede escribir así' : 'temas que PHA no puede escribir así'}</span>
+          <span style={{ fontSize: 12, color: colors.textDim }}>{counts.avisos.tracks === 1 ? T.prepare.zonesBar.temaQuePhaNoPuede : T.prepare.zonesBar.temasQuePhaNoPuede}</span>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
           {AVISO_CODES.filter((c) => counts.avisos.byCode[c] > 0).map((c) => (

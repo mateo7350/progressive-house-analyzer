@@ -7,18 +7,19 @@ import { useEffect, useRef, useState } from 'react'
 import { colors, motion } from './theme'
 import { apiTry } from '../api/client'
 import { AnalysisQueueSchema, AnalysisQueueStopSchema, type AnalysisQueueStatus } from '../api/phaSchemas'
+import { T } from '../texts'
 
 const STAGE_LABEL: Record<string, string> = {
-  starting: 'iniciando',
-  beat_anchor: 'grilla',
-  quadratures: 'cuadraturas',
-  harmonic: 'armonía',
-  rhythm: 'ritmo',
-  kick_bars: 'kicks',
-  melody: 'melodía',
-  vocal: 'voz',
-  timeline: 'línea de tiempo',
-  memory_cues: 'memory cues',
+  starting: T.app.analysisRunsBar.iniciando,
+  beat_anchor: T.app.analysisRunsBar.grilla,
+  quadratures: T.app.analysisRunsBar.cuadraturas,
+  harmonic: T.app.analysisRunsBar.armonia,
+  rhythm: T.app.analysisRunsBar.ritmo,
+  kick_bars: T.app.analysisRunsBar.kicks,
+  melody: T.app.analysisRunsBar.melodia,
+  vocal: T.app.analysisRunsBar.voz,
+  timeline: T.app.analysisRunsBar.lineaDeTiempo,
+  memory_cues: T.app.analysisRunsBar.memoryCues,
   done: 'listo',
 }
 // Real, fixed stage order analyze_new_library_track_v1.py reports through status.json, in this exact order -
@@ -127,26 +128,26 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
         borderTop: `1px solid ${colors.cardBorder}`,
         borderLeft: sidebarWidth > 0 ? `1px solid ${colors.cardBorder}` : undefined,
         background: colors.sidebar,
-        transition: `left ${motion.base} ${motion.ease}`,
+        transition: T.app.analysisRunsBar.left(motion.base, motion.ease),
       }}
     >
       <div style={{ padding: '7px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, marginBottom: 4 }}>
           <span className={running ? 'pha-pulse' : undefined} style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: running ? colors.accent : completed ? colors.good : colors.textFaint }} />
-          <span style={{ fontWeight: 700, color: colors.text }}>{completed ? `Análisis completado (${done})` : `Análisis: ${done} de ${total}`}</span>
+          <span style={{ fontWeight: 700, color: colors.text }}>{completed ? T.app.analysisRunsBar.analisisCompletado(done) : T.app.analysisRunsBar.analisisDe(done, total)}</span>
           {running && (
             <span style={{ color: colors.textFaint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}>
-              {running.label} — {STAGE_LABEL[queue.currentStage ?? ''] ?? queue.currentStage ?? 'iniciando'}
+              {running.label} — {STAGE_LABEL[queue.currentStage ?? ''] ?? queue.currentStage ?? T.app.analysisRunsBar.iniciando}
             </span>
           )}
           {running && <span style={{ color: colors.textFaint, fontVariantNumeric: 'tabular-nums', marginLeft: 'auto' }}>{pct}%</span>}
           {running && (
             <button
               onClick={stopRunning}
-              title="Corta el análisis de este tema y lo devuelve a la cola; no se reintenta solo"
+              title={T.app.analysisRunsBar.cortaElAnalisisDeEste}
               style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.danger, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
             >
-              Detener
+              {T.app.analysisRunsBar.detener}
             </button>
           )}
           {pendingExists && (
@@ -154,7 +155,7 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
               onClick={togglePause}
               style={{ marginLeft: running ? 0 : 'auto', background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
             >
-              {queue.paused ? 'Reanudar' : 'Pausar'}
+              {queue.paused ? T.app.analysisRunsBar.reanudar : T.app.analysisRunsBar.pausar}
             </button>
           )}
           {completed && (
@@ -163,13 +164,13 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
               disabled={clearing}
               style={{ marginLeft: 'auto', background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: clearing ? 'default' : 'pointer', fontSize: 11, opacity: clearing ? 0.6 : 1 }}
             >
-              Cerrar
+              {T.app.analysisRunsBar.cerrar}
             </button>
           )}
         </div>
         {running && (
           <div style={{ height: 4, borderRadius: 999, background: colors.inputBg, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${pct}%`, borderRadius: 999, background: colors.accent, transition: `width ${motion.slow} ${motion.ease}` }} />
+            <div style={{ height: '100%', width: `${pct}%`, borderRadius: 999, background: colors.accent, transition: T.app.analysisRunsBar.width(motion.slow, motion.ease) }} />
           </div>
         )}
         {stopMessage && <div style={{ fontSize: 10.5, color: colors.danger, marginTop: 4 }}>{stopMessage}</div>}
@@ -178,9 +179,9 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
         <div key={item.id} style={{ padding: '6px 16px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: colors.textFaint }} />
           <span style={{ color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.label}</span>
-          <span style={{ color: colors.textFaint }}>en cola</span>
+          <span style={{ color: colors.textFaint }}>{T.app.analysisRunsBar.enCola}</span>
           <button onClick={() => removeItem(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
-            Quitar
+            {T.app.analysisRunsBar.quitar}
           </button>
         </div>
       ))}
@@ -190,7 +191,7 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
           <span style={{ color: colors.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>{item.label}</span>
           <span style={{ color: colors.danger, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.error}</span>
           <button onClick={() => retry(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
-            Reintentar
+            {T.app.analysisRunsBar.reintentar}
           </button>
         </div>
       ))}

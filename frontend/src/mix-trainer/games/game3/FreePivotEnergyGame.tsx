@@ -42,6 +42,7 @@ import type { BeatGrid, PivotMatchResult } from '../../shared/pivotMatchTypes'
 import type { Marker } from '../../../dj-ui/markers'
 import CDJScreen from '../../../dj-ui/CDJScreen'
 import { realDeck } from '../../shared/deckState'
+import { T } from '../../../texts'
 
 type Screen = 'menu' | 'loading' | 'pivot-a' | 'pivot-b' | 'select-launch' | 'reveal'
 
@@ -129,7 +130,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
     setMenuError(null)
     if (!trackAId || !trackBId) return
     if (trackAId === trackBId) {
-      setMenuError('Elegí dos temas distintos para A y B.')
+      setMenuError(T.mixTrainer.game3FreePivotEnergyGame.elegiDosTemasDistintosPara)
       return
     }
     setScreen('loading')
@@ -142,7 +143,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
       loadBeatGrid(trackBId),
     ])
     if (!realA || !halfGridA || !beatGridA || !realB || !halfGridB || !beatGridB) {
-      setMenuError('No se pudieron cargar los datos reales completos de los dos temas.')
+      setMenuError(T.mixTrainer.game3FreePivotEnergyGame.noSePudieronCargarLos)
       setScreen('menu')
       return
     }
@@ -253,37 +254,37 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
 
   const lastResultValid = result ? isWithinValidWindow(result.errorBeats, validWindowBeats) : null
 
-  const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: '±1 BEAT', oneBar: '±1 BAR', wrong: 'WRONG' }
+  const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: T.mixTrainer.game3FreePivotEnergyGame.t1Beat, oneBar: T.mixTrainer.game3FreePivotEnergyGame.t1Bar, wrong: 'WRONG' }
   const BUCKET_COLOR: Record<string, string> = { exact: 'oklch(0.68 0.10 150)', oneBeat: '#8bd450', oneBar: '#ffd166', wrong: 'oklch(0.72 0.12 25)' }
   const DIRECTION_COLOR: Record<string, string> = { RISE: '#8bd450', DROP: 'oklch(0.70 0.11 80)', NEUTRAL: 'oklch(0.68 0.01 250)', UNAVAILABLE: 'oklch(0.52 0.012 250)' }
 
   const phaseLabel: Record<Screen, string> = {
     menu: '',
     loading: '',
-    'pivot-a': 'FASE 1 — Elegí el Pivot A sobre el tema A (se ajusta a media cuadratura, 16 beats)',
-    'pivot-b': 'FASE 2 — Elegí el Pivot B sobre el tema B (se ajusta a media cuadratura, 16 beats)',
-    'select-launch': 'FASE 3 — Elegí dónde lanzar el tema B sobre el tema A (se ajusta al beat)',
-    reveal: 'RESULTADO',
+    'pivot-a': T.mixTrainer.game3FreePivotEnergyGame.fase1ElegiElPivot,
+    'pivot-b': T.mixTrainer.game3FreePivotEnergyGame.fase2ElegiElPivot,
+    'select-launch': T.mixTrainer.game3FreePivotEnergyGame.fase3ElegiDondeLanzar,
+    reveal: T.mixTrainer.game3FreePivotEnergyGame.resultado,
   }
 
   return (
     <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1500, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>PIVOT LIBRE Y ENERGÍA</div>
-        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>Autosync activado. Elegí tus propios pivots: se evalúa el tiempo y la continuidad de energía.</div>
+        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game3FreePivotEnergyGame.pivotLibreYEnergia}</div>
+        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>{T.mixTrainer.game3FreePivotEnergyGame.autosyncActivadoElegiTusPropios}</div>
 
         {screen === 'menu' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, maxWidth: 640 }}>
-            {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 18 }}>Cargando temas...</div>}
+            {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 18 }}>{T.mixTrainer.game3FreePivotEnergyGame.cargandoTemas}</div>}
             {eligibleTracks !== null && eligibleTracks.length < 2 && (
               <div style={{ fontSize: 12, color: 'oklch(0.72 0.12 25)', marginBottom: 18 }}>
-                No hay suficientes temas que sirvan: tienen que estar importados y analizados en Rekordbox.
+                {T.mixTrainer.game3FreePivotEnergyGame.noHaySuficientesTemasQue}
               </div>
             )}
             {eligibleTracks !== null && eligibleTracks.length >= 2 && (
               <>
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TEMA A</div>
+                  <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game3FreePivotEnergyGame.temaA}</div>
                   <select
                     value={trackAId}
                     onChange={(e) => setTrackAId(e.target.value)}
@@ -298,7 +299,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                 </div>
 
                 <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TEMA B</div>
+                  <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game3FreePivotEnergyGame.temaB}</div>
                   <select
                     value={trackBId}
                     onChange={(e) => setTrackBId(e.target.value)}
@@ -315,7 +316,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
             )}
 
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TIEMPO PARA LANZAR (FASE 3)</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game3FreePivotEnergyGame.tiempoParaLanzarFase3}</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {TIMER_OPTIONS_SECONDS.map((secs) => (
                   <button
@@ -333,14 +334,14 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                       cursor: 'pointer',
                     }}
                   >
-                    {secs}s
+                    {T.mixTrainer.game3FreePivotEnergyGame.s2(secs)}
                   </button>
                 ))}
               </div>
             </div>
 
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TOLERANCIA (VENTANA VÁLIDA)</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game3FreePivotEnergyGame.toleranciaVentanaValida}</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {VALID_WINDOW_OPTIONS_BEATS.map((beats) => (
                   <button
@@ -358,7 +359,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                       cursor: 'pointer',
                     }}
                   >
-                    ±{beats} pulso
+                    {T.mixTrainer.game3FreePivotEnergyGame.pulso(beats)}
                   </button>
                 ))}
               </div>
@@ -374,12 +375,12 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                   : { background: 'oklch(0.30 0.02 250)', border: 'none', color: 'oklch(0.55 0.01 250)', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'default', letterSpacing: 0.5 }
               }
             >
-              EMPEZAR
+              {T.mixTrainer.game3FreePivotEnergyGame.empezar}
             </button>
           </div>
         )}
 
-        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando los dos temas...</div>}
+        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>{T.mixTrainer.game3FreePivotEnergyGame.cargandoLosDosTemas}</div>}
 
         {screen !== 'menu' && screen !== 'loading' && deckA && deckB && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 18 }}>
@@ -387,7 +388,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
               <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)', fontWeight: 700 }}>{phaseLabel[screen]}</div>
               {screen === 'select-launch' && (
                 <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)' }}>
-                  {timeLeft.toFixed(1)}s
+                  {T.mixTrainer.game3FreePivotEnergyGame.s(timeLeft.toFixed(1))}
                 </div>
               )}
             </div>
@@ -420,7 +421,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                   disabled={!pivotA}
                   style={{ background: pivotA ? 'oklch(0.60 0.135 280)' : 'oklch(0.23 0.014 250)', border: 'none', color: pivotA ? '#fff' : 'oklch(0.52 0.012 250)', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: pivotA ? 'pointer' : 'not-allowed' }}
                 >
-                  CONFIRMAR PIVOT A
+                  {T.mixTrainer.game3FreePivotEnergyGame.confirmarPivotA}
                 </button>
               </div>
             )}
@@ -432,14 +433,14 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                   disabled={!pivotB}
                   style={{ background: pivotB ? 'oklch(0.60 0.135 280)' : 'oklch(0.23 0.014 250)', border: 'none', color: pivotB ? '#fff' : 'oklch(0.52 0.012 250)', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: pivotB ? 'pointer' : 'not-allowed' }}
                 >
-                  CONFIRMAR PIVOT B
+                  {T.mixTrainer.game3FreePivotEnergyGame.confirmarPivotB}
                 </button>
               </div>
             )}
 
             {screen === 'select-launch' && (
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)', marginBottom: 12 }}>Hacé clic o arrastrá sobre la vista general del tema A para elegir el beat donde lanzar, y confirmá.</div>
+                <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)', marginBottom: 12 }}>{T.mixTrainer.game3FreePivotEnergyGame.haceClicOArrastraSobre}</div>
                 <button
                   onClick={submitAnswer}
                   disabled={selectedLaunchBeatTimeSeconds == null}
@@ -454,7 +455,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                     cursor: selectedLaunchBeatTimeSeconds == null ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  ENVIAR
+                  {T.mixTrainer.game3FreePivotEnergyGame.enviar}
                 </button>
               </div>
             )}
@@ -463,44 +464,43 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
               <div>
                 <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 18 }}>
                   <div style={{ flex: '1 1 320px', background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 16 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>TIEMPOS</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>{T.mixTrainer.game3FreePivotEnergyGame.tiempos}</div>
                     {timedOut || !result ? (
-                      <div style={{ color: 'oklch(0.72 0.12 25)', fontSize: 13 }}>SIN TIEMPO: no lanzaste a tiempo.</div>
+                      <div style={{ color: 'oklch(0.72 0.12 25)', fontSize: 13 }}>{T.mixTrainer.game3FreePivotEnergyGame.sinTiempoNoLanzasteA}</div>
                     ) : (
                       <>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
-                          Lanzamiento ideal: <strong>{idealLaunch ? idealLaunch.timeSeconds.toFixed(2) : '—'}s</strong>
+                          {T.mixTrainer.game3FreePivotEnergyGame.lanzamientoIdeal}<strong>{T.mixTrainer.game3FreePivotEnergyGame.s(idealLaunch ? idealLaunch.timeSeconds.toFixed(2) : '—')}</strong>
                         </div>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
-                          Tu lanzamiento: <strong>{result.snappedBeatTimeSeconds.toFixed(2)}s</strong>
+                          {T.mixTrainer.game3FreePivotEnergyGame.tuLanzamiento}<strong>{T.mixTrainer.game3FreePivotEnergyGame.s(result.snappedBeatTimeSeconds.toFixed(2))}</strong>
                         </div>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 8 }}>
-                          Error: <strong>{result.errorBeats >= 0 ? '+' : ''}{result.errorBeats.toFixed(2)} beats</strong>
+                          {T.mixTrainer.game3FreePivotEnergyGame.error}<strong>{T.mixTrainer.game3FreePivotEnergyGame.beats(result.errorBeats >= 0 ? '+' : '', result.errorBeats.toFixed(2))}</strong>
                         </div>
                         <div style={{ fontSize: 14, fontWeight: 700, color: BUCKET_COLOR[result.bucket] }}>{BUCKET_LABEL[result.bucket]}</div>
                         <div style={{ fontSize: 12, marginTop: 4, color: lastResultValid ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>
-                          {lastResultValid ? `VÁLIDO (±${validWindowBeats} beat)` : `FUERA DE TOLERANCIA (±${validWindowBeats} beat)`}
+                          {lastResultValid ? T.mixTrainer.game3FreePivotEnergyGame.validoBeat(validWindowBeats) : T.mixTrainer.game3FreePivotEnergyGame.fueraDeToleranciaBeat(validWindowBeats)}
                         </div>
                       </>
                     )}
                   </div>
 
                   <div style={{ flex: '1 1 320px', background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 16 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>CONTINUIDAD DE ENERGÍA</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'oklch(0.68 0.01 250)', marginBottom: 10 }}>{T.mixTrainer.game3FreePivotEnergyGame.continuidadDeEnergia}</div>
                     {!energyResult || energyResult.direction === 'UNAVAILABLE' ? (
-                      <div style={{ color: 'oklch(0.52 0.012 250)', fontSize: 13 }}>SIN DATOS DE ENERGÍA</div>
+                      <div style={{ color: 'oklch(0.52 0.012 250)', fontSize: 13 }}>{T.mixTrainer.game3FreePivotEnergyGame.sinDatosDeEnergia}</div>
                     ) : (
                       <>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>
-                          A antes: <strong>{energyResult.beforeDbfs!.toFixed(2)} dBFS</strong>
+                          {T.mixTrainer.game3FreePivotEnergyGame.aAntes}<strong>{T.mixTrainer.game3FreePivotEnergyGame.dbfs(energyResult.beforeDbfs!.toFixed(2))}</strong>
                         </div>
                         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 8 }}>
-                          B después: <strong>{energyResult.afterDbfs!.toFixed(2)} dBFS</strong>
+                          {T.mixTrainer.game3FreePivotEnergyGame.bDespues}<strong>{T.mixTrainer.game3FreePivotEnergyGame.dbfs(energyResult.afterDbfs!.toFixed(2))}</strong>
                         </div>
-                        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>DIFERENCIA:</div>
+                        <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 4 }}>{T.mixTrainer.game3FreePivotEnergyGame.diferencia}</div>
                         <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>
-                          {energyResult.deltaDb! >= 0 ? '+' : ''}
-                          {energyResult.deltaDb!.toFixed(2)} dB
+                          {T.mixTrainer.game3FreePivotEnergyGame.db(energyResult.deltaDb! >= 0 ? '+' : '', energyResult.deltaDb!.toFixed(2))}
                         </div>
                         <div style={{ fontSize: 14, fontWeight: 700, color: DIRECTION_COLOR[energyResult.direction] }}>{energyResult.direction}</div>
                       </>
@@ -510,13 +510,13 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
 
                 <div style={{ textAlign: 'center', display: 'flex', gap: 10, justifyContent: 'center' }}>
                   <button onClick={newRound} style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: 'pointer' }}>
-                    NUEVA RONDA
+                    {T.mixTrainer.game3FreePivotEnergyGame.nuevaRonda}
                   </button>
                   <button
                     onClick={() => setScreen('menu')}
                     style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: 'pointer' }}
                   >
-                    CAMBIAR TEMAS
+                    {T.mixTrainer.game3FreePivotEnergyGame.cambiarTemas}
                   </button>
                 </div>
               </div>

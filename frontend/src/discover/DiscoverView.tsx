@@ -37,7 +37,7 @@ import { apiFetchJson, apiTry } from '../api/client'
 import { DiscardedListSchema, DiscardResultSchema, ImportResultSchema, type DiscardedItem } from '../api/discoverSchemas'
 import DestinationPicker, { useDestinations } from '../library/DestinationPicker'
 import { destinationValue, NO_DESTINATION, type DestinationDraft } from '../library/destinationLogic'
-import { DESTINATION_TEXTS } from '../app/texts'
+import { T } from '../texts'
 
 const provider = new BandcampDiscoveryProvider()
 const collectionProvider = new BandcampSubsonicCollectionProvider()
@@ -67,36 +67,36 @@ const COLOR_HEX: Record<string, string> = {
 // progressive house specifically stays the job of the keyword filter and
 // relevanceEngine.ts's tag rules, never this dropdown.
 const GENRE_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: 'all', label: 'Todos los géneros' },
-  { value: 'electronic', label: 'Electrónica' },
-  { value: 'alternative', label: 'Alternativa' },
-  { value: 'ambient', label: 'Ambient' },
-  { value: 'blues', label: 'Blues' },
-  { value: 'classical', label: 'Clásica' },
-  { value: 'comedy', label: 'Comedia' },
-  { value: 'country', label: 'Country' },
-  { value: 'devotional', label: 'Devocional' },
-  { value: 'experimental', label: 'Experimental' },
-  { value: 'folk', label: 'Folk' },
+  { value: 'all', label: T.discover.discoverView.todosLosGeneros },
+  { value: 'electronic', label: T.discover.discoverView.electronica },
+  { value: 'alternative', label: T.discover.discoverView.alternativa },
+  { value: 'ambient', label: T.discover.discoverView.ambient },
+  { value: 'blues', label: T.discover.discoverView.blues },
+  { value: 'classical', label: T.discover.discoverView.clasica },
+  { value: 'comedy', label: T.discover.discoverView.comedia },
+  { value: 'country', label: T.discover.discoverView.country },
+  { value: 'devotional', label: T.discover.discoverView.devocional },
+  { value: 'experimental', label: T.discover.discoverView.experimental },
+  { value: 'folk', label: T.discover.discoverView.folk },
   { value: 'hip-hop-rap', label: 'Hip-Hop/Rap' },
-  { value: 'jazz', label: 'Jazz' },
-  { value: 'kids', label: 'Infantil' },
-  { value: 'metal', label: 'Metal' },
-  { value: 'pop', label: 'Pop' },
-  { value: 'punk', label: 'Punk' },
-  { value: 'r-b-soul', label: 'R&B/Soul' },
-  { value: 'reggae', label: 'Reggae' },
-  { value: 'rock', label: 'Rock' },
-  { value: 'soundtrack', label: 'Bandas sonoras' },
-  { value: 'spoken-word', label: 'Hablado' },
-  { value: 'world', label: 'Músicas del mundo' },
+  { value: 'jazz', label: T.discover.discoverView.jazz },
+  { value: 'kids', label: T.discover.discoverView.infantil },
+  { value: 'metal', label: T.discover.discoverView.metal },
+  { value: 'pop', label: T.discover.discoverView.pop },
+  { value: 'punk', label: T.discover.discoverView.punk },
+  { value: 'r-b-soul', label: T.discover.discoverView.rbSoul },
+  { value: 'reggae', label: T.discover.discoverView.reggae },
+  { value: 'rock', label: T.discover.discoverView.rock },
+  { value: 'soundtrack', label: T.discover.discoverView.bandasSonoras },
+  { value: 'spoken-word', label: T.discover.discoverView.hablado },
+  { value: 'world', label: T.discover.discoverView.musicasDelMundo },
 ]
 
 const PRICING_LABEL: Record<PricingStatus, string> = {
-  FREE_NYP: 'GRATIS / A VOLUNTAD $0',
-  MINIMUM_PRICE: 'A voluntad, con mínimo',
-  FIXED_PRICE: 'Precio fijo',
-  UNKNOWN: 'Precio desconocido',
+  FREE_NYP: T.discover.discoverView.gratisAVoluntad0,
+  MINIMUM_PRICE: T.discover.discoverView.aVoluntadConMinimo,
+  FIXED_PRICE: T.discover.discoverView.precioFijo,
+  UNKNOWN: T.discover.discoverView.precioDesconocido,
 }
 const PRICING_COLOR: Record<PricingStatus, string> = {
   FREE_NYP: colors.good,
@@ -113,24 +113,24 @@ const PRICING_WASH: Record<PricingStatus, string> = {
 }
 
 const INSPECT_ERROR_MESSAGE: Record<InspectError, string> = {
-  invalid_url: 'No es un link válido de tema o álbum de Bandcamp (se espera algo como https://artista.bandcamp.com/track/... o /album/...).',
-  rate_limited: 'Bandcamp frenó el pedido por exceso de consultas. Probá de nuevo en un rato.',
-  network_error: 'No se pudo conectar con Bandcamp para ese link. Probá de nuevo.',
-  schema_error: 'Bandcamp devolvió algo inesperado para ese link (cambió el formato o vino mal).',
+  invalid_url: T.discover.discoverView.noEsUnLinkValido,
+  rate_limited: T.discover.discoverView.bandcampFrenoElPedidoPor,
+  network_error: T.discover.discoverView.noSePudoConectarCon2,
+  schema_error: T.discover.discoverView.bandcampDevolvioAlgoInesperadoPara2,
 }
 
 const RELEASE_ERROR_MESSAGE: Record<ReleaseError, string> = {
   ...INSPECT_ERROR_MESSAGE,
-  invalid_url: 'No es un link de álbum, EP o tema de Bandcamp (se espera algo como https://artista.bandcamp.com/album/...).',
-  not_a_release: 'Esa página no tiene lista de temas: pegá un link de álbum, EP o tema (no de artista ni de sello).',
+  invalid_url: T.discover.discoverView.noEsUnLinkDe,
+  not_a_release: T.discover.discoverView.esaPaginaNoTieneLista,
 }
 
 function formatPrice(r: DiscoveryResult): string | null {
   const { pricing } = r
   if (pricing.status === 'UNKNOWN') return null
   const currency = pricing.currency ?? 'USD'
-  if (pricing.status === 'FREE_NYP') return 'desde $0'
-  if (pricing.minimumPrice != null) return `mín. ${currency} ${pricing.minimumPrice.toFixed(2)}`
+  if (pricing.status === 'FREE_NYP') return T.discover.discoverView.desde0
+  if (pricing.minimumPrice != null) return T.discover.discoverView.min(currency, pricing.minimumPrice.toFixed(2))
   return null
 }
 
@@ -426,14 +426,14 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
       // cases) - otherwise go straight to song listing.
       let albumId = owned.matchedAlbumId
       if (!albumId) {
-        throw new Error('No sé qué álbum de tu colección es: volvé a revisar la colección.')
+        throw new Error(T.discover.discoverView.noSeQueAlbumDe)
       }
       const songs = await collectionProvider.getAlbumSongs(albumId)
-      if (songs.length === 0) throw new Error('El álbum no tiene temas en Subsonic.')
+      if (songs.length === 0) throw new Error(T.discover.discoverView.elAlbumNoTieneTemas)
       const paths: string[] = []
       for (const song of songs) {
         const outcome = await collectionProvider.downloadTrack(song)
-        if (!outcome.ok || !outcome.audioPath) throw new Error(outcome.error || 'La descarga falló.')
+        if (!outcome.ok || !outcome.audioPath) throw new Error(outcome.error || T.discover.discoverView.laDescargaFallo)
         paths.push(outcome.audioPath)
       }
       setDownloadedPaths((prev) => ({ ...prev, [result.id]: paths }))
@@ -468,7 +468,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         rawBody: file,
       })
       const body = ImportResultSchema.parse(res.json ?? {})
-      if (!res.ok) throw new Error(body.message || body.error || `La importación falló (${res.status}).`)
+      if (!res.ok) throw new Error(body.message || body.error || T.discover.discoverView.laImportacionFallo(res.status))
       const files = body.files
       const paths: string[] = files.map((f) => f.audioPath)
       setImportedPaths((prev) => ({ ...prev, [result.id]: paths }))
@@ -523,7 +523,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             <button
               onClick={() => (r.streamPath ? streamToggles.current[r.id]?.() : togglePreview(r))}
               disabled={!r.previewEmbedUrl && !r.streamPath}
-              title={r.streamPath ? 'Escuchar / pausar' : r.previewEmbedUrl ? 'Escuchar (reproductor oficial de Bandcamp)' : 'Sin audio para escuchar'}
+              title={r.streamPath ? T.discover.discoverView.escucharPausar : r.previewEmbedUrl ? T.discover.discoverView.escucharReproductorOficialDeBandca : T.discover.discoverView.sinAudioParaEscuchar}
               style={{
                 width: 64,
                 height: 64,
@@ -549,8 +549,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
               <div style={{ fontWeight: 700, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</div>
               <div style={{ fontSize: 12, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.artist}</div>
               <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.3 }}>
-                bandcamp{r.genreText ? ` · ${r.genreText}` : ''}
-                {r.locationText ? ` · ${r.locationText}` : ''}
+                {T.discover.discoverView.bandcamp(r.genreText ? ` · ${r.genreText}` : '', r.locationText ? ` · ${r.locationText}` : '')}
               </div>
             </div>
           </div>
@@ -558,7 +557,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
 
         {isPlaying && (
           <button onClick={() => togglePreview(r)} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
-            <Square size={12} /> Cortar
+            <Square size={12} />{T.discover.discoverView.cortar}
           </button>
         )}
 
@@ -574,7 +573,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             onPlayingChange={(p) => setStreamPlayingId((prev) => (p ? r.id : prev === r.id ? null : prev))}
           />
         ) : (
-          !r.previewEmbedUrl && <div style={{ fontSize: 10.5, color: colors.textFaint }}>Sin audio público para escuchar</div>
+          !r.previewEmbedUrl && <div style={{ fontSize: 10.5, color: colors.textFaint }}>{T.discover.discoverView.sinAudioPublicoParaEscuchar}</div>
         )}
 
         {r.tags.length > 0 && (
@@ -626,7 +625,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         </div>
 
         <input
-          placeholder="Comentario (opcional)"
+          placeholder={T.discover.discoverView.comentarioOpcional}
           value={c.comment}
           onChange={(e) => setClassifyField(r.id, { comment: e.target.value })}
           style={{ ...inputStyle, fontSize: 12, height: 32 }}
@@ -634,9 +633,9 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
 
         {ownedInfo[r.id] && (
           <div style={{ fontSize: 10, color: ownedInfo[r.id]?.status === 'YES' ? colors.good : ownedInfo[r.id]?.status === 'NO' ? colors.textFaint : colors.warn }}>
-            {ownedInfo[r.id]?.status === 'YES' && '✓ Ya lo tenés (en tu colección)'}
-            {ownedInfo[r.id]?.status === 'NO' && 'No lo tenés'}
-            {ownedInfo[r.id]?.status === 'UNKNOWN' && 'No sé si lo tenés'}
+            {ownedInfo[r.id]?.status === 'YES' && T.discover.discoverView.yaLoTenesEnTu}
+            {ownedInfo[r.id]?.status === 'NO' && T.discover.discoverView.noLoTenes}
+            {ownedInfo[r.id]?.status === 'UNKNOWN' && T.discover.discoverView.noSeSiLoTenes}
           </div>
         )}
         {(() => {
@@ -648,9 +647,9 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
               return (
                 <div>
                   <div style={{ ...buttonPrimary, background: colors.goodSolid, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
-                    <Check size={13} /> Descargado ({downloadedPaths[r.id]?.length ?? 0} {(downloadedPaths[r.id]?.length ?? 0) === 1 ? 'archivo' : 'archivos'})
+                    <Check size={13} />{T.discover.discoverView.descargado}{downloadedPaths[r.id]?.length ?? 0} {T.common.elegir.archivoArchivos((downloadedPaths[r.id]?.length ?? 0) === 1)})
                   </div>
-                  <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>Listo para preparar</div>
+                  <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>{T.discover.discoverView.listoParaPreparar}</div>
                 </div>
               )
             }
@@ -662,7 +661,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                   style={{ ...(dlState === 'downloading' ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}
                 >
                   <Download size={13} />
-                  {dlState === 'downloading' ? 'Descargando…' : 'Descargar de tu colección'}
+                  {dlState === 'downloading' ? T.discover.discoverView.descargando : T.discover.discoverView.descargarDeTuColeccion}
                 </button>
                 {dlState === 'error' && <div style={{ fontSize: 10.5, color: colors.danger, marginTop: 4 }}>{downloadError[r.id]}</div>}
               </div>
@@ -681,9 +680,9 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             return (
               <div>
                 <div style={{ ...buttonPrimary, background: colors.goodSolid, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
-                  <Check size={13} /> Importado ({importedPaths[r.id]?.length ?? 0} {(importedPaths[r.id]?.length ?? 0) === 1 ? 'archivo' : 'archivos'})
+                  <Check size={13} />{T.discover.discoverView.importado}{importedPaths[r.id]?.length ?? 0} {T.common.elegir.archivoArchivos((importedPaths[r.id]?.length ?? 0) === 1)})
                 </div>
-                <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>Descargado a mano desde Bandcamp · listo para preparar</div>
+                <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>{T.discover.discoverView.descargadoAManoDesdeBandcamp}</div>
                 {importedPaths[r.id]?.map((p) => (
                   <div key={p} style={{ fontSize: 9.5, color: colors.textFaint, marginTop: 2, wordBreak: 'break-all' }}>{p}</div>
                 ))}
@@ -721,7 +720,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 }}
               >
                 <Upload size={13} />
-                {impState === 'importing' ? 'Importando…' : 'Importar el archivo descargado'}
+                {impState === 'importing' ? T.discover.discoverView.importando : T.discover.discoverView.importarElArchivoDescargado}
                 <input
                   type="file"
                   // 2026-10-14: wav/aiff only (same IMPORTABLE_AUDIO_EXTS the server mirrors in
@@ -739,10 +738,10 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 />
               </label>
               {missingClassification && impState !== 'importing' && (
-                <div style={{ fontSize: 10.5, color: colors.warn }}>{DESTINATION_TEXTS.missingInDiscover}</div>
+                <div style={{ fontSize: 10.5, color: colors.warn }}>{T.library.destinationPicker.missingInDiscover}</div>
               )}
-              {impState === 'importing' && <LoadingIndicator label="Importando…" />}
-              {impState === 'error' && <LoadingErrorNotice message={importError[r.id] ?? 'Error desconocido'} />}
+              {impState === 'importing' && <LoadingIndicator label={T.discover.discoverView.importando} />}
+              {impState === 'error' && <LoadingErrorNotice message={importError[r.id] ?? T.discover.discoverView.errorDesconocido} />}
               {/* "No me interesa" (2026-10-14): muted on purpose, same visual weight as the Bandcamp link - this
                   is a rare, one-way-feeling action (reversible from "Descartados" below, but the card itself
                   disappears immediately), never styled like the primary Import button. */}
@@ -760,7 +759,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                   opacity: discardingIds.has(r.id) ? 0.6 : 1,
                 }}
               >
-                {discardingIds.has(r.id) ? 'Descartando…' : 'No me interesa'}
+                {discardingIds.has(r.id) ? T.discover.discoverView.descartando : T.discover.discoverView.noMeInteresa}
               </button>
             </div>
           )
@@ -772,8 +771,8 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
   return (
     <div style={pageContentStyle}>
       <SectionHeader
-        title="Descubrir"
-        subtitle="Buscar en Bandcamp → escuchar → clasificar → conseguirlo a mano en Bandcamp · nunca se compra ni se descarga nada solo"
+        title={T.discover.discoverView.descubrir}
+        subtitle={T.discover.discoverView.buscarEnBandcampEscucharClasificar}
       />
 
       <div style={{ ...segmentedTrack, marginBottom: 16 }}>
@@ -784,10 +783,10 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           }}
           style={segmentedItem(!showSearch && resultMode !== 'release')}
         >
-          Para vos
+          {T.discover.discoverView.paraVos}
         </button>
         <button onClick={() => setShowSearch(true)} style={segmentedItem(showSearch)}>
-          Buscar
+          {T.discover.discoverView.buscar}
         </button>
       </div>
 
@@ -799,7 +798,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             onClick={() => setDiscardedOpen((v) => !v)}
             style={{ ...buttonSecondary, fontSize: 11.5, padding: '4px 10px' }}
           >
-            Descartados ({discardedList.length}) {discardedOpen ? '▴' : '▾'}
+            {T.discover.discoverView.descartados(discardedList.length, discardedOpen ? '▴' : '▾')}
           </button>
           {discardedOpen && (
             <div style={{ marginTop: 6, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '6px 10px', maxHeight: 220, overflowY: 'auto' }}>
@@ -810,7 +809,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                     <span style={{ color: colors.textFaint }}> — {artistLabel(d.artist)}</span>
                   </div>
                   <button onClick={() => void handleUndiscard(d.url)} style={{ ...buttonSecondary, fontSize: 11, padding: '3px 8px' }}>
-                    Deshacer
+                    {T.discover.discoverView.deshacer}
                   </button>
                 </div>
               ))}
@@ -821,14 +820,14 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
 
       <div style={{ display: 'flex', gap: 10, marginBottom: releaseError ? 6 : 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <input
-          placeholder="Pegá un link de álbum o EP de Bandcamp para ver todos sus temas"
+          placeholder={T.discover.discoverView.pegaUnLinkDeAlbum}
           value={releaseUrlInput}
           onChange={(e) => setReleaseUrlInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && loadRelease()}
           style={{ ...inputStyle, maxWidth: 460 }}
         />
         <button onClick={loadRelease} disabled={releaseLoading || !releaseUrlInput.trim()} style={releaseLoading || !releaseUrlInput.trim() ? buttonDisabled : buttonSecondary}>
-          {releaseLoading ? 'Cargando…' : 'Cargar temas'}
+          {releaseLoading ? T.discover.discoverView.cargando : T.discover.discoverView.cargarTemas}
         </button>
       </div>
       {releaseError && <div style={{ fontSize: 12, color: colors.danger, marginBottom: 10 }}>{releaseError}</div>}
@@ -844,7 +843,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
               ))}
             </select>
             <input
-              placeholder="Palabra clave (p. ej. progressive, deep, organic)"
+              placeholder={T.discover.discoverView.palabraClavePEjProgressive}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && runSearch()}
@@ -857,7 +856,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             setNameYourPriceOnly((v) => !v)
             setPage(1) // toggling this filter changes the visible set - back to page 1 (§2)
           }}
-          title="Filtra al instante los resultados de abajo; no vuelve a buscar en Bandcamp."
+          title={T.discover.discoverView.filtraAlInstanteLosResultados}
           style={{
             ...buttonSecondary,
             height: 36,
@@ -868,40 +867,40 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             fontWeight: 700,
           }}
         >
-          Solo gratis / a voluntad $0
+          {T.discover.discoverView.soloGratisAVoluntad0}
         </button>
         {showSearch && (
           <button onClick={runSearch} disabled={loading} style={loading ? buttonDisabled : buttonPrimary}>
-            Buscar
+            {T.discover.discoverView.buscar}
           </button>
         )}
         {!showSearch && (
           <button
             onClick={() => void loadRecommendations(true)}
             disabled={recommendationsLoading}
-            title="Vuelve a armar las recomendaciones a partir de los temas que descargaste (y de un perfil inicial mientras tengas pocos)."
+            title={T.discover.discoverView.vuelveAArmarLasRecomendaciones}
             style={recommendationsLoading ? buttonDisabled : buttonSecondary}
           >
-            Actualizar recomendaciones
+            {T.discover.discoverView.actualizarRecomendaciones}
           </button>
         )}
         {allResults && (
           <button
             onClick={refreshCollection}
             disabled={refreshingCollection}
-            title="Revisa cuáles de los resultados de abajo ya tenés en tu colección de Bandcamp (por Subsonic); no busca nada nuevo."
+            title={T.discover.discoverView.revisaCualesDeLosResultados}
             style={{ ...(refreshingCollection ? buttonDisabled : buttonSecondary), display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <RefreshCw size={13} />
-            {refreshingCollection ? 'Revisando…' : 'Revisar mi colección (¿cuáles ya tengo?)'}
+            {refreshingCollection ? T.discover.discoverView.revisando : T.discover.discoverView.revisarMiColeccionCualesYa}
           </button>
         )}
       </div>
       <details style={{ marginBottom: 16, maxWidth: 720 }}>
-        <summary style={{ fontSize: 11, color: colors.textFaint, cursor: 'pointer' }}>Avanzado: mirar un link puntual de Bandcamp</summary>
+        <summary style={{ fontSize: 11, color: colors.textFaint, cursor: 'pointer' }}>{T.discover.discoverView.avanzadoMirarUnLinkPuntual}</summary>
         <div style={{ display: 'flex', gap: 8, marginTop: 8, marginBottom: 6, alignItems: 'center' }}>
           <input
-            placeholder="Link de Bandcamp (p. ej. https://artista.bandcamp.com/track/...)"
+            placeholder={T.discover.discoverView.linkDeBandcampPEj}
             value={bandcampUrlInput}
             onChange={(e) => setBandcampUrlInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleInspect()}
@@ -913,7 +912,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             style={{ ...(inspecting || !bandcampUrlInput.trim() ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <SearchIcon size={13} />
-            {inspecting ? 'Mirando…' : 'Mirar'}
+            {inspecting ? T.discover.discoverView.mirando : T.discover.discoverView.mirar}
           </button>
         </div>
         {inspectError && <div style={{ color: colors.danger, fontSize: 12.5, marginBottom: 12 }}>{inspectError}</div>}
@@ -926,17 +925,17 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
 
       {collectionStatus && (
         <div style={{ fontSize: 11, marginBottom: 20, color: collectionStatus === 'connected' ? colors.good : colors.warn }}>
-          {collectionStatus === 'not_configured' && 'Subsonic sin configurar: las instrucciones están en Ajustes.'}
-          {collectionStatus === 'auth_failed' && 'Subsonic rechazó el acceso: revisá las credenciales en frontend/.env.local.'}
-          {collectionStatus === 'unavailable' && 'No se puede conectar con Subsonic de Bandcamp ahora.'}
-          {collectionStatus === 'connected' && 'Conectado a tu colección de Bandcamp por Subsonic.'}
+          {collectionStatus === 'not_configured' && T.discover.discoverView.subsonicSinConfigurarLasInstruccio}
+          {collectionStatus === 'auth_failed' && T.discover.discoverView.subsonicRechazoElAccesoRevisa}
+          {collectionStatus === 'unavailable' && T.discover.discoverView.noSePuedeConectarCon}
+          {collectionStatus === 'connected' && T.discover.discoverView.conectadoATuColeccionDe}
         </div>
       )}
 
       {loading && <SkeletonCards count={6} />}
       {recommendationsPartial && resultMode === 'recommended' && !recommendationsLoading && (
         <div style={{ fontSize: 12, color: colors.warn, background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8, padding: '10px 14px', marginBottom: 12 }}>
-          Bandcamp no contestó algunos pedidos (probablemente por exceso de consultas), así que la lista puede estar incompleta. Actualizá las recomendaciones en un minuto.
+          {T.discover.discoverView.bandcampNoContestoAlgunosPedidos}
         </div>
       )}
       {recommendationsLoading && <SkeletonCards count={6} />}
@@ -946,27 +945,27 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         <div style={{ marginBottom: 16 }}>
           {diagnostics.rateLimited && (
             <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.warn, background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              Bandcamp frenó el pedido por exceso de consultas. Probá de nuevo en un rato.
+              {T.discover.discoverView.bandcampFrenoElPedidoPor}
             </div>
           )}
           {!diagnostics.rateLimited && diagnostics.networkError && (
             <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.danger, background: colors.dangerWash, border: `1px solid ${colors.danger}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              No se pudo conectar con Bandcamp para algunos temas. Los resultados pueden estar incompletos; probá de nuevo.
+              {T.discover.discoverView.noSePudoConectarCon}
             </div>
           )}
           {!diagnostics.rateLimited && !diagnostics.networkError && diagnostics.schemaError && (
             <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.danger, background: colors.dangerWash, border: `1px solid ${colors.danger}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              Bandcamp devolvió algo inesperado para algunos temas (cambió el formato o vino mal). Los resultados pueden estar incompletos.
+              {T.discover.discoverView.bandcampDevolvioAlgoInesperadoPara}
             </div>
           )}
           {!diagnostics.rateLimited && !diagnostics.networkError && !diagnostics.schemaError && allResults?.length === 0 && (
             <div style={{ fontSize: 12.5, color: colors.textDim, background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              Esta búsqueda no encontró nada. No es un error: ahora no hay nada que encaje (con el precio pedido).
+              {T.discover.discoverView.estaBusquedaNoEncontroNada}
             </div>
           )}
           <div style={{ fontSize: 10.5, color: colors.textFaint }}>
-            temas mirados: {diagnostics.searchedCandidates} · relevantes: {diagnostics.relevantFound} · gratis o a voluntad: {diagnostics.freeNypFound} · frenado por Bandcamp: {diagnostics.rateLimited ? 'sí' : 'no'}
-            {diagnostics.stoppedReason && ` · cortó por: ${diagnostics.stoppedReason}`}
+            {T.discover.discoverView.temasMirados}{diagnostics.searchedCandidates}{T.discover.discoverView.relevantes}{diagnostics.relevantFound}{T.discover.discoverView.gratisOAVoluntad}{diagnostics.freeNypFound}{T.discover.discoverView.frenadoPorBandcamp}{diagnostics.rateLimited ? T.discover.discoverView.si : 'no'}
+            {diagnostics.stoppedReason && T.discover.discoverView.cortoPor(diagnostics.stoppedReason)}
           </div>
         </div>
       )}
@@ -974,11 +973,11 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
       {visibleResults && !loading && !recommendationsLoading && (
         <div key={resultMode} className="pha-enter">
           <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
-            {resultMode === 'recommended' ? 'Para vos' : resultMode === 'release' ? `${releaseInfo?.title ?? 'Lanzamiento'} · ${releaseInfo?.artist ?? ''} — ${allResults?.length ?? 0} temas` : 'Resultados'}
+            {resultMode === 'recommended' ? T.discover.discoverView.paraVos : resultMode === 'release' ? T.discover.discoverView.temas(releaseInfo?.title ?? T.discover.discoverView.lanzamiento, releaseInfo?.artist ?? '', allResults?.length ?? 0) : T.discover.discoverView.resultados}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 16 }}>
             {visibleResults.map(renderCard)}
-            {visibleResults.length === 0 && <div style={{ color: colors.textFaint, fontSize: 13 }}>Sin resultados.</div>}
+            {visibleResults.length === 0 && <div style={{ color: colors.textFaint, fontSize: 13 }}>{T.discover.discoverView.sinResultados}</div>}
           </div>
           {priceFiltered && priceFiltered.length > 0 && (resultMode === 'search' || totalPages > 1) && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, justifyContent: 'center' }}>
@@ -987,17 +986,17 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 disabled={currentPage === 1}
                 style={currentPage === 1 ? buttonDisabled : buttonPrimary}
               >
-                Anterior
+                {T.discover.discoverView.anterior}
               </button>
               <span style={{ fontSize: 12, color: colors.textDim }}>
-                Página {currentPage} / {totalPages} ({priceFiltered.length} {priceFiltered.length === 1 ? 'resultado' : 'resultados'})
+                {T.discover.discoverView.pagina(currentPage, totalPages, priceFiltered.length, priceFiltered.length === 1 ? 'resultado' : 'resultados')}
               </span>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
                 style={currentPage === totalPages ? buttonDisabled : buttonPrimary}
               >
-                Siguiente
+                {T.discover.discoverView.siguiente}
               </button>
             </div>
           )}

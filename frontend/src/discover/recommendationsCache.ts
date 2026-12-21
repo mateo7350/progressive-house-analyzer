@@ -7,6 +7,7 @@
 import type { DiscoveryResult } from './discoveryProvider'
 import { apiFetchJson } from '../api/client'
 import { RecommendationsErrorSchema, RecommendationsSchema, type RecommendationApiResult } from '../api/discoverSchemas'
+import { T } from '../texts'
 
 function toDiscoveryResult(r: RecommendationApiResult): DiscoveryResult {
   return {
@@ -35,7 +36,7 @@ let inFlight: Promise<RecommendationsBatch> | null = null
 
 async function fetchRecommendations(): Promise<RecommendationsBatch> {
   const res = await apiFetchJson('/api/discover/recommendations')
-  if (!res.ok) throw new Error(RecommendationsErrorSchema.safeParse(res.json).data?.error || `No se pudieron cargar las recomendaciones (${res.status}).`)
+  if (!res.ok) throw new Error(RecommendationsErrorSchema.safeParse(res.json).data?.error || T.discover.recommendationsCache.noSePudieronCargarLas(res.status))
   const body = RecommendationsSchema.parse(res.json)
   const results = body.recommendations.map(toDiscoveryResult)
   const partial = (body.diagnostics?.upstreamFailures ?? 0) > 0

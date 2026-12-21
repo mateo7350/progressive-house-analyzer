@@ -13,6 +13,7 @@ import { colors, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { apiFetchJson, apiGet, apiTry } from '../api/client'
 import { AnalyzedPollSchema, QueueAddResultSchema, UnanalyzedSchema, type UnanalyzedTrackData } from '../api/settingsSchemas'
+import { T } from '../texts'
 
 const smallBtn = buttonSmall
 
@@ -39,7 +40,7 @@ export default function UnanalyzedTracksSection() {
     try {
       const body = await apiGet('/api/rekordbox-review/unanalyzed-tracks', UnanalyzedSchema, { acceptHttpError: true })
       if (!body.ok) {
-        setError(body.message ?? 'No pude buscar los temas sin analizar.')
+        setError(body.message ?? T.prepare.unanalyzedTracksSection.noPudeBuscarLosTemas)
         setTracks(null)
       } else {
         setRekordboxOpen(body.rekordboxOpen)
@@ -70,7 +71,7 @@ export default function UnanalyzedTracksSection() {
     try {
       const items = toEnqueue.map((t) => ({ audioPath: t.path, label: trackLabel(t) }))
       const res = await apiFetchJson('/api/pha-analysis/queue/add', { method: 'POST', body: { items } })
-      if (res.status !== 202) throw new Error(QueueAddResultSchema.parse(res.json ?? {}).error || `HTTP ${res.status}`)
+      if (res.status !== 202) throw new Error(QueueAddResultSchema.parse(res.json ?? {}).error || T.prepare.unanalyzedTracksSection.http(res.status))
       setEnqueuedCount(items.length)
       setSelected(new Set())
     } catch (err) {
@@ -118,37 +119,37 @@ export default function UnanalyzedTracksSection() {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>Temas de Rekordbox sin analizar{tracks ? ` (${tracks.length})` : ''}</div>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>{T.prepare.unanalyzedTracksSection.temasDeRekordboxSinAnalizar(tracks ? ` (${tracks.length})` : '')}</div>
         <button style={loading ? buttonDisabled : smallBtn} onClick={() => void search()} disabled={loading}>
-          Volver a buscar en Rekordbox
+          {T.prepare.unanalyzedTracksSection.volverABuscarEnRekordbox}
         </button>
-        {loading && <LoadingIndicator label="Buscando en Rekordbox…" />}
+        {loading && <LoadingIndicator label={T.prepare.unanalyzedTracksSection.buscandoEnRekordbox} />}
         {tracks && tracks.length > 0 && (
           <button style={enqueuing ? buttonDisabled : { ...buttonPrimary, padding: '3px 10px', fontSize: 11 }} disabled={enqueuing} onClick={enqueueAll}>
-            Analizar todos ({tracks.length})
+            {T.prepare.unanalyzedTracksSection.analizarTodos(tracks.length)}
           </button>
         )}
         {tracks && tracks.length > 0 && selected.size > 0 && (
           <button style={enqueuing ? buttonDisabled : { ...smallBtn, fontWeight: 700 }} disabled={enqueuing} onClick={enqueueSelected}>
-            Analizar seleccionados ({selected.size})
+            {T.prepare.unanalyzedTracksSection.analizarSeleccionados(selected.size)}
           </button>
         )}
-        {enqueuing && <LoadingIndicator label="Agregando a la cola…" />}
+        {enqueuing && <LoadingIndicator label={T.prepare.unanalyzedTracksSection.agregandoALaCola} />}
       </div>
       <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 8 }}>
-        Temas de tu Rekordbox que PHA todavía no analizó. Analizarlos no escribe nada en Rekordbox; el progreso se ve abajo.
+        {T.prepare.unanalyzedTracksSection.temasDeTuRekordboxQue}
       </div>
       {error && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={error} /></div>}
       {enqueuedCount !== null && (
         <div style={{ fontSize: 11.5, color: colors.good, marginBottom: 8 }}>
-          {enqueuedCount} tema{enqueuedCount === 1 ? '' : 's'} en la cola: mirá el progreso abajo.
+          {T.prepare.unanalyzedTracksSection.temaEnLaColaMira(enqueuedCount, enqueuedCount === 1 ? '' : 's')}
         </div>
       )}
       {tracks === null && !loading && !error && rekordboxOpen && (
-        <div style={{ fontSize: 11.5, color: colors.textFaint }}>Cerrá Rekordbox para buscar.</div>
+        <div style={{ fontSize: 11.5, color: colors.textFaint }}>{T.prepare.unanalyzedTracksSection.cerraRekordboxParaBuscar}</div>
       )}
       {tracks !== null && tracks.length === 0 && (
-        <div style={{ fontSize: 11.5, color: colors.good }}>Todos tus temas de Rekordbox ya pasaron por PHA.</div>
+        <div style={{ fontSize: 11.5, color: colors.good }}>{T.prepare.unanalyzedTracksSection.todosTusTemasDeRekordbox}</div>
       )}
       {tracks !== null && tracks.length > 0 && (
         <ul style={{ margin: 0, paddingLeft: 0, fontSize: 12, lineHeight: 1.7, color: colors.textDim, listStyle: 'none' }}>

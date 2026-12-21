@@ -1,12 +1,13 @@
 // Per-game "lives" (allowed mistakes before game over) preference for the
 // color-practice games, persisted to localStorage. `null` means "Ilimitado"
 // (never game over - a wrong answer only resets the streak, as before).
+import { T } from '../../texts'
 export const LIVES_OPTIONS: (number | null)[] = [1, 3, 5, null]
 
 const DEFAULT_LIVES = 3
 
 export function livesLabel(lives: number | null): string {
-  return lives === null ? 'Ilimitado' : String(lives)
+  return lives === null ? T.mixTrainer.livesPreference.ilimitado : String(lives)
 }
 
 export function getLivesPreference(storageKey: string): number | null {

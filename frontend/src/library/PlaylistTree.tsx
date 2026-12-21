@@ -3,6 +3,7 @@
 import { colors, FONT_UI } from '../app/theme'
 import type { RailItem, PlaylistSelection } from './libraryPlaylists'
 import { PLAYLIST_PREFIX, type TreeItem } from './playlistView'
+import { T } from '../texts'
 
 function Row({ label, count, active, depth = 0, onClick, title }: { label: string; count?: number; active: boolean; depth?: number; onClick?: () => void; title?: string }) {
   return (
@@ -33,20 +34,20 @@ export default function PlaylistTree({ tree, others, total, pending, selected, o
   onSelect: (id: PlaylistSelection) => void
 }) {
   return (
-    <nav data-playlist-rail aria-label="Playlists de Rekordbox" style={{ width: 210, flex: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.bg, padding: '8px 0', alignSelf: 'flex-start' }}>
-      <Row label="Todos los temas" count={total} active={selected === null} onClick={() => onSelect(null)} />
+    <nav data-playlist-rail aria-label={T.library.playlistTree.playlistsDeRekordbox} style={{ width: 210, flex: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.bg, padding: '8px 0', alignSelf: 'flex-start' }}>
+      <Row label={T.library.playlistTree.todosLosTemas} count={total} active={selected === null} onClick={() => onSelect(null)} />
       {tree.length > 0 && <div style={{ height: 1, background: colors.divider, margin: '6px 0' }} />}
       {tree.map(({ node, depth }) => {
         const id = PLAYLIST_PREFIX + node.id
         if (node.kind === 'folder') return <Row key={node.id} label={`▾ ${node.name}`} active={false} depth={depth} />
-        if (node.kind === 'smart') return <Row key={node.id} label={node.name} active={false} depth={depth} title="Lista inteligente: Rekordbox no guarda su contenido, PHA no la puede mostrar." />
+        if (node.kind === 'smart') return <Row key={node.id} label={node.name} active={false} depth={depth} title={T.library.playlistTree.listaInteligenteRekordboxNoGuarda} />
         return <Row key={node.id} label={node.name} count={node.contentIds.length} active={selected === id} depth={depth} onClick={() => onSelect(id)} />
       })}
       {others.length > 0 && <div style={{ height: 1, background: colors.divider, margin: '6px 0' }} />}
       {others.map((i) => (
         <Row key={i.id} label={i.label} count={i.count} active={selected === i.id} onClick={() => onSelect(i.id)} />
       ))}
-      {pending > 0 && <Row label="Sin analizar todavía" count={pending} active={selected === 'pending'} onClick={() => onSelect('pending')} />}
+      {pending > 0 && <Row label={T.library.playlistTree.sinAnalizarTodavia} count={pending} active={selected === 'pending'} onClick={() => onSelect('pending')} />}
     </nav>
   )
 }

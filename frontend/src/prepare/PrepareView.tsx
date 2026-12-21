@@ -12,10 +12,11 @@ import UnanalyzedTracksSection from './UnanalyzedTracksSection'
 import { zoneCounts, type AvisoCode, type QueueKind } from './reviewLogic'
 import ZonesBar, { type Zone } from './ZonesBar'
 import { confirmLeaveMarks } from './unsavedMarks'
+import { T } from '../texts'
 
 type PrepTab = 'finder' | 'review' | 'escribir' | 'avisos'
 // The three zones (Para revisar / Listos para escribir / Avisos) are always on screen as cards (ZonesBar); this is the tool beside them.
-const PREP_TABS: Array<{ id: 'finder'; label: string }> = [{ id: 'finder', label: 'Sin analizar' }]
+const PREP_TABS: Array<{ id: 'finder'; label: string }> = [{ id: 'finder', label: T.prepare.prepareView.sinAnalizar }]
 const ZONE_OF_TAB: Partial<Record<PrepTab, Zone>> = { review: 'revisar', escribir: 'escribir', avisos: 'avisos' }
 
 export default function PrepareView({ review, dudas }: { review: ReviewState; dudas: DudasState }) {
@@ -70,7 +71,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   const newCount = review.entries.filter((e) => e.source === 'new').length
   return (
     <div style={pageContentStyle}>
-      <SectionHeader title="Preparar" subtitle="Analizar nunca escribe en Rekordbox: cada paso es una acción aparte" />
+      <SectionHeader title={T.prepare.prepareView.preparar} subtitle={T.prepare.prepareView.analizarNuncaEscribeEnRekordbox} />
 
       <ZonesBar
         counts={zoneCountsNow}
@@ -104,15 +105,15 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
               style={{ ...(scanning ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', gap: 6, background: scanning ? undefined : 'transparent', border: `1px solid ${colors.inputBorder}`, color: scanning ? undefined : colors.textDim }}
             >
               <RefreshCw size={12} />
-              {scanning ? 'Buscando…' : 'Volver a revisar la carpeta'}
+              {scanning ? T.prepare.prepareView.buscando : T.prepare.prepareView.volverARevisarLaCarpeta}
             </button>
             {scanInfo?.configured && (
               <span style={{ fontSize: 10.5, color: colors.textFaint }}>
-                {scanInfo.libraryPath} · {newCount} {newCount === 1 ? 'tema' : 'temas'} · {scanInfo.filesFound} {scanInfo.filesFound === 1 ? 'archivo revisado' : 'archivos revisados'}
-                {scanInfo.invalid.length > 0 && ` · ${scanInfo.invalid.length} con problemas`}
+                {scanInfo.libraryPath} · {newCount} {T.common.elegir.temaTemas(newCount === 1)} · {scanInfo.filesFound} {scanInfo.filesFound === 1 ? T.prepare.prepareView.archivoRevisado : T.prepare.prepareView.archivosRevisados}
+                {scanInfo.invalid.length > 0 && T.prepare.prepareView.conProblemas(scanInfo.invalid.length)}
               </span>
             )}
-            {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>Falta elegir la carpeta de la biblioteca en Ajustes.</span>}
+            {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>{T.prepare.prepareView.faltaElegirLaCarpetaDe}</span>}
           </div>
           {scanError && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{scanError}</div>}
           <div ref={finderBoxRef} style={{ maxHeight: finderBoxHeight, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.bg, padding: 16 }}>

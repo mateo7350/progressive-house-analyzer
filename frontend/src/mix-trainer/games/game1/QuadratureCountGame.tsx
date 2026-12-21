@@ -13,8 +13,9 @@ import CDJScreen from '../../../dj-ui/CDJScreen'
 import { realDeck } from '../../shared/deckState'
 import { loadBeatGrid } from '../../shared/beatGridData'
 import { DIFFICULTIES } from '../../shared/types'
+import { T } from '../../../texts'
 
-const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'FÁCIL', medium: 'MEDIA', hard: 'DIFÍCIL', extreme: 'EXTREMA' }
+const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: T.mixTrainer.game1QuadratureCountGame.facil, medium: T.mixTrainer.game1QuadratureCountGame.media, hard: T.mixTrainer.game1QuadratureCountGame.dificil, extreme: T.mixTrainer.game1QuadratureCountGame.extrema }
 const DIFFICULTY_NEEDS_PSSI: Record<Difficulty, boolean> = { easy: true, medium: true, hard: false, extreme: false }
 
 type Screen = 'menu' | 'loading' | 'playing' | 'gameover'
@@ -114,18 +115,18 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
       loadBeatGrid(trackId),
     ])
     if (!realData || !gridData) {
-      setMenuError('No se pudo cargar la forma de onda o la grilla de este tema.')
+      setMenuError(T.mixTrainer.game1QuadratureCountGame.noSePudoCargarLa)
       setScreen('menu')
       return
     }
     if (DIFFICULTY_NEEDS_PSSI[difficulty] && (!pssiData || pssiData.boundaries.length === 0)) {
-      setMenuError('Este tema no tiene frases de Rekordbox suficientes para Fácil o Media.')
+      setMenuError(T.mixTrainer.game1QuadratureCountGame.esteTemaNoTieneFrases)
       setScreen('menu')
       return
     }
     const firstQuestion = generateQuestion(trackId, difficulty, gridData, pssiData, null)
     if (!firstQuestion) {
-      setMenuError('No hay suficientes puntos válidos para generar preguntas en esta dificultad.')
+      setMenuError(T.mixTrainer.game1QuadratureCountGame.noHaySuficientesPuntosValidos)
       setScreen('menu')
       return
     }
@@ -176,19 +177,19 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
   return (
     <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>CONTAR CUADRATURAS</div>
+        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game1QuadratureCountGame.contarCuadraturas}</div>
         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
-          ¿Cuántas cuadraturas hay entre A y B?
+          {T.mixTrainer.game1QuadratureCountGame.cuantasCuadraturasHayEntreA}
         </div>
 
         {screen === 'menu' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24 }}>
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TEMA</div>
-              {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>Cargando temas...</div>}
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game1QuadratureCountGame.tema}</div>
+              {eligibleTracks === null && <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>{T.mixTrainer.game1QuadratureCountGame.cargandoTemas}</div>}
               {eligibleTracks !== null && eligibleTracks.length === 0 && (
                 <div style={{ fontSize: 12, color: 'oklch(0.72 0.12 25)' }}>
-                  No hay temas que sirvan todavía: tienen que estar importados y analizados en Rekordbox.
+                  {T.mixTrainer.game1QuadratureCountGame.noHayTemasQueSirvan}
                 </div>
               )}
               {eligibleTracks !== null && eligibleTracks.length > 0 && (
@@ -207,7 +208,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
             </div>
 
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>DIFICULTAD</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game1QuadratureCountGame.dificultad}</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {DIFFICULTIES.map((d) => (
                   <button
@@ -231,7 +232,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                 ))}
               </div>
               <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginTop: 8 }}>
-                Récord ({DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+                {T.mixTrainer.game1QuadratureCountGame.record}{DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
               </div>
             </div>
 
@@ -246,21 +247,21 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                   : { background: 'oklch(0.30 0.02 250)', border: 'none', color: 'oklch(0.55 0.01 250)', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'default', letterSpacing: 0.5 }
               }
             >
-              EMPEZAR
+              {T.mixTrainer.game1QuadratureCountGame.empezar}
             </button>
           </div>
         )}
 
-        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando el tema...</div>}
+        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>{T.mixTrainer.game1QuadratureCountGame.cargandoElTema}</div>}
 
         {screen === 'playing' && question && real && deck && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-                PUNTOS <strong style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{score}</strong>
+                {T.mixTrainer.game1QuadratureCountGame.puntos2}<strong style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{score}</strong>
               </div>
               <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)' }}>
-                {timeLeft.toFixed(1)}s
+                {T.mixTrainer.game1QuadratureCountGame.s(timeLeft.toFixed(1))}
               </div>
             </div>
             <div style={{ height: 4, background: 'oklch(0.23 0.014 250)', borderRadius: 2, marginBottom: 16, overflow: 'hidden' }}>
@@ -271,7 +272,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
               <CDJScreen deck={deck} mode="threeBand" isMaster markers={markers} minimal />
             </div>
 
-            <div style={{ textAlign: 'center', fontSize: 15, marginBottom: 14 }}>¿Cuántas cuadraturas hay entre A y B?</div>
+            <div style={{ textAlign: 'center', fontSize: 15, marginBottom: 14 }}>{T.mixTrainer.game1QuadratureCountGame.cuantasCuadraturasHayEntreA}</div>
 
             <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
               <input
@@ -288,7 +289,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                 onClick={submitAnswer}
                 style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '0 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                ENTER
+                {T.mixTrainer.game1QuadratureCountGame.enter}
               </button>
             </div>
           </div>
@@ -296,24 +297,24 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
 
         {screen === 'gameover' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, textAlign: 'center' }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>FIN DEL JUEGO</div>
-            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>PUNTOS</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>{T.mixTrainer.game1QuadratureCountGame.finDelJuego}</div>
+            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>{T.mixTrainer.game1QuadratureCountGame.puntos}</div>
             <div style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>{finalScore}</div>
             <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-              Récord ({DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+              {T.mixTrainer.game1QuadratureCountGame.record}{DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
             <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
               <button
                 onClick={startGame}
                 style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                REINTENTAR
+                {T.mixTrainer.game1QuadratureCountGame.reintentar}
               </button>
               <button
                 onClick={() => setScreen('menu')}
                 style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                MENÚ
+                {T.mixTrainer.game1QuadratureCountGame.menu}
               </button>
             </div>
           </div>

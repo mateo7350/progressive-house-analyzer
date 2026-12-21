@@ -24,18 +24,19 @@ import { addImportSuccessNotice, addImportErrorNotice } from './importNoticesSto
 import { apiTry } from '../api/client'
 import { QueueAddSchema } from '../api/phaSchemas'
 import SectionErrorBoundary from './SectionErrorBoundary'
+import { T } from '../texts'
 
-const SECTION_LABEL: Record<string, string> = { library: 'Biblioteca', discover: 'Descubrir', prepare: 'Preparar', trainer: 'Entrenamiento', settings: 'Ajustes' }
+const SECTION_LABEL: Record<string, string> = { library: T.app.appShell.biblioteca, discover: T.app.appShell.descubrir, prepare: T.app.appShell.preparar, trainer: T.app.appShell.entrenamiento, settings: T.app.appShell.ajustes }
 
 type Section = 'library' | 'discover' | 'prepare' | 'trainer' | 'settings'
 
 // Settings is not part of the main nav: per the design it is reached from the
 // gear at the bottom of the sidebar.
 const NAV_ITEMS: Array<{ id: Section; label: string; icon: typeof Library }> = [
-  { id: 'library', label: 'Biblioteca', icon: Library },
-  { id: 'discover', label: 'Descubrir', icon: Search },
-  { id: 'prepare', label: 'Preparar', icon: Wrench },
-  { id: 'trainer', label: 'Entrenamiento', icon: Gamepad2 },
+  { id: 'library', label: T.app.appShell.biblioteca, icon: Library },
+  { id: 'discover', label: T.app.appShell.descubrir, icon: Search },
+  { id: 'prepare', label: T.app.appShell.preparar, icon: Wrench },
+  { id: 'trainer', label: T.app.appShell.entrenamiento, icon: Gamepad2 },
 ]
 
 const SIDEBAR_WIDTH = 216
@@ -79,7 +80,7 @@ function NavButton({
         fontSize: muted ? 12 : 13,
         fontWeight: muted ? 600 : 700,
         whiteSpace: 'nowrap',
-        transition: `background ${motion.base} ${motion.ease}, color ${motion.base} ${motion.ease}`,
+        transition: T.app.appShell.backgroundColor(motion.base, motion.ease, motion.base, motion.ease),
       }}
     >
       <Icon size={16} strokeWidth={2} color={active ? colors.accent : colors.textFaint} style={{ flex: 'none' }} />
@@ -177,7 +178,7 @@ export default function AppShell() {
         // existing manual "Enviar a Rekordbox" button in Library, never a silently lost track
       }
     } else {
-      addImportErrorNotice(result.artist, result.title, result.message ?? 'Error desconocido')
+      addImportErrorNotice(result.artist, result.title, result.message ?? T.app.appShell.errorDesconocido)
     }
   }
 
@@ -203,7 +204,7 @@ export default function AppShell() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px 20px' }}>
             <div style={{ width: 24, height: 24, borderRadius: 6, background: colors.accent, flex: 'none' }} />
-            {!collapsed && <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>PHA</div>}
+            {!collapsed && <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>{T.app.appShell.pha}</div>}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
@@ -213,8 +214,8 @@ export default function AppShell() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, borderTop: `1px solid ${colors.divider}`, paddingTop: 8, marginTop: 8 }}>
-            <NavButton label="Contraer" icon={collapsed ? PanelLeftOpen : PanelLeftClose} muted collapsed={collapsed} onClick={() => setCollapsed((c) => !c)} />
-            <NavButton label="Ajustes" icon={SettingsIcon} muted active={section === 'settings'} collapsed={collapsed} onClick={() => goSection('settings')} />
+            <NavButton label={T.app.appShell.contraer} icon={collapsed ? PanelLeftOpen : PanelLeftClose} muted collapsed={collapsed} onClick={() => setCollapsed((c) => !c)} />
+            <NavButton label={T.app.appShell.ajustes} icon={SettingsIcon} muted active={section === 'settings'} collapsed={collapsed} onClick={() => goSection('settings')} />
           </div>
         </nav>
       )}
@@ -270,7 +271,7 @@ export default function AppShell() {
           own position:fixed/bottom:0 element, which overlapped instead of stacking the moment both had something
           to show (an import mid-send while an analysis also runs). SendToRekordboxBar first, AnalysisRunsBar last,
           so Analyze keeps sitting at the very bottom edge exactly where it always did when alone. */}
-      <div style={{ position: 'fixed', left: sidebarWidth, right: 0, bottom: 0, zIndex: 900, display: 'flex', flexDirection: 'column', transition: `left ${motion.base} ${motion.ease}` }}>
+      <div style={{ position: 'fixed', left: sidebarWidth, right: 0, bottom: 0, zIndex: 900, display: 'flex', flexDirection: 'column', transition: T.app.appShell.left(motion.base, motion.ease) }}>
         <SendToRekordboxBar sidebarWidth={sidebarWidth} />
         <AnalysisRunsBar sidebarWidth={sidebarWidth} onQueueChanged={handleQueueChanged} />
       </div>

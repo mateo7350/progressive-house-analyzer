@@ -2,12 +2,13 @@
 // games, persisted to localStorage. `null` means "Sin límite" (no timer,
 // no auto-fail on timeout). Each game passes its own storage key so the
 // preference never leaks between game5 and game6.
+import { T } from '../../texts'
 export const TIMER_OPTIONS: (number | null)[] = [5, 10, 15, null]
 
 const DEFAULT_TIMER_SECONDS = 10
 
 export function timerLabel(seconds: number | null): string {
-  return seconds === null ? 'Sin límite' : `${seconds}s`
+  return seconds === null ? T.mixTrainer.timerPreference.sinLimite : `${seconds}s`
 }
 
 export function getTimerPreference(storageKey: string): number | null {

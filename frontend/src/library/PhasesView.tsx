@@ -3,6 +3,7 @@ import { colors, FONT_MONO } from '../app/theme'
 import { artistLabel } from '../app/trackLabel'
 import { formatDuration, totalSeconds, type TrackRow } from './playlistView'
 import { Dot, HarmonicStrip, Stars } from './trackBits'
+import { T } from '../texts'
 
 export interface PhaseColumn {
   phase: string
@@ -25,10 +26,10 @@ export default function PhasesView({ columns, matches, openKey, onOpen }: {
             <header style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '10px 12px', borderBottom: `1px solid ${colors.divider}` }}>
               <span style={{ fontWeight: 700, fontSize: 13 }}>{phase}</span>
               <span style={{ fontSize: 11, color: colors.textFaint }}>
-                {rows === null ? '' : `${shown.length === rows.length ? rows.length : `${shown.length} de ${rows.length}`} · ${formatDuration(totalSeconds(rows))}`}
+                {rows === null ? '' : `${shown.length === rows.length ? rows.length : T.library.phasesView.de(shown.length, rows.length)} · ${formatDuration(totalSeconds(rows))}`}
               </span>
             </header>
-            {rows === null && <div style={{ padding: 12, fontSize: 12, color: colors.textFaint }}>Rekordbox no tiene una playlist llamada «{phase}».</div>}
+            {rows === null && <div style={{ padding: 12, fontSize: 12, color: colors.textFaint }}>{T.library.phasesView.rekordboxNoTieneUnaPlaylist(phase)}</div>}
             {shown.map((r) => (
               <button
                 key={r.rowKey}

@@ -36,6 +36,7 @@ import type { PivotMatchQuestion, PivotMatchResult, TrackTrainerData } from '../
 import type { Marker } from '../../../dj-ui/markers'
 import CDJScreen from '../../../dj-ui/CDJScreen'
 import { realDeck } from '../../shared/deckState'
+import { T } from '../../../texts'
 
 type Screen = 'menu' | 'loading' | 'playing' | 'reveal' | 'gameover'
 
@@ -124,7 +125,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
 
     const eligibleTracks = await loadEligibleTracks()
     if (eligibleTracks.length < 2) {
-      setMenuError('No hay suficientes temas que sirvan: tienen que estar importados y analizados en Rekordbox.')
+      setMenuError(T.mixTrainer.game2PivotMatchGame.noHaySuficientesTemasQue)
       setScreen('menu')
       return
     }
@@ -150,21 +151,21 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
     }
 
     if (dataMap.size < 2) {
-      setMenuError('No hay suficientes temas con forma de onda, grilla y frases de Rekordbox para este ejercicio.')
+      setMenuError(T.mixTrainer.game2PivotMatchGame.noHaySuficientesTemasCon)
       setScreen('menu')
       return
     }
 
     const validQuestions = buildValidQuestions(Array.from(dataMap.values()))
     if (validQuestions.length === 0) {
-      setMenuError('Ningún par de temas generó un Pivot A / Pivot B válido con la regla actual (MIN_POOL=4).')
+      setMenuError(T.mixTrainer.game2PivotMatchGame.ningunParDeTemasGenero)
       setScreen('menu')
       return
     }
 
     const firstQuestion = generateQuestion(validQuestions, null)
     if (!firstQuestion) {
-      setMenuError('No se pudo generar una pregunta inicial.')
+      setMenuError(T.mixTrainer.game2PivotMatchGame.noSePudoGenerarUna)
       setScreen('menu')
       return
     }
@@ -245,25 +246,25 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
 
   const markersB: Marker[] = question ? [{ timeSeconds: question.pivotB.timeSeconds, label: '', color: PIVOT_COLOR }] : []
 
-  const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: '±1 BEAT', oneBar: '±1 BAR', wrong: 'WRONG' }
+  const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: T.mixTrainer.game2PivotMatchGame.t1Beat, oneBar: T.mixTrainer.game2PivotMatchGame.t1Bar, wrong: 'WRONG' }
   const BUCKET_COLOR: Record<string, string> = { exact: 'oklch(0.68 0.10 150)', oneBeat: '#8bd450', oneBar: '#ffd166', wrong: 'oklch(0.72 0.12 25)' }
 
   return (
     <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1500, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>CALZAR EL PIVOT</div>
+        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game2PivotMatchGame.calzarElPivot}</div>
         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
-          Autosync activado. ¿En qué punto del tema A lanzarías el tema B para que Pivot B coincida con Pivot A?
+          {T.mixTrainer.game2PivotMatchGame.autosyncActivadoEnQuePunto}
         </div>
 
         {screen === 'menu' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, maxWidth: 640 }}>
             <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 16 }}>
-              Récord: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+              {T.mixTrainer.game2PivotMatchGame.record}<strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
 
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TIEMPO PARA RESPONDER</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game2PivotMatchGame.tiempoParaResponder}</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {TIMER_OPTIONS_SECONDS.map((secs) => (
                   <button
@@ -282,14 +283,14 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                       cursor: 'pointer',
                     }}
                   >
-                    {secs}s
+                    {T.mixTrainer.game2PivotMatchGame.s2(secs)}
                   </button>
                 ))}
               </div>
             </div>
 
             <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>TOLERANCIA (VENTANA VÁLIDA)</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game2PivotMatchGame.toleranciaVentanaValida}</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {VALID_WINDOW_OPTIONS_BEATS.map((beats) => (
                   <button
@@ -308,11 +309,11 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                       cursor: 'pointer',
                     }}
                   >
-                    ±{beats} pulso
+                    {T.mixTrainer.game2PivotMatchGame.pulso(beats)}
                   </button>
                 ))}
               </div>
-              <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginTop: 8 }}>Respuesta válida si |error| ≤ {validWindowBeats} beat(s). Fuera de esa ventana termina el juego.</div>
+              <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginTop: 8 }}>{T.mixTrainer.game2PivotMatchGame.respuestaValidaSiErrorBeat(validWindowBeats)}</div>
             </div>
 
             {menuError && <div style={{ color: 'oklch(0.72 0.12 25)', fontSize: 12, marginBottom: 12 }}>{menuError}</div>}
@@ -320,30 +321,30 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
               onClick={startGame}
               style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'pointer', letterSpacing: 0.5 }}
             >
-              EMPEZAR
+              {T.mixTrainer.game2PivotMatchGame.empezar}
             </button>
           </div>
         )}
 
-        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>Cargando los dos temas...</div>}
+        {screen === 'loading' && <div style={{ color: 'oklch(0.68 0.01 250)' }}>{T.mixTrainer.game2PivotMatchGame.cargandoLosDosTemas}</div>}
 
         {(screen === 'playing' || screen === 'reveal') && question && deckA && deckB && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-                PUNTOS <strong style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{score}</strong>
+                {T.mixTrainer.game2PivotMatchGame.puntos2}<strong style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{score}</strong>
               </div>
               {screen === 'playing' && (
                 <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)' }}>
-                  {timeLeft.toFixed(1)}s
+                  {T.mixTrainer.game2PivotMatchGame.s(timeLeft.toFixed(1))}
                 </div>
               )}
               {screen === 'reveal' && result && (
                 <div style={{ fontSize: 16, fontWeight: 700, color: BUCKET_COLOR[result.bucket] }}>
                   {BUCKET_LABEL[result.bucket]} ({result.errorBeats >= 0 ? '+' : ''}
-                  {result.errorBeats.toFixed(2)} beats) · +{result.points}
+                  {result.errorBeats.toFixed(2)}{T.mixTrainer.game2PivotMatchGame.beats}{result.points}
                   <span style={{ marginLeft: 10, fontSize: 12, color: lastResultValid ? 'oklch(0.68 0.10 150)' : 'oklch(0.72 0.12 25)' }}>
-                    {lastResultValid ? `VÁLIDO (±${validWindowBeats} beat)` : `FUERA DE TOLERANCIA (±${validWindowBeats} beat)`}
+                    {lastResultValid ? T.mixTrainer.game2PivotMatchGame.validoBeat(validWindowBeats) : T.mixTrainer.game2PivotMatchGame.fueraDeToleranciaBeat(validWindowBeats)}
                   </span>
                 </div>
               )}
@@ -366,7 +367,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
             {screen === 'playing' && (
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)', marginBottom: 12 }}>
-                  Hacé clic o arrastrá sobre la vista general del tema A (izquierda) para elegir el beat donde lanzar, y confirmá.
+                  {T.mixTrainer.game2PivotMatchGame.haceClicOArrastraSobre}
                 </div>
                 <button
                   onClick={submitAnswer}
@@ -382,7 +383,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                     cursor: selectedBeatTimeSeconds == null ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  ENVIAR
+                  {T.mixTrainer.game2PivotMatchGame.enviar}
                 </button>
               </div>
             )}
@@ -393,7 +394,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                   onClick={lastResultValid === false ? endGame : nextQuestion}
                   style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: 'pointer' }}
                 >
-                  {lastResultValid === false ? 'VER RESULTADO FINAL' : 'SIGUIENTE'}
+                  {lastResultValid === false ? T.mixTrainer.game2PivotMatchGame.verResultadoFinal : T.mixTrainer.game2PivotMatchGame.siguiente}
                 </button>
               </div>
             )}
@@ -402,24 +403,24 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
 
         {screen === 'gameover' && (
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, textAlign: 'center' }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>FIN DEL JUEGO</div>
-            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>PUNTOS</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>{T.mixTrainer.game2PivotMatchGame.finDelJuego}</div>
+            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>{T.mixTrainer.game2PivotMatchGame.puntos}</div>
             <div style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>{finalScore}</div>
             <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-              Récord: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+              {T.mixTrainer.game2PivotMatchGame.record}<strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
             <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
               <button
                 onClick={startGame}
                 style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                REINTENTAR
+                {T.mixTrainer.game2PivotMatchGame.reintentar}
               </button>
               <button
                 onClick={() => setScreen('menu')}
                 style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                MENÚ
+                {T.mixTrainer.game2PivotMatchGame.menu}
               </button>
             </div>
           </div>

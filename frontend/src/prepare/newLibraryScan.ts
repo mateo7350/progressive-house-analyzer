@@ -12,6 +12,7 @@
 import { emptyAnalysisStatus, type RekordboxColor, type Track } from '../app/types/track'
 import { apiGet } from '../api/client'
 import { LibraryScanSchema, TrackListSchema, type RawScannedTrack } from '../api/phaSchemas'
+import { T } from '../texts'
 
 type ScanInvalidReason = 'missing_sidecar' | 'orphaned_sidecar' | 'invalid_json' | 'duplicate_audio_path'
 
@@ -45,7 +46,7 @@ async function fetchRegistryAudioPathIndex(): Promise<Map<string, string>> {
   } catch (err) {
     // Registry lookup is additive - if it fails, Prepare still shows the
     // filesystem scan results, just without registryTrackId attached.
-    console.error('[newLibraryScan] registry index', err)
+    console.error(T.prepare.newLibraryScan.newlibraryscanRegistryIndex, err)
   }
   return index
 }
@@ -66,8 +67,8 @@ function toTrack(raw: RawScannedTrack, registryIndex: Map<string, string>): Trac
   return {
     identity: {
       id: raw.audioPath, // UI-local key only - see TrackIdentity.id's own doc comment
-      title: s.title || '(untitled)',
-      artist: s.artist || 'Artista desconocido',
+      title: s.title || T.prepare.newLibraryScan.sinTitulo,
+      artist: s.artist || T.prepare.newLibraryScan.artistaDesconocido,
       release: s.release || undefined,
       source: 'bandcamp',
       sourceUrl: s.sourceUrl || undefined,

@@ -6,6 +6,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { getLastApiError } from '../api/client'
 import { buttonPrimary, buttonSecondary, colors, FONT_MONO } from './theme'
+import { T } from '../texts'
 
 interface ErrorContext {
   selectedTrackKey: string | null
@@ -88,15 +89,14 @@ export default class SectionErrorBoundary extends Component<Props, State> {
     const detail = buildErrorDetail(this.props.section, error, componentStack, context, occurredAt)
     return (
       <div data-testid="section-error" role="alert" style={{ padding: 24, maxWidth: 900 }}>
-        <div style={{ fontSize: 16, fontWeight: 700, color: colors.danger, marginBottom: 6 }}>Algo se rompió en «{this.props.section}»</div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: colors.danger, marginBottom: 6 }}>{T.app.sectionErrorBoundary.algoSeRompioEn(this.props.section)}</div>
         <div style={{ fontSize: 13, color: colors.textDim, marginBottom: 12 }}>
-          El resto de la app sigue funcionando. {context?.selectedTrackName ? `Tema seleccionado: ${context.selectedTrackName}. ` : ''}
-          Tocá «Copiar detalle» y pegámelo.
+          {T.app.sectionErrorBoundary.elRestoDeLaApp(context?.selectedTrackName ? T.app.sectionErrorBoundary.temaSeleccionado(context.selectedTrackName) : '')}
         </div>
         <div style={{ fontSize: 13, color: colors.text, marginBottom: 12, wordBreak: 'break-word' }}>{error.name}: {error.message}</div>
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          <button type="button" data-testid="copy-error-detail" onClick={() => void this.copy()} style={buttonPrimary}>{copied ? 'Copiado ✓' : 'Copiar detalle'}</button>
-          <button type="button" onClick={this.retry} style={buttonSecondary}>Reintentar</button>
+          <button type="button" data-testid="copy-error-detail" onClick={() => void this.copy()} style={buttonPrimary}>{copied ? T.app.sectionErrorBoundary.copiado : T.app.sectionErrorBoundary.copiarDetalle}</button>
+          <button type="button" onClick={this.retry} style={buttonSecondary}>{T.app.sectionErrorBoundary.reintentar}</button>
         </div>
         <pre id={`pha-error-detail-${this.props.section}`} style={{ fontFamily: FONT_MONO, fontSize: 11, color: colors.textFaint, whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: 260, overflowY: 'auto', margin: 0 }}>{detail}</pre>
       </div>

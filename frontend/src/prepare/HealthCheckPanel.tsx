@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { colors, buttonPrimary, buttonDisabled, cardStyle } from '../app/theme'
 import { reviewApi, type HealthReport } from './reviewApi'
+import { T } from '../texts'
 
 const STATUS_COLOR = { ok: colors.good, warn: colors.warn, fail: colors.danger } as const
 const STATUS_ICON = { ok: '✓', warn: '!', fail: '✗' } as const
@@ -25,12 +26,12 @@ export default function HealthCheckPanel() {
   return (
     <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden', marginTop: 20 }}>
       <div style={{ padding: '16px 18px', borderBottom: `1px solid ${colors.cardBorder}` }}>
-        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>Revisar el sistema</div>
+        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>{T.prepare.healthCheckPanel.revisarElSistema}</div>
         <div style={{ fontSize: 11.5, color: colors.textFaint, lineHeight: 1.5, marginBottom: 10 }}>
-          Comprueba que todo lo necesario para escribir en Rekordbox esté listo. Solo mira y avisa: no borra ni arregla nada por su cuenta.
+          {T.prepare.healthCheckPanel.compruebaQueTodoLoNecesario}
         </div>
         <button onClick={() => void run()} disabled={loading} style={loading ? buttonDisabled : buttonPrimary}>
-          {loading ? 'Revisando…' : 'Revisar ahora'}
+          {loading ? T.prepare.healthCheckPanel.revisando : T.prepare.healthCheckPanel.revisarAhora}
         </button>
         {error && <div style={{ color: colors.danger, fontSize: 12, marginTop: 8 }}>{error}</div>}
       </div>
@@ -42,15 +43,15 @@ export default function HealthCheckPanel() {
               <span style={{ width: 16, flex: 'none', fontWeight: 800, color: STATUS_COLOR[c.status] }}>{STATUS_ICON[c.status]}</span>
               <div>
                 <div><b>{c.label}:</b> {c.message}</div>
-                {c.fix && <div style={{ color: colors.textDim }}>Qué hacer: {c.fix}</div>}
+                {c.fix && <div style={{ color: colors.textDim }}>{T.prepare.healthCheckPanel.queHacer(c.fix)}</div>}
                 {c.id === 'backups' && report.backups.count > 0 && (
                   <>
                     <button onClick={() => setShowBackups((v) => !v)} style={{ background: 'none', border: 'none', color: colors.accent, cursor: 'pointer', padding: 0, fontSize: 11.5 }}>
-                      {showBackups ? 'Ocultar la lista' : 'Ver la lista (de la más vieja a la más nueva)'}
+                      {showBackups ? T.prepare.healthCheckPanel.ocultarLaLista : T.prepare.healthCheckPanel.verLaListaDeLa}
                     </button>
                     {showBackups && (
                       <div style={{ marginTop: 4, maxHeight: 180, overflowY: 'auto', fontSize: 11, color: colors.textFaint }}>
-                        {report.backups.files.map((f) => <div key={f.name}>{f.modified} · {f.mb} MB · {f.name}</div>)}
+                        {report.backups.files.map((f) => <div key={f.name}>{T.prepare.healthCheckPanel.mb(f.modified, f.mb, f.name)}</div>)}
                       </div>
                     )}
                   </>

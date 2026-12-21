@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { apiGet, apiGetOptional } from '../../api/client'
 import { TrainerEligibleSchema } from '../../api/phaSchemas'
 import type { PssiBoundaries, QuadratureGrid } from './types'
+import { T } from '../../texts'
 
 const RawQuadratureGridSchema = z.object({
   track_id: z.string(),
@@ -98,7 +99,7 @@ async function fetchTrainerEligibleTracks(): Promise<EligibleTrack[]> {
     return tracks.map((t) => ({
       id: t.analysisTrackId,
       name: t.title || t.analysisTrackId,
-      artist: t.artist || 'Artista desconocido',
+      artist: t.artist || T.mixTrainer.gameData.artistaDesconocido,
       bpm: t.bpm ?? 0,
     }))
   } catch (err) {
@@ -130,7 +131,7 @@ export function pickRandom<T>(items: T[]): T {
  * item twice only if `items` has fewer than 2 entries). Used to randomize
  * which track lands on "A" vs "B" instead of always the array's first two. */
 export function pickTwoDistinct<T>(items: T[]): [T, T] {
-  if (items.length === 0) throw new Error('pickTwoDistinct: items is empty')
+  if (items.length === 0) throw new Error(T.mixTrainer.gameData.picktwodistinctItemsIsEmpty)
   const first = pickRandom(items)
   const rest = items.filter((item) => item !== first)
   const second = rest.length > 0 ? pickRandom(rest) : first

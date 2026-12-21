@@ -10,6 +10,7 @@ import {
   SECTION_TRANSITIONS, mmSs, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, barAtMs,
   type SectionDraft, type SectionTipo,
 } from './reviewLogic'
+import { T } from '../texts'
 
 const btn = { background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 6, padding: '4px 9px', fontSize: 12, cursor: 'pointer', color: colors.text } as const
 const btnOff = { ...btn, opacity: 0.45, cursor: 'not-allowed' } as const
@@ -75,20 +76,19 @@ export default function SectionsPanel(p: SectionsPanelProps) {
   return (
     <div data-sections-panel style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 8, padding: 10, marginBottom: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-        <b style={{ fontSize: 12.5 }}>Secciones de energía</b>
-        <button style={btn} onClick={p.onClose} title="Volver a la forma de onda de siempre">Salir de Secciones</button>
+        <b style={{ fontSize: 12.5 }}>{T.prepare.sectionsPanel.seccionesDeEnergia}</b>
+        <button style={btn} onClick={p.onClose} title={T.prepare.sectionsPanel.volverALaFormaDe}>{T.prepare.sectionsPanel.salirDeSecciones}</button>
       </div>
       <div style={{ fontSize: 11.5, color: colors.textDim, marginBottom: 8 }}>
-        Poné la línea blanca donde cambia la sección y tocá el número de la transición. Se lleva al compás más cercano y te digo dónde quedó.
-        Un clic en el carril de abajo solo te mueve ahí: la marca siempre sale de la línea blanca.
-        {' '}Atajos: <b>Espacio</b> reproducir/pausar · <b>←</b>/<b>→</b> 8 compases · <b>1</b>–<b>4</b> marcar · <b>N</b> «no la tiene» · <b>Enter</b> guardar y pasar al siguiente. Las marcas son un borrador hasta «Guardar secciones»; para cambiar de tema usá Anterior/Siguiente.
+        {T.prepare.sectionsPanel.poneLaLineaBlancaDonde}
+        {' '}{T.prepare.sectionsPanel.atajos}<b>{T.prepare.sectionsPanel.espacio}</b>{T.prepare.sectionsPanel.reproducirPausar}<b>←</b>/<b>→</b>{T.prepare.sectionsPanel.t8Compases}<b>1</b>–<b>4</b>{T.prepare.sectionsPanel.marcar}<b>{T.prepare.sectionsPanel.n2}</b>{T.prepare.sectionsPanel.noLaTiene2}<b>{T.prepare.sectionsPanel.enter2}</b>{T.prepare.sectionsPanel.guardarYPasarAlSiguiente}
       </div>
       {p.unavailable && <div style={{ fontSize: 11.5, color: colors.warn, marginBottom: 6 }}>{p.unavailable}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8 }}>
         {SECTION_TRANSITIONS.map((tr, i) => {
           const s = p.draft[tr.tipo as SectionTipo]
           const err = errors[tr.tipo as SectionTipo]
-          const value = s.status === 'sin_marcar' ? 'sin marcar' : s.status === 'no_existe' ? 'este tema no la tiene' : `${mmSs(s.ms / 1000)} (compás ${barAtMs(p.grid, s.ms) ?? '?'})`
+          const value = s.status === 'sin_marcar' ? T.prepare.sectionsPanel.sinMarcar : s.status === 'no_existe' ? T.prepare.sectionsPanel.esteTemaNoLaTiene : T.prepare.sectionsPanel.compas(mmSs(s.ms / 1000), barAtMs(p.grid, s.ms) ?? '?')
           return (
             <div key={tr.tipo} data-section-slot={tr.tipo} data-status={s.status} onClick={() => p.onSelect(i)}
               style={{ border: `1px solid ${err ? colors.danger : p.selected === i ? colors.accent : colors.cardBorder}`, background: err ? colors.dangerWash : colors.card, borderRadius: 8, padding: '7px 9px' }}>
@@ -96,36 +96,36 @@ export default function SectionsPanel(p: SectionsPanelProps) {
               <div data-section-value style={{ fontWeight: 700, fontSize: 13, margin: '2px 0 4px' }}>{value}</div>
               {err && <div data-section-error style={{ fontSize: 11.5, color: colors.danger, marginBottom: 4 }}>{err}</div>}
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button disabled={!!p.unavailable} style={p.unavailable ? btnOff : btn} onClick={(ev) => { ev.stopPropagation(); p.onMark(i) }} title="Marcar acá, donde está la línea blanca">Marcar acá <span style={{ opacity: 0.6 }}>[{i + 1}]</span></button>
-                <button style={btn} onClick={(ev) => { ev.stopPropagation(); p.onNoExiste(i) }} title="Este tema no tiene esa transición">No la tiene <span style={{ opacity: 0.6 }}>[N]</span></button>
-                {s.status !== 'sin_marcar' && <button style={btn} onClick={(ev) => { ev.stopPropagation(); p.onClear(i) }}>Quitar</button>}
+                <button disabled={!!p.unavailable} style={p.unavailable ? btnOff : btn} onClick={(ev) => { ev.stopPropagation(); p.onMark(i) }} title={T.prepare.sectionsPanel.marcarAcaDondeEstaLa}>{T.prepare.sectionsPanel.marcarAca}<span style={{ opacity: 0.6 }}>[{i + 1}]</span></button>
+                <button style={btn} onClick={(ev) => { ev.stopPropagation(); p.onNoExiste(i) }} title={T.prepare.sectionsPanel.esteTemaNoTieneEsa}>{T.prepare.sectionsPanel.noLaTiene}<span style={{ opacity: 0.6 }}>{T.prepare.sectionsPanel.n}</span></button>
+                {s.status !== 'sin_marcar' && <button style={btn} onClick={(ev) => { ev.stopPropagation(); p.onClear(i) }}>{T.prepare.sectionsPanel.quitar}</button>}
               </div>
             </div>
           )
         })}
       </div>
       {p.confirmText && (
-        <div data-section-confirm role="alertdialog" aria-label="Marcas muy juntas" style={{ marginTop: 8, fontSize: 12.5, fontWeight: 600, color: colors.warn, background: colors.warnWash, padding: '6px 9px', borderRadius: 6, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div data-section-confirm role="alertdialog" aria-label={T.prepare.sectionsPanel.marcasMuyJuntas} style={{ marginTop: 8, fontSize: 12.5, fontWeight: 600, color: colors.warn, background: colors.warnWash, padding: '6px 9px', borderRadius: 6, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span>{p.confirmText}</span>
-          <button data-section-confirm-yes style={btn} onClick={p.onConfirmMark}>Sí, marcar ahí</button>
-          <button data-section-confirm-no style={btn} onClick={p.onCancelMark}>No <span style={{ opacity: 0.6 }}>[Esc]</span></button>
+          <button data-section-confirm-yes style={btn} onClick={p.onConfirmMark}>{T.prepare.sectionsPanel.siMarcarAhi}</button>
+          <button data-section-confirm-no style={btn} onClick={p.onCancelMark}>{T.prepare.sectionsPanel.no}<span style={{ opacity: 0.6 }}>{T.prepare.sectionsPanel.esc}</span></button>
         </div>
       )}
       {p.message && <div data-section-landed role="status" style={{ marginTop: 8, fontSize: 12.5, fontWeight: 600, color: colors.text, background: colors.accentWash, padding: '6px 9px', borderRadius: 6 }}>{p.message}</div>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
         <button data-sections-save disabled={!canSave(p)} style={canSave(p) ? { ...btn, background: colors.accent, color: colors.accentText, border: `1px solid ${colors.accent}` } : btnOff}
-          onClick={() => p.onSave(false)} title={orderBad ? 'Hay una marca que rompe el orden' : !sectionsComplete(p.draft) ? 'Marcá o descartá las 4 transiciones' : 'Guarda las 4 juntas y recalcula el tema ahora'}>
-          {p.saving ? 'Guardando y recalculando…' : 'Guardar secciones'}
+          onClick={() => p.onSave(false)} title={orderBad ? T.prepare.sectionsPanel.hayUnaMarcaQueRompe : !sectionsComplete(p.draft) ? T.prepare.sectionsPanel.marcaODescartaLas4 : T.prepare.sectionsPanel.guardaLas4JuntasY}>
+          {p.saving ? T.prepare.sectionsPanel.guardandoYRecalculando : T.prepare.sectionsPanel.guardarSecciones}
         </button>
         {p.hasNext && (
-          <button data-sections-save-next disabled={!canSave(p)} style={canSave(p) ? btn : btnOff} onClick={() => p.onSave(true)} title="Guarda las 4 y pasa al tema siguiente">
-            Guardar y siguiente tema {!p.saving && <span style={{ opacity: 0.7 }}>[Enter]</span>}
+          <button data-sections-save-next disabled={!canSave(p)} style={canSave(p) ? btn : btnOff} onClick={() => p.onSave(true)} title={T.prepare.sectionsPanel.guardaLas4YPasa}>
+            {T.prepare.sectionsPanel.guardarYSiguienteTema}{!p.saving && <span style={{ opacity: 0.7 }}>{T.prepare.sectionsPanel.enter}</span>}
           </button>
         )}
         <span style={{ fontSize: 11.5, color: orderBad ? colors.danger : colors.textFaint }}>
-          {orderBad ? 'Una marca rompe el orden: corregila para poder guardar.' : sectionsComplete(p.draft) ? 'Se guardan las 4 juntas y el tema se recalcula al instante.' : 'Faltan transiciones por marcar o descartar.'}
+          {orderBad ? T.prepare.sectionsPanel.unaMarcaRompeElOrden : sectionsComplete(p.draft) ? T.prepare.sectionsPanel.seGuardanLas4Juntas : T.prepare.sectionsPanel.faltanTransicionesPorMarcarO}
         </span>
-        {p.dirty && <span data-sections-draft style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600 }}>Borrador: estas marcas no están guardadas hasta «Guardar secciones».</span>}
+        {p.dirty && <span data-sections-draft style={{ fontSize: 11.5, color: colors.warn, fontWeight: 600 }}>{T.prepare.sectionsPanel.borradorEstasMarcasNoEstan}</span>}
       </div>
       {p.result && <div data-sections-result role="status" style={{ marginTop: 8, fontSize: 12, color: colors.good, fontWeight: 600 }}>{p.result}</div>}
     </div>

@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { colors, motion } from './theme'
 import { apiTry } from '../api/client'
 import { SendQueueSchema, SendQueueStopSchema, type SendQueueStatus } from '../api/phaSchemas'
+import { T } from '../texts'
 
 
 const POLL_MS = 2000
@@ -86,23 +87,23 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
         borderTop: `1px solid ${colors.cardBorder}`,
         borderLeft: sidebarWidth > 0 ? `1px solid ${colors.cardBorder}` : undefined,
         background: colors.sidebar,
-        transition: `left ${motion.base} ${motion.ease}`,
+        transition: T.app.sendToRekordboxBar.left(motion.base, motion.ease),
       }}
     >
       <div style={{ padding: '7px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5 }}>
           <span className={running ? 'pha-pulse' : undefined} style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: running ? colors.accent : completed ? colors.good : colors.textFaint }} />
           <span style={{ fontWeight: 700, color: colors.text }}>
-            {completed ? `Enviado a Rekordbox (${done})` : `Enviando a Rekordbox: ${done} de ${total}`}
+            {completed ? T.app.sendToRekordboxBar.enviadoARekordbox(done) : T.app.sendToRekordboxBar.enviandoARekordboxDe(done, total)}
           </span>
           {running && <span style={{ color: colors.textFaint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}>{running.label}</span>}
           {running && (
             <button
               onClick={stopRunning}
-              title="Corta el envío si Rekordbox todavía no lo confirmó; si ya se escribió, no deshace nada"
+              title={T.app.sendToRekordboxBar.cortaElEnvioSiRekordbox}
               style={{ marginLeft: 'auto', background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.danger, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
             >
-              Detener
+              {T.app.sendToRekordboxBar.detener}
             </button>
           )}
           {completed && (
@@ -111,7 +112,7 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
               disabled={clearing}
               style={{ marginLeft: 'auto', background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: clearing ? 'default' : 'pointer', fontSize: 11, opacity: clearing ? 0.6 : 1 }}
             >
-              Cerrar
+              {T.app.sendToRekordboxBar.cerrar}
             </button>
           )}
         </div>
@@ -121,9 +122,9 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
         <div key={item.id} style={{ padding: '6px 16px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: colors.textFaint }} />
           <span style={{ color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.label}</span>
-          <span style={{ color: colors.textFaint }}>en cola</span>
+          <span style={{ color: colors.textFaint }}>{T.app.sendToRekordboxBar.enCola}</span>
           <button onClick={() => cancelItem(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
-            Cancelar
+            {T.app.sendToRekordboxBar.cancelar}
           </button>
         </div>
       ))}
@@ -131,9 +132,9 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
         <div key={item.id} style={{ padding: '6px 16px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: colors.warn }} />
           <span style={{ color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.label}</span>
-          <span style={{ color: colors.warn }}>Pendiente de que cierres Rekordbox</span>
+          <span style={{ color: colors.warn }}>{T.app.sendToRekordboxBar.pendienteDeQueCierresRekordbox}</span>
           <button onClick={() => cancelItem(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
-            Cancelar
+            {T.app.sendToRekordboxBar.cancelar}
           </button>
         </div>
       ))}
@@ -143,10 +144,10 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
           <span style={{ color: colors.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>{item.label}</span>
           <span style={{ color: colors.danger, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.error}</span>
           <button onClick={() => retry(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
-            Reintentar
+            {T.app.sendToRekordboxBar.reintentar}
           </button>
           <button onClick={() => cancelItem(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
-            Cancelar
+            {T.app.sendToRekordboxBar.cancelar}
           </button>
         </div>
       ))}

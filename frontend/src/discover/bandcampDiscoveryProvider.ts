@@ -30,13 +30,14 @@ import type { DiscoveryProvider, DiscoveryResult, DiscoverySearchFilters, Inspec
 import { computeRelevance, DEFAULT_TRUSTED_SEEDS } from './relevanceEngine'
 import { buildSeedProfile, rankStylePool, type StyleCandidateInput } from './styleSearch'
 import { ApiError, apiFetchJson } from '../api/client'
+import { T } from '../texts'
 
 // Confirmed, human-approved seed URLs (docs/BANDCAMP_INTEGRATION_RESEARCH_V1.md
 // + this session's Discovery Relevance research) - not an invented list.
-const ARTIST_SEEDS: Array<{ name: string; bandUrl: string }> = [{ name: 'Simon Vuarambon', bandUrl: 'https://simonvuarambon.bandcamp.com/' }]
+const ARTIST_SEEDS: Array<{ name: string; bandUrl: string }> = [{ name: T.discover.bandcampDiscoveryProvider.simonVuarambon, bandUrl: 'https://simonvuarambon.bandcamp.com/' }]
 const LABEL_SEEDS: Array<{ name: string; bandUrl: string }> = [
-  { name: 'Bedrock', bandUrl: 'https://bedrockrecords.bandcamp.com/' },
-  { name: 'Moments', bandUrl: 'https://moments4.bandcamp.com/' },
+  { name: T.discover.bandcampDiscoveryProvider.bedrock, bandUrl: 'https://bedrockrecords.bandcamp.com/' },
+  { name: T.discover.bandcampDiscoveryProvider.moments, bandUrl: 'https://moments4.bandcamp.com/' },
 ]
 const MAX_RELEASES_PER_SEED = 5 // conservative, not exhaustive crawling - normal (fast) search
 const MAX_BROAD_RESULTS_PER_PAGE = 12
@@ -115,12 +116,12 @@ function buildReleaseUrl(item: BandcampDiscoverItem): string | null {
   const host = hints.custom_domain || (hints.subdomain ? `${hints.subdomain}.bandcamp.com` : null)
   if (!host || !hints.slug) return null
   const kind = hints.item_type === 't' ? 'track' : 'album'
-  return `https://${host}/${kind}/${hints.slug}`
+  return T.discover.bandcampDiscoveryProvider.https(host, kind, hints.slug)
 }
 
 function buildArtworkUrl(artId?: number | null): string | undefined {
   if (!artId) return undefined
-  return `https://f4.bcbits.com/img/a${artId}_9.jpg`
+  return T.discover.bandcampDiscoveryProvider.httpsF4BcbitsComImg(artId)
 }
 
 function buildPreviewEmbedUrl(trackId?: number | null, albumId?: number | null): string | undefined {
@@ -229,7 +230,7 @@ async function fetchSeedCandidates(releasesPerSeed: number): Promise<{ candidate
       noteOutcome(flags, r)
       return
     }
-    const label = i < ARTIST_SEEDS.length ? `artist:${ARTIST_SEEDS[i]?.name}` : `label:${LABEL_SEEDS[i - ARTIST_SEEDS.length]?.name}`
+    const label = i < ARTIST_SEEDS.length ? T.discover.bandcampDiscoveryProvider.artist2(ARTIST_SEEDS[i]?.name) : T.discover.bandcampDiscoveryProvider.label(LABEL_SEEDS[i - ARTIST_SEEDS.length]?.name)
     r.data.slice(0, releasesPerSeed).forEach((url) => candidates.push({ sourceUrl: url, discoveredBy: new Set([label]) }))
   })
   return { candidates, ...flags }
@@ -268,8 +269,8 @@ function mergeDedup(target: Map<string, Candidate>, incoming: Candidate[]) {
 // findFreeMatches() share exactly one implementation.
 function buildResult(candidate: Candidate, tralbum: TralbumBlob | null, tags: string[]): DiscoveryResult {
   const seed = candidate.seed
-  const title = seed?.primary_text || tralbum?.current?.title || '(untitled)'
-  const artist = seed?.secondary_text || tralbum?.artist || 'Artista desconocido'
+  const title = seed?.primary_text || tralbum?.current?.title || T.discover.bandcampDiscoveryProvider.sinTitulo
+  const artist = seed?.secondary_text || tralbum?.artist || T.discover.bandcampDiscoveryProvider.artistaDesconocido
   const artworkUrl = buildArtworkUrl(seed?.art_id ?? tralbum?.art_id)
   const genreText = seed?.genre_text
   const trackId = seed?.type === 't' ? seed.id : (seed?.featured_track?.id ?? (tralbum?.item_type === 'track' ? tralbum?.id : tralbum?.trackinfo?.[0]?.id))
@@ -317,7 +318,7 @@ export function buildReleaseTracks(releaseUrl: string, tralbum: TralbumBlob | nu
     return {
       ...base,
       id: `${releaseUrl}#track-${trackNum}`,
-      title: t.title || '(untitled)',
+      title: t.title || T.discover.bandcampDiscoveryProvider.sinTitulo,
       artist: t.artist || base.artist,
       release: releaseTitle,
       // The release-level embed would play the whole album from track 1:
@@ -404,7 +405,7 @@ export class BandcampDiscoveryProvider implements DiscoveryProvider {
     // Temporary dev-only diagnostic (docs/DISCOVER_FUNCTIONAL_AUDIT_V1.md §8)
     // - console only, no UI element, safe to leave for future debugging.
     // eslint-disable-next-line no-console
-    console.debug('[Discover.search] receivedFromSource=%d afterRelevance=%d afterKeyword=%d', candidateList.length, relevant.length, results.length)
+    console.debug(T.discover.bandcampDiscoveryProvider.discoverSearchReceivedfromsourceDA, candidateList.length, relevant.length, results.length)
     return { results, diagnostics }
   }
 
@@ -504,7 +505,7 @@ export class BandcampDiscoveryProvider implements DiscoveryProvider {
       rankedAboveThreshold: ranked.length,
     }
     // eslint-disable-next-line no-console
-    console.debug('[Discover.styleSearch] pool=%d enriched=%d rankedAboveThreshold=%d results=%d', fullPool.length, built.length, ranked.length, results.length)
+    console.debug(T.discover.bandcampDiscoveryProvider.discoverStylesearchPoolDEnriched, fullPool.length, built.length, ranked.length, results.length)
     return {
       results,
       seedProfile: { seedName: seedProfile.seedName, seedType: seedProfile.seedType, topTags: seedProfile.weightedTags.slice(0, 10) },
@@ -548,7 +549,7 @@ export class BandcampDiscoveryProvider implements DiscoveryProvider {
     const tracks = buildReleaseTracks(trimmed, outcome.data.tralbum, outcome.data.tags)
     if (tracks.length === 0) return { ok: false, error: 'not_a_release' }
     const { tralbum } = outcome.data
-    return { ok: true, release: { title: tralbum?.current?.title || '(untitled)', artist: tralbum?.artist || tracks[0]?.artist || '', url: trimmed }, tracks }
+    return { ok: true, release: { title: tralbum?.current?.title || T.discover.bandcampDiscoveryProvider.sinTitulo, artist: tralbum?.artist || tracks[0]?.artist || '', url: trimmed }, tracks }
   }
 
   acquire(result: DiscoveryResult): { checkoutUrl: string } {

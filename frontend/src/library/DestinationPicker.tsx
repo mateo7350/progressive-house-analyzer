@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { colors, inputStyle } from '../app/theme'
-import { DESTINATION_TEXTS as T } from '../app/texts'
+import { T } from '../texts'
 import { apiTry } from '../api/client'
 import { PlaylistDestinationsSchema, type PlaylistDestinations } from '../api/phaSchemas'
 import { LATER, NEW_PLAYLIST, PLAYLIST_CHOICE, splitDestinations, type DestinationDraft } from './destinationLogic'
@@ -33,24 +33,24 @@ export default function DestinationPicker({ value, onChange, destinations }: {
   )
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <select aria-label={T.label} value={value.choice} onChange={(e) => onChange({ ...value, choice: e.target.value })} style={style}>
-        <option value="" disabled>{T.placeholder}</option>
-        {phases.length > 0 && <optgroup label={T.phases}>{phases.map(option)}</optgroup>}
-        {others.length > 0 && <optgroup label={T.others}>{others.map(option)}</optgroup>}
-        <option value={NEW_PLAYLIST}>{T.createNew}</option>
-        <option value={LATER}>{T.later}</option>
+      <select aria-label={T.library.destinationPicker.label} value={value.choice} onChange={(e) => onChange({ ...value, choice: e.target.value })} style={style}>
+        <option value="" disabled>{T.library.destinationPicker.placeholder}</option>
+        {phases.length > 0 && <optgroup label={T.library.destinationPicker.phases}>{phases.map(option)}</optgroup>}
+        {others.length > 0 && <optgroup label={T.library.destinationPicker.others}>{others.map(option)}</optgroup>}
+        <option value={NEW_PLAYLIST}>{T.library.destinationPicker.createNew}</option>
+        <option value={LATER}>{T.library.destinationPicker.later}</option>
       </select>
       {value.choice === NEW_PLAYLIST && (
         <>
-          <input aria-label={T.newName} placeholder={T.newName} value={value.newName} onChange={(e) => onChange({ ...value, newName: e.target.value })} style={style} />
-          <select aria-label={T.newFolder} value={value.newFolder} onChange={(e) => onChange({ ...value, newFolder: e.target.value })} style={style}>
-            <option value="">{T.root}</option>
+          <input aria-label={T.library.destinationPicker.newName} placeholder={T.library.destinationPicker.newName} value={value.newName} onChange={(e) => onChange({ ...value, newName: e.target.value })} style={style} />
+          <select aria-label={T.library.destinationPicker.newFolder} value={value.newFolder} onChange={(e) => onChange({ ...value, newFolder: e.target.value })} style={style}>
+            <option value="">{T.library.destinationPicker.root}</option>
             {destinations.folders.map((f) => <option key={f.id} value={f.path}>{f.path}</option>)}
           </select>
-          {value.newName.includes('>') && <div style={{ fontSize: 10.5, color: colors.warn }}>{T.badName}</div>}
+          {value.newName.includes('>') && <div style={{ fontSize: 10.5, color: colors.warn }}>{T.library.destinationPicker.badName}</div>}
         </>
       )}
-      {destinations.failed && <div style={{ fontSize: 10.5, color: colors.warn }}>{T.unreadable}</div>}
+      {destinations.failed && <div style={{ fontSize: 10.5, color: colors.warn }}>{T.library.destinationPicker.unreadable}</div>}
     </div>
   )
 }

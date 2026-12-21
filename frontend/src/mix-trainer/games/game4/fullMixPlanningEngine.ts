@@ -36,6 +36,7 @@ import type { HalfQuadratureGrid, HalfQuadraturePosition } from '../../../data/h
 import type { BeatGrid, PivotMatchResult } from '../../shared/pivotMatchTypes'
 import { deriveSections, halfQuadratureIndexToLabel, type SectionGroundTruth, type DerivedSection } from '../../../prepare/sectionGroundTruth'
 import type { Section, Phase, TrackSide, MatchLink, FullMixPlan, OccurrenceType, SectionOccurrence } from './fullMixPlanningTypes'
+import { T } from '../../../texts'
 
 export { halfQuadratureIndexToLabel }
 
@@ -103,8 +104,8 @@ export function classifyPlayTolerance(errorBeats: number): PlayToleranceResult {
  * matching classifyClick's own signed-error convention unchanged. */
 export function formatPlayError(errorBeats: number): string {
   const rounded = Math.round(Math.abs(errorBeats) * 100) / 100
-  if (rounded === 0) return '0 beats'
-  return `${rounded} beats ${errorBeats > 0 ? 'tarde' : 'antes'}`
+  if (rounded === 0) return T.mixTrainer.game4FullMixPlanningEngine.t0Beats
+  return T.mixTrainer.game4FullMixPlanningEngine.beats(rounded, errorBeats > 0 ? 'tarde' : 'antes')
 }
 
 /** HARD FACT (Game 4 spec §11 stage C): does the typed "PLAY -> PIVOT = X
@@ -389,7 +390,7 @@ function describeOccurrenceKey(key: string, sections: Section[]): string | null 
   const parsed = parseOccurrenceKey(key)
   const section = sections.find((s) => s.id === parsed.sectionId)
   if (!section) return null
-  return parsed.occurrenceType === 'loop' ? `Sección ${section.order} — loop ${parsed.loopIndex}` : `Sección ${section.order} — original`
+  return parsed.occurrenceType === 'loop' ? T.mixTrainer.game4FullMixPlanningEngine.seccionLoop(section.order, parsed.loopIndex) : T.mixTrainer.game4FullMixPlanningEngine.seccionOriginal(section.order)
 }
 
 export function describeOccurrenceKeys(keys: string[], sections: Section[]): string {

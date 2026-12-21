@@ -13,6 +13,7 @@ import { COLORS, meaningLabel, shuffled, type MixColor } from '../../shared/colo
 import { MeaningGlossary } from './MeaningGlossary'
 import { TIMER_OPTIONS, getTimerPreference, setTimerPreference, timerLabel } from '../../shared/timerPreference'
 import { LIVES_OPTIONS, getLivesPreference, livesLabel, setLivesPreference } from '../../shared/livesPreference'
+import { T } from '../../../texts'
 
 const TIMER_STORAGE_KEY = 'mixtrainer.colorMeaning.timerSeconds'
 const LIVES_STORAGE_KEY = 'mixtrainer.colorMeaning.lives'
@@ -115,13 +116,13 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
     return (
       <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
         <div style={{ maxWidth: 560, margin: '0 auto' }}>
-          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>QUÉ SIGNIFICA EL COLOR</div>
+          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game5ColorMeaningGame.queSignificaElColor}</div>
           <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
-            ¿Qué significa este color en un memory cue?
+            {T.mixTrainer.game5ColorMeaningGame.queSignificaEsteColorEn}
           </div>
 
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24 }}>
-            <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 10 }}>TIEMPO POR PREGUNTA</div>
+            <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 10 }}>{T.mixTrainer.game5ColorMeaningGame.tiempoPorPregunta}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
               {TIMER_OPTIONS.map((opt) => (
                 <button
@@ -145,7 +146,7 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
               ))}
             </div>
 
-            <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 10 }}>CANTIDAD DE VIDAS</div>
+            <div style={{ fontSize: 11, color: 'oklch(0.68 0.01 250)', letterSpacing: 1, marginBottom: 10 }}>{T.mixTrainer.game5ColorMeaningGame.cantidadDeVidas}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
               {LIVES_OPTIONS.map((opt) => (
                 <button
@@ -172,14 +173,14 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
             <MeaningGlossary />
 
             <div style={{ fontSize: 11, color: 'oklch(0.52 0.012 250)', marginBottom: 20 }}>
-              Mejor racha: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+              {T.mixTrainer.game5ColorMeaningGame.mejorRacha}<strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
 
             <button
               onClick={startGame}
               style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'pointer', letterSpacing: 0.5 }}
             >
-              EMPEZAR
+              {T.mixTrainer.game5ColorMeaningGame.empezar}
             </button>
           </div>
         </div>
@@ -191,26 +192,26 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
     return (
       <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
         <div style={{ maxWidth: 560, margin: '0 auto' }}>
-          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 20 }}>QUÉ SIGNIFICA EL COLOR</div>
+          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 20 }}>{T.mixTrainer.game5ColorMeaningGame.queSignificaElColor}</div>
           <div style={{ background: 'oklch(0.19 0.013 250)', border: '1px solid oklch(0.30 0.014 250)', borderRadius: 10, padding: 24, textAlign: 'center' }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>FIN DEL JUEGO</div>
-            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>RACHA</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'oklch(0.72 0.12 25)', marginBottom: 16 }}>{T.mixTrainer.game5ColorMeaningGame.finDelJuego}</div>
+            <div style={{ fontSize: 13, color: 'oklch(0.68 0.01 250)' }}>{T.mixTrainer.game5ColorMeaningGame.racha2}</div>
             <div style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>{finalStreak}</div>
             <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-              Mejor racha: <strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
+              {T.mixTrainer.game5ColorMeaningGame.mejorRacha}<strong style={{ color: 'oklch(0.60 0.135 280)' }}>{highScore}</strong>
             </div>
             <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
               <button
                 onClick={startGame}
                 style={{ background: 'oklch(0.60 0.135 280)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                JUGAR DE NUEVO
+                {T.mixTrainer.game5ColorMeaningGame.jugarDeNuevo}
               </button>
               <button
                 onClick={() => setScreen('setup')}
                 style={{ background: 'oklch(0.23 0.014 250)', border: '1px solid oklch(0.36 0.016 250)', color: 'oklch(0.95 0.006 60)', fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
               >
-                CONFIGURACIÓN
+                {T.mixTrainer.game5ColorMeaningGame.configuracion}
               </button>
             </div>
           </div>
@@ -222,22 +223,22 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
   return (
     <div style={{ minHeight: '100vh', background: 'oklch(0.16 0.012 250)', fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: 'oklch(0.95 0.006 60)', padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 560, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>QUÉ SIGNIFICA EL COLOR</div>
+        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game5ColorMeaningGame.queSignificaElColor}</div>
         <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginBottom: 20 }}>
-          ¿Qué significa este color en un memory cue?
+          {T.mixTrainer.game5ColorMeaningGame.queSignificaEsteColorEn}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-            RACHA <strong data-streak style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{streak}</strong>
+            {T.mixTrainer.game5ColorMeaningGame.racha}<strong data-streak style={{ color: 'oklch(0.95 0.006 60)', fontSize: 16 }}>{streak}</strong>
           </div>
           {timerSeconds !== null && (
             <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 18, fontWeight: 700, color: timeLeft <= timerSeconds * 0.3 ? 'oklch(0.72 0.12 25)' : 'oklch(0.60 0.135 280)' }}>
-              {timeLeft.toFixed(1)}s
+              {T.mixTrainer.game5ColorMeaningGame.s(timeLeft.toFixed(1))}
             </div>
           )}
           <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)' }}>
-            MEJOR <strong style={{ color: 'oklch(0.60 0.135 280)', fontSize: 16 }}>{highScore}</strong>
+            {T.mixTrainer.game5ColorMeaningGame.mejor}<strong style={{ color: 'oklch(0.60 0.135 280)', fontSize: 16 }}>{highScore}</strong>
           </div>
         </div>
         {lives !== null && (
@@ -256,7 +257,7 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
           <div style={{ textAlign: 'center', marginBottom: 24 }}>
             <div data-swatch={question.color.name} style={{ width: 64, height: 64, borderRadius: '50%', background: question.color.hex, margin: '0 auto', border: '2px solid rgba(255,255,255,0.15)' }} />
             <div style={{ fontSize: 12, color: 'oklch(0.68 0.01 250)', marginTop: 10 }}>
-              {feedback?.timedOut ? '¡Se acabó el tiempo!' : 'Elegí qué significa'}
+              {feedback?.timedOut ? T.mixTrainer.game5ColorMeaningGame.seAcaboElTiempo : T.mixTrainer.game5ColorMeaningGame.elegiQueSignifica}
             </div>
           </div>
 
@@ -287,7 +288,7 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
                   }}
                 >
                   {meaningLabel(option)}
-                  {option.camelot && <div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.7 }}>Camelot {option.camelot}</div>}
+                  {option.camelot && <div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.7 }}>{T.mixTrainer.game5ColorMeaningGame.camelot(option.camelot)}</div>}
                 </button>
               )
             })}
@@ -309,7 +310,7 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
                 letterSpacing: 0.5,
               }}
             >
-              CONFIRMAR
+              {T.mixTrainer.game5ColorMeaningGame.confirmar}
             </button>
           </div>
         </div>

@@ -3,6 +3,7 @@
 // Adjacent voice stretches that are in the same situation are ONE card ("agrupa 3 tramos seguidos"): answering it answers all of them, and
 // "Uno por uno" splits it back into its stretches for the case where they are not alike. Nothing here decides an answer.
 import type { DudaQuestion, QueueKind } from './reviewLogic'
+import { T } from '../texts'
 
 export interface QueueItem {
   /** Stable while the question stays open: the id of its first question ("grp:" + that id for a group). */
@@ -17,7 +18,7 @@ export interface QueueItem {
 /** Two voice stretches are "seguidos" when the second starts where the first ends (half a second of slack) and both are in the same state. */
 const ADJACENT_SLACK_SECONDS = 0.5
 
-export function groupId(first: DudaQuestion): string { return `grp:${first.id}` }
+export function groupId(first: DudaQuestion): string { return T.prepare.questionQueue.grp(first.id) }
 
 /** ``splitGroups``: ids (groupId) the person asked to see "uno por uno". ``overLimit``: the track still has more cues than Rekordbox admits. */
 export function buildQueue(questions: readonly DudaQuestion[], overLimit: boolean, splitGroups: ReadonlySet<string> = new Set()): QueueItem[] {
@@ -60,5 +61,5 @@ export function overallProgress(sessionTotal: number, remaining: number): { k: n
 /** "Pregunta 1 de 3 de este tema · 12 de 34". */
 export function progressText(indexInTrack: number, cardsInTrack: number, sessionTotal: number, remaining: number): string {
   const { k, n } = overallProgress(sessionTotal, remaining)
-  return `Pregunta ${indexInTrack + 1} de ${cardsInTrack} de este tema · ${k} de ${n}`
+  return T.prepare.questionQueue.preguntaDeDeEsteTema(indexInTrack + 1, cardsInTrack, k, n)
 }

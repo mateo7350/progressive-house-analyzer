@@ -7,6 +7,7 @@ import { artistLabel } from '../app/trackLabel'
 import { SECTIONS_LABEL } from './librarySections'
 import { formatDuration, junction, type Sort, type SortColumn, type TrackRow } from './playlistView'
 import { Dot, HarmonicStrip, Stars } from './trackBits'
+import { T } from '../texts'
 
 const th: CSSProperties = { padding: '9px 6px', fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }
 const td: CSSProperties = { padding: '7px 6px', verticalAlign: 'middle', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }
@@ -55,16 +56,16 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
         <tr style={{ textAlign: 'left', color: colors.textFaint, borderBottom: `1px solid ${colors.divider}`, fontSize: 10.5, background: colors.bg, position: 'sticky', top: 0, zIndex: 1 }}>
           {selectMode && <th style={th} />}
           {numbered && <th style={th}>#</th>}
-          <th style={th}>{head('title', 'Título')} · {head('artist', 'Artista')}</th>
+          <th style={th}>{head('title', T.library.playlistTable.titulo)} · {head('artist', T.library.playlistTable.artista)}</th>
           <th style={th}>{head('bpm', 'BPM')}</th>
-          <th style={th}>{head('tone', 'Tono')}</th>
-          <th style={th}>{head('rating', 'Estrellas')}</th>
-          <th style={th}>{head('color', 'Color')}</th>
-          <th style={th}>{head('duration', 'Dur.')}</th>
-          <th style={th}>Armonía</th>
-          <th style={th}>{head('voice', 'Voz')}</th>
-          <th style={th}>{head('sections', 'Secciones')}</th>
-          <th style={th}>{head('status', 'Estado')}</th>
+          <th style={th}>{head('tone', T.library.playlistTable.tono)}</th>
+          <th style={th}>{head('rating', T.library.playlistTable.estrellas)}</th>
+          <th style={th}>{head('color', T.library.playlistTable.color)}</th>
+          <th style={th}>{head('duration', T.library.playlistTable.dur)}</th>
+          <th style={th}>{T.library.playlistTable.armonia}</th>
+          <th style={th}>{head('voice', T.library.playlistTable.voz)}</th>
+          <th style={th}>{head('sections', T.library.playlistTable.secciones)}</th>
+          <th style={th}>{head('status', T.library.playlistTable.estado)}</th>
         </tr>
       </thead>
       <tbody>
@@ -82,7 +83,7 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
               >
                 {selectMode && (
                   <td style={td} onClick={(ev) => ev.stopPropagation()}>
-                    <input type="checkbox" disabled={!can} checked={!!r.entry && selected.has(r.entry.key)} onChange={() => onToggle(r)} title={can ? undefined : 'PHA no conoce este tema'} />
+                    <input type="checkbox" disabled={!can} checked={!!r.entry && selected.has(r.entry.key)} onChange={() => onToggle(r)} title={can ? undefined : T.library.playlistTable.phaNoConoceEsteTema} />
                   </td>
                 )}
                 {numbered && <td style={{ ...td, color: colors.textFaint, fontSize: 11 }}>{r.position}</td>}
@@ -96,7 +97,7 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
                 <td style={td}><Dot color={r.color} /></td>
                 <td style={mono}>{formatDuration(r.durationSeconds)}</td>
                 <td style={td}><HarmonicStrip segments={r.segments} durationSeconds={r.durationSeconds} pending={r.pending} /></td>
-                <td style={{ ...td, color: colors.textDim }}>{r.voice === null ? '—' : r.voice ? 'Sí' : 'No'}</td>
+                <td style={{ ...td, color: colors.textDim }}>{r.voice === null ? '—' : r.voice ? T.library.playlistTable.si : T.library.playlistTable.no}</td>
                 <td style={{ ...td, color: colors.textFaint, fontSize: 11.5 }}>{r.sections ? SECTIONS_LABEL[r.sections] : '—'}</td>
                 <td style={{ ...td, color: TONES[r.status.tone], fontSize: 11.5 }} title={r.status.label}>{r.status.label}</td>
               </tr>
@@ -104,10 +105,10 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
                 <tr data-junction aria-hidden style={{ borderBottom: `1px solid ${colors.rowDivider}`, color: colors.textFaint, fontSize: 10.5 }}>
                   <td colSpan={columns} style={{ padding: '1px 6px 1px 60px' }}>
                     <span style={{ display: 'inline-flex', gap: 14, alignItems: 'center', fontFamily: FONT_MONO }}>
-                      <span>{j.bpmDiff === null ? '— BPM' : `${j.bpmDiff > 0 ? '+' : ''}${j.bpmDiff} BPM`}</span>
+                      <span>{j.bpmDiff === null ? T.library.playlistTable.bpm2 : T.library.playlistTable.bpm(j.bpmDiff > 0 ? '+' : '', j.bpmDiff)}</span>
                       <span>{j.toneA ?? '—'} → {j.toneB ?? '—'}</span>
                       <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
-                        <Dot color={j.lastColorA} title="último color del de arriba" /> <Dot color={j.firstColorB} title="primer color del de abajo" />
+                        <Dot color={j.lastColorA} title={T.library.playlistTable.ultimoColorDelDeArriba} /> <Dot color={j.firstColorB} title={T.library.playlistTable.primerColorDelDeAbajo} />
                       </span>
                     </span>
                   </td>

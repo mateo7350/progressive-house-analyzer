@@ -2,6 +2,7 @@
 import type { PlaylistView } from '../api/reviewSchemas'
 import { colors, REKORDBOX_COLOR_HEX } from '../app/theme'
 import type { Segment } from './playlistView'
+import { T } from '../texts'
 
 export const hexOf = (name: string | null) => (name ? REKORDBOX_COLOR_HEX[name] : undefined) ?? colors.textFaint
 
@@ -21,7 +22,7 @@ export function HarmonicStrip({ segments, durationSeconds, pending, height = 10 
   return (
     <div
       data-harmonic-strip={pending ? 'pendiente' : 'rekordbox'}
-      title={pending ? 'Cues de PHA todavía sin escribir en Rekordbox' : 'Memory cues en Rekordbox'}
+      title={pending ? T.library.trackBits.cuesDePhaTodaviaSin : T.library.trackBits.memoryCuesEnRekordbox}
       style={{ position: 'relative', width: '100%', minWidth: 60, height, borderRadius: 2, overflow: 'hidden', background: colors.neutralWash, opacity: pending ? 0.72 : 1, outline: pending ? `1px dashed ${colors.textDim}` : undefined, outlineOffset: 1 }}
     >
       {segments.map((s, i) => (
@@ -42,7 +43,7 @@ export function ColorLegend({ legend, pads }: { legend: PlaylistView['legend']; 
         </span>
       ))}
       <span style={{ width: 1, height: 12, background: colors.cardBorder }} />
-      <span style={{ color: colors.textFaint }}>Pads:</span>
+      <span style={{ color: colors.textFaint }}>{T.library.trackBits.pads}</span>
       {pads.map((p) => (
         <span key={p.pad} style={{ whiteSpace: 'nowrap' }}>
           <b>{p.pad}</b> {p.name}

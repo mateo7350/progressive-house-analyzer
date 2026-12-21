@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { apiFetchJson, apiGet } from '../api/client'
+import { T } from '../texts'
 // BandcampCollectionProvider - music the user has ALREADY acquired, read
 // via Subsonic/OpenSubsonic. Deliberately separate from
 // BandcampDiscoveryProvider (music not yet owned) - different
@@ -106,7 +107,7 @@ export class BandcampSubsonicCollectionProvider implements BandcampCollectionPro
     try {
       const res = await apiFetchJson('/api/bandcamp-proxy/subsonic/download', { method: 'POST', body: { songId: song.id, artist: song.artist, title: song.title, suffix: song.suffix } })
       const body = DownloadBody.parse(res.json ?? {})
-      if (!res.ok) return { ok: false, error: body.error || `La descarga falló (${res.status}).` }
+      if (!res.ok) return { ok: false, error: body.error || T.discover.bandcampCollectionProvider.laDescargaFallo(res.status) }
       return { ok: true, audioPath: body.audioPath }
     } catch (err) {
       return { ok: false, error: String(err) }
