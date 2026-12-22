@@ -32,6 +32,7 @@
     "src/library/librarySections.ts",
     "src/library/libraryUnanalyzedLogic.ts",
     "src/library/destinationLogic.ts",
+    "src/library/playlistOrderLogic.ts",
     "src/texts/*.ts", "src/prepare/unsavedMarks.ts",
     "src/prepare/reviewWaveformAdapter.ts",
     "src/prepare/vocalLogic.ts",

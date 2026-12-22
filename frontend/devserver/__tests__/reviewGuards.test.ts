@@ -288,6 +288,21 @@ async function main() {
     assert.deepEqual(calls[0], { command: 'delete-batch', payload: { keys: ['1', '2'], confirm: true } })
   })
 
+  await test('playlist-edit: a valid playlist, order and expected order AND confirm:true; only those fields reach Python', async () => {
+    const { handler, calls } = makeHandler({ 'playlist-edit': { ok: true } })
+    const url = '/api/rekordbox-review/playlist-edit'
+    const good = { playlistId: '154376705', order: ['2', '1'], expectedBefore: ['1', '2'] }
+    assert.equal((await handler.handle('POST', url, q(), good))!.status, 400, 'no confirm')
+    assert.equal((await handler.handle('POST', url, q(), { ...good, confirm: 'yes' }))!.status, 400, 'confirm must be exactly true')
+    for (const bad of [{ playlistId: '' }, { playlistId: '../x' }, { order: 'ab' }, { order: ['a b'] }, { expectedBefore: [1] }, { order: Array.from({ length: 2001 }, (_, i) => String(i)) }]) {
+      assert.equal((await handler.handle('POST', url, q(), { ...good, ...bad, confirm: true }))!.status, 400, JSON.stringify(bad).slice(0, 40))
+    }
+    assert.equal(calls.length, 0, 'nothing reached Python')
+    const ok = await handler.handle('POST', url, q(), { ...good, confirm: true, extra: 'ignored' })
+    assert.equal(ok!.status, 200)
+    assert.deepEqual(calls[0], { command: 'playlist-edit', payload: { ...good, confirm: true } })
+  })
+
   await test('forget-batch: needs a non-empty valid key list, no confirm required (nothing to lose in Rekordbox)', async () => {
     const { handler, calls } = makeHandler({ 'forget-batch': { ok: true, tracks: [] } })
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/forget-batch', q(), { keys: [] }))!.status, 400)

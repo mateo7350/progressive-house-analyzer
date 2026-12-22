@@ -35,6 +35,7 @@ import review_decisions as rd  # noqa: E402
 import playlists_readonly as pl  # noqa: E402
 import unanalyzed_tracks as ut  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
+import playlist_edit_v1 as ple  # noqa: E402
 import forgotten_tracks as ft  # noqa: E402
 from bar_positions import Locator  # noqa: E402
 from review_flags import compute_flags  # noqa: E402
@@ -1190,12 +1191,42 @@ def cmd_playlists(req: dict) -> dict:
     return {"ok": True, "playlists": listed(playlists), "folders": listed(folders)}
 
 
+MAX_PLAYLIST_TRACKS = 2000
+
+
+def cmd_playlist_edit(req: dict) -> dict:
+    """New order for ONE normal Rekordbox playlist (move / remove tracks), all-or-nothing, through playlist_edit_v1
+    (backup, one transaction, verified before and after the commit). Needs confirm:true and Rekordbox closed. The
+    caller sends the order it saw (`expectedBefore`): if the playlist is different now, nothing is written."""
+    playlist_id, order, before = req.get("playlistId"), req.get("order"), req.get("expectedBefore")
+    lists_ok = all(isinstance(x, list) and all(isinstance(i, str) and i for i in x) and len(x) <= MAX_PLAYLIST_TRACKS for x in (order, before))
+    if not (isinstance(playlist_id, str) and playlist_id) or not lists_ok:
+        raise ApiError("BAD_REQUEST", TXT.review_api.pl_edit_pedido_invalido)
+    if req.get("confirm") is not True:
+        raise ApiError("CONFIRM_REQUIRED", TXT.review_api.pl_edit_falta_confirmacion)
+    refusals = {"REKORDBOX_OPEN": TXT.review_api.pl_edit_cerra_rekordbox, "REKORDBOX_OPEN_BEFORE_COMMIT": TXT.review_api.pl_edit_cerra_rekordbox,
+                "PLAYLIST_NOT_FOUND": TXT.review_api.pl_edit_no_existe, "NOT_A_NORMAL_PLAYLIST": TXT.review_api.pl_edit_no_es_normal,
+                "CONTENT_NOT_FOUND": TXT.review_api.pl_edit_tema_no_existe, "DUPLICATE_CONTENT_IN_ORDER": TXT.review_api.pl_edit_pedido_invalido,
+                "PLAYLIST_ALREADY_HAS_DUPLICATES": TXT.review_api.pl_edit_repetidos}
+    try:
+        plan = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=False)["plan"]
+        if plan["before"] != before:
+            raise ApiError("PLAYLIST_CHANGED", TXT.review_api.pl_edit_cambio_en_rekordbox)
+        report = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=True)
+    except ple.PlaylistEditError as exc:
+        raise ApiError(exc.code, refusals.get(exc.code) or TXT.review_api.pl_edit_no_se_pudo + str(exc)) from exc
+    if not report["passed"]:
+        raise ApiError("READBACK_MISMATCH", TXT.review_api.pl_edit_verificacion_fallo + "; ".join(report["post_problems"][:5]))
+    return {"ok": True, "playlistId": playlist_id, "order": [r["content_id"] for r in report["readback_after_commit"]],
+            "removed": report["plan"]["remove"], "added": report["plan"]["add"], "backup": report["backup"]}
+
+
 COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd_preview,
             "decision": cmd_decision, "fix-grid": cmd_fix_grid, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
             "last-write": cmd_last_write, "undo-write": cmd_undo_write,
             
-            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch,
+            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit,
             "waveform-3band": cmd_waveform_3band, "playlist-view": cmd_playlist_view, "unanalyzed-tracks": cmd_unanalyzed_tracks,
             "question-list": cmd_question_list,
             "playlists": cmd_playlists}

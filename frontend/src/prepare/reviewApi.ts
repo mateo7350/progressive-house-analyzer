@@ -5,7 +5,7 @@ import { normalizeTrackName } from '../app/trackLabel'
 import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
-  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, BatchPreviewSchema, 
+  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, BatchPreviewSchema, 
   DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
   ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
 } from '../api/reviewSchemas'
@@ -107,6 +107,9 @@ export const reviewApi = {
   deletePreviewBatch: (keys: string[]) => call('POST', 'delete-preview-batch', BatchDeletePreviewSchema, { keys }),
   /** Deletes from Rekordbox - NEVER call without the user having confirmed in RemoveTrackDialog. */
   deleteBatch: (keys: string[]) => call('POST', 'delete-batch', BatchDeleteSchema, { keys, confirm: true }),
+  /** Writes master.db: new order (and which tracks stay) of ONE Rekordbox playlist. NEVER call without the person having confirmed
+   * in the order editor. `expectedBefore` is the order the screen showed: a different playlist now means nothing is written. */
+  playlistEdit: (playlistId: string, order: string[], expectedBefore: string[]) => call('POST', 'playlist-edit', PlaylistEditSchema, { playlistId, order, expectedBefore, confirm: true }),
   /** Stops showing the tracks; nothing is deleted. `evenInRekordbox` for the ones that stay there. */
   forgetBatch: (keys: string[], evenInRekordbox = false) => call('POST', 'forget-batch', BatchForgetSchema, { keys, ...(evenInRekordbox ? { confirmStillInRekordbox: true } : {}) }),
 }

@@ -157,3 +157,68 @@ test('Biblioteca · «Fases»: a track in a phase opens its detail', async ({ pa
   await expect(phase).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-track-detail]')).toBeVisible({ timeout: 60_000 })
 })
+
+test('Biblioteca · «Cambiar el orden»: up, down, take out, put back, discard; saving sends the final order (the write itself is a stand-in)', async ({ page }) => {
+  const sent: Array<Record<string, unknown>> = []
+  let answer: 'closed' | 'ok' = 'closed'
+  await page.route('**/api/rekordbox-review/playlist-edit', async (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>
+    sent.push(body)
+    if (answer === 'closed') return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'REKORDBOX_OPEN', message: 'Cerrá Rekordbox (y su Agent) para cambiar una playlist: no se cambió nada.' }) })
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, playlistId: body.playlistId, order: body.order, removed: [], added: [], backup: 'stand-in' }) })
+  })
+  await openWarm(page)
+  await page.getByRole('button', { name: 'Cambiar el orden' }).click()
+  const editor = page.locator('[data-playlist-order-editor]')
+  const orderRows = editor.locator('[data-order-row]')
+  await expect(orderRows.first()).toBeVisible()
+  const ids = await orderRows.evaluateAll((els) => els.map((e) => e.getAttribute('data-order-row') ?? ''))
+  expect(ids.length).toBeGreaterThan(2)
+  const save = editor.getByRole('button', { name: 'Guardar en Rekordbox' })
+  await expect(save, 'nothing changed yet: nothing to save').toBeDisabled()
+  await expect(editor.locator('[data-order-summary]')).toHaveText('Todavía no cambiaste nada.')
+
+  // down then up: back to the start, nothing to save
+  await orderRows.nth(0).getByRole('button', { name: 'Bajar' }).click()
+  await expect(orderRows.nth(0)).toHaveAttribute('data-order-row', ids[1] as string)
+  await expect(save).toBeEnabled()
+  await orderRows.nth(1).getByRole('button', { name: 'Subir' }).click()
+  await expect(orderRows.nth(0)).toHaveAttribute('data-order-row', ids[0] as string)
+  await expect(save).toBeDisabled()
+
+  // take one out and put it back where it was
+  await orderRows.nth(1).getByRole('button', { name: 'Sacar de la playlist' }).click()
+  await expect(orderRows).toHaveCount(ids.length - 1)
+  await editor.locator('[data-order-removed]').getByRole('button', { name: 'Volver a poner' }).click()
+  await expect(orderRows).toHaveCount(ids.length)
+  await expect(orderRows.nth(1)).toHaveAttribute('data-order-row', ids[1] as string)
+
+  // discard: closes without sending anything
+  await orderRows.nth(0).getByRole('button', { name: 'Bajar' }).click()
+  await editor.getByRole('button', { name: 'Descartar cambios' }).click()
+  await expect(editor).toHaveCount(0)
+  expect(sent).toHaveLength(0)
+
+  // save: confirm, go back, confirm again, Rekordbox open (refused), then it works
+  await page.getByRole('button', { name: 'Cambiar el orden' }).click()
+  await orderRows.nth(0).getByRole('button', { name: 'Bajar' }).click()
+  await save.click()
+  const confirm = editor.locator('[data-order-confirm]')
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: 'Volver' }).click()
+  await expect(confirm).toHaveCount(0)
+  expect(sent).toHaveLength(0)
+  await save.click()
+  await confirm.getByRole('button', { name: 'Sí, guardar' }).click()
+  await expect(editor.locator('[data-order-error]')).toContainText('Cerrá Rekordbox')
+  expect(sent).toHaveLength(1)
+  answer = 'ok'
+  await save.click()
+  await confirm.getByRole('button', { name: 'Sí, guardar' }).click()
+  await expect(editor.locator('[data-order-saved]')).toBeVisible()
+  const want = [ids[1], ids[0], ...ids.slice(2)]
+  expect(sent[1]).toMatchObject({ order: want, expectedBefore: ids, confirm: true })
+  expect(sent[1]?.playlistId).toBeTruthy()
+  await editor.getByRole('button', { name: 'Cerrar' }).click()
+  await expect(editor).toHaveCount(0)
+})

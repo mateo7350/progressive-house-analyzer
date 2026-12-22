@@ -164,6 +164,8 @@ export function parseCueAudioQuery(query: URLSearchParams): { ok: true; value: C
 }
 
 /** A non-empty, bounded list of safe keys - shared by the batch delete/forget routes (point 2's multi-select). */
+const MAX_PLAYLIST_TRACKS = 2000
+
 function validateKeyList(keys: unknown): { ok: true; keys: string[] } | { ok: false; error: string; message: string } {
   if (!Array.isArray(keys) || keys.length === 0) return { ok: false, error: 'NOTHING_SELECTED', message: T.server.reviewGuards.noHayTemasSeleccionados }
   if (keys.length > MAX_WRITE_KEYS) return { ok: false, error: 'TOO_MANY', message: MESSAGES_ES.tooMany }
@@ -409,6 +411,15 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         // The explicit confirmation flag is REQUIRED here too, never just Python-side.
         if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNo } }
         return safe('delete-batch', { keys: keys.keys, confirm: true })
+      }
+      if (route === 'playlist-edit') {
+        // Writes master.db: the explicit flag is REQUIRED here too. Only the four fields below are forwarded, never the raw body.
+        const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_PLAYLIST_TRACKS && v.every((x) => typeof x === 'string' && SAFE_KEY.test(x))
+        if (typeof body.playlistId !== 'string' || !SAFE_KEY.test(body.playlistId) || !ids(body.order) || !ids(body.expectedBefore)) {
+          return { status: 400, body: { ok: false, error: 'BAD_REQUEST', message: T.server.reviewGuards.pedidoDePlaylistInvalido } }
+        }
+        if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNoSeCambioPlaylist } }
+        return safe('playlist-edit', { playlistId: body.playlistId, order: body.order, expectedBefore: body.expectedBefore, confirm: true })
       }
       if (route === 'forget-batch') {
         const keys = validateKeyList(body.keys)

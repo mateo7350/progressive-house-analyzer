@@ -21,6 +21,7 @@ import PhasesView from './PhasesView'
 import { ColorLegend } from './trackBits'
 import { flattenTree, formatDuration, matchesQuery, nextSort, phasePlaylists, playlistNode, PLAYLIST_PREFIX, rowsFor, sortRows, totalSeconds, type Sort, type TrackRow } from './playlistView'
 import TrackDetail from './TrackDetail'
+import PlaylistOrderEditor from './PlaylistOrderEditor'
 import SectionGroundTruthEditor from '../prepare/SectionGroundTruthEditor'
 import { splitArtistTitle } from '../prepare/reviewLogic'
 import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend, withoutPlaylist } from './libraryUnanalyzedLogic'
@@ -101,6 +102,9 @@ export default function LibraryView({
   const [planningEditor, setPlanningEditor] = useState<{ registryTrackId: string; name: string } | null>(null)
   const [sort, setSort] = useState<Sort | null>(null)
   const [view, setView] = useState<PlaylistView | null>(null)
+  // a new order was written to Rekordbox: read the playlists again
+  const [viewVersion, setViewVersion] = useState(0)
+  const [editingOrder, setEditingOrder] = useState(false)
   const [viewError, setViewError] = useState('')
   useEffect(() => {
     let cancelled = false
@@ -110,7 +114,7 @@ export default function LibraryView({
       setViewError(res.ok ? '' : res.message)
     })
     return () => { cancelled = true }
-  }, [review.entries])
+  }, [review.entries, viewVersion])
   const qi = useMemo(() => questionIndex(dudas.questions), [dudas.questions])
   const [selectMode, setSelectMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
@@ -398,6 +402,8 @@ export default function LibraryView({
   const selection = known || review.loading || (!view && !viewError) ? playlist : null
   const listed = selection === PENDING_SELECTION ? [] : rowsFor(selection, view, review.entries, review.groups, qi, review.loading && review.entries.length === 0)
   const inOrder = !!node
+  const canEditOrder = mode === 'playlist' && node?.kind === 'playlist' && !selectMode
+  const orderEditorOpen = editingOrder && canEditOrder && !!node && !!view
   const matches = (row: TrackRow) => matchesQuery(row, query) && (!sectionsFilter || row.sections === sectionsFilter)
   const rows = sortRows(listed.filter(matches), sort)
   // Imports PHA has not analyzed have no sections.
@@ -499,6 +505,7 @@ export default function LibraryView({
           <span style={{ fontSize: 11.5, color: colors.warn }}>{T.library.libraryView.rekordboxEstaAbiertoCerraloPara}</span>
         )}
         {checkState === 'error' && <LoadingErrorNotice message={checkMessage} />}
+        {canEditOrder && <button style={orderEditorOpen ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => setEditingOrder(!orderEditorOpen)}>{T.library.playlistOrderEditor.cambiarElOrden}</button>}
         {mode === 'playlist' && <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
           {selectMode ? T.library.libraryView.cancelarSeleccion : T.library.libraryView.seleccionarTemas}
         </button>}
@@ -652,6 +659,9 @@ export default function LibraryView({
           1-row search result is a 1-row-tall box, not an empty 1000px one) and the PAGE's own scroll (AppShell's
           <main style={{overflow:'auto'}}>) is what moves through a long list - Ctrl+F and normal scroll both work
           again, same as any other page. */}
+      {orderEditorOpen && node && view ? (
+        <PlaylistOrderEditor key={node.id} playlistId={node.id} name={node.name} contentIds={node.contentIds} tracks={view.tracks} onClose={() => setEditingOrder(false)} onSaved={() => setViewVersion((v) => v + 1)} />
+      ) : (
       <div style={{ flex: 1, minWidth: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 14, background: colors.bg }}>
         <PlaylistTable
           rows={rows}
@@ -732,6 +742,7 @@ export default function LibraryView({
           )}
         </PlaylistTable>
       </div>
+      )}
       </div>}
 
     </div>

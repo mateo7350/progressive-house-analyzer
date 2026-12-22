@@ -147,5 +147,41 @@ class PlaylistEditTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(self.db_path.read_bytes()).hexdigest(), sha)
 
 
+class ReviewApiPlaylistEditTests(PlaylistEditTests):
+    """The `playlist-edit` command of review_api.py: the guards the screen relies on."""
+
+    def setUp(self):
+        super().setUp()
+        import review_api as api
+        self.api = api
+        self.addCleanup(setattr, api, "DB", api.DB)
+        api.DB = self.db_path
+
+    def _req(self, **kw):
+        return {"playlistId": "other", "order": ["B", "A"], "expectedBefore": ["A", "B"], "confirm": True, **kw}
+
+    def test_refuses_without_confirm_with_a_bad_request_or_a_stale_view(self):
+        for kw, code in (({"confirm": False}, "CONFIRM_REQUIRED"), ({"order": "BA"}, "BAD_REQUEST"), ({"playlistId": ""}, "BAD_REQUEST"),
+                         ({"expectedBefore": ["B", "A"]}, "PLAYLIST_CHANGED")):
+            with self.assertRaises(self.api.ApiError) as cm:
+                self.api.cmd_playlist_edit(self._req(**kw))
+            self.assertEqual(cm.exception.code, code)
+        self.assertEqual(self._order("other"), [(1, "A"), (2, "B")])
+        self.assertEqual(list(self.tmp.glob("*.bak")), [])
+
+    def test_rekordbox_open_is_refused_in_spanish_and_writes_nothing(self):
+        self._open_rekordbox = True
+        with self.assertRaises(self.api.ApiError) as cm:
+            self.api.cmd_playlist_edit(self._req())
+        self.assertEqual(cm.exception.code, "REKORDBOX_OPEN")
+        self.assertIn("Cerrá Rekordbox", cm.exception.message)
+        self.assertEqual(self._order("other"), [(1, "A"), (2, "B")])
+
+    def test_moves_and_removes(self):
+        out = self.api.cmd_playlist_edit(self._req(order=["B"]))
+        self.assertEqual((out["ok"], out["order"], out["removed"]), (True, ["B"], ["A"]))
+        self.assertEqual(self._order("other"), [(1, "B")])
+
+
 if __name__ == "__main__":
     unittest.main()
