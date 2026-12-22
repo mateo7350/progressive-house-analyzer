@@ -15,7 +15,9 @@ the app "nothing changed, just re-stamp them" this command PROVES it:
   apply   re-stamps the REAL plans, and ONLY when: the report says identical, it was made for the code as it is now, the
           real plan files are exactly as they were when it was made, and ``--mate-ok`` is given (mate's explicit OK;
           this command never decides that). Without ``--mate-ok`` it only prints what it would do. Only plans the report
-          proved identical are touched. Each rewrite keeps harm_plan_store_v1's atomic write and its .bak copy.
+          proved identical are touched. Like `accept`, it copies the WHOLE real store first (real_plans_before) and reads
+          every written plan back (2026-12-22: it used to skip both, and a real restamp was applied without the full copy).
+          A write with no backup directory is refused by the function itself, not only by the command line.
 
 If anything differs: nothing is re-stamped, the report lists the plans and what changed, and the answer is to stop and
 look. Run with the interpreter that has librosa (.venv):
@@ -112,14 +114,21 @@ def refusal(report: dict, real: Path, new_code_fp: str, mate_ok: bool) -> str | 
     return None
 
 
-def restamp(real: Path, verified: set[str], new_code_fp: str, apply: bool) -> dict:
+def restamp(real: Path, verified: set[str], new_code_fp: str, apply: bool, backup_dir: Path | None = None) -> dict:
     """Moves ``code_fingerprint`` of every VERIFIED-identical real plan to `new_code_fp`. Nothing else in the document
     changes. "Identical" already means the recomputed plan equals the stored one in everything but the code fingerprint
     (compare_stores), so a plan that was stale for another reason is never in `verified`. A plan that is not verified is
     counted and left alone. This is the ONLY way a stored plan gets a new code fingerprint without being recomputed: the
-    recomputation happened, in the sandbox, and matched."""
+    recomputation happened, in the sandbox, and matched. A real write (apply=True) needs `backup_dir`: the whole store is
+    copied there before the first write and every written plan is read back after (same guarantee as accept_plans)."""
     import harm_plan_store_v1 as hps
-    done, skipped = [], []
+    if apply:
+        if backup_dir is None:
+            raise ValueError("a backup directory is required to write")
+        if Path(backup_dir).exists():
+            raise ValueError("the backup directory already exists: nothing is written")
+        shutil.copytree(real, backup_dir)
+    done, skipped, expected = [], [], {}
     for p in plan_files(real):
         if p.stem not in verified:
             skipped.append(p.stem)
@@ -131,9 +140,12 @@ def restamp(real: Path, verified: set[str], new_code_fp: str, apply: bool) -> di
             continue
         new_fps = {**fps, "code_fingerprint": new_code_fp}
         if apply:
-            hps._write(p.stem, {**doc, "fingerprints": new_fps}, real)
+            expected[p.stem] = {**doc, "fingerprints": new_fps}
+            hps._write(p.stem, expected[p.stem], real)
         done.append(p.stem)
-    return {"restamped": done, "left_alone": skipped, "applied": apply}
+    readback_ok = all(hps.load(cid, real) == d for cid, d in expected.items()) if apply else None
+    return {"restamped": done, "left_alone": skipped, "applied": apply, "backup": str(backup_dir) if apply else None,
+            "readback_ok": readback_ok}
 
 
 def accept_refusal(report: dict, real: Path, new_code_fp: str, mate_ok: bool) -> str | None:
@@ -359,10 +371,12 @@ def main(argv=None) -> int:
         print("REFUSED:", why)
         return 2
     verified = {r["content_id"] for r in report["results"] if r["result"] == "identical"}
-    result = restamp(pdp.HARM_PLAN_STORE_DIR, verified, new_fp, apply=args.mate_ok)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    result = restamp(pdp.HARM_PLAN_STORE_DIR, verified, new_fp, apply=args.mate_ok,
+                     backup_dir=REPORT_ROOT / stamp / "real_plans_before" if args.mate_ok else None)
     print(("APPLIED" if args.mate_ok else "DRY RUN (add --mate-ok to write)") + f": {len(result['restamped'])} plans re-stamped, "
-          f"{len(result['left_alone'])} left alone")
-    return 0
+          f"{len(result['left_alone'])} left alone, backup: {result['backup']}, readback ok: {result['readback_ok']}")
+    return 0 if result["readback_ok"] in (None, True) else 3
 
 
 if __name__ == "__main__":

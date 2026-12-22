@@ -1,5 +1,6 @@
 """The re-stamp is verified, never blind: recompute -> compare byte for byte -> re-stamp only if identical."""
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -105,8 +106,13 @@ class RestampTests(unittest.TestCase):
 
     def test_only_verified_plans_move_and_nothing_else_changes(self):
         original = self.read("1")
-        res = v.restamp(self.real, {"1"}, NEW, apply=True)
+        backup = Path(self.t.name + "_before")
+        self.addCleanup(shutil.rmtree, backup, True)
+        res = v.restamp(self.real, {"1"}, NEW, apply=True, backup_dir=backup)
         self.assertEqual(res["restamped"], ["1"])
+        self.assertTrue(res["readback_ok"])
+        self.assertEqual(json.loads((backup / "1.json").read_text(encoding="utf-8")), original)     # the copy has the OLD plan
+        self.assertTrue((backup / "2.json").exists() and (backup / "3.json").exists())            # the whole store, not only 1
         moved = self.read("1")
         self.assertEqual(moved["fingerprints"]["code_fingerprint"], NEW)
         self.assertEqual({k: x for k, x in moved.items() if k != "fingerprints"}, {k: x for k, x in original.items() if k != "fingerprints"})
@@ -115,6 +121,37 @@ class RestampTests(unittest.TestCase):
         self.assertEqual(self.read("2")["fingerprints"]["code_fingerprint"], OLD)       # not verified: untouched
         self.assertEqual(self.read("3")["fingerprints"]["code_fingerprint"], "stale-for-other-reasons")
         self.assertTrue(list(self.real.glob("1.*.bak.json")), "the rewrite keeps harm_plan_store's .bak copy")
+
+
+class RestampNeedsTheFullCopyTests(unittest.TestCase):
+    """Process guard (2026-12-22): a real restamp once ran without the whole-store copy. The function now refuses."""
+
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory()
+        self.addCleanup(self.t.cleanup)
+        self.real = Path(self.t.name)
+        put(self.real, "1", doc("1"))
+
+    def test_writing_without_a_backup_directory_is_refused_and_nothing_moves(self):
+        before = v.store_state(self.real)
+        with self.assertRaises(ValueError):
+            v.restamp(self.real, {"1"}, NEW, apply=True)
+        self.assertEqual(v.store_state(self.real), before)
+
+    def test_an_existing_backup_directory_is_never_reused(self):
+        backup = Path(self.t.name + "_before")
+        backup.mkdir()
+        self.addCleanup(shutil.rmtree, backup, True)
+        before = v.store_state(self.real)
+        with self.assertRaises(ValueError):
+            v.restamp(self.real, {"1"}, NEW, apply=True, backup_dir=backup)
+        self.assertEqual(v.store_state(self.real), before)
+
+    def test_the_command_line_hands_a_backup_directory_to_every_real_write(self):
+        src = (Path(v.__file__)).read_text(encoding="utf-8")
+        for call in ("restamp(pdp.HARM_PLAN_STORE_DIR", "accept_plans(pdp.HARM_PLAN_STORE_DIR"):
+            seg = src[src.index(call):src.index(call) + 600]
+            self.assertIn("backup_dir=", seg, f"{call} must pass backup_dir")
 
 
 class AcceptTests(unittest.TestCase):
