@@ -421,6 +421,15 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNoSeCambioPlaylist } }
         return safe('playlist-edit', { playlistId: body.playlistId, order: body.order, expectedBefore: body.expectedBefore, confirm: true })
       }
+      if (route === 'playlist-add') {
+        // Writes master.db: the explicit flag is REQUIRED here too. Only the four fields below are forwarded, never the raw body.
+        const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_PLAYLIST_TRACKS && v.every((x) => typeof x === 'string' && SAFE_KEY.test(x))
+        if (typeof body.playlistId !== 'string' || !SAFE_KEY.test(body.playlistId) || !ids(body.add) || body.add.length === 0 || !ids(body.expectedBefore)) {
+          return { status: 400, body: { ok: false, error: 'BAD_REQUEST', message: T.server.reviewGuards.pedidoParaAgregarTracksInvalido } }
+        }
+        if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNoSeAgregoTrack } }
+        return safe('playlist-add', { playlistId: body.playlistId, add: body.add, expectedBefore: body.expectedBefore, confirm: true })
+      }
       if (route === 'playlist-create') {
         // Writes master.db: the explicit flag is REQUIRED here too. Only the four fields below are forwarded, never the raw body.
         const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_PLAYLIST_TRACKS && v.every((x) => typeof x === 'string' && SAFE_KEY.test(x))

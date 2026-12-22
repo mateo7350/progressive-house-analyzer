@@ -302,6 +302,19 @@
      "155203788",
      "113804395"
     ]
+   },
+   {
+    "id": "154376705",
+    "name": "PHA prueba playlist",
+    "kind": "playlist",
+    "parentId": null,
+    "contentIds": [
+     "220139152",
+     "33809381",
+     "6406958",
+     "64427427",
+     "88456727"
+    ]
    }
   ],
   "tracks": {
@@ -341,6 +354,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1,
@@ -441,6 +455,7 @@
       "comment": "PHA 400"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 2,
@@ -494,6 +509,7 @@
     "durationSeconds": 430,
     "path": "C:/MediaHuman/Warm up/Jamie Stevens & Meeting Molly - Illusionist (Hicky & Kalo 'Stereo 6AM' Remix).wav",
     "cues": [],
+    "addedDate": "2026-01-15",
     "planned": [
      {
       "ms": 0,
@@ -594,6 +610,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "12941114": {
@@ -606,6 +623,7 @@
     "durationSeconds": 327,
     "path": "C:/MediaHuman/Segunda tanda/Adana Twins & Ocean Flor - Keep On Coming (Ivory Re-Build).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 248,
@@ -665,6 +683,7 @@
       "comment": "PHA 010"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 62,
@@ -742,6 +761,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2026-03-25",
     "planned": [
      {
       "ms": 141754,
@@ -791,6 +811,7 @@
     "durationSeconds": 379,
     "path": "C:/MediaHuman/Segunda tanda/FJL - Rare Wizards.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 482,
@@ -871,6 +892,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 497,
@@ -966,6 +988,7 @@
       "comment": "PHA 600"
      }
     ],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "23479637": {
@@ -1014,6 +1037,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 250,
@@ -1073,6 +1097,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 25,
@@ -1160,6 +1185,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 222,
@@ -1245,6 +1271,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 15,
@@ -1332,6 +1359,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1957,
@@ -1407,6 +1435,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 18,
@@ -1460,6 +1489,7 @@
     "durationSeconds": 448,
     "path": "C:/MediaHuman/Segunda tanda/Weird Sounding Dude - A Mountain's Heartbeat (Extended Mix).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 98,
@@ -1493,6 +1523,7 @@
     "durationSeconds": 479,
     "path": "C:/MediaHuman/Segunda tanda/Don't Throw That Away, I'll Eat It (Kostya Outta Remix).wav",
     "cues": [],
+    "addedDate": "2025-12-10",
     "planned": [
      {
       "ms": 4,
@@ -1561,6 +1592,7 @@
       "comment": "PHA 500"
      }
     ],
+    "addedDate": "2026-01-15",
     "planned": [
      {
       "ms": 86,
@@ -1610,6 +1642,7 @@
     "durationSeconds": 367,
     "path": "C:/MediaHuman/Primera tanda/Nikhila Hashen - The Void (Juan Deminicis Remix).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 10,
@@ -1684,6 +1717,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 36,
@@ -1788,6 +1822,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 98,
@@ -1859,6 +1894,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 252,
@@ -1963,6 +1999,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 145,
@@ -2012,6 +2049,7 @@
     "durationSeconds": 1,
     "path": "C:/Users/mateh/OneDrive/Music/rekordbox/Sampler/GROOVE CIRCUIT/PRESET/4-Floor Breaks Kit/House1.wav",
     "cues": [],
+    "addedDate": "2025-12-24",
     "planned": null
    },
    "57911377": {
@@ -2024,6 +2062,7 @@
     "durationSeconds": 355,
     "path": "C:/MediaHuman/Primera tanda/Valdovinos - Yellow Flowers.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 30,
@@ -2077,6 +2116,7 @@
     "durationSeconds": 421,
     "path": "C:/MediaHuman/Primera tanda/Franky Wah & Hernan Cattaneo - Groovejet.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 319,
@@ -2135,6 +2175,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 208,
@@ -2210,6 +2251,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 9,
@@ -2310,6 +2352,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-03-25",
     "planned": [
      {
       "ms": 152,
@@ -2402,6 +2445,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1,
@@ -2506,6 +2550,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "64427427": {
@@ -2564,6 +2609,7 @@
       "comment": "PHA 200"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1,
@@ -2638,6 +2684,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1,
@@ -2709,6 +2756,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -2798,6 +2846,7 @@
       "comment": "PHA 500"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 106,
@@ -2890,6 +2939,7 @@
       "comment": "PHA 600"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 26,
@@ -2939,6 +2989,7 @@
     "durationSeconds": 13,
     "path": "C:/Users/mateh/OneDrive/Music/rekordbox/Sampler/GROOVE CIRCUIT/PRESET/4-Floor Breaks Kit/House3.wav",
     "cues": [],
+    "addedDate": "2026-09-25",
     "planned": null
    },
    "71250442": {
@@ -2951,6 +3002,7 @@
     "durationSeconds": 449,
     "path": "C:/MediaHuman/Primera tanda/Jamie Stevens - Dust (Hernan Cattaneo & Mercurio Remix) (feat. French For Rabbits).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1,
@@ -3004,6 +3056,7 @@
     "durationSeconds": 478,
     "path": "C:/MediaHuman/Segunda tanda/Mahandana - Blossom (Audio Junkies Remix).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 101,
@@ -3053,6 +3106,7 @@
     "durationSeconds": 452,
     "path": "C:/MediaHuman/Segunda tanda/Kamilo Sanclemente & Mauro Aguirre - Goldes Eyes.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 111,
@@ -3148,6 +3202,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 36,
@@ -3217,6 +3272,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 59,
@@ -3287,6 +3343,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 37,
@@ -3365,6 +3422,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 5,
@@ -3398,6 +3456,7 @@
     "durationSeconds": 12,
     "path": "C:/Users/mateh/OneDrive/Music/rekordbox/Sampler/GROOVE CIRCUIT/PRESET/4-Floor Breaks Kit/House4.wav",
     "cues": [],
+    "addedDate": "2025-12-24",
     "planned": null
    },
    "82237742": {
@@ -3410,6 +3469,7 @@
     "durationSeconds": 332,
     "path": "C:/MediaHuman/Segunda tanda/YOTTO - Flares (Extended Mix).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 25,
@@ -3439,6 +3499,7 @@
     "durationSeconds": 486,
     "path": "C:/MediaHuman/Segunda tanda/Guy J - Surreal.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 206,
@@ -3492,6 +3553,7 @@
     "durationSeconds": 468,
     "path": "C:/MediaHuman/Segunda tanda/COQUEIT - Bioweapons.wav",
     "cues": [],
+    "addedDate": "2026-03-25",
     "planned": [
      {
       "ms": 35,
@@ -3587,6 +3649,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -3656,6 +3719,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-01-15",
     "planned": [
      {
       "ms": 0,
@@ -3727,6 +3791,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 2,
@@ -3780,6 +3845,7 @@
     "durationSeconds": 13,
     "path": "C:/Users/mateh/OneDrive/Music/rekordbox/Sampler/GROOVE CIRCUIT/PRESET/4-Floor Breaks Kit/Breaks2.wav",
     "cues": [],
+    "addedDate": "2025-12-24",
     "planned": null
    },
    "93204209": {
@@ -3833,6 +3899,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-01-15",
     "planned": [
      {
       "ms": 62,
@@ -3882,6 +3949,7 @@
     "durationSeconds": 1,
     "path": "C:/Users/mateh/OneDrive/Music/rekordbox/Sampler/GROOVE CIRCUIT/PRESET/4-Floor Breaks Kit/Techno1.wav",
     "cues": [],
+    "addedDate": "2025-12-24",
     "planned": null
    },
    "95112220": {
@@ -3894,6 +3962,7 @@
     "durationSeconds": 460,
     "path": "C:/MediaHuman/Segunda tanda/Guy J - No Drama.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 52,
@@ -3943,6 +4012,7 @@
     "durationSeconds": 415,
     "path": "C:/MediaHuman/Segunda tanda/Braian Perello - Deepmind.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": null
    },
    "96246335": {
@@ -4001,6 +4071,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 2,
@@ -4050,6 +4121,7 @@
     "durationSeconds": 512,
     "path": "C:/MediaHuman/Segunda tanda/Lavie Au Soleil & Oreiente - Suivi.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -4091,6 +4163,7 @@
     "durationSeconds": 467,
     "path": "C:/MediaHuman/Segunda tanda/Yadek - Arrakis (Anton Make & Fonarev Remix).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 61,
@@ -4185,6 +4258,7 @@
       "comment": "PHA 400"
      }
     ],
+    "addedDate": "2025-12-22",
     "planned": [
      {
       "ms": 48,
@@ -4238,6 +4312,7 @@
     "durationSeconds": 395,
     "path": "C:/Users/mateh/Desktop/Golan Zocher, Ojeni, NETAAA - Magma (COQUEIT Extended Mix).mp3",
     "cues": [],
+    "addedDate": "2026-10-23",
     "planned": null
    },
    "106719059": {
@@ -4301,6 +4376,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 3,
@@ -4385,13 +4461,14 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
-      "ms": 7397,
+      "ms": 3526,
       "color": "green"
      },
      {
-      "ms": 22881,
+      "ms": 19010,
       "color": "aqua"
      }
     ]
@@ -4406,6 +4483,7 @@
     "durationSeconds": 417,
     "path": "C:/DJ_Ingestion/travessia__original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 141,
@@ -4500,45 +4578,46 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
-      "ms": 3941,
+      "ms": 5877,
       "color": "aqua"
      },
      {
-      "ms": 158780,
+      "ms": 114264,
+      "color": "yellow"
+     },
+     {
+      "ms": 160716,
       "color": "pink"
      },
      {
-      "ms": 220716,
-      "color": "red"
-     },
-     {
-      "ms": 251684,
+      "ms": 207167,
       "color": "yellow"
      },
      {
-      "ms": 282651,
+      "ms": 222651,
       "color": "red"
      },
      {
-      "ms": 298135,
-      "color": "yellow"
+      "ms": 253619,
+      "color": "green"
      },
      {
-      "ms": 329103,
+      "ms": 331039,
       "color": "pink"
      },
      {
-      "ms": 344587,
+      "ms": 346522,
       "color": "yellow"
      },
      {
-      "ms": 375555,
+      "ms": 362006,
       "color": "red"
      },
      {
-      "ms": 483942,
+      "ms": 485878,
       "color": "aqua"
      }
     ]
@@ -4604,6 +4683,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1,
@@ -4653,6 +4733,7 @@
     "durationSeconds": 226,
     "path": "C:/MediaHuman/Warm up/MAXI MERAKI - Wanna Make Love.wav",
     "cues": [],
+    "addedDate": "2026-01-15",
     "planned": [
      {
       "ms": 7,
@@ -4714,6 +4795,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 3,
@@ -4767,6 +4849,7 @@
     "durationSeconds": 419,
     "path": "C:/DJ_Ingestion/hyunji_a___neon_lights__original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-25",
     "planned": null
    },
    "113002289": {
@@ -4779,6 +4862,7 @@
     "durationSeconds": 376,
     "path": "C:/DJ_Ingestion/bridges___molac_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 283,
@@ -4828,6 +4912,7 @@
     "durationSeconds": 7,
     "path": "C:/Users/mateh/OneDrive/Music/rekordbox/Sampler/GROOVE CIRCUIT/PRESET/4-Floor Breaks Kit/Breaks3.wav",
     "cues": [],
+    "addedDate": "2025-12-24",
     "planned": null
    },
    "113804395": {
@@ -4866,6 +4951,7 @@
       "comment": "PHA 400"
      }
     ],
+    "addedDate": "2026-05-30",
     "planned": [
      {
       "ms": 34,
@@ -4945,6 +5031,7 @@
       "comment": "PHA 600"
      }
     ],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "115785887": {
@@ -5008,6 +5095,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 63,
@@ -5053,6 +5141,7 @@
     "durationSeconds": 438,
     "path": "C:/DJ_Ingestion/pleiadians__kostya_outta_remix___timeless_moment_.mp3",
     "cues": [],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 56,
@@ -5147,6 +5236,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -5200,6 +5290,7 @@
     "durationSeconds": 209,
     "path": "C:/MediaHuman/Segunda tanda/Laroz & Yuvee - Rhythm In Motion (Edit).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 3876,
@@ -5245,6 +5336,7 @@
     "durationSeconds": 415,
     "path": "C:/MediaHuman/Segunda tanda/Juan Deminicis - Going Nowhere.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 10,
@@ -5334,6 +5426,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-07-07",
     "planned": null
    },
    "128606484": {
@@ -5372,6 +5465,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 29,
@@ -5425,6 +5519,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -5478,6 +5573,7 @@
     "durationSeconds": 428,
     "path": "C:/DJ_Ingestion/voodoo_man__movement_recordings_.mp3",
     "cues": [],
+    "addedDate": "2026-05-20",
     "planned": [
      {
       "ms": 58,
@@ -5527,6 +5623,7 @@
     "durationSeconds": 515,
     "path": "C:/DJ_Ingestion/echoes_of_the_hummanaya__perc_capsule_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 26,
@@ -5580,6 +5677,7 @@
     "durationSeconds": 484,
     "path": "C:/DJ_Ingestion/phoenix__hernan_cattaneo___mercurio_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-11",
     "planned": [
      {
       "ms": 129,
@@ -5629,6 +5727,7 @@
     "durationSeconds": 444,
     "path": "C:/MediaHuman/Segunda tanda/Santi Mossman - Crossing Souls.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 115,
@@ -5694,6 +5793,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 3,
@@ -5793,6 +5893,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 185,
@@ -5897,6 +5998,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-01-15",
     "planned": [
      {
       "ms": 200,
@@ -5981,6 +6083,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "137127251": {
@@ -6029,6 +6132,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2025-12-22",
     "planned": [
      {
       "ms": 15989,
@@ -6110,6 +6214,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2026-01-15",
     "planned": [
      {
       "ms": 79,
@@ -6159,6 +6264,7 @@
       "comment": "PHA 600"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 112,
@@ -6184,6 +6290,7 @@
     "durationSeconds": 1,
     "path": "C:/Users/mateh/OneDrive/Music/rekordbox/Sampler/GROOVE CIRCUIT/PRESET/4-Floor Breaks Kit/House2.wav",
     "cues": [],
+    "addedDate": "2025-12-24",
     "planned": null
    },
    "140582139": {
@@ -6232,6 +6339,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1018,
@@ -6319,6 +6427,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 492,
@@ -6419,6 +6528,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 61,
@@ -6472,6 +6582,7 @@
     "durationSeconds": 365,
     "path": "C:/MediaHuman/Primera tanda/Robin Tordjman - Educated Wish.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 228,
@@ -6521,6 +6632,7 @@
     "durationSeconds": 409,
     "path": "C:/MediaHuman/Segunda tanda/Premiere_ Last Rhythm vs. Martin Brodin - Last Rhythm vs. Galaxis (Nick Warren & Nicolas Rada Edit).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 404,
@@ -6602,6 +6714,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 25,
@@ -6677,6 +6790,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 36,
@@ -6742,6 +6856,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 267,
@@ -6767,6 +6882,7 @@
     "durationSeconds": 437,
     "path": "C:/DJ_Ingestion/ruthless___original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 20,
@@ -6808,6 +6924,7 @@
     "durationSeconds": 452,
     "path": "C:/MediaHuman/Primera tanda/Will DeKeizer - Dixieland.mp3",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 24,
@@ -6858,6 +6975,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 115,
@@ -6938,6 +7056,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2026-05-30",
     "planned": [
      {
       "ms": 27,
@@ -7038,6 +7157,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 31209,
@@ -7083,6 +7203,7 @@
     "durationSeconds": 450,
     "path": "C:/MediaHuman/Primera tanda/Lonya - Sadness (Ziger Remix).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 5,
@@ -7173,6 +7294,7 @@
       "comment": "PHA 010"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 47,
@@ -7222,6 +7344,7 @@
     "durationSeconds": 473,
     "path": "C:/MediaHuman/Segunda tanda/Victor Crain - Stolen Journey (DAANN Remix).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -7307,6 +7430,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 62431,
@@ -7394,6 +7518,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 105,
@@ -7494,6 +7619,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "174550395": {
@@ -7527,6 +7653,7 @@
       "comment": "PHA 600"
      }
     ],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 26,
@@ -7591,6 +7718,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -7620,6 +7748,7 @@
     "durationSeconds": 465,
     "path": "C:/MediaHuman/Segunda tanda/Tato Seco - Jikai Made (HAFT Remix).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 3,
@@ -7691,6 +7820,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-01-15",
     "planned": [
      {
       "ms": 0,
@@ -7760,6 +7890,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -7793,6 +7924,7 @@
     "durationSeconds": 480,
     "path": "C:/DJ_Ingestion/running_in_circles__dion_paola_aus_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 25,
@@ -7858,6 +7990,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 3,
@@ -7911,6 +8044,7 @@
     "durationSeconds": 239,
     "path": "C:/DJ_Ingestion/patenz__extended_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 192,
@@ -7995,6 +8129,7 @@
       "comment": "PHA 500"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 25,
@@ -8040,6 +8175,7 @@
     "durationSeconds": 380,
     "path": "C:/DJ_Ingestion/good_times__paul_daze_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 27,
@@ -8122,6 +8258,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -8221,6 +8358,7 @@
       "comment": "PHA 600"
      }
     ],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "184982914": {
@@ -8284,6 +8422,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 149,
@@ -8384,6 +8523,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 61,
@@ -8446,6 +8586,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 25,
@@ -8491,6 +8632,7 @@
     "durationSeconds": 448,
     "path": "C:\\DJ Library\\BandCamp\\Hyunji-A - Memories in Sepia (Jhonny LP & Andrea a Remix).wav",
     "cues": [],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "190050909": {
@@ -8549,6 +8691,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 175,
@@ -8648,6 +8791,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1006,
@@ -8685,6 +8829,7 @@
     "durationSeconds": 7,
     "path": "C:/Users/mateh/OneDrive/Music/rekordbox/Sampler/GROOVE CIRCUIT/PRESET/4-Floor Breaks Kit/Breaks1.wav",
     "cues": [],
+    "addedDate": "2025-12-24",
     "planned": null
    },
    "195172233": {
@@ -8708,6 +8853,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 53,
@@ -8729,6 +8875,7 @@
     "durationSeconds": 419,
     "path": "C:/DJ_Ingestion/calliope__original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 24,
@@ -8828,6 +8975,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 25,
@@ -8877,6 +9025,7 @@
     "durationSeconds": 332,
     "path": "C:/MediaHuman/Segunda tanda/John Digweed - Randall Jones & Ariaano - Thunderbird.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 35,
@@ -8918,6 +9067,7 @@
     "durationSeconds": 432,
     "path": "C:/DJ_Ingestion/perception___original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 47,
@@ -8947,6 +9097,7 @@
     "durationSeconds": 464,
     "path": "C:/DJ_Ingestion/the_cause__original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 85,
@@ -9047,6 +9198,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 53,
@@ -9100,6 +9252,7 @@
     "durationSeconds": 541,
     "path": "C:\\DJ Library\\BandCamp\\Khetouin, Orange & Indigo - Robot Meditation (Nico Szabo Remix).wav",
     "cues": [],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "206705039": {
@@ -9112,6 +9265,7 @@
     "durationSeconds": 480,
     "path": "C:/MediaHuman/Segunda tanda/HYUNJI-A Road Trip To Andromeda.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": null
    },
    "207426366": {
@@ -9124,6 +9278,7 @@
     "durationSeconds": 444,
     "path": "C:/MediaHuman/Segunda tanda/Dabeat & Kamilo Sanclemente - Interstellar Pulse.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -9209,6 +9364,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 128,
@@ -9289,6 +9445,7 @@
       "comment": "PHA 600"
      }
     ],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 51,
@@ -9388,6 +9545,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 142,
@@ -9463,6 +9621,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 320,
@@ -9530,6 +9689,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-03-25",
     "planned": [
      {
       "ms": 32875,
@@ -9588,6 +9748,7 @@
       "comment": "PHA 600"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 101,
@@ -9617,6 +9778,7 @@
     "durationSeconds": 413,
     "path": "C:/MediaHuman/Primera tanda/Alex O'Rion - Void.wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 159,
@@ -9697,6 +9859,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-22",
     "planned": [
      {
       "ms": 246,
@@ -9746,6 +9909,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 25,
@@ -9814,6 +9978,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 30957,
@@ -9849,7 +10014,7 @@
      },
      {
       "ms": 309667,
-      "color": "orange"
+      "color": "red"
      },
      {
       "ms": 356118,
@@ -9898,6 +10063,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 103,
@@ -9998,6 +10164,7 @@
       "comment": "PHA 600"
      }
     ],
+    "addedDate": "2026-05-08",
     "planned": [
      {
       "ms": 24,
@@ -10087,6 +10254,7 @@
       "comment": "PHA 500"
      }
     ],
+    "addedDate": "2026-05-30",
     "planned": [
      {
       "ms": 25,
@@ -10174,6 +10342,7 @@
       "comment": "PHA 400"
      }
     ],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "221586493": {
@@ -10202,6 +10371,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 62,
@@ -10301,6 +10471,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 4178,
@@ -10400,6 +10571,7 @@
       "comment": "PHA 500"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 24,
@@ -10449,6 +10621,7 @@
     "durationSeconds": 461,
     "path": "C:/DJ_Ingestion/vangada__extended_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 296,
@@ -10502,6 +10675,7 @@
     "durationSeconds": 418,
     "path": "C:/DJ_Ingestion/oblique___original_mix.mp3",
     "cues": [],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 75,
@@ -10539,6 +10713,7 @@
     "durationSeconds": 136,
     "path": "soundcloud:tracks:1113881185",
     "cues": [],
+    "addedDate": "2025-10-13",
     "planned": null
    },
    "226218022": {
@@ -10602,6 +10777,7 @@
       "comment": "PHA 200"
      }
     ],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 177,
@@ -10655,6 +10831,7 @@
     "durationSeconds": 462,
     "path": "C:/MediaHuman/Segunda tanda/Il Est Vilaine - Surf Rider.wav",
     "cues": [],
+    "addedDate": "2025-12-10",
     "planned": [
      {
       "ms": 154,
@@ -10704,6 +10881,7 @@
     "durationSeconds": 448,
     "path": "C:/DJ_Ingestion/beyond_the_horizon__redspace_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 320,
@@ -10763,6 +10941,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "236244727": {
@@ -10775,6 +10954,7 @@
     "durationSeconds": 448,
     "path": "C:/MediaHuman/Segunda tanda/Ernes Guevara - Aphanisis (Federico Flores Remix).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 3,
@@ -10824,6 +11004,7 @@
     "durationSeconds": 452,
     "path": "C:/DJ_Ingestion/horizon___original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-12",
     "planned": null
    },
    "238219373": {
@@ -10836,6 +11017,7 @@
     "durationSeconds": 439,
     "path": "C:/DJ_Ingestion/mirror__original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 83,
@@ -10910,6 +11092,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1,
@@ -10994,6 +11177,7 @@
       "comment": "PHA 500"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 3,
@@ -11059,6 +11243,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 141,
@@ -11148,6 +11333,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-08",
     "planned": [
      {
       "ms": 45,
@@ -11227,33 +11413,30 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
-      "ms": 3943,
+      "ms": 1976,
       "color": "red"
      },
      {
-      "ms": 114107,
+      "ms": 112139,
       "color": "purple"
      },
      {
-      "ms": 129844,
+      "ms": 127877,
       "color": "red"
      },
      {
-      "ms": 161320,
-      "color": "green"
-     },
-     {
-      "ms": 177057,
+      "ms": 159352,
       "color": "purple"
      },
      {
-      "ms": 476073,
+      "ms": 474106,
       "color": "red"
      },
      {
-      "ms": 523286,
+      "ms": 521319,
       "color": "yellow"
      }
     ]
@@ -11314,6 +11497,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 92,
@@ -11359,6 +11543,7 @@
     "durationSeconds": 511,
     "path": "C:/MediaHuman/Primera tanda/Guy J - Worlds Apart.mp3",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 210,
@@ -11444,6 +11629,7 @@
       "comment": "PHA 200"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 35,
@@ -11485,6 +11671,7 @@
     "durationSeconds": 415,
     "path": "C:/DJ_Ingestion/inferno__original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 29,
@@ -11538,6 +11725,7 @@
     "durationSeconds": 464,
     "path": "C:/DJ_Ingestion/move_my_body__extended_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 24,
@@ -11591,6 +11779,7 @@
     "durationSeconds": 371,
     "path": "C:/Users/mateh/Downloads/Ezequiel Arias - Eterno.mp3",
     "cues": [],
+    "addedDate": "2026-10-25",
     "planned": null
    },
    "256072792": {
@@ -11603,6 +11792,7 @@
     "durationSeconds": 383,
     "path": "C:/DJ_Ingestion/darkness_watches__michael_a_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 44,
@@ -11662,6 +11852,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 52,
@@ -11679,6 +11870,7 @@
     "durationSeconds": 502,
     "path": "C:/MediaHuman/Warm up/Kebin van Reeken - Around Us - Deep Down (Kebin van Reeken Remix) [If You Wait].wav",
     "cues": [],
+    "addedDate": "2026-01-15",
     "planned": [
      {
       "ms": 36,
@@ -11763,6 +11955,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 53,
@@ -11833,6 +12026,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 0,
@@ -11878,6 +12072,7 @@
     "durationSeconds": 421,
     "path": "C:/MediaHuman/Primera tanda/John Digweed, Marc Romboy & Nick Muir - Sigani Meomchun (Extended Mix).wav",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 21,
@@ -11982,6 +12177,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 25,
@@ -12046,6 +12242,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2026-06-08",
     "planned": [
      {
       "ms": 28,
@@ -12078,6 +12275,7 @@
       "comment": "PHA 200"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 1,
@@ -12145,6 +12343,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2026-10-12",
     "planned": null
    },
    "267113639": {
@@ -12157,6 +12356,7 @@
     "durationSeconds": 458,
     "path": "C:/MediaHuman/Primera tanda/Marsh - Warrior (Extended Mix).mp3",
     "cues": [],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 38,
@@ -12261,6 +12461,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 10,
@@ -12345,6 +12546,7 @@
       "comment": "PHA 500"
      }
     ],
+    "addedDate": "2025-12-05",
     "planned": [
      {
       "ms": 451,
@@ -12433,6 +12635,7 @@
       "comment": "PHA 200"
      }
     ],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 74,
@@ -12537,6 +12740,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-08-31",
     "planned": [
      {
       "ms": 21,
@@ -12578,6 +12782,7 @@
     "durationSeconds": 419,
     "path": "C:/DJ_Ingestion/you_are_becoming__extended_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 61,
@@ -12627,6 +12832,7 @@
     "durationSeconds": 398,
     "path": "C:/DJ_Ingestion/coaster___durante_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 25,
@@ -12712,6 +12918,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 1867,
@@ -12765,6 +12972,7 @@
     "durationSeconds": 424,
     "path": "C:/DJ_Ingestion/andromedans__taylan_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 48,
@@ -12827,6 +13035,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 25,
@@ -12880,6 +13089,7 @@
     "durationSeconds": 466,
     "path": "C:/DJ_Ingestion/glow__matias_vega_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-05",
     "planned": null
    },
    "295983914": {
@@ -12923,6 +13133,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 268,
@@ -13000,6 +13211,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 128,
@@ -13077,6 +13289,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 24,
@@ -13155,6 +13368,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 24,
@@ -13220,6 +13434,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 1327,
@@ -13276,6 +13491,7 @@
       "comment": "PHA 000"
      }
     ],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 80,
@@ -13313,6 +13529,7 @@
     "durationSeconds": 488,
     "path": "C:/DJ_Ingestion/dracaena__original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 505,
@@ -13408,6 +13625,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 149,
@@ -13461,6 +13679,7 @@
     "durationSeconds": 521,
     "path": "C:/DJ_Ingestion/seguro__paul_james_nolan_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 72,
@@ -13521,6 +13740,7 @@
       "comment": "PHA 400"
      }
     ],
+    "addedDate": "2026-05-20",
     "planned": [
      {
       "ms": 25,
@@ -13573,6 +13793,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2026-05-25",
     "planned": [
      {
       "ms": 131,
@@ -13652,6 +13873,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 228,
@@ -13723,6 +13945,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 25,
@@ -13776,6 +13999,7 @@
     "durationSeconds": 410,
     "path": "C:/DJ_Ingestion/sky_day_pretty__astrek_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-05",
     "planned": [
      {
       "ms": 25,
@@ -13825,6 +14049,7 @@
     "durationSeconds": 449,
     "path": "C:/DJ_Ingestion/geneva__original_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 230,
@@ -13929,6 +14154,7 @@
       "comment": "PHA 200"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 71,
@@ -13998,6 +14224,7 @@
       "comment": "PHA 001"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 110,
@@ -14083,6 +14310,7 @@
       "comment": "PHA 500"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 631,
@@ -14155,6 +14383,7 @@
       "comment": "PHA 100"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 206,
@@ -14244,6 +14473,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 64,
@@ -14299,6 +14529,7 @@
       "comment": "PHA 600"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 66,
@@ -14327,6 +14558,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 318,
@@ -14409,6 +14641,7 @@
       "comment": "PHA 200"
      }
     ],
+    "addedDate": "2026-05-12",
     "planned": [
      {
       "ms": 25,
@@ -14454,6 +14687,7 @@
     "durationSeconds": 516,
     "path": "C:/DJ_Ingestion/tassolem__don_t_worry__bout_me___guy_j_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 296,
@@ -14507,6 +14741,7 @@
     "durationSeconds": 425,
     "path": "C:/DJ_Ingestion/rise_of_shadows__sashy_remix_.mp3",
     "cues": [],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 25,
@@ -14560,6 +14795,7 @@
     "durationSeconds": 404,
     "path": "C:/DJ_Ingestion/expansion___night_mix_.mp3",
     "cues": [],
+    "addedDate": "2026-07-07",
     "planned": [
      {
       "ms": 25,
@@ -14628,6 +14864,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-27",
     "planned": [
      {
       "ms": 45,
@@ -14710,6 +14947,7 @@
       "comment": "PHA 300"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 87,
@@ -14788,6 +15026,7 @@
       "comment": "PHA 101"
      }
     ],
+    "addedDate": "2026-05-06",
     "planned": [
      {
       "ms": 86,
@@ -14841,6 +15080,7 @@
     "durationSeconds": null,
     "path": "",
     "cues": [],
+    "addedDate": null,
     "planned": null
    }
   },

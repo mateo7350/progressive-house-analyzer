@@ -5,7 +5,7 @@ import { Fragment, type CSSProperties, type ReactNode } from 'react'
 import { colors, FONT_MONO } from '../app/theme'
 import { artistLabel } from '../app/trackLabel'
 import { SECTIONS_LABEL } from './librarySections'
-import { formatDuration, junction, type Sort, type SortColumn, type TrackRow } from './playlistView'
+import { formatAdded, formatDuration, junction, type Sort, type SortColumn, type TrackRow } from './playlistView'
 import { Dot, HarmonicStrip, Stars } from './trackBits'
 import { T } from '../texts'
 
@@ -30,14 +30,14 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
   /** Extra rows after the tracks (imports PHA has not analyzed, loading, nothing found). */
   children?: (columns: number) => ReactNode
 }) {
-  const columns = 10 + (numbered ? 1 : 0) + (selectMode ? 1 : 0)
+  const columns = 11 + (numbered ? 1 : 0) + (selectMode ? 1 : 0)
   const head = (column: SortColumn, label: string) => (
     <button onClick={() => onSort(column)} style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', letterSpacing: 'inherit', color: sort?.column === column ? colors.text : 'inherit' }}>
       {label}{sort?.column === column ? (sort.descending ? ' ↓' : ' ↑') : ''}
     </button>
   )
   return (
-    <table data-playlist-table style={{ width: '100%', minWidth: 740, borderCollapse: 'collapse', fontSize: 12.5, tableLayout: 'fixed' }}>
+    <table data-playlist-table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', fontSize: 12.5, tableLayout: 'fixed' }}>
       <colgroup>
         {selectMode && <col style={{ width: 32 }} />}
         {numbered && <col style={{ width: 36 }} />}
@@ -47,6 +47,7 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
         <col style={{ width: 64 }} />
         <col style={{ width: 36 }} />
         <col style={{ width: 48 }} />
+        <col style={{ width: 82 }} />
         <col style={{ width: '15%' }} />
         <col style={{ width: 32 }} />
         <col style={{ width: 70 }} />
@@ -62,6 +63,7 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
           <th style={th}>{head('rating', T.library.playlistTable.estrellas)}</th>
           <th style={th}>{head('color', T.library.playlistTable.color)}</th>
           <th style={th}>{head('duration', T.library.playlistTable.dur)}</th>
+          <th style={th}>{head('added', T.library.playlistTable.agregado)}</th>
           <th style={th}>{T.library.playlistTable.armonia}</th>
           <th style={th}>{head('voice', T.library.playlistTable.voz)}</th>
           <th style={th}>{head('sections', T.library.playlistTable.secciones)}</th>
@@ -96,6 +98,7 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
                 <td style={td}><Stars rating={r.rating} /></td>
                 <td style={td}><Dot color={r.color} /></td>
                 <td style={mono}>{formatDuration(r.durationSeconds)}</td>
+                <td style={mono}>{formatAdded(r.addedDate)}</td>
                 <td style={td}><HarmonicStrip segments={r.segments} durationSeconds={r.durationSeconds} pending={r.pending} /></td>
                 <td style={{ ...td, color: colors.textDim }}>{r.voice === null ? '—' : r.voice ? T.library.playlistTable.si : T.library.playlistTable.no}</td>
                 <td style={{ ...td, color: colors.textFaint, fontSize: 11.5 }}>{r.sections ? SECTIONS_LABEL[r.sections] : '—'}</td>

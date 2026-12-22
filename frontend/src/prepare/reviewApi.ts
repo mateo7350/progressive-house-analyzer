@@ -5,7 +5,7 @@ import { normalizeTrackName } from '../app/trackLabel'
 import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
-  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, BatchPreviewSchema, 
+  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, PlaylistAddSchema, BatchPreviewSchema, 
   DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
   ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
 } from '../api/reviewSchemas'
@@ -110,6 +110,9 @@ export const reviewApi = {
   /** Writes master.db: new order (and which tracks stay) of ONE Rekordbox playlist. NEVER call without the person having confirmed
    * in the order editor. `expectedBefore` is the order the screen showed: a different playlist now means nothing is written. */
   playlistEdit: (playlistId: string, order: string[], expectedBefore: string[]) => call('POST', 'playlist-edit', PlaylistEditSchema, { playlistId, order, expectedBefore, confirm: true }),
+  /** Writes master.db: these tracks at the END of an existing normal playlist; nothing there moves. `expectedBefore` is the order the
+   * screen showed. NEVER call without the person having confirmed in the «Agregar a una playlist» panel. */
+  playlistAdd: (playlistId: string, add: string[], expectedBefore: string[]) => call('POST', 'playlist-add', PlaylistAddSchema, { playlistId, add, expectedBefore, confirm: true }),
   /** Writes master.db: a NEW playlist (empty or with these tracks, in this order) at the root (`parentId` null) or in a folder.
    * NEVER call without the person having confirmed in the «Nueva playlist» panel. */
   playlistCreate: (name: string, parentId: string | null, order: string[]) => call('POST', 'playlist-create', PlaylistCreateSchema, { name, parentId, order, confirm: true }),

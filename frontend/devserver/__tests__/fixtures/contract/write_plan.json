@@ -8,7 +8,7 @@
    "108424102"
   ],
   "previewHashes": {
-   "108424102": "8b575098a699bb53779ed76b8c66af1a80d944527cf98f20d157efd53f5ce428"
+   "108424102": "3e77c693f9a26c10f883c6e2989369907bbbb7257d6dcf96037b053c75468d63"
   }
  },
  "schema": "WritePlan",
@@ -83,52 +83,52 @@
      ],
      "insert": [
       {
-       "in_ms": 3941,
+       "in_ms": 5877,
        "color": 5,
        "comment": "PHA 400"
       },
       {
-       "in_ms": 158780,
+       "in_ms": 114264,
+       "color": 3,
+       "comment": "PHA 300"
+      },
+      {
+       "in_ms": 160716,
        "color": 0,
        "comment": "PHA 010"
       },
       {
-       "in_ms": 220716,
-       "color": 1,
-       "comment": "PHA 100"
-      },
-      {
-       "in_ms": 251684,
+       "in_ms": 207167,
        "color": 3,
        "comment": "PHA 300"
       },
       {
-       "in_ms": 282651,
+       "in_ms": 222651,
        "color": 1,
        "comment": "PHA 100"
       },
       {
-       "in_ms": 298135,
-       "color": 3,
-       "comment": "PHA 300"
+       "in_ms": 253619,
+       "color": 4,
+       "comment": "PHA 000"
       },
       {
-       "in_ms": 329103,
+       "in_ms": 331039,
        "color": 0,
        "comment": "PHA 010"
       },
       {
-       "in_ms": 344587,
+       "in_ms": 346522,
        "color": 3,
        "comment": "PHA 300"
       },
       {
-       "in_ms": 375555,
+       "in_ms": 362006,
        "color": 1,
        "comment": "PHA 100"
       },
       {
-       "in_ms": 483942,
+       "in_ms": 485878,
        "color": 5,
        "comment": "PHA 400"
       }

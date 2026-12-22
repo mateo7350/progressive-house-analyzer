@@ -1245,12 +1245,42 @@ def cmd_playlist_create(req: dict) -> dict:
             "order": [r["content_id"] for r in report["readback_after_commit"]], "backup": report["backup"]}
 
 
+def cmd_playlist_add(req: dict) -> dict:
+    """Adds tracks at the END of ONE existing normal playlist, through playlist_edit_v1 (backup, one transaction, verified
+    before and after the commit). Needs confirm:true and Rekordbox closed. Nothing already in the playlist moves, nothing
+    is taken out, and a track already there is refused (never a second copy). Same `expectedBefore` guard as playlist-edit."""
+    playlist_id, add, before = req.get("playlistId"), req.get("add"), req.get("expectedBefore")
+    lists_ok = all(isinstance(x, list) and all(isinstance(i, str) and i for i in x) and len(x) <= MAX_PLAYLIST_TRACKS for x in (add, before))
+    if not (isinstance(playlist_id, str) and playlist_id) or not lists_ok or not add:
+        raise ApiError("BAD_REQUEST", TXT.review_api.pl_add_pedido_invalido)
+    if req.get("confirm") is not True:
+        raise ApiError("CONFIRM_REQUIRED", TXT.review_api.pl_add_falta_confirmacion)
+    refusals = {"REKORDBOX_OPEN": TXT.review_api.pl_edit_cerra_rekordbox, "REKORDBOX_OPEN_BEFORE_COMMIT": TXT.review_api.pl_edit_cerra_rekordbox,
+                "PLAYLIST_NOT_FOUND": TXT.review_api.pl_edit_no_existe, "NOT_A_NORMAL_PLAYLIST": TXT.review_api.pl_edit_no_es_normal,
+                "CONTENT_NOT_FOUND": TXT.review_api.pl_edit_tema_no_existe, "DUPLICATE_CONTENT_IN_ORDER": TXT.review_api.pl_add_ya_estan,
+                "PLAYLIST_ALREADY_HAS_DUPLICATES": TXT.review_api.pl_edit_repetidos}
+    if set(add) & set(before) or len(set(add)) != len(add):
+        raise ApiError("ALREADY_IN_PLAYLIST", TXT.review_api.pl_add_ya_estan)
+    order = before + add
+    try:
+        plan = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=False)["plan"]
+        if plan["before"] != before:
+            raise ApiError("PLAYLIST_CHANGED", TXT.review_api.pl_edit_cambio_en_rekordbox)
+        report = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=True)
+    except ple.PlaylistEditError as exc:
+        raise ApiError(exc.code, refusals.get(exc.code) or TXT.review_api.pl_edit_no_se_pudo + str(exc)) from exc
+    if not report["passed"]:
+        raise ApiError("READBACK_MISMATCH", TXT.review_api.pl_edit_verificacion_fallo + "; ".join(report["post_problems"][:5]))
+    return {"ok": True, "playlistId": playlist_id, "order": [r["content_id"] for r in report["readback_after_commit"]],
+            "added": report["plan"]["add"], "backup": report["backup"]}
+
+
 COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd_preview,
             "decision": cmd_decision, "fix-grid": cmd_fix_grid, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
             "last-write": cmd_last_write, "undo-write": cmd_undo_write,
             
-            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit, "playlist-create": cmd_playlist_create,
+            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit, "playlist-create": cmd_playlist_create, "playlist-add": cmd_playlist_add,
             "waveform-3band": cmd_waveform_3band, "playlist-view": cmd_playlist_view, "unanalyzed-tracks": cmd_unanalyzed_tracks,
             "question-list": cmd_question_list,
             "playlists": cmd_playlists}

@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -86,6 +87,12 @@ def _number(value, low: int, high: int) -> int | None:
     return n if low <= n <= high else None
 
 
+def _date(value) -> str | None:
+    """YYYY-MM-DD of a Rekordbox date field, or None when it is empty or not a date."""
+    text = str(value or "")[:10]
+    return text if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text) else None
+
+
 def read_playlist_view(session, tables, fix_text=lambda s: s) -> dict:
     """What the playlist screen shows, as Rekordbox has it. Query-only.
 
@@ -113,6 +120,8 @@ def read_playlist_view(session, tables, fix_text=lambda s: s) -> dict:
             "rating": _number(c.Rating, 0, 5), "color": None if color is None else CUE_COLOR_NAMES[color - 1],
             "durationSeconds": int(c.Length) if c.Length else None, "path": str(c.FolderPath or ""),
             "cues": cues.get(cid, []),
+            # StockDate is Rekordbox's own "added to the collection" day (the file's own date is DateCreated)
+            "addedDate": _date(getattr(c, "StockDate", None)),
         }
     kinds = {FOLDER_ATTRIBUTE: "folder", SMART_ATTRIBUTE: "smart", PLAYLIST_ATTRIBUTE: "playlist"}
     known = {str(r.ID) for r in nodes}

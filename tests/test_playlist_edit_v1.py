@@ -224,6 +224,27 @@ class ReviewApiPlaylistEditTests(PlaylistEditTests):
         self.assertEqual((out["ok"], out["parentId"], out["order"]), (True, "folder", ["B", "A"]))
         self.assertEqual(self._order(out["playlistId"]), [(1, "B"), (2, "A")])
 
+    def test_add_puts_tracks_at_the_end_and_touches_nothing_else(self):
+        out = self.api.cmd_playlist_add({"playlistId": "other", "add": ["D", "C"], "expectedBefore": ["A", "B"], "confirm": True})
+        self.assertEqual((out["ok"], out["added"]), (True, ["D", "C"]))
+        self.assertEqual(self._order("other"), [(1, "A"), (2, "B"), (3, "D"), (4, "C")])
+
+    def test_add_refuses_a_track_already_there_a_stale_view_no_confirm_and_nothing_to_add(self):
+        req = {"playlistId": "other", "add": ["C"], "expectedBefore": ["A", "B"], "confirm": True}
+        for kw, code in (({"add": ["B"]}, "ALREADY_IN_PLAYLIST"), ({"add": ["C", "C"]}, "ALREADY_IN_PLAYLIST"), ({"expectedBefore": ["B", "A"]}, "PLAYLIST_CHANGED"),
+                         ({"confirm": False}, "CONFIRM_REQUIRED"), ({"add": []}, "BAD_REQUEST"), ({"playlistId": "folder"}, "NOT_A_NORMAL_PLAYLIST")):
+            with self.assertRaises(self.api.ApiError) as cm:
+                self.api.cmd_playlist_add({**req, **kw})
+            self.assertEqual(cm.exception.code, code, kw)
+        self.assertEqual(self._order("other"), [(1, "A"), (2, "B")])
+        self.assertEqual(list(self.tmp.glob("*.bak")), [])
+
+    def test_add_with_rekordbox_open_says_so_in_spanish(self):
+        self._open_rekordbox = True
+        with self.assertRaises(self.api.ApiError) as cm:
+            self.api.cmd_playlist_add({"playlistId": "other", "add": ["C"], "expectedBefore": ["A", "B"], "confirm": True})
+        self.assertIn("Cerrá Rekordbox", cm.exception.message)
+
     def test_moves_and_removes(self):
         out = self.api.cmd_playlist_edit(self._req(order=["B"]))
         self.assertEqual((out["ok"], out["order"], out["removed"]), (True, ["B"], ["A"]))

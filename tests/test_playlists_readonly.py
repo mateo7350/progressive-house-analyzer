@@ -76,7 +76,7 @@ class PlaylistViewTests(unittest.TestCase):
             "DjmdCue": [_Row(ContentID="1", InMsec=500, Color=0, Comment="Voz", Kind=0),
                         _Row(ContentID="1", InMsec=900, Color=-1, Comment=None, Kind=0),
                         _Row(ContentID="1", InMsec=950, Color=4, Comment="", Kind=0, rb_local_deleted=1)],
-            "DjmdContent": [_Row(ID="1", ArtistName="A", Title="Uno", BPM=12250, KeyName="Am", Rating=4, ColorID="5", Length=300, FolderPath="C:/1.wav"),
+            "DjmdContent": [_Row(ID="1", ArtistName="A", Title="Uno", BPM=12250, KeyName="Am", Rating=4, ColorID="5", Length=300, FolderPath="C:/1.wav", StockDate="2026-10-25"),
                             _Row(ID="2", ArtistName=None, Title="Dos", BPM=0, KeyName=None, Rating=153, ColorID="0", Length=0, FolderPath=None)],
         }
 
@@ -101,6 +101,11 @@ class PlaylistViewTests(unittest.TestCase):
         self.assertEqual([(n["name"], n["kind"], n["parentId"]) for n in tree],
                          [("Todo", "folder", None), ("Warm", "playlist", "f"), ("Lista", "smart", None)])
         self.assertEqual(tree[1]["contentIds"], ["1", "2"])
+
+    def test_the_day_a_track_was_added_to_rekordbox(self):
+        tracks = self.view()["tracks"]
+        self.assertEqual(tracks["1"]["addedDate"], "2026-10-25")
+        self.assertIsNone(tracks["2"]["addedDate"], "a track with no date says nothing instead of inventing one")
 
     def test_track_data_and_memory_cues(self):
         tracks = self.view()["tracks"]

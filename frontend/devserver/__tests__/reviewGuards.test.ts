@@ -303,6 +303,20 @@ async function main() {
     assert.deepEqual(calls[0], { command: 'playlist-edit', payload: { ...good, confirm: true } })
   })
 
+  await test('playlist-add: a playlist, at least one track to add and the order seen AND confirm:true; only those fields reach Python', async () => {
+    const { handler, calls } = makeHandler({ 'playlist-add': { ok: true } })
+    const url = '/api/rekordbox-review/playlist-add'
+    const good = { playlistId: '154376705', add: ['9'], expectedBefore: ['1', '2'] }
+    assert.equal((await handler.handle('POST', url, q(), good))!.status, 400, 'no confirm')
+    assert.equal((await handler.handle('POST', url, q(), { ...good, confirm: 'yes' }))!.status, 400, 'confirm must be exactly true')
+    for (const bad of [{ playlistId: '' }, { playlistId: '../x' }, { add: [] }, { add: 'ab' }, { add: ['a b'] }, { expectedBefore: [1] }, { add: Array.from({ length: 2001 }, (_, i) => String(i)) }]) {
+      assert.equal((await handler.handle('POST', url, q(), { ...good, ...bad, confirm: true }))!.status, 400, JSON.stringify(bad).slice(0, 40))
+    }
+    assert.equal(calls.length, 0, 'nothing reached Python')
+    assert.equal((await handler.handle('POST', url, q(), { ...good, confirm: true, extra: 'ignored' }))!.status, 200)
+    assert.deepEqual(calls[0], { command: 'playlist-add', payload: { ...good, confirm: true } })
+  })
+
   await test('playlist-create: a name, a folder (or none), the tracks AND confirm:true; only those fields reach Python', async () => {
     const { handler, calls } = makeHandler({ 'playlist-create': { ok: true } })
     const url = '/api/rekordbox-review/playlist-create'

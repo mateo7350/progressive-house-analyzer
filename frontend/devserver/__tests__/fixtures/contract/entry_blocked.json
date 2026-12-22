@@ -16,7 +16,7 @@
   "statusDetail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
   "flags": [],
   "eligible": false,
-  "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en Review).",
+  "eligibilityReason": "Compás sin resolver: Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá. (necesita tu respuesta en «Para revisar»).",
   "manualEdit": false,
   "proposedCues": 0,
   "stale": false,

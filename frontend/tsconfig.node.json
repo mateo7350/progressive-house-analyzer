@@ -34,6 +34,7 @@
     "src/library/destinationLogic.ts",
     "src/library/playlistOrderLogic.ts",
     "src/library/newPlaylistLogic.ts",
+    "src/library/addToPlaylistLogic.ts",
     "src/texts/*.ts", "src/prepare/unsavedMarks.ts",
     "src/prepare/reviewWaveformAdapter.ts",
     "src/prepare/vocalLogic.ts",

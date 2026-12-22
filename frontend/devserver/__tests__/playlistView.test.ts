@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  flattenTree, formatDuration, junction, matchesQuery, nextSort, phasePlaylists, rowsFor, segmentsOf, sortRows, type TrackRow,
+  flattenTree, formatAdded, formatDuration, junction, matchesAdded, matchesQuery, nextSort, phasePlaylists, rowsFor, segmentsOf, sortRows, type TrackRow,
 } from '../../src/library/playlistView'
 import type { PlaylistView } from '../../src/api/reviewSchemas'
 import type { PlaylistGroup, ReviewEntry } from '../../src/prepare/reviewLogic'
@@ -66,4 +66,43 @@ void test('tree, phases, search and duration', () => {
   assert.equal(formatDuration(65), '1:05')
   assert.equal(formatDuration(3725), '1:02:05')
   assert.equal(formatDuration(null), '—')
+})
+
+void test('formatAdded: day/month/year, and a track with no date says so', () => {
+  assert.equal(formatAdded('2026-10-25'), '25/10/2026')
+  assert.equal(formatAdded(null), '—')
+  assert.equal(formatAdded('not a date'), '—')
+})
+
+void test('matchesAdded: the filters of «Agregados», and a track with no date only passes «cualquier fecha»', () => {
+  const today = '2026-12-22'
+  assert.equal(matchesAdded(null, 'any', today), true)
+  assert.equal(matchesAdded(null, 'last30', today), false)
+  assert.equal(matchesAdded(null, 'older180', today), false)
+  assert.equal(matchesAdded('2026-11-22', 'last30', today), true, '30 days ago is still inside')
+  assert.equal(matchesAdded('2026-11-21', 'last30', today), false)
+  assert.equal(matchesAdded('2026-09-23', 'last90', today), true, '90 days ago is still inside')
+  assert.equal(matchesAdded('2026-09-22', 'last90', today), false)
+  assert.equal(matchesAdded('2026-06-25', 'older180', today), false, '180 days ago is not older than 6 months yet')
+  assert.equal(matchesAdded('2026-06-24', 'older180', today), true)
+  assert.equal(matchesAdded('garbage', 'last30', today), false)
+})
+
+void test('nextSort on the date: newest first, then oldest first, then the playlist order', () => {
+  const first = nextSort(null, 'added')
+  assert.deepEqual(first, { column: 'added', descending: true })
+  const second = nextSort(first, 'added')
+  assert.deepEqual(second, { column: 'added', descending: false })
+  assert.equal(nextSort(second, 'added'), null)
+  assert.deepEqual(nextSort(null, 'bpm'), { column: 'bpm', descending: false }, 'the other columns still start ascending')
+})
+
+void test('sortRows by date puts the newest first and the tracks with no date last', () => {
+  const dated = [
+    { ...rows()[0]!, title: 'old', addedDate: '2025-10-13' },
+    { ...rows()[0]!, title: 'none', addedDate: null },
+    { ...rows()[0]!, title: 'new', addedDate: '2026-10-25' },
+  ] as TrackRow[]
+  assert.deepEqual(sortRows(dated, { column: 'added', descending: true }).map((r) => r.title), ['new', 'old', 'none'])
+  assert.deepEqual(sortRows(dated, { column: 'added', descending: false }).map((r) => r.title), ['old', 'new', 'none'])
 })

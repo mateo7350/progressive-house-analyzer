@@ -8,7 +8,7 @@
    "108424102"
   ],
   "previewHashes": {
-   "108424102": "8b575098a699bb53779ed76b8c66af1a80d944527cf98f20d157efd53f5ce428"
+   "108424102": "3e77c693f9a26c10f883c6e2989369907bbbb7257d6dcf96037b053c75468d63"
   },
   "confirm": true
  },
@@ -83,64 +83,64 @@
      ],
      "insert": [
       {
-       "in_ms": 3941,
+       "in_ms": 5877,
        "color": 5,
        "comment": "PHA 400",
-       "row_uuid": "01496b5c-cef6-4d9c-b730-df9fdd3b6d22"
+       "row_uuid": "f4651b3f-620e-4e27-86c9-8b29ba02bcdb"
       },
       {
-       "in_ms": 158780,
+       "in_ms": 114264,
+       "color": 3,
+       "comment": "PHA 300",
+       "row_uuid": "1841f8f0-ef8a-49a7-953e-68e415720059"
+      },
+      {
+       "in_ms": 160716,
        "color": 0,
        "comment": "PHA 010",
-       "row_uuid": "62caa184-0f58-4fcb-be6f-08d88f9767fe"
+       "row_uuid": "33d3c8c9-f963-4442-a971-70f19654cf60"
       },
       {
-       "in_ms": 220716,
-       "color": 1,
-       "comment": "PHA 100",
-       "row_uuid": "5844ee9f-a31e-400e-ba58-56d66e01541f"
-      },
-      {
-       "in_ms": 251684,
+       "in_ms": 207167,
        "color": 3,
        "comment": "PHA 300",
-       "row_uuid": "cec9aef3-2a3f-457c-b194-72fba8adad4a"
+       "row_uuid": "95ae21e8-b2a5-46a9-9c0e-52b127c3baa1"
       },
       {
-       "in_ms": 282651,
+       "in_ms": 222651,
        "color": 1,
        "comment": "PHA 100",
-       "row_uuid": "d87a8d20-a40c-469d-b021-03fc7a024d77"
+       "row_uuid": "4a5fd757-0d8a-4766-be56-44ba712912f8"
       },
       {
-       "in_ms": 298135,
-       "color": 3,
-       "comment": "PHA 300",
-       "row_uuid": "93e90f70-3f92-40d6-aa8b-04f3d1a31a58"
+       "in_ms": 253619,
+       "color": 4,
+       "comment": "PHA 000",
+       "row_uuid": "1a4e1d38-b3b0-48c0-a58b-8914a50fd258"
       },
       {
-       "in_ms": 329103,
+       "in_ms": 331039,
        "color": 0,
        "comment": "PHA 010",
-       "row_uuid": "c2349444-7571-4d9d-b74e-3991f6924f13"
+       "row_uuid": "211351c4-d2af-46d7-b129-4636631099e6"
       },
       {
-       "in_ms": 344587,
+       "in_ms": 346522,
        "color": 3,
        "comment": "PHA 300",
-       "row_uuid": "e9de96c3-9974-4a14-bafc-bd502fdd1ff9"
+       "row_uuid": "10c45f49-c787-47f5-9f43-d4433ff3b9c0"
       },
       {
-       "in_ms": 375555,
+       "in_ms": 362006,
        "color": 1,
        "comment": "PHA 100",
-       "row_uuid": "005648e3-0f7a-4980-ac5e-8a766524853d"
+       "row_uuid": "81172d3b-52d7-4843-b46d-0a010281c91c"
       },
       {
-       "in_ms": 483942,
+       "in_ms": 485878,
        "color": 5,
        "comment": "PHA 400",
-       "row_uuid": "e1390116-3836-40d0-a415-886a9f4dfb85"
+       "row_uuid": "2834d5f3-477b-4c0d-865e-dd9067283125"
       }
      ]
     },
@@ -149,7 +149,7 @@
   },
   "writtenCount": 1,
   "pendingCount": 0,
-  "message": "Se escribió 1 tema(s) en Rekordbox."
+  "message": "Se escribió 1 track(s) en Rekordbox."
  },
  "note": null
 }

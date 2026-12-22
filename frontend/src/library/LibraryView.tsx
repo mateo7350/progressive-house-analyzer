@@ -19,10 +19,11 @@ import PlaylistTree from './PlaylistTree'
 import PlaylistTable from './PlaylistTable'
 import PhasesView from './PhasesView'
 import { ColorLegend } from './trackBits'
-import { flattenTree, formatDuration, matchesQuery, nextSort, phasePlaylists, playlistNode, PLAYLIST_PREFIX, rowsFor, sortRows, totalSeconds, type Sort, type TrackRow } from './playlistView'
+import { ADDED_FILTERS, flattenTree, formatDuration, matchesAdded, matchesQuery, nextSort, phasePlaylists, playlistNode, PLAYLIST_PREFIX, rowsFor, sortRows, totalSeconds, type AddedFilter, type Sort, type TrackRow } from './playlistView'
 import TrackDetail from './TrackDetail'
 import PlaylistOrderEditor from './PlaylistOrderEditor'
 import NewPlaylistPanel from './NewPlaylistPanel'
+import AddToPlaylistPanel from './AddToPlaylistPanel'
 import SectionGroundTruthEditor from '../prepare/SectionGroundTruthEditor'
 import { splitArtistTitle } from '../prepare/reviewLogic'
 import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend, withoutPlaylist } from './libraryUnanalyzedLogic'
@@ -107,6 +108,9 @@ export default function LibraryView({
   const [viewVersion, setViewVersion] = useState(0)
   const [editingOrder, setEditingOrder] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [adding, setAdding] = useState(false)
+  // when the track joined the collection: to look at what is new, or to leave the old ones aside
+  const [addedFilter, setAddedFilter] = useState<AddedFilter>('any')
   const [viewError, setViewError] = useState('')
   useEffect(() => {
     let cancelled = false
@@ -405,14 +409,16 @@ export default function LibraryView({
   const listed = selection === PENDING_SELECTION ? [] : rowsFor(selection, view, review.entries, review.groups, qi, review.loading && review.entries.length === 0)
   const inOrder = !!node
   const canEditOrder = mode === 'playlist' && node?.kind === 'playlist' && !selectMode
-  const orderEditorOpen = editingOrder && canEditOrder && !!node && !!view && !creating
+  const orderEditorOpen = editingOrder && canEditOrder && !!node && !!view && !creating && !adding
   const canCreate = mode === 'playlist' && !selectMode && !!view
-  const creatorOpen = creating && canCreate
-  const matches = (row: TrackRow) => matchesQuery(row, query) && (!sectionsFilter || row.sections === sectionsFilter)
+  const creatorOpen = creating && canCreate && !adding
+  const adderOpen = adding && canCreate
+  const today = new Date().toISOString().slice(0, 10)
+  const matches = (row: TrackRow) => matchesQuery(row, query) && (!sectionsFilter || row.sections === sectionsFilter) && matchesAdded(row.addedDate, addedFilter, today)
   const rows = sortRows(listed.filter(matches), sort)
   // Imports PHA has not analyzed have no sections.
   const unanalyzedListed = selection === null || selection === PENDING_SELECTION ? unanalyzedImports : selection === NO_PLAYLIST_GROUP ? loose : []
-  const filteredUnanalyzedImports = sectionsFilter ? [] : unanalyzedListed.filter((t) => matchesQuery({ title: t.title ?? '', artist: t.artist }, query))
+  const filteredUnanalyzedImports = sectionsFilter || addedFilter !== 'any' ? [] : unanalyzedListed.filter((t) => matchesQuery({ title: t.title ?? '', artist: t.artist }, query))
   const phases = phasePlaylists(view).map(({ phase, node: n }) => ({ phase, rows: n ? rowsFor(PLAYLIST_PREFIX + n.id, view, review.entries, review.groups, qi, review.loading && review.entries.length === 0) : null }))
   const opened = (mode === 'phases' ? phases.flatMap((p) => p.rows ?? []) : listed).find((r) => r.rowKey === openKey)
   const playlistsOf = (row: TrackRow) => row.contentId && view
@@ -493,6 +499,11 @@ export default function LibraryView({
           />
         </label>
         <input placeholder={T.library.libraryView.buscarTituloOArtista} value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, maxWidth: 260 }} />
+        {mode === 'playlist' && (
+          <select data-added-filter aria-label={T.library.addedFilter.etiqueta} value={addedFilter} onChange={(e) => setAddedFilter(e.target.value as AddedFilter)} style={{ ...inputStyle, width: 'auto', maxWidth: 220 }}>
+            {ADDED_FILTERS.map((f) => <option key={f} value={f}>{T.library.addedFilter[f]}</option>)}
+          </select>
+        )}
         {query.trim() !== '' && (
           <span style={{ ...pillStyle(colors.accentWash, colors.accentHover), display: 'flex', alignItems: 'center', gap: 6 }}>
             {T.library.libraryView.filtroActivo}{query}"
@@ -509,8 +520,9 @@ export default function LibraryView({
           <span style={{ fontSize: 11.5, color: colors.warn }}>{T.library.libraryView.rekordboxEstaAbiertoCerraloPara}</span>
         )}
         {checkState === 'error' && <LoadingErrorNotice message={checkMessage} />}
-        {canCreate && <button style={creatorOpen ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => { setEditingOrder(false); setCreating(!creatorOpen) }}>{T.library.newPlaylistPanel.nuevaPlaylist}</button>}
-        {canEditOrder && <button style={orderEditorOpen ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => { setCreating(false); setEditingOrder(!orderEditorOpen) }}>{T.library.playlistOrderEditor.cambiarElOrden}</button>}
+        {canCreate && <button style={creatorOpen ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => { setEditingOrder(false); setAdding(false); setCreating(!creatorOpen) }}>{T.library.newPlaylistPanel.nuevaPlaylist}</button>}
+        {canCreate && <button style={adderOpen ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => { setEditingOrder(false); setCreating(false); setAdding(!adderOpen) }}>{T.library.addToPlaylistPanel.agregarAUnaPlaylist}</button>}
+        {canEditOrder && <button style={orderEditorOpen ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => { setCreating(false); setAdding(false); setEditingOrder(!orderEditorOpen) }}>{T.library.playlistOrderEditor.cambiarElOrden}</button>}
         {mode === 'playlist' && <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
           {selectMode ? T.library.libraryView.cancelarSeleccion : T.library.libraryView.seleccionarTemas}
         </button>}
@@ -664,7 +676,9 @@ export default function LibraryView({
           1-row search result is a 1-row-tall box, not an empty 1000px one) and the PAGE's own scroll (AppShell's
           <main style={{overflow:'auto'}}>) is what moves through a long list - Ctrl+F and normal scroll both work
           again, same as any other page. */}
-      {creatorOpen && view ? (
+      {adderOpen && view ? (
+        <AddToPlaylistPanel view={view} initialPlaylistId={node?.kind === 'playlist' ? node.id : null} onClose={() => setAdding(false)} onAdded={() => setViewVersion((v) => v + 1)} />
+      ) : creatorOpen && view ? (
         <NewPlaylistPanel view={view} onClose={() => setCreating(false)} onCreated={(id) => { setViewVersion((v) => v + 1); setPlaylist(PLAYLIST_PREFIX + id) }} />
       ) : orderEditorOpen && node && view ? (
         <PlaylistOrderEditor key={node.id} playlistId={node.id} name={node.name} contentIds={node.contentIds} tracks={view.tracks} onClose={() => setEditingOrder(false)} onSaved={() => setViewVersion((v) => v + 1)} />

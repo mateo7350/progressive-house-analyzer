@@ -265,6 +265,12 @@ export const PlaylistEditSchema = z.object({
   added: z.array(str),
   backup: str,
 }) as unknown as z.ZodType<{ playlistId: string; order: string[]; removed: string[]; added: string[]; backup: string }>
+export const PlaylistAddSchema = z.object({
+  playlistId: str,
+  order: z.array(str),
+  added: z.array(str),
+  backup: str,
+}) as unknown as z.ZodType<{ playlistId: string; order: string[]; added: string[]; backup: string }>
 export const PlaylistCreateSchema = z.object({
   playlistId: str,
   name: str,
@@ -282,6 +288,7 @@ export const PlaylistViewSchema = z.object({
   tree: z.array(z.object({ id: str, name: str, kind: z.enum(['folder', 'playlist', 'smart']), parentId: strNull, contentIds: z.array(str) })),
   tracks: z.record(str, z.object({
     artist: str, title: str, bpm: numNull, key: strNull, rating: numNull, color: strNull, durationSeconds: numNull, path: str,
+    addedDate: strNull.optional(),
     cues: z.array(z.object({ ms: num, color: strNull, comment: str })),
     planned: z.array(z.object({ ms: num, color: str })).nullable(),
   })),

@@ -1,14 +1,14 @@
 // «Nueva playlist»: name, where it goes (the start or an existing folder) and, optionally, the tracks. One confirmed write
 // (reviewApi.playlistCreate: all-or-nothing, with a backup, in Python). The rules are in newPlaylistLogic.ts.
 import { useMemo, useState } from 'react'
-import { colors, inputStyle, buttonPrimary, buttonDisabled, buttonSecondary, buttonSmall } from '../app/theme'
+import { colors, inputStyle, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
 import { reviewApi } from '../prepare/reviewApi'
 import type { PlaylistView } from '../api/reviewSchemas'
-import { folderOptions, nameProblem, pickable, toggleTrack } from './newPlaylistLogic'
+import { folderOptions, nameProblem } from './newPlaylistLogic'
+import TrackPicker from './TrackPicker'
 import { T } from '../texts'
 
 type Phase = 'editing' | 'confirming' | 'saving' | 'saved'
-const MAX_LISTED = 120
 
 export default function NewPlaylistPanel({ view, onClose, onCreated }: {
   view: PlaylistView
@@ -20,12 +20,10 @@ export default function NewPlaylistPanel({ view, onClose, onCreated }: {
   const [name, setName] = useState('')
   const [parentId, setParentId] = useState<string | null>(null)
   const [picked, setPicked] = useState<string[]>([])
-  const [query, setQuery] = useState('')
   const [phase, setPhase] = useState<Phase>('editing')
   const [error, setError] = useState('')
   const [createdName, setCreatedName] = useState('')
   const folders = useMemo(() => folderOptions(view.tree, t.alPrincipio), [view.tree, t.alPrincipio])
-  const matches = useMemo(() => pickable(view.tracks, query), [view.tracks, query])
   const problem = nameProblem(name, parentId, view.tree)
   const canCreate = problem === null
   const problemText = problem === 'invalid' ? t.nombreInvalido : problem === 'repeated' ? t.nombreRepetido : name.trim() === '' && name !== '' ? t.nombreVacio : ''
@@ -74,22 +72,7 @@ export default function NewPlaylistPanel({ view, onClose, onCreated }: {
           {problemText && <div role="alert" data-new-playlist-problem style={{ fontSize: 12, color: colors.warn, marginBottom: 8 }}>{problemText}</div>}
 
           <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 4 }}>{t.temas}</div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
-            <input style={{ ...inputStyle, flex: '1 1 260px' }} value={query} placeholder={t.buscar} disabled={!editing} onChange={(e) => setQuery(e.target.value)} />
-            <span data-new-playlist-count style={{ fontSize: 12, color: colors.textDim }}>{t.elegidos(picked.length)}</span>
-            {picked.length > 0 && <button style={buttonSmall} disabled={!editing} onClick={() => setPicked([])}>{t.quitarTodos}</button>}
-          </div>
-          <div data-new-playlist-tracks style={{ maxHeight: 280, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
-            {matches.slice(0, MAX_LISTED).map((m) => (
-              <label key={m.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '5px 10px', fontSize: 12, borderBottom: `1px solid ${colors.rowDivider}`, cursor: editing ? 'pointer' : 'default' }}>
-                <input type="checkbox" checked={picked.includes(m.id)} disabled={!editing} onChange={() => setPicked(toggleTrack(picked, m.id))} />
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><b>{m.title || T.library.libraryView.sinTitulo}</b> <span style={{ color: colors.textDim }}>{m.artist}</span></span>
-                {picked.includes(m.id) && <span style={{ color: colors.textFaint }}>{picked.indexOf(m.id) + 1}</span>}
-              </label>
-            ))}
-            {matches.length === 0 && <div style={{ padding: 10, fontSize: 12, color: colors.textFaint }}>{t.sinCoincidencias}</div>}
-          </div>
-          {matches.length > MAX_LISTED && <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 4 }}>{t.mostrando(MAX_LISTED, matches.length)}</div>}
+          <TrackPicker tracks={view.tracks} picked={picked} onChange={setPicked} disabled={!editing} countText={t.elegidos(picked.length)} />
 
           <div style={{ marginTop: 14 }}>
             {editing && <button style={canCreate ? buttonPrimary : buttonDisabled} disabled={!canCreate} onClick={() => setPhase('confirming')}>{t.crear}</button>}

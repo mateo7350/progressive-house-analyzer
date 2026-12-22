@@ -25,6 +25,8 @@ export interface TrackRow {
   rating: number | null
   color: string | null
   durationSeconds: number | null
+  /** The day Rekordbox says the track joined the collection (YYYY-MM-DD); null when it does not say. */
+  addedDate: string | null
   /** The cues the strip draws: Rekordbox's own, or the ones PHA would write when Rekordbox does not have them yet. */
   cues: StripCue[]
   pending: boolean
@@ -57,7 +59,7 @@ function makeRow(rowKey: string, contentId: string | null, entry: ReviewEntry | 
   return {
     rowKey, contentId, entry, rb,
     title: named.title || '—', artist: named.artist,
-    bpm: rb?.bpm ?? null, tone: rb?.key ?? null, rating: rb?.rating ?? null, color: rb?.color ?? null, durationSeconds,
+    bpm: rb?.bpm ?? null, tone: rb?.key ?? null, rating: rb?.rating ?? null, color: rb?.color ?? null, durationSeconds, addedDate: rb?.addedDate ?? null,
     cues, pending, segments: segmentsOf(cues, durationSeconds),
     voice: cues.length ? cues.some((c) => c.color === 'pink') : null,
     sections: entry ? sectionsOf(entry) : null,
@@ -90,13 +92,14 @@ export function matchesQuery(row: Pick<TrackRow, 'title' | 'artist'>, query: str
 }
 
 // ------------------------------------------------------------------ sorting: only what the screen shows
-export type SortColumn = 'title' | 'artist' | 'bpm' | 'tone' | 'rating' | 'color' | 'duration' | 'voice' | 'sections' | 'status'
+export type SortColumn = 'title' | 'artist' | 'bpm' | 'tone' | 'rating' | 'color' | 'duration' | 'added' | 'voice' | 'sections' | 'status'
 export interface Sort { column: SortColumn; descending: boolean }
 
-/** A click on a header: ascending, descending, back to the playlist's own order. */
+/** A click on a header: ascending, descending, back to the playlist's own order. The date starts with the newest. */
 export function nextSort(current: Sort | null, column: SortColumn): Sort | null {
-  if (current?.column !== column) return { column, descending: false }
-  return current.descending ? null : { column, descending: true }
+  const first = column === 'added'
+  if (current?.column !== column) return { column, descending: first }
+  return current.descending === first ? { column, descending: !first } : null
 }
 
 // Rekordbox's own key spellings, in wheel order (1A, 1B, 2A, ...), so sorting by key keeps neighbours together.
@@ -116,6 +119,7 @@ function sortValue(row: TrackRow, column: SortColumn): string | number | null {
     case 'rating': return row.rating
     case 'color': return row.color ? COLOR_ORDER.indexOf(row.color) : null
     case 'duration': return row.durationSeconds
+    case 'added': return row.addedDate
     case 'voice': return row.voice === null ? null : row.voice ? 0 : 1
     case 'sections': return row.sections ? Object.keys(SECTIONS_LABEL).indexOf(row.sections) : null
     case 'status': return row.status.label === '—' ? null : row.status.label
@@ -144,6 +148,26 @@ export function junction(a: TrackRow, b: TrackRow): Junction {
     lastColorA: a.segments.at(-1)?.color ?? null,
     firstColorB: b.segments[0]?.color ?? null,
   }
+}
+
+// ------------------------------------------------------------------ when a track joined the collection
+export type AddedFilter = 'any' | 'last30' | 'last90' | 'older180'
+export const ADDED_FILTERS: AddedFilter[] = ['any', 'last30', 'last90', 'older180']
+const DAY_MS = 86_400_000
+
+/** «25/10/2026» for 2026-10-25; a track with no date says «—». */
+export function formatAdded(iso: string | null): string {
+  const m = iso ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso) : null
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'
+}
+
+/** Whether a track passes the «Agregados» filter. A track with no date passes only «cualquier fecha». `today` is YYYY-MM-DD. */
+export function matchesAdded(addedDate: string | null, filter: AddedFilter, today: string): boolean {
+  if (filter === 'any') return true
+  if (!addedDate) return false
+  const age = Math.floor((Date.parse(today) - Date.parse(addedDate)) / DAY_MS)
+  if (Number.isNaN(age)) return false
+  return filter === 'last30' ? age <= 30 : filter === 'last90' ? age <= 90 : age > 180
 }
 
 export function formatDuration(seconds: number | null): string {
