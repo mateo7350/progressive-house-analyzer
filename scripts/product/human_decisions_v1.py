@@ -51,7 +51,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 from pha_data_paths_v1 import HUMAN_DECISIONS_DIR as DEFAULT_STORE_DIR  # noqa: E402
 import decision_origin_v1 as dor  # noqa: E402
-from texts_v1 import TXT  # noqa: E402
+from plan_texts_v1 import PTXT  # noqa: E402
 
 KINDS = ("voz", "frase", "compas", "cue", "seccion")
 CLOSING_ANSWERS = ("no_se_puede",)  # closes the question, adopts the conservative default, leaves Review
@@ -79,19 +79,19 @@ CUE_DELETE_TIPO = "borrado"
 # conflict VISIBLE for the no-silent-conflicts invariant)
 PHASE_REPLACED_REASON = {
     "stale": {
-        "compas": TXT.human_decisions_v1.tu_respuesta_de_compas_es,
-        "frase": TXT.human_decisions_v1.tu_respuesta_de_frase_es,
+        "compas": PTXT.human_decisions_v1.tu_respuesta_de_compas_es,
+        "frase": PTXT.human_decisions_v1.tu_respuesta_de_frase_es,
     },
     "bar_conflict": {
-        "compas": TXT.human_decisions_v1.tu_respuesta_de_compas_contradice,
-        "frase": TXT.human_decisions_v1.tu_respuesta_de_frase_no,
+        "compas": PTXT.human_decisions_v1.tu_respuesta_de_compas_contradice,
+        "frase": PTXT.human_decisions_v1.tu_respuesta_de_frase_no,
     },
 }
 
 CUE_REPLACED_REASON = {
-    "move_or_pin_not_reconciled": TXT.human_decisions_v1.un_cue_que_moviste_o,
-    "delete_first_cue": TXT.human_decisions_v1.habias_borrado_el_primer_cue,
-    "legacy_phase_override_not_reconciled": TXT.human_decisions_v1.un_corrimiento_de_fase_manual,
+    "move_or_pin_not_reconciled": PTXT.human_decisions_v1.un_cue_que_moviste_o,
+    "delete_first_cue": PTXT.human_decisions_v1.habias_borrado_el_primer_cue,
+    "legacy_phase_override_not_reconciled": PTXT.human_decisions_v1.un_corrimiento_de_fase_manual,
 }
 
 
@@ -280,7 +280,7 @@ def pending_listen(content_id: str, directory: Path | None = None) -> dict | Non
 def record_cue_delete(content_id: str, seconds: float, grid_beat_index: int, state_bits: str, grid_fingerprint_value: str | None,
                       plan_origin: int = 0, directory: Path | None = None) -> dict:
     return record(content_id, "cue", grid_beat_index=grid_beat_index, seconds=seconds, plan_origin=plan_origin,
-                  question=TXT.human_decisions_v1.quitaste_este_cue_en_review, answer="si", tipo=CUE_DELETE_TIPO,
+                  question=PTXT.human_decisions_v1.quitaste_este_cue_en_review, answer="si", tipo=CUE_DELETE_TIPO,
                   grid_fingerprint_value=grid_fingerprint_value, directory=directory, extra={"state_bits": state_bits})
 
 

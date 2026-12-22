@@ -9,17 +9,20 @@ the app "nothing changed, just re-stamp them" this command PROVES it:
           stored one BYTE FOR BYTE as canonical JSON, not counting the fingerprints block and ``computed_at``. It also
           checks that the only fingerprint that moved is ``code_fingerprint`` and that the real data was not touched.
           Writes output/restamp_verify_v1/<stamp>/report.json. Exit 0 only when EVERY plan is identical.
+  accept  writes the RECOMPUTED plans into the real store, also when they differ from the stored ones (what a person looked
+          at and approved): needs ``--mate-ok``, a copy of the whole real store first (output/restamp_verify_v1/<stamp>/
+          real_plans_before), and only takes a plan whose audio/grid/decisions fingerprints still match; every write is read back.
   apply   re-stamps the REAL plans, and ONLY when: the report says identical, it was made for the code as it is now, the
           real plan files are exactly as they were when it was made, and ``--mate-ok`` is given (mate's explicit OK;
-          this command never decides that). Without ``--mate-ok`` it only prints what it would do. Only plans whose stored
-          ``code_fingerprint`` equals the fingerprint of ``--old-rev`` are touched; a plan that was stale for another
-          reason stays as it is. Each rewrite keeps harm_plan_store_v1's atomic write and its .bak copy.
+          this command never decides that). Without ``--mate-ok`` it only prints what it would do. Only plans the report
+          proved identical are touched. Each rewrite keeps harm_plan_store_v1's atomic write and its .bak copy.
 
 If anything differs: nothing is re-stamped, the report lists the plans and what changed, and the answer is to stop and
 look. Run with the interpreter that has librosa (.venv):
 
-    python scripts/product/plan_restamp_verify_v1.py check --old-rev <git rev before the cleanup>
-    python scripts/product/plan_restamp_verify_v1.py apply --old-rev <same rev> --mate-ok
+    python scripts/product/plan_restamp_verify_v1.py check [--baseline --old-rev <git rev before the cleanup>]
+    python scripts/product/plan_restamp_verify_v1.py apply --mate-ok   # identical only
+    python scripts/product/plan_restamp_verify_v1.py accept --mate-ok   # recomputed, differences approved
 """
 from __future__ import annotations
 
@@ -109,10 +112,12 @@ def refusal(report: dict, real: Path, new_code_fp: str, mate_ok: bool) -> str | 
     return None
 
 
-def restamp(real: Path, verified: set[str], old_code_fp: str, new_code_fp: str, apply: bool) -> dict:
-    """Moves ``code_fingerprint`` of every VERIFIED-identical real plan that carries `old_code_fp` to `new_code_fp`.
-    Nothing else in the document changes. A plan that is not verified, or has another fingerprint (stale for another
-    reason), is counted and left alone."""
+def restamp(real: Path, verified: set[str], new_code_fp: str, apply: bool) -> dict:
+    """Moves ``code_fingerprint`` of every VERIFIED-identical real plan to `new_code_fp`. Nothing else in the document
+    changes. "Identical" already means the recomputed plan equals the stored one in everything but the code fingerprint
+    (compare_stores), so a plan that was stale for another reason is never in `verified`. A plan that is not verified is
+    counted and left alone. This is the ONLY way a stored plan gets a new code fingerprint without being recomputed: the
+    recomputation happened, in the sandbox, and matched."""
     import harm_plan_store_v1 as hps
     done, skipped = [], []
     for p in plan_files(real):
@@ -121,7 +126,7 @@ def restamp(real: Path, verified: set[str], old_code_fp: str, new_code_fp: str, 
             continue
         doc = json.loads(p.read_text(encoding="utf-8"))
         fps = doc.get("fingerprints")
-        if not fps or fps.get("code_fingerprint") != old_code_fp:
+        if not fps:
             skipped.append(p.stem)
             continue
         new_fps = {**fps, "code_fingerprint": new_code_fp}
@@ -129,6 +134,58 @@ def restamp(real: Path, verified: set[str], old_code_fp: str, new_code_fp: str, 
             hps._write(p.stem, {**doc, "fingerprints": new_fps}, real)
         done.append(p.stem)
     return {"restamped": done, "left_alone": skipped, "applied": apply}
+
+
+def accept_refusal(report: dict, real: Path, new_code_fp: str, mate_ok: bool) -> str | None:
+    """Why `accept` must not write (None = it may). Unlike `apply`, the report does NOT have to be identical: accepting is
+    for the case where the recomputed plans differ and the differences were looked at (and approved) by a person."""
+    if report.get("batch", {}).get("n_errors"):
+        return "the recompute had errors: nothing is accepted"
+    if report.get("new_code_fingerprint") != new_code_fp:
+        return "the report was made for different code than the code that is there now: run check again"
+    if report.get("real_plans_state") != store_state(real):
+        return "the real plan files changed since the report was made: run check again"
+    if not report.get("real_data_untouched", False):
+        return "the check itself touched real data: it is not trusted"
+    if not mate_ok:
+        return "mate's OK (--mate-ok) is required to write"
+    return None
+
+
+def accept_plans(real: Path, sandbox: Path, results: list[dict], new_code_fp: str, decisions_fp_of, apply: bool,
+                 backup_dir: Path | None = None) -> dict:
+    """Replaces the real stored plans with the ones RECOMPUTED in the sandbox (recompute -> compare -> accept).
+    A plan is accepted only when the recompute moved nothing but the code fingerprint among the fingerprints (same audio, same
+    grid), carries the code fingerprint of the code that is there now, and its decisions fingerprint is still what the real
+    decisions give today (a decision answered since the check means the recompute is old). Before writing, the whole real store
+    is copied to `backup_dir`; each write keeps harm_plan_store_v1's atomic write and .bak; every written plan is read back
+    and compared with the sandbox document."""
+    import harm_plan_store_v1 as hps
+    todo, left = [], []
+    for r in results:
+        cid = r["content_id"]
+        if r["result"] not in ("identical", "differs") or not r.get("fingerprints_ok"):
+            left.append({"content_id": cid, "why": r["result"] if r["result"] != "differs" else "another fingerprint moved"})
+            continue
+        doc = json.loads((sandbox / f"{cid}.json").read_text(encoding="utf-8"))
+        fps = doc.get("fingerprints") or {}
+        if fps.get("code_fingerprint") != new_code_fp:
+            left.append({"content_id": cid, "why": "recomputed with other code"})
+        elif fps.get("decisions_fingerprint") != decisions_fp_of(cid):
+            left.append({"content_id": cid, "why": "a decision changed since the check"})
+        else:
+            todo.append((cid, doc))
+    out = {"accepted": [c for c, _ in todo], "left_alone": left, "applied": apply, "backup": None, "readback_ok": None}
+    if not apply:
+        return out
+    if backup_dir is None:
+        raise ValueError("a backup directory is required to write")
+    shutil.copytree(real, backup_dir)
+    for cid, doc in todo:
+        hps._write(cid, doc, real)
+    out["backup"] = str(backup_dir)
+    out["readback_ok"] = all(hps.load(cid, real) == doc for cid, doc in todo)
+    return out
 
 
 def install_old_code(rev: str) -> list[str]:
@@ -188,7 +245,6 @@ def run_check(old_rev: str, only: list[str] | None = None, baseline: bool = Fals
     import harm_feature_cache_v1 as hfc
     import audio_probe as ap
     import pha_data_paths_v1 as pdp
-    import restamp_harm_plans_v1 as rhp
     import track_fingerprint_v1 as tf
 
     real_plans = pdp.HARM_PLAN_STORE_DIR
@@ -207,7 +263,7 @@ def run_check(old_rev: str, only: list[str] | None = None, baseline: bool = Fals
                "rekordbox_write_snapshots": pdp.REKORDBOX_WRITE_SNAPSHOT_DIR}
     before = {k: _tree_state(v) for k, v in watched.items() if v.is_dir()}
     state_before = store_state(real_plans)
-    old_fp, new_fp = rhp.code_fingerprint_at(old_rev), tf.code_fingerprint()
+    new_fp = tf.code_fingerprint()
 
     import harm_library_batch_v1 as hlb
     new_store, batch = _sandbox_batch(hlb, hfc, ap, pdp, sbx, only, "new_code")
@@ -231,14 +287,12 @@ def run_check(old_rev: str, only: list[str] | None = None, baseline: bool = Fals
     if only:
         results = [r for r in results if r["content_id"] in set(only)]
     after = {k: _tree_state(v) for k, v in watched.items() if v.is_dir()}
-    carrying_old = [p.stem for p in plan_files(real_plans)
-                    if (json.loads(p.read_text(encoding="utf-8")).get("fingerprints") or {}).get("code_fingerprint") == old_fp]
-    report = {"stamp": stamp, "old_rev": old_rev, "old_code_fingerprint": old_fp, "new_code_fingerprint": new_fp,
+    report = {"stamp": stamp, "old_rev": old_rev, "new_code_fingerprint": new_fp,
               "sandbox": str(sbx), "batch": {k: batch[k] for k in ("total", "counts", "n_errors")},
               "n_plans": len(results), "n_identical": sum(r["result"] == "identical" for r in results),
               "n_not_in_batch": sum(r["result"] == "not_in_batch" for r in results),
               "identical": all_identical(results) and batch["n_errors"] == 0,
-              "carrying_old_fingerprint": len(carrying_old), "baseline": base_info,
+              "baseline": base_info,
               "real_data_untouched": before == after and state_before == store_state(real_plans),
               "real_plans_state": state_before, "results": results}
     out = REPORT_ROOT / stamp
@@ -254,7 +308,6 @@ def summary(report: dict) -> str:
     lines = [f"plans compared: {report['n_plans']}  identical: {report['n_identical']}  not recalculated by the batch (duplicates): "
              f"{report['n_not_in_batch']}  differing/missing: {len(bad) - report['n_not_in_batch']}",
              f"batch errors: {report['batch']['n_errors']}   real data untouched: {report['real_data_untouched']}",
-             f"plans carrying the pre-change fingerprint ({report['old_rev']}): {report['carrying_old_fingerprint']}",
              *( [f"BASELINE (code before the cleanup vs code now): identical={report['baseline']['old_code_vs_new_code_identical']}, "
                 f"{report['baseline']['n_old_vs_new_differing']} plans differ between the two recomputations; stored plans that "
                 f"already differ from what the OLD code computes: {report['baseline']['n_real_vs_old_code_differing']}"]
@@ -267,8 +320,8 @@ def summary(report: dict) -> str:
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap_ = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap_.add_argument("command", choices=("check", "apply"))
-    ap_.add_argument("--old-rev", required=True, help="git revision of the code BEFORE the cleanup")
+    ap_.add_argument("command", choices=("check", "apply", "accept"))
+    ap_.add_argument("--old-rev", default="HEAD", help="git revision of the code BEFORE the cleanup (only for --baseline)")
     ap_.add_argument("--baseline", action="store_true", help="check: also recompute with the code as it was at --old-rev")
     ap_.add_argument("--content-id", action="append", default=None, help="check only these plans (a trial run)")
     ap_.add_argument("--report", type=Path, default=None, help="apply: the report to trust (default: the latest)")
@@ -281,18 +334,32 @@ def main(argv=None) -> int:
         return 0 if report["identical"] else 1
     os.environ["PHA_REAL_DATA_ACCESS"] = "1"
     import pha_data_paths_v1 as pdp
-    import restamp_harm_plans_v1 as rhp
     import track_fingerprint_v1 as tf
+    if args.command == "accept":
+        path = args.report or Path(json.loads((REPORT_ROOT / "latest.json").read_text(encoding="utf-8"))["path"])
+        report = json.loads(path.read_text(encoding="utf-8"))
+        why = accept_refusal(report, pdp.HARM_PLAN_STORE_DIR, tf.code_fingerprint(), args.mate_ok)
+        if why is not None and not (why.startswith("mate's OK") and args.mate_ok is False):
+            print("REFUSED:", why)
+            return 2
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        result = accept_plans(pdp.HARM_PLAN_STORE_DIR, Path(report["sandbox"]) / "new_code" / "plans", report["results"],
+                              tf.code_fingerprint(), tf.decisions_fingerprint, apply=args.mate_ok,
+                              backup_dir=REPORT_ROOT / stamp / "real_plans_before" if args.mate_ok else None)
+        print(("APPLIED" if args.mate_ok else "DRY RUN (add --mate-ok to write)") + f": {len(result['accepted'])} plans accepted, "
+              f"{len(result['left_alone'])} left alone, backup: {result['backup']}, readback ok: {result['readback_ok']}")
+        for r in result["left_alone"][:30]:
+            print("  left alone:", r)
+        return 0 if result["readback_ok"] in (None, True) else 3
     path = args.report or Path(json.loads((REPORT_ROOT / "latest.json").read_text(encoding="utf-8"))["path"])
     report = json.loads(path.read_text(encoding="utf-8"))
     new_fp = tf.code_fingerprint()
     why = refusal(report, pdp.HARM_PLAN_STORE_DIR, new_fp, args.mate_ok)
-    old_fp = rhp.code_fingerprint_at(args.old_rev)
     if why is not None and not (why.startswith("mate's OK") and args.mate_ok is False):
         print("REFUSED:", why)
         return 2
     verified = {r["content_id"] for r in report["results"] if r["result"] == "identical"}
-    result = restamp(pdp.HARM_PLAN_STORE_DIR, verified, old_fp, new_fp, apply=args.mate_ok)
+    result = restamp(pdp.HARM_PLAN_STORE_DIR, verified, new_fp, apply=args.mate_ok)
     print(("APPLIED" if args.mate_ok else "DRY RUN (add --mate-ok to write)") + f": {len(result['restamped'])} plans re-stamped, "
           f"{len(result['left_alone'])} left alone")
     return 0

@@ -10,7 +10,7 @@ import os
 import sys
 from contextlib import contextmanager
 from pathlib import Path
-from texts_v1 import TXT  # noqa: E402
+from plan_texts_v1 import PTXT  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 PANTALLA, TEST, SCRIPT = "pantalla", "test", "script"
@@ -70,5 +70,5 @@ def check(directory: Path, origin: str | None = None) -> str:
     """The origin to store with a write to ``directory``; raises when a test would reach the real store."""
     origin = origin or current()
     if origin == TEST and is_real_store(directory):
-        raise TestDecisionInRealStore(TXT.decision_origin_v1.esta_respuesta_viene_de_una)
+        raise TestDecisionInRealStore(PTXT.decision_origin_v1.esta_respuesta_viene_de_una)
     return origin

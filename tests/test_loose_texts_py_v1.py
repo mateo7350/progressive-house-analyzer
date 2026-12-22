@@ -23,8 +23,8 @@ class LooseTextsPyTests(unittest.TestCase):
         import track_fingerprint_v1 as tf
         scanned = {p.relative_to(ROOT).as_posix() for p in pt.files()}
         for rel in pt.pending_files():
-            if rel.endswith("plan_texts_v1.py"):
-                continue  # the catalog itself
+            if rel.endswith("plan_texts_v1.py") or pt.SKIP_FILES.search(rel) or not rel.startswith(pt.SCAN_DIRS):
+                continue  # the catalog itself, or a file with no words for a person by construction (pytexts SKIP_FILES / outside its scan)
             self.assertIn(rel, scanned)
             self.assertEqual(pt.catalog_of(ROOT / rel)[0].name, "plan_texts_v1.py")
         self.assertIn("scripts/product/plan_texts_v1.py", tf.HARM_CODE_FILES)  # a word inside a stored plan is part of what computed it

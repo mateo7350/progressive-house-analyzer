@@ -159,5 +159,55 @@ class DedupeByAudioIdentityTests(unittest.TestCase):
         self.assertEqual(duplicates, [])
 
 
+class CodeFilesCoverThePlanComputation(unittest.TestCase):
+    """2026-12-22: the code fingerprint is the import closure of the entry point that computes a plan, not a hand list."""
+
+    def test_the_list_is_the_closure_and_includes_what_the_old_hand_list_missed(self):
+        self.assertEqual(tf.HARM_CODE_FILES, tf.plan_code_files())
+        for rel in ("scripts/product/harm_library_batch_v1.py",     # process_track adds plan fields itself
+                    "scripts/product/section_marks_v1.py", "scripts/rekordbox_writers/vocal_questions.py",
+                    "scripts/product/human_decisions_v1.py", "scripts/product/cue_budget_v1.py",
+                    "src/memory_cue_projection.py", "scripts/rekordbox_writers/audio_probe.py",
+                    "scripts/product/plan_texts_v1.py"):
+            self.assertIn(rel, tf.HARM_CODE_FILES)
+
+    def test_every_module_really_loaded_by_the_plan_code_is_in_the_list(self):
+        import importlib.util
+        import subprocess
+        if importlib.util.find_spec("librosa") is None:
+            raise unittest.SkipTest("the plan code imports librosa: runs in the environment that has it")
+        code = ("import sys; sys.path[:0]=['scripts/product','scripts/rekordbox_writers']\n"
+                "import harm_library_batch_v1, build_harm_plan_v1\n"
+                "import os\n"
+                "root=os.getcwd().lower()\n"
+                "for m in list(sys.modules.values()):\n"
+                "    f=getattr(m,'__file__',None)\n"
+                "    if f and f.lower().startswith(root) and '.venv' not in f.lower(): print(os.path.relpath(f).replace(os.sep,'/'))\n")
+        out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        hidden = {"src/__init__.py"}
+        for name in tf.NOT_PLAN_CODE:  # the hidden modules and what only they load
+            rel = tf._module_file(name)
+            hidden.add(rel)
+            hidden |= {t for t in map(tf._module_file, tf._imported_names(ROOT / rel)) if t}
+        missing = [f for f in out if f.endswith(".py") and f not in tf.HARM_CODE_FILES and f not in hidden
+                   and f.startswith(("scripts/product/", "scripts/rekordbox_writers/", "src/"))]
+        self.assertEqual(missing, [], "loaded by the plan code but not in the fingerprint")
+
+    def test_no_file_of_the_fingerprint_keeps_its_words_in_the_unfingerprinted_catalog(self):
+        # a word that ends up inside a stored plan must live in plan_texts_v1 (fingerprinted), never in texts_v1
+        for rel in tf.HARM_CODE_FILES:
+            self.assertNotIn("from texts_v1 import", (ROOT / rel).read_text(encoding="utf-8"), rel)
+        self.assertNotIn("scripts/product/texts_v1.py", tf.HARM_CODE_FILES)
+
+    def test_a_hidden_module_imported_from_anywhere_else_is_an_error(self):
+        saved = tf.NOT_PLAN_CODE["harm_write_v1"]
+        tf.NOT_PLAN_CODE["harm_write_v1"] = (("nobody",), "test")
+        try:
+            with self.assertRaises(AssertionError):
+                tf.plan_code_files()
+        finally:
+            tf.NOT_PLAN_CODE["harm_write_v1"] = saved
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,9 +6,6 @@ raises it. tests/test_loose_texts_py_v1.py fails when a Spanish sentence is a li
 from types import SimpleNamespace
 
 _GROUPS = {
-    "decision_origin_v1": {
-        "esta_respuesta_viene_de_una": "Esta respuesta viene de una prueba: no se guarda en tus datos reales.",
-    },
     "decision_visibility_v1": {
         "tu_respuesta_no_se_aplico": lambda valor, _span, valor2, valor3: f"Tu respuesta «{valor}» ({_span}) no se aplicó en {valor2}: ahí quedó «{valor3}», según el detector. Tu respuesta sigue guardada.",
     },
@@ -16,19 +13,10 @@ _GROUPS = {
         "la_grilla_de_rekordbox_marca": lambda ms, side, direction: f"La grilla de Rekordbox marca el compás {ms:.0f} ms {side} del golpe real: corregila en Rekordbox moviéndola hacia {direction} esa cantidad.",
         "el_tempo_de_la_grilla": "El tempo de la grilla no sigue al audio: la distancia entre los golpes de kick y la grilla cambia a lo largo del track.",
     },
-    "harm_library_batch_v1": {
-        "audio_no_encontrado_en_disco": "audio no encontrado en disco",
-        "brecha_conocida_a_la_espera": "brecha conocida, a la espera de una política",
-        "sin_evidencia_de_voz_native": "sin evidencia de voz (native vocal) para este track",
-        "sin_evidencia_de_voz_native_2": "sin evidencia de voz (native vocal)",
-    },
     "harm_plan_new_v1": {
         "falta_el_archivo_de_audio": "falta el archivo de audio",
         "pha_no_tiene_el_analisis": "PHA no tiene el análisis de voz de este track",
         "el_calculo_no_dejo_ningun": "el cálculo no dejó ningún plan",
-    },
-    "harm_plan_store_v1": {
-        "sin_grilla_o_audio_legible": "sin grilla o audio legible para calcular huellas",
     },
     "harm_preview_panel_v1": {
         "el_tema_tenia_cambios_de": lambda changes, kept: f"El track tenía {changes} cambios de color y Rekordbox admite 10 cues: se ocultaron los más chicos (quedaron {kept}). ",
@@ -63,16 +51,6 @@ _GROUPS = {
         "el_usuario_ya_conserva_cue": lambda len, MAX_REKORDBOX_MEMORY_CUES: f"El usuario ya conserva {len} cue(s) propios en este track - no queda lugar para los cues de PHA bajo el límite real de {MAX_REKORDBOX_MEMORY_CUES}. Liberar alguno de esos cues daría más lugar.",
         "este_plan_se_calculo_antes": "Este plan se calculó antes de que existiera la compresión automática - recalculalo (misma caché de audio) para que pueda intentar comprimir.",
         "este_tema_necesita_mas_de": lambda MAX_REKORDBOX_MEMORY_CUES: f"Este track necesita más de {MAX_REKORDBOX_MEMORY_CUES} cues para mostrar sus entradas de voz sin ocultarlas ni romper las garantías de color - no alcanza ni reservando todos los cues para PHA.",
-    },
-    "human_decisions_v1": {
-        "un_cue_que_moviste_o": "Un cue que moviste o fijaste a mano se reemplazó: HARM no admite cues fijados a mano, calcula cada cue desde la estructura del track.",
-        "habias_borrado_el_primer_cue": "Habías borrado el primer cue del track: PHA no lo quita, es el punto de partida (sin él el track no tendría dónde empezar).",
-        "un_corrimiento_de_fase_manual": "Un corrimiento de fase manual de la versión vieja no se usa: HARM no admite correcciones fijadas a mano, la fase la decide con los puntos de apoyo del audio.",
-        "tu_respuesta_de_compas_es": "Tu respuesta de compás es de antes de que cambiara la grilla o el análisis, así que ya no aplica: PHA usó el compás que calcula ahora.",
-        "tu_respuesta_de_frase_es": "Tu respuesta de frase es de antes de que cambiara la grilla, el análisis o el compás, así que ya no aplica: PHA usó la frase que calcula ahora.",
-        "tu_respuesta_de_compas_contradice": "Tu respuesta de compás contradice la grilla actual: PHA usó el compás que calcula ahora.",
-        "tu_respuesta_de_frase_no": "Tu respuesta de frase no es compatible con el compás que quedó resuelto: PHA usó la frase que calcula ahora.",
-        "quitaste_este_cue_en_review": "Quitaste este cue en Review",
     },
     "pair_risk_v1": {
         "sin_riesgo_con_evidencia_en": "Sin riesgo, con evidencia en todo el tramo",
@@ -116,9 +94,6 @@ _GROUPS = {
         "el_pad_pad_tiene_un": "El pad {pad} tiene un hot cue tuyo: PHA no lo toca, así que la marca de «{section}» no se escribe. Si la querés ahí, borrá ese hot cue en Rekordbox y volvé a escribir.",
         "cambiaste_en_rekordbox_el_hot": "Cambiaste en Rekordbox el hot cue de «{section}» (pad {pad}).",
         "borraste_en_rekordbox_el_hot": "Borraste en Rekordbox el hot cue de «{section}» (pad {pad}).",
-    },
-    "section_marks_v1": {
-        "esta_marca_esta_a_de": lambda bars, valor: f"Esta marca está a {bars} {valor} de un inicio de frase, ¿la frase arranca acá?",
     },
     "delete_track_v1": {
         "cerra_rekordbox_para_borrar_tambien": "Cerrá Rekordbox para borrar (también su Agent, si sigue abierto en segundo plano).",
@@ -283,10 +258,6 @@ _GROUPS = {
         "sin_secciones": "Todavía no tiene las secciones marcadas.",
         "sin_color": "No tiene ningún tramo de color.",
         "no_es_sin_armonia": "Tiene tramos que no son «sin armonía».",
-    },
-    "vocal_questions": {
-        "las_dos_reglas_no_coinciden": "Las dos reglas no coinciden.",
-        "la_voz_detectada_es_dudosa": "La voz detectada es dudosa.",
     },
 }
 

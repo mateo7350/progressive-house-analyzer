@@ -21,24 +21,74 @@ sys.path.insert(0, str(ROOT / "scripts" / "product"))
 from rekordbox_sync import sha256 as _file_sha256  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
 
-# The source files whose content actually changes what build_harm_plan() computes for a track - adding a
-# new one here is the ONLY maintenance this needs when the real algorithm grows another module.
-HARM_CODE_FILES = (
-    "scripts/product/build_harm_plan_v1.py",
-    "scripts/product/unified_phase_v1.py",
-    "scripts/product/phase_anchors_v1.py",
-    "scripts/product/harmonic_compat_color_v1.py",
-    "scripts/product/post_vocal_v2.py",
-    "scripts/product/vocal_conflict_policy_v1.py",
-    "scripts/product/cue_times_v1.py",
-    "scripts/product/local_marker_v1.py",
-    "scripts/product/kick_anchor_review_v1.py",
-    # 2026-12-21: the colour of a compressed track's cues comes from these two. A tie-break that depended on set order
-    # (PYTHONHASHSEED) once gave the same section two colours in two runs; a change here must make stored plans stale.
-    "scripts/product/cue_plan_adapter_v1.py",
-    "scripts/product/cue_plan_v1.py",
-    "scripts/product/plan_texts_v1.py",
-)
+# 2026-12-22: the code fingerprint covers EVERY local module the plan computation reaches, found by following imports
+# (inside functions too) from the entry point that computes and stores a plan, harm_library_batch_v1.process_track -
+# never a list kept by hand. The hand list that used to be here missed process_track itself (the plan fields added there,
+# human_cue_replaced and the like, never staled a plan) and the modules under build_harm_plan_v1 (section_marks_v1,
+# vocal_questions, cue_budget_v1, ...). A new import under the entry point is hashed from the day it appears.
+PLAN_ENTRY_MODULE = "harm_library_batch_v1"
+
+# The ONLY modules the walk does not enter: {module: (the modules allowed to import it, why)}. Any OTHER importer is an
+# error (plan_code_files() raises): hiding it there would hide real plan code.
+NOT_PLAN_CODE = {
+    "rekordbox_sync": (("harm_library_batch_v1", "track_fingerprint_v1"),
+                       "reads Rekordbox / the old library; the plan only takes values from it (a path, the file hash), "
+                       "none of its code decides what a plan contains"),
+    "harm_write_v1": (("harm_library_batch_v1",), "the Rekordbox write side; run_batch only borrows its lock"),
+    "decision_visibility_v1": (("harm_library_batch_v1",), "a report of silent conflicts for the run summary; never part of a plan"),
+}
+
+_LOCAL_DIRS = ("scripts/product", "scripts/rekordbox_writers", "src")
+
+
+def _module_file(name: str) -> str | None:
+    """'src.x' -> src/x.py; a bare name -> the file of that name under scripts/product or scripts/rekordbox_writers."""
+    if name.startswith("src."):
+        rel = f"src/{name[4:]}.py"
+        return rel if "." not in name[4:] and (ROOT / rel).is_file() else None
+    for d in _LOCAL_DIRS[:2]:
+        if "." not in name and (ROOT / d / f"{name}.py").is_file():
+            return f"{d}/{name}.py"
+    return None
+
+
+def _imported_names(path: Path) -> set[str]:
+    import ast
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names.update(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.add(node.module)
+            names.update(f"{node.module}.{a.name}" for a in node.names if node.module == "src")
+            names.update(a.name for a in node.names)
+    return names
+
+
+def plan_code_files() -> tuple:
+    """Every local file the plan computation reaches, sorted. See PLAN_ENTRY_MODULE / NOT_PLAN_CODE."""
+    entry = _module_file(PLAN_ENTRY_MODULE)
+    found = {entry}
+    todo = [entry]
+    while todo:
+        rel = todo.pop()
+        importer = Path(rel).stem
+        for name in sorted(_imported_names(ROOT / rel)):
+            target = _module_file(name)
+            if target is None:
+                continue
+            leaf = Path(target).stem
+            if leaf in NOT_PLAN_CODE:
+                if importer not in NOT_PLAN_CODE[leaf][0]:
+                    raise AssertionError(f"{rel} imports {leaf}, which NOT_PLAN_CODE hides: only {NOT_PLAN_CODE[leaf][0]} may")
+                continue
+            if target not in found:
+                found.add(target)
+                todo.append(target)
+    return tuple(sorted(found))
+
+
+HARM_CODE_FILES = plan_code_files()
 
 
 def track_identity(content_id: str, audio_path: str | Path) -> dict:

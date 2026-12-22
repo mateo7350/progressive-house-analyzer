@@ -19,12 +19,12 @@ sys.path.insert(0, str(ROOT / "scripts" / "product"))
 
 import track_fingerprint_v1 as tf  # noqa: E402
 
-PLAN_MODULES = sorted(set(tf.HARM_CODE_FILES) | {
-    "scripts/product/cue_budget_v1.py", "scripts/product/section_marks_v1.py", "src/memory_cue_projection.py"})
+PLAN_MODULES = sorted(tf.HARM_CODE_FILES)  # the fingerprint now covers everything the plan computation reaches
 
 # (archivo, función que lo contiene) -> por qué el empate ya es determinista
 TIE_SAFE = {
     ("scripts/product/phase_anchors_v1.py", "_on_grid"): "dos índices consecutivos de un array ordenado; el empate cae en el menor",
+    ("scripts/product/harm_library_batch_v1.py", "_cue_consumption"): "min over a list in the plan's cue order (by time): an equal distance falls on the earlier cue, always",
     ("scripts/product/local_marker_v1.py", "entry_at"): "un dict insertado en orden creciente de j: el empate cae en el menor j",
 }
 

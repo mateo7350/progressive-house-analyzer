@@ -28,6 +28,35 @@ _GROUPS = {
         "voz_es_algo_cantado_que": "Voz es algo cantado que chocaría con otra vocal en una mezcla. Los recortes cortos no cuentan.",
         "hay_algo_cantado_que_chocaria": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
     },
+    "decision_origin_v1": {
+        "esta_respuesta_viene_de_una": "Esta respuesta viene de una prueba: no se guarda en tus datos reales.",
+    },
+    "harm_library_batch_v1": {
+        "audio_no_encontrado_en_disco": "audio no encontrado en disco",
+        "brecha_conocida_a_la_espera": "brecha conocida, a la espera de una política",
+        "sin_evidencia_de_voz_native": "sin evidencia de voz (native vocal) para este track",
+        "sin_evidencia_de_voz_native_2": "sin evidencia de voz (native vocal)",
+    },
+    "harm_plan_store_v1": {
+        "sin_grilla_o_audio_legible": "sin grilla o audio legible para calcular huellas",
+    },
+    "human_decisions_v1": {
+        "un_cue_que_moviste_o": "Un cue que moviste o fijaste a mano se reemplazó: HARM no admite cues fijados a mano, calcula cada cue desde la estructura del track.",
+        "habias_borrado_el_primer_cue": "Habías borrado el primer cue del track: PHA no lo quita, es el punto de partida (sin él el track no tendría dónde empezar).",
+        "un_corrimiento_de_fase_manual": "Un corrimiento de fase manual de la versión vieja no se usa: HARM no admite correcciones fijadas a mano, la fase la decide con los puntos de apoyo del audio.",
+        "tu_respuesta_de_compas_es": "Tu respuesta de compás es de antes de que cambiara la grilla o el análisis, así que ya no aplica: PHA usó el compás que calcula ahora.",
+        "tu_respuesta_de_frase_es": "Tu respuesta de frase es de antes de que cambiara la grilla, el análisis o el compás, así que ya no aplica: PHA usó la frase que calcula ahora.",
+        "tu_respuesta_de_compas_contradice": "Tu respuesta de compás contradice la grilla actual: PHA usó el compás que calcula ahora.",
+        "tu_respuesta_de_frase_no": "Tu respuesta de frase no es compatible con el compás que quedó resuelto: PHA usó la frase que calcula ahora.",
+        "quitaste_este_cue_en_review": "Quitaste este cue en Review",
+    },
+    "section_marks_v1": {
+        "esta_marca_esta_a_de": lambda bars, valor: f"Esta marca está a {bars} {valor} de un inicio de frase, ¿la frase arranca acá?",
+    },
+    "vocal_questions": {
+        "las_dos_reglas_no_coinciden": "Las dos reglas no coinciden.",
+        "la_voz_detectada_es_dudosa": "La voz detectada es dudosa.",
+    },
 }
 
 

@@ -447,7 +447,7 @@ def substantive_answers(start: float, end: float, answers: list[dict]) -> list[d
 
 def vocal_conflict(quadrature: int, start: float, end: float, automatic_vocal: int, touching: list[dict]) -> dict | None:
     """The conflict item for one window, or None. A conflict needs a SUBSTANTIVE human answer that the automatic voice
-    contradicts. Used by color_and_vocal() and by the stored-plan migration (restamp_harm_plans_v1), so both give the same."""
+    contradicts. Used by color_and_vocal() and by nothing else, so every path gives the same."""
     substantive = substantive_answers(start, end, touching)
     if substantive and any(a["vocal"] != automatic_vocal for a in substantive):
         return {"quadrature": quadrature, "start_seconds": start, "end_seconds": end,
