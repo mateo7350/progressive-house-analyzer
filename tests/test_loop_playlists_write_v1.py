@@ -72,9 +72,9 @@ class LoopPlaylistsWriteTests(unittest.TestCase):
         folder = r["folder_id"]
         self.assertEqual(playlists[folder], ("Loops", "root", 1))
         by_name = {v[0]: k for k, v in playlists.items() if v[1] == folder}
-        self.assertEqual(set(by_name), {"Naranja · 9–10", "Celeste · 1–2"})
-        self.assertEqual(songs[by_name["Naranja · 9–10"]], ["A", "B", "C"])
-        self.assertEqual(songs[by_name["Celeste · 1–2"]], ["D"])
+        self.assertEqual(set(by_name), {"Naranja", "Celeste"})
+        self.assertEqual(songs[by_name["Naranja"]], ["A", "B", "C"])
+        self.assertEqual(songs[by_name["Celeste"]], ["D"])
         for k, v in before_playlists.items():                       # nothing that was there moved
             self.assertEqual(playlists[k], v)
         self.assertEqual(songs["other"], before_songs["other"])
@@ -116,7 +116,70 @@ class LoopPlaylistsWriteTests(unittest.TestCase):
             sync._release_db(db)
         r = self._write({0: ["A", "C"], 1: ["B"]})
         self.assertEqual({i["loop"]: i["status"] for i in r["plan"]["items"]}, {0: "update", 1: "deleted_by_hand"})
-        self.assertEqual(sum(1 for v in self._tree()[0].values() if v[0] == "Amarillo · 11–12"), 0)
+        self.assertEqual(sum(1 for v in self._tree()[0].values() if v[0] == "Amarillo"), 0)
+
+    def _set_name(self, playlist_id, name):
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        try:
+            db.rename_playlist(db.session.query(tables.DjmdPlaylist).filter_by(ID=playlist_id).one(), name)
+            db.commit()
+        finally:
+            sync._release_db(db)
+
+    def _legacy_state(self):
+        state = lw.load_state(self.state_dir)
+        state.pop("names", None)                       # a state written before the names were remembered
+        lw.save_state(state, self.state_dir)
+        return state
+
+    def test_a_playlist_that_still_has_the_name_pha_gave_it_is_renamed_to_the_new_one(self):
+        self._write({0: ["A"], 1: ["B"]})
+        state = self._legacy_state()
+        for loop, old in (("0", "Naranja · 9–10"), ("1", "Amarillo · 11–12")):
+            self._set_name(state["playlists"][loop], old)
+        self.assertEqual(lw.outdated({0: ["A"], 1: ["B"]}, lw.load_state(self.state_dir)), {0: {"added": 0, "removed": 0}, 1: {"added": 0, "removed": 0}})
+        dry = self._write({0: ["A"], 1: ["B"]}, apply=False)
+        self.assertEqual([(i["status"], i["rename"]) for i in dry["plan"]["items"]],
+                         [("unchanged", {"from": "Naranja · 9–10", "to": "Naranja"}), ("unchanged", {"from": "Amarillo · 11–12", "to": "Amarillo"})])
+        before_playlists, before_songs = self._tree()
+        r = self._write({0: ["A"], 1: ["B"]})
+        self.assertTrue(r["passed"], r.get("post_problems"))
+        playlists, songs = self._tree()
+        self.assertEqual({playlists[state["playlists"][k]][0] for k in "01"}, {"Naranja", "Amarillo"})
+        self.assertEqual(songs, before_songs)                                   # no track moved
+        for k, v in before_playlists.items():
+            if k not in state["playlists"].values():
+                self.assertEqual(playlists[k], v)
+        self.assertEqual(lw.load_state(self.state_dir)["names"], {"0": "Naranja", "1": "Amarillo"})
+        self.assertEqual(lw.outdated({0: ["A"], 1: ["B"]}, lw.load_state(self.state_dir)), {})
+        again = self._write({0: ["A"], 1: ["B"]}, apply=False)
+        self.assertEqual([i["rename"] for i in again["plan"]["items"]], [None, None])
+
+    def test_a_playlist_mate_renamed_by_hand_keeps_his_name(self):
+        self._write({0: ["A"]})
+        state = self._legacy_state()
+        self._set_name(state["playlists"]["0"], "Mi lista de naranja")
+        r = self._write({0: ["A", "B"]})
+        self.assertTrue(r["passed"])
+        self.assertIsNone(r["plan"]["items"][0]["rename"])
+        self.assertEqual(self._tree()[0][state["playlists"]["0"]][0], "Mi lista de naranja")
+        self.assertEqual(self._tree()[1][state["playlists"]["0"]], ["A", "B"])         # its content was still updated
+
+    def test_a_rename_that_would_repeat_a_name_inside_the_folder_is_refused_before_anything(self):
+        r = self._write({0: ["A"]})
+        state = self._legacy_state()
+        self._set_name(state["playlists"]["0"], "Naranja · 9–10")
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        try:
+            db.create_playlist("Naranja", parent=r["folder_id"])
+            db.commit()
+        finally:
+            sync._release_db(db)
+        sha = hashlib.sha256(self.db_path.read_bytes()).hexdigest()
+        with self.assertRaises(pe.PlaylistEditError) as cm:
+            self._write({0: ["A"]})
+        self.assertEqual(cm.exception.code, "NAME_ALREADY_EXISTS")
+        self.assertEqual(hashlib.sha256(self.db_path.read_bytes()).hexdigest(), sha)
 
     def test_a_folder_with_that_name_that_pha_did_not_make_is_never_adopted(self):
         db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)

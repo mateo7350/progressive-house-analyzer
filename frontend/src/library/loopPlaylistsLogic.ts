@@ -24,6 +24,11 @@ export function trackLabel(contentId: string, tracks: PlaylistView['tracks']): s
 /** One line of the confirmation: what happens to one playlist. */
 export function writeLine(item: LoopWriteReport['playlists'][number]): string {
   const t = T.library.loopPlaylistsPanel
+  const renamed = item.renamedFrom ? ` ${t.estadoRenombrar(item.renamedFrom, item.name)}` : ''
+  return `${statusLine(item, t)}${renamed}`
+}
+
+function statusLine(item: LoopWriteReport['playlists'][number], t: typeof T.library.loopPlaylistsPanel): string {
   switch (item.status) {
     case 'create': return t.estadoCrear(item.name, item.added)
     case 'update': return t.estadoActualizar(item.name, item.added, item.removed)
@@ -36,7 +41,7 @@ export function writeLine(item: LoopWriteReport['playlists'][number]): string {
 
 /** Does the write have anything to do? (a playlist created, or a track entering / leaving one) */
 export function hasChanges(report: LoopWriteReport): boolean {
-  return report.folder === 'create' || report.playlists.some((p) => p.status === 'create' || p.status === 'update')
+  return report.folder === 'create' || report.playlists.some((p) => p.status === 'create' || p.status === 'update' || p.renamedFrom !== null)
 }
 
 /** The decision a person's button means for a track in a playlist, given what the screen knows of it. */

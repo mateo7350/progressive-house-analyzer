@@ -65,7 +65,8 @@ class State(unittest.TestCase):
         self.assertTrue(before["outdated"])                    # never written, and it has tracks
         everything = {str(k): [e["content_id"] for e in v["entries"]] for k, v in lp.build_playlists_detail(tracks).items()}
         lw.save_state({"folder_id": "F", "playlists": {k: "P" + k for k in everything if k != "sin_armonia"},
-                       "written": {k: v for k, v in everything.items() if k != "sin_armonia"}, "written_at": "now"}, self.d / "st")
+                       "written": {k: v for k, v in everything.items() if k != "sin_armonia"}, "written_at": "now",
+                       "names": {str(k): lp.loop_label(k) for k in range(6)}}, self.d / "st")
         current = lpa.state(tracks, stale, self.d / "dec", self.d / "st")
         self.assertFalse(current["outdated"])
         ld.decide(0, "2", ld.PIN, self.d / "dec")
@@ -116,7 +117,7 @@ class Commands(unittest.TestCase):
 
         def fake(db, desired, apply=False, **kw):
             seen["apply"], seen["desired"] = apply, desired
-            return {"plan": {"folder": {"action": "create"}, "items": [{"loop": 0, "name": "Naranja · 9–10", "status": "create",
+            return {"plan": {"folder": {"action": "create"}, "items": [{"loop": 0, "name": "Naranja", "status": "create",
                     "added": ["1"], "removed": [], "removed_titles": []}]}}
         api.lpw.write = fake
         self.addCleanup(setattr, api, "_loop_playlists_now", original)

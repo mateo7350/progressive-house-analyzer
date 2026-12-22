@@ -47,6 +47,16 @@ STATE_FILE = "state.json"
 CREATE, UPDATE, UNCHANGED = "create", "update", "unchanged"
 EDITED_BY_HAND, DELETED_BY_HAND = "edited_by_hand", "deleted_by_hand"
 
+# The names the first write (2026-12-22) gave the six colour playlists, with the number. Only used to recognise a playlist whose
+# name PHA wrote itself when the state predates the remembered names: if Rekordbox still shows exactly this name, it is renamed
+# to today's short one; if it shows anything else, mate renamed it and it is left alone.
+LEGACY_NAMES = {"0": "Naranja · 9–10", "1": "Amarillo · 11–12", "2": "Celeste · 1–2", "3": "Azul · 3–4", "4": "Morado · 5–6", "5": "Rojo · 7–8"}
+
+
+def _written_name(state: dict, loop) -> str | None:
+    """The name PHA last gave this playlist (None when it never made it)."""
+    return state.get("names", {}).get(str(loop)) or (LEGACY_NAMES.get(str(loop)) if str(loop) in state.get("playlists", {}) else None)
+
 
 # ------------------------------------------------------------------------------------------------------------ state
 def state_path(directory: Path | None = None) -> Path:
@@ -90,6 +100,8 @@ def outdated(desired: dict, state: dict) -> dict:
                 out[loop] = {"added": len(ids), "removed": 0}
         elif written != ids:
             out[loop] = {"added": len([c for c in ids if c not in written]), "removed": len([c for c in written if c not in ids])}
+        if str(loop) in state.get("playlists", {}) and _written_name(state, loop) != lp.loop_label(loop):
+            out.setdefault(loop, {"added": 0, "removed": 0})
     return out
 
 
@@ -141,7 +153,7 @@ def plan_write(session, tables, desired: dict, state: dict) -> dict:
             c = session.query(tables.DjmdContent).filter_by(ID=cid).one_or_none()
             if c is None or getattr(c, "rb_local_deleted", 0):
                 raise PlaylistEditError("CONTENT_NOT_FOUND", cid)
-        item = {"loop": loop, "name": lp.loop_label(loop), "final": final, "playlist_id": None, "added": [], "removed": []}
+        item = {"loop": loop, "name": lp.loop_label(loop), "final": final, "playlist_id": None, "added": [], "removed": [], "rename": None}
         pid = state.get("playlists", {}).get(str(loop))
         if pid is None:
             if folder["action"] == "keep" and session.query(tables.DjmdPlaylist).filter_by(ParentID=folder["id"], Name=item["name"]).count():
@@ -153,6 +165,12 @@ def plan_write(session, tables, desired: dict, state: dict) -> dict:
         if row is None or getattr(row, "rb_local_deleted", 0) or int(row.Attribute) != 0:
             items.append({**item, "status": DELETED_BY_HAND})
             continue
+        rename = None
+        if row.Name != item["name"] and row.Name == _written_name(state, loop):     # PHA's own name, not one mate typed
+            if session.query(tables.DjmdPlaylist).filter_by(ParentID=str(row.ParentID), Name=item["name"]).count():
+                raise PlaylistEditError("NAME_ALREADY_EXISTS", item["name"])
+            rename = {"from": row.Name, "to": item["name"]}
+        item["rename"] = rename
         current = [str(s.ContentID) for s in ple._songs_of(session, tables, str(pid))]
         if current != state.get("written", {}).get(str(loop)):
             items.append({**item, "status": EDITED_BY_HAND, "current": current})
@@ -214,7 +232,15 @@ def write(db_path: Path | str | None, desired: dict, *, apply: bool = False, sta
         changed_ids.add(folder_id)
         problems: list[str] = []
         for item in plan["items"]:
-            if item["status"] in (EDITED_BY_HAND, DELETED_BY_HAND):
+            if item["status"] == DELETED_BY_HAND:
+                continue
+            if item.get("rename"):
+                row = db.session.query(tables.DjmdPlaylist).filter_by(ID=item["playlist_id"]).one()
+                db.rename_playlist(row, item["rename"]["to"])
+                db.session.flush()
+                changed_ids.add(item["playlist_id"])
+                written_ids[str(item["loop"])] = item["playlist_id"]
+            if item["status"] == EDITED_BY_HAND:
                 continue
             if item["status"] == CREATE:
                 sub = ple.plan_edit(db.session, tables, item["final"], None, item["name"], folder_id)
@@ -243,6 +269,10 @@ def write(db_path: Path | str | None, desired: dict, *, apply: bool = False, sta
         post_problems: list[str] = []
         readback = {}
         for item in plan["items"]:
+            if item.get("rename"):
+                now = db.session.query(tables.DjmdPlaylist).filter_by(ID=item["playlist_id"]).one().Name
+                if now != item["rename"]["to"]:
+                    post_problems.append(f"{item['name']}: NAME_DIFFERS ({now})")
             if item["status"] in (EDITED_BY_HAND, DELETED_BY_HAND):
                 continue
             post_problems += [f"{item['name']}: {p}" for p in ple._verify_target(db.session, tables, item["playlist_id"], item["final"])]
@@ -261,6 +291,8 @@ def write(db_path: Path | str | None, desired: dict, *, apply: bool = False, sta
     if passed:
         new_state = {"folder_id": folder_id, "playlists": {**state.get("playlists", {}), **written_ids},
                      "written": {**state.get("written", {}), **readback},
+                     "names": {**state.get("names", {}), **{str(i["loop"]): i["name"] for i in plan["items"]
+                                                           if i["status"] in (CREATE, UPDATE, UNCHANGED) or i.get("rename")}},
                      "written_at": datetime.datetime.now().isoformat(timespec="seconds"),
                      "decisions_fingerprint": ld.fingerprint(state_dir)}
         save_state(new_state, state_dir)

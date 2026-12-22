@@ -396,7 +396,7 @@ test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / 
     written.push(body)
     const dry = body.dryRun === true
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, dryRun: dry, folder: 'create', backup: dry ? null : 'stand-in',
-      playlists: [{ loop: 0, name: 'Color 0', status: 'create', added: 2, removed: 0, removedTitles: [] }, { loop: 1, name: 'Color 1', status: 'update', added: 0, removed: 1, removedTitles: ['Un track que sale'] }] }) })
+      playlists: [{ loop: 0, name: 'Color 0', status: 'create', added: 2, removed: 0, removedTitles: [], renamedFrom: null }, { loop: 1, name: 'Color 1', status: 'update', added: 0, removed: 1, removedTitles: ['Un track que sale'], renamedFrom: 'Color uno viejo' }] }) })
   })
   await openWarm(page)
   await page.getByRole('button', { name: 'Playlists de loops' }).click()
@@ -424,6 +424,7 @@ test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / 
   await expect(confirm).toContainText('Se crea la carpeta «Loops».')
   await expect(confirm).toContainText('Color 0: se crea con 2 tracks.')
   await expect(confirm).toContainText('Salen de la playlist: Un track que sale')
+  await expect(confirm).toContainText('Se renombra «Color uno viejo» a «Color 1».')
   expect(written).toHaveLength(1)
   expect(written[0]).toMatchObject({ dryRun: true })
   expect(written[0]).not.toHaveProperty('confirm')

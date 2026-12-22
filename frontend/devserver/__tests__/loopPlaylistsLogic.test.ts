@@ -29,7 +29,7 @@ test('a track is read as «Artista — Título», the bare id when Rekordbox doe
   assert.equal(trackLabel('9', tracks), '9')
 })
 
-const item = (status: string, added = 0, removed = 0): LoopWriteReport['playlists'][number] => ({ loop: 0, name: 'Naranja · 9–10', status, added, removed, removedTitles: [] })
+const item = (status: string, added = 0, removed = 0): LoopWriteReport['playlists'][number] => ({ loop: 0, name: 'Naranja', status, added, removed, removedTitles: [], renamedFrom: null })
 
 test('each outcome has its own line, and a hand edit or a hand delete says it will not be touched', () => {
   assert.match(writeLine(item('create', 3)), /se crea con 3 tracks/)
@@ -38,6 +38,12 @@ test('each outcome has its own line, and a hand edit or a hand delete says it wi
   assert.match(writeLine(item('unchanged')), /sin cambios/)
   assert.match(writeLine(item('edited_by_hand')), /a mano.*no se toca/)
   assert.match(writeLine(item('deleted_by_hand')), /no se vuelve a crear/)
+})
+
+test('a playlist that only changes its name still has something to write, and says what it was called', () => {
+  const renamed = { ...item('unchanged'), renamedFrom: 'Naranja · 9–10' }
+  assert.match(writeLine(renamed), /sin cambios\. Se renombra «Naranja · 9–10» a «Naranja»/)
+  assert.equal(hasChanges({ dryRun: true, folder: 'keep', playlists: [renamed], backup: null }), true)
 })
 
 test('there is something to write when a folder or a playlist is created, or a playlist changes', () => {

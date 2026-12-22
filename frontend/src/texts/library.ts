@@ -78,6 +78,7 @@ export const libraryTexts = {
     estadoCrear: (nombre: string, n: number) => `${nombre}: se crea con ${n === 1 ? '1 track' : `${n} tracks`}.`,
     estadoActualizar: (nombre: string, agrega: number, saca: number) => `${nombre}: entran ${agrega} y salen ${saca}.`,
     estadoSinCambios: (nombre: string) => `${nombre}: sin cambios.`,
+    estadoRenombrar: (de: string, a: string) => `Se renombra «${de}» a «${a}».`,
     estadoEditada: (nombre: string) => `${nombre}: la cambiaste a mano en Rekordbox, no se toca.`,
     estadoBorrada: (nombre: string) => `${nombre}: la borraste a mano en Rekordbox, no se vuelve a crear.`,
     salen: 'Salen de la playlist:',

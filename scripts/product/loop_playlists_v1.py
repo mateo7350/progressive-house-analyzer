@@ -198,7 +198,7 @@ def describe_exclusion(reason: str, at: dict | None) -> str:
         arcs = " / ".join(arc_label(a) for a in at["arcs"])
         how = at["how"]
         if how in ("color", "voice_arc"):
-            return t.color_lejano(arc_label(at["arcs"][0]).split(" · ")[0], when)
+            return t.color_lejano(arc_label(at["arcs"][0]), when)
         return {"tie": t.excluido_empate, "low_confidence": t.excluido_confianza_baja, "voice_doubt": t.excluido_voz_dudosa,
                 "halves_mitad": t.excluido_mitad, "halves_pobre": t.excluido_pobre, "halves_fuera": t.excluido_fuera,
                 }.get(how, lambda w, a: t.excluido_voz_sin_arco(w))(when, arcs)
