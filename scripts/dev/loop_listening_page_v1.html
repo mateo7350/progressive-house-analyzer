@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Escuchar y marcar</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 24px auto; padding: 0 12px; background: #15151a; color: #eee; }
+  .case { border: 1px solid #333; border-radius: 8px; padding: 12px 14px; margin: 14px 0; }
+  .case h3 { margin: 0 0 4px; font-size: 16px; } .meta { color: #aaa; font-size: 13px; margin-bottom: 10px; }
+  button { font-size: 16px; padding: 8px 18px; margin-right: 8px; border-radius: 6px; border: 1px solid #555; background: #262630; color: #eee; cursor: pointer; }
+  button.play { background: #2f5d3a; } button.sel { outline: 3px solid #e8c547; }
+  .saved { color: #8fd18f; font-size: 13px; margin-left: 6px; }
+</style></head><body>
+<h2>Escuchar y marcar</h2>
+<p>Cada botón suena el tramo del track con el loop del color indicado encima, al mismo tiempo. Marcá lo que te suena.</p>
+<div id="cases"></div>
+<script>
+const box = document.getElementById('cases');
+let saved = {};
+async function load() {
+  const cases = await (await fetch('cases_public.json')).json();
+  try { saved = await (await fetch('/answers')).json(); } catch (e) { saved = {}; }
+  for (const c of cases) {
+    const d = document.createElement('div'); d.className = 'case';
+    d.innerHTML = `<h3>${c.label}</h3><div class="meta">${c.detail}</div>`;
+    const audio = new Audio(c.audio); audio.preload = 'auto';
+    const play = document.createElement('button'); play.className = 'play'; play.textContent = '▶ Play / Stop';
+    play.onclick = () => { if (audio.paused) { document.querySelectorAll('audio').forEach(a => a.pause()); audio.currentTime = 0; audio.play(); } else { audio.pause(); } };
+    const ok = document.createElement('button'); ok.textContent = 'Compatible';
+    const bad = document.createElement('button'); bad.textContent = 'Choca';
+    const note = document.createElement('span'); note.className = 'saved';
+    const mark = (btn, value) => async () => {
+      const r = await fetch('/answer', { method: 'POST', body: JSON.stringify({ id: c.id, answer: value }) });
+      ok.classList.toggle('sel', value === 'compatible'); bad.classList.toggle('sel', value === 'choca');
+      note.textContent = r.ok ? 'guardado' : 'no se pudo guardar';
+    };
+    ok.onclick = mark(ok, 'compatible'); bad.onclick = mark(bad, 'choca');
+    if (saved[c.id]) { (saved[c.id].answer === 'compatible' ? ok : bad).classList.add('sel'); note.textContent = 'guardado'; }
+    d.append(play, ok, bad, note); box.appendChild(d);
+  }
+}
+load();
+</script></body></html>

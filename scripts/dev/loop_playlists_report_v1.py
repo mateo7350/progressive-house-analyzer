@@ -38,6 +38,45 @@ def table(out: dict) -> list[str]:
     return rows
 
 
+def listening_pools(tracks: dict, view: dict) -> tuple[list, list]:
+    """Far ties judged by the halves rule: (compatible, real mix), one per track, in a fixed order, only tracks whose audio
+    file exists (the listening screen has to be able to play them)."""
+    import loop_halves_v1 as lh
+    compat, mix = [], []
+    for cid in sorted(tracks, key=lambda c: int(c) if c.isdigit() else 0):
+        path = (view.get(cid) or {}).get("path") or ""
+        if not Path(path).is_file():
+            continue
+        for q in tracks[cid]["quads"]:
+            if q.get("cause") != "empate" or not q.get("half_scores") or not q.get("tie_far"):
+                continue
+            th = q["thresholds"]
+            loop = min(q["doubt_arcs"])
+            c = lh.classify(q["arc_scores"], q["half_scores"], loop, th["tie_fraction"], th["confidence"])
+            pool = compat if c["verdict"] == lh.COMPATIBLE else (mix if c["why"] == "mitad" else None)
+            if pool is not None and all(x[0] != cid for x in pool):
+                pool.append((cid, q, loop, c))
+    return compat, mix
+
+
+def listening_cases(tracks: dict, view: dict) -> list[dict]:
+    """The six cases (3 + 3) for the listening screen, interleaved so the order gives nothing away."""
+    compat, mix = listening_pools(tracks, view)
+    cases = []
+    for kind, pool in (("compatible", compat[:3]), ("mezcla", mix[:3])):
+        for cid, q, loop, _c in pool:
+            info = view.get(cid, {})
+            cases.append({"content_id": cid, "artist": info.get("artist"), "title": info.get("title"), "path": info["path"],
+                          "quadrature": q["quadrature"], "start_seconds": q["start_seconds"], "end_seconds": q["end_seconds"],
+                          "half_start_seconds": q["half_start_seconds"], "loop": loop, "tied_arcs": q["doubt_arcs"],
+                          "predicted": kind})
+    order = [0, 3, 1, 4, 2, 5]
+    out = [cases[i] for i in order if i < len(cases)]
+    for n, c in enumerate(out, 1):
+        c["id"] = f"case_{n}"
+    return out
+
+
 def halves_section(tracks: dict, view: dict, preview_familia: dict) -> list[str]:
     """Opus's halves rule (loop_halves_v1): PREPARED, NOT APPLIED. Both rules stay calculable so they can be compared."""
     import loop_halves_v1 as lh
@@ -52,17 +91,7 @@ def halves_section(tracks: dict, view: dict, preview_familia: dict) -> list[str]
     out += ["", "## Seis empates lejanos para escuchar", "",
             "Cada uno es una cuadratura de 8 compases (la segunda mitad empieza a los 4). Los compases se cuentan desde el "
             "inicio de la primera cuadratura del plan. Escuchá con un loop del color indicado encima.", ""]
-    compat, mix = [], []
-    for cid in sorted(tracks, key=lambda c: int(c) if c.isdigit() else 0):
-        for q in tracks[cid]["quads"]:
-            if q.get("cause") != "empate" or not q.get("half_scores") or not q.get("tie_far"):
-                continue
-            th = q["thresholds"]
-            loop = min(q["doubt_arcs"])
-            c = lh.classify(q["arc_scores"], q["half_scores"], loop, th["tie_fraction"], th["confidence"])
-            pool = compat if c["verdict"] == lh.COMPATIBLE else (mix if c["why"] == "mitad" else None)
-            if pool is not None and all(x[0] != cid for x in pool):
-                pool.append((cid, q, loop, c))
+    compat, mix = listening_pools(tracks, view)
     for title, pool in (("Compatibles con la prueba de mitades (ambas mitades encajan con la familia)", compat[:3]),
                         ("Mezcla real (una mitad se va a un color de afuera)", mix[:3])):
         out += [f"### {title}", ""]
@@ -111,6 +140,9 @@ def main() -> None:
     lines += [f"Tracks que no entran en ninguna playlist (vista previa): {len(outside)} de {len(tracks)}.",
               f"Tracks que entran en más de una playlist: {inside_many}."]
     OUT.mkdir(parents=True, exist_ok=True)
+    cases = listening_cases(tracks, view)
+    (ROOT / "output" / "loop_listening_v1").mkdir(parents=True, exist_ok=True)
+    (ROOT / "output" / "loop_listening_v1" / "cases.json").write_text(json.dumps(cases, ensure_ascii=False, indent=1), encoding="utf-8")
     (OUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))
 
