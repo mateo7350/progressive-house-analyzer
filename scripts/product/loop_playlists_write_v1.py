@@ -1,6 +1,6 @@
 """loop_playlists_write_v1 (2026-12-22): puts the "playlists de loops por color" in Rekordbox, inside ONE folder.
 
-What it writes: the folder "PHA · Loops" at the root and, inside it, one normal playlist per colour (+ "Sin armonía" only
+What it writes: the folder "Loops" at the root and, inside it, one normal playlist per colour (+ "Sin armonía" only
 while it is not empty), each holding the tracks that loop_playlists_v1 says belong there, in that order.
 
 Same protocol as every other write to master.db (it reuses playlist_edit_v1's pieces):
@@ -15,7 +15,7 @@ Ownership is by ID, never by name: the folder and each playlist this module made
 decisions, under data/loop_playlists). Mate's own changes win:
 * a playlist PHA made whose tracks are not what PHA last wrote was edited by hand: it is NOT touched, and the report says so;
 * a playlist (or the folder) that is gone from Rekordbox is not made again behind mate's back: reported, not recreated;
-* a folder called "PHA · Loops" that PHA did not make is never adopted: the write refuses (FOLDER_NAME_TAKEN).
+* a folder called "Loops" that PHA did not make is never adopted: the write refuses (FOLDER_NAME_TAKEN).
 Never deletes a track, never edits one, never touches a smart list or any playlist outside the folder.
 
 The report lists, per playlist, what was added and what was TAKEN OUT (with titles), because taking a track out of a

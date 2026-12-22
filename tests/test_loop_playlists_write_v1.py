@@ -1,4 +1,4 @@
-"""loop_playlists_write_v1: the folder "PHA · Loops" and its playlists, written like every master.db write - on an isolated
+"""loop_playlists_write_v1: the folder "Loops" and its playlists, written like every master.db write - on an isolated
 SQLite database built with pyrekordbox's own schema, NEVER the real master.db. Run with .venv-rekordbox-audit."""
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ class LoopPlaylistsWriteTests(unittest.TestCase):
         self.assertTrue(r["passed"], r.get("post_problems"))
         playlists, songs = self._tree()
         folder = r["folder_id"]
-        self.assertEqual(playlists[folder], ("PHA · Loops", "root", 1))
+        self.assertEqual(playlists[folder], ("Loops", "root", 1))
         by_name = {v[0]: k for k, v in playlists.items() if v[1] == folder}
         self.assertEqual(set(by_name), {"Naranja · 9–10", "Celeste · 1–2"})
         self.assertEqual(songs[by_name["Naranja · 9–10"]], ["A", "B", "C"])
@@ -92,7 +92,7 @@ class LoopPlaylistsWriteTests(unittest.TestCase):
         _, songs = self._tree()
         self.assertEqual(songs[item["playlist_id"]], ["C", "A", "D"])
         self.assertEqual(r["folder_id"], first["folder_id"])          # same folder, never a second one
-        self.assertEqual(sum(1 for v in self._tree()[0].values() if v[0] == "PHA · Loops"), 1)
+        self.assertEqual(sum(1 for v in self._tree()[0].values() if v[0] == "Loops"), 1)
 
     def test_a_playlist_edited_by_hand_is_not_touched_but_the_others_are(self):
         self._write({0: ["A", "B"], 1: ["C", "D"]})
@@ -121,7 +121,7 @@ class LoopPlaylistsWriteTests(unittest.TestCase):
     def test_a_folder_with_that_name_that_pha_did_not_make_is_never_adopted(self):
         db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
         try:
-            db.create_playlist_folder("PHA · Loops")
+            db.create_playlist_folder("Loops")
             db.commit()
         finally:
             sync._release_db(db)
@@ -165,7 +165,7 @@ class LoopPlaylistsWriteTests(unittest.TestCase):
         with self.assertRaises(pe.PlaylistEditError) as cm:
             self._write({0: ["A"], 1: ["B"]})
         self.assertEqual(cm.exception.code, "PRE_COMMIT_CHECK_FAILED")
-        self.assertEqual(sum(1 for v in self._tree()[0].values() if v[0] == "PHA · Loops"), 0)
+        self.assertEqual(sum(1 for v in self._tree()[0].values() if v[0] == "Loops"), 0)
         self.assertFalse(lw.state_path(self.state_dir).exists())
 
 

@@ -421,7 +421,7 @@ test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / 
   // the update: first what WOULD happen (nothing written), then the confirmed write with the lists that were seen
   await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
   const confirm = panel.locator('[data-loop-confirm]')
-  await expect(confirm).toContainText('Se crea la carpeta «PHA · Loops».')
+  await expect(confirm).toContainText('Se crea la carpeta «Loops».')
   await expect(confirm).toContainText('Color 0: se crea con 2 tracks.')
   await expect(confirm).toContainText('Salen de la playlist: Un track que sale')
   expect(written).toHaveLength(1)

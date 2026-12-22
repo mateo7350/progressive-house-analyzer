@@ -1302,7 +1302,7 @@ def cmd_loop_playlists_decide(req: dict) -> dict:
 
 
 def cmd_loop_playlists_write(req: dict) -> dict:
-    """Writes the folder "PHA · Loops" and its playlists, through loop_playlists_write_v1 (backup, one transaction, verified
+    """Writes the folder "Loops" and its playlists, through loop_playlists_write_v1 (backup, one transaction, verified
     before and after the commit). `dryRun: true` only reports what would change (what is added, what is taken out). A real
     write needs confirm:true, Rekordbox closed and `expected` = the lists the person saw: if they are different now, nothing
     is written."""
