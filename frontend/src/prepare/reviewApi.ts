@@ -5,7 +5,7 @@ import { normalizeTrackName } from '../app/trackLabel'
 import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
-  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, PlaylistAddSchema, BatchPreviewSchema, 
+  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, PlaylistAddSchema, LoopPlaylistsStateSchema, LoopDecisionSchema, LoopWriteSchema, BatchPreviewSchema, 
   DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
   ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
 } from '../api/reviewSchemas'
@@ -116,6 +116,15 @@ export const reviewApi = {
   /** Writes master.db: a NEW playlist (empty or with these tracks, in this order) at the root (`parentId` null) or in a folder.
    * NEVER call without the person having confirmed in the «Nueva playlist» panel. */
   playlistCreate: (name: string, parentId: string | null, order: string[]) => call('POST', 'playlist-create', PlaylistCreateSchema, { name, parentId, order, confirm: true }),
+  /** The seven loop playlists as the rule gives them now, who stays out of each and why, and whether Rekordbox is behind (read-only). */
+  loopPlaylistsState: () => call('GET', 'loop-playlists-state', LoopPlaylistsStateSchema),
+  /** Pin / exclude / take back one track in one loop playlist. PHA's own store: Rekordbox is not touched. */
+  loopPlaylistsDecide: (loop: number | 'sin_armonia', contentId: string, action: 'pin' | 'exclude' | 'clear') =>
+    call('POST', 'loop-playlists-decide', LoopDecisionSchema, { loop, contentId, action }),
+  /** `dryRun`: what a write WOULD do (nothing is written, no confirmation needed). Without it: writes master.db - NEVER call without
+   * the person having confirmed in the panel. `expected` = the lists the screen showed: different now means nothing is written. */
+  loopPlaylistsWrite: (expected: Record<string, string[]>, dryRun: boolean) =>
+    call('POST', 'loop-playlists-write', LoopWriteSchema, dryRun ? { expected, dryRun: true } : { expected, confirm: true }),
   /** Stops showing the tracks; nothing is deleted. `evenInRekordbox` for the ones that stay there. */
   forgetBatch: (keys: string[], evenInRekordbox = false) => call('POST', 'forget-batch', BatchForgetSchema, { keys, ...(evenInRekordbox ? { confirmStillInRekordbox: true } : {}) }),
 }

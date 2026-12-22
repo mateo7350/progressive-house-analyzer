@@ -108,9 +108,6 @@ const SERVER_ROUTES_WITHOUT_UI_CALLER: Record<string, string> = {
   '/api/tracks/rekordbox-sync': 'operational route (R5 sync, docs/TRACK_REGISTRY_V1_DESIGN.md) - no button in the UI today; candidate for removal',
 }
 const PYTHON_COMMANDS_WITHOUT_FRONTEND_CALLER: Record<string, string> = {
-  'loop-playlists-state': 'playlists de loops por color: the API and the Node guard exist (2026-12-22); the screen that shows them is not built yet',
-  'loop-playlists-decide': 'same: pins / exclusions of the loop playlists, no screen yet',
-  'loop-playlists-write': 'same: writes the folder "PHA · Loops" (dry run first); no screen yet',
   'confirm-write-reviewed': 'the "first real write reviewed" safety gate (cmd_write limits); confirmed from the terminal, not from the UI',
 }
 

@@ -278,6 +278,38 @@ export const PlaylistCreateSchema = z.object({
   order: z.array(str),
   backup: str,
 }) as unknown as z.ZodType<{ playlistId: string; name: string; parentId: string; order: string[]; backup: string }>
+
+// ------------------------------------------------------------------ the loop playlists («Playlists de loops por color»)
+const LoopKeySchema = z.union([z.number(), z.literal('sin_armonia')])
+export type LoopKey = z.infer<typeof LoopKeySchema>
+export const LoopPlaylistsStateSchema = z.object({
+  playlists: z.array(z.object({
+    loop: LoopKeySchema,
+    name: str,
+    entries: z.array(z.object({
+      contentId: str, ownQuadratures: num, totalQuadratures: num, pinned: z.boolean(),
+      warning: z.object({ reason: str, text: str }).nullable(),
+    })),
+    excluded: z.array(z.object({ contentId: str, reason: str, text: str })),
+    pendingSections: num,
+    written: z.boolean(),
+    outdated: z.object({ added: num, removed: num }).nullable(),
+    willBeCreated: z.boolean(),
+  })),
+  folderWritten: z.boolean(),
+  writtenAt: strNull,
+  outdated: z.boolean(),
+  staleInputs: z.array(str),
+})
+export type LoopPlaylistsState = z.infer<typeof LoopPlaylistsStateSchema>
+export const LoopDecisionSchema = z.looseObject({ decision: z.looseObject({}) })
+export const LoopWriteSchema = z.object({
+  dryRun: z.boolean(),
+  folder: str,
+  playlists: z.array(z.object({ loop: LoopKeySchema, name: str, status: str, added: num, removed: num, removedTitles: z.array(str) })),
+  backup: strNull,
+})
+export type LoopWriteReport = z.infer<typeof LoopWriteSchema>
 export const BatchForgetSchema = z.object({
   tracks: z.array(z.union([z.object({ ok: z.literal(true), key: str, forgottenAt: str }), z.object(failRow)])),
 }) as unknown as z.ZodType<{ tracks: BatchForgetResultRow[] }>
