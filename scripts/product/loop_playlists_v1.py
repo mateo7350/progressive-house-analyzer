@@ -9,24 +9,29 @@ comes later and goes through playlist_edit_v1). Input per quadrature is loop_inp
   a) every colour stretch must be in the family: ONE stretch at ring_dist >= 2 and the track is out.
   b) a green with no real harmony is compatible.
   c) a doubtful stretch (a green WITH harmony: tie / low confidence) is judged by its possible colours against the
-     FAMILY of the loop (corrected 2026-12-22, Opus): all inside -> a colour of the family (level 1 if every possible
-     colour is the loop's, else 2); some in, some out -> level 3; all outside -> the track is out.
+     FAMILY of the loop (corrected 2026-12-22, Opus): all inside -> a colour of the family (counts as "seguro");
+     some in, some out -> "con duda"; all outside -> the track is out.
   d) voice is judged by the arc under it like a colour; an arc that is not reliable is treated as (c); voice with no
-     possible colour at all -> level 3.
+     possible colour at all -> "con duda".
   e) a track with no colour stretch is not in the colour playlists. (A "colour stretch" is a colour quadrature; voice
      alone is not one.)
   "Sin armonía": every quadrature is a green with no real harmony.
   Only tracks with complete sections (4 transitions answered, none to re-mark) are listed, unless the caller says the
   sections are not required (a preview that is labelled as such, never a write).
 
-Levels (transparent, never a hidden score): 1 = only the loop colour (+ green without harmony); 2 = loop colour and its
-neighbours (doubtful stretches that fall entirely in the family count here); 3 = some stretch that is in doubt between
-inside and outside the family, or voice with no possible colour (resolved by context). Within a level: more quadratures of the loop
-colour first; then a total tie-break: newest added date, then numeric ID. Manual pins/exclusions always win; a pinned
-track that does not meet the rule goes LAST with the reason.
+Groups (transparent, never a hidden score; levels 1 and 2 merged 2026-12-22, Opus): "seguros" = every stretch is inside the
+family (colour, neighbour, green without harmony, or a doubt whose possible colours are all inside); "con duda" = some
+stretch is in doubt between inside and outside the family, or voice with no possible colour. Within a group: the larger
+SHARE of the track's quadratures that is the loop colour first (exact fractions, never floats); then a total
+tie-break: newest added date, then numeric ID. Manual pins/exclusions always win; a pinned track that does not meet
+the rule goes LAST with the reason.
 """
 from __future__ import annotations
 
+from fractions import Fraction
+
+SEGURO, CON_DUDA = "seguros", "con_duda"
+GROUP_ORDER = {SEGURO: 0, CON_DUDA: 1}
 SIN_ARMONIA_KEY = "sin_armonia"
 LOOP_KEYS = (0, 1, 2, 3, 4, 5, SIN_ARMONIA_KEY)
 
@@ -63,9 +68,9 @@ def _judge(q: dict, loop: int) -> tuple[str, dict | None]:
     colours (the tied arcs / the most probable one) against the FAMILY of the loop - "far" is never a property of the tie
     itself, it depends on which loop is being built (a Rojo/Amarillo tie is entirely inside the family of Naranja):
       all inside the family  -> it counts as a colour of the family (own if every possible colour is the loop's, else neighbor)
-      some in, some out      -> context (level 3)
+      some in, some out      -> context ("con duda")
       all outside            -> out
-      no possible colour     -> voice: context (level 3); a green without harmony stays free (rule b)."""
+      no possible colour     -> voice: context ("con duda"); a green without harmony stays free (rule b)."""
     kind = q["kind"]
     where = {"quadrature": q["quadrature"], "start_seconds": q["start_seconds"]}
     if kind == "color" or (kind == "voice" and q.get("reliable")):
@@ -87,7 +92,7 @@ def _judge(q: dict, loop: int) -> tuple[str, dict | None]:
 
 
 def evaluate(quads: list[dict], loop: int) -> dict:
-    """Does the track belong in colour playlist `loop` (arc 0..5)? Returns fits, level, counts, the context-resolved
+    """Does the track belong in colour playlist `loop` (arc 0..5)? Returns fits, group, counts, the context-resolved
     stretches and, when it does not fit, the first stretch that rules it out."""
     own = neighbor = 0
     context: list[dict] = []
@@ -106,17 +111,16 @@ def evaluate(quads: list[dict], loop: int) -> dict:
             first_out = detail
     base = {"own": own, "neighbor": neighbor, "context": context, "out_at": first_out}
     if not has_colour:
-        return {**base, "fits": False, "level": None, "reason": "sin_color"}
+        return {**base, "fits": False, "group": None, "reason": "sin_color"}
     if first_out is not None:
-        return {**base, "fits": False, "level": None, "reason": "color_lejano"}
-    level = 3 if context else (2 if neighbor else 1)
-    return {**base, "fits": True, "level": level, "reason": None}
+        return {**base, "fits": False, "group": None, "reason": "color_lejano"}
+    return {**base, "fits": True, "group": CON_DUDA if context else SEGURO, "reason": None}
 
 
 def evaluate_sin_armonia(quads: list[dict]) -> dict:
     ok = bool(quads) and all(q["kind"] == "green" and q.get("cause") == "sin_armonia" for q in quads)
     return {"own": len(quads) if ok else 0, "neighbor": 0, "context": [], "out_at": None, "fits": ok,
-            "level": 1 if ok else None, "reason": None if ok else "no_es_sin_armonia"}
+            "group": SEGURO if ok else None, "reason": None if ok else "no_es_sin_armonia"}
 
 
 def _date_key(added: str | None) -> int:
@@ -128,13 +132,14 @@ def _id_key(content_id: str) -> tuple:
 
 
 def _sort_key(entry: dict) -> tuple:
-    return (entry["level"], -entry["own"], _date_key(entry["added"]), _id_key(entry["content_id"]))
+    return (GROUP_ORDER[entry["group"]], Fraction(-entry["own"], max(entry["total"], 1)), _date_key(entry["added"]),
+            _id_key(entry["content_id"]))
 
 
 def build_playlists(tracks: dict[str, dict], manual: dict | None = None, require_sections: bool = True) -> dict:
     """tracks: {content_id: {"quads": [...], "sections_complete": bool, "added": 'YYYY-MM-DD'|None}}.
     manual: {loop_key: {"pin": [ids], "exclude": [ids]}} (a person's decision: it always wins).
-    Returns {loop_key: [entry, ...]} for all 7 loops, in playlist order. Entry: content_id, level, own, added,
+    Returns {loop_key: [entry, ...]} for all 7 loops, in playlist order. Entry: content_id, group, own, total, added,
     composition, context (the stretches resolved by context), pinned, warning (reason + stretch) or None."""
     manual = manual or {}
     result: dict = {}
@@ -148,7 +153,7 @@ def build_playlists(tracks: dict[str, dict], manual: dict | None = None, require
                 continue
             ev = evaluate_sin_armonia(t["quads"]) if loop == SIN_ARMONIA_KEY else evaluate(t["quads"], loop)
             sections_ok = t.get("sections_complete", False) or not require_sections
-            entry = {"content_id": cid, "added": t.get("added"), "own": ev["own"], "level": ev["level"],
+            entry = {"content_id": cid, "added": t.get("added"), "own": ev["own"], "total": len(t["quads"]), "group": ev["group"],
                      "composition": composition(t["quads"]), "context": ev["context"], "pinned": cid in pins, "warning": None}
             if ev["fits"] and sections_ok:
                 natural.append(entry)
@@ -178,7 +183,7 @@ def loop_label(loop) -> str:
 
 
 def describe_context(ctx: dict) -> str:
-    """How one stretch was resolved by context (level 3), in the words the screen shows."""
+    """How one stretch was resolved by context ("con duda"), in the words the screen shows."""
     from texts_v1 import TXT
     t, when = TXT.loop_playlists_v1, mmss(ctx["start_seconds"])
     arcs = " / ".join(arc_label(a) for a in ctx["arcs"])
@@ -200,3 +205,9 @@ def describe_warning(warning: dict) -> str:
         arc = at["arc"] if "arc" in at else at["arcs"][0]
         return t.color_lejano(arc_label(arc).split(" · ")[0], mmss(at["start_seconds"]))
     return {"sin_secciones": t.sin_secciones, "sin_color": t.sin_color}.get(reason, t.no_es_sin_armonia)
+
+
+def playlists_to_create(result: dict) -> list:
+    """The loop playlists worth creating in Rekordbox: the six colour ones, and "Sin armonía" only while it is not empty
+    (an empty one is never created). A colour playlist keeps existing when emptied so it can be refreshed."""
+    return [loop for loop in LOOP_KEYS if loop != SIN_ARMONIA_KEY or result.get(SIN_ARMONIA_KEY)]

@@ -31,10 +31,10 @@ def load_tracks() -> tuple[dict, dict]:
 
 
 def table(out: dict) -> list[str]:
-    rows = ["| Playlist | Nivel 1 | Nivel 2 | Nivel 3 | Total |", "|---|---|---|---|---|"]
+    rows = ["| Playlist | Seguros | Con duda | Total |", "|---|---|---|---|"]
     for loop in lp.LOOP_KEYS:
-        by = [sum(1 for e in out[loop] if e["level"] == n) for n in (1, 2, 3)]
-        rows.append(f"| {lp.loop_label(loop)} | {by[0]} | {by[1]} | {by[2]} | {len(out[loop])} |")
+        by = [sum(1 for e in out[loop] if e["group"] == g) for g in (lp.SEGURO, lp.CON_DUDA)]
+        rows.append(f"| {lp.loop_label(loop)} | {by[0]} | {by[1]} | {len(out[loop])} |")
     return rows
 
 
@@ -47,12 +47,12 @@ def main() -> None:
              f"Tracks con datos: {len(tracks)}. Con las 4 transiciones respondidas: {sum(t['sections_complete'] for t in tracks.values())}.",
              "", "## Real (con el requisito de secciones)", ""] + table(real)
     lines += ["", "## Vista previa SIN el requisito de secciones (solo para mirar la regla; nada de esto se escribe)", ""] + table(preview)
-    lines += ["", "## Ejemplos de nivel 3 por playlist", ""]
+    lines += ["", "## Ejemplos «con duda» por playlist", ""]
     for loop in lp.LOOP_KEYS:
-        l3 = [e for e in preview[loop] if e["level"] == 3][:3]
+        l3 = [e for e in preview[loop] if e["group"] == lp.CON_DUDA][:3]
         lines.append(f"### {lp.loop_label(loop)}")
         if not l3:
-            lines += ["(sin tracks de nivel 3)", ""]
+            lines += ["(sin tracks con duda)", ""]
             continue
         for e in l3:
             info = view.get(e["content_id"], {})

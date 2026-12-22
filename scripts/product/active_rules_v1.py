@@ -106,7 +106,7 @@ RULES: tuple[Rule, ...] = (
          "Cause of each green, arcs in doubt, energy, arc under voice (read-only)."),
     Rule("Loop playlists by colour", "loop_playlists_v1:build_playlists", BUSINESS, NO_SCREEN,
          "loop_playlists_report_v1:main", "tests/test_loop_playlists_v1.py",
-         "Family (arc + 2 neighbours), levels 1-3, deterministic order, pins/excludes, sections required."),
+         "Family (arc + 2 neighbours), seguros / con duda, deterministic order, pins/excludes, sections required."),
 )
 
 # Public functions of the rule modules that are NOT rules by themselves: where each belongs.
@@ -116,6 +116,7 @@ HELPERS: dict[str, str] = {
     "loop_playlists_v1:composition": "what a track is made of, shown with each entry",
     "loop_playlists_v1:evaluate": "the colour-playlist half of build_playlists",
     "loop_playlists_v1:evaluate_sin_armonia": "the «Sin armonía» half of build_playlists",
+    "loop_playlists_v1:playlists_to_create": "which loop playlists are worth creating (never an empty Sin armonía)",
     "loop_playlists_v1:mmss": "time label",
     "loop_playlists_v1:arc_label": "name of an arc",
     "loop_playlists_v1:loop_label": "name of a loop playlist",
