@@ -327,6 +327,7 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'playlists' && method === 'GET') return safe('playlists', {})
       if (route === 'playlist-view' && method === 'GET') return safe('playlist-view', {})
       if (route === 'health' && method === 'GET') return safe('health', {})
+      if (route === 'loop-playlists-state' && method === 'GET') return safe('loop-playlists-state', {})
       if (route === 'last-write' && method === 'GET') return safe('last-write', {})
       if (route === 'question-list' && method === 'GET') {
         // 2026-11-13 (contrato único, real bug found running the app for real after today's backend
@@ -439,6 +440,26 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         }
         if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNoSeCreoPlaylist } }
         return safe('playlist-create', { name: body.name, parentId: body.parentId ?? null, order: body.order, confirm: true })
+      }
+      if (route === 'loop-playlists-decide') {
+        // Changes PHA's own store of pins / exclusions (never Rekordbox). Only the three fields below are forwarded.
+        const loopOk = typeof body.loop === 'number' ? Number.isInteger(body.loop) && body.loop >= 0 && body.loop <= 5 : body.loop === 'sin_armonia'
+        if (!loopOk || typeof body.contentId !== 'string' || !SAFE_KEY.test(body.contentId) || !['pin', 'exclude', 'clear'].includes(String(body.action))) {
+          return { status: 400, body: { ok: false, error: 'BAD_REQUEST', message: T.server.reviewGuards.pedidoDePlaylistsDeLoopsInvalido } }
+        }
+        return safe('loop-playlists-decide', { loop: body.loop, contentId: body.contentId, action: body.action })
+      }
+      if (route === 'loop-playlists-write') {
+        // Writes master.db: the explicit flag is REQUIRED here too (a dry run, which writes nothing, does not need it).
+        // `expected` is the list of tracks per playlist the person saw: Python refuses when they are different now.
+        const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_PLAYLIST_TRACKS && v.every((x) => typeof x === 'string' && SAFE_KEY.test(x))
+        const exp = body.expected as Record<string, unknown> | null | undefined
+        const expectedOk = typeof exp === 'object' && exp !== null && !Array.isArray(exp) && Object.keys(exp).length <= 7
+          && Object.entries(exp).every(([k, v]) => /^([0-5]|sin_armonia)$/.test(k) && ids(v))
+        if (!expectedOk) return { status: 400, body: { ok: false, error: 'BAD_REQUEST', message: T.server.reviewGuards.pedidoDePlaylistsDeLoopsInvalido } }
+        if (body.dryRun === true) return safe('loop-playlists-write', { expected: exp, dryRun: true })
+        if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNoSeEscribieronLoops } }
+        return safe('loop-playlists-write', { expected: exp, confirm: true })
       }
       if (route === 'forget-batch') {
         const keys = validateKeyList(body.keys)

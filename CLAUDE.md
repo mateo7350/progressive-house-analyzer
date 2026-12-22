@@ -214,8 +214,10 @@ Status: **aplicada** = a real entry point reaches it; **sin conectar** = built a
 | Harmonic context resolver (HMM) | regla | `hmm_resolve_v1:resolve` | — | `tests/test_hmm_resolve_v1.py` | **sin conectar** |
 | Repeated-loop grouping | regla | `loop_repetition_grouping_v1:resolve_type_b_by_loop_evidence` | — | — (no direct test) | **sin conectar** |
 | Loop inputs per quadrature | regla | `loop_inputs_v1:quadrature_inputs` | `loop_inputs_report_v1:track_inputs` | `tests/test_loop_inputs_v1.py` | **construida, sin pantalla** |
-| Loop halves rule (prepared, not applied) | regla | `loop_halves_v1:classify` | `loop_playlists_v1:_judge` | `tests/test_loop_halves_v1.py` | **construida, sin pantalla** |
-| Loop playlists by colour | regla | `loop_playlists_v1:build_playlists_detail` | `loop_playlists_report_v1:main` | `tests/test_loop_playlists_v1.py` | **construida, sin pantalla** |
+| Loop halves rule (prepared, not applied) | regla | `loop_halves_v1:classify` | `loop_playlists_halves_v1:judge` | `tests/test_loop_halves_v1.py` | **construida, sin pantalla** |
+| Loop playlists by colour | regla | `loop_playlists_v1:build_playlists_detail` | `loop_playlists_api_v1:state` | `tests/test_loop_playlists_v1.py` | **aplicada** |
+| Loop playlists: pins and exclusions by hand | regla | `loop_playlists_decisions_v1:manual_map` | `review_api:cmd_loop_playlists_write` | `tests/test_loop_playlists_decisions_v1.py` | **aplicada** |
+| Loop playlists: write to Rekordbox | regla | `loop_playlists_write_v1:write` | `review_api:cmd_loop_playlists_write` | `tests/test_loop_playlists_write_v1.py` | **aplicada** |
 
 <!-- REGLAS-ACTIVAS:END -->
 

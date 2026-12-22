@@ -36,6 +36,9 @@ import playlists_readonly as pl  # noqa: E402
 import unanalyzed_tracks as ut  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
 import playlist_edit_v1 as ple  # noqa: E402
+import loop_playlists_api_v1 as lpa  # noqa: E402
+import loop_playlists_decisions_v1 as lpd  # noqa: E402
+import loop_playlists_write_v1 as lpw  # noqa: E402
 import forgotten_tracks as ft  # noqa: E402
 from bar_positions import Locator  # noqa: E402
 from review_flags import compute_flags  # noqa: E402
@@ -1275,12 +1278,67 @@ def cmd_playlist_add(req: dict) -> dict:
             "added": report["plan"]["add"], "backup": report["backup"]}
 
 
+def _loop_playlists_now() -> tuple[dict, list[str]]:
+    """The loop inputs joined with what is live (sections now, added date). Read-only."""
+    view = cmd_playlist_view({})["tracks"]
+    return lpa.load_tracks({cid: t.get("addedDate") for cid, t in view.items()})
+
+
+def cmd_loop_playlists_state(req: dict) -> dict:
+    """The seven loop playlists as the rule gives them now, who stays out of each and why, and whether Rekordbox is out of
+    date. Read-only, also with Rekordbox open."""
+    tracks, stale = _loop_playlists_now()
+    return {"ok": True, **lpa.state(tracks, stale)}
+
+
+def cmd_loop_playlists_decide(req: dict) -> dict:
+    """Pin / exclude / clear one track in one loop playlist (PHA's own store; Rekordbox is not touched)."""
+    try:
+        entry = lpd.decide(req.get("loop"), req.get("contentId"), req.get("action"))
+    except lpd.DecisionError as exc:
+        text = TXT.review_api.lp_ya_decidido if exc.code in ("ALREADY_DECIDED", "NOTHING_TO_CLEAR") else TXT.review_api.lp_decision_invalida
+        raise ApiError(exc.code, text) from exc
+    return {"ok": True, "decision": entry}
+
+
+def cmd_loop_playlists_write(req: dict) -> dict:
+    """Writes the folder "PHA · Loops" and its playlists, through loop_playlists_write_v1 (backup, one transaction, verified
+    before and after the commit). `dryRun: true` only reports what would change (what is added, what is taken out). A real
+    write needs confirm:true, Rekordbox closed and `expected` = the lists the person saw: if they are different now, nothing
+    is written."""
+    expected = req.get("expected")
+    ok = isinstance(expected, dict) and all(isinstance(v, list) and all(isinstance(i, str) and i for i in v) for v in expected.values())
+    if not ok:
+        raise ApiError("BAD_REQUEST", TXT.review_api.lp_pedido_invalido)
+    dry = req.get("dryRun") is True
+    if not dry and req.get("confirm") is not True:
+        raise ApiError("CONFIRM_REQUIRED", TXT.review_api.lp_falta_confirmacion)
+    tracks, _stale = _loop_playlists_now()
+    written = lpw.load_state()
+    result = {k: v["entries"] for k, v in lpa.lp.build_playlists_detail(tracks, lpd.manual_map()).items()}
+    desired = lpw.desired_lists(result, written)
+    if {str(k): v for k, v in desired.items()} != expected:
+        raise ApiError("PLAYLISTS_CHANGED", TXT.review_api.lp_cambiaron)
+    refusals = {"REKORDBOX_OPEN": TXT.review_api.lp_cerra_rekordbox, "REKORDBOX_OPEN_BEFORE_COMMIT": TXT.review_api.lp_cerra_rekordbox,
+                "FOLDER_NAME_TAKEN": TXT.review_api.lp_carpeta_ocupada, "FOLDER_GONE": TXT.review_api.lp_carpeta_borrada}
+    try:
+        report = lpw.write(DB, desired, apply=not dry)
+    except lpw.PlaylistEditError as exc:
+        raise ApiError(exc.code, refusals.get(exc.code) or TXT.review_api.lp_no_se_pudo + str(exc)) from exc
+    if not dry and not report["passed"]:
+        raise ApiError("READBACK_MISMATCH", TXT.review_api.lp_verificacion_fallo + "; ".join(report["post_problems"][:5]))
+    items = [{"loop": i["loop"], "name": i["name"], "status": i["status"], "added": len(i["added"]), "removed": len(i["removed"]),
+              "removedTitles": i["removed_titles"]} for i in report["plan"]["items"]]
+    return {"ok": True, "dryRun": dry, "folder": report["plan"]["folder"]["action"], "playlists": items,
+            "backup": report.get("backup")}
+
+
 COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd_preview,
             "decision": cmd_decision, "fix-grid": cmd_fix_grid, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
             "last-write": cmd_last_write, "undo-write": cmd_undo_write,
             
-            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit, "playlist-create": cmd_playlist_create, "playlist-add": cmd_playlist_add,
+            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit, "playlist-create": cmd_playlist_create, "playlist-add": cmd_playlist_add, "loop-playlists-state": cmd_loop_playlists_state, "loop-playlists-decide": cmd_loop_playlists_decide, "loop-playlists-write": cmd_loop_playlists_write,
             "waveform-3band": cmd_waveform_3band, "playlist-view": cmd_playlist_view, "unanalyzed-tracks": cmd_unanalyzed_tracks,
             "question-list": cmd_question_list,
             "playlists": cmd_playlists}

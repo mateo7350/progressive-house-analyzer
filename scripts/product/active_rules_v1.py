@@ -100,16 +100,39 @@ RULES: tuple[Rule, ...] = (
          "loop_inputs_report_v1:track_inputs", "tests/test_loop_inputs_v1.py",
          "Cause of each green, arcs in doubt, energy, arc under voice (read-only)."),
     Rule("Loop halves rule (prepared, not applied)", "loop_halves_v1:classify", BUSINESS, NO_SCREEN,
-         "loop_playlists_v1:_judge", "tests/test_loop_halves_v1.py",
+         "loop_playlists_halves_v1:judge", "tests/test_loop_halves_v1.py",
          "Opus's proposal: whole quadrature and each half against the loop family with the system's own tie fraction and confidence; calculable next to the family rule, not adopted."),
-    Rule("Loop playlists by colour", "loop_playlists_v1:build_playlists_detail", BUSINESS, NO_SCREEN,
-         "loop_playlists_report_v1:main", "tests/test_loop_playlists_v1.py",
+    Rule("Loop playlists by colour", "loop_playlists_v1:build_playlists_detail", BUSINESS, APPLIED,
+         "loop_playlists_api_v1:state", "tests/test_loop_playlists_v1.py",
          "Binary: family (arc + 2 neighbours), compatible enters / otherwise out with its reason, order by share of the loop colour then date then ID, pins/excludes, sections required."),
+    Rule("Loop playlists: pins and exclusions by hand", "loop_playlists_decisions_v1:manual_map", BUSINESS, APPLIED,
+         "review_api:cmd_loop_playlists_write", "tests/test_loop_playlists_decisions_v1.py",
+         "What mate pinned or excluded always wins over the rule; append-only store, latest decision counts."),
+    Rule("Loop playlists: write to Rekordbox", "loop_playlists_write_v1:write", BUSINESS, APPLIED,
+         "review_api:cmd_loop_playlists_write", "tests/test_loop_playlists_write_v1.py",
+         "Folder + playlists in one verified transaction; owned by ID; a playlist edited or deleted by hand is not touched."),
 )
 
 # Public functions of the rule modules that are NOT rules by themselves: where each belongs.
 HELPERS: dict[str, str] = {
+    "loop_playlists_decisions_v1:store_dir": "where the decisions live",
+    "loop_playlists_decisions_v1:loop_key": "reads a playlist key from JSON",
+    "loop_playlists_decisions_v1:load": "reads the append-only history",
+    "loop_playlists_decisions_v1:decide": "records one decision; manual_map is what the rule takes",
+    "loop_playlists_decisions_v1:state_of": "the latest decision for one track in one playlist",
+    "loop_playlists_decisions_v1:fingerprint": "moves when a pin / exclusion is added or taken back",
+    "loop_playlists_write_v1:state_path": "where PHA remembers the folder and playlists it made",
+    "loop_playlists_write_v1:load_state": "reads that memory",
+    "loop_playlists_write_v1:save_state": "saves that memory after a verified write",
+    "loop_playlists_write_v1:desired_lists": "the lists to keep in Rekordbox, from the rule's result",
+    "loop_playlists_write_v1:outdated": "which playlists differ from what was last written",
+    "loop_playlists_write_v1:plan_write": "what a write would do, query-only",
+    "loop_playlists_api_v1:sections_complete": "the live 4-transitions check",
+    "loop_playlists_api_v1:load_tracks": "the loop inputs joined with what is live",
+    "loop_playlists_api_v1:state": "what the screen shows, read-only",
+    "loop_playlists_halves_v1:judge": "the halves rule as a judge, see the halves rule above",
     "loop_playlists_v1:ring_dist": "distance on the circle of fifths",
+    "loop_playlists_v1:judge_family": "the family rule for one quadrature",
     "loop_playlists_v1:in_family": "part of the family rule",
     "loop_playlists_v1:composition": "what a track is made of, shown with each entry",
     "loop_playlists_v1:evaluate": "the colour-playlist half of build_playlists",
@@ -142,7 +165,7 @@ HELPERS: dict[str, str] = {
 }
 
 # Modules whose every public function must be a rule or a helper (code -> registry).
-RULE_MODULES = ("loop_playlists_v1", "loop_halves_v1", "loop_inputs_v1", "section_marks_v1", "vocal_conflict_policy_v1",
+RULE_MODULES = ("loop_playlists_v1", "loop_playlists_decisions_v1", "loop_playlists_write_v1", "loop_playlists_api_v1", "loop_playlists_halves_v1", "loop_halves_v1", "loop_inputs_v1", "section_marks_v1", "vocal_conflict_policy_v1",
                 "grid_offset_review_v1", "kick_anchor_review_v1", "rhythm_jump_rule", "review_flags",
                 "section_hotcues_v1")
 

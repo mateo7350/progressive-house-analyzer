@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+import loop_playlists_halves_v1 as lph  # noqa: E402
 import loop_playlists_v1 as lp  # noqa: E402
 
 SRC = ROOT / "output" / "loop_inputs_v1" / "inputs.json"
@@ -80,7 +81,7 @@ def listening_cases(tracks: dict, view: dict) -> list[dict]:
 def halves_section(tracks: dict, view: dict, preview_familia: dict) -> list[str]:
     """Opus's halves rule (loop_halves_v1): PREPARED, NOT APPLIED. Both rules stay calculable so they can be compared."""
     import loop_halves_v1 as lh
-    mit = lp.build_playlists(tracks, require_sections=False, rule=lp.RULE_MITADES)
+    mit = lp.build_playlists(tracks, require_sections=False, judge=lph.judge)
     out = ["", "## Regla de mitades (NO adoptada: la validación contra las vecinas la contradijo en 57 %) frente a la regla de familia", "",
            "Vista previa sin el requisito de secciones. Tracks que entran con la regla de mitades; entre paréntesis, con la de familia.", "",
            "| Playlist | Entran |", "|---|---|"]

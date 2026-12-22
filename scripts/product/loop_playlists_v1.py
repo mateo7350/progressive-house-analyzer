@@ -5,7 +5,7 @@ module only answers WHICH tracks belong in each and in WHAT ORDER; it reads noth
 comes later and goes through playlist_edit_v1). Input per quadrature is loop_inputs_v1's record.
 
 BINARY (mate's decision, confirmed by Opus 2026-12-22): a track is compatible with loop X and goes in, or it does not and
-stays out. No "con duda" state, no levels. Rule (the family rule; the halves rule stays calculable but was NOT adopted:
+stays out. No "con duda" state, no levels. Rule (the family rule; the halves rule stays calculable (loop_playlists_halves_v1, passed as `judge`) but was NOT adopted:
 against the neighbouring confident quadratures it was contradicted in 57 % of the cases, the criterion was < 10 %):
 
   Family of loop X = X and its two neighbours on the circle of fifths (ring_dist <= 1). Whole track, the quadrature
@@ -34,9 +34,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import loop_halves_v1 as lh  # noqa: E402
 
-RULE_FAMILIA, RULE_MITADES = "familia", "mitades"  # mitades = Opus's proposal, prepared and NOT applied (loop_halves_v1)
 SIN_ARMONIA_KEY = "sin_armonia"
 LOOP_KEYS = (0, 1, 2, 3, 4, 5, SIN_ARMONIA_KEY)
 
@@ -66,7 +64,7 @@ def composition(quads: list[dict]) -> dict:
     return out
 
 
-def _judge(q: dict, loop: int, rule: str = RULE_FAMILIA) -> tuple[str, dict | None]:
+def judge_family(q: dict, loop: int) -> tuple[str, dict | None]:
     """One quadrature against loop X -> ('own'|'neighbor'|'free'|'out', detail). Binary: a stretch is compatible or it is
     out. `detail` (out only) says where and why: {"quadrature", "start_seconds", "how", "arcs"}.
       colour / voice with a reliable arc: its arc must be inside the family (own = the loop's, neighbor = a neighbour)
@@ -83,19 +81,13 @@ def _judge(q: dict, loop: int, rule: str = RULE_FAMILIA) -> tuple[str, dict | No
     doubt = q.get("doubt_arcs") or []
     if not doubt:
         return ("out", {**where, "how": "voice_no_arc", "arcs": []}) if kind == "voice" else ("free", None)
-    if rule == RULE_MITADES and q.get("half_scores"):
-        th = q["thresholds"]
-        c = lh.classify(q["arc_scores"], q["half_scores"], loop, th["tie_fraction"], th["confidence"])
-        if c["verdict"] == lh.COMPATIBLE:
-            return ("own", None) if c["family_arc"] == loop else ("neighbor", None)
-        return "out", {**where, "how": "halves_" + c["why"], "arcs": list(doubt), "half_start_seconds": q.get("half_start_seconds")}
     if all(in_family(loop, a) for a in doubt):
         return ("own", None) if all(a == loop for a in doubt) else ("neighbor", None)
     how = "voice_doubt" if kind == "voice" else ("tie" if q.get("cause") == "empate" else "low_confidence")
     return "out", {**where, "how": how, "arcs": list(doubt)}
 
 
-def evaluate(quads: list[dict], loop: int, rule: str = RULE_FAMILIA) -> dict:
+def evaluate(quads: list[dict], loop: int, judge=None) -> dict:
     """Does the track belong in colour playlist `loop` (arc 0..5)? Returns fits, the counts of stretches that are the
     loop's colour / a neighbour's, and, when it does not fit, the first stretch that rules it out (`out_at`)."""
     own = neighbor = 0
@@ -103,7 +95,7 @@ def evaluate(quads: list[dict], loop: int, rule: str = RULE_FAMILIA) -> dict:
     has_colour = False
     for q in sorted(quads, key=lambda x: x["quadrature"]):
         has_colour = has_colour or q["kind"] == "color"
-        verdict, detail = _judge(q, loop, rule)
+        verdict, detail = (judge or judge_family)(q, loop)
         if verdict == "own":
             own += 1
         elif verdict == "neighbor":
@@ -137,7 +129,7 @@ def _sort_key(entry: dict) -> tuple:
 
 
 def build_playlists_detail(tracks: dict[str, dict], manual: dict | None = None, require_sections: bool = True,
-                           rule: str = RULE_FAMILIA) -> dict:
+                           judge=None) -> dict:
     """tracks: {content_id: {"quads": [...], "sections_complete": bool, "added": 'YYYY-MM-DD'|None}}.
     manual: {loop_key: {"pin": [ids], "exclude": [ids]}} (a person's decision: it always wins).
     Returns {loop_key: {"entries": [...], "excluded": [...], "pending_sections": n}} for all 7 loops.
@@ -157,7 +149,7 @@ def build_playlists_detail(tracks: dict[str, dict], manual: dict | None = None, 
             if cid in removed:
                 left_out.append({"content_id": cid, "reason": "manual", "at": None})
                 continue
-            ev = evaluate_sin_armonia(t["quads"]) if loop == SIN_ARMONIA_KEY else evaluate(t["quads"], loop, rule)
+            ev = evaluate_sin_armonia(t["quads"]) if loop == SIN_ARMONIA_KEY else evaluate(t["quads"], loop, judge)
             sections_ok = t.get("sections_complete", False) or not require_sections
             entry = {"content_id": cid, "added": t.get("added"), "own": ev["own"], "total": len(t["quads"]),
                      "composition": composition(t["quads"]), "pinned": cid in pins, "warning": None}
@@ -177,9 +169,9 @@ def build_playlists_detail(tracks: dict[str, dict], manual: dict | None = None, 
 
 
 def build_playlists(tracks: dict[str, dict], manual: dict | None = None, require_sections: bool = True,
-                    rule: str = RULE_FAMILIA) -> dict:
+                    judge=None) -> dict:
     """{loop_key: [entry, ...]}: the playlists themselves, in order (see build_playlists_detail for the excluded)."""
-    return {k: v["entries"] for k, v in build_playlists_detail(tracks, manual, require_sections, rule).items()}
+    return {k: v["entries"] for k, v in build_playlists_detail(tracks, manual, require_sections, judge).items()}
 
 
 def mmss(seconds: float) -> str:

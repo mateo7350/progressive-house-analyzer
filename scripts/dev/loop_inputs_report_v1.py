@@ -54,7 +54,7 @@ def track_inputs(path: Path) -> dict | None:
             rec["differs_from_plan"] = {"plan": stored, "now": rec["digit"]}
             mismatch += 1
         quads.append(rec)
-    return {"content_id": cid, "sections": sections_state(cid), "quadratures": quads, "mismatch": mismatch}
+    return {"content_id": cid, "plan_computed_at": data.get("computed_at"), "sections": sections_state(cid), "quadratures": quads, "mismatch": mismatch}
 
 
 def pct(n: int, d: int) -> str:

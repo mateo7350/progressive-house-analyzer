@@ -52,7 +52,6 @@ BY_NAME = {
     ("scripts/dev/rules_graph_v1.py", "definitions"): TESTS_ONLY,
     ("scripts/dev/rules_graph_v1.py", "reachable_names"): TESTS_ONLY,
     ("scripts/dev/rules_graph_v1.py", "direct_callers"): TESTS_ONLY,
-    ("scripts/product/loop_playlists_v1.py", "playlists_to_create"): TESTS_ONLY,
 }
 # asked to the interpreter that will run it: inside a suite, other tests add the other environment's paths to sys.path
 HAS_VULTURE = subprocess.run([sys.executable, "-m", "vulture", "--version"], capture_output=True).returncode == 0

@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 import loop_halves_v1 as lh  # noqa: E402
+import loop_playlists_halves_v1 as lph  # noqa: E402
 import loop_playlists_v1 as lp  # noqa: E402
 
 TIE, CONF = 0.95, 0.10
@@ -66,33 +67,33 @@ def colour(n, arc):
 
 
 class PlaylistsWithTheHalvesRule(unittest.TestCase):
-    def lists(self, quads, rule):
+    def lists(self, quads, judge):
         t = {"a": {"quads": quads, "sections_complete": True, "added": None}}
-        return [e["content_id"] for e in lp.build_playlists(t, rule=rule)[0]]
+        return [e["content_id"] for e in lp.build_playlists(t, judge=judge)[0]]
 
     def test_both_rules_stay_calculable_and_are_binary(self):
         # tie between loop arc 0 and a far arc 3, both halves fit the family: the family rule keeps it out (colour 3 is
         # outside), the halves rule lets it in
         ok = stretch(sc(a0=0.5, a3=0.5), [sc(a0=0.6, a3=0.5), sc(a0=0.5, a3=0.5)], [0, 3])
-        self.assertEqual(self.lists([colour(1, 0), ok], lp.RULE_FAMILIA), [])
-        self.assertEqual(self.lists([colour(1, 0), ok], lp.RULE_MITADES), ["a"])
+        self.assertEqual(self.lists([colour(1, 0), ok], None), [])
+        self.assertEqual(self.lists([colour(1, 0), ok], lph.judge), ["a"])
         # a half goes to the far colour: out under both
         mix = stretch(sc(a0=0.5, a3=0.5), [sc(a0=0.6), sc(a3=0.6, a0=0.2)], [0, 3])
-        self.assertEqual(self.lists([colour(1, 0), mix], lp.RULE_MITADES), [])
-        self.assertEqual(self.lists([colour(1, 0), mix], lp.RULE_FAMILIA), [])
+        self.assertEqual(self.lists([colour(1, 0), mix], lph.judge), [])
+        self.assertEqual(self.lists([colour(1, 0), mix], None), [])
 
     def test_the_halves_rule_names_why_a_track_is_out(self):
         mix = stretch(sc(a0=0.5, a3=0.5), [sc(a0=0.6), sc(a3=0.6, a0=0.2)], [0, 3])
-        ev = lp.evaluate([colour(1, 0), mix], 0, lp.RULE_MITADES)
+        ev = lp.evaluate([colour(1, 0), mix], 0, lph.judge)
         self.assertEqual((ev["fits"], ev["out_at"]["how"]), (False, "halves_mitad"))
 
     def test_incompatible_stretch_rules_the_track_out(self):
         out = stretch(sc(a0=0.2, a3=0.6), [sc(a3=0.6)] * 2, [0, 3])
-        self.assertEqual(self.lists([colour(1, 0), out], lp.RULE_MITADES), [])
+        self.assertEqual(self.lists([colour(1, 0), out], lph.judge), [])
 
     def test_the_default_rule_is_still_the_family_one(self):
         t = {"a": {"quads": [colour(1, 0)], "sections_complete": True, "added": None}}
-        self.assertEqual(lp.build_playlists(t), lp.build_playlists(t, rule=lp.RULE_FAMILIA))
+        self.assertEqual(lp.build_playlists(t), lp.build_playlists(t, judge=lp.judge_family))
 
 
 if __name__ == "__main__":
