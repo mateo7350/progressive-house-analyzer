@@ -206,6 +206,40 @@ do not self-assign one.
   takes this corrected value as a required parameter instead of re-deriving
   it; do not revert to a self-computed origin inside that function.
 
+## Reglas activas
+
+<!-- REGLAS-ACTIVAS:BEGIN (generated from scripts/product/active_rules_v1.py by scripts/dev/rules_claude_md_v1.py; do not edit by hand) -->
+
+Status: **aplicada** = a real entry point reaches it; **sin conectar** = built and tested, nothing in the app calls it (wire it or delete it is mate's decision); **construida, sin pantalla** = used only by a read-only report.
+
+| Rule | Kind | Function | Called by | Test | Status |
+|---|---|---|---|---|---|
+| Colour of a quadrature | regla | `harmonic_compat_color_v1:decide_color` | `build_harm_plan_v1:color_and_vocal` | `tests/test_build_harm_plan_v1.py` | **aplicada** |
+| Arc confidence (ARC_LOW_CONFIDENCE) | regla | `harmonic_compat_color_v1:confidence_tier` | `harmonic_compat_color_v1:_fit_arcs` | `tests/test_harmonic_compat_color_v1.py` | **aplicada** |
+| Memory cue comment (harmonic arc) | regla | `harmonic_comment_v1:comment_for` | `harm_write_v1:_cues_from_projected` | `tests/test_harmonic_comment_v1.py` | **aplicada** |
+| Cues within the limit (compression) | regla | `cue_plan_adapter_v1:compress_harm_quadratures` | `build_harm_plan_v1:_compress_if_over_limit` | `tests/test_cue_plan_adapter_v1.py` | **aplicada** |
+| Cue plan: exact cost ties | regla | `cue_plan_v1:plan_cues` | `cue_plan_adapter_v1:compress_harm_quadratures` | `tests/test_cue_plan_tiebreak_v1.py` | **aplicada** |
+| Old voice answer vs. detector | regla | `vocal_conflict_policy_v1:legacy_resolution` | `build_harm_plan_v1:color_and_vocal` | `tests/test_vocal_conflict_policy_v1.py` | **aplicada** |
+| Question about a conflicting old voice answer | pregunta | `vocal_conflict_policy_v1:policy_a_question` | — | `tests/test_vocal_conflict_policy_v1.py` | **sin conectar** |
+| Replacement of an old voice answer | regla | `vocal_conflict_policy_v1:policy_b_replacement` | — | `tests/test_vocal_conflict_policy_v1.py` | **sin conectar** |
+| Section marks vote the phrase | regla | `section_marks_v1:phrase_vote` | `build_harm_plan_v1:section_phrase_vote` | `tests/test_build_harm_plan_v1.py` | **aplicada** |
+| Section hot cues (pads A-E) | regla | `section_hotcues_v1:plan_pads_on_grid` | `harm_write_v1:take_hot_cue_changes` | `tests/test_section_hotcues_v1.py` | **aplicada** |
+| What a write does to the pads | regla | `section_hotcues_v1:pad_actions` | `harm_write_v1:plan_track_hot_cues` | `tests/test_section_hotcues_v1.py` | **aplicada** |
+| PHA hot cue touched by hand | bandera | `section_hotcues_v1:hand_changes` | `harm_review_v1:track_entry` | `tests/test_section_hotcues_v1.py` | **aplicada** |
+| Manual hot cue edit | bandera | `section_hotcues_v1:manual_edits` | `rekordbox_adapter_v1:detect_manual_edit` | `tests/test_section_hotcues_v1.py` | **aplicada** |
+| Review flags | bandera | `review_flags:compute_flags` | `harm_review_v1:track_entry` | `tests/test_context_unreadable_v1.py` | **aplicada** |
+| Rekordbox grid offset | bandera | `grid_offset_review_v1:review` | — | `tests/test_grid_offset_review_v1.py` | **sin conectar** |
+| Unconfirmed kick anchor | bandera | `kick_anchor_review_v1:compute_kick_anchor_unconfirmed` | — | — (no direct test) | **sin conectar** |
+| Uncertain phrase: severity from kick anchors | bandera | `kick_anchor_review_v1:phrase_uncertain_severity` | `kick_anchor_review_v1:compute_phrase_kick_support` | `tests/test_kick_anchor_review_v1.py` | **sin conectar** |
+| Kick support for the phrase | bandera | `kick_anchor_review_v1:compute_phrase_kick_support` | — | — (no direct test) | **sin conectar** |
+| Rhythm jumps (edges) | bandera | `rhythm_jump_rule:rhythm_edges` | — | `tests/test_preguntas_v1.py` | **sin conectar** |
+| Harmonic context resolver (HMM) | regla | `hmm_resolve_v1:resolve` | — | `tests/test_hmm_resolve_v1.py` | **sin conectar** |
+| Repeated-loop grouping | regla | `loop_repetition_grouping_v1:resolve_type_b_by_loop_evidence` | — | — (no direct test) | **sin conectar** |
+| Loop inputs per quadrature | regla | `loop_inputs_v1:quadrature_inputs` | `loop_inputs_report_v1:track_inputs` | `tests/test_loop_inputs_v1.py` | **construida, sin pantalla** |
+| Loop playlists by colour | regla | `loop_playlists_v1:build_playlists` | `loop_playlists_report_v1:main` | `tests/test_loop_playlists_v1.py` | **construida, sin pantalla** |
+
+<!-- REGLAS-ACTIVAS:END -->
+
 ## Key facts
 
 - Timing axis: LF Clock V1 plus Anchor V2 global phase correction; V1 fallback

@@ -42,5 +42,40 @@ class ExplainFitTests(unittest.TestCase):
         self.assertEqual(li.tied_arcs(fit([0.5, 0.5, 0.5, 0.01, 0.01, 0.01])), [0, 1, 2])
 
 
+class QuadratureInputsTests(unittest.TestCase):
+    """A synthetic track: 4 frames per quadrature, chroma set per band; the colour comes from the real decision."""
+
+    def track(self, mid_chroma, low_chroma=None, mid_energy=1.0):
+        import numpy as np
+        t = np.arange(8) * 4.0  # frames at 0, 4, ... 28 s
+
+        def band(chroma, energy):
+            return {"chroma": np.tile(np.array(chroma, dtype=float).reshape(12, 1), (1, 8)),
+                    "frame_times": t, "frame_energy": np.full(8, energy)}
+        low = low_chroma if low_chroma is not None else [0.0] * 12
+        track = type("T", (), {})()
+        track.band_chroma = {"midhigh": band(mid_chroma, mid_energy), "low": band(low, 0.0 if low_chroma is None else 1.0)}
+        return track
+
+    C_MAJOR = [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1]
+
+    def test_a_clear_scale_is_a_colour_with_its_arc(self):
+        rec = li.quadrature_inputs(self.track(self.C_MAJOR), 1, 0.0, 16.0, False)
+        self.assertEqual((rec["kind"], rec["arc"], rec["reliable"]), ("color", 5, True))  # F/C is arc 5 (Rojo)
+
+    def test_the_same_music_under_voice_gives_the_arc_underneath(self):
+        rec = li.quadrature_inputs(self.track(self.C_MAJOR), 1, 0.0, 16.0, True)
+        self.assertEqual((rec["kind"], rec["under_arc"], rec["reliable"]), ("voice", 5, True))
+
+    def test_no_energy_is_a_green_without_harmony(self):
+        rec = li.quadrature_inputs(self.track([0.0] * 12, mid_energy=0.0), 2, 0.0, 16.0, False)
+        self.assertEqual((rec["kind"], rec["cause"], rec["doubt_arcs"]), ("green", li.SIN_ARMONIA, []))
+
+    def test_flat_chroma_is_a_green_without_harmony_and_carries_the_energy(self):
+        rec = li.quadrature_inputs(self.track([1.0] * 12, mid_energy=2.0), 3, 0.0, 16.0, False)
+        self.assertEqual((rec["kind"], rec["cause"]), ("green", li.SIN_ARMONIA))
+        self.assertGreater(rec["energy"]["midhigh_per_s"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

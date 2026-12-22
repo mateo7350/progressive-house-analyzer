@@ -92,6 +92,19 @@ def _marks(**answers):
             for t, v in answers.items()}
 
 
+class HandChangesTests(unittest.TestCase):
+    def test_lists_only_pha_pads_that_were_edited_and_says_whether_they_moved(self):
+        self.assertEqual(shc.hand_changes([_cue()], [_cue()]), [])  # exactly what PHA wrote
+        moved = shc.hand_changes([_cue(in_ms=9000)], [_cue()])
+        self.assertEqual([(c["pad"], c["moved"]) for c in moved], [("C", True)])
+        renamed = shc.hand_changes([_cue(comment="mio")], [_cue()])
+        self.assertEqual([(c["pad"], c["moved"]) for c in renamed], [("C", False)])
+
+    def test_a_deleted_or_foreign_pad_is_not_a_hand_change(self):
+        self.assertEqual(shc.hand_changes([], [_cue()]), [])
+        self.assertEqual(shc.hand_changes([_cue()], None), [])
+
+
 class PlanPadsTests(unittest.TestCase):
     def _plan(self, decisions):
         return shc.plan_pads_on_grid(decisions, _grid(), ROWS)
