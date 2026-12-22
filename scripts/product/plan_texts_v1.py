@@ -10,7 +10,7 @@ _GROUPS = {
         "conflicto_real_tu_correccion_de": "Conflicto real: tu corrección de compás guardada (global_shift) no coincide con la evidencia nueva - escuchá y confirmá.",
     },
     "cue_plan_v1": {
-        "este_tema_necesita_al_menos": lambda valor, valor2, valor3, valor4: f"Este tema necesita al menos {valor} cues para mostrar sus {valor2} entradas de voz; Rekordbox admite {valor3} (faltan {valor4}).",
+        "este_tema_necesita_al_menos": lambda valor, valor2, valor3, valor4: f"Este track necesita al menos {valor} cues para mostrar sus {valor2} entradas de voz; Rekordbox admite {valor3} (faltan {valor4}).",
         "elegi_al_menos_hueco_instrumental": lambda m, valor, valor2: f"Elegí al menos {m} hueco{valor} instrumental{valor2} para mostrar la voz de corrido (de más corto a más largo):",
         "ninguna_voz_queda_oculta_solo": "Ninguna voz queda oculta: sólo se marca como voz un tramo instrumental entre dos voces.",
     },
