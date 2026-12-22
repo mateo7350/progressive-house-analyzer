@@ -102,9 +102,9 @@ RULES: tuple[Rule, ...] = (
     Rule("Loop halves rule (prepared, not applied)", "loop_halves_v1:classify", BUSINESS, NO_SCREEN,
          "loop_playlists_v1:_judge", "tests/test_loop_halves_v1.py",
          "Opus's proposal: whole quadrature and each half against the loop family with the system's own tie fraction and confidence; calculable next to the family rule, not adopted."),
-    Rule("Loop playlists by colour", "loop_playlists_v1:build_playlists", BUSINESS, NO_SCREEN,
+    Rule("Loop playlists by colour", "loop_playlists_v1:build_playlists_detail", BUSINESS, NO_SCREEN,
          "loop_playlists_report_v1:main", "tests/test_loop_playlists_v1.py",
-         "Family (arc + 2 neighbours), seguros / con duda, deterministic order, pins/excludes, sections required."),
+         "Binary: family (arc + 2 neighbours), compatible enters / otherwise out with its reason, order by share of the loop colour then date then ID, pins/excludes, sections required."),
 )
 
 # Public functions of the rule modules that are NOT rules by themselves: where each belongs.
@@ -118,8 +118,8 @@ HELPERS: dict[str, str] = {
     "loop_playlists_v1:mmss": "time label",
     "loop_playlists_v1:arc_label": "name of an arc",
     "loop_playlists_v1:loop_label": "name of a loop playlist",
-    "loop_playlists_v1:describe_context": "words for a stretch resolved by context",
-    "loop_playlists_v1:describe_warning": "words for a pinned track that breaks the rule",
+    "loop_playlists_v1:describe_exclusion": "words for why a track is out (time + cause), also the warning of a pinned one",
+    "loop_playlists_v1:build_playlists": "the entries-only view of build_playlists_detail",
     "loop_inputs_v1:ring_dist": "distance on the circle of fifths",
     "loop_halves_v1:ring_dist": "distance on the circle of fifths",
     "loop_halves_v1:family": "an arc and its two neighbours",

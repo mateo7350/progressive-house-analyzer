@@ -30,11 +30,11 @@ def load_tracks() -> tuple[dict, dict]:
     return tracks, view
 
 
-def table(out: dict) -> list[str]:
-    rows = ["| Playlist | Seguros | Con duda | Total |", "|---|---|---|---|"]
+def table(detail: dict) -> list[str]:
+    rows = ["| Playlist | Entran | Quedan afuera | Sin secciones todavía |", "|---|---|---|---|"]
     for loop in lp.LOOP_KEYS:
-        by = [sum(1 for e in out[loop] if e["group"] == g) for g in (lp.SEGURO, lp.CON_DUDA)]
-        rows.append(f"| {lp.loop_label(loop)} | {by[0]} | {by[1]} | {len(out[loop])} |")
+        d = detail[loop]
+        rows.append(f"| {lp.loop_label(loop)} | {len(d['entries'])} | {len(d['excluded'])} | {d['pending_sections']} |")
     return rows
 
 
@@ -81,13 +81,11 @@ def halves_section(tracks: dict, view: dict, preview_familia: dict) -> list[str]
     """Opus's halves rule (loop_halves_v1): PREPARED, NOT APPLIED. Both rules stay calculable so they can be compared."""
     import loop_halves_v1 as lh
     mit = lp.build_playlists(tracks, require_sections=False, rule=lp.RULE_MITADES)
-    out = ["", "## Regla de mitades (preparada, NO aplicada) frente a la regla de familia actual", "",
-           "Vista previa sin el requisito de secciones. Seguros / con duda; entre paréntesis, la regla de familia actual.", "",
-           "| Playlist | Seguros | Con duda | Total |", "|---|---|---|---|"]
+    out = ["", "## Regla de mitades (NO adoptada: la validación contra las vecinas la contradijo en 57 %) frente a la regla de familia", "",
+           "Vista previa sin el requisito de secciones. Tracks que entran con la regla de mitades; entre paréntesis, con la de familia.", "",
+           "| Playlist | Entran |", "|---|---|"]
     for loop in lp.LOOP_KEYS:
-        n = [sum(1 for e in mit[loop] if e["group"] == g) for g in (lp.SEGURO, lp.CON_DUDA)]
-        f = [sum(1 for e in preview_familia[loop] if e["group"] == g) for g in (lp.SEGURO, lp.CON_DUDA)]
-        out.append(f"| {lp.loop_label(loop)} | {n[0]} ({f[0]}) | {n[1]} ({f[1]}) | {len(mit[loop])} ({len(preview_familia[loop])}) |")
+        out.append(f"| {lp.loop_label(loop)} | {len(mit[loop])} ({len(preview_familia[loop])}) |")
     out += ["", "## Seis empates lejanos para escuchar", "",
             "Cada uno es una cuadratura de 8 compases (la segunda mitad empieza a los 4). Los compases se cuentan desde el "
             "inicio de la primera cuadratura del plan. Escuchá con un loop del color indicado encima.", ""]
@@ -113,26 +111,20 @@ def halves_section(tracks: dict, view: dict, preview_familia: dict) -> list[str]
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     tracks, view = load_tracks()
-    real = lp.build_playlists(tracks)
-    preview = lp.build_playlists(tracks, require_sections=False)
-    lines = ["# Playlists de loops: validación en solo lectura", "",
+    real_d = lp.build_playlists_detail(tracks)
+    prev_d = lp.build_playlists_detail(tracks, require_sections=False)
+    preview = {k: v["entries"] for k, v in prev_d.items()}
+    lines = ["# Playlists de loops (binario: compatible entra, si no queda afuera): validación en solo lectura", "",
              f"Tracks con datos: {len(tracks)}. Con las 4 transiciones respondidas: {sum(t['sections_complete'] for t in tracks.values())}.",
-             "", "## Real (con el requisito de secciones)", ""] + table(real)
-    lines += ["", "## Vista previa SIN el requisito de secciones (solo para mirar la regla; nada de esto se escribe)", ""] + table(preview)
-    lines += ["", "## Ejemplos «con duda» por playlist", ""]
+             "", "## Real (con el requisito de secciones)", ""] + table(real_d)
+    lines += ["", "## Vista previa SIN el requisito de secciones (solo para mirar la regla; nada de esto se escribe)", ""] + table(prev_d)
+    lines += ["", "## Quién queda afuera de cada playlist, y por qué (primeros 3 por playlist, vista previa)", ""]
     for loop in lp.LOOP_KEYS:
-        l3 = [e for e in preview[loop] if e["group"] == lp.CON_DUDA][:3]
-        lines.append(f"### {lp.loop_label(loop)}")
-        if not l3:
-            lines += ["(sin tracks con duda)", ""]
-            continue
-        for e in l3:
+        out = prev_d[loop]["excluded"]
+        lines.append(f"### {lp.loop_label(loop)} — {len(out)} afuera")
+        for e in out[:3]:
             info = view.get(e["content_id"], {})
-            c = e["composition"]
-            comp = ", ".join(f"{lp.arc_label(a).split(' · ')[0]} {n}" for a, n in c["arcs"].items() if n)
-            lines.append(f"- **{info.get('artist', '?')} — {info.get('title', '?')}** (`{e['content_id']}`): {comp}; "
-                         f"voz {c['voice']}, verde sin armonía {c['green_sin_armonia']}, verde con armonía {c['green_con_armonia']}.")
-            lines += [f"  - {lp.describe_context(ctx)}" for ctx in e["context"][:3]]
+            lines.append(f"- **{info.get('artist', '?')} — {info.get('title', '?')}** (`{e['content_id']}`): {lp.describe_exclusion(e['reason'], e['at'])}")
         lines.append("")
     lines += halves_section(tracks, view, preview)
     outside = [cid for cid in tracks if not any(e["content_id"] == cid for loop in lp.LOOP_KEYS for e in preview[loop])]

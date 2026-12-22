@@ -66,23 +66,29 @@ def colour(n, arc):
 
 
 class PlaylistsWithTheHalvesRule(unittest.TestCase):
-    def test_both_rules_stay_calculable_and_can_disagree(self):
-        # tie between loop arc 0 and a far arc 3; second half goes to 3
-        q = stretch(sc(a0=0.5, a3=0.5), [sc(a0=0.6), sc(a3=0.6, a0=0.2)], [0, 3])
-        t = {"a": {"quads": [colour(1, 0), q], "sections_complete": True, "added": None}}
-        familia = lp.build_playlists(t, rule=lp.RULE_FAMILIA)[0][0]["group"]
-        mitades = lp.build_playlists(t, rule=lp.RULE_MITADES)[0][0]["group"]
-        self.assertEqual((familia, mitades), (lp.CON_DUDA, lp.CON_DUDA))
-        ok = stretch(sc(a0=0.5, a3=0.5), [sc(a0=0.6, a3=0.5), sc(a0=0.5, a3=0.5)], [0, 3])
-        t2 = {"a": {"quads": [colour(1, 0), ok], "sections_complete": True, "added": None}}
-        self.assertEqual(lp.build_playlists(t2, rule=lp.RULE_FAMILIA)[0][0]["group"], lp.CON_DUDA)
-        self.assertEqual(lp.build_playlists(t2, rule=lp.RULE_MITADES)[0][0]["group"], lp.SEGURO)
+    def lists(self, quads, rule):
+        t = {"a": {"quads": quads, "sections_complete": True, "added": None}}
+        return [e["content_id"] for e in lp.build_playlists(t, rule=rule)[0]]
 
-    def test_incompatible_stretch_rules_the_track_out_only_under_the_halves_rule(self):
+    def test_both_rules_stay_calculable_and_are_binary(self):
+        # tie between loop arc 0 and a far arc 3, both halves fit the family: the family rule keeps it out (colour 3 is
+        # outside), the halves rule lets it in
+        ok = stretch(sc(a0=0.5, a3=0.5), [sc(a0=0.6, a3=0.5), sc(a0=0.5, a3=0.5)], [0, 3])
+        self.assertEqual(self.lists([colour(1, 0), ok], lp.RULE_FAMILIA), [])
+        self.assertEqual(self.lists([colour(1, 0), ok], lp.RULE_MITADES), ["a"])
+        # a half goes to the far colour: out under both
+        mix = stretch(sc(a0=0.5, a3=0.5), [sc(a0=0.6), sc(a3=0.6, a0=0.2)], [0, 3])
+        self.assertEqual(self.lists([colour(1, 0), mix], lp.RULE_MITADES), [])
+        self.assertEqual(self.lists([colour(1, 0), mix], lp.RULE_FAMILIA), [])
+
+    def test_the_halves_rule_names_why_a_track_is_out(self):
+        mix = stretch(sc(a0=0.5, a3=0.5), [sc(a0=0.6), sc(a3=0.6, a0=0.2)], [0, 3])
+        ev = lp.evaluate([colour(1, 0), mix], 0, lp.RULE_MITADES)
+        self.assertEqual((ev["fits"], ev["out_at"]["how"]), (False, "halves_mitad"))
+
+    def test_incompatible_stretch_rules_the_track_out(self):
         out = stretch(sc(a0=0.2, a3=0.6), [sc(a3=0.6)] * 2, [0, 3])
-        t = {"a": {"quads": [colour(1, 0), out], "sections_complete": True, "added": None}}
-        self.assertEqual(len(lp.build_playlists(t, rule=lp.RULE_MITADES)[0]), 0)
-        self.assertEqual(len(lp.build_playlists(t, rule=lp.RULE_FAMILIA)[0]), 1)
+        self.assertEqual(self.lists([colour(1, 0), out], lp.RULE_MITADES), [])
 
     def test_the_default_rule_is_still_the_family_one(self):
         t = {"a": {"quads": [colour(1, 0)], "sections_complete": True, "added": None}}
