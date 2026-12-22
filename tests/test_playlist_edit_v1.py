@@ -1,0 +1,151 @@
+"""Tests for scripts/rekordbox_writers/playlist_edit_v1.py (P2: create / reorder / remove / add in a Rekordbox playlist).
+
+Every test builds an isolated SQLite database with pyrekordbox's own schema in a temp folder - NEVER the real master.db.
+Rekordbox-open is simulated through sync._db_modules()'s pid checker only.
+
+    .venv-rekordbox-audit/Scripts/python.exe -m unittest tests.test_playlist_edit_v1 -v
+"""
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+try:
+    from pyrekordbox.db6 import tables
+    from pyrekordbox.db6.database import Rekordbox6Database
+
+    import playlist_edit_v1 as pe
+    import rekordbox_sync as sync
+    from test_delete_track_v1 import _remove_test_folder, make_row
+    _MISSING_DEP = None
+except ImportError as e:
+    _MISSING_DEP = str(e)
+
+from venv_guard import skip_module_if_missing
+
+
+def setUpModule():
+    skip_module_if_missing(_MISSING_DEP, ".venv-rekordbox-audit (not .venv)")
+
+
+class PlaylistEditTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="pha_playlist_edit_test_"))
+        self.addCleanup(_remove_test_folder, self.tmp)
+        self.db_path = self.tmp / "test_master.db"
+        self.assertNotEqual(self.db_path, sync.DB)
+        self.db_path.touch()
+        pe._TEST_UNLOCK_FALSE = True
+        self.addCleanup(setattr, pe, "_TEST_UNLOCK_FALSE", False)
+        # the real master.db lets a playlist have no image / smart list; pyrekordbox's from-scratch schema says NOT NULL
+        for model in (tables.DjmdPlaylist, tables.DjmdSongPlaylist):
+            for col in model.__table__.columns:
+                if not col.primary_key and not col.nullable and col.name in ("ImagePath", "SmartList", "usn", "rb_local_usn"):
+                    self.addCleanup(setattr, col, "nullable", False)
+                    col.nullable = True
+        seed = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        tables.Base.metadata.create_all(seed.engine)
+        now = datetime.now(timezone.utc)
+        seed.add(make_row(tables.AgentRegistry, registry_id="localUpdateCount", int_1=0, created_at=now, updated_at=now))
+        seed.session.commit()
+        sync._release_db(seed)
+        self._open_rekordbox = False
+        orig = sync._db_modules
+        sync._db_modules = lambda: (Rekordbox6Database, tables, (lambda: 4242 if self._open_rekordbox else 0))
+        self.addCleanup(setattr, sync, "_db_modules", orig)
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        try:
+            for cid in "ABCDEF":
+                db.add(make_row(tables.DjmdContent, ID=cid, FolderPath=f"C:/x/{cid}.wav", Title=f"T{cid}"))
+            db.add(make_row(tables.DjmdPlaylist, ID="other", Name="Other", Attribute=0, ParentID="root", SmartList="0", Seq=1))
+            db.add(make_row(tables.DjmdPlaylist, ID="folder", Name="Folder", Attribute=1, ParentID="root", SmartList="0", Seq=2))
+            db.add(make_row(tables.DjmdPlaylist, ID="smart", Name="Smart", Attribute=4, ParentID="root", SmartList="x", Seq=3))
+            db.flush()
+            for i, cid in enumerate("AB", 1):
+                db.add(make_row(tables.DjmdSongPlaylist, ID=f"o{i}", PlaylistID="other", ContentID=cid, TrackNo=i))
+            db.commit()
+        finally:
+            sync._release_db(db)
+
+    def _order(self, playlist_id):
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        try:
+            songs = sorted(db.session.query(tables.DjmdSongPlaylist).filter_by(PlaylistID=playlist_id).all(), key=lambda s: s.TrackNo)
+            return [(s.TrackNo, s.ContentID) for s in songs]
+        finally:
+            sync._release_db(db)
+
+    def _edit(self, order, **kw):
+        return pe.edit_playlist(self.db_path, list(order), apply=True, out_root=self.tmp / "out", **kw)
+
+    def test_create_then_move_remove_add_each_end_numbered_1_to_n(self):
+        r = self._edit("ABCDE", create_name="Prueba")
+        self.assertTrue(r["passed"])
+        pid = r["playlist_id"]
+        self.assertEqual(self._order(pid), [(1, "A"), (2, "B"), (3, "C"), (4, "D"), (5, "E")])
+        for want in ("DABCE", "DACE", "DFACE"):
+            r = self._edit(want, playlist_id=pid)
+            self.assertTrue(r["passed"], r)
+            self.assertEqual(self._order(pid), [(i, c) for i, c in enumerate(want, 1)])
+
+    def test_the_other_playlist_and_every_track_stay_identical(self):
+        before = self._order("other")
+        r = self._edit("CBA", create_name="Prueba")
+        self.assertTrue(r["passed"])
+        self.assertEqual(self._order("other"), before)
+
+    def test_dry_run_writes_nothing(self):
+        import hashlib
+        sha = hashlib.sha256(self.db_path.read_bytes()).hexdigest()
+        r = pe.edit_playlist(self.db_path, ["A", "B"], create_name="Prueba")
+        self.assertEqual(r["mode"], "dry-run")
+        self.assertEqual(hashlib.sha256(self.db_path.read_bytes()).hexdigest(), sha)
+        self.assertEqual(list(self.tmp.glob("*.bak")), [])
+
+    def test_rekordbox_open_blocks_before_any_backup_or_write(self):
+        self._open_rekordbox = True
+        with self.assertRaises(pe.PlaylistEditError) as cm:
+            self._edit("AB", create_name="Prueba")
+        self.assertEqual(cm.exception.code, "REKORDBOX_OPEN")
+        self.assertEqual(list(self.tmp.glob("*.bak")), [])
+
+    def test_refuses_folders_smart_lists_unknown_tracks_duplicates_and_existing_names(self):
+        for kw, order, code in (({"playlist_id": "folder"}, "A", "NOT_A_NORMAL_PLAYLIST"),
+                                ({"playlist_id": "smart"}, "A", "NOT_A_NORMAL_PLAYLIST"),
+                                ({"playlist_id": "nope"}, "A", "PLAYLIST_NOT_FOUND"),
+                                ({"create_name": "P"}, "AZ", "CONTENT_NOT_FOUND"),
+                                ({"create_name": "P"}, "AA", "DUPLICATE_CONTENT_IN_ORDER"),
+                                ({"create_name": "Other"}, "A", "NAME_ALREADY_EXISTS"),
+                                ({"create_name": "P", "parent_id": "other"}, "A", "PARENT_NOT_A_FOLDER")):
+            with self.assertRaises(pe.PlaylistEditError, msg=code) as cm:
+                self._edit(order, **kw)
+            self.assertEqual(cm.exception.code, code)
+        self.assertEqual(list(self.tmp.glob("*.bak")), [])
+
+    def test_a_failed_check_before_the_commit_rolls_everything_back(self):
+        import hashlib
+        sha = hashlib.sha256(self.db_path.read_bytes()).hexdigest()
+        original = pe._verify_target
+        pe._verify_target = lambda *a, **k: ["FORCED"]
+        self.addCleanup(setattr, pe, "_verify_target", original)
+        with self.assertRaises(pe.PlaylistEditError) as cm:
+            self._edit("ABC", create_name="Prueba")
+        self.assertEqual(cm.exception.code, "PRE_COMMIT_CHECK_FAILED")
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        try:
+            self.assertEqual(db.session.query(tables.DjmdPlaylist).filter_by(Name="Prueba").count(), 0)
+        finally:
+            sync._release_db(db)
+        self.assertEqual(hashlib.sha256(self.db_path.read_bytes()).hexdigest(), sha)
+
+
+if __name__ == "__main__":
+    unittest.main()
