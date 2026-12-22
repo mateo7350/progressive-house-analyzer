@@ -265,6 +265,13 @@ export const PlaylistEditSchema = z.object({
   added: z.array(str),
   backup: str,
 }) as unknown as z.ZodType<{ playlistId: string; order: string[]; removed: string[]; added: string[]; backup: string }>
+export const PlaylistCreateSchema = z.object({
+  playlistId: str,
+  name: str,
+  parentId: str,
+  order: z.array(str),
+  backup: str,
+}) as unknown as z.ZodType<{ playlistId: string; name: string; parentId: string; order: string[]; backup: string }>
 export const BatchForgetSchema = z.object({
   tracks: z.array(z.union([z.object({ ok: z.literal(true), key: str, forgottenAt: str }), z.object(failRow)])),
 }) as unknown as z.ZodType<{ tracks: BatchForgetResultRow[] }>

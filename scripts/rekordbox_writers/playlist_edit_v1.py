@@ -95,6 +95,35 @@ def diff_snapshots(before: dict, after: dict) -> list[str]:
     return problems
 
 
+MAX_NAME_LENGTH = 120
+
+
+def check_new_playlist(session, tables, name: str, parent_id: str | None) -> str:
+    """The ONE rule for making a playlist (the screen "Nueva playlist" and the destination chosen when importing): the
+    name is usable, the parent is "root" or a real folder, and that folder has no playlist or folder with that name.
+    Returns the parent id. Query-only."""
+    if not name.strip():
+        raise PlaylistEditError("EMPTY_NAME")
+    if ">" in name or len(name.strip()) > MAX_NAME_LENGTH:
+        raise PlaylistEditError("INVALID_NAME", name[:40])  # ">" is how a destination spells "folder > name"
+    parent = parent_id or "root"
+    if parent != "root":
+        f = session.query(tables.DjmdPlaylist).filter_by(ID=str(parent)).one_or_none()
+        if f is None or getattr(f, "rb_local_deleted", 0) or int(f.Attribute) != 1:
+            raise PlaylistEditError("PARENT_NOT_A_FOLDER", str(parent))
+    if session.query(tables.DjmdPlaylist).filter_by(ParentID=str(parent), Name=name.strip()).count():
+        raise PlaylistEditError("NAME_ALREADY_EXISTS", name.strip())
+    return parent
+
+
+def create_playlist_in_session(db, tables, name: str, parent_id: str | None):
+    """Makes the playlist inside the open session (flushed, never committed). Same rule for every caller."""
+    parent = check_new_playlist(db.session, tables, name, parent_id)
+    playlist = db.create_playlist(name.strip(), parent=None if parent == "root" else parent)
+    db.session.flush()
+    return playlist
+
+
 def _live_playlist(session, tables, playlist_id: str):
     p = session.query(tables.DjmdPlaylist).filter_by(ID=str(playlist_id)).one_or_none()
     if p is None or getattr(p, "rb_local_deleted", 0):
@@ -120,17 +149,8 @@ def plan_edit(session, tables, desired: list[str], playlist_id: str | None, crea
         if c is None or getattr(c, "rb_local_deleted", 0):
             raise PlaylistEditError("CONTENT_NOT_FOUND", cid)
     if create_name is not None:
-        if not create_name.strip():
-            raise PlaylistEditError("EMPTY_NAME")
-        parent = parent_id or "root"
-        if parent != "root":
-            f = session.query(tables.DjmdPlaylist).filter_by(ID=str(parent)).one_or_none()
-            if f is None or int(f.Attribute) != 1:
-                raise PlaylistEditError("PARENT_NOT_A_FOLDER", str(parent))
-        clash = session.query(tables.DjmdPlaylist).filter_by(ParentID=str(parent), Name=create_name).count()
-        if clash:
-            raise PlaylistEditError("NAME_ALREADY_EXISTS", create_name)
-        return {"kind": "create", "name": create_name, "parent_id": parent, "final": desired, "add": desired, "remove": [], "kept": []}
+        parent = check_new_playlist(session, tables, create_name, parent_id)
+        return {"kind": "create", "name": create_name.strip(), "parent_id": parent, "final": desired, "add": desired, "remove": [], "kept": []}
     _live_playlist(session, tables, str(playlist_id))
     songs = _songs_of(session, tables, str(playlist_id))
     current = [str(s.ContentID) for s in songs]
@@ -154,9 +174,7 @@ def _verify_target(session, tables, playlist_id: str, final: list[str]) -> list[
 def _apply_in_session(db, tables, plan: dict):
     """Does the whole edit inside the open session (flushed, never committed). Returns the edited DjmdPlaylist."""
     if plan["kind"] == "create":
-        parent = None if plan["parent_id"] == "root" else plan["parent_id"]
-        playlist = db.create_playlist(plan["name"], parent=parent)
-        db.session.flush()
+        playlist = create_playlist_in_session(db, tables, plan["name"], plan["parent_id"])
     else:
         playlist = _live_playlist(db.session, tables, plan["playlist_id"])
     pid = str(playlist.ID)

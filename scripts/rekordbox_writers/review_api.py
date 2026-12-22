@@ -1221,12 +1221,36 @@ def cmd_playlist_edit(req: dict) -> dict:
             "removed": report["plan"]["remove"], "added": report["plan"]["add"], "backup": report["backup"]}
 
 
+def cmd_playlist_create(req: dict) -> dict:
+    """A NEW normal playlist (empty or with the chosen tracks) at the root or inside an existing folder, through
+    playlist_edit_v1 (backup, one transaction, verified before and after the commit). Needs confirm:true and Rekordbox
+    closed. Never touches another playlist or any track."""
+    name, parent, order = req.get("name"), req.get("parentId"), req.get("order", [])
+    ids_ok = isinstance(order, list) and len(order) <= MAX_PLAYLIST_TRACKS and all(isinstance(i, str) and i for i in order)
+    if not isinstance(name, str) or not (parent is None or (isinstance(parent, str) and parent)) or not ids_ok:
+        raise ApiError("BAD_REQUEST", TXT.review_api.pl_create_pedido_invalido)
+    if req.get("confirm") is not True:
+        raise ApiError("CONFIRM_REQUIRED", TXT.review_api.pl_create_falta_confirmacion)
+    refusals = {"REKORDBOX_OPEN": TXT.review_api.pl_edit_cerra_rekordbox, "REKORDBOX_OPEN_BEFORE_COMMIT": TXT.review_api.pl_edit_cerra_rekordbox,
+                "EMPTY_NAME": TXT.review_api.pl_create_nombre_vacio, "INVALID_NAME": TXT.review_api.pl_create_nombre_invalido,
+                "NAME_ALREADY_EXISTS": TXT.review_api.pl_create_nombre_repetido, "PARENT_NOT_A_FOLDER": TXT.review_api.pl_create_carpeta_invalida,
+                "CONTENT_NOT_FOUND": TXT.review_api.pl_edit_tema_no_existe, "DUPLICATE_CONTENT_IN_ORDER": TXT.review_api.pl_create_pedido_invalido}
+    try:
+        report = ple.edit_playlist(DB, order, create_name=name, parent_id=parent, apply=True)
+    except ple.PlaylistEditError as exc:
+        raise ApiError(exc.code, refusals.get(exc.code) or TXT.review_api.pl_create_no_se_pudo + str(exc)) from exc
+    if not report["passed"]:
+        raise ApiError("READBACK_MISMATCH", TXT.review_api.pl_edit_verificacion_fallo + "; ".join(report["post_problems"][:5]))
+    return {"ok": True, "playlistId": report["playlist_id"], "name": report["plan"]["name"], "parentId": report["plan"]["parent_id"],
+            "order": [r["content_id"] for r in report["readback_after_commit"]], "backup": report["backup"]}
+
+
 COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd_preview,
             "decision": cmd_decision, "fix-grid": cmd_fix_grid, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
             "last-write": cmd_last_write, "undo-write": cmd_undo_write,
             
-            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit,
+            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit, "playlist-create": cmd_playlist_create,
             "waveform-3band": cmd_waveform_3band, "playlist-view": cmd_playlist_view, "unanalyzed-tracks": cmd_unanalyzed_tracks,
             "question-list": cmd_question_list,
             "playlists": cmd_playlists}

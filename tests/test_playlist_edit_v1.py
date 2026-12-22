@@ -147,6 +147,35 @@ class PlaylistEditTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(self.db_path.read_bytes()).hexdigest(), sha)
 
 
+class CreatePlaylistTests(PlaylistEditTests):
+    def test_creates_an_empty_playlist_and_one_inside_a_folder(self):
+        r = self._edit([], create_name="Vacia")
+        self.assertTrue(r["passed"])
+        self.assertEqual(self._order(r["playlist_id"]), [])
+        r = self._edit("CA", create_name="  Dentro  ", parent_id="folder")
+        self.assertTrue(r["passed"])
+        self.assertEqual(self._order(r["playlist_id"]), [(1, "C"), (2, "A")])
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        try:
+            row = db.session.query(tables.DjmdPlaylist).filter_by(ID=r["playlist_id"]).one()
+            self.assertEqual((row.Name, row.ParentID, int(row.Attribute)), ("Dentro", "folder", 0))
+        finally:
+            sync._release_db(db)
+
+    def test_the_same_name_is_fine_in_another_folder_but_not_in_the_same_one(self):
+        self.assertTrue(self._edit("A", create_name="Otra", parent_id="folder")["passed"])
+        with self.assertRaises(pe.PlaylistEditError) as cm:
+            self._edit("B", create_name="Otra", parent_id="folder")
+        self.assertEqual(cm.exception.code, "NAME_ALREADY_EXISTS")
+        self.assertTrue(self._edit("B", create_name="Otra")["passed"])
+
+    def test_names_that_cannot_be_a_destination_are_refused(self):
+        for name, code in (("  ", "EMPTY_NAME"), ("a > b", "INVALID_NAME"), ("x" * 121, "INVALID_NAME")):
+            with self.assertRaises(pe.PlaylistEditError) as cm:
+                self._edit("A", create_name=name)
+            self.assertEqual(cm.exception.code, code)
+
+
 class ReviewApiPlaylistEditTests(PlaylistEditTests):
     """The `playlist-edit` command of review_api.py: the guards the screen relies on."""
 
@@ -176,6 +205,24 @@ class ReviewApiPlaylistEditTests(PlaylistEditTests):
         self.assertEqual(cm.exception.code, "REKORDBOX_OPEN")
         self.assertIn("Cerrá Rekordbox", cm.exception.message)
         self.assertEqual(self._order("other"), [(1, "A"), (2, "B")])
+
+    def test_create_refuses_without_confirm_a_bad_request_a_repeated_name_and_an_open_rekordbox(self):
+        req = {"name": "Nueva", "parentId": None, "order": ["A"], "confirm": True}
+        for kw, code in (({"confirm": False}, "CONFIRM_REQUIRED"), ({"name": 5}, "BAD_REQUEST"), ({"order": "A"}, "BAD_REQUEST"),
+                         ({"name": "Other"}, "NAME_ALREADY_EXISTS"), ({"parentId": "other"}, "PARENT_NOT_A_FOLDER")):
+            with self.assertRaises(self.api.ApiError) as cm:
+                self.api.cmd_playlist_create({**req, **kw})
+            self.assertEqual(cm.exception.code, code)
+        self._open_rekordbox = True
+        with self.assertRaises(self.api.ApiError) as cm:
+            self.api.cmd_playlist_create(req)
+        self.assertIn("Cerrá Rekordbox", cm.exception.message)
+        self.assertEqual(list(self.tmp.glob("*.bak")), [])
+
+    def test_create_makes_it_and_says_where(self):
+        out = self.api.cmd_playlist_create({"name": "Nueva", "parentId": "folder", "order": ["B", "A"], "confirm": True})
+        self.assertEqual((out["ok"], out["parentId"], out["order"]), (True, "folder", ["B", "A"]))
+        self.assertEqual(self._order(out["playlistId"]), [(1, "B"), (2, "A")])
 
     def test_moves_and_removes(self):
         out = self.api.cmd_playlist_edit(self._req(order=["B"]))

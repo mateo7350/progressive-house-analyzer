@@ -45,6 +45,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 
+import playlist_edit_v1 as ple  # noqa: E402
 import playlists_readonly as pl  # noqa: E402
 import rekordbox_sync as sync  # noqa: E402
 import review_decisions as rd  # noqa: E402
@@ -144,7 +145,8 @@ def _find_or_create_playlist(db, tables, path: str):
     if found is not None:
         return db.session.query(tables.DjmdPlaylist).filter_by(ID=found).one()
     parent, _, name = path.rpartition(" > ")
-    return db.create_playlist(name.strip(), parent=next(i for i, p in folders.items() if p == parent) if parent else None)
+    # the same rule as the "Nueva playlist" screen (playlist_edit_v1): a usable name, a real folder, no repeated name
+    return ple.create_playlist_in_session(db, tables, name, next(i for i, p in folders.items() if p == parent) if parent else None)
 
 
 def _real_tag(value):

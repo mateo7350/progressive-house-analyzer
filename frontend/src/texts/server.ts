@@ -41,6 +41,8 @@ export const serverTexts = {
   reviewGuards: {
     faltaLaConfirmacionExplicitaNo: 'Falta la confirmación explícita: no se borró nada.',
     faltaLaConfirmacionExplicitaNoSeCambioPlaylist: 'Falta la confirmación explícita: no se cambió ninguna playlist.',
+    faltaLaConfirmacionExplicitaNoSeCreoPlaylist: 'Falta la confirmación explícita: no se creó ninguna playlist.',
+    pedidoParaCrearPlaylistInvalido: 'El pedido para crear la playlist no es válido: no se creó nada.',
     pedidoDePlaylistInvalido: 'El pedido para cambiar la playlist no es válido: no se cambió nada.',
     faltaLaConfirmacionExplicitaNo2: 'Falta la confirmación explícita: no se deshizo nada.',
     tipoDeDecisionDesconocido: 'Tipo de decisión desconocido.',
