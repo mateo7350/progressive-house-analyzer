@@ -3,8 +3,11 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "product"))
-import harmonic_compat_color_v1 as hc  # noqa: E402
-import loop_inputs_v1 as li  # noqa: E402
+try:
+    import harmonic_compat_color_v1 as hc  # noqa: E402
+    import loop_inputs_v1 as li  # noqa: E402
+except ImportError as exc:  # librosa lives in .venv, not in .venv-rekordbox-audit
+    raise unittest.SkipTest(f"needs librosa (.venv): {exc}")
 
 
 def fit(scores):
