@@ -31,7 +31,6 @@ BY_PATH = {
 # one name in one file
 BY_NAME = {
     ("scripts/product/kick_anchor_review_v1.py", "compute_kick_anchor_unconfirmed"): NOT_WIRED,
-    ("scripts/product/kick_anchor_review_v1.py", "compute_phrase_kick_support"): NOT_WIRED,
     ("scripts/product/grid_offset_review_v1.py", "review"): NOT_WIRED,
     ("scripts/product/rhythm_kick_floor.py", "kick_filter_windows"): NOT_WIRED,
     ("scripts/product/rhythm_kick_floor.py", "load_other_bands"): NOT_WIRED,
@@ -48,6 +47,13 @@ BY_NAME = {
     ("scripts/product/rekordbox_adapter_v1.py", "seed_cues"): NOT_DEAD,
     ("scripts/product/rekordbox_adapter_v1.py", "seed_hot_cues"): NOT_DEAD,
     ("scripts/product/rekordbox_adapter_v1.py", "set_rekordbox_open"): NOT_DEAD,
+    ("scripts/dev/loop_listening_v1.py", "do_POST"): NOT_DEAD,
+    ("scripts/dev/loop_listening_v1.py", "log_message"): NOT_DEAD,
+    ("scripts/dev/rules_graph_v1.py", "definitions"): TESTS_ONLY,
+    ("scripts/dev/rules_graph_v1.py", "reachable_names"): TESTS_ONLY,
+    ("scripts/dev/rules_graph_v1.py", "direct_callers"): TESTS_ONLY,
+    ("scripts/product/loop_playlists_v1.py", "describe_warning"): TESTS_ONLY,
+    ("scripts/product/loop_playlists_v1.py", "playlists_to_create"): TESTS_ONLY,
 }
 # asked to the interpreter that will run it: inside a suite, other tests add the other environment's paths to sys.path
 HAS_VULTURE = subprocess.run([sys.executable, "-m", "vulture", "--version"], capture_output=True).returncode == 0

@@ -88,11 +88,6 @@ RULES: tuple[Rule, ...] = (
          None, "tests/test_grid_offset_review_v1.py", "Grid offset against real kicks: nothing in the app calls it."),
     Rule("Unconfirmed kick anchor", "kick_anchor_review_v1:compute_kick_anchor_unconfirmed", FLAG, NOT_WIRED,
          None, None, "Nothing in the app calls it, and no test covers it directly."),
-    Rule("Uncertain phrase: severity from kick anchors", "kick_anchor_review_v1:phrase_uncertain_severity", FLAG, NOT_WIRED,
-         "kick_anchor_review_v1:compute_phrase_kick_support", "tests/test_kick_anchor_review_v1.py",
-         "Only called by compute_phrase_kick_support, which nothing calls."),
-    Rule("Kick support for the phrase", "kick_anchor_review_v1:compute_phrase_kick_support", FLAG, NOT_WIRED,
-         None, None, "Nothing in the app calls it, and no test covers it directly."),
     Rule("Rhythm jumps (edges)", "rhythm_jump_rule:rhythm_edges", FLAG, NOT_WIRED,
          None, "tests/test_preguntas_v1.py", "Nothing in the app calls it."),
     # ---- built, kept on purpose, wired to nothing (CLAUDE.md "do not wire")

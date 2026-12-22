@@ -178,33 +178,13 @@ do not self-assign one.
   gained cues (a Tipo-A quadrature mid-run splits X X X → X Neutral X), one
   left `OVER_LIMIT` as a side effect; 0 tracks newly crossed `OVER_LIMIT`. Do
   not retune 0.05/0.10 without a new real-data measurement.
-- **PHRASE_UNCERTAIN kick-anchor severity (2026-10-21, implemented, applied).**
-  `scripts/product/kick_anchor_review_v1.phrase_uncertain_severity()` can
-  downgrade a `PHRASE_UNCERTAIN` flag from REVIEW to INFO severity (never
-  moves a cue — it only reads `evaluate_phrase_rule()`'s already-computed
-  UNCERTAIN status and real kick anchors) when ≥2 real kick anchors land
-  EXACTLY (zero tolerance) on a multiple of 16 pulses (4 compases) from the
-  quadrature origin. Real-data validation across the 47 phrase-aligned tracks:
-  93.8% of real kick anchors land exactly on this subdivision once the origin
-  itself is computed correctly (see next point) — only 4/64 anchors remain
-  unexplained, 3 of them already-known cases (Deepmind's tonal pickup hit,
-  Gai Barone "Anzoo"'s track-wide phase disagreement) and one open, unresolved
-  indicio: **Solee — "Loslassen" (beat 644, t=306.9s)** scored just below the
-  (already-discarded) P2d spectral-correlation threshold, suggestive of the
-  same "ornamental hit, not a real kick" pattern as Deepmind, but NOT
-  confirmed by ear — no action taken, listen before treating it as resolved.
-  The 4 real `PHRASE_UNCERTAIN` tracks (Julian Millán, Maze 28, London
-  Grammar, Redspace/NIQLA) all remain REVIEW severity — none has ≥2 exactly-
-  aligned anchors. Do not lower the tolerance or the ≥2-anchor minimum without
-  a new real-data measurement, same rule as everything else in this section.
-  **Same-day bug, found and fixed by audit before being trusted further**: the
-  quadrature origin must be the REAL, already shift-corrected q1 cue position
-  (what the real cue pipeline actually writes), never the raw
-  `quadratures[0]["start_seconds"]` — for 12/51 real tracks those two differ
-  by 1–5 pulses (confirmed: the real written cue already carries a nonzero
-  `shift_beats` the raw lookup ignores). `compute_phrase_kick_support()` now
-  takes this corrected value as a required parameter instead of re-deriving
-  it; do not revert to a self-computed origin inside that function.
+- **PHRASE_UNCERTAIN kick-anchor severity: DELETED (2026-12-22), it was never applied.** `phrase_uncertain_severity()` and
+  `compute_phrase_kick_support()` (kick_anchor_review_v1) existed and were tested, but nothing in the app called them, so
+  `PHRASE_UNCERTAIN` has always kept its REVIEW severity (the 4 real tracks: Julian Millán, Maze 28, London Grammar,
+  Redspace/NIQLA). The 2026-10-21 measurements (93.8 % of real kick anchors land exactly on a 4-compás subdivision once the
+  origin is the real shift-corrected q1 cue; the open Solee "Loslassen" indicio, beat 644, t=306.9 s, NOT confirmed by ear)
+  stay in Git history; do not rebuild it without a new real-data measurement. Which rules are applied is the generated
+  table below, never prose.
 
 ## Reglas activas
 
@@ -230,8 +210,6 @@ Status: **aplicada** = a real entry point reaches it; **sin conectar** = built a
 | Review flags | bandera | `review_flags:compute_flags` | `harm_review_v1:track_entry` | `tests/test_context_unreadable_v1.py` | **aplicada** |
 | Rekordbox grid offset | bandera | `grid_offset_review_v1:review` | — | `tests/test_grid_offset_review_v1.py` | **sin conectar** |
 | Unconfirmed kick anchor | bandera | `kick_anchor_review_v1:compute_kick_anchor_unconfirmed` | — | — (no direct test) | **sin conectar** |
-| Uncertain phrase: severity from kick anchors | bandera | `kick_anchor_review_v1:phrase_uncertain_severity` | `kick_anchor_review_v1:compute_phrase_kick_support` | `tests/test_kick_anchor_review_v1.py` | **sin conectar** |
-| Kick support for the phrase | bandera | `kick_anchor_review_v1:compute_phrase_kick_support` | — | — (no direct test) | **sin conectar** |
 | Rhythm jumps (edges) | bandera | `rhythm_jump_rule:rhythm_edges` | — | `tests/test_preguntas_v1.py` | **sin conectar** |
 | Harmonic context resolver (HMM) | regla | `hmm_resolve_v1:resolve` | — | `tests/test_hmm_resolve_v1.py` | **sin conectar** |
 | Repeated-loop grouping | regla | `loop_repetition_grouping_v1:resolve_type_b_by_loop_evidence` | — | — (no direct test) | **sin conectar** |
