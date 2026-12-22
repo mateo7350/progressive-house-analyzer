@@ -8,9 +8,11 @@ comes later and goes through playlist_edit_v1). Input per quadrature is loop_inp
   sequence UNCOMPRESSED, quadratures counted - never cues, never percentages, never time thresholds.
   a) every colour stretch must be in the family: ONE stretch at ring_dist >= 2 and the track is out.
   b) a green with no real harmony is compatible.
-  c) a green WITH harmony (tie / low confidence) is compatible when any arc in doubt is in the family; none -> out.
-  d) voice is judged by the arc under it with the same rules; an arc that is not reliable is treated as (c).
-     Voice with no harmony under it at all (no doubt arc to judge) is compatible like (b) - the arc cannot be wrong.
+  c) a doubtful stretch (a green WITH harmony: tie / low confidence) is judged by its possible colours against the
+     FAMILY of the loop (corrected 2026-12-22, Opus): all inside -> a colour of the family (level 1 if every possible
+     colour is the loop's, else 2); some in, some out -> level 3; all outside -> the track is out.
+  d) voice is judged by the arc under it like a colour; an arc that is not reliable is treated as (c); voice with no
+     possible colour at all -> level 3.
   e) a track with no colour stretch is not in the colour playlists. (A "colour stretch" is a colour quadrature; voice
      alone is not one.)
   "Sin armonía": every quadrature is a green with no real harmony.
@@ -18,7 +20,8 @@ comes later and goes through playlist_edit_v1). Input per quadrature is loop_inp
   sections are not required (a preview that is labelled as such, never a write).
 
 Levels (transparent, never a hidden score): 1 = only the loop colour (+ green without harmony); 2 = loop colour and its
-neighbours; 3 = some green or voice resolved by context (rule c / d). Within a level: more quadratures of the loop
+neighbours (doubtful stretches that fall entirely in the family count here); 3 = some stretch that is in doubt between
+inside and outside the family, or voice with no possible colour (resolved by context). Within a level: more quadratures of the loop
 colour first; then a total tie-break: newest added date, then numeric ID. Manual pins/exclusions always win; a pinned
 track that does not meet the rule goes LAST with the reason.
 """
@@ -54,24 +57,30 @@ def composition(quads: list[dict]) -> dict:
 
 
 def _judge(q: dict, loop: int) -> tuple[str, dict | None]:
-    """One quadrature against loop X -> ('own'|'neighbor'|'free'|'context'|'out', detail). Detail explains context/out."""
+    """One quadrature against loop X -> ('own'|'neighbor'|'free'|'context'|'out', detail).
+
+    A doubtful stretch (a green WITH harmony, or voice whose arc underneath is not reliable) is judged by its possible
+    colours (the tied arcs / the most probable one) against the FAMILY of the loop - "far" is never a property of the tie
+    itself, it depends on which loop is being built (a Rojo/Amarillo tie is entirely inside the family of Naranja):
+      all inside the family  -> it counts as a colour of the family (own if every possible colour is the loop's, else neighbor)
+      some in, some out      -> context (level 3)
+      all outside            -> out
+      no possible colour     -> voice: context (level 3); a green without harmony stays free (rule b)."""
     kind = q["kind"]
     where = {"quadrature": q["quadrature"], "start_seconds": q["start_seconds"]}
-    if kind == "color":
-        d = ring_dist(loop, q["arc"])
+    if kind == "color" or (kind == "voice" and q.get("reliable")):
+        arc = q["arc"] if kind == "color" else q["under_arc"]
+        d = ring_dist(loop, arc)
         if d == 0:
             return "own", None
-        return ("neighbor", None) if d == 1 else ("out", {**where, "arc": q["arc"]})
-    if kind == "voice" and q.get("reliable"):
-        arc = q["under_arc"]
-        if in_family(loop, arc):
-            return "context", {**where, "how": "voice", "arcs": [arc]}
-        return "out", {**where, "arc": arc, "under_voice": True}
-    # green, or voice whose arc underneath is not reliable: judged by the arcs in doubt
+        return ("neighbor", None) if d == 1 else ("out", {**where, "arc": arc, "under_voice": kind == "voice"})
     doubt = q.get("doubt_arcs") or []
     if not doubt:
-        return "free", None  # no real harmony: nothing it could contradict (rule b)
-    if any(in_family(loop, a) for a in doubt):
+        return ("context", {**where, "how": "voice_no_arc", "arcs": []}) if kind == "voice" else ("free", None)
+    inside = [a for a in doubt if in_family(loop, a)]
+    if len(inside) == len(doubt):
+        return ("own", None) if all(a == loop for a in doubt) else ("neighbor", None)
+    if inside:
         how = "voice_doubt" if kind == "voice" else ("tie" if q.get("cause") == "empate" else "low_confidence")
         return "context", {**where, "how": how, "arcs": list(doubt)}
     return "out", {**where, "arcs": list(doubt), "doubt": True}
@@ -178,8 +187,8 @@ def describe_context(ctx: dict) -> str:
         return t.contexto_empate(when, arcs)
     if how == "low_confidence":
         return t.contexto_confianza_baja(when, arcs)
-    if how == "voice":
-        return t.contexto_voz(when, arcs)
+    if how == "voice_no_arc":
+        return t.contexto_voz_sin_arco(when)
     return t.contexto_voz_dudosa(when, arcs)
 
 

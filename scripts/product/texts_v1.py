@@ -277,7 +277,7 @@ _GROUPS = {
         "no_es_sin_armonia": "Tiene tramos que no son «sin armonía».",
         "contexto_empate": lambda mmss, arcos: f"En {mmss} el color no se define (empate entre {arcos}); uno de esos arcos está en la familia del loop.",
         "contexto_confianza_baja": lambda mmss, arco: f"En {mmss} el color no se define (confianza baja); lo más probable es {arco}, que está en la familia del loop.",
-        "contexto_voz": lambda mmss, arco: f"En {mmss} hay voz; la mezcla de abajo suena a {arco}, que está en la familia del loop.",
+        "contexto_voz_sin_arco": lambda mmss: f"En {mmss} hay voz y la mezcla de abajo no deja ningún color posible para juzgar.",
         "contexto_voz_dudosa": lambda mmss, arcos: f"En {mmss} hay voz y la mezcla de abajo no define el color (empate entre {arcos}); uno de esos arcos está en la familia del loop.",
     },
     "vocal_questions": {

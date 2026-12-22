@@ -49,10 +49,36 @@ class RuleCases(unittest.TestCase):
         ev = lp.evaluate([color(1, 3), green(2, "sin_armonia")], 3)
         self.assertEqual((ev["fits"], ev["level"]), (True, 1))
 
-    def test_tie_with_one_arc_in_the_family_enters_at_level_3(self):
+    def test_tie_with_one_arc_in_the_family_and_one_outside_is_level_3(self):
         ev = lp.evaluate([color(1, 0), green(2, "empate", [1, 3])], 0)
         self.assertEqual((ev["fits"], ev["level"]), (True, 3))
         self.assertEqual(ev["context"][0]["how"], "tie")
+
+    def test_tie_loop_colour_and_neighbour_is_level_2(self):
+        ev = lp.evaluate([color(1, 0), green(2, "empate", [0, 1])], 0)
+        self.assertEqual((ev["fits"], ev["level"], ev["context"]), (True, 2, []))
+
+    def test_tie_between_the_two_neighbours_is_level_2_even_though_the_arcs_are_two_apart(self):
+        # loop 0: arcs 5 and 1 are its two neighbours; ring_dist(5, 1) = 2 but both are inside the family
+        ev = lp.evaluate([color(1, 0), green(2, "empate", [5, 1])], 0)
+        self.assertEqual((ev["fits"], ev["level"], ev["context"]), (True, 2, []))
+
+    def test_tie_loop_colour_and_a_far_arc_is_level_3(self):
+        ev = lp.evaluate([color(1, 0), green(2, "empate", [0, 3])], 0)
+        self.assertEqual((ev["fits"], ev["level"]), (True, 3))
+
+    def test_tie_far_from_far_rules_the_track_out(self):
+        ev = lp.evaluate([color(1, 0), green(2, "empate", [2, 4])], 0)
+        self.assertFalse(ev["fits"])
+
+    def test_the_same_tie_is_judged_per_loop(self):
+        tie = [color(1, 0), color(2, 0), green(3, "empate", [5, 1])]
+        self.assertEqual(lp.evaluate(tie, 0)["level"], 2)       # both inside the family of arc 0
+        self.assertEqual(lp.evaluate([color(1, 5), green(2, "empate", [5, 1])], 5)["level"], 3)  # 1 is far from 5
+
+    def test_low_confidence_on_the_loop_colour_counts_as_the_loop_colour(self):
+        ev = lp.evaluate([color(1, 0), green(2, "confianza_baja", [0])], 0)
+        self.assertEqual((ev["level"], ev["own"]), (1, 2))
 
     def test_tie_with_both_arcs_outside_rules_the_track_out(self):
         ev = lp.evaluate([color(1, 0), green(2, "empate", [2, 3])], 0)
@@ -63,13 +89,18 @@ class RuleCases(unittest.TestCase):
         self.assertTrue(lp.evaluate([color(1, 0), green(2, "confianza_baja", [5])], 0)["fits"])
         self.assertFalse(lp.evaluate([color(1, 0), green(2, "confianza_baja", [3])], 0)["fits"])
 
-    def test_voice_with_a_reliable_arc_is_judged_by_it(self):
+    def test_voice_with_a_reliable_arc_is_judged_like_a_colour(self):
         ok = lp.evaluate([color(1, 4), voice(2, under=5)], 4)
-        self.assertEqual((ok["fits"], ok["level"], ok["context"][0]["how"]), (True, 3, "voice"))
+        self.assertEqual((ok["fits"], ok["level"], ok["context"]), (True, 2, []))
         self.assertFalse(lp.evaluate([color(1, 4), voice(2, under=1)], 4)["fits"])
 
+    def test_voice_with_no_possible_colour_is_level_3(self):
+        ev = lp.evaluate([color(1, 4), voice(2, doubt=[])], 4)
+        self.assertEqual((ev["fits"], ev["level"], ev["context"][0]["how"]), (True, 3, "voice_no_arc"))
+
     def test_voice_with_an_unreliable_arc_is_treated_as_a_green_with_harmony(self):
-        self.assertTrue(lp.evaluate([color(1, 4), voice(2, doubt=[4, 1])], 4)["fits"])
+        self.assertEqual(lp.evaluate([color(1, 4), voice(2, doubt=[4, 1])], 4)["level"], 3)   # 1 is outside
+        self.assertEqual(lp.evaluate([color(1, 4), voice(2, doubt=[4, 5])], 4)["level"], 2)   # both inside
         self.assertFalse(lp.evaluate([color(1, 4), voice(2, doubt=[1, 2])], 4)["fits"])
 
     def test_a_track_with_no_colour_stretch_is_not_in_colour_playlists(self):
@@ -107,7 +138,7 @@ class Ordering(unittest.TestCase):
         t = {"l1_few": track([color(1, 0), color(2, 0)]),
              "l1_many": track([color(1, 0), color(2, 0), color(3, 0)]),
              "l2": track([color(1, 0), color(2, 1), color(3, 1), color(4, 1)]),
-             "l3": track([color(1, 0), green(2, "empate", [0, 1]), color(3, 0), color(4, 0), color(5, 0)]),
+             "l3": track([color(1, 0), green(2, "empate", [0, 3]), color(3, 0), color(4, 0), color(5, 0)]),
              "t_new": track([color(1, 0), color(2, 0)], added="2026-06-01"),
              "t_none": track([color(1, 0), color(2, 0)], added=None)}
         got = [e["content_id"] for e in lp.build_playlists(t)[0]]
