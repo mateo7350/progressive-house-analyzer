@@ -738,7 +738,9 @@ export default function LibraryView({
     </div>
 
       {/* always on screen: the open track, and what every colour and pad means */}
-      <div style={{ width: '100%', maxWidth: 1640, margin: '0 auto', padding: '0 32px', boxSizing: 'border-box' }}>
+      <div style={{ width: '100%', maxWidth: 1640, margin: '0 auto', padding: '0 32px', boxSizing: 'border-box', position: 'relative' }}>
+        {/* soft edge: a row cut by the open track's panel reads as the end of a scroll, not as a broken row */}
+        {opened && <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: -24, height: 24, pointerEvents: 'none', background: `linear-gradient(to bottom, transparent, ${colors.bg})` }} />}
         {opened && (
           <TrackDetail
             key={opened.rowKey}

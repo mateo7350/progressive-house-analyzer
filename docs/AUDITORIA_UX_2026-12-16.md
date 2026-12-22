@@ -225,3 +225,4 @@ Todo en `design-v1`, sin push y sin tocar datos reales (los archivos de `data/` 
 - Ajustes: «✓» y «✗» (glifos de texto dentro del catálogo) reemplazados por íconos de lucide-react (`CheckCircle2`, `TriangleAlert`).
 - **Se borró:** los glifos «✓ »/«✗ » de dos textos del catálogo; el bloque aparte de botones de pestaña en `PrepareView`.
 - Verificación: `npm run check` (53/53), 31 pruebas de navegador (prepare, library, walk) sin fallas.
+- Biblioteca: degradado de 24 px sobre el panel de detalle, para que una fila cortada se lea como borde de scroll. No se hizo scroll interno a filas enteras (deshace la decisión del 2026-10-14: Ctrl+F y scroll normal de la página).
