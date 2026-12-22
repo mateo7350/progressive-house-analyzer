@@ -79,6 +79,22 @@ class QuadratureInputsTests(unittest.TestCase):
         self.assertEqual((rec["kind"], rec["cause"]), ("green", li.SIN_ARMONIA))
         self.assertGreater(rec["energy"]["midhigh_per_s"], 0)
 
+    def test_a_tie_carries_what_the_halves_rule_needs_and_a_clear_colour_does_not(self):
+        import numpy as np
+        shifted = [self.C_MAJOR[(i - 6) % 12] for i in range(12)]  # a scale a tritone away: the two halves disagree
+        ch = np.zeros((12, 8))
+        for f in range(8):
+            ch[:, f] = self.C_MAJOR if f < 4 else shifted
+        track = self.track(self.C_MAJOR)
+        track.band_chroma["midhigh"]["chroma"] = ch
+        rec = li.quadrature_inputs(track, 1, 0.0, 32.0, False)
+        self.assertEqual((rec["kind"], rec["cause"]), ("green", li.EMPATE))
+        self.assertEqual(len(rec["arc_scores"]), 6)
+        self.assertEqual([len(h) for h in rec["half_scores"]], [6, 6])
+        self.assertEqual(rec["thresholds"], {"tie_fraction": 0.95, "confidence": 0.10})
+        self.assertAlmostEqual(rec["half_start_seconds"], 16.0)
+        self.assertNotIn("half_scores", li.quadrature_inputs(self.track(self.C_MAJOR), 1, 0.0, 16.0, False))
+
 
 if __name__ == "__main__":
     unittest.main()

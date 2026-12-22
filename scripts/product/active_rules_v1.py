@@ -104,6 +104,9 @@ RULES: tuple[Rule, ...] = (
     Rule("Loop inputs per quadrature", "loop_inputs_v1:quadrature_inputs", BUSINESS, NO_SCREEN,
          "loop_inputs_report_v1:track_inputs", "tests/test_loop_inputs_v1.py",
          "Cause of each green, arcs in doubt, energy, arc under voice (read-only)."),
+    Rule("Loop halves rule (prepared, not applied)", "loop_halves_v1:classify", BUSINESS, NO_SCREEN,
+         "loop_playlists_v1:_judge", "tests/test_loop_halves_v1.py",
+         "Opus's proposal: whole quadrature and each half against the loop family with the system's own tie fraction and confidence; calculable next to the family rule, not adopted."),
     Rule("Loop playlists by colour", "loop_playlists_v1:build_playlists", BUSINESS, NO_SCREEN,
          "loop_playlists_report_v1:main", "tests/test_loop_playlists_v1.py",
          "Family (arc + 2 neighbours), seguros / con duda, deterministic order, pins/excludes, sections required."),
@@ -123,6 +126,10 @@ HELPERS: dict[str, str] = {
     "loop_playlists_v1:describe_context": "words for a stretch resolved by context",
     "loop_playlists_v1:describe_warning": "words for a pinned track that breaks the rule",
     "loop_inputs_v1:ring_dist": "distance on the circle of fifths",
+    "loop_halves_v1:ring_dist": "distance on the circle of fifths",
+    "loop_halves_v1:family": "an arc and its two neighbours",
+    "loop_halves_v1:family_best": "best arc inside the family",
+    "loop_halves_v1:fits": "one window matches the family as well as anything and above the confidence",
     "loop_inputs_v1:tied_arcs": "arcs in a near tie",
     "loop_inputs_v1:explain_fit": "why a green is green",
     "vocal_conflict_policy_v1:classify_overlap": "part of the voice policy",
@@ -140,7 +147,7 @@ HELPERS: dict[str, str] = {
 }
 
 # Modules whose every public function must be a rule or a helper (code -> registry).
-RULE_MODULES = ("loop_playlists_v1", "loop_inputs_v1", "section_marks_v1", "vocal_conflict_policy_v1",
+RULE_MODULES = ("loop_playlists_v1", "loop_halves_v1", "loop_inputs_v1", "section_marks_v1", "vocal_conflict_policy_v1",
                 "grid_offset_review_v1", "kick_anchor_review_v1", "rhythm_jump_rule", "review_flags",
                 "section_hotcues_v1")
 

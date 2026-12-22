@@ -29,7 +29,13 @@ the rule goes LAST with the reason.
 from __future__ import annotations
 
 from fractions import Fraction
+import sys
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import loop_halves_v1 as lh  # noqa: E402
+
+RULE_FAMILIA, RULE_MITADES = "familia", "mitades"  # mitades = Opus's proposal, prepared and NOT applied (loop_halves_v1)
 SEGURO, CON_DUDA = "seguros", "con_duda"
 GROUP_ORDER = {SEGURO: 0, CON_DUDA: 1}
 SIN_ARMONIA_KEY = "sin_armonia"
@@ -61,7 +67,7 @@ def composition(quads: list[dict]) -> dict:
     return out
 
 
-def _judge(q: dict, loop: int) -> tuple[str, dict | None]:
+def _judge(q: dict, loop: int, rule: str = RULE_FAMILIA) -> tuple[str, dict | None]:
     """One quadrature against loop X -> ('own'|'neighbor'|'free'|'context'|'out', detail).
 
     A doubtful stretch (a green WITH harmony, or voice whose arc underneath is not reliable) is judged by its possible
@@ -82,6 +88,16 @@ def _judge(q: dict, loop: int) -> tuple[str, dict | None]:
     doubt = q.get("doubt_arcs") or []
     if not doubt:
         return ("context", {**where, "how": "voice_no_arc", "arcs": []}) if kind == "voice" else ("free", None)
+    if rule == RULE_MITADES and q.get("half_scores"):
+        th = q["thresholds"]
+        c = lh.classify(q["arc_scores"], q["half_scores"], loop, th["tie_fraction"], th["confidence"])
+        info = {**where, "how": "halves_" + c["why"], "arcs": list(doubt), "family_arc": c["family_arc"],
+                "half_start_seconds": q.get("half_start_seconds")}
+        if c["verdict"] == lh.COMPATIBLE:
+            return ("own", None) if c["family_arc"] == loop else ("neighbor", None)
+        if c["verdict"] == lh.INCOMPATIBLE:
+            return "out", {**info, "doubt": True}
+        return "context", info
     inside = [a for a in doubt if in_family(loop, a)]
     if len(inside) == len(doubt):
         return ("own", None) if all(a == loop for a in doubt) else ("neighbor", None)
@@ -91,7 +107,7 @@ def _judge(q: dict, loop: int) -> tuple[str, dict | None]:
     return "out", {**where, "arcs": list(doubt), "doubt": True}
 
 
-def evaluate(quads: list[dict], loop: int) -> dict:
+def evaluate(quads: list[dict], loop: int, rule: str = RULE_FAMILIA) -> dict:
     """Does the track belong in colour playlist `loop` (arc 0..5)? Returns fits, group, counts, the context-resolved
     stretches and, when it does not fit, the first stretch that rules it out."""
     own = neighbor = 0
@@ -100,7 +116,7 @@ def evaluate(quads: list[dict], loop: int) -> dict:
     has_colour = False
     for q in sorted(quads, key=lambda x: x["quadrature"]):
         has_colour = has_colour or q["kind"] == "color"
-        verdict, detail = _judge(q, loop)
+        verdict, detail = _judge(q, loop, rule)
         if verdict == "own":
             own += 1
         elif verdict == "neighbor":
@@ -136,7 +152,8 @@ def _sort_key(entry: dict) -> tuple:
             _id_key(entry["content_id"]))
 
 
-def build_playlists(tracks: dict[str, dict], manual: dict | None = None, require_sections: bool = True) -> dict:
+def build_playlists(tracks: dict[str, dict], manual: dict | None = None, require_sections: bool = True,
+                    rule: str = RULE_FAMILIA) -> dict:
     """tracks: {content_id: {"quads": [...], "sections_complete": bool, "added": 'YYYY-MM-DD'|None}}.
     manual: {loop_key: {"pin": [ids], "exclude": [ids]}} (a person's decision: it always wins).
     Returns {loop_key: [entry, ...]} for all 7 loops, in playlist order. Entry: content_id, group, own, total, added,
@@ -151,7 +168,7 @@ def build_playlists(tracks: dict[str, dict], manual: dict | None = None, require
             t = tracks[cid]
             if cid in excluded:
                 continue
-            ev = evaluate_sin_armonia(t["quads"]) if loop == SIN_ARMONIA_KEY else evaluate(t["quads"], loop)
+            ev = evaluate_sin_armonia(t["quads"]) if loop == SIN_ARMONIA_KEY else evaluate(t["quads"], loop, rule)
             sections_ok = t.get("sections_complete", False) or not require_sections
             entry = {"content_id": cid, "added": t.get("added"), "own": ev["own"], "total": len(t["quads"]), "group": ev["group"],
                      "composition": composition(t["quads"]), "context": ev["context"], "pinned": cid in pins, "warning": None}
@@ -192,6 +209,10 @@ def describe_context(ctx: dict) -> str:
         return t.contexto_empate(when, arcs)
     if how == "low_confidence":
         return t.contexto_confianza_baja(when, arcs)
+    if how == "halves_mitad":
+        return t.contexto_mitad(when, arcs)
+    if how == "halves_pobre":
+        return t.contexto_pobre(when, arcs)
     if how == "voice_no_arc":
         return t.contexto_voz_sin_arco(when)
     return t.contexto_voz_dudosa(when, arcs)

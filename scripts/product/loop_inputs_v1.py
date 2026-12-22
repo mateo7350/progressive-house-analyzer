@@ -79,6 +79,19 @@ def quadrature_inputs(track, quadrature: int, start: float, end: float, is_voice
     record["kind"] = "voice" if is_voice else "green"
     record["reliable"] = False
     record.update({"cause": why["cause"], "doubt_arcs": why["doubt_arcs"], "tie_far": why["tie_far"], "tier": why["tier"]})
+    if why["cause"] in (CONFIANZA_BAJA, EMPATE):
+        # what the halves-of-the-quadrature rule needs (loop_halves_v1, prepared and not applied): the six arc fits of the
+        # decisive band for the whole window and for each half, plus the system's own two thresholds
+        band = "low" if decisive_is_low else "midhigh"
+        mid_t = (start + end) / 2.0
+
+        def scores(a: float, b: float) -> list[float]:
+            chroma, _w = hc.weighted_chroma_vector(track, band, a, b)
+            return [round(float(x), 4) for x in hc._band_fit(chroma).arc_scores]
+        record["arc_scores"] = [round(float(x), 4) for x in (low if decisive_is_low else mid).arc_scores]
+        record["half_scores"] = [scores(start, mid_t), scores(mid_t, end)]
+        record["half_start_seconds"] = round(mid_t, 3)
+        record["thresholds"] = {"tie_fraction": hc.NEAR_TIE_FRACTION, "confidence": hc.LOW_CONFIDENCE_CEIL}
     if is_voice:
         record["under_arc"] = None
     return record

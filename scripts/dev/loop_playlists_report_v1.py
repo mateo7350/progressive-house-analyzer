@@ -38,6 +38,49 @@ def table(out: dict) -> list[str]:
     return rows
 
 
+def halves_section(tracks: dict, view: dict, preview_familia: dict) -> list[str]:
+    """Opus's halves rule (loop_halves_v1): PREPARED, NOT APPLIED. Both rules stay calculable so they can be compared."""
+    import loop_halves_v1 as lh
+    mit = lp.build_playlists(tracks, require_sections=False, rule=lp.RULE_MITADES)
+    out = ["", "## Regla de mitades (preparada, NO aplicada) frente a la regla de familia actual", "",
+           "Vista previa sin el requisito de secciones. Seguros / con duda; entre paréntesis, la regla de familia actual.", "",
+           "| Playlist | Seguros | Con duda | Total |", "|---|---|---|---|"]
+    for loop in lp.LOOP_KEYS:
+        n = [sum(1 for e in mit[loop] if e["group"] == g) for g in (lp.SEGURO, lp.CON_DUDA)]
+        f = [sum(1 for e in preview_familia[loop] if e["group"] == g) for g in (lp.SEGURO, lp.CON_DUDA)]
+        out.append(f"| {lp.loop_label(loop)} | {n[0]} ({f[0]}) | {n[1]} ({f[1]}) | {len(mit[loop])} ({len(preview_familia[loop])}) |")
+    out += ["", "## Seis empates lejanos para escuchar", "",
+            "Cada uno es una cuadratura de 8 compases (la segunda mitad empieza a los 4). Los compases se cuentan desde el "
+            "inicio de la primera cuadratura del plan. Escuchá con un loop del color indicado encima.", ""]
+    compat, mix = [], []
+    for cid in sorted(tracks, key=lambda c: int(c) if c.isdigit() else 0):
+        for q in tracks[cid]["quads"]:
+            if q.get("cause") != "empate" or not q.get("half_scores") or not q.get("tie_far"):
+                continue
+            th = q["thresholds"]
+            loop = min(q["doubt_arcs"])
+            c = lh.classify(q["arc_scores"], q["half_scores"], loop, th["tie_fraction"], th["confidence"])
+            pool = compat if c["verdict"] == lh.COMPATIBLE else (mix if c["why"] == "mitad" else None)
+            if pool is not None and all(x[0] != cid for x in pool):
+                pool.append((cid, q, loop, c))
+    for title, pool in (("Compatibles con la prueba de mitades (ambas mitades encajan con la familia)", compat[:3]),
+                        ("Mezcla real (una mitad se va a un color de afuera)", mix[:3])):
+        out += [f"### {title}", ""]
+        for cid, q, loop, c in pool:
+            info = view.get(cid, {})
+            first = (q["quadrature"] - 1) * 8 + 1
+            halves = ["encaja" if h else "NO encaja" for h in c["halves_fit"]]
+            out.append(f"- **{info.get('artist', '?')} — {info.get('title', '?')}** (`{cid}`), cuadratura {q['quadrature']}: "
+                       f"{lp.mmss(q['start_seconds'])}–{lp.mmss(q['end_seconds'])} (compases {first} a {first + 7}; segunda mitad "
+                       f"desde {lp.mmss(q['half_start_seconds'])}, compás {first + 4}). Empate entre "
+                       f"{' / '.join(lp.arc_label(a) for a in q['doubt_arcs'])}. Loop: **{lp.arc_label(loop)}**. "
+                       f"Primera mitad {halves[0]}, segunda mitad {halves[1]}.")
+        if not pool:
+            out.append("(ninguno)")
+        out.append("")
+    return out
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     tracks, view = load_tracks()
@@ -62,6 +105,7 @@ def main() -> None:
                          f"voz {c['voice']}, verde sin armonía {c['green_sin_armonia']}, verde con armonía {c['green_con_armonia']}.")
             lines += [f"  - {lp.describe_context(ctx)}" for ctx in e["context"][:3]]
         lines.append("")
+    lines += halves_section(tracks, view, preview)
     outside = [cid for cid in tracks if not any(e["content_id"] == cid for loop in lp.LOOP_KEYS for e in preview[loop])]
     inside_many = sum(1 for cid in tracks if sum(any(e["content_id"] == cid for e in preview[l]) for l in lp.LOOP_KEYS) > 1)
     lines += [f"Tracks que no entran en ninguna playlist (vista previa): {len(outside)} de {len(tracks)}.",

@@ -277,6 +277,8 @@ _GROUPS = {
         "no_es_sin_armonia": "Tiene tramos que no son «sin armonía».",
         "contexto_empate": lambda mmss, arcos: f"En {mmss} el color no se define (empate entre {arcos}); uno de esos arcos está en la familia del loop.",
         "contexto_confianza_baja": lambda mmss, arco: f"En {mmss} el color no se define (confianza baja); lo más probable es {arco}, que está en la familia del loop.",
+        "contexto_mitad": lambda mmss, arcos: f"En {mmss} el color no se define y una de las dos mitades se va a otro color (mezcla real dentro de la ventana; empate entre {arcos}).",
+        "contexto_pobre": lambda mmss, arcos: f"En {mmss} el encaje es pobre con todos los colores (posibles: {arcos}).",
         "contexto_voz_sin_arco": lambda mmss: f"En {mmss} hay voz y la mezcla de abajo no deja ningún color posible para juzgar.",
         "contexto_voz_dudosa": lambda mmss, arcos: f"En {mmss} hay voz y la mezcla de abajo no define el color (empate entre {arcos}); uno de esos arcos está en la familia del loop.",
     },
