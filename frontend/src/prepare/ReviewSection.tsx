@@ -286,7 +286,7 @@ export function useDudasState(onChanged?: () => void): DudasState {
     setAnswering(q.id)
     const res = await reviewApi.fixGrid(q.contentId)
     setAnswering(null)
-    setNotices((n) => ({ ...n, [q.contentId]: res.ok ? `${res.data.message} ${res.data.warning}` : T.prepare.reviewSection.noSePudoCorregirLa(res.message) }))
+    setNotices((n) => ({ ...n, [q.contentId]: res.ok ? `${res.data.gridOffsetMessage ? res.data.gridOffsetMessage + '\n' : ''}${res.data.message} ${res.data.warning}` : T.prepare.reviewSection.noSePudoCorregirLa(res.message) }))
     if (!res.ok) return
     void refresh(true) // the question closes by itself when the recomputed plan is no longer blocked
     onChanged?.()
@@ -322,6 +322,14 @@ const chipColors = {
 
 function Chip({ code, severity, title, label }: { code: string; severity: Severity; title: string; label?: string }) {
   const c = chipColors[severity]
+  if (code === 'GRID_OFFSET') {
+    // the one flag that is solved OUTSIDE PHA (fix the grid in Rekordbox, come back): its own look - violet, dashed, with an arrow out
+    return (
+      <span data-grid-offset-chip title={T.prepare.reviewLogic.grillaCorridaTitle} style={{ fontSize: 10, fontWeight: 700, padding: '1px 7px', borderRadius: 999, background: colors.accentWash, color: colors.accent, border: `1.5px dashed ${colors.accent}`, whiteSpace: 'nowrap' }}>
+        ↗ {label ?? reasonLabel(code)}
+      </span>
+    )
+  }
   return (
     <span title={title} style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: c.bg, color: c.fg, whiteSpace: 'nowrap' }}>
       {label ?? reasonLabel(code)}
@@ -980,7 +988,7 @@ function ReviewDetail({ entry, state, dudas, onNext, onPrev, view, sectionsMode,
       if (!q0 || !c || busy) return
       void (q0.kind === 'compas' ? dudas.answerCompas(q0, { bar_residue: c.bar_residue as number }) : dudas.answerFrase(q0, { phrase_residue: c.phrase_residue as number }))
     },
-    fixGrid: () => { if (q0 && q0.kind === 'compas' && q0.fixGridOption && !busy) void dudas.fixGrid(q0) },
+    fixGrid: () => { if (q0 && (q0.kind === 'compas' || q0.kind === 'grilla') && q0.fixGridOption && !busy) void dudas.fixGrid(q0) },
     close: () => {
       if (!current || busy || !closeAvailable) return
       if (current.kind === 'voz' && current.questions.length > 1) void dudas.answerVozGroup(current.questions, 'no_se_puede')

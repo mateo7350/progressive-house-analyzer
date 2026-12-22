@@ -208,6 +208,28 @@ class TrackEntryTests(unittest.TestCase):
         finally:
             Path(path).unlink()
 
+    def _entry_with_snapshot_grid(self, stamped):
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(b"x")
+            path = f.name
+        self.addCleanup(Path(path).unlink)
+        import track_fingerprint_v1 as tf
+        fp = tf.compute_fingerprints("1", path, GRID, self.decisions_dir)
+        hps.save_plan("1", VALID_PLAN, fp, self.store_dir)
+        ra.save_write_snapshot("1", [], self.snapshot_dir)
+        if stamped is not None:
+            ra.stamp_snapshot_grid("1", fp["grid_fingerprint"] if stamped == "same" else "another-grid", self.snapshot_dir)
+        return hr.track_entry("1", "Track", path, GRID, self.adapter, self.store_dir, self.decisions_dir, self.snapshot_dir)
+
+    def test_a_track_written_on_another_grid_says_the_grid_changed(self):
+        entry = self._entry_with_snapshot_grid("other")
+        self.assertTrue(any("La grilla cambió" in n for n in entry["padNotes"]), entry["padNotes"])
+
+    def test_the_same_grid_or_an_old_snapshot_without_it_says_nothing(self):
+        for stamped in ("same", None):
+            entry = self._entry_with_snapshot_grid(stamped)
+            self.assertFalse(any("La grilla cambió" in n for n in entry["padNotes"]), (stamped, entry["padNotes"]))
+
     def test_a_voice_answer_the_plan_did_not_apply_is_a_note_on_the_track(self):
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
             f.write(b"x")

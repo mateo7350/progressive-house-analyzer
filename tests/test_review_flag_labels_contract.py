@@ -33,11 +33,12 @@ def _harm_flag_keys_the_plan_can_carry() -> set[str]:
     return set(re.findall(r'harm_review_flags\["(\w+)"\]\s*=', src))
 
 
-def _harm_cue_plan(n_cues: int, harm_keys: set[str], unified_phase) -> dict:
-    """Exactly the four keys harm_review_v1.track_entry() hands to compute_flags (see that file)."""
+def _harm_cue_plan(n_cues: int, harm_keys: set[str], unified_phase, grid_offset=None) -> dict:
+    """Exactly the keys harm_review_v1.track_entry() hands to compute_flags (see that file)."""
     cues = [{"start_seconds": 2.0 + 16.0 * i, "state_bits": "100"} for i in range(n_cues)]
     return {"cues": cues, "unified_phase": unified_phase,
-            "harm_review_flags": {k: WINDOWS for k in harm_keys}, "harm_compressed": False}
+            "harm_review_flags": {k: WINDOWS for k in harm_keys}, "harm_compressed": False,
+            "grid_offset_review": grid_offset}
 
 
 def measure_producible_codes() -> list[str]:
@@ -45,9 +46,12 @@ def measure_producible_codes() -> list[str]:
     phases = [None,
               {"severity": "bloqueante", "message": "m", "bar_status": "conflicto", "phrase_status": "conflicto"},
               {"severity": "informativa", "message": "m", "bar_status": "autocorregido", "phrase_status": "confirmado"}]
+    offsets = [None, {"unmeasurable": True, "why": "x"},
+               {"unmeasurable": False, "flagged": True, "kind": "corregible", "calibrated_ms": -115.0, "mad_ms": 3.0, "n": 99,
+                "proposed_first_beat_ms": 0.0, "first_beat_ms": 115.0, "segments": []}]
     codes: set[str] = set()
-    for n, keys, up, grid in itertools.product((0, 4, 11), (set(), harm_keys), phases, (None, GRID)):
-        for f in compute_flags(_harm_cue_plan(n, keys, up), grid, in_rekordbox=True):
+    for n, keys, up, grid, go in itertools.product((0, 4, 11), (set(), harm_keys), phases, (None, GRID), offsets):
+        for f in compute_flags(_harm_cue_plan(n, keys, up, go), grid, in_rekordbox=True):
             codes.add(f["code"])
     return sorted(codes)
 

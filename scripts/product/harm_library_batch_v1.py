@@ -410,6 +410,8 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
             lambda: bhp.compute_anchors(path, grid, cue0_ms, first_audible_ms))
         track_result, track_cached = hfc.get_or_compute(
             "track", hfc.track_key(fp["audio_sha256"]), lambda: hc.analyze_track(path))
+        kicks_result, kicks_cached = hfc.get_or_compute(
+            "kicks", hfc.kicks_key(fp["audio_sha256"]), lambda: bhp.kick_onsets(path))
         # point 3 (2026-11-10): never trust a frase residue that disagrees with today's real compás -
         # checked BEFORE build_harm_plan() bakes a possibly-wrong origin into the plan.
         residues = reconcile_frase_with_bar(residues, anchors_result)
@@ -419,6 +421,7 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
                                    human_phrase_residue=residues["frase"]["residue"],
                                    precomputed_anchors=anchors_result, precomputed_track=track_result,
                                    human_section_decisions=section_decisions)
+        plan["grid_offset_review"] = bhp.grid_offset_review(path, kicks_result, grid)
         problems = bhp.validate_harm_plan(plan)
         if problems:  # never published as a plan: it becomes a system error (D12), not something Review would show
             raise ValueError("plan HARM inválido: " + "; ".join(problems[:5]))

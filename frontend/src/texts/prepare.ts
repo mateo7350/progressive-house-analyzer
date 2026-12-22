@@ -31,6 +31,8 @@ export const prepareTexts = {
   questionCard: {
     guardandoYRecalculandoElTema: 'Guardando y recalculando el track… (la primera vez que se calcula un track puede tardar un par de minutos)',
     yaLoRevise: 'Ya lo revisé',
+    seArreglaEnRekordbox: 'Se arregla en Rekordbox',
+    grillaDondeMirar: (pos: string) => `Primer beat: ${pos}`,
     aceptarElCueNuevo: 'Aceptar el cue nuevo',
     seDejaSinEfectoTu: 'Se deja sin efecto tu borrado viejo y se queda el cue nuevo',
     mantenerMiBorrado: 'Mantener mi borrado',
@@ -160,6 +162,7 @@ export const prepareTexts = {
     demasiadosCues: 'Demasiados cues',
     revisarEscuchando: 'Revisar escuchando',
     conflictoDeCue: 'Conflicto de cue',
+    grilla: 'Grilla',
     voz: 'Voz',
     frase: 'Frase',
     compas: 'Compás',
@@ -170,6 +173,8 @@ export const prepareTexts = {
     compas3: 'compás',
     compasBeat: (bar: number, pulse: number) => `Compás ${bar} · beat ${pulse}`,
     compasFrase: 'Compás/frase',
+    grillaCorrida: 'Grilla corrida',
+    grillaCorridaTitle: 'La grilla de Rekordbox no coincide con los golpes de kick. Se arregla en Rekordbox, no acá.',
   },
   reviewSection: {
     elegiUnTemaDeLa: 'Elegí un track de la lista.',

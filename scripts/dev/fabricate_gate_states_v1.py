@@ -8,6 +8,7 @@ make_gate_sandbox_v1.py (it looks for the ``.gate_sandbox`` marker next to ``scr
   python fabricate_gate_states_v1.py nocues  <contentId>                           # vigente plan with 0 projected cues
   python fabricate_gate_states_v1.py cuedelete <contentId>                         # a delete whose colour changed -> open question
   python fabricate_gate_states_v1.py listen <contentId>                            # an open "listen to this track" card
+  python fabricate_gate_states_v1.py gridoffset <contentId>                        # a plan whose kicks sit 115 ms before the grid (stale, so fix-grid recomputes it)
   python fabricate_gate_states_v1.py recompute <contentId>                         # plan thrown away and computed again
   python fabricate_gate_states_v1.py livecues <contentId>                          # cues in the sandbox master.db copy
   python fabricate_gate_states_v1.py movehotcue <contentId> <pad> <ms>             # the user moves a hot cue in "Rekordbox"
@@ -81,6 +82,14 @@ def main(argv: list[str]) -> dict:
         import human_decisions_v1 as hd
         hd.record(cid, "cue", grid_beat_index=0, seconds=0.0, plan_origin=0, tipo=hd.CUE_LISTEN_TIPO,
                   question="Revisá este tema escuchando", answer="no_se_por_ahora", source="gate", extra={"n_deletes": 2})
+        return {"ok": True, "op": op, "contentId": cid}
+    if op == "gridoffset":
+        doc = hps.load(cid)
+        plan = doc["plan"]
+        plan["grid_offset_review"] = {"unmeasurable": False, "flagged": True, "kind": "corregible", "calibrated_ms": -115.0, "mad_ms": 3.0,
+                                      "n": 100, "segments": [], "segment_spread_ms": 1.0, "first_beat_ms": 115.0, "proposed_first_beat_ms": 0.0}
+        # marked stale on purpose: "Corregí la grilla" only recomputes a track whose plan is not vigente (here the grid itself does not change)
+        hps._write(cid, {**doc, "plan": plan, "fingerprints": {**(doc.get("fingerprints") or {}), "code_fingerprint": "gridoffset"}}, None)
         return {"ok": True, "op": op, "contentId": cid}
     if op == "recompute":
         import review_questions_v1 as rqv

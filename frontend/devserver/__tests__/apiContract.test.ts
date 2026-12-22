@@ -115,7 +115,12 @@ const MAY_BE_ABSENT: Record<string, string> = {
   '.questions[].newCueSeconds': 'cue_conflict questions only',
   '.questions[].currentVocal': 'voz questions only',
   '.questions[].endSeconds': 'voz questions only',
-  '.questions[].fixGridOption': 'compás questions only',
+  '.questions[].fixGridOption': 'compás and grilla questions only',
+  '.questions[].gridKind': 'grilla questions only',
+  '.questions[].calibratedMs': 'grilla questions only',
+  '.questions[].firstBeatMs': 'grilla questions only',
+  '.questions[].proposedFirstBeatMs': 'grilla questions only',
+  '.questions[].proposedLabel': 'grilla questions only',
   '.questions[].quadrature': 'voz questions only',
   '.questions[].realCoverage': 'voz questions only',
 }

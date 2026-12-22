@@ -45,7 +45,6 @@ from review_flags import compute_flags  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
 import code_provenance_v1 as cpv  # noqa: E402
-import grid_offset_review_v1 as gor  # noqa: E402
 import harm_review_v1 as hrv  # noqa: E402
 import harm_plan_store_v1 as hps  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
@@ -709,6 +708,18 @@ def _cmd_decision(req: dict) -> dict:
     return _pasa_a_bloque_c("decision")
 
 
+def _grid_offset_after_fix(content_id: str) -> dict:
+    """What the recomputed plan says about the kick offset right after "Corregí la grilla": closed (measured, no longer flagged),
+    still (flagged again, with how much), or unknown (could not be measured: the person is not told it is fine)."""
+    review = ((hps.load(content_id) or {}).get("plan") or {}).get("grid_offset_review")
+    t = TXT.grid_offset_review_v1
+    if not review or review.get("unmeasurable"):
+        return {"state": "unknown", "message": t.cerrar_sin_medir}
+    if review.get("flagged"):
+        return {"state": "still", "message": t.sigue_corrida(abs(review["calibrated_ms"]))}
+    return {"state": "closed", "message": t.quedo_bien}
+
+
 def cmd_fix_grid(req: dict) -> dict:
     """2026-11-10 (Bloque C8): the "corregí la grilla" path, end to end - re-exports THIS track's real
     PQTZ grid (pyrekordbox side, this venv's own DB session, reusing harm_grid_export_v1.export_one() -
@@ -739,10 +750,11 @@ def cmd_fix_grid(req: dict) -> dict:
         entry = hrv.track_entry(content_id, t.get("track"), t.get("path"), grid, radapt.RealRekordboxAdapter(DB))
     finally:
         _close(db)
+    offset = _grid_offset_after_fix(content_id)
     return {"ok": True, "rekordboxOpen": rekordbox_open,
            "warning": (TXT.review_api.si_acabas_de_corregir_la),
            "status": entry["status"], "eligible": entry["eligible"],
-           "eligibilityReason": entry["eligibilityReason"],
+           "eligibilityReason": entry["eligibilityReason"], "gridOffset": offset["state"], "gridOffsetMessage": offset["message"],
            "message": TXT.review_api.grilla_re_exportada_y_tema(status_words(entry['status']))}
 
 

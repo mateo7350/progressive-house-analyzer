@@ -1017,8 +1017,10 @@ def real_run(content_ids: list[str], store_dir: Path | None = None, decisions_di
                                             decisions_dir, grid_cache_dir)
     if write_plans:
         outcome = replace_pha_cues_transactional(db_path, write_plans, snapshot_dir, record_last_write=True)
+        import harm_plan_store_v1 as hps
         for content_id in outcome["written"]:
             results[content_id]["status"] = "WRITTEN"
+            ra.stamp_snapshot_grid(content_id, ((hps.load(content_id, store_dir) or {}).get("fingerprints") or {}).get("grid_fingerprint"), snapshot_dir)
         rotate_write_backups(db_path)
     return results
 

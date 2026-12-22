@@ -1,6 +1,7 @@
 {
   "codes": [
     "ARC_LOW_BAND_FALLBACK",
+    "GRID_OFFSET",
     "NO_GRID",
     "OVER_LIMIT",
     "UNIFIED_PHASE"

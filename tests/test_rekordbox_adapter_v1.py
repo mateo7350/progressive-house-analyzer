@@ -106,6 +106,17 @@ class WriteSnapshotTests(unittest.TestCase):
     def test_no_snapshot_yet_returns_none(self):
         self.assertIsNone(ra.load_write_snapshot("999", self.directory))
 
+    def test_the_grid_a_write_was_made_on_is_stamped_on_the_snapshot_and_nothing_else_changes(self):
+        cues = [{"in_ms": 1000, "color": 1, "comment": "PHA 100"}]
+        ra.save_write_snapshot("1", cues, self.directory)
+        ra.stamp_snapshot_grid("1", "grid-A", self.directory)
+        loaded = ra.load_write_snapshot("1", self.directory)
+        self.assertEqual((loaded["grid_fingerprint"], loaded["cues"]), ("grid-A", cues))
+        ra.stamp_snapshot_grid("999", "grid-A", self.directory)          # no snapshot: nothing is created
+        self.assertIsNone(ra.load_write_snapshot("999", self.directory))
+        ra.stamp_snapshot_grid("1", None, self.directory)                # no fingerprint: left as it was
+        self.assertEqual(ra.load_write_snapshot("1", self.directory)["grid_fingerprint"], "grid-A")
+
     def test_second_save_backs_up_the_first(self):
         ra.save_write_snapshot("1", [{"in_ms": 1000, "color": 1, "comment": "PHA 100"}], self.directory)
         ra.save_write_snapshot("1", [{"in_ms": 2000, "color": 2, "comment": "PHA 200"}], self.directory)

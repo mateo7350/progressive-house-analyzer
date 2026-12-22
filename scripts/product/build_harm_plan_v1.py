@@ -51,6 +51,7 @@ from post_vocal_v2 import post_vocal_v2  # noqa: E402
 from src.memory_cue_projection import project_state_runs  # noqa: E402
 import cue_plan_adapter_v1 as cpa  # noqa: E402
 import section_marks_v1 as sm  # noqa: E402
+import grid_offset_review_v1 as gor  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
 import vocal_conflict_policy_v1 as vcp  # noqa: E402 - the final policy for old-era voice answers
 from plan_texts_v1 import PTXT  # noqa: E402
@@ -101,6 +102,17 @@ def compute_anchors(path: str, grid: list[dict], cue0_ms: float, first_audible_m
     o_cur = _o_cur(cue0_ms, grid_sorted, loc, first_audible_ms)
     residue = rb_bar_residue(grid_sorted)
     return anchors, o_cur, residue, grid_sorted
+
+
+def kick_onsets(path: str) -> np.ndarray:
+    """Kick onsets (seconds) of the whole track: the audio half of the grid-offset review, cached by the caller by audio."""
+    return _kick_onsets(path, librosa.get_samplerate(path))
+
+
+def grid_offset_review(path: str, kicks, grid: list[dict]) -> dict:
+    """Where the real kicks fall against this grid and what kind of problem that is (numbers only, see grid_offset_review_v1).
+    The file format decides the decoder delay put back; a format whose delay is unknown is not measured."""
+    return gor.review_track(kicks, grid, gor.decoder_delay_ms(path, librosa.get_samplerate(path)))
 
 
 def resolve_phase(path: str, grid: list[dict], cue0_ms: float, first_audible_ms: float | None,

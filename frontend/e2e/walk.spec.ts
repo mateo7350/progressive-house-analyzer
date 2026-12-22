@@ -379,7 +379,7 @@ async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string,
   }
   // the stretch the question is about is highlighted in grey/white: pink means voice on this waveform. "revisar" is about the
   // whole track, so it has no stretch
-  if (kind !== 'revisar') {
+  if (kind !== 'revisar' && kind !== 'grilla') {
     const rail = page.locator('[data-rail="overview"][data-highlight]').first()
     await expect(rail, `${kind}: the stretch is highlighted`).toBeVisible()
     for (const colour of ((await rail.getAttribute('data-highlight')) ?? '').split(' ')) {
@@ -388,7 +388,7 @@ async function answerOnce(page: Page, w: ReturnType<typeof watch>, kind: string,
   }
   exercised.add(`${kind}:${option}`)
   // the starting point is a plan computed now (not for compás: the block is fabricated, computing again would remove it)
-  if (kind !== 'compas') recomputed(t.contentId)
+  if (kind !== 'compas' && kind !== 'grilla') recomputed(t.contentId)
   const planBefore = planOf(t.contentId)
   const decisionsBefore = new Set(decisionsOf(t.contentId).map((d) => d.decision_id))
   const conflictBefore = kind === 'cue_conflict' ? api : []
@@ -633,6 +633,31 @@ test('Dudas · compás (blocked tracks): listed in «Para revisar», every optio
   expect(await w.check()).toEqual([])
   report.compasAnswers = out
   flush()
+  restoreDecisions()
+})
+
+test('Dudas · grilla: its own look («Se arregla en Rekordbox»), the first beat said, «Corregí la grilla» re-reads and closes it', async ({ page }) => {
+  restoreDecisions()
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await settle(page, 1500)
+  const t = ((await apiJson(page, 'review-list')).tracks as Row[]).find((x) => x.status === 'vigente' && x.hasGrid && x.contentId && x.proposedCues > 0)
+  expect(t, 'a vigente track to fabricate the offset on').toBeTruthy()
+  expect(fabricate('gridoffset', (t as Row).contentId).ok).toBe(true)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' }) // questions are fetched once at mount
+  await openReview(page)
+  const card = await openQuestion(page, (t as Row).name, 'grilla')
+  await expect(card.locator('[data-grid-outside]')).toContainText('Se arregla en Rekordbox')
+  await expect(card.locator('[data-question-text]').first()).toContainText('115 ms')
+  await expect(card.locator('[data-grid-proposed]')).toContainText('0:00,000')
+  await expect(card.locator('button[data-answer="fix_grid"]')).toContainText(/Corregí la grilla en Rekordbox/)
+  await expect(card.locator('button[data-answer="close"]'), 'there is no way to dismiss it inside PHA').toHaveCount(0)
+  await page.screenshot({ path: 'C:/phc/grilla_card.png', fullPage: true })
+  const r = await answerOnce(page, w, 'grilla', 'fix_grid', t as Row, 'fix_grid')
+  const after = (await apiJson(page, 'question-list')).questions as Q[]
+  expect(after.some((q) => q.contentId === (t as Row).contentId && q.kind === 'grilla'), 'the question closed: the recomputed plan no longer shows the offset').toBe(false)
+  expect(String(r.notice), 'the result line says the grid was measured again and is fine').toMatch(/quedó bien/)
+  expect(await w.check()).toEqual([])
   restoreDecisions()
 })
 

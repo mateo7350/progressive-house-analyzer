@@ -45,6 +45,7 @@ import unified_phase_v1 as up  # noqa: E402
 import vocal_conflict_policy_v1 as vcp  # noqa: E402
 import bar_positions as bp  # noqa: E402
 from texts_v1 import TXT  # noqa: E402
+import grid_offset_words_v1 as gow  # noqa: E402
 
 GRID_CACHE_DIR = ROOT / "data" / "harm_grid_cache"
 DEFAULT_VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
@@ -575,7 +576,7 @@ def answer_section_question(content_id: str, tipo: str, answer: str, seconds: fl
 # strict-equality filters - never a crash, but never real data either. The fix is not "restore the old
 # shape", it's dropping the now-closed H/V/R scheme from this contract entirely and making an old/unknown
 # kind a LOUD, explicit error (cmd_question_list in review_api.py) instead of a silently-wrong shape.
-QUESTION_KINDS = ("compas", "frase", "voz", "cue_conflict", "revisar")
+QUESTION_KINDS = ("compas", "frase", "voz", "cue_conflict", "revisar", "grilla")
 
 # 2026-12-07: what a person can DO with each kind of question - the single source of truth the screen draws its buttons
 # from and the browser walk's coverage check derives its required clicks from (a new option here makes that walk fail
@@ -590,6 +591,7 @@ QUESTION_OPTIONS: dict[str, tuple[str, ...]] = {
     "voz": ("si", "no", "no_se_puede"),
     "cue_conflict": ("mantener_borrado", "aceptar_nuevo"),
     "revisar": ("revisado",),
+    "grilla": ("fix_grid",),     # the only way out: fix the grid in Rekordbox and come back; PHA measures again and closes it
 }
 
 # 2026-12-09: the words the screen shows for each question and for the button that closes it WITHOUT choosing - ONE place, never
@@ -665,6 +667,21 @@ def answer_listen(content_id: str, store_dir: Path | None = None, decisions_dir:
                      grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
 
 
+def open_grid_questions(store_dir: Path | None = None) -> list[dict]:
+    """Tracks whose real kicks do not fall on the Rekordbox grid (grid_offset_review_v1, stored in the plan). Not a decision
+    inside PHA: the person fixes the grid in Rekordbox and comes back; the question closes by itself when the plan, recomputed
+    with the new grid, no longer shows the offset."""
+    out = []
+    for path in sorted(hps.store_dir(store_dir).glob("*.json")):
+        if ".bak." in path.name:
+            continue
+        review = ((hps.load(path.stem, store_dir) or {}).get("plan") or {}).get("grid_offset_review")
+        message = gow.message(review)
+        if message:
+            out.append({"content_id": path.stem, "kind": "grilla", "message": message, "review": review})
+    return out
+
+
 def validate_dudas_question(q: dict) -> None:
     """The ONE contract check - a test (test_review_questions_v1.py) and cmd_question_list itself (every
     real response, before it ever reaches the frontend) both call this, never two separate notions of
@@ -713,6 +730,15 @@ def open_dudas_questions(store_dir: Path | None = None, decisions_dir: Path | No
                                  newCueSeconds=float(c["new_cue_time"])))
     for q in open_listen_questions(store_dir, decisions_dir):
         out.append(_envelope("revisar", q["content_id"], None, q["message"], grid_cache_dir, id=f"revisar:{q['content_id']}"))
+    for q in open_grid_questions(store_dir):
+        r = q["review"]
+        seconds = r["proposed_first_beat_ms"] / 1000.0 if r.get("proposed_first_beat_ms") is not None else None
+        out.append(_envelope("grilla", q["content_id"], seconds, q["message"], grid_cache_dir, id=f"grilla:{q['content_id']}",
+                             gridKind=r["kind"], calibratedMs=r["calibrated_ms"], firstBeatMs=r.get("first_beat_ms"),
+                             proposedFirstBeatMs=r.get("proposed_first_beat_ms"),
+                             proposedLabel=gow.mmssmmm(r["proposed_first_beat_ms"]) if r.get("proposed_first_beat_ms") is not None else None,
+                             fixGridOption={"label": TXT.grid_offset_review_v1.opcion_corregi,
+                                            "explanation": TXT.grid_offset_review_v1.explicacion}))
     if kind is not None:
         out = [q for q in out if q["kind"] == kind]
     out.sort(key=lambda q: (q["contentId"], q["seconds"] if q["seconds"] is not None else -1.0))

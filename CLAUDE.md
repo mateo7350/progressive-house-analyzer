@@ -208,7 +208,8 @@ Status: **aplicada** = a real entry point reaches it; **sin conectar** = built a
 | PHA hot cue touched by hand | bandera | `section_hotcues_v1:hand_changes` | `harm_review_v1:track_entry` | `tests/test_section_hotcues_v1.py` | **aplicada** |
 | Manual hot cue edit | bandera | `section_hotcues_v1:manual_edits` | `rekordbox_adapter_v1:detect_manual_edit` | `tests/test_section_hotcues_v1.py` | **aplicada** |
 | Review flags | bandera | `review_flags:compute_flags` | `harm_review_v1:track_entry` | `tests/test_context_unreadable_v1.py` | **aplicada** |
-| Rekordbox grid offset | bandera | `grid_offset_review_v1:review` | — | `tests/test_grid_offset_review_v1.py` | **sin conectar** |
+| Rekordbox grid offset (measured in the plan) | bandera | `grid_offset_review_v1:review_track` | `build_harm_plan_v1:grid_offset_review` | `tests/test_grid_offset_review_v1.py` | **aplicada** |
+| Question: grid shifted, fix it in Rekordbox | pregunta | `review_questions_v1:open_grid_questions` | `review_questions_v1:open_dudas_questions` | `tests/test_review_questions_v1.py` | **aplicada** |
 | Unconfirmed kick anchor | bandera | `kick_anchor_review_v1:compute_kick_anchor_unconfirmed` | — | — (no direct test) | **sin conectar** |
 | Rhythm jumps (edges) | bandera | `rhythm_jump_rule:rhythm_edges` | — | `tests/test_preguntas_v1.py` | **sin conectar** |
 | Harmonic context resolver (HMM) | regla | `hmm_resolve_v1:resolve` | — | `tests/test_hmm_resolve_v1.py` | **sin conectar** |

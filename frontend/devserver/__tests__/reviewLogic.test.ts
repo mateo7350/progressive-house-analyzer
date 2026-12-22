@@ -467,6 +467,9 @@ test('zoneCounts: the numbers of the three cards, by the same classification the
   const { resultNotice } = require('../../src/prepare/reviewLogic') as typeof import('../../src/prepare/reviewLogic')
   const base = { serverMessage: 'Guardado y recalculado: el track está al día.', status: 'vigente' }
   assert.equal(resultNotice({ ...base, remaining: 2, wouldWrite: true }), 'Quedan 2 preguntas en este track.')
+  // «Corregí la grilla»: what the new measurement said leads the line, and is never swallowed by the generic one
+  const grid = { ...base, serverMessage: 'Releí la grilla y sigue corrida 115 ms: revisá.\nGrilla re-exportada y track recalculado.' }
+  assert.equal(resultNotice({ ...grid, remaining: 1, wouldWrite: true }), 'Releí la grilla y sigue corrida 115 ms: revisá. Quedan 1 pregunta en este track.')
   assert.equal(resultNotice({ ...base, remaining: 1, wouldWrite: true }), 'Quedan 1 pregunta en este track.')
   assert.equal(resultNotice({ ...base, remaining: 0, wouldWrite: true }), 'Listo. No quedan preguntas en este track: pasó a Listos para escribir.')
   assert.ok(!/vigente/.test(resultNotice({ ...base, remaining: 0, wouldWrite: undefined })))

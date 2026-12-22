@@ -190,12 +190,16 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
         return entry
     plan = st["plan"]
     entry["padNotes"] = entry["padNotes"] + dvz.unapplied_voice_notes(plan)  # a voice answer not applied is never silent
+    written_grid = (ra.load_write_snapshot(str(content_id), snapshot_dir) or {}).get("grid_fingerprint")
+    if written_grid and written_grid != (fp or {}).get("grid_fingerprint"):
+        entry["padNotes"] = entry["padNotes"] + [TXT.harm_review_v1.la_grilla_cambio]    # why it is ready to write again
     mini_plan = {"content_id": content_id, "cues": plan["projected_cues"],
                  "hot_pads": hw.section_pads_signature(str(content_id), store_dir=store_dir)}
     state_hash = rd.fingerprint(mini_plan, grid)
     decision = rd.load_decision(str(content_id), decisions_dir) or rd.empty_decision(str(content_id), mini_plan, state_hash)
     cue_plan = {"cues": plan["projected_cues"], "unified_phase": plan.get("unified_phase"),
-               "harm_review_flags": plan.get("harm_review_flags"), "harm_compressed": plan.get("harm_compressed")}
+               "harm_review_flags": plan.get("harm_review_flags"), "harm_compressed": plan.get("harm_compressed"),
+               "grid_offset_review": plan.get("grid_offset_review")}
     flags = compute_flags(cue_plan, grid, in_rekordbox=True)
     summary = summarize(flags)
     # 2026-11-10 (point 4): never the plain detect_manual_edit() here - "no_snapshot_yet" is not a

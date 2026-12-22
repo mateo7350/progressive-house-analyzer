@@ -717,5 +717,52 @@ class ValidateDudasQuestionTests(unittest.TestCase):
         rq.validate_dudas_question(ok)  # never raises - a track with no cached grid still validates
 
 
+class OpenGridQuestionsTests(unittest.TestCase):
+    """Kind "grilla" (2026-12-23): the real kicks do not fall on the Rekordbox grid. It is not a decision inside PHA: the
+    only way out is to fix the grid in Rekordbox and come back."""
+
+    FIXABLE = {"unmeasurable": False, "flagged": True, "kind": "corregible", "calibrated_ms": -114.9, "mad_ms": 2.7, "n": 116,
+               "segments": [], "first_beat_ms": 115.0, "proposed_first_beat_ms": 0.1}
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.store_dir = Path(self._tmp.name)
+
+    def _save(self, review, cid="1"):
+        hps.save_plan(cid, {"blocked": False, "grid_offset_review": review}, FP, self.store_dir)
+
+    def test_a_shifted_grid_asks_to_fix_it_in_rekordbox_and_says_where_the_first_beat_goes(self):
+        self._save(self.FIXABLE)
+        qs = rq.open_dudas_questions(self.store_dir, kind="grilla")
+        self.assertEqual(len(qs), 1)
+        q = qs[0]
+        self.assertEqual((q["id"], q["gridKind"], q["proposedLabel"]), ("grilla:1", "corregible", "0:00,000"))
+        self.assertIn("0:00,000", q["message"])
+        self.assertIn("115 ms", q["message"])
+        self.assertEqual(q["fixGridOption"]["label"], "Corregí la grilla en Rekordbox")
+        self.assertIsNone(q["closeLabel"])
+        self.assertEqual(rq.QUESTION_OPTIONS["grilla"], ("fix_grid",))
+        rq.validate_dudas_question(q)
+
+    def test_another_problem_and_an_ambiguous_one_ask_too_but_propose_no_position(self):
+        for kind in ("otro_problema", "ambiguo"):
+            self._save({**self.FIXABLE, "kind": kind, "proposed_first_beat_ms": None})
+            (q,) = rq.open_dudas_questions(self.store_dir, kind="grilla")
+            self.assertIsNone(q["proposedLabel"])
+            self.assertNotIn("0:00,000", q["message"])
+
+    def test_a_grid_that_is_fine_or_not_measured_asks_nothing(self):
+        for review in ({"unmeasurable": False, "flagged": False, "calibrated_ms": 3.0}, {"unmeasurable": True, "why": "x"}, None):
+            self._save(review)
+            self.assertEqual(rq.open_grid_questions(self.store_dir), [])
+
+    def test_the_question_closes_by_itself_when_the_recomputed_plan_no_longer_shows_the_offset(self):
+        self._save(self.FIXABLE)
+        self.assertEqual(len(rq.open_grid_questions(self.store_dir)), 1)
+        self._save({"unmeasurable": False, "flagged": False, "calibrated_ms": 0.4})
+        self.assertEqual(rq.open_grid_questions(self.store_dir), [])
+
+
 if __name__ == "__main__":
     unittest.main()

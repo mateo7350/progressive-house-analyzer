@@ -10,8 +10,15 @@ _GROUPS = {
         "tu_respuesta_no_se_aplico": lambda valor, _span, valor2, valor3: f"Tu respuesta «{valor}» ({_span}) no se aplicó en {valor2}: ahí quedó «{valor3}», según el detector. Tu respuesta sigue guardada.",
     },
     "grid_offset_review_v1": {
-        "la_grilla_de_rekordbox_marca": lambda ms, side, direction: f"La grilla de Rekordbox marca el compás {ms:.0f} ms {side} del golpe real: corregila en Rekordbox moviéndola hacia {direction} esa cantidad.",
-        "el_tempo_de_la_grilla": "El tempo de la grilla no sigue al audio: la distancia entre los golpes de kick y la grilla cambia a lo largo del track.",
+        "corregible": lambda ms, lado, pos: f"La grilla está corrida {ms:.0f} ms: los golpes de kick caen {lado} del beat. El primer beat debería estar en {pos}: movela en Rekordbox hasta ahí y volvé acá.",
+        "otro_problema": "La grilla tiene otro problema: la distancia entre los golpes de kick y la grilla cambia a lo largo del track (el tempo no sigue al audio). Revisala en Rekordbox; moverla entera no alcanza.",
+        "ambiguo": "La grilla parece estar corrida casi medio beat, y no puedo saber si lo que mido son los tiempos fuertes o los contratiempos. Escuchá el track y revisá la grilla en Rekordbox.",
+        "lado_antes": "antes", "lado_despues": "después",
+        "sigue_corrida": lambda ms: f"Releí la grilla y sigue corrida {ms:.0f} ms: revisá que el cambio haya quedado guardado en Rekordbox.",
+        "quedo_bien": "Releí la grilla y quedó bien: la duda se cerró.",
+        "cerrar_sin_medir": "Releí la grilla; todavía no pude volver a medirla.",
+        "opcion_corregi": "Corregí la grilla en Rekordbox",
+        "explicacion": "Movela en Rekordbox hasta la posición indicada, guardá, y apretá el botón: PHA vuelve a leer la grilla, mide de nuevo y cierra la duda si quedó bien. PHA no toca la grilla.",
     },
     "harm_plan_new_v1": {
         "falta_el_archivo_de_audio": "falta el archivo de audio",
@@ -35,6 +42,7 @@ _GROUPS = {
         "una_respuesta_tuya_sobre_el": "Una respuesta tuya sobre el compás o la frase ya no aplicaba y se reemplazó.",
     },
     "harm_review_v1": {
+        "la_grilla_cambio": "La grilla cambió desde que escribiste este track: los cues se recalcularon con la grilla nueva y hay que escribirlos de nuevo.",
         "pendiente_de_reanalisis_todavia_no": "Pendiente de reanálisis - todavía no tiene un plan HARM calculado.",
         "el_plan_de_este_tema": "El plan de este track quedó viejo: hace falta recalcularlo.",
         "compas_sin_resolver_necesita_tu": lambda valor: f"Compás sin resolver: {valor} (necesita tu respuesta en «Para revisar»).",

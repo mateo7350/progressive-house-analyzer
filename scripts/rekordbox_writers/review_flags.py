@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
 from texts_v1 import TXT  # noqa: E402
+import grid_offset_words_v1 as gow  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -45,7 +46,7 @@ BLOCKER_CODES = ("NOT_IN_REKORDBOX", "NO_GRID")
 # KICK_ANCHOR_UNCONFIRMED all removed entirely (not just stopped firing) - HARM is the only scheme the app
 # computes; the H/V/R- and M/V/R-only evidence these read (melody_flags, rhythm_review_flags, the old
 # phrase-rule/snap-position mechanism) no longer exists.
-REVIEW_CODES = ("LARGE_OFFSET", "OVER_LIMIT", "UNIFIED_PHASE", "VOCAL_ANSWER_CHANGED",
+REVIEW_CODES = ("GRID_OFFSET", "OVER_LIMIT", "UNIFIED_PHASE", "VOCAL_ANSWER_CHANGED",
                 "QUESTION_ANSWER_CHANGED", "CONTEXT_UNREADABLE", "ARC_LOW_CONFIDENCE", "ARC_LOW_BAND_FALLBACK")
 # INFO severity is still a valid value of the three (BLOCKER, REVIEW, INFO above), kept for whatever future
 # flag needs a visible-but-non-doubting chip - no current code path emits one.
@@ -118,7 +119,7 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
     # plan["grid_offset_review"], same pattern as harm_review_flags.
     gor = plan.get("grid_offset_review")
     if gor and not gor.get("unmeasurable") and gor.get("flagged"):
-        flags.append(_flag("LARGE_OFFSET", REVIEW, gor["message"],
+        flags.append(_flag("GRID_OFFSET", REVIEW, gow.message(gor), kind=gor["kind"],
                            calibrated_offset_ms=gor["calibrated_ms"], mad_ms=gor["mad_ms"], n=gor["n"]))
     # UNIFIED_PHASE (2026-11-02, Paso b: HARM-only now - build_harm_plan() already builds every cue from
     # cue_times_v1.derive_cue_times(), an exact grid index by construction, so there is no separate

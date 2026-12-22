@@ -200,6 +200,19 @@ def save_write_snapshot(content_id: str, written_cues: list[dict], directory: Pa
     tmp.replace(path)
 
 
+def stamp_snapshot_grid(content_id: str, grid_fingerprint: str | None, directory: Path | None = None) -> None:
+    """2026-12-23: records, on the snapshot a real write has just saved, the Rekordbox grid the plan was made on, so a later change of
+    the grid can be said ("la grilla cambió") on the track that is ready to write again. Only that key changes; a snapshot that is not
+    there (or no fingerprint) is left alone. A save_write_snapshot() later carries nothing over on purpose: the next write stamps it."""
+    path = _snapshot_path(content_id, directory)
+    if not grid_fingerprint or not path.is_file():
+        return
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps({**doc, "grid_fingerprint": grid_fingerprint}, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
 def load_write_snapshot(content_id: str, directory: Path | None = None) -> dict | None:
     path = _snapshot_path(content_id, directory)
     if not path.is_file():

@@ -82,10 +82,14 @@ RULES: tuple[Rule, ...] = (
     # ---- review flags
     Rule("Review flags", "review_flags:compute_flags", FLAG, APPLIED,
          "harm_review_v1:track_entry", "tests/test_context_unreadable_v1.py",
-         "Blockers and review codes of a track's plan (LARGE_OFFSET, OVER_LIMIT, UNIFIED_PHASE, ...)."),
+         "Blockers and review codes of a track's plan (GRID_OFFSET, OVER_LIMIT, UNIFIED_PHASE, ...)."),
     # ---- review rules built and wired to nothing (mate decides: wire or delete)
-    Rule("Rekordbox grid offset", "grid_offset_review_v1:review", FLAG, NOT_WIRED,
-         None, "tests/test_grid_offset_review_v1.py", "Grid offset against real kicks: nothing in the app calls it."),
+    Rule("Rekordbox grid offset (measured in the plan)", "grid_offset_review_v1:review_track", FLAG, APPLIED,
+         "build_harm_plan_v1:grid_offset_review", "tests/test_grid_offset_review_v1.py",
+         "Where the real kicks fall against the grid: 'Grilla corrida' (shifted / another problem / ambiguous); MP3 decoder delay put back."),
+    Rule("Question: grid shifted, fix it in Rekordbox", "review_questions_v1:open_grid_questions", QUESTION, APPLIED,
+         "review_questions_v1:open_dudas_questions", "tests/test_review_questions_v1.py",
+         "Kind 'grilla': says where the first beat should be; the only way out is Rekordbox and 'Corregí la grilla'."),
     Rule("Unconfirmed kick anchor", "kick_anchor_review_v1:compute_kick_anchor_unconfirmed", FLAG, NOT_WIRED,
          None, None, "Nothing in the app calls it, and no test covers it directly."),
     Rule("Rhythm jumps (edges)", "rhythm_jump_rule:rhythm_edges", FLAG, NOT_WIRED,
@@ -115,6 +119,9 @@ RULES: tuple[Rule, ...] = (
 
 # Public functions of the rule modules that are NOT rules by themselves: where each belongs.
 HELPERS: dict[str, str] = {
+    "grid_offset_review_v1:review": "judges the measured samples; review_track is the rule",
+    "grid_offset_review_v1:regular_run_samples": "the kicks inside regular groove runs",
+    "grid_offset_review_v1:decoder_delay_ms": "the encoder delay of the file format, put back before judging",
     "loop_playlists_decisions_v1:store_dir": "where the decisions live",
     "loop_playlists_decisions_v1:loop_key": "reads a playlist key from JSON",
     "loop_playlists_decisions_v1:load": "reads the append-only history",

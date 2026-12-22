@@ -52,6 +52,8 @@ function useQueueKeys(item: QueueItem | null, a: QuestionActions, enabled: boole
         else if (k === 'g' && item.kind === 'compas') a.fixGrid()
         else if (k === 'm' && item.kind === 'frase') a.openSections()
         else if (k === 'd' && hasClose) a.close()
+      } else if (item.kind === 'grilla') {
+        if (k === 'g') a.fixGrid()
       } else if (item.kind === 'cue_conflict') {
         if (k === 'm') a.conflict('mantener_borrado')
         else if (k === 'a') a.conflict('aceptar_nuevo')
@@ -86,9 +88,10 @@ export default function QuestionCard({ item, busy, closeAvailable, overLimitCoun
     ? (item.endSeconds !== null && item.kind === 'voz' ? `${mmSs(item.startSeconds)} – ${mmSs(item.endSeconds)}` : mmSs(item.startSeconds)) + (q ? ` · ${q.barLabel}` : '')
     : null
   return (
-    <div data-question-card data-kind={item.kind} data-group={group ? item.questions.length : undefined} style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 14, background: colors.card }}>
+    <div data-question-card data-kind={item.kind} data-group={group ? item.questions.length : undefined} style={{ border: item.kind === 'grilla' ? `1.5px dashed ${colors.accent}` : `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 14, background: item.kind === 'grilla' ? colors.accentWash : colors.card }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-        <span style={{ ...smallBtn, cursor: 'default', background: colors.accentWash, color: colors.text, pointerEvents: 'none' }}>{QUEUE_KIND_LABEL[item.kind]}</span>
+        <span style={{ ...smallBtn, cursor: 'default', background: colors.accentWash, color: colors.text, pointerEvents: 'none', ...(item.kind === 'grilla' ? { border: `1.5px dashed ${colors.accent}` } : {}) }}>{item.kind === 'grilla' ? '↗ ' : ''}{QUEUE_KIND_LABEL[item.kind]}</span>
+        {item.kind === 'grilla' && <span data-grid-outside style={{ fontSize: 11.5, fontWeight: 700, color: colors.accent }}>{T.prepare.questionCard.seArreglaEnRekordbox}</span>}
         {where && <span style={{ fontSize: 11.5, color: colors.textDim }}>{where}</span>}
         {group && <span data-group-note style={{ fontSize: 11.5, color: colors.textDim }}>{T.prepare.questionCard.agrupaTramosSeguidos(item.questions.length)}</span>}
         {item.startSeconds !== null && (
@@ -121,7 +124,11 @@ export default function QuestionCard({ item, busy, closeAvailable, overLimitCoun
             </div>
           )}
 
-          {item.kind === 'compas' && q?.fixGridOption && (
+          {item.kind === 'grilla' && q?.proposedLabel && (
+            <div data-grid-proposed style={{ fontSize: 13, color: colors.textDim, marginBottom: 6 }}>{T.prepare.questionCard.grillaDondeMirar(q.proposedLabel)}</div>
+          )}
+
+          {(item.kind === 'compas' || item.kind === 'grilla') && q?.fixGridOption && (
             <div style={{ margin: '8px 0' }}>
               <div style={{ fontSize: 11.5, color: colors.textFaint, marginBottom: 6 }}>{q.fixGridOption.explanation}</div>
               <button data-answer="fix_grid" disabled={busy} style={btn()} onClick={actions.fixGrid}>{q.fixGridOption.label}{hint('G')}</button>

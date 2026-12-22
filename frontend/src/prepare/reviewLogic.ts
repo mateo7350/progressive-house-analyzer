@@ -27,7 +27,7 @@ type CueOverride = { action: 'move'; bars: number } | { action: 'delete' }
  * mixed by real (contentId, seconds) position - never a cuadratura index. melody/rhythm (H/V/R) are GONE;
  * see review_questions_v1.open_dudas_questions()'s own docstring (the backend's one source of truth for
  * this shape) for why. */
-type DudaKind = 'compas' | 'frase' | 'voz' | 'cue_conflict' | 'revisar'
+type DudaKind = 'compas' | 'frase' | 'voz' | 'cue_conflict' | 'revisar' | 'grilla'
 
 export interface DudaCandidate {
   bar_residue?: number
@@ -68,16 +68,22 @@ export interface DudaQuestion {
   /** when you deleted a cue here (seconds), and where the new plan wants one */
   humanTime?: number
   newCueSeconds?: number
+  // grilla only: how the real kicks sit against the Rekordbox grid, and where its first beat should be
+  gridKind?: string
+  calibratedMs?: number
+  firstBeatMs?: number | null
+  proposedFirstBeatMs?: number | null
+  proposedLabel?: string | null
 }
 
 const DUDA_KIND_LABEL: Record<DudaKind, string> = {
-  compas: T.prepare.reviewLogic.compas, frase: T.prepare.reviewLogic.frase, voz: T.prepare.reviewLogic.voz, cue_conflict: T.prepare.reviewLogic.conflictoDeCue, revisar: T.prepare.reviewLogic.revisarEscuchando,
+  compas: T.prepare.reviewLogic.compas, frase: T.prepare.reviewLogic.frase, voz: T.prepare.reviewLogic.voz, cue_conflict: T.prepare.reviewLogic.conflictoDeCue, revisar: T.prepare.reviewLogic.revisarEscuchando, grilla: T.prepare.reviewLogic.grilla,
 }
 
 /** Every kind of question the person can be asked: the backend's four, plus the one the compression could not solve
  * (a track that still has more cues than Rekordbox admits - it is answered by choosing which cue to remove). */
 export type QueueKind = DudaKind | 'over_limit'
-export const QUEUE_KINDS: readonly QueueKind[] = ['compas', 'frase', 'voz', 'cue_conflict', 'revisar', 'over_limit']
+export const QUEUE_KINDS: readonly QueueKind[] = ['compas', 'frase', 'voz', 'cue_conflict', 'revisar', 'grilla', 'over_limit']
 export const QUEUE_KIND_LABEL: Record<QueueKind, string> = { ...DUDA_KIND_LABEL, over_limit: T.prepare.reviewLogic.demasiadosCues }
 
 export interface DecisionData {
@@ -282,10 +288,11 @@ export const REASON_LABEL: Record<string, string> = {
   NO_GRID: T.prepare.reviewLogic.sinGrilla,
   OVER_LIMIT: T.prepare.reviewLogic.masDe10Cues,
   UNIFIED_PHASE: T.prepare.reviewLogic.compasFrase,
+  GRID_OFFSET: T.prepare.reviewLogic.grillaCorrida,
   ARC_LOW_BAND_FALLBACK: T.prepare.reviewLogic.colorPorBandaGrave,
 }
 
-export const REASON_ORDER = ['NO_GRID', 'OVER_LIMIT', 'UNIFIED_PHASE', 'ARC_LOW_BAND_FALLBACK']
+export const REASON_ORDER = ['NO_GRID', 'OVER_LIMIT', 'UNIFIED_PHASE', 'GRID_OFFSET', 'ARC_LOW_BAND_FALLBACK']
 
 export function reasonLabel(code: string): string {
   return REASON_LABEL[code] ?? code
@@ -1028,7 +1035,7 @@ export interface ZoneCounts {
 export function zoneCounts(entries: ReviewEntry[], questions: ReadonlyArray<Pick<DudaQuestion, 'contentId' | 'kind'>>): ZoneCounts {
   const qi = questionIndex(questions)
   const known = new Set(entries.map((e) => e.contentId).filter((c): c is string => c !== null))
-  const byKind: Record<QueueKind, number> = { compas: 0, frase: 0, voz: 0, cue_conflict: 0, revisar: 0, over_limit: 0 }
+  const byKind: Record<QueueKind, number> = { compas: 0, frase: 0, voz: 0, cue_conflict: 0, revisar: 0, grilla: 0, over_limit: 0 }
   for (const q of questions) if (known.has(q.contentId)) byKind[q.kind]++
   let tracks = 0
   const byCode: Record<AvisoCode, number> = { error: 0, cambio_manual: 0, sin_audio: 0, sin_grilla: 0, sin_importar: 0, sin_analizar: 0 }
@@ -1048,6 +1055,9 @@ export function zoneCounts(entries: ReviewEntry[], questions: ReadonlyArray<Pick
 /** What the line under a track says after an answer, in words a person reads (never the internal state names): how many questions are
  * left, or that the track is done and where it went. A failed recalculation keeps the server's own message (it says what to do). */
 export function resultNotice(i: { serverMessage: string; remaining: number; status: string; wouldWrite: boolean | null | undefined }): string {
+  // "Corregí la grilla" puts what the new measurement said on a first line of its own: it leads the result, whatever else is left
+  const nl = i.serverMessage.indexOf('\n')
+  if (nl > 0) return `${i.serverMessage.slice(0, nl)} ${resultNotice({ ...i, serverMessage: i.serverMessage.slice(nl + 1) })}`
   if (/no se pudo/i.test(i.serverMessage)) return i.serverMessage
   const undone = i.serverMessage.startsWith('Deshecho') ? T.prepare.reviewLogic.deshecho : ''
   if (i.remaining > 0) return T.prepare.reviewLogic.quedanEnEsteTema(undone, i.remaining, T.common.elegir.preguntaPreguntas(i.remaining === 1))

@@ -31,7 +31,6 @@ BY_PATH = {
 # one name in one file
 BY_NAME = {
     ("scripts/product/kick_anchor_review_v1.py", "compute_kick_anchor_unconfirmed"): NOT_WIRED,
-    ("scripts/product/grid_offset_review_v1.py", "review"): NOT_WIRED,
     ("scripts/product/rhythm_kick_floor.py", "kick_filter_windows"): NOT_WIRED,
     ("scripts/product/rhythm_kick_floor.py", "load_other_bands"): NOT_WIRED,
     ("scripts/product/rhythm_jump_rule.py", "rhythm_edges"): NOT_WIRED,

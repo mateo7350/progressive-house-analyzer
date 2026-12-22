@@ -39,6 +39,7 @@ DEFAULT_CACHE_DIR = ROOT / "data" / "harm_feature_cache"
 # (N_FFT/HOP/band edges, HPSS, chroma_cqt). Anything else in the codebase changing does not touch these.
 ANCHORS_EXTRACTOR_VERSION = "v1"
 TRACK_EXTRACTOR_VERSION = "v1"
+KICKS_EXTRACTOR_VERSION = "v1"      # 2026-12-23: kick onsets alone, for the grid-offset review (the same detector compute_anchors uses)
 
 
 def _key(parts: tuple) -> str:
@@ -85,6 +86,11 @@ def _track_params() -> tuple:
 def anchors_key(audio_sha256: str, grid_fingerprint: str, cue0_ms: float, first_audible_ms: float | None) -> tuple:
     return ("anchors", ANCHORS_EXTRACTOR_VERSION, _anchors_params(), audio_sha256, grid_fingerprint,
            round(float(cue0_ms), 3), None if first_audible_ms is None else round(float(first_audible_ms), 3))
+
+
+def kicks_key(audio_sha256: str) -> tuple:
+    import rhythm_kick_floor as kf
+    return ("kicks", KICKS_EXTRACTOR_VERSION, (kf.KICK_BAND_HZ, kf.HOP), audio_sha256)
 
 
 def track_key(audio_sha256: str) -> tuple:

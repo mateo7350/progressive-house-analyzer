@@ -186,7 +186,7 @@ const DudaCandidateSchema: z.ZodType<DudaCandidate> = z.object({
   bar_residue: num.optional(), phrase_residue: num.optional(), origin_beat: num, label: str, seconds: num.optional(), mmss: str.optional(),
 })
 /** Every kind of question Dudas can show. The browser walk's coverage check is built from THIS list: a new kind fails it until it has a case. */
-export const DUDA_KINDS = ['compas', 'frase', 'voz', 'cue_conflict', 'revisar'] as const
+export const DUDA_KINDS = ['compas', 'frase', 'voz', 'cue_conflict', 'revisar', 'grilla'] as const
 const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   id: str,
   kind: z.enum(DUDA_KINDS),
@@ -209,6 +209,12 @@ const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   conflictKind: str.optional(),
   humanTime: num.optional(),
   newCueSeconds: num.optional(),
+  // grilla only (the real kicks against the Rekordbox grid)
+  gridKind: str.optional(),
+  calibratedMs: num.optional(),
+  firstBeatMs: numNull.optional(),
+  proposedFirstBeatMs: numNull.optional(),
+  proposedLabel: strNull.optional(),
 })
 /** `optionsByKind`: what a person can DO with each kind of question, declared by the backend (review_questions_v1.QUESTION_OPTIONS). */
 export const DudasListSchema = z.object({ questions: z.array(DudaQuestionSchema), optionsByKind: z.record(z.string(), z.array(str)) })
@@ -227,6 +233,10 @@ export const FixGridResponseSchema = z.looseObject({
   status: str,
   eligible: z.boolean(),
   eligibilityReason: strNull,
+  /** closed = measured again and fine; still = the offset is still there; unknown = could not be measured */
+  gridOffset: z.enum(['closed', 'still', 'unknown']).optional(),
+  /** what the new measurement says, in words (shown first on the result line) */
+  gridOffsetMessage: strNull.optional(),
   message: str,
 })
 
