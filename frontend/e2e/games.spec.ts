@@ -144,8 +144,8 @@ test('Entrenamiento · «Pivot libre y energía»: both tracks, timer, tolerance
   await clickAt(page.locator('canvas').nth(1), 0.5)
   await confirmA.click(); await clickAt(page.locator('canvas').nth(3), 0.3); await confirmB.click()
   await clickAt(page.locator('canvas').nth(1), 0.45); await send.click()
-  await button(page, 'CAMBIAR TEMAS').click()
-  await expect(button(page, 'EMPEZAR'), 'CAMBIAR TEMAS goes back to the menu').toBeVisible()
+  await button(page, 'CAMBIAR Tracks').click()
+  await expect(button(page, 'EMPEZAR'), 'CAMBIAR Tracks goes back to the menu').toBeVisible()
   expect(problems).toEqual([])
 })
 

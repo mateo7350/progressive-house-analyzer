@@ -104,7 +104,7 @@ class FlagTests(unittest.TestCase):
         f = compute_flags(plan(BAR_STARTS), None, in_rekordbox=False)
         self.assertEqual(codes(f), ["NOT_IN_REKORDBOX"])
         self.assertEqual(summarize(f)["blockers"], ["NOT_IN_REKORDBOX"])
-        self.assertIn("Importá el tema en Rekordbox", f[0]["reason_es"])
+        self.assertIn("Importá el track en Rekordbox", f[0]["reason_es"])
 
     def test_audio_probe_detects_empty_intro(self):
         sr = 1000

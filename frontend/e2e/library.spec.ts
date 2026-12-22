@@ -1,4 +1,4 @@
-// «Biblioteca» (read-only parts): search, filters, check, selection, detail, phases and the «Sacar tema» dialog closed
+// «Biblioteca» (read-only parts): search, filters, check, selection, detail, phases and the «Sacar track» dialog closed
 // every way, clicked for real in the sandbox (:5199). Nothing here removes anything: the dialog is only ever cancelled.
 import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
@@ -51,10 +51,10 @@ test('Biblioteca: search and its clear button, the «Secciones» filter, «Actua
   await expect(refresh, 'the check finishes').toBeEnabled({ timeout: 300_000 })
 })
 
-test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (cues, rails) and «Sacar tema» closed every way', async ({ page }) => {
+test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (cues, rails) and «Sacar track» closed every way', async ({ page }) => {
   await openWarm(page)
   // selection: the checkbox cell does not also open/toggle twice; the row click toggles
-  await page.getByRole('button', { name: 'Seleccionar temas' }).click()
+  await page.getByRole('button', { name: 'Seleccionar tracks' }).click()
   const box = rows(page).first().locator('input[type="checkbox"]')
   await box.check()
   await expect(page.getByText('1 seleccionados')).toBeVisible()
@@ -69,7 +69,7 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
   await rows(page).nth(1).locator('td').nth(2).click()
   await expect(page.locator('[data-track-detail]'), 'in selection mode no detail opens').toHaveCount(0)
   await page.getByRole('button', { name: 'Cancelar selección' }).click()
-  await expect(page.getByRole('button', { name: 'Seleccionar temas' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Seleccionar tracks' })).toBeVisible()
 
   // the detail. A track the earlier tests added is a one-second stand-in file: the waveform checks need a real track
   const detail = page.locator('[data-track-detail]')
@@ -128,10 +128,10 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
   await expect(speed, 'the speed changes').not.toHaveAttribute('data-playback-rate', rate0 ?? '')
   await speed.click(); await speed.click()
 
-  // «Sacar tema»: the dialog closes with Cancelar, with the backdrop, and the choice radios change what it says
-  const dialog = page.getByRole('dialog', { name: 'Sacar tema' })
+  // «Sacar track»: the dialog closes with Cancelar, with the backdrop, and the choice radios change what it says
+  const dialog = page.getByRole('dialog', { name: 'Sacar track' })
   for (const how of ['Cancelar', 'backdrop'] as const) {
-    await detail.getByRole('button', { name: 'Sacar tema' }).click()
+    await detail.getByRole('button', { name: 'Sacar track' }).click()
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Sacar', exact: true })).toBeDisabled({ timeout: 120_000 })
     const rb = dialog.getByLabel('Sí, también de Rekordbox')
@@ -256,11 +256,11 @@ test('Biblioteca · «Nueva playlist»: name rule, folder, picked tracks, confir
   const boxes = panel.locator('[data-new-playlist-tracks] input[type=checkbox]')
   await boxes.nth(3).check()
   await boxes.nth(1).check()
-  await expect(panel.locator('[data-new-playlist-count]')).toContainText('2 temas elegidos')
+  await expect(panel.locator('[data-new-playlist-count]')).toContainText('2 tracks elegidos')
   await boxes.nth(3).uncheck()
   await boxes.nth(3).check()
   await panel.getByPlaceholder('Buscar título o artista').fill('zzzz-no-existe')
-  await expect(panel.getByText('Ningún tema coincide con la búsqueda.')).toBeVisible()
+  await expect(panel.getByText('Ningún track coincide con la búsqueda.')).toBeVisible()
   await panel.getByPlaceholder('Buscar título o artista').fill('')
   await panel.getByRole('button', { name: 'Quitar todos' }).click()
   await expect(panel.locator('[data-new-playlist-count]')).toContainText('Ninguno elegido')
@@ -272,7 +272,7 @@ test('Biblioteca · «Nueva playlist»: name rule, folder, picked tracks, confir
   await create.click()
   const confirm = panel.locator('[data-new-playlist-confirm]')
   await expect(confirm).toContainText('«Prueba de PHA»')
-  await expect(confirm).toContainText('con 1 tema')
+  await expect(confirm).toContainText('con 1 track')
   await confirm.getByRole('button', { name: 'Volver' }).click()
   await expect(confirm).toHaveCount(0)
   expect(sent).toHaveLength(0)

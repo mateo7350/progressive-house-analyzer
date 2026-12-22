@@ -386,7 +386,7 @@ async function main() {
     assert.equal(parseCueAudioQuery(q('key=1&centerMs=0')).ok, true) // a cue right at the start of the track is valid
   })
 
-  // ---- «Sacar tema»: deleting from Rekordbox ---------------------------------------------------------------------
+  // ---- «Sacar track»: deleting from Rekordbox ---------------------------------------------------------------------
   await test('GET waveform-3band validates the key and forwards it read-only - real Rekordbox PWV6/PWV7, no audio decode', async () => {
     const { handler, calls } = makeHandler({ 'waveform-3band': { ok: true, available: true, resolutionHz: 150, durationSeconds: 200, detail: { low: [], mid: [], high: [] }, preview: { low: [], mid: [], high: [] } } })
     const bad = await handler.handle('GET', '/api/rekordbox-review/waveform-3band', q('key=../../etc'), null)

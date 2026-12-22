@@ -1,4 +1,4 @@
-// «Sacar tema»: where each track is, which calls take it out, and when the button may be pressed.
+// «Sacar track»: where each track is, which calls take it out, and when the button may be pressed.
 import assert from 'node:assert/strict'
 import {
   DEFAULT_REMOVE_DIALOG_STATE, canConfirmRemove, classify, outcomeText, planRemoval,

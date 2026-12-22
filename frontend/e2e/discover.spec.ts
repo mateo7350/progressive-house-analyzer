@@ -40,9 +40,9 @@ const tralbum = (url: string): unknown => ({
     current: { title: `Lanzamiento ${RUN}`, minimum_price: 0, set_price: 0, is_set_price: false, download_pref: 2, currency: 'USD' },
     FREE: 2, artist: 'Artista Fixture', art_id: 1, id: 77, item_type: 'album',
     trackinfo: [
-      { id: 1, track_num: 1, title: `Tema uno ${RUN}`, artist: null, file: { 'mp3-128': 'x' } },
-      { id: 2, track_num: 2, title: `Tema dos ${RUN}`, artist: 'Invitado', file: { 'mp3-128': 'x' } },
-      { id: 3, track_num: 3, title: `Tema tres ${RUN}`, artist: null, file: null },
+      { id: 1, track_num: 1, title: `Track uno ${RUN}`, artist: null, file: { 'mp3-128': 'x' } },
+      { id: 2, track_num: 2, title: `Track dos ${RUN}`, artist: 'Invitado', file: { 'mp3-128': 'x' } },
+      { id: 3, track_num: 3, title: `Track tres ${RUN}`, artist: null, file: null },
     ],
   },
   tags: url.includes('sin-tags') ? [] : ['progressive house', 'melodic house and techno'],
@@ -214,7 +214,7 @@ test('Descubrir · «Buscar»: genre, keyword, search, pages, «Revisar mi colec
   await keyword.fill(`busqueda ${RUN}`.slice(0, 8))
   await page.getByRole('button', { name: 'Buscar', exact: true }).last().click()
   await expect(page.getByText(`Busqueda ${RUN} 0`, { exact: true })).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByText(/temas mirados: \d+/)).toBeVisible()
+  await expect(page.getByText(/tracks mirados: \d+/)).toBeVisible()
   // a searched card has the official Bandcamp player: the artwork opens it, «Cortar» closes it
   const searched = card(page, `Busqueda ${RUN} 0`)
   await searched.getByTitle('Escuchar (reproductor oficial de Bandcamp)').click()
@@ -234,23 +234,23 @@ test('Descubrir · «Buscar»: genre, keyword, search, pages, «Revisar mi colec
   expect(seen.downloads).toBe(1)
 })
 
-test('Descubrir · links: «Cargar temas» of a release, «Mirar» one link, and the errors of both', async ({ page, context }) => {
+test('Descubrir · links: «Cargar tracks» of a release, «Mirar» one link, and the errors of both', async ({ page, context }) => {
   await mockNetwork(page, context, { abortStream2: true })
   await open(page)
   await expect(page.getByText(`Disco ${RUN} 0`, { exact: true })).toBeVisible({ timeout: 60_000 })
   const releaseInput = page.getByPlaceholder(/Pegá un link de álbum o EP/)
-  const load = page.getByRole('button', { name: 'Cargar temas' })
+  const load = page.getByRole('button', { name: 'Cargar tracks' })
   await expect(load, 'nothing to load yet').toBeDisabled()
   await releaseInput.fill('https://nada.example.com/x')
   await load.click()
-  await expect(page.getByText(/No es un link de álbum, EP o tema de Bandcamp/)).toBeVisible()
+  await expect(page.getByText(/No es un link de álbum, EP o track de Bandcamp/)).toBeVisible()
   await releaseInput.fill('https://fixture.bandcamp.com/album/lanzamiento')
   await releaseInput.press('Enter') // Enter loads too
-  await expect(page.getByText(`Tema uno ${RUN}`, { exact: true })).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByText(`Tema dos ${RUN}`, { exact: true })).toBeVisible()
+  await expect(page.getByText(`Track uno ${RUN}`, { exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText(`Track dos ${RUN}`, { exact: true })).toBeVisible()
   await expect(page.getByText('Sin audio público para escuchar'), 'the track without a stream says so').toBeVisible()
   // the second track's stream fails: it says so and offers to retry
-  const second = card(page, `Tema dos ${RUN}`)
+  const second = card(page, `Track dos ${RUN}`)
   await second.getByRole('button', { name: 'Escuchar', exact: true }).click()
   await expect(second.getByText('El audio no está disponible ahora.')).toBeVisible({ timeout: 30_000 })
   await second.getByRole('button', { name: 'Reintentar' }).click()
@@ -262,7 +262,7 @@ test('Descubrir · links: «Cargar temas» of a release, «Mirar» one link, and
   await expect(look).toBeDisabled()
   await linkInput.fill('https://nada.example.com/x')
   await look.click()
-  await expect(page.getByText(/No es un link válido de tema o álbum de Bandcamp/)).toBeVisible()
+  await expect(page.getByText(/No es un link válido de track o álbum de Bandcamp/)).toBeVisible()
   await linkInput.fill('https://fixture.bandcamp.com/track/uno')
   await linkInput.press('Enter')
   await expect(page.getByText(`Lanzamiento ${RUN}`, { exact: true }).first()).toBeVisible({ timeout: 60_000 })

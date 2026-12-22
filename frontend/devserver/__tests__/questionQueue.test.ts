@@ -53,9 +53,9 @@ test('clampIndex: after an answer the same position is shown, or the last card; 
   assert.equal(clampIndex(-1, 3), 0)
 })
 
-test('progress: "Pregunta 1 de 3 de este tema · 12 de 34" - the total of the session never shrinks as answers come in', () => {
+test('progress: "Pregunta 1 de 3 de este track · 12 de 34" - the total of the session never shrinks as answers come in', () => {
   assert.deepEqual(overallProgress(34, 23), { k: 12, n: 34 })
-  assert.equal(progressText(0, 3, 34, 23), 'Pregunta 1 de 3 de este tema · 12 de 34')
+  assert.equal(progressText(0, 3, 34, 23), 'Pregunta 1 de 3 de este track · 12 de 34')
   assert.deepEqual(overallProgress(10, 12), { k: 1, n: 12 }) // new questions appeared: the total grows, never "13 de 12"
 })
 

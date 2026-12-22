@@ -1,4 +1,4 @@
-// Words the screens do not use (UX audit, 2026-12-16): one vocabulary («tema», «beat», «compás», «forma de onda»), no
+// Words the screens do not use (UX audit, 2026-12-16): one vocabulary («track», «beat», «compás», «forma de onda»), no
 // internal jargon, nothing that sends the person to a terminal. Reads every sentence of src/ with the lint
 // toolchain's TypeScript (the app's own has no JS API). Comments and identifiers are not looked at.
 import assert from 'node:assert/strict'
@@ -11,7 +11,7 @@ const FRONTEND = process.cwd()
 const ts = require(join(FRONTEND, 'tools', 'lint', 'node_modules', 'typescript'))
 
 const FORBIDDEN = [
-  /\btracks?\b/i, /\bpulsos\b/i, /· pulso\b/i, /\bwaveform\b/i, /\boverview\b/i, /\bworkers?\b/i, /dev server/i,
+  /\btemas?\b/i, /\bpulsos\b/i, /· pulso\b/i, /\bwaveform\b/i, /\boverview\b/i, /\bworkers?\b/i, /dev server/i,
   /Mix Trainer/i, /\bAnalyze\b/, /\bClick\b/, /GAME OVER/, /confirm-write|desde la terminal/i, /fingerprint/i,
   /biblioteca (vieja|nueva)/i,
   // 2026-12-21 (mate): internal words and the old colour code do not reach the screen

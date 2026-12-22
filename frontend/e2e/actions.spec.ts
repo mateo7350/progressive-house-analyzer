@@ -1,5 +1,5 @@
 // The buttons outside «Para revisar» that save or remove something, clicked for real in the sandbox (:5199).
-// «Sacar tema» MOVES audio files, and the sandbox's copies of data/ point at the REAL audio: this file only really
+// «Sacar track» MOVES audio files, and the sandbox's copies of data/ point at the REAL audio: this file only really
 // removes files it creates inside the sandbox; for everything else the removing requests are stopped in the browser.
 import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
@@ -122,7 +122,7 @@ test('Biblioteca: «Enviar a Rekordbox» shows the preview first and then sends'
   })
   expect(added.ok(), await added.text()).toBe(true)
   await open(page, 'Biblioteca')
-  await page.getByRole('button', { name: 'Seleccionar temas' }).click({ timeout: 300_000 })
+  await page.getByRole('button', { name: 'Seleccionar tracks' }).click({ timeout: 300_000 })
   await virtualRow(page, DOS).locator('input[type="checkbox"]').check({ timeout: 300_000 })
   await page.getByRole('button', { name: /^Enviar a Rekordbox 1$/ }).click()
   await expect(page.getByText('Vista previa - nada se escribió todavía:')).toBeVisible({ timeout: 120_000 })
@@ -149,7 +149,7 @@ const addOwnFile = async (page: Page, name: string, title: string): Promise<void
   expect(added.ok(), await added.text()).toBe(true)
 }
 
-const sacarDialog = (page: Page) => page.getByRole('dialog', { name: 'Sacar tema' })
+const sacarDialog = (page: Page) => page.getByRole('dialog', { name: 'Sacar track' })
 const confirmDialog = async (page: Page): Promise<void> => {
   const dialog = sacarDialog(page)
   const button = dialog.getByRole('button', { name: 'Sacar', exact: true })
@@ -159,10 +159,10 @@ const confirmDialog = async (page: Page): Promise<void> => {
   await expect(dialog).toBeHidden({ timeout: 300_000 })
 }
 
-test('Biblioteca: «Sacar tema» of a track in Rekordbox leaves its file where Rekordbox has it', async ({ page }) => {
+test('Biblioteca: «Sacar track» of a track in Rekordbox leaves its file where Rekordbox has it', async ({ page }) => {
   const file = ownFile(UNO)
   await open(page, 'Biblioteca')
-  await virtualRow(page, UNO).getByTitle('Sacar tema').click({ timeout: 300_000 })
+  await virtualRow(page, UNO).getByTitle('Sacar track').click({ timeout: 300_000 })
   await expect(sacarDialog(page).getByText('de Rekordbox borralo a mano')).toBeVisible({ timeout: 300_000 })
   await confirmDialog(page)
   expect(entry(UNO), 'gone from the registry').toBeUndefined()
@@ -175,7 +175,7 @@ test('Biblioteca: «Sacar» (selection) of a track that is not in Rekordbox move
   const file = ownFile(TRES)
   expect(entry(TRES)?.rekordbox.content_id, 'not sent').toBeFalsy()
   await open(page, 'Biblioteca')
-  await page.getByRole('button', { name: 'Seleccionar temas' }).click({ timeout: 300_000 })
+  await page.getByRole('button', { name: 'Seleccionar tracks' }).click({ timeout: 300_000 })
   await virtualRow(page, TRES).locator('input[type="checkbox"]').check({ timeout: 300_000 })
   await page.getByRole('button', { name: /^Sacar 1$/ }).click()
   await confirmDialog(page)
@@ -194,7 +194,7 @@ test('Biblioteca: «Agregar archivos» cancelled, a row of an unanalyzed import 
   await expect(page.getByText('Agregar archivo 1 de 1')).toHaveCount(0)
 
   // the imported track waits unanalyzed: in selection mode a click on its row selects it, the checkbox cell does not select it twice
-  await page.getByRole('button', { name: 'Seleccionar temas' }).click({ timeout: 300_000 })
+  await page.getByRole('button', { name: 'Seleccionar tracks' }).click({ timeout: 300_000 })
   const row = virtualRow(page, CUATRO)
   await expect(row).toBeVisible({ timeout: 300_000 })
   await row.locator('td').nth(1).click()
@@ -266,7 +266,7 @@ test('«Sacar seleccionados»: by default nothing leaves Rekordbox; deleting two
     await page.locator('[data-track-row]').nth(1).click()
     await page.getByRole('button', { name: /^Sacar seleccionados \(2\)$/ }).click()
   }
-  const dialog = page.getByRole('dialog', { name: 'Sacar tema' })
+  const dialog = page.getByRole('dialog', { name: 'Sacar track' })
   const button = dialog.getByRole('button', { name: 'Sacar', exact: true })
 
   await select()

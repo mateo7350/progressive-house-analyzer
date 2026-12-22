@@ -117,7 +117,7 @@ class AnswerRecalculatesAtOnceTests(unittest.TestCase):
             out, rc = self._decide(req)
             rc.assert_called_once_with("1")
             self.assertEqual(out["recompute"]["status"], "vigente")
-            self.assertIn("el tema está al día", out["message"])
+            self.assertIn("el track está al día", out["message"])
 
     def test_a_frase_answer_for_the_odd_section_mark_goes_through_the_ordinary_frase_decision(self):
         cands = [{"phrase_residue": 4, "origin_beat": 36}, {"phrase_residue": 8, "origin_beat": 120}]
@@ -141,7 +141,7 @@ class AnswerRecalculatesAtOnceTests(unittest.TestCase):
         self.assertEqual(out["decisionIds"], ["a", "b"])
         self.assertEqual(ans.call_count, 2)
         rc.assert_called_once_with("1")                                           # ONE recalculation for the whole group
-        self.assertIn("el tema está al día", out["message"])
+        self.assertIn("el track está al día", out["message"])
 
     def test_undo_revokes_the_last_answer_recalculates_once_and_says_what_it_was(self):
         revoked = [{"kind": "voz", "tipo": "respuesta", "answer": "si", "seconds": 10.0, "end_seconds": 26.0}]

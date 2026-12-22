@@ -87,7 +87,7 @@ async function main() {
     assert.equal(doc.items[0]!.interruptedNote, 'owner PID gone')
   })
 
-  await test('removeItem: removes a queued item (2026-10-08, "quitar un tema de la cola")', () => {
+  await test('removeItem: removes a queued item (2026-10-08, "quitar un track de la cola")', () => {
     const doc = addItems(emptyQueue(), [{ id: 'a', audioPath: 'C:/x/One.wav', label: 'One' }, { id: 'b', audioPath: 'C:/x/Two.wav', label: 'Two' }], norm, fixedNow)
     const { doc: next, removed } = removeItem(doc, 'a')
     assert.equal(removed, true)

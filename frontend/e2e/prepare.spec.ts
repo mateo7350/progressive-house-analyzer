@@ -24,7 +24,7 @@ test('Preparar · «Sin analizar»: search again, select, analyse the selected a
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await nav(page, 'Preparar').click()
   await page.locator('main button', { hasText: /^Sin analizar$/ }).click()
-  await expect(page.getByText('Temas de Rekordbox sin analizar (3)')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText('Tracks de Rekordbox sin analizar (3)')).toBeVisible({ timeout: 60_000 })
 
   const before = searches
   await page.getByRole('button', { name: 'Volver a buscar en Rekordbox' }).click()
@@ -38,10 +38,10 @@ test('Preparar · «Sin analizar»: search again, select, analyse the selected a
   await expect(analyseSelected).toHaveCount(0)
   await page.getByLabel(/Sin analizar 1/).check(); await page.getByLabel(/Sin analizar 3/).check()
   await analyseSelected.click()
-  await expect(page.getByText('2 temas en la cola: mirá el progreso abajo.')).toBeVisible()
+  await expect(page.getByText('2 tracks en la cola: mirá el progreso abajo.')).toBeVisible()
   expect(added.at(-1)?.items.map((i) => i.audioPath), 'only the chosen ones are queued').toEqual([tracks[0]!.path, tracks[2]!.path])
   await page.getByRole('button', { name: 'Analizar todos (3)' }).click()
-  await expect(page.getByText('3 temas en la cola: mirá el progreso abajo.')).toBeVisible()
+  await expect(page.getByText('3 tracks en la cola: mirá el progreso abajo.')).toBeVisible()
   expect(added.at(-1)?.items).toHaveLength(3)
 
   // «Volver a revisar la carpeta» scans the library folder again and says what it found
@@ -126,9 +126,9 @@ test('Preparar · list: «Actualizar», «Filtros», playlists, kind chips, «Em
     }
     if (kind === 'over_limit') {
       await card.locator('[data-answer="open_cues"]').click()
-      await expect(page.getByRole('complementary', { name: 'Cues del tema' })).toBeVisible()
-      await page.getByRole('complementary', { name: 'Cues del tema' }).click({ position: { x: 4, y: 4 } }) // the backdrop closes it
-      await expect(page.getByRole('complementary', { name: 'Cues del tema' })).toHaveCount(0)
+      await expect(page.getByRole('complementary', { name: 'Cues del track' })).toBeVisible()
+      await page.getByRole('complementary', { name: 'Cues del track' }).click({ position: { x: 4, y: 4 } }) // the backdrop closes it
+      await expect(page.getByRole('complementary', { name: 'Cues del track' })).toHaveCount(0)
     }
     if (kind === 'voz' && (await card.locator('[data-answer="split"]').count())) {
       await card.locator('[data-answer="split"]').click()
@@ -140,7 +140,7 @@ test('Preparar · list: «Actualizar», «Filtros», playlists, kind chips, «Em
   expect(problems).toEqual([])
 })
 
-test('Preparar · open track: previous/next, player (listen full, CUE, jumps, Secciones), cues panel, help and «Sacar tema»', async ({ page }) => {
+test('Preparar · open track: previous/next, player (listen full, CUE, jumps, Secciones), cues panel, help and «Sacar track»', async ({ page }) => {
   const problems = problemsOf(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await nav(page, 'Preparar').click()
@@ -162,7 +162,7 @@ test('Preparar · open track: previous/next, player (listen full, CUE, jumps, Se
   await expect(full).toBeVisible({ timeout: 60_000 })
   await full.click()
   await expect(page.getByRole('button', { name: 'Volver al fragmento' })).toBeVisible()
-  await expect(page.getByText('Reproduciendo el tema completo.')).toBeVisible()
+  await expect(page.getByText('Reproduciendo el track completo.')).toBeVisible()
   await page.getByRole('button', { name: 'Volver al fragmento' }).click()
   await expect(page.getByText(/Fragmento alrededor del primer cue/)).toBeVisible()
   // in the full-track mode the seek bar is the position: the jumps move it by bars, forwards and back
@@ -199,10 +199,10 @@ test('Preparar · open track: previous/next, player (listen full, CUE, jumps, Se
   }
 
   // the cues panel: opens, its box swallows clicks, the backdrop closes it
-  const panel = page.getByRole('complementary', { name: 'Cues del tema' })
+  const panel = page.getByRole('complementary', { name: 'Cues del track' })
   await page.locator('[data-cues-panel-open]').click()
   await expect(panel).toBeVisible()
-  await panel.getByText('Cues del tema').click() // inside: stays open
+  await panel.getByText('Cues del track').click() // inside: stays open
   await expect(panel).toBeVisible()
   await panel.click({ position: { x: 4, y: 4 } })
   await expect(panel).toHaveCount(0)
@@ -227,9 +227,9 @@ test('Preparar · open track: previous/next, player (listen full, CUE, jumps, Se
     expect(planRequests.some((q) => q.confirm), 'nothing was confirmed for writing').toBe(false)
   }
 
-  // «Sacar tema» of the open track: asks, and cancelling removes nothing
-  await page.getByRole('button', { name: 'Sacar tema', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Sacar tema' })
+  // «Sacar track» of the open track: asks, and cancelling removes nothing
+  await page.getByRole('button', { name: 'Sacar track', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Sacar track' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Cancelar' }).click()
   await expect(dialog).toHaveCount(0)
@@ -237,7 +237,7 @@ test('Preparar · open track: previous/next, player (listen full, CUE, jumps, Se
   expect(problems).toEqual([])
 })
 
-test('Preparar · «Sacar tema» that fails says so and closes with «Cerrar»; a track over the limit offers «Elegir cues a quitar»', async ({ page }) => {
+test('Preparar · «Sacar track» that fails says so and closes with «Cerrar»; a track over the limit offers «Elegir cues a quitar»', async ({ page }) => {
   const problems = problemsOf(page)
   // the server refuses every removal: nothing real is removed
   await page.route(/\/(delete-batch|forget-batch)$|\/api\/tracks\/[^/]+\/remove$/, (r) => json(r, { ok: false, message: 'no se pudo sacar (simulado)' }, 500))
@@ -264,13 +264,13 @@ test('Preparar · «Sacar tema» that fails says so and closes with «Cerrar»; 
   }
   await expect(card).toBeVisible({ timeout: 60_000 })
   await card.locator('[data-answer="open_cues"]').click()
-  const panel = page.getByRole('complementary', { name: 'Cues del tema' })
+  const panel = page.getByRole('complementary', { name: 'Cues del track' })
   await expect(panel).toBeVisible()
   await panel.getByRole('button', { name: '✕ Cerrar' }).click()
   await expect(panel).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Sacar tema', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Sacar tema' })
+  await page.getByRole('button', { name: 'Sacar track', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Sacar track' })
   await expect(dialog.getByRole('button', { name: 'Sacar', exact: true })).toBeDisabled({ timeout: 120_000 })
   await dialog.getByText('Entiendo lo que va a pasar').click()
   await dialog.getByRole('button', { name: 'Sacar', exact: true }).click()
@@ -379,7 +379,7 @@ test('Preparar · panel «Secciones de energía» with the mouse: Marcar acá, N
   await slot(T[1]!).getByRole('button', { name: 'Quitar' }).click()
   expect(await value(T[1]!)).toBe('sin marcar')
   await slot(T[3]!).getByRole('button', { name: /^No la tiene/ }).click()
-  expect(await value(T[3]!)).toBe('este tema no la tiene')
+  expect(await value(T[3]!)).toBe('este track no la tiene')
   await slot(T[3]!).getByRole('button', { name: 'Quitar' }).click()
   expect(await value(T[3]!)).toBe('sin marcar')
   // marks in order, far apart, and the track is ready to save

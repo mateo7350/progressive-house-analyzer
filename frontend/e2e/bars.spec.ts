@@ -34,10 +34,10 @@ test('Barra de análisis: Detener, Pausar/Reanudar, Quitar, Reintentar and Cerra
   const queue: Queue = {
     paused: false, currentStage: 'harmonic',
     items: [
-      { id: 'a', label: `Tema corriendo ${Date.now()}`, status: 'running' },
-      { id: 'b', label: 'Tema en cola B', status: 'queued' },
-      { id: 'c', label: 'Tema en cola C', status: 'queued' },
-      { id: 'd', label: 'Tema fallido D', status: 'failed', error: 'se cortó' },
+      { id: 'a', label: `Track corriendo ${Date.now()}`, status: 'running' },
+      { id: 'b', label: 'Track en cola B', status: 'queued' },
+      { id: 'c', label: 'Track en cola C', status: 'queued' },
+      { id: 'd', label: 'Track fallido D', status: 'failed', error: 'se cortó' },
     ],
   }
   await fakeQueue(page, '/api/tracks/send-queue', { paused: false, items: [] }, []) // the other bar stays empty
@@ -52,11 +52,11 @@ test('Barra de análisis: Detener, Pausar/Reanudar, Quitar, Reintentar and Cerra
   await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Quitar', exact: true }).first().click()
-  await expect(page.getByText('Tema en cola B')).toHaveCount(0)
-  await expect(page.getByText('Tema en cola C')).toBeVisible()
+  await expect(page.getByText('Track en cola B')).toHaveCount(0)
+  await expect(page.getByText('Track en cola C')).toBeVisible()
 
   await page.getByRole('button', { name: 'Reintentar', exact: true }).click()
-  await expect(page.getByText('Tema fallido D'), 'a retried item goes back to the queue (no longer a failure)').toBeVisible()
+  await expect(page.getByText('Track fallido D'), 'a retried item goes back to the queue (no longer a failure)').toBeVisible()
   await expect(page.getByRole('button', { name: 'Reintentar', exact: true })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Detener', exact: true }).click()

@@ -157,7 +157,7 @@ test('Prepare: 3 zones (Para revisar / Listos para escribir / Avisos), every tra
   // the old tabs are gone: only «Sin analizar» remains next to the zones
   for (const stale of ['Review', 'Escribir']) expect(await page.locator('main button', { hasText: new RegExp(`^${stale}$`) }).count(), `«${stale}» is no longer a tab`).toBe(0)
   for (const z of ['revisar', 'escribir', 'avisos'] as const) await expect(zoneCard(page, z)).toBeVisible()
-  await expect(zoneCard(page, 'avisos')).toContainText(/temas? que PHA no puede escribir así/)
+  await expect(zoneCard(page, 'avisos')).toContainText(/tracks? que PHA no puede escribir así/)
   const visited = new Set<string>()
   const perZone: Record<string, number> = {}
   for (const z of ['revisar', 'escribir', 'avisos'] as const) {
@@ -208,7 +208,7 @@ test('Prepare: the open track belongs to its zone: another zone, empty or not, d
   for (const z of ['escribir', 'avisos'] as const) {
     await openZone(page, z)
     await expect(detail, `${z} does not show the track of «Para revisar»`).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Sacar tema' }), 'nor its buttons').toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Sacar track' }), 'nor its buttons').toHaveCount(0)
   }
   await openZone(page, 'revisar')
   await expect(detail, 'back in its zone it is still open').toHaveText(name)
@@ -524,7 +524,7 @@ test('Deshacer: the last answer is undone (button and Ctrl+Z), the track recalcu
   flush()
 })
 
-test('Dudas · progress and skipping: "Pregunta N de M de este tema · X de Y", → Saltear moves on, voice groups offer "Uno por uno"', async ({ page }) => {
+test('Dudas · progress and skipping: "Pregunta N de M de este track · X de Y", → Saltear moves on, voice groups offer "Uno por uno"', async ({ page }) => {
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await openReview(page)
@@ -535,7 +535,7 @@ test('Dudas · progress and skipping: "Pregunta N de M de este tema · X de Y", 
     const prog = page.locator('[data-question-progress]')
     if (await prog.count()) {
       sawProgress = true
-      expect(await prog.first().innerText()).toMatch(/Pregunta \d+ de \d+ de este tema/)
+      expect(await prog.first().innerText()).toMatch(/Pregunta \d+ de \d+ de este track/)
       const next = page.locator('[data-queue-next]')
       if (await next.count() && await next.isEnabled() && !skipped) { const before = await prog.first().innerText(); await next.click(); await page.waitForTimeout(250); expect(await prog.first().innerText()).not.toBe(before); skipped = true
         const prev = page.locator('[data-queue-prev]')
@@ -1105,7 +1105,7 @@ test('Entrenamiento · «Planificar una mezcla»: every step, the booth, the mem
   await expect(page.getByTitle('Quitar sección')).toHaveCount(0)
   await add.nth(0).click(); await add.nth(1).click()
   await expect(next).toBeEnabled()
-  await button(page, 'Cambiar la marca de Play (tema A)').click()
+  await button(page, 'Cambiar la marca de Play (track A)').click()
   await button(page, '← Volver').click()
   await expect(page.getByText('Armá la mezcla')).toBeVisible()
   await next.click()
