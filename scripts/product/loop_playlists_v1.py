@@ -1,0 +1,193 @@
+"""loop_playlists_v1 (2026-12-22): the rule of "playlists de loops por color" - PURE and READ-ONLY.
+
+A loop is a quadrature of colour X that mate repeats live. There is one playlist per arc (6) plus "Sin armonía". This
+module only answers WHICH tracks belong in each and in WHAT ORDER; it reads nothing and writes nothing (the writer
+comes later and goes through playlist_edit_v1). Input per quadrature is loop_inputs_v1's record. Rule (mate's design):
+
+  Family of loop X = X and its two neighbours on the circle of fifths (ring_dist <= 1). Whole track, the quadrature
+  sequence UNCOMPRESSED, quadratures counted - never cues, never percentages, never time thresholds.
+  a) every colour stretch must be in the family: ONE stretch at ring_dist >= 2 and the track is out.
+  b) a green with no real harmony is compatible.
+  c) a green WITH harmony (tie / low confidence) is compatible when any arc in doubt is in the family; none -> out.
+  d) voice is judged by the arc under it with the same rules; an arc that is not reliable is treated as (c).
+     Voice with no harmony under it at all (no doubt arc to judge) is compatible like (b) - the arc cannot be wrong.
+  e) a track with no colour stretch is not in the colour playlists. (A "colour stretch" is a colour quadrature; voice
+     alone is not one.)
+  "Sin armonía": every quadrature is a green with no real harmony.
+  Only tracks with complete sections (4 transitions answered, none to re-mark) are listed, unless the caller says the
+  sections are not required (a preview that is labelled as such, never a write).
+
+Levels (transparent, never a hidden score): 1 = only the loop colour (+ green without harmony); 2 = loop colour and its
+neighbours; 3 = some green or voice resolved by context (rule c / d). Within a level: more quadratures of the loop
+colour first; then a total tie-break: newest added date, then numeric ID. Manual pins/exclusions always win; a pinned
+track that does not meet the rule goes LAST with the reason.
+"""
+from __future__ import annotations
+
+SIN_ARMONIA_KEY = "sin_armonia"
+LOOP_KEYS = (0, 1, 2, 3, 4, 5, SIN_ARMONIA_KEY)
+
+
+def ring_dist(a: int, b: int) -> int:
+    d = abs(a - b) % 6
+    return min(d, 6 - d)
+
+
+def in_family(loop: int, arc: int) -> bool:
+    return ring_dist(loop, arc) <= 1
+
+
+def composition(quads: list[dict]) -> dict:
+    """What the track is made of, by quadrature count: colour per arc, voice, and the two kinds of green."""
+    arcs = {a: 0 for a in range(6)}
+    out = {"arcs": arcs, "voice": 0, "green_sin_armonia": 0, "green_con_armonia": 0, "total": len(quads)}
+    for q in quads:
+        if q["kind"] == "color":
+            arcs[q["arc"]] += 1
+        elif q["kind"] == "voice":
+            out["voice"] += 1
+        elif q.get("cause") == "sin_armonia":
+            out["green_sin_armonia"] += 1
+        else:
+            out["green_con_armonia"] += 1
+    return out
+
+
+def _judge(q: dict, loop: int) -> tuple[str, dict | None]:
+    """One quadrature against loop X -> ('own'|'neighbor'|'free'|'context'|'out', detail). Detail explains context/out."""
+    kind = q["kind"]
+    where = {"quadrature": q["quadrature"], "start_seconds": q["start_seconds"]}
+    if kind == "color":
+        d = ring_dist(loop, q["arc"])
+        if d == 0:
+            return "own", None
+        return ("neighbor", None) if d == 1 else ("out", {**where, "arc": q["arc"]})
+    if kind == "voice" and q.get("reliable"):
+        arc = q["under_arc"]
+        if in_family(loop, arc):
+            return "context", {**where, "how": "voice", "arcs": [arc]}
+        return "out", {**where, "arc": arc, "under_voice": True}
+    # green, or voice whose arc underneath is not reliable: judged by the arcs in doubt
+    doubt = q.get("doubt_arcs") or []
+    if not doubt:
+        return "free", None  # no real harmony: nothing it could contradict (rule b)
+    if any(in_family(loop, a) for a in doubt):
+        how = "voice_doubt" if kind == "voice" else ("tie" if q.get("cause") == "empate" else "low_confidence")
+        return "context", {**where, "how": how, "arcs": list(doubt)}
+    return "out", {**where, "arcs": list(doubt), "doubt": True}
+
+
+def evaluate(quads: list[dict], loop: int) -> dict:
+    """Does the track belong in colour playlist `loop` (arc 0..5)? Returns fits, level, counts, the context-resolved
+    stretches and, when it does not fit, the first stretch that rules it out."""
+    own = neighbor = 0
+    context: list[dict] = []
+    first_out = None
+    has_colour = False
+    for q in sorted(quads, key=lambda x: x["quadrature"]):
+        has_colour = has_colour or q["kind"] == "color"
+        verdict, detail = _judge(q, loop)
+        if verdict == "own":
+            own += 1
+        elif verdict == "neighbor":
+            neighbor += 1
+        elif verdict == "context":
+            context.append(detail)
+        elif verdict == "out" and first_out is None:
+            first_out = detail
+    base = {"own": own, "neighbor": neighbor, "context": context, "out_at": first_out}
+    if not has_colour:
+        return {**base, "fits": False, "level": None, "reason": "sin_color"}
+    if first_out is not None:
+        return {**base, "fits": False, "level": None, "reason": "color_lejano"}
+    level = 3 if context else (2 if neighbor else 1)
+    return {**base, "fits": True, "level": level, "reason": None}
+
+
+def evaluate_sin_armonia(quads: list[dict]) -> dict:
+    ok = bool(quads) and all(q["kind"] == "green" and q.get("cause") == "sin_armonia" for q in quads)
+    return {"own": len(quads) if ok else 0, "neighbor": 0, "context": [], "out_at": None, "fits": ok,
+            "level": 1 if ok else None, "reason": None if ok else "no_es_sin_armonia"}
+
+
+def _date_key(added: str | None) -> int:
+    return -int(added.replace("-", "")) if added else 1  # newest first; no date last
+
+
+def _id_key(content_id: str) -> tuple:
+    return (0, int(content_id)) if content_id.isdigit() else (1, content_id)
+
+
+def _sort_key(entry: dict) -> tuple:
+    return (entry["level"], -entry["own"], _date_key(entry["added"]), _id_key(entry["content_id"]))
+
+
+def build_playlists(tracks: dict[str, dict], manual: dict | None = None, require_sections: bool = True) -> dict:
+    """tracks: {content_id: {"quads": [...], "sections_complete": bool, "added": 'YYYY-MM-DD'|None}}.
+    manual: {loop_key: {"pin": [ids], "exclude": [ids]}} (a person's decision: it always wins).
+    Returns {loop_key: [entry, ...]} for all 7 loops, in playlist order. Entry: content_id, level, own, added,
+    composition, context (the stretches resolved by context), pinned, warning (reason + stretch) or None."""
+    manual = manual or {}
+    result: dict = {}
+    for loop in LOOP_KEYS:
+        pins = set((manual.get(loop) or {}).get("pin") or [])
+        excluded = set((manual.get(loop) or {}).get("exclude") or [])
+        natural, forced = [], []
+        for cid in sorted(tracks, key=_id_key):
+            t = tracks[cid]
+            if cid in excluded:
+                continue
+            ev = evaluate_sin_armonia(t["quads"]) if loop == SIN_ARMONIA_KEY else evaluate(t["quads"], loop)
+            sections_ok = t.get("sections_complete", False) or not require_sections
+            entry = {"content_id": cid, "added": t.get("added"), "own": ev["own"], "level": ev["level"],
+                     "composition": composition(t["quads"]), "context": ev["context"], "pinned": cid in pins, "warning": None}
+            if ev["fits"] and sections_ok:
+                natural.append(entry)
+            elif cid in pins:
+                reason = ev["reason"] if not ev["fits"] else "sin_secciones"
+                entry["warning"] = {"reason": reason, "at": ev["out_at"]}
+                forced.append(entry)
+        natural.sort(key=_sort_key)
+        forced.sort(key=lambda e: (_date_key(e["added"]), _id_key(e["content_id"])))
+        result[loop] = natural + forced
+    return result
+
+
+def mmss(seconds: float) -> str:
+    s = int(seconds)
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def arc_label(arc: int) -> str:
+    from texts_v1 import TXT
+    return getattr(TXT.loop_playlists_v1, f"arco_{arc}")
+
+
+def loop_label(loop) -> str:
+    from texts_v1 import TXT
+    return TXT.loop_playlists_v1.sin_armonia if loop == SIN_ARMONIA_KEY else arc_label(loop)
+
+
+def describe_context(ctx: dict) -> str:
+    """How one stretch was resolved by context (level 3), in the words the screen shows."""
+    from texts_v1 import TXT
+    t, when = TXT.loop_playlists_v1, mmss(ctx["start_seconds"])
+    arcs = " / ".join(arc_label(a) for a in ctx["arcs"])
+    how = ctx["how"]
+    if how == "tie":
+        return t.contexto_empate(when, arcs)
+    if how == "low_confidence":
+        return t.contexto_confianza_baja(when, arcs)
+    if how == "voice":
+        return t.contexto_voz(when, arcs)
+    return t.contexto_voz_dudosa(when, arcs)
+
+
+def describe_warning(warning: dict) -> str:
+    """Why a pinned track does not meet the rule (shown next to it, never hides it)."""
+    from texts_v1 import TXT
+    t, reason, at = TXT.loop_playlists_v1, warning["reason"], warning.get("at")
+    if reason == "color_lejano" and at:
+        arc = at["arc"] if "arc" in at else at["arcs"][0]
+        return t.color_lejano(arc_label(arc).split(" · ")[0], mmss(at["start_seconds"]))
+    return {"sin_secciones": t.sin_secciones, "sin_color": t.sin_color}.get(reason, t.no_es_sin_armonia)
