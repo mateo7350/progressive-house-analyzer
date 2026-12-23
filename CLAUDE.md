@@ -84,8 +84,9 @@ do not self-assign one.
   track frenado por un hot cue movido a mano. La posición nueva pasa a ser la marca de esa sección (Build Up, Main, Build
   Down, Outro; el Intro no, porque es el principio del track) y la fila vuelve a ser de PHA tal como está. Un cambio que no
   puede ser marca (color o nombre en el mismo lugar) hace que el hot cue pase a ser de mate: PHA deja de tocarlo. Nunca
-  escribe en Rekordbox; si las posiciones nuevas quedan fuera de orden, no guarda nada. Botón en «Listos para escribir»
-  (`takeableHotCues`).
+  escribe en Rekordbox; si las posiciones nuevas quedan fuera de orden, no guarda nada. El botón aparece al abrir el track
+  frenado, que está en la zona «Avisos» como «Cambiado en Rekordbox» (`takeableHotCues`). No aparece para un hot cue
+  **borrado**: ese track sigue frenado.
 - **Las secciones ya no cortan ni protegen memory cues** (`cue_plan` volvió a ser solo armonía). Siguen votando la frase
   (`section_marks_v1`, pregunta si una marca discrepa). Las 4 marcas hechas antes del 2026-12-10 (Babasónicos, `46876478`)
   habían quedado en el bloque de 8 compases: están anuladas con `needs_remark` y la pantalla pide marcarlas de nuevo.
