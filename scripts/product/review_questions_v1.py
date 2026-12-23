@@ -209,39 +209,6 @@ def answer_compas_question(content_id: str, chosen_bar_residue: int, candidates:
                      answer=answer, grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
 
 
-def candidates_for_phrase_conflict(unified_phase: dict, content_id: str,
-                                   grid_cache_dir: Path | None = None) -> list[dict]:
-    """2026-11-11 (Opus checkpoint, points 1/6 - the missing review-facing half of a mechanism that
-    already consumes real frase decisions, see tests/test_harm_library_batch_v1.py and the 3 real cases
-    fix_frase_migration_v1.py corrected). Every distinct real phrase-level vote among kicks
-    (unified_phase_v1.resolve()'s own support["phrase_votes"], added this same round for exactly this) -
-    deduplicated, each mapped to its real absolute origin_beat (nearest to the already-confirmed
-    bar_origin with that residue mod PHRASE, same _nearest() unified_phase_v1 itself uses - never
-    re-derived elsewhere, same "no parallel logic" rule candidates_for_blocked() already follows). No
-    Rekordbox-vote concept at phrase level (Rekordbox's own grid has no opinion on where a 4-bar phrase
-    starts) - every candidate here is anchor-backed."""
-    support = unified_phase.get("support") or {}
-    votes = list(support.get("phrase_votes") or [])
-    bar_origin = unified_phase.get("origin", 0)
-    residues = []
-    for v in votes:
-        if v not in residues:
-            residues.append(v)
-    grid_seconds = _grid_seconds(content_id, grid_cache_dir)
-    out = []
-    for residue in residues:
-        origin = up._nearest(bar_origin, residue, up.PHRASE)
-        n_votes = votes.count(residue)
-        entry = {"phrase_residue": residue, "origin_beat": origin,
-                "label": f"{n_votes} ancla" + ("" if n_votes == 1 else "s")}
-        if grid_seconds is not None and 0 <= origin < len(grid_seconds):
-            entry["seconds"] = grid_seconds[origin]
-            entry["mmss"] = _mmss(entry["seconds"])
-            entry["label"] = f"{entry['label']} (en {entry['mmss']})"
-        out.append(entry)
-    return out
-
-
 def candidates_for_section_vote(vote: dict, content_id: str, grid_cache_dir: Path | None = None) -> list[dict]:
     """2026-12-10 (Secciones con hot cues, step 1): the two answers to "¿la frase arranca acá?" when ONE section mark disagrees
     with the others about where the phrase starts: where the OTHER marks put it, or where this odd mark puts it. Each is a normal
@@ -262,6 +229,13 @@ def candidates_for_section_vote(vote: dict, content_id: str, grid_cache_dir: Pat
             e["label"] = f"{label} (en {e['mmss']})"
         return e
 
+    if vote.get("status") == "inconclusive":
+        by_residue: dict[int, list] = {}
+        for m in marks:
+            by_residue.setdefault(m["beat_index"] % up.PHRASE, []).append(m)
+        return [entry(r, ms[0]["beat_index"], ms[0]["seconds"],
+                      TXT.review_questions_v1.como_en_las_marcas(", ".join(SECTION_TRANSITION_LABEL.get(m["tipo"], "sección") for m in ms)))
+                for r, ms in by_residue.items()]
     if agreeing:
         out.append(entry(residue, agreeing[0]["beat_index"], agreeing[0]["seconds"],
                          TXT.review_questions_v1.donde_la_ponen_las_otras(len(agreeing))))
@@ -274,42 +248,54 @@ def candidates_for_section_vote(vote: dict, content_id: str, grid_cache_dir: Pat
 def frase_question_state(content_id: str, store_dir: Path | None = None, decisions_dir: Path | None = None,
                          grid_cache_dir: Path | None = None) -> dict | None:
     """THE one place that says whether a track has an open frase question and what it offers: ``{"source", "message",
-    "candidates", "origin"}`` or None. Two sources, never both at once (a real conflict wins):
-      * "conflicto": unified_phase.phrase_status == "conflicto" (kick votes disagree) - the original question;
-      * "marcas": the section marks voted the phrase with ONE odd mark (plan["section_phrase_vote"], 2026-12-10) and the
-        person has not answered 'frase' yet - the odd mark is asked about, never moved. A real closed 'frase' decision
-        (this answer, or any earlier one) closes it; Deshacer revokes it and the question comes back."""
+    "candidates", "origin", ...}`` or None. 2026-12-23 (mate): asked only AFTER the four sections are answered, and only when
+    the marks do not coincide about where the phrase starts. The kick-vote conflict is no longer asked (the plan keeps the
+    resolver's origin). A closed 'frase' decision closes it; Deshacer revokes it and the question comes back."""
     doc = hps.load(content_id, store_dir)
     if not doc or not doc.get("plan"):
         return None
     plan = doc["plan"]
-    unified_phase = plan.get("unified_phase") or {}
-    if unified_phase.get("phrase_status") == "conflicto":
-        return {"source": "conflicto", "message": unified_phase.get("message"), "origin": unified_phase.get("origin"),
-                "candidates": candidates_for_phrase_conflict(unified_phase, content_id, grid_cache_dir)}
     vote = plan.get("section_phrase_vote") or {}
-    if vote.get("status") == "majority" and vote.get("dissenters"):
-        if any(d["kind"] == "frase" and d["closes"] for d in hd.load(content_id, decisions_dir)):
-            return None
-        candidates = candidates_for_section_vote(vote, content_id, grid_cache_dir)
-        if len(candidates) >= 2:
-            from harm_preview_panel_v1 import SECTION_TRANSITION_LABEL
-            dis = vote["dissenters"][0]
-            n = int(dis.get("bars_from_phrase_start") or 0)
-            context = (TXT.review_questions_v1.la_marca_esta_a_de(SECTION_TRANSITION_LABEL.get(dis.get('tipo'), 'sección'), _mmss(dis['seconds']), n, 'compás' if n == 1 else 'compases'))
-            return {"source": "marcas", "message": dis["question"], "context": context, "origin": unified_phase.get("origin"),
-                    "candidates": candidates}
-    return None
+    if vote.get("status") not in ("majority", "inconclusive"):
+        return None
+    if any(d is None for d in hd.section_decisions(content_id, decisions_dir).values()):
+        return None
+    if any(d["kind"] == "frase" and d["closes"] for d in hd.load(content_id, decisions_dir)):
+        return None
+    origin = (plan.get("unified_phase") or {}).get("origin")
+    candidates = candidates_for_section_vote(vote, content_id, grid_cache_dir)
+    if len(candidates) < 2:
+        return None
+    if vote["status"] == "inconclusive":
+        return {"source": "marcas", "message": TXT.review_questions_v1.tus_marcas_no_coinciden, "context": None,
+                "origin": origin, "candidates": candidates, "dissent": None}
+    from harm_preview_panel_v1 import SECTION_TRANSITION_LABEL
+    dis = vote["dissenters"][0]
+    n = int(dis.get("bars_from_phrase_start") or 0)
+    label = SECTION_TRANSITION_LABEL.get(dis.get("tipo"), "sección")
+    dissent = _dissent(vote, dis, label.split(" → ")[-1], content_id, grid_cache_dir)
+    side = TXT.review_questions_v1.antes if (vote["residue"] - dis["beat_index"]) % up.PHRASE <= up.PHRASE // 2 else TXT.review_questions_v1.despues
+    context = TXT.review_questions_v1.la_marca_esta_a_de(n, side)
+    return {"source": "marcas", "message": TXT.review_questions_v1.empieza_donde_lo_marcaste(dissent["section"]),
+            "context": context, "origin": origin, "candidates": candidates,
+            "dissent": dissent}
+
+
+def _dissent(vote: dict, dis: dict, section: str, content_id: str, grid_cache_dir: Path | None = None) -> dict:
+    """The odd mark and where it would go to agree with the others: the nearest phrase start of theirs (forward on a tie)."""
+    delta = (vote["residue"] - dis["beat_index"]) % up.PHRASE
+    if delta > up.PHRASE // 2:
+        delta -= up.PHRASE
+    grid_seconds = _grid_seconds(content_id, grid_cache_dir)
+    beat = dis["beat_index"] + delta
+    move = grid_seconds[beat] if grid_seconds is not None and 0 <= beat < len(grid_seconds) else None
+    return {"tipo": dis.get("tipo"), "section": section, "seconds": dis["seconds"], "moveToSeconds": move,
+            "bars": int(dis.get("bars_from_phrase_start") or 0)}
 
 
 def open_frase_questions(store_dir: Path | None = None, grid_cache_dir: Path | None = None,
                          decisions_dir: Path | None = None) -> list[dict]:
-    """2026-11-11 (Opus checkpoint, points 1/6): every track whose CURRENT stored HARM plan is VIGENTE
-    (never BLOQUEADO - a frase "conflicto" does NOT block building the plan, see build_harm_plan_v1's own
-    docstring: windows only depend on the already-resolved compás, never on frase grouping) but whose
-    unified_phase.phrase_status is "conflicto" - unified_phase_v1.resolve()'s own severity=BLOCK for this
-    case was always meant to surface as a real question (see that module's U6/U3 docstring), it just never
-    had a Review-facing counterpart to open_compas_questions() before this round."""
+    """Every track with an open frase question (frase_question_state)."""
     directory = hps.store_dir(store_dir)
     out = []
     for path in sorted(directory.glob("*.json")):
@@ -319,9 +305,7 @@ def open_frase_questions(store_dir: Path | None = None, grid_cache_dir: Path | N
         state = frase_question_state(content_id, store_dir, decisions_dir, grid_cache_dir)
         if state is None:
             continue
-        out.append({"content_id": content_id, "kind": "frase", "message": state["message"], "origin": state["origin"],
-                   "candidates": state["candidates"], "source": state["source"],
-                   "context": state.get("context")})
+        out.append({"content_id": content_id, "kind": "frase", **state})
     return out
 
 
@@ -381,79 +365,22 @@ def answer_frase_question(content_id: str, chosen_phrase_residue: int, candidate
 _COLOR_ES = ("rosa", "rojo", "naranja", "amarillo", "verde", "aguamarina", "azul", "violeta")
 
 
-def cue_conflict_text(conflict: dict) -> str:
-    """The delete question with what the person needs to answer it: when they deleted, over which colour system, and what
-    colour today's plan puts there. A conflict stored without those fields keeps the plain sentence."""
+def voice_effects(plan: dict, quadrature: int) -> dict | None:
+    """What each voice answer would leave at this stretch of THIS track: ``{answer: {"color", "cue"}}``; ``cue`` is False
+    when the colour that was already running just goes on. None for a plan stored without its rows."""
     from src.rekordbox_memorycue_colors import state_color
-    when = str(conflict.get("deleted_on") or "")[:10]
-    color = state_color(conflict.get("today_state_bits"), "HARM") if conflict.get("today_state_bits") else None
-    if not when or color is None:
-        return _CUE_CONFLICT_LABEL["delete_overridden"]
-    old = TXT.review_questions_v1.sobre_el_sistema_de_colores if conflict.get("old_system") else ""
-    return (TXT.review_questions_v1.borraste_este_cue_el_el(int(when[8:10]), int(when[5:7]), old, _COLOR_ES[int(color)]))
-
-
-_CUE_CONFLICT_LABEL = {
-    "delete_overridden": TXT.review_questions_v1.el_plan_nuevo_pone_un,
-    "move_or_pin_not_reconciled": TXT.review_questions_v1.habias_movido_fijado_un_cue,
-    "legacy_phase_override_not_reconciled": TXT.review_questions_v1.habia_un_corrimiento_de_fase,
-}
-
-
-def askable_cue_conflict(conflict: dict) -> bool:
-    """2026-12-12: a delete conflict is asked only when it comes from a delete recorded by position (it carries ``deleted_on``).
-    A plan stored before that lists conflicts built by the old reader, whose positions are wrong and whose answer nothing
-    would apply: never asked, never answered."""
-    return conflict.get("kind") == "delete_overridden" and bool(conflict.get("deleted_on"))
-
-
-def open_cue_conflict_questions(store_dir: Path | None = None) -> list[dict]:
-    """2026-11-11 (Opus checkpoint, point 2 - real gap found: harm_library_batch_v1._cue_consumption()
-    found real conflicts for Behind The Wheel/108424102 among others, but only ever flipped a decision's
-    own consumed_status to "conflicto" - invisible bookkeeping nobody but hd.load() ever read. That round
-    now persists the real conflicts list onto the plan itself (plan["human_cue_decision_conflicts"], same
-    role human_vocal_conflicts already plays) - this is the Review-facing surface for it: every VIGENTE
-    track with a non-empty list, informational only (no candidates to choose between, unlike compás/
-    frase - a cue_overrides decision has no multi-way resolution, the user listens and fixes the cue in
-    Rekordbox directly if they disagree with the new plan, same "corregí la grilla" pattern as compás's
-    fix_grid_option)."""
-    directory = hps.store_dir(store_dir)
-    out = []
-    for path in sorted(directory.glob("*.json")):
-        if ".bak." in path.name:
-            continue
-        content_id = path.stem
-        doc = hps.load(content_id, store_dir)
-        if not doc or not doc.get("plan"):
-            continue
-        # 2026-12-09: only a DELETE can be answered (keep my delete / accept the new cue). A hand-moved cue or an old phase
-        # shift is a note in plan["human_cue_replaced"], never a question.
-        conflicts = [c for c in (doc["plan"].get("human_cue_decision_conflicts") or []) if askable_cue_conflict(c)]
-        if not conflicts:
-            continue
-        out.append({"content_id": content_id, "kind": "cue_conflict",
-                   "conflicts": [{**c, "label": cue_conflict_text(c)} for c in conflicts]})
+    rows = plan.get("rows") or []
+    index = next((i for i, r in enumerate(rows) if r.get("quadrature") == quadrature), None)
+    if index is None:
+        return None
+    row = rows[index]
+    bits = row["state_bits"]
+    digit = row.get("voice_arc") or (bits[0] if bits[1] == "0" else "0")
+    before = rows[index - 1]["state_bits"] if index else None
+    out = {}
+    for answer, new in (("si", "010"), ("no", f"{digit}00"), ("no_se_puede", bits)):
+        out[answer] = {"color": _COLOR_ES[int(state_color(new, "HARM"))], "cue": new != before}
     return out
-
-
-def answer_cue_conflict(content_id: str, human_time: float, choice: str,
-                        store_dir: Path | None = None, decisions_dir: Path | None = None) -> dict:
-    """Answers "the new plan puts a cue where you had deleted one": ``choice`` = "mantener_borrado" | "aceptar_nuevo".
-    The ONE writer is human_decisions_v1.record(); the next recompute of the track reads it (harm_library_batch_v1.
-    _cue_consumption). ``human_time`` must be one of the track's real open delete conflicts."""
-    if choice not in hd.CUE_CONFLICT_ANSWERS:
-        raise ValueError(f"respuesta {choice!r} no es una de {hd.CUE_CONFLICT_ANSWERS}")
-    doc = hps.load(content_id, store_dir)
-    plan = (doc or {}).get("plan") or {}
-    open_ = [c for c in (plan.get("human_cue_decision_conflicts") or []) if askable_cue_conflict(c)]
-    chosen = next((c for c in open_ if abs(float(c["human_time"]) - float(human_time)) <= 1.0), None)
-    if chosen is None:
-        raise ValueError(TXT.review_questions_v1.ese_conflicto_de_cue_ya)
-    fp = (doc or {}).get("fingerprints") or {}
-    return hd.record(content_id, "cue", grid_beat_index=0, seconds=float(chosen["human_time"]),
-                     plan_origin=((plan.get("unified_phase") or {}).get("origin", 0)), tipo=hd.CUE_CONFLICT_TIPO,
-                     question=TXT.review_questions_v1.el_plan_nuevo_pone_un, answer=choice,
-                     grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
 
 
 VOCAL_UNCERTAIN_MARGIN = 0.10  # around post_vocal_v2's own 0.40 real-coverage threshold
@@ -576,7 +503,7 @@ def answer_section_question(content_id: str, tipo: str, answer: str, seconds: fl
 # strict-equality filters - never a crash, but never real data either. The fix is not "restore the old
 # shape", it's dropping the now-closed H/V/R scheme from this contract entirely and making an old/unknown
 # kind a LOUD, explicit error (cmd_question_list in review_api.py) instead of a silently-wrong shape.
-QUESTION_KINDS = ("compas", "frase", "voz", "cue_conflict", "revisar", "grilla")
+QUESTION_KINDS = ("compas", "frase", "voz", "grilla")
 
 # 2026-12-07: what a person can DO with each kind of question - the single source of truth the screen draws its buttons
 # from and the browser walk's coverage check derives its required clicks from (a new option here makes that walk fail
@@ -589,9 +516,7 @@ QUESTION_OPTIONS: dict[str, tuple[str, ...]] = {
     "compas": ("candidate", "fix_grid", "no_se_puede"),
     "frase": ("candidate", "no_se_puede"),
     "voz": ("si", "no", "no_se_puede"),
-    "cue_conflict": ("mantener_borrado", "aceptar_nuevo"),
-    "revisar": ("revisado",),
-    "grilla": ("fix_grid",),     # the only way out: fix the grid in Rekordbox and come back; PHA measures again and closes it
+    "grilla": ("fix_grid", "dejar_asi"),  # fix it in Rekordbox and come back (PHA measures again), or leave the grid as it is
 }
 
 # 2026-12-09: the words the screen shows for each question and for the button that closes it WITHOUT choosing - ONE place, never
@@ -599,10 +524,10 @@ QUESTION_OPTIONS: dict[str, tuple[str, ...]] = {
 # 4-bar block start". The voice text is vocal_conflict_policy_v1's own (the official definition of "voz").
 QUESTION_PROMPT = {
     "compas": TXT.review_questions_v1.en_cual_de_estos_puntos,
-    "frase": TXT.review_questions_v1.donde_arranca_un_bloque_de,
+    "frase": TXT.review_questions_v1.tus_marcas_no_coinciden,
     "voz": vcp.VOICE_QUESTION_TEXT,
 }
-# What "close it without choosing" does, said as its consequence (never a bare "No sé"). cue_conflict has no such button.
+# What "close it without choosing" does, said as its consequence (never a bare "No sé"). grilla has no such button.
 QUESTION_CLOSE_LABEL = {
     "compas": TXT.review_questions_v1.usa_la_grilla_de_rekordbox,
     "frase": "Dejá las frases como están",
@@ -641,33 +566,19 @@ def _envelope(kind: str, content_id: str, seconds: float | None, message: str,
            **_bar_position(content_id, seconds, grid_cache_dir), **extra}
 
 
-def open_listen_questions(store_dir: Path | None = None, decisions_dir: Path | None = None) -> list[dict]:
-    """Tracks with cue deletes that cannot be reconstructed: the person listens and says when it is done."""
-    out = []
-    for path in sorted(hps.store_dir(store_dir).glob("*.json")):
-        if ".bak." in path.name or not (hps.load(path.stem, store_dir) or {}).get("plan"):
-            continue
-        marker = hd.pending_listen(path.stem, decisions_dir)
-        if marker:
-            n = int(marker.get("n_deletes") or 1)
-            what = "un cue" if n == 1 else f"{n} cues"
-            out.append({"content_id": path.stem, "kind": "revisar",
-                        "message": TXT.review_questions_v1.habias_quitado_de_este_tema(what, 'es' if n > 1 else '')})
-    return out
+def answer_grid_leave(content_id: str, store_dir: Path | None = None, decisions_dir: Path | None = None) -> dict:
+    """"Dejarla así": the cues go on the grid as it is. Remembered for THIS grid only: if the grid changes, it is asked again."""
+    doc = hps.load(content_id, store_dir)
+    if not gow.message(((doc or {}).get("plan") or {}).get("grid_offset_review")):
+        raise ValueError(TXT.review_questions_v1.este_track_no_tiene_la_grilla_corrida)
+    entry = hd.record(content_id, "grilla", grid_beat_index=0, seconds=0.0, plan_origin=0,
+                      question=TXT.review_questions_v1.la_grilla_esta_corrida, answer=hd.GRID_LEAVE,
+                      grid_fingerprint_value=(doc.get("fingerprints") or {}).get("grid_fingerprint"), directory=decisions_dir)
+    hd.mark_consumption(content_id, entry["decision_id"], "respetada", decisions_dir)  # nothing in the plan reads it
+    return entry
 
 
-def answer_listen(content_id: str, store_dir: Path | None = None, decisions_dir: Path | None = None) -> dict:
-    """"Ya lo revisé": closes the track's open "listen to it" card."""
-    marker = hd.pending_listen(content_id, decisions_dir)
-    if marker is None:
-        raise ValueError(TXT.review_questions_v1.ese_tema_ya_no_esta)
-    fp = (hps.load(content_id, store_dir) or {}).get("fingerprints") or {}
-    return hd.record(content_id, "cue", grid_beat_index=0, seconds=0.0, plan_origin=0, tipo=hd.CUE_LISTENED_TIPO,
-                     question=TXT.review_questions_v1.revisa_este_tema_escuchando, answer="si",
-                     grid_fingerprint_value=fp.get("grid_fingerprint"), directory=decisions_dir)
-
-
-def open_grid_questions(store_dir: Path | None = None) -> list[dict]:
+def open_grid_questions(store_dir: Path | None = None, decisions_dir: Path | None = None) -> list[dict]:
     """Tracks whose real kicks do not fall on the Rekordbox grid (grid_offset_review_v1, stored in the plan). Not a decision
     inside PHA: the person fixes the grid in Rekordbox and comes back; the question closes by itself when the plan, recomputed
     with the new grid, no longer shows the offset."""
@@ -675,9 +586,10 @@ def open_grid_questions(store_dir: Path | None = None) -> list[dict]:
     for path in sorted(hps.store_dir(store_dir).glob("*.json")):
         if ".bak." in path.name:
             continue
-        review = ((hps.load(path.stem, store_dir) or {}).get("plan") or {}).get("grid_offset_review")
+        doc = hps.load(path.stem, store_dir) or {}
+        review = (doc.get("plan") or {}).get("grid_offset_review")
         message = gow.message(review)
-        if message:
+        if message and not hd.grid_left_as_is(path.stem, (doc.get("fingerprints") or {}).get("grid_fingerprint"), decisions_dir):
             out.append({"content_id": path.stem, "kind": "grilla", "message": message, "review": review})
     return out
 
@@ -697,7 +609,7 @@ def validate_dudas_question(q: dict) -> None:
 
 def open_dudas_questions(store_dir: Path | None = None, decisions_dir: Path | None = None,
                          grid_cache_dir: Path | None = None, kind: str | None = None) -> list[dict]:
-    """compás + frase + voz + conflictos de cues, mixed by (contentId, seconds) - the one real "Dudas"
+    """compás + frase + voz + grilla, mixed by (contentId, seconds) - the one real "Dudas"
     list. ``kind`` (optional): filters to just that kind - an unknown value raises ValueError (the caller,
     review_api.cmd_question_list, turns that into a clear 400, never a silent empty list)."""
     if kind is not None and kind not in QUESTION_KINDS:
@@ -713,24 +625,20 @@ def open_dudas_questions(store_dir: Path | None = None, decisions_dir: Path | No
         candidates = q.get("candidates") or []
         seconds = candidates[0].get("seconds") if candidates else None
         extra = {"context": q["context"]} if q.get("context") else {}  # the odd section mark, said in plain words
-        out.append(_envelope("frase", q["content_id"], seconds, QUESTION_PROMPT["frase"], grid_cache_dir,
-                             id=f"frase:{q['content_id']}", candidates=candidates, detail=q.get("message"), **extra))
+        if q.get("dissent"):
+            extra["dissent"], seconds = q["dissent"], q["dissent"]["seconds"]
+        out.append(_envelope("frase", q["content_id"], seconds, q["message"], grid_cache_dir,
+                             id=f"frase:{q['content_id']}", candidates=candidates, **extra))
     for q in open_vocal_questions(store_dir, decisions_dir):
         extra = {"context": q["context"]} if q.get("context") else {}
+        effects = voice_effects((hps.load(q["content_id"], store_dir) or {}).get("plan") or {}, q["quadrature"])
+        if effects:
+            extra["effects"] = effects
         out.append(_envelope("voz", q["content_id"], q["start_seconds"], QUESTION_PROMPT["voz"],
                              grid_cache_dir, id=f"voz:{q['content_id']}:{q['quadrature']}",
                              endSeconds=q["end_seconds"], quadrature=q["quadrature"],
                              currentVocal=q.get("current_vocal"), realCoverage=q.get("real_coverage"), **extra))
-    for q in open_cue_conflict_questions(store_dir):
-        for i, c in enumerate(q["conflicts"]):
-            seconds = c.get("human_time", c.get("new_cue_time"))
-            out.append(_envelope("cue_conflict", q["content_id"], seconds, c.get("label") or c["kind"],
-                                 grid_cache_dir, id=f"cue_conflict:{q['content_id']}:{i}",
-                                 conflictKind=c["kind"], humanTime=float(c["human_time"]),
-                                 newCueSeconds=float(c["new_cue_time"])))
-    for q in open_listen_questions(store_dir, decisions_dir):
-        out.append(_envelope("revisar", q["content_id"], None, q["message"], grid_cache_dir, id=f"revisar:{q['content_id']}"))
-    for q in open_grid_questions(store_dir):
+    for q in open_grid_questions(store_dir, decisions_dir):
         r = q["review"]
         seconds = r["proposed_first_beat_ms"] / 1000.0 if r.get("proposed_first_beat_ms") is not None else None
         out.append(_envelope("grilla", q["content_id"], seconds, q["message"], grid_cache_dir, id=f"grilla:{q['content_id']}",

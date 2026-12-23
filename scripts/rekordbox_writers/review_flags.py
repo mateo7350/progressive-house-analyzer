@@ -132,7 +132,9 @@ def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = T
     # needs none. It stays fully visible (never silent, per unified_phase_v1's own U6 guarantee) in the
     # track's own preview instead.
     up = plan.get("unified_phase")
-    if up and up["severity"] == "bloqueante":
+    # 2026-12-23: only an unresolved COMPÁS. A phrase the kicks disagree on is not a doubt any more: the section marks decide it,
+    # and they are asked about only when they do not coincide (review_questions_v1.frase_question_state).
+    if up and up["severity"] == "bloqueante" and up.get("bar_status") in ("conflicto", "insuficiente"):
         flags.append(_flag("UNIFIED_PHASE", REVIEW, up["message"],
                            bar_status=up["bar_status"], phrase_status=up["phrase_status"]))
     return flags

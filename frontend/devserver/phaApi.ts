@@ -14,7 +14,7 @@ import { createRequestGuard } from './requestGuard'
 import type { SubsonicCredentials } from './subsonicClient'
 import { createTrackRegistryProxyApi } from './trackRegistryProxyPlugin'
 import { SendToRekordboxQueueWorker } from './sendToRekordboxQueueWorker'
-import { HarmPlanPoller } from './harmPlanPoller'
+import { HarmPlanPoller, recalcRoutes } from './harmPlanPoller'
 import { RekordboxAnalyzedPoller } from './rekordboxAnalyzedPoller'
 
 export interface PhaApiOptions {
@@ -100,6 +100,7 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
     analysis.handle,
     trackRegistry.handle,
     createDiscoverRecommendationsApi(),
+    recalcRoutes(plans),
     review.handle,
   ])
   let closing: Promise<void> | null = null

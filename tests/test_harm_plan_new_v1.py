@@ -64,14 +64,14 @@ class ComputeTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_compute(self, ids=("1",), voice=True, grid=True, ok=True):
+    def run_compute(self, ids=("1",), voice=True, grid=True, ok=True, refresh=False):
         def recompute(cid):
             if ok:
                 self.records.add(cid)
             return {"ok": ok, "stderr": "boom", "stdout": ""}
         return hpn.compute(list(ids), self.known, has_record=lambda c: c in self.records, has_voice=lambda p: voice,
                            export=lambda c: {"hasGrid": grid, "reason": None if grid else "NO_GRID"}, recompute=recompute,
-                           cache_dir=self.cache)
+                           cache_dir=self.cache, refresh=refresh)
 
     def index_ids(self):
         path = self.cache / "index.json"
@@ -98,6 +98,22 @@ class ComputeTests(unittest.TestCase):
     def test_a_track_with_a_record_or_unknown_is_left_alone(self):
         self.records.add("1")
         self.assertEqual(self.run_compute(ids=("1", "9"))["skipped"], ["1", "9"])
+
+
+    def test_refresh_recalculates_a_stored_plan_without_asking_for_voice_evidence_again(self):
+        self.records.add("1")
+        out = self.run_compute(refresh=True, voice=False)
+        self.assertEqual((out["computed"], out["skipped"]), (["1"], []))
+
+
+class StaleTests(unittest.TestCase):
+    def test_only_new_music_with_a_record_that_no_longer_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            audio = Path(tmp) / "a.wav"
+            audio.write_bytes(b"x")
+            known = [{"content_id": c, "path": str(audio)} for c in ("1", "2", "3", "4")]
+            out = hpn.stale_ids(known, baseline={"1"}, has_record=lambda c: c != "4", is_stale=lambda c, p: c != "3")
+            self.assertEqual(out, ["2"])  # 1: the library that already existed; 3: up to date; 4: no plan yet
 
 
 class PendingTests(unittest.TestCase):

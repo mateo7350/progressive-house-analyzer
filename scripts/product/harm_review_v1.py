@@ -25,6 +25,7 @@ import decision_visibility_v1 as dvz  # noqa: E402
 import harm_plan_store_v1 as hps  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
+import recalc_baseline_v1 as rcb  # noqa: E402
 import rekordbox_adapter_v1 as ra  # noqa: E402
 from text_names_v1 import display_name  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
@@ -158,6 +159,12 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
              # True = writing this track WOULD change Rekordbox (harm_write_v1.dry_run's own WOULD_WRITE); False = Rekordbox already
              # has exactly these cues (NOOP_ALREADY_CURRENT); None = not known (no vigente plan / a manual edit blocks it).
              "wouldWrite": None,
+             # the screen's plain words for why a track PHA had already written is ready to write again
+             "writeReason": None,
+             # a STALE plan only: True = Rekordbox holds exactly what that plan says, so the track stays "Completo" until opened
+             "writtenMatches": None,
+             # True = its plan is brought up to date in the background (new music); False = when the person opens it
+             "autoRecalc": rcb.recalculates_alone(content_id, rcb.load(store_dir)),
              # why there is no plan when it is not a matter of waiting: the audio file is gone, or PHA finished
              # analysing the track (it has voice scores) and Rekordbox has its grid, yet no plan was ever stored.
              "audioMissing": not (audio_path and Path(audio_path).is_file()), "planMissing": False,
@@ -187,6 +194,8 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
         }[st["status"]]
         if st["status"] == hps.BLOQUEADO:
             entry["blockedInfo"] = st.get("blocked_info")
+        if st["status"] == hps.DESACTUALIZADO:
+            entry.update(_stale_against_rekordbox(content_id, adapter, store_dir, snapshot_dir))
         return entry
     plan = st["plan"]
     entry["padNotes"] = entry["padNotes"] + dvz.unapplied_voice_notes(plan)  # a voice answer not applied is never silent
@@ -200,6 +209,8 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     cue_plan = {"cues": plan["projected_cues"], "unified_phase": plan.get("unified_phase"),
                "harm_review_flags": plan.get("harm_review_flags"), "harm_compressed": plan.get("harm_compressed"),
                "grid_offset_review": plan.get("grid_offset_review")}
+    if hd.grid_left_as_is(str(content_id), (fp or {}).get("grid_fingerprint"), decisions_dir):
+        cue_plan["grid_offset_review"] = None  # "Dejarla así": the person already decided, for this grid
     flags = compute_flags(cue_plan, grid, in_rekordbox=True)
     summary = summarize(flags)
     # 2026-11-10 (point 4): never the plain detect_manual_edit() here - "no_snapshot_yet" is not a
@@ -218,12 +229,17 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     would_write = None
     if not plan.get("blocked") and not manual_edit["manual_edit"]:
         # the SAME comparison dry_run() makes, on the PHA cues the manual-edit check already read - no second Rekordbox read
-        would_write = not hw.is_idempotent_noop(hw.plan_to_cues(plan, []), manual_edit.get("live") or [])
+        wanted, live = hw.plan_to_cues(plan, []), manual_edit.get("live") or []
+        would_write = not hw.is_idempotent_noop(wanted, live)
     # Section hot cues (a Rekordbox read only for tracks that have section answers, and only when switched on)
     hot = hw.plan_track_hot_cues(str(content_id), adapter, snapshot_dir, store_dir=store_dir) if not manual_edit["manual_edit"] else None
     if hot:
         would_write = would_write or (not plan.get("blocked") and bool(hot["insert"] or hot["delete"]))
         entry.update({"sectionPads": len(hot["insert"]), "padNotes": entry["padNotes"] + [c["message"] for c in hot["conflicts"]]})
+    live = manual_edit.get("live") or []
+    if would_write and live:  # PHA had already written this track: say what the write would change
+        grid_changed = bool(written_grid and written_grid != (fp or {}).get("grid_fingerprint"))
+        entry["writeReason"] = _write_reason(hw.plan_to_cues(plan, []), live, hot, grid_changed)
     if manual_edit.get("hot_edits"):
         entry["padNotes"] = entry["padNotes"] + manual_edit["hot_edits"]
         written = (ra.load_write_snapshot(str(content_id), snapshot_dir) or {}).get("hot_cues")
@@ -236,6 +252,48 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
                  "eligibilityReason": (TXT.harm_review_v1.edicion_manual_detectada_en_rekordbox if manual_edit["manual_edit"]
                                        else (None if summary["auto_eligible"] else "Tiene dudas: revisalas."))})
     return entry
+
+
+def _stale_against_rekordbox(content_id, adapter, store_dir, snapshot_dir) -> dict:
+    """What is visible in Rekordbox against the STALE plan (never offered for writing): equal = the track stays "Completo"
+    until the recalculation says otherwise. A hand edit is still a hand edit."""
+    plan = (hps.load(content_id, store_dir) or {}).get("plan")
+    if not plan or plan.get("blocked"):
+        return {}
+    manual_edit = ra.detect_manual_edit_with_bootstrap(content_id, adapter, directory=snapshot_dir)
+    if manual_edit["manual_edit"]:
+        return {"manualEdit": True, "writtenMatches": False}
+    live = manual_edit.get("live") or []
+    hot = hw.plan_track_hot_cues(str(content_id), adapter, snapshot_dir, store_dir=store_dir)
+    same = bool(live) and hw.is_idempotent_noop(hw.plan_to_cues(plan, []), live) and not (hot and (hot["insert"] or hot["delete"]))
+    return {"writtenMatches": same}
+
+
+def _write_reason(wanted: list[dict], live: list[dict], hot: dict | None, grid_changed: bool) -> str | None:
+    """Plain words for what differs between Rekordbox and the plan of a track PHA had already written."""
+    t = TXT.harm_review_v1
+    want, have = {c["in_ms"]: c for c in wanted}, {c["in_ms"]: c for c in live}
+    new, gone = len(want.keys() - have.keys()), len(have.keys() - want.keys())
+    moved = min(new, gone)
+    recoloured = sum(1 for ms in want.keys() & have.keys() if want[ms]["color"] != have[ms]["color"])
+    relabelled = sum(1 for ms in want.keys() & have.keys() if want[ms]["color"] == have[ms]["color"] and want[ms]["comment"] != have[ms]["comment"])
+    parts = []
+    if moved:
+        parts.append(t.se_mueven(moved))
+    if new - moved:
+        parts.append(t.se_agregan(new - moved))
+    if gone - moved:
+        parts.append(t.se_quitan(gone - moved))
+    if recoloured:
+        parts.append(t.cambian_de_color(recoloured))
+    if relabelled:
+        parts.append(t.cambian_de_comentario(relabelled))
+    if hot and (hot["insert"] or hot["delete"]):
+        parts.append(t.cambian_las_secciones)
+    if not parts:
+        return None
+    what = ", ".join(parts)
+    return t.corregiste_la_grilla_y(what) if grid_changed else t.ya_estaba_escrito(what)
 
 
 def preview(content_id: str, track_name: str, audio_path: str, grid: list[dict] | None, adapter,

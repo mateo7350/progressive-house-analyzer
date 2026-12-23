@@ -189,15 +189,13 @@ async function main() {
     assert.equal(calls.length, before)
   })
 
-  await test('decision: the cue-conflict answer and the 4 energy sections saved together are validated and always recalculate at once', async () => {
+  await test('decision: «dejarla así», grouped voice and the 4 energy sections saved together are validated and always recalculate at once', async () => {
     const { handler, calls } = makeHandler({ decision: { ok: true } })
     const post = (body: Record<string, unknown>) => handler.handle('POST', '/api/rekordbox-review/decision', q(), body)
-    assert.equal((await post({ kind: 'cue_conflict', contentId: '123', humanTime: 247.8, answer: 'mantener_borrado' }))!.status, 200)
-    assert.deepEqual(calls[0]!.payload, { kind: 'cue_conflict', contentId: '123', humanTime: 247.8, answer: 'mantener_borrado', recompute: true })
-    assert.equal((await post({ kind: 'cue_conflict', contentId: '123', humanTime: 1, answer: 'aceptar_nuevo' }))!.status, 200)
-    for (const bad of [{ humanTime: 'x', answer: 'aceptar_nuevo' }, { humanTime: 1, answer: 'quizas' }, { answer: 'aceptar_nuevo' }]) {
-      assert.equal((await post({ kind: 'cue_conflict', contentId: '123', ...bad }))!.status, 400)
-    }
+    assert.equal((await post({ kind: 'grilla', contentId: '123', answer: 'dejar_asi', junk: 1 }))!.status, 200)
+    assert.deepEqual(calls[0]!.payload, { kind: 'grilla', contentId: '123', answer: 'dejar_asi', recompute: true })
+    assert.equal((await post({ kind: 'grilla', contentId: '123', answer: 'mover' }))!.status, 400)
+    for (const gone of ['cue_conflict', 'revisar']) assert.equal((await post({ kind: gone, contentId: '123' }))!.status, 400)
     // adjacent voice stretches answered together: validated, and one request (= one recalculation) for the whole group
     const spans = [{ startSeconds: 10, endSeconds: 26 }, { startSeconds: 26, endSeconds: 42 }]
     assert.equal((await post({ kind: 'voz_grupo', contentId: '123', answer: 'si', spans, junk: 1 }))!.status, 200)

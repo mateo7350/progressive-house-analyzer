@@ -5,13 +5,15 @@ The app's plan poller (frontend/devserver/harmPlanPoller.ts) calls this with the
 
 Run under .venv-rekordbox-audit. Reads Rekordbox (also while it is open), never writes it. For each track: export
 its real grid, add it to the batch's index, then recompute that one track with harm_library_batch_v1 (.venv).
-A track that already has a stored plan record - also a failed one - is left alone.
+A track that already has a stored plan record - also a failed one - is left alone unless --refresh asks to bring its stale
+plan up to date (the grid is read again first).
 
-    python scripts/product/harm_plan_new_v1.py --content-id ID [--content-id ID ...]
+    python scripts/product/harm_plan_new_v1.py --content-id ID [--content-id ID ...] [--refresh]
 prints one JSON line: {"ok", "computed": [ids], "failed": [{"contentId", "reason"}], "waiting": [{...}], "skipped": [ids]}
 
     python scripts/product/harm_plan_new_v1.py --list
-prints {"ok", "pending": [ids]}: every track PHA analysed that has no plan record, whether PHA imported it or mate added it
+prints {"ok", "pending": [ids], "stale": [ids]}. stale: new music whose stored plan is out of date (recalc_baseline_v1).
+pending: every track PHA analysed that has no plan record, whether PHA imported it or mate added it
 to Rekordbox by hand (the poller's own registry check only sees the first kind).
 """
 from __future__ import annotations
@@ -50,19 +52,30 @@ def pending_ids(known: list[dict], has_record, has_voice) -> list[str]:
     return out
 
 
-def compute(content_ids: list[str], known: list[dict], has_record, has_voice, export, recompute, cache_dir: Path) -> dict:
+def stale_ids(known: list[dict], baseline: set[str], has_record, is_stale) -> list[str]:
+    """New music (not in the baseline) whose stored plan no longer matches: brought up to date in the background."""
+    out: list[str] = []
+    for t in known:
+        cid, path = str(t.get("content_id") or ""), t.get("path")
+        if cid and cid not in out and cid not in baseline and has_record(cid) and path and Path(path).is_file() and is_stale(cid, path):
+            out.append(cid)
+    return out
+
+
+def compute(content_ids: list[str], known: list[dict], has_record, has_voice, export, recompute, cache_dir: Path,
+            refresh: bool = False) -> dict:
     """Pure orchestration (every external thing is passed in, so it is testable without Rekordbox or audio)."""
     by_id = {str(t["content_id"]): t for t in known if t.get("content_id")}
     out = {"ok": True, "computed": [], "failed": [], "waiting": [], "skipped": []}
     for cid in [str(c) for c in content_ids]:
         t = by_id.get(cid)
-        if t is None or has_record(cid):
+        if t is None or (has_record(cid) and not refresh):
             out["skipped"].append(cid)
             continue
         if not t.get("path") or not Path(t["path"]).is_file():
             out["failed"].append({"contentId": cid, "reason": TXT.harm_plan_new_v1.falta_el_archivo_de_audio})
             continue
-        if not has_voice(t["path"]):
+        if not has_record(cid) and not has_voice(t["path"]):  # a stored plan already had its voice evidence
             out["failed"].append({"contentId": cid, "reason": TXT.harm_plan_new_v1.pha_no_tiene_el_analisis})
             continue
         exported = export(cid)
@@ -84,11 +97,14 @@ def main() -> int:
     what = parser.add_mutually_exclusive_group(required=True)
     what.add_argument("--content-id", action="append")
     what.add_argument("--list", action="store_true")
+    parser.add_argument("--refresh", action="store_true")
     args = parser.parse_args()
 
     import forgotten_tracks as ft
     import harm_grid_export_v1 as hgx
     import harm_plan_store_v1 as hps
+    import recalc_baseline_v1 as rcb
+    import track_fingerprint_v1 as tf
     import rekordbox_sync as sync
     import review_api as api
     import review_questions_v1 as rqv
@@ -105,14 +121,23 @@ def main() -> int:
         engine = getattr(db, "engine", None)
         if engine is not None:
             engine.dispose()
-    if args.list:
-        print(json.dumps({"ok": True, "pending": pending_ids(known, has_record=lambda cid: hps.load(cid) is not None,
-                                                           has_voice=lambda p: vq.new_library_native_file(p) is not None)}))
-        return 0
     hgx.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    if args.list:
+        def is_stale(cid: str, path: str) -> bool:
+            exported = hgx.export_single(cid)  # the grid as Rekordbox has it now
+            if not exported["hasGrid"]:
+                return False
+            grid = json.loads((hgx.CACHE_DIR / f"{cid}.json").read_text(encoding="utf-8"))["grid"]
+            return hps.status(cid, tf.compute_fingerprints(cid, path, grid))["status"] == hps.DESACTUALIZADO
+
+        has_record = lambda cid: hps.load(cid) is not None  # noqa: E731
+        print(json.dumps({"ok": True,
+                          "pending": pending_ids(known, has_record=has_record, has_voice=lambda p: vq.new_library_native_file(p) is not None),
+                          "stale": stale_ids(known, rcb.ensure(), has_record, is_stale)}))
+        return 0
     result = compute(args.content_id, known, has_record=lambda cid: hps.load(cid) is not None,
                      has_voice=lambda p: vq.new_library_native_file(p) is not None,
-                     export=hgx.export_single, recompute=rqv.recompute_one_track, cache_dir=hgx.CACHE_DIR)
+                     export=hgx.export_single, recompute=rqv.recompute_one_track, cache_dir=hgx.CACHE_DIR, refresh=args.refresh)
     print(json.dumps(result, ensure_ascii=False))
     return 0
 

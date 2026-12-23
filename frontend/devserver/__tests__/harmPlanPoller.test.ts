@@ -106,3 +106,29 @@ void test('tick: an analysed track PHA never imported is asked for, and gets its
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+void test('an opened track goes first, recalculates its stored plan, and reports why it got none', async () => {
+  const dir = sandbox({ a: track('1', 'aa') })
+  try {
+    voice(dir, 'aa')
+    mkdirSync(join(dir, 'harm_plans'))
+    writeFileSync(join(dir, 'harm_plans', '9.json'), '{}')
+    const script = join(dir, 'fake.cjs')
+    writeFileSync(script, `const args = process.argv.slice(2)
+      if (args[0] === '--list') console.log(JSON.stringify({ ok: true, pending: [], stale: ['7'] }))
+      else if (args[1] === '9' && args[2] === '--refresh') console.log(JSON.stringify({ ok: true, computed: ['9'], failed: [], waiting: [] }))
+      else console.log(JSON.stringify({ ok: true, computed: [], failed: [{ contentId: args[1], reason: 'roto' }], waiting: [] }))`)
+    const poller = new HarmPlanPoller({ dataDir: dir, pythonPath: process.execPath, script })
+    assert.deepEqual(poller.prioritize('9').queued, ['9'])
+    assert.deepEqual(poller.candidates(), ['9', '1'])
+    assert.deepEqual((await poller.tick())?.computed, ['9'])
+    assert.deepEqual(poller.status(), { running: null, queued: [], finished: 1, failed: {} })
+    await poller.tick() // the list is asked now: the track without a plan first, then the stale one
+    assert.deepEqual(poller.status().failed, { '1': 'roto' })
+    assert.deepEqual(poller.candidates(), ['7'])
+    poller.prioritize('1')
+    assert.deepEqual(poller.status().failed, {}, 'asked again: the old reason is gone')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

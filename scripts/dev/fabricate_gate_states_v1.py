@@ -6,8 +6,7 @@ make_gate_sandbox_v1.py (it looks for the ``.gate_sandbox`` marker next to ``scr
   python fabricate_gate_states_v1.py donor                                         # a content id whose plan IS blocked (for `block`)
   python fabricate_gate_states_v1.py unplan  <contentId>                           # plan removed -> pendiente de reanálisis
   python fabricate_gate_states_v1.py nocues  <contentId>                           # vigente plan with 0 projected cues
-  python fabricate_gate_states_v1.py cuedelete <contentId>                         # a delete whose colour changed -> open question
-  python fabricate_gate_states_v1.py listen <contentId>                            # an open "listen to this track" card
+  python fabricate_gate_states_v1.py cuedelete <contentId>                         # one cue removed by the person
   python fabricate_gate_states_v1.py gridoffset <contentId>                        # a plan whose kicks sit 115 ms before the grid (stale, so fix-grid recomputes it)
   python fabricate_gate_states_v1.py recompute <contentId>                         # plan thrown away and computed again
   python fabricate_gate_states_v1.py livecues <contentId>                          # cues in the sandbox master.db copy
@@ -73,16 +72,9 @@ def main(argv: list[str]) -> dict:
         if not cues:
             return {"ok": False, "error": "NO_CUE", "message": "the track has no removable cue"}
         cue = cues[len(cues) // 2]
-        other = "000" if cue["state_bits"] != "000" else "001"  # a different colour than today's: PHA has to ask
-        rqv.hd.record_cue_delete(cid, float(cue["start_seconds"]), 0, other, (doc.get("fingerprints") or {}).get("grid_fingerprint"))
+        rqv.hd.record_cue_delete(cid, float(cue["start_seconds"]), 0, cue["state_bits"], (doc.get("fingerprints") or {}).get("grid_fingerprint"))
         res = rqv.recompute_one_track(cid)
-        asked = [q for q in rqv.open_cue_conflict_questions() if q["content_id"] == cid]
-        return {"ok": bool(res["ok"] and asked), "op": op, "contentId": cid, "stderr": (res.get("stderr") or "")[-400:]}
-    if op == "listen":
-        import human_decisions_v1 as hd
-        hd.record(cid, "cue", grid_beat_index=0, seconds=0.0, plan_origin=0, tipo=hd.CUE_LISTEN_TIPO,
-                  question="Revisá este tema escuchando", answer="no_se_por_ahora", source="gate", extra={"n_deletes": 2})
-        return {"ok": True, "op": op, "contentId": cid}
+        return {"ok": bool(res["ok"]), "op": op, "contentId": cid, "stderr": (res.get("stderr") or "")[-400:]}
     if op == "gridoffset":
         doc = hps.load(cid)
         plan = doc["plan"]

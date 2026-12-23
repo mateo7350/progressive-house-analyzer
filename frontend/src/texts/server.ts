@@ -56,8 +56,6 @@ export const serverTexts = {
     unaTransicionEstaRepetida: 'Una transición está repetida.',
     unaTransicionMarcadaNecesitaSecond: 'Una transición marcada necesita seconds.',
     hayQueMandarLas4: 'Hay que mandar las 4 transiciones.',
-    answerDebeSerMantenerBorrado: 'answer debe ser \'mantener_borrado\' o \'aceptar_nuevo\'.',
-    faltaHumantimeSegundos: 'Falta humanTime (segundos).',
     answerDebeSerSiNo: 'answer debe ser \'si\', \'no\' o \'no_se_puede\'.',
     tramoDeVozInvalido: 'Tramo de voz inválido.',
     faltanLosTramosDeVoz: 'Faltan los tramos de voz.',

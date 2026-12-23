@@ -139,8 +139,6 @@ def _pha_decided(plan: dict | None, loc) -> list[dict]:
         out.append({"kind": "cue_reemplazado", "text": hd.CUE_REPLACED_REASON.get(r.get("kind"), TXT.harm_preview_panel_v1.un_cue_fijado_a_mano)})
     for r in p.get("human_phase_replaced") or []:
         out.append({"kind": "fase_reemplazada", "text": str(r.get("reason") or TXT.harm_preview_panel_v1.una_respuesta_tuya_sobre_el)})
-    for r in p.get("human_cue_deletes_kept") or []:
-        out.append({"kind": "borrado_mantenido", "text": TXT.harm_preview_panel_v1.mantuvimos_tu_borrado_no_hay(_mmss(r['human_time']))})
     for dis in (p.get("section_phrase_vote") or {}).get("dissenters") or []:
         # the odd mark is never moved: it is shown so mate can see which one disagrees with the other marks
         n = int(dis.get("bars_from_phrase_start") or 0)
@@ -180,10 +178,6 @@ def _migrated_cue_notes(content_id: str, decisions_dir=None) -> list[dict]:
     if n:
         what = "una posición" if n == 1 else f"{n} posiciones"
         out.append({"kind": "migracion_anulada", "text": TXT.harm_preview_panel_v1.anulada_migracion_con_posicion_erronea(what)})
-    marker = hd.pending_listen(str(content_id), decisions_dir)
-    if marker:
-        k = int(marker.get("n_deletes") or 1)
-        out.append({"kind": "revisar_escuchando", "text": TXT.harm_preview_panel_v1.tenes_de_cue_en_para('un borrado' if k == 1 else f'{k} borrados', 'puede' if k == 1 else 'pueden')})
     return out
 
 

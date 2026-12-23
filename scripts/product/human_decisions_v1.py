@@ -53,7 +53,9 @@ from pha_data_paths_v1 import HUMAN_DECISIONS_DIR as DEFAULT_STORE_DIR  # noqa: 
 import decision_origin_v1 as dor  # noqa: E402
 from plan_texts_v1 import PTXT  # noqa: E402
 
-KINDS = ("voz", "frase", "compas", "cue", "seccion")
+KINDS = ("voz", "frase", "compas", "cue", "seccion", "grilla")
+# 2026-12-23: "Dejarla así" on a shifted grid - the one grid answer PHA keeps (tied to that grid's fingerprint)
+GRID_LEAVE = "dejar_asi"
 CLOSING_ANSWERS = ("no_se_puede",)  # closes the question, adopts the conservative default, leaves Review
 PENDING_ANSWERS = ("no_se_por_ahora",)  # explicitly not an answer - stays pending, stays in the list
 
@@ -182,7 +184,7 @@ def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, pla
     if kind not in KINDS:
         raise ValueError(f"unknown decision kind: {kind!r} (expected one of {KINDS})")
     if (answer not in CLOSING_ANSWERS and answer not in PENDING_ANSWERS
-            and answer not in ("si", "no") and answer not in SECCION_ANSWERS and answer not in CUE_CONFLICT_ANSWERS):
+            and answer not in ("si", "no") and answer not in SECCION_ANSWERS and answer not in CUE_CONFLICT_ANSWERS and answer != GRID_LEAVE):
         raise ValueError(f"unknown answer: {answer!r}")
     decisions = _load_raw(content_id, directory)
     entry = {"decision_id": uuid.uuid4().hex, "kind": kind, "tipo": tipo,
@@ -191,7 +193,7 @@ def record(content_id: str, kind: str, grid_beat_index: int, seconds: float, pla
               "grid_fingerprint": grid_fingerprint_value,
               "asked_against_origin": int(plan_origin), "question": question, "answer": answer,
               "closes": answer in CLOSING_ANSWERS or answer in ("si", "no") or answer in SECCION_ANSWERS
-              or answer in CUE_CONFLICT_ANSWERS,
+              or answer in CUE_CONFLICT_ANSWERS or answer == GRID_LEAVE,
               "conservative_default": conservative_default, "consumed_status": "unconsumed",
               "source": source, "origin": origin, "answered_at": datetime.now().isoformat(timespec="seconds")}
     entry = {**(extra or {}), **entry}  # ``extra`` adds feature-specific fields, never overrides a base one
@@ -264,17 +266,14 @@ def sections_to_remark(content_id: str, directory: Path | None = None) -> str | 
     return None
 
 
-# 2026-12-12: a track whose old cue deletes cannot be reconstructed: "listen to it" stays open until the person says they did.
-CUE_LISTEN_TIPO = "revisar_escuchando"   # the open marker (does not close)
-CUE_LISTENED_TIPO = "revisado"           # the person's "Ya lo revisé"
+# the old "listen to this track" card is gone (2026-12-23): an answer it recorded is still counted as used
+CUE_LISTENED_TIPO = "revisado"
 
 
-def pending_listen(content_id: str, directory: Path | None = None) -> dict | None:
-    """The open "listen to this track" marker, or None (never recorded, or already answered)."""
-    decisions = load(content_id, directory)
-    if any(d["kind"] == "cue" and d["tipo"] == CUE_LISTENED_TIPO for d in decisions):
-        return None
-    return next((d for d in decisions if d["kind"] == "cue" and d["tipo"] == CUE_LISTEN_TIPO), None)
+def grid_left_as_is(content_id: str, grid_fingerprint_value: str | None, directory: Path | None = None) -> bool:
+    """True while the person's "leave the grid as it is" was given for the grid the track still has."""
+    return any(d["kind"] == "grilla" and d["closes"] and d.get("grid_fingerprint") == grid_fingerprint_value
+               for d in load(content_id, directory))
 
 
 def record_cue_delete(content_id: str, seconds: float, grid_beat_index: int, state_bits: str, grid_fingerprint_value: str | None,

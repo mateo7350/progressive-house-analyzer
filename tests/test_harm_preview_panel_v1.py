@@ -202,7 +202,7 @@ class SectionsAndPhaDecidedPanel(unittest.TestCase):
         pl["harm_review_flags"] = {"nonadjacent_tie": [{"start_seconds": 130.0}, {"start_seconds": 290.0}]}
         pl["harm_compressed"] = True
         kinds = [n["kind"] for n in hpp.build_panel(content_id="1", plan=pl, grid=grid(), live_cues=[], write_report=None, decisions_dir=self.dec)["phaDecided"]]
-        self.assertEqual(kinds, ["voz_reemplazada", "cue_reemplazado", "borrado_mantenido", "empate_lejano", "compresion"])
+        self.assertEqual(kinds, ["voz_reemplazada", "cue_reemplazado", "empate_lejano", "compresion"])
 
     def test_pha_decided_gives_the_real_reasons(self):
         pl = plan()

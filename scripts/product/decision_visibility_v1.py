@@ -11,11 +11,10 @@ A conflict with none of the three is a MUTE conflict: a final state nobody can s
 (a new kind in human_decisions_v1.KINDS fails the test until it has a handler here).
 
 What each kind's destination is TODAY:
-  cue     -> question (cue_conflict: "Mantener mi borrado" / "Aceptar el cue nuevo") while the plan carries
-             ``human_cue_decision_conflicts``; replaced (``human_cue_replaced``, with reason) for a hand-moved/pinned cue
-             or an old phase shift.
+  cue     -> retained for a delete (it always wins; "Qué decidió PHA" lists it with "Volver a poner el cue"); replaced
+             (``human_cue_replaced``, with reason) for a hand-moved/pinned cue or an old phase shift.
   compas  -> question while the track still has a blocked compás question.
-  frase   -> question while the plan still has an open phrase conflict.
+  frase   -> replaced, with its reason, when the new plan could not follow it.
   seccion -> question while the plan reports ``section_plan.order_conflict`` (the section screen shows it).
   voz     -> replaced (``human_vocal_replaced``) or question (``human_vocal_questions``) for an old Vocales-era answer;
              retained for an answer the plan could not apply to a block (``human_vocal_conflicts``: the windows moved and
@@ -88,7 +87,7 @@ def _cue_destination(decision: dict, plan: dict, doc: dict) -> str | None:
         return RETAINED  # a migrated (wrong) position: never applied, the track screen says so ("migracion_anulada")
     conflicts = plan.get("human_cue_decision_conflicts") or []
     if any(c.get("kind") == "delete_overridden" for c in conflicts):
-        return QUESTION
+        return RETAINED  # the delete is honoured: the track says so and offers to put the cue back
     # a hand-moved/pinned cue or an old phase shift: replaced by the new plan, with its reason on the plan (a plan stored
     # before 2026-12-09 only lists them as conflicts: they are shown as replaced too, never asked)
     return REPLACED if (plan.get("human_cue_replaced") or conflicts) else None
@@ -106,9 +105,11 @@ def _compas_destination(decision: dict, plan: dict, doc: dict) -> str | None:
 
 
 def _frase_destination(decision: dict, plan: dict, doc: dict) -> str | None:
-    if (plan.get("unified_phase") or {}).get("phrase_status") == "conflicto":
-        return QUESTION
     return REPLACED if _phase_replaced("frase", plan) else None
+
+
+def _grilla_destination(decision: dict, plan: dict, doc: dict) -> str | None:
+    return RETAINED  # nothing in the plan consumes it, so it is never in conflict
 
 
 def _seccion_destination(decision: dict, plan: dict, doc: dict) -> str | None:
@@ -122,6 +123,7 @@ DESTINATIONS: dict[str, Callable[[dict, dict, dict], str | None]] = {
     "compas": _compas_destination,
     "frase": _frase_destination,
     "seccion": _seccion_destination,
+    "grilla": _grilla_destination,
 }
 
 

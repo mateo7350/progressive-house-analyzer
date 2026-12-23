@@ -310,6 +310,66 @@ class TrackEntryTests(unittest.TestCase):
         finally:
             Path(path).unlink()
 
+    def _written(self, plan=VALID_PLAN):
+        """A track with a current plan that PHA has already written: (audio path, the cues Rekordbox holds)."""
+        import harm_write_v1 as hw
+        import track_fingerprint_v1 as tf
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(b"x")
+            path = f.name
+        self.addCleanup(Path(path).unlink)
+        hps.save_plan("1", plan, tf.compute_fingerprints("1", path, GRID, self.decisions_dir), self.store_dir)
+        cues = hw.plan_to_cues(plan, [])
+        ra.save_write_snapshot("1", cues, self.snapshot_dir)
+        self.adapter.seed_cues("1", cues)
+        return path
+
+    def _entry(self, path):
+        return hr.track_entry("1", "Track", path, GRID, self.adapter, self.store_dir, self.decisions_dir, self.snapshot_dir)
+
+    def _make_stale(self):
+        doc = hps.load("1", self.store_dir)
+        hps.save_plan("1", doc["plan"], dict(doc["fingerprints"], code_fingerprint="another-version"), self.store_dir)
+
+    def test_a_stale_plan_rekordbox_already_holds_stays_written(self):
+        path = self._written()
+        self._make_stale()
+        entry = self._entry(path)
+        self.assertEqual((entry["status"], entry["writtenMatches"], entry["wouldWrite"]), (hps.DESACTUALIZADO, True, None))
+
+    def test_a_stale_plan_rekordbox_does_not_hold_is_not_written(self):
+        path = self._written()
+        self.adapter.seed_cues("1", [])
+        ra.save_write_snapshot("1", [], self.snapshot_dir)
+        self._make_stale()
+        self.assertFalse(self._entry(path)["writtenMatches"])
+
+    def test_a_written_track_says_why_it_is_ready_to_write_again(self):
+        path = self._written()
+        self.assertIsNone(self._entry(path)["writeReason"])
+        doc = hps.load("1", self.store_dir)
+        moved = {**VALID_PLAN, "projected_cues": [{"start_seconds": 4.0, "state_bits": "100", "state_scheme": "HARM"}]}
+        hps.save_plan("1", moved, doc["fingerprints"], self.store_dir)
+        entry = self._entry(path)
+        self.assertEqual((entry["wouldWrite"], entry["writeReason"]), (True, "Ya estaba escrito: se mueve 1 cue."))
+
+    def test_a_track_never_written_needs_no_reason(self):
+        path = self._written()
+        self.adapter.seed_cues("1", [])
+        ra.save_write_snapshot("1", [], self.snapshot_dir)
+        entry = self._entry(path)
+        self.assertEqual((entry["wouldWrite"], entry["writeReason"]), (True, None))
+
+    def test_only_music_planned_after_the_list_was_written_recalculates_on_its_own(self):
+        import recalc_baseline_v1 as rcb
+        path = self._written()
+        self.assertFalse(self._entry(path)["autoRecalc"])  # no list yet: nothing on its own
+        self.assertEqual(rcb.ensure(self.store_dir), {"1"})
+        hps.save_plan("2", VALID_PLAN, {"content_id": "2"}, self.store_dir)
+        self.assertEqual(rcb.ensure(self.store_dir), {"1"})  # written once
+        self.assertFalse(self._entry(path)["autoRecalc"])
+        self.assertTrue(rcb.recalculates_alone("2", rcb.load(self.store_dir)))
+
     def test_would_write_is_unknown_when_there_is_no_vigente_plan(self):
         entry = hr.track_entry("1", "Track", "/no/such/file.wav", None, self.adapter, self.store_dir, self.decisions_dir, self.snapshot_dir)
         self.assertIsNone(entry["wouldWrite"])

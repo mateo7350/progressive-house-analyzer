@@ -21,9 +21,10 @@ def decision(kind, answer="si", status="conflicto", **extra):
 VISIBLE = {
     "cue": {"plan": {"human_cue_decision_conflicts": [{"kind": "delete_overridden", "human_time": 10.0}]}},
     "compas": {"plan": None, "blocked_info": {"bar_status": "conflicto"}},
-    "frase": {"plan": {"unified_phase": {"phrase_status": "conflicto"}}},
+    "frase": {"plan": {"human_phase_replaced": [{"kind": "frase", "reason": "x"}]}},
     "seccion": {"plan": {"section_plan": {"order_conflict": True}}},
 }
+HOW = {"cue": dv.RETAINED, "compas": dv.QUESTION, "frase": dv.REPLACED, "seccion": dv.QUESTION}
 MUTE = {k: {"plan": {"unified_phase": {"phrase_status": "confirmado"}, "section_plan": {"order_conflict": False}}, "blocked_info": None}
         for k in ("cue", "compas", "frase", "seccion", "voz")}
 
@@ -39,7 +40,7 @@ class ConflictsHaveAVisibleDestinationTests(unittest.TestCase):
         for kind, doc in VISIBLE.items():
             with self.subTest(kind=kind):
                 d = decision(kind)
-                self.assertEqual(dv.destination_of(d, doc), dv.QUESTION)
+                self.assertEqual(dv.destination_of(d, doc), HOW[kind])
                 self.assertEqual(dv.silent_conflicts("1", doc, [d]), [])
 
     def test_the_check_really_finds_a_mute_conflict_for_every_kind(self):
@@ -126,7 +127,7 @@ class SweepTests(unittest.TestCase):
         self._conflict("b", "voz", "no")
         r = dv.sweep(self.store, self.dec)
         self.assertEqual(r["conflicts"], 3)
-        self.assertEqual(r["visible"], {("cue", "question"): 1})
+        self.assertEqual(r["visible"], {("cue", "retained"): 1})
         self.assertEqual(r["silent_by_kind"], {"voz": 2})
         self.assertEqual({s["content_id"] for s in r["silent"]}, {"b"})
 

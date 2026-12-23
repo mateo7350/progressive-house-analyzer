@@ -18,7 +18,6 @@ except ImportError as e:
 
 import decision_visibility_v1 as dvz  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
-import review_questions_v1 as rqv  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
 from venv_guard import skip_module_if_missing  # noqa: E402
 
@@ -66,23 +65,19 @@ class CueDeleteTests(unittest.TestCase):
         self.assertEqual(result["conflicts"], [])
         self.assertIsNone(result["kept"][0]["removed_cue_time"])
 
-    def test_another_colour_there_is_still_removed_and_asked(self):
+    def test_another_colour_there_is_still_removed(self):
         self.quit_cue(100.0, "100")
         times, result = self.apply(plan((0.0, "000"), (100.0, "300")))
         self.assertEqual(times, [0.0])
         [c] = result["conflicts"]
         self.assertEqual((c["kind"], c["today_state_bits"], c["old_system"]), ("delete_overridden", "300", False))
-        self.assertIn("El plan de hoy pone ahí un cue amarillo", rqv.cue_conflict_text(c))
 
-    def test_a_delete_still_to_be_confirmed_is_asked_with_its_date_and_honoured_meanwhile(self):
+    def test_a_delete_still_to_be_confirmed_is_honoured(self):
         hd.record("1", "cue", grid_beat_index=200, seconds=100.0, plan_origin=0, question="q", answer="si",
                   tipo=hd.CUE_DELETE_TIPO, directory=self.dir,
                   extra={"state_bits": None, "needs_confirmation": True, "deleted_on": "2026-09-29T21:00:00"})
         times, result = self.apply(plan((0.0, "000"), (100.0, "100")))
         self.assertEqual(times, [0.0])
-        text = rqv.cue_conflict_text(result["conflicts"][0])
-        self.assertIn("el 29/9 (sobre el sistema de colores anterior)", text)
-        self.assertIn("se respeta tu borrado", text)
 
     def test_mantener_stops_asking_and_aceptar_brings_the_cue_back(self):
         for answer, expected in (("mantener_borrado", [0.0]), ("aceptar_nuevo", [0.0, 100.0])):

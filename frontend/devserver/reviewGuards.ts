@@ -245,18 +245,12 @@ function validateDecisionRequest(body: Record<string, unknown>): { ok: true; pay
     if (body.answer !== 'si' && body.answer !== 'no' && body.answer !== 'no_se_puede') return bad('BAD_REQUEST', T.server.reviewGuards.answerDebeSerSiNo)
     return { ok: true, payload: { kind, contentId, spans: clean, answer: body.answer, recompute: true } }
   }
-  if (kind === 'cue_conflict') {
+  if (kind === 'grilla') {
+    // "Dejarla así": the cues go on the grid as it is (the other way out is fix-grid)
     const e = needContentId()
     if (e) return e
-    if (!isFiniteNumber(body.humanTime)) return bad('BAD_REQUEST', T.server.reviewGuards.faltaHumantimeSegundos)
-    if (body.answer !== 'mantener_borrado' && body.answer !== 'aceptar_nuevo') return bad('BAD_REQUEST', T.server.reviewGuards.answerDebeSerMantenerBorrado)
-    return { ok: true, payload: { kind, contentId, humanTime: body.humanTime, answer: body.answer, recompute: true } }
-  }
-  if (kind === 'revisar') {
-    // "Ya lo revisé": closes the track's "listen to it" card
-    const e = needContentId()
-    if (e) return e
-    return { ok: true, payload: { kind, contentId, recompute: true } }
+    if (body.answer !== 'dejar_asi') return bad('BAD_REQUEST', T.server.reviewGuards.tipoDeDecisionDesconocido)
+    return { ok: true, payload: { kind, contentId, answer: 'dejar_asi', recompute: true } }
   }
   if (kind === 'secciones') {
     // the 4 transitions of one track saved TOGETHER: one request, one recalculation

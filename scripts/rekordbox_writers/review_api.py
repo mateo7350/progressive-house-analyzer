@@ -615,27 +615,16 @@ def _cmd_decision(req: dict) -> dict:
             raise ApiError("BAD_REQUEST", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionIds": ids, "answer": answer,
                "message": TXT.review_api.guardado_se_recalcula_con_tu})
-    if kind == "cue_conflict":
+    if kind == "grilla":
         content_id = str(req.get("contentId") or "")
-        human_time, answer = req.get("humanTime"), req.get("answer")
-        if not content_id or human_time is None or answer not in rqv.hd.CUE_CONFLICT_ANSWERS:
-            raise ApiError("BAD_REQUEST", "Falta contentId, humanTime o answer ('mantener_borrado'/'aceptar_nuevo').")
+        if not content_id or req.get("answer") != rqv.hd.GRID_LEAVE:
+            raise ApiError("BAD_REQUEST", "Falta contentId o answer ('dejar_asi').")
         try:
-            entry = rqv.answer_cue_conflict(content_id, float(human_time), answer)
+            entry = rqv.answer_grid_leave(content_id)
         except ValueError as exc:
             raise ApiError("BAD_REQUEST", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
                "message": TXT.review_api.guardado_se_recalcula_con_tu})
-    if kind == "revisar":
-        content_id = str(req.get("contentId") or "")
-        if not content_id:
-            raise ApiError("BAD_REQUEST", "Falta contentId.")
-        try:
-            entry = rqv.answer_listen(content_id)
-        except ValueError as exc:
-            raise ApiError("BAD_REQUEST", str(exc))
-        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": "revisado",
-               "message": "Listo: marcado como revisado."})
     if kind == "cue_delete":
         key, seconds = str(req.get("key") or ""), req.get("seconds")
         if not key or seconds is None:
