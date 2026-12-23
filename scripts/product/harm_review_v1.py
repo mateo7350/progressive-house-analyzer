@@ -176,8 +176,12 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
              "summary": {"blockers": [], "reviews": [], "auto_eligible": False, "doubt_score": 0}}
     # the 4 energy-section transitions: nothing marked / some / all four decided (marked or "this track
     # does not have it"). Decisions exist independently of the plan, so EVERY entry carries it.
-    decided = [d is not None for d in hd.section_decisions(str(content_id)).values()]
+    sections = hd.section_decisions(str(content_id))
+    decided = [d is not None for d in sections.values()]
     entry["sectionsState"] = "completas" if all(decided) else ("parciales" if any(decided) else "sin_marcar")
+    marked = [t for t, d in sections.items() if d and d["answer"] == "marcado"]
+    # one section per mark, plus the Intro (the start of the track) when "Intro → Build Up" is marked and all four are answered
+    entry["sectionCount"] = len(marked) + (1 if all(decided) and "intro_buildup" in marked else 0)
     remark = hd.sections_to_remark(str(content_id))
     entry["padNotes"] = [remark] if remark else []
     if st["status"] != hps.VIGENTE:

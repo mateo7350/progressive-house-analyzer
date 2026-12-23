@@ -1,158 +1,158 @@
-// PREPARE - the three zones of the review queue (Para revisar / Listos para escribir / Avisos, ReviewSection.tsx)
-// and the files still to analyze (UnanalyzedTracksSection.tsx). Writing to Rekordbox is a separate, explicit step.
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
-import { colors, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
+// PREPARAR: a list of what is left (PrepareList), one track at a time showing only the step it is on (TrackScreen), and one
+// screen that writes (WriteScreen). Where each track stands is decided in ONE place: steps.ts. Writing to Rekordbox is always a
+// separate, explicit step.
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
-import { useAvailableListHeight } from '../app/useAvailableListHeight'
+import PrepareList, { type ListTab, type Row } from './PrepareList'
+import TrackScreen from './TrackScreen'
+import WriteScreen from './WriteScreen'
+import { useLoopState } from './loopState'
 import { scanNewOfficialLibrary, type LibraryScanResult } from './newLibraryScan'
-import ReviewSection, { type ReviewState, type DudasState } from './ReviewSection'
-import { AudioExclusivityContext, useAudioExclusivity } from './audioExclusivity'
-import UnanalyzedTracksSection from './UnanalyzedTracksSection'
-import { zoneCounts, type AvisoCode, type QueueKind } from './reviewLogic'
-import ZonesBar, { type Zone } from './ZonesBar'
+import { ALL_GROUP, filterByGroup, loadPersistedPlaylistFilter, resolveInitialGroup, savePersistedPlaylistFilter } from './playlistLogic'
+import { useRecalc, type DudasState, type ReviewState } from './reviewState'
+import { questionsByTrack, trackProgress, type StepKind } from './steps'
 import { confirmLeaveMarks } from './unsavedMarks'
+import { faint } from './ui'
 import { T } from '../texts'
 
-type PrepTab = 'finder' | 'review' | 'escribir' | 'avisos'
-// The three zones (Para revisar / Listos para escribir / Avisos) are always on screen as cards (ZonesBar); this is the tool beside them.
-const PREP_TABS: Array<{ id: 'finder'; label: string }> = [{ id: 'finder', label: T.prepare.prepareView.sinAnalizar }]
-const ZONE_OF_TAB: Partial<Record<PrepTab, Zone>> = { review: 'revisar', escribir: 'escribir', avisos: 'avisos' }
+/** The order pending things are done in: grid / compás → sections → phrase → voice → too many cues → the rest. */
+const STEP_ORDER: StepKind[] = ['grilla', 'compas', 'secciones', 'frase', 'voz', 'cues', 'abrir', 'revisar', 'manual', 'analizar', 'importar', 'sin_analisis']
+const rank = (s: StepKind) => (STEP_ORDER.indexOf(s) + 1) || STEP_ORDER.length + 1
 
 export default function PrepareView({ review, dudas }: { review: ReviewState; dudas: DudasState }) {
   // `review` and `dudas` come from AppShell (never unmounted): leaving Preparar and coming back does not pay the
   // costly fetch again.
-  const [prepTab, setPrepTab] = useState<PrepTab>('review')
-  // another tab unmounts the open track: with unsaved section marks, ask first
-  const goTab = (tab: PrepTab, before?: () => void) => {
-    if (tab !== prepTab && !confirmLeaveMarks()) return
-    before?.()
-    setPrepTab(tab)
+  const [tab, setTab] = useState<ListTab>('falta')
+  const [writeView, setWriteView] = useState(false)
+  const [query, setQuery] = useState('')
+  const [chosenPlaylist, setChosenPlaylist] = useState<string | null>(loadPersistedPlaylistFilter)
+  const playlist = resolveInitialGroup(review.groups, chosenPlaylist)
+  const choosePlaylist = (id: string) => {
+    setChosenPlaylist(id)
+    savePersistedPlaylistFilter(id === ALL_GROUP ? null : id)
   }
-  // what the list of each zone is narrowed to (a pill of its card)
-  const [kindFilter, setKindFilter] = useState<QueueKind | null>(null)
-  const [avisoFilter, setAvisoFilter] = useState<AvisoCode | null>(null)
-  const zoneCountsNow = useMemo(() => zoneCounts(review.entries, dudas.questions), [review.entries, dudas.questions])
-  const questionsReady = !dudas.loading && (Object.keys(dudas.optionsByKind).length > 0 || dudas.error !== null)
-  const [scanning, setScanning] = useState(false)
+
+  const byTrack = useMemo(() => questionsByTrack(dudas.questions), [dudas.questions])
+  const rows = useMemo((): Row[] => review.entries.map((entry) => ({ entry, progress: trackProgress(entry, entry.contentId ? byTrack[entry.contentId] ?? [] : []) })), [review.entries, byTrack])
+  const scoped = useMemo(() => {
+    const inScope = new Set(filterByGroup(review.entries, playlist).map((e) => e.key))
+    return rows.filter((r) => inScope.has(r.entry.key))
+  }, [rows, review.entries, playlist])
+  const needle = query.trim().toLowerCase()
+  const matches = (r: Row) => !needle || r.entry.name.toLowerCase().includes(needle)
+  const falta = scoped.filter((r) => r.progress.group === 'falta' && matches(r))
+    .sort((a, b) => rank(a.progress.step) - rank(b.progress.step) || a.entry.name.localeCompare(b.entry.name))
+  const completos = scoped.filter((r) => r.progress.group === 'completos' && matches(r))
+  const errors = scoped.filter((r) => r.progress.group === 'error' && matches(r))
+  const ready = scoped.filter((r) => r.progress.group === 'listos').map((r) => r.entry)
+  const preparingCount = rows.filter((r) => r.progress.group === 'preparando').length
+  const loading = !review.loaded || !dudas.loaded
+
+  const open = review.entries.find((e) => e.key === review.selectedKey) ?? null
+  const openRow = rows.find((r) => r.entry.key === review.selectedKey) ?? null
+
+  // ---- plans being recalculated --------------------------------------------------------------------------------
+  const { refresh: refreshList, loadPreview, select } = review
+  const openKey = open?.inRekordbox ? open.key : null
+  const recalc = useRecalc(!!open && (!!open.planMissing || (open.status === 'desactualizado' && !open.manualEdit)), preparingCount, () => {
+    void refreshList()
+    void dudas.refresh()
+    if (openKey) void loadPreview(openKey)
+  })
+
+  // ---- the line of pending tracks: "Track 2 de 7", «Siguiente track» -------------------------------------------
+  // the line is the pending list as it was when the first track was opened: answering does not reshuffle it
+  const [queue, setQueue] = useState<string[]>([])
+  const faltaKeys = falta.map((r) => r.entry.key)
+  const line = open && queue.includes(open.key) ? queue : faltaKeys
+  const at = open ? line.indexOf(open.key) : -1
+  const pending = new Set(faltaKeys)
+  const nextKey = [...line.slice(at + 1), ...line.slice(0, Math.max(at, 0))].find((k) => k !== open?.key && pending.has(k)) ?? null
+  const next = review.entries.find((e) => e.key === nextKey) ?? null
+
+  const openTrack = useCallback((key: string) => {
+    if (!confirmLeaveMarks()) return
+    setQueue((q) => (q.includes(key) ? q : faltaKeys))
+    select(key)
+  }, [faltaKeys, select])
+  const toList = () => {
+    if (!confirmLeaveMarks()) return
+    setQueue([])
+    setWriteView(false)
+    select(null)
+  }
+  const toReady = () => {
+    if (!confirmLeaveMarks()) return
+    select(null)
+    setWriteView(true)
+  }
+
+  // ---- loop playlists: only read when a screen shows them -------------------------------------------------------
+  const loops = useLoopState((writeView && !open) || openRow?.progress.step === 'completo')
+  const loopNames = !open ? null : loops.state
+    ? loops.state.playlists.filter((p) => p.willBeCreated && p.entries.some((e) => e.contentId === open.contentId)).map((p) => p.name)
+    : loops.error ? [] : null
+
+  // ---- Ctrl+Z = «Deshacer»: the last answer of this session, and back to its track. Not while typing. -------------
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return
+      const el = e.target as HTMLElement | null
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
+      e.preventDefault()
+      void dudas.undoLast().then((contentId) => {
+        const entry = contentId ? review.entries.find((x) => x.contentId === contentId) : null
+        if (entry && entry.key !== review.selectedKey) openTrack(entry.key)
+      })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  // ---- the new-music folder -------------------------------------------------------------------------------------
   const [scanError, setScanError] = useState<string | null>(null)
-  const [scanInfo, setScanInfo] = useState<Pick<LibraryScanResult, 'configured' | 'libraryPath' | 'filesFound' | 'invalid'> | null>(null)
-
-  // Finder's own content (rescan header + "Tracks sin analizar") is naturally short - wrapping it in the same
-  // fixed-height, own-scrollbar box as the Library and Review lists (instead of letting it end wherever its
-  // content happens to end) is what makes the four look like the same height at a glance instead of Finder
-  // reading as a half-empty page next to the other three.
-  const finderRef = useRef<HTMLDivElement>(null)
-  const finderBoxRef = useRef<HTMLDivElement>(null)
-  const finderBoxHeight = useAvailableListHeight(finderRef, finderBoxRef)
-
-  // One audio-exclusivity registry for the whole page: "Para revisar"'s cue player and "Vocales"'s question/batch
-  // players all share it, so playing a clip in one section always pauses whatever was playing in the other.
-  const audioExclusivity = useAudioExclusivity()
-
-  async function runScan() {
-    setScanning(true)
+  const [scan, setScan] = useState<Pick<LibraryScanResult, 'configured' | 'libraryPath' | 'filesFound' | 'invalid'> | null>(null)
+  const runScan = useCallback(async () => {
     setScanError(null)
     try {
-      const scan = await scanNewOfficialLibrary()
-      setScanInfo({ configured: scan.configured, libraryPath: scan.libraryPath, filesFound: scan.filesFound, invalid: scan.invalid })
+      const s = await scanNewOfficialLibrary()
+      setScan({ configured: s.configured, libraryPath: s.libraryPath, filesFound: s.filesFound, invalid: s.invalid })
     } catch (err) {
       setScanError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setScanning(false)
     }
-  }
-
-  useEffect(() => {
-    void runScan()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  useEffect(() => { void runScan() }, [runScan])
 
-  const newCount = review.entries.filter((e) => e.source === 'new').length
+  if (review.selectedKey) {
+    return (
+      <div style={pageContentStyle}>
+        {open && openRow && !loading ? (
+          <TrackScreen key={open.key} entry={open} progress={openRow.progress} questions={(open.contentId ? byTrack[open.contentId] : undefined) ?? []}
+            review={review} dudas={dudas} recalc={recalc} position={at >= 0 && pending.has(open.key) ? { k: at + 1, n: line.length } : null}
+            next={next} readyCount={ready.length} loopNames={loopNames} onBack={toList} onNext={() => { if (next) openTrack(next.key) }} onReady={toReady} />
+        ) : (
+          <div data-loading role="status" style={faint}>{review.error ?? dudas.error ?? T.prepare.preparar.cargando}</div>
+        )}
+      </div>
+    )
+  }
   return (
     <div style={pageContentStyle}>
-      <SectionHeader title={T.prepare.prepareView.preparar} subtitle={T.prepare.prepareView.analizarNuncaEscribeEnRekordbox} />
-
-      <ZonesBar
-        counts={zoneCountsNow}
-        active={ZONE_OF_TAB[prepTab] ?? null}
-        ready={questionsReady}
-        onZone={(z) => goTab(z === 'revisar' ? 'review' : z)}
-        onKind={(k) => goTab('review', () => setKindFilter(k))}
-        onAviso={(c) => goTab('avisos', () => setAvisoFilter(c))}
-        extra={PREP_TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => goTab(t.id)}
-            style={prepTab === t.id ? { ...buttonPrimary, flex: 'none', padding: '5px 18px', fontSize: 12 } : { ...buttonPrimary, flex: 'none', padding: '5px 18px', fontSize: 12, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim }}
-          >
-            {t.label}
-          </button>
-        ))}
-      />
-
-
-      {/* key={prepTab} replays the pha-enter fade-in (motion.css) on every tab switch. */}
-      <div key={prepTab} className="pha-enter">
-      {prepTab === 'finder' && (
-        <div ref={finderRef}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-            <button
-              onClick={runScan}
-              disabled={scanning}
-              style={{ ...(scanning ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', gap: 6, background: scanning ? undefined : 'transparent', border: `1px solid ${colors.inputBorder}`, color: scanning ? undefined : colors.textDim }}
-            >
-              <RefreshCw size={12} />
-              {scanning ? T.prepare.prepareView.buscando : T.prepare.prepareView.volverARevisarLaCarpeta}
-            </button>
-            {scanInfo?.configured && (
-              <span style={{ fontSize: 10.5, color: colors.textFaint }}>
-                {scanInfo.libraryPath} · {newCount} {T.common.elegir.temaTemas(newCount === 1)} · {scanInfo.filesFound} {scanInfo.filesFound === 1 ? T.prepare.prepareView.archivoRevisado : T.prepare.prepareView.archivosRevisados}
-                {scanInfo.invalid.length > 0 && T.prepare.prepareView.conProblemas(scanInfo.invalid.length)}
-              </span>
-            )}
-            {scanInfo && !scanInfo.configured && <span style={{ fontSize: 10.5, color: colors.warn }}>{T.prepare.prepareView.faltaElegirLaCarpetaDe}</span>}
-          </div>
-          {scanError && <div style={{ color: colors.danger, fontSize: 12, marginBottom: 10 }}>{scanError}</div>}
-          <div ref={finderBoxRef} style={{ maxHeight: finderBoxHeight, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.bg, padding: 16 }}>
-            {/* 2026-10-07: "Analizar todos" now just enqueues on the shared server-side queue and returns
-                immediately - there is no longer a single "this one track just finished" moment in THIS
-                component to trigger review.refresh() from (tracks can finish long after the user has navigated
-                away). Use the "Actualizar" button once a track shows "done" in the shared AnalysisRunsBar. */}
-            <UnanalyzedTracksSection />
-            {scanInfo && scanInfo.invalid.length > 0 && (
-              <div style={{ fontSize: 10.5, color: colors.textFaint, lineHeight: 1.6 }}>
-                {scanInfo.invalid.map((e) => (
-                  <div key={e.path}>
-                    ⚠ {e.reason.replace(/_/g, ' ')}: {e.path}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+      {writeView ? (
+        <WriteScreen tracks={ready} review={review} loops={loops} onBack={toList} onOpen={(key) => { setWriteView(false); openTrack(key) }}
+          onUndone={() => void dudas.refresh()} />
+      ) : (
+        <>
+          <SectionHeader title={T.prepare.preparar.titulo} subtitle={T.prepare.preparar.subtitulo} />
+          <PrepareList loading={loading} loadError={review.error ?? dudas.error} tab={tab} onTab={setTab}
+            falta={falta} completos={completos} errors={errors} readyCount={ready.length} preparingCount={preparingCount}
+            onOpen={openTrack} onReady={toReady} query={query} onQuery={setQuery}
+            groups={review.playlistsAvailable ? review.groups : []} playlist={playlist} onPlaylist={choosePlaylist}
+            onRefresh={() => { void refreshList(); void dudas.refresh(); void runScan() }} refreshing={review.loading}
+            onRemoved={review.removeEntries} scan={scan} scanError={scanError} newCount={review.entries.filter((e) => e.source === 'new').length} />
+        </>
       )}
-
-      {prepTab === 'review' && (
-        <AudioExclusivityContext.Provider value={audioExclusivity}>
-          <ReviewSection state={review} dudas={dudas} kindFilter={kindFilter} onKindFilter={setKindFilter} />
-        </AudioExclusivityContext.Provider>
-      )}
-
-      {prepTab === 'escribir' && (
-        <AudioExclusivityContext.Provider value={audioExclusivity}>
-          <ReviewSection state={review} dudas={dudas} view="escribir" />
-        </AudioExclusivityContext.Provider>
-      )}
-
-      {prepTab === 'avisos' && (
-        <AudioExclusivityContext.Provider value={audioExclusivity}>
-          <ReviewSection state={review} dudas={dudas} view="avisos" avisoFilter={avisoFilter} onAvisoFilter={setAvisoFilter} />
-        </AudioExclusivityContext.Provider>
-      )}
-
-      </div>
-
     </div>
   )
 }

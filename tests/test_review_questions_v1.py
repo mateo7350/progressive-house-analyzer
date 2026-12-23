@@ -384,6 +384,17 @@ class AnswerUnknownTests(unittest.TestCase):
         self.assertIn("fix_grid", rq.QUESTION_OPTIONS["compas"])
 
 
+class UndoAMovedMarkTests(unittest.TestCase):
+    def test_a_mark_moved_from_a_question_can_be_undone_and_a_saved_mark_cannot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            rq.answer_section_question("1", "buildup_main", "marcado", seconds=60.0, decisions_dir=d)
+            self.assertEqual(rq.hd.revoke_last("1", d), [])
+            rq.answer_section_question("1", "buildup_main", "marcado", seconds=64.0, decisions_dir=d, from_question=True)
+            self.assertEqual([x["seconds"] for x in rq.hd.revoke_last("1", d)], [64.0])
+            self.assertEqual(rq.hd.section_decisions("1", d)["buildup_main"]["seconds"], 60.0)
+
+
 class GridLeftAsItIsTests(unittest.TestCase):
     """"Dejarla así": closes the question for THAT grid; a new grid asks again."""
 

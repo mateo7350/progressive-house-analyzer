@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { PLAN_STATUSES, DUDA_KINDS } from '../../src/api/reviewSchemas'
-import { classifyStatus } from '../../src/prepare/reviewLogic'
+import { trackProgress } from '../../src/prepare/steps'
 
 const FRONTEND = process.cwd()
 const REPO = join(FRONTEND, '..')
@@ -99,7 +99,7 @@ function nodeCalledCommands(): Set<string> {
 }
 
 /** rekordbox-review routes the Node plugin serves itself (not forwarded to Python). */
-const NODE_NATIVE_REVIEW_ROUTES = ['cue-audio']
+const NODE_NATIVE_REVIEW_ROUTES = ['cue-audio', 'recalculate', 'recalc-status']
 
 // ---------------------------------------------------------------------------------------------------- allowlists
 // Each exception has to say WHY it is fine for the other side to be silent - an unexplained leftover fails the test.
@@ -182,16 +182,14 @@ test('the retired vocal-* commands are gone everywhere', () => {
   }
 })
 
-test('the plan statuses the app knows are exactly the ones the backend can store, each classified into exactly one class', () => {
+test('the plan statuses the app knows are exactly the ones the backend can store, each with a step in Preparar', () => {
   const py = read(join(REPO, 'scripts', 'product', 'harm_plan_store_v1.py'))
   const backend = [...py.matchAll(/^(?:VIGENTE|DESACTUALIZADO|PENDIENTE|FALLO|BLOQUEADO|NO_IMPORTADO) = "([a-z_]+)"/gm)].map((m) => m[1] as string).sort()
   assert.equal(backend.length, 6, 'found the 6 status constants in harm_plan_store_v1.py')
   assert.deepEqual([...PLAN_STATUSES].sort(), backend, 'PLAN_STATUSES (frontend) must equal the statuses harm_plan_store_v1 defines')
-  const classes = PLAN_STATUSES.map((s) => classifyStatus(s))
-  assert.equal(classes.filter((c) => c === 'al_dia').length, 1, 'only vigente is al_dia')
-  assert.equal(classifyStatus('bloqueado'), 'duda')
-  assert.equal(classifyStatus('fallo'), 'error')
-  assert.equal(classifyStatus('pendiente_de_reanalisis'), 'aviso_proceso')
+  // every status lands on a step of Preparar (an unknown one would fall through to nothing)
+  const entry = { flags: [], hasGrid: true, eligible: false, wouldWrite: null, manualEdit: false, audioMissing: false, planMissing: false }
+  for (const status of PLAN_STATUSES) assert.ok(trackProgress({ ...entry, status }, []).step, status)
 })
 
 test('the question kinds the app knows are the kinds the backend declares options for', () => {

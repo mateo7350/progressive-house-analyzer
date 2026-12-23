@@ -10,7 +10,7 @@
 import type { PLAN_STATUSES } from '../api/reviewSchemas'
 import { T } from '../texts'
 
-export type Severity = 'blocker' | 'review' | 'info' | 'retained'
+type Severity = 'blocker' | 'review' | 'info' | 'retained'
 type DecisionStatus = 'pending' | 'approved' | 'corrected'
 
 export interface ReviewFlag {
@@ -27,7 +27,7 @@ type CueOverride = { action: 'move'; bars: number } | { action: 'delete' }
  * mixed by real (contentId, seconds) position - never a cuadratura index. melody/rhythm (H/V/R) are GONE;
  * see review_questions_v1.open_dudas_questions()'s own docstring (the backend's one source of truth for
  * this shape) for why. */
-type DudaKind = 'compas' | 'frase' | 'voz' | 'cue_conflict' | 'revisar' | 'grilla'
+export type DudaKind = 'compas' | 'frase' | 'voz' | 'grilla'
 
 export interface DudaCandidate {
   bar_residue?: number
@@ -63,11 +63,10 @@ export interface DudaQuestion {
   realCoverage?: number | null
   /** an old-era answer this question is about, e.g. "el 28/9 dijiste «hay voz» en 2:10–2:26" */
   context?: string
-  // cue_conflict only
-  conflictKind?: string
-  /** when you deleted a cue here (seconds), and where the new plan wants one */
-  humanTime?: number
-  newCueSeconds?: number
+  // voz only: what each answer would do on this track
+  effects?: Record<'si' | 'no' | 'no_se_puede', { color: string; cue: boolean }>
+  // frase only: the one mark that does not agree with the others, and where it would go
+  dissent?: { tipo: string; section: string; seconds: number; moveToSeconds: number | null; bars: number } | null
   // grilla only: how the real kicks sit against the Rekordbox grid, and where its first beat should be
   gridKind?: string
   calibratedMs?: number
@@ -75,16 +74,6 @@ export interface DudaQuestion {
   proposedFirstBeatMs?: number | null
   proposedLabel?: string | null
 }
-
-const DUDA_KIND_LABEL: Record<DudaKind, string> = {
-  compas: T.prepare.reviewLogic.compas, frase: T.prepare.reviewLogic.frase, voz: T.prepare.reviewLogic.voz, cue_conflict: T.prepare.reviewLogic.conflictoDeCue, revisar: T.prepare.reviewLogic.revisarEscuchando, grilla: T.prepare.reviewLogic.grilla,
-}
-
-/** Every kind of question the person can be asked: the backend's four, plus the one the compression could not solve
- * (a track that still has more cues than Rekordbox admits - it is answered by choosing which cue to remove). */
-export type QueueKind = DudaKind | 'over_limit'
-export const QUEUE_KINDS: readonly QueueKind[] = ['compas', 'frase', 'voz', 'cue_conflict', 'revisar', 'grilla', 'over_limit']
-export const QUEUE_KIND_LABEL: Record<QueueKind, string> = { ...DUDA_KIND_LABEL, over_limit: T.prepare.reviewLogic.demasiadosCues }
 
 export interface DecisionData {
   status: DecisionStatus
@@ -104,36 +93,19 @@ export interface PhraseInfo {
 }
 
 /** Every status a plan can have - single source: the zod enum in api/reviewSchemas (PLAN_STATUSES). */
-export type PlanStatus = (typeof PLAN_STATUSES)[number]
-
-/** The four things a plan status can MEAN for the person looking at the list. Exactly one per status, no default. */
-export type StatusClass =
-  | 'duda'          // something the person can resolve (bloqueado: a compás question is open)
-  | 'aviso_proceso' // something has to be DONE, but it is not a question (import / analyze / wait for the recalculation)
-  | 'error'         // the system failed: shown as an error, never as "all good"
-  | 'al_dia'        // vigente
-
-/** The ONE classification of a plan status. The `never` in the default branch makes this fail to COMPILE when a new
- * status is added to PLAN_STATUSES without being classified here - the bug it replaces (a blocked track falling into
- * "Sin dudas") came from deciding by elimination: whatever was not recognised silently counted as fine. */
-export function classifyStatus(status: PlanStatus): StatusClass {
-  switch (status) {
-    case 'bloqueado': return 'duda'
-    case 'pendiente_de_reanalisis': return 'aviso_proceso' // "importá o analizá en Rekordbox"
-    case 'no_importado_a_rekordbox': return 'aviso_proceso'
-    case 'desactualizado': return 'aviso_proceso' // nothing recalculates it on its own: an answer or saved sections do
-    case 'fallo': return 'error'
-    case 'vigente': return 'al_dia'
-    default: {
-      const unclassified: never = status
-      return unclassified
-    }
-  }
-}
+type PlanStatus = (typeof PLAN_STATUSES)[number]
 
 export interface ReviewEntry {
   /** Energy sections (the 4 transitions): nothing marked / some / all four decided. Only for tracks with a plan. */
   sectionsState?: 'sin_marcar' | 'parciales' | 'completas'
+  /** Section hot cues the track has once written (one per mark, plus the Intro). */
+  sectionCount?: number
+  /** Why a track PHA had already written is ready to write again, in plain words. */
+  writeReason?: string | null
+  /** Out-of-date plans only: Rekordbox holds exactly what that plan says. */
+  writtenMatches?: boolean | null
+  /** True = its plan is brought up to date on its own (new music); false = when the person opens it. */
+  autoRecalc?: boolean
   /** Writing this track WOULD change Rekordbox (dry_run's WOULD_WRITE); false = Rekordbox already has these cues; null = unknown. */
   wouldWrite?: boolean | null
   key: string
@@ -294,51 +266,6 @@ export const REASON_LABEL: Record<string, string> = {
 
 export const REASON_ORDER = ['NO_GRID', 'OVER_LIMIT', 'UNIFIED_PHASE', 'GRID_OFFSET', 'ARC_LOW_BAND_FALLBACK']
 
-export function reasonLabel(code: string): string {
-  return REASON_LABEL[code] ?? code
-}
-
-export interface Chip {
-  code: string
-  label: string
-  severity: Severity
-  title: string
-}
-
-/** Why this track cannot be written, as the screen says it. A stale plan says what has to be done: nothing redoes it alone. */
-function notEligibleWhy(e: Pick<ReviewEntry, 'status' | 'eligibilityReason'>): string | null {
-  return e.status === 'desactualizado' ? T.prepare.reviewLogic.planSinActualizarPorque : e.eligibilityReason
-}
-
-export function chipsFor(entry: ReviewEntry): Chip[] {
-  const chips = [...entry.flags]
-    .sort((a, b) => REASON_ORDER.indexOf(a.code) - REASON_ORDER.indexOf(b.code))
-    .map((f) => ({ code: f.code, label: reasonLabel(f.code), severity: f.severity, title: f.reason_es }))
-  // a status that is not "al día" gets its own chip (a blocked / failed track used to show none at all)
-  const statusChip = STATUS_CHIP[classifyStatus(entry.status)]
-  const title = entry.status === 'desactualizado' ? T.prepare.reviewLogic.planSinActualizarPorque : STATUS_LABEL[entry.status]
-  return statusChip ? [{ code: `STATUS_${entry.status.toUpperCase()}`, label: STATUS_LABEL[entry.status], severity: statusChip, title }, ...chips] : chips
-}
-
-const STATUS_CHIP: Record<StatusClass, 'blocker' | 'review' | 'info' | null> = { duda: 'review', aviso_proceso: 'info', error: 'blocker', al_dia: null }
-const STATUS_LABEL: Record<PlanStatus, string> = {
-  vigente: T.prepare.reviewLogic.alDia, bloqueado: T.prepare.reviewLogic.compasSinResolver, desactualizado: T.prepare.reviewLogic.planSinActualizar,
-  pendiente_de_reanalisis: T.prepare.reviewLogic.importaOAnalizaEnRekordbox, fallo: T.prepare.reviewLogic.errorDelSistema, no_importado_a_rekordbox: T.prepare.reviewLogic.noEstaEnRekordbox,
-}
-
-/** "Alineado a la frase, compás N" (high confidence, applied automatically) or why the rule could not decide; null when not relevant. */
-export function phraseLabel(entry: Pick<ReviewEntry, 'phrase'>): string | null {
-  const p = entry.phrase
-  if (!p) return null
-  if (p.status === 'ALIGNED') {
-    const moved = p.shiftBeats ? T.prepare.reviewLogic.cuesCorridos(p.shiftBeats > 0 ? '+' : '−', Math.abs(p.shiftBeats), T.common.elegir.beatBeats(Math.abs(p.shiftBeats) === 1)) : ''
-    return T.prepare.reviewLogic.alineadoALaFraseCompas(p.anchorBar, moved)
-  }
-  if (p.status === 'UNCERTAIN') return T.prepare.reviewLogic.fraseIncierta(p.reason)
-  if (p.status === 'NO_ANCHOR') return T.prepare.reviewLogic.reglaDeFraseNoAplicada(p.reason)
-  return null
-}
-
 /** Splits a ReviewEntry.name (e.g. "Guy Didden — Orange Clouds") into {artist, title} on the em-dash separator
  * already used throughout this file's own row labels - falls back to an empty artist with the whole name in
  * `title` when there's no separator (an irregular file name, not worth guessing further). Shared by Pipeline
@@ -363,161 +290,6 @@ export function mmSs(seconds: number): string {
   return `${m}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** DOM id of ReviewSection's root - "Vocales" scrolls to it after selecting a track, since both sections share the same Prepare page. */
-export const REVIEW_SECTION_ANCHOR_ID = 'prepare-review-section'
-
-/** Which kinds of question are open on this track: the ones Dudas lists for it, plus the compás question a BLOQUEADO plan
- * always has (so a blocked track is a doubt even before the Dudas list has loaded). */
-export type QuestionIndex = Readonly<Record<string, readonly DudaKind[]>>
-
-export function questionIndex(questions: ReadonlyArray<Pick<DudaQuestion, 'contentId' | 'kind'>>): QuestionIndex {
-  const out: Record<string, DudaKind[]> = {}
-  for (const q of questions) {
-    const kinds = (out[q.contentId] ??= [])
-    if (!kinds.includes(q.kind)) kinds.push(q.kind)
-  }
-  return out
-}
-
-export function openKinds(e: Pick<ReviewEntry, 'contentId' | 'status'> & { flags?: ReviewFlag[] }, qi: QuestionIndex): QueueKind[] {
-  const kinds: QueueKind[] = [...((e.contentId ? qi[e.contentId] : undefined) ?? [])]
-  if (classifyStatus(e.status) === 'duda' && !kinds.includes('compas')) kinds.push('compas')
-  // OVER_LIMIT is only ever raised when compression found no fit: that IS a question (which cue to remove), not a notice
-  if (e.status === 'vigente' && (e.flags ?? []).some((f) => f.code === 'OVER_LIMIT')) kinds.push('over_limit')
-  return kinds
-}
-
-/** The four things a track in the list can be, exactly one each (the status classification, applied to the whole screen):
- *  - duda: something only the person can answer - an open compás / frase / voz / conflict-of-cues question.
- *  - proceso: something has to be DONE (import / analyze in Rekordbox, or wait for a recalculation) - not a question.
- *  - error: the system failed on this track.
- *  - al_dia: nothing is waiting on the person. */
-export type ReviewCategory = 'duda' | 'proceso' | 'error' | 'al_dia'
-
-export function categoryOf(e: Pick<ReviewEntry, 'contentId' | 'status'> & { flags?: ReviewFlag[] }, qi: QuestionIndex): ReviewCategory {
-  const asked = openKinds(e, qi).length > 0
-  const cls = classifyStatus(e.status)
-  switch (cls) {
-    case 'error': return 'error'
-    case 'duda': return 'duda'
-    case 'aviso_proceso': return asked ? 'duda' : 'proceso'
-    case 'al_dia': return asked ? 'duda' : 'al_dia'
-    default: {
-      const unclassified: never = cls
-      return unclassified
-    }
-  }
-}
-
-/** Tracks the batch button would write: eligible, and writing them would change Rekordbox. */
-export function batchWritable(entries: ReviewEntry[]): ReviewEntry[] {
-  return entries.filter((e) => e.eligible && e.wouldWrite === true)
-}
-
-/** Row mark "Escrito ✓" / "Pendiente": 'pending' is exactly batchWritable(), 'written' means Rekordbox already has
- * the cues of the current plan. Null when that is not known (no current plan, a hand edit) or the track is held back. */
-export function writeMark(e: Pick<ReviewEntry, 'status' | 'eligible' | 'wouldWrite'>): 'written' | 'pending' | null {
-  if (e.status !== 'vigente') return null
-  if (e.wouldWrite === false) return 'written'
-  return e.eligible && e.wouldWrite === true ? 'pending' : null
-}
-
-// ---------------------------------------------------------------- draft editing
-export function defaultDraft(): DecisionData {
-  return { status: 'pending', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} }
-}
-
-export function draftFromEntry(e: Pick<ReviewEntry, 'decision'>): DecisionData {
-  const d = e.decision
-  return {
-    status: d.status,
-    phase_offset_beats: d.phase_offset_beats ?? 0,
-    global_shift: { bars: d.global_shift?.bars ?? 0, beats: d.global_shift?.beats ?? 0 },
-    cue_overrides: JSON.parse(JSON.stringify(d.cue_overrides ?? {})) as DecisionData['cue_overrides'],
-  }
-}
-
-/** The draft the editor should actually start from (2026-10-21 fix). A `stale` decision was taken against cues
- * that no longer exist (the analysis or grid changed since) - its phase/corrimiento/cue_overrides are index-based
- * and can point at entirely different cues now (confirmed real cases: a "move -8 compases" valid for an old,
- * longer cue list lands out of the grid entirely against today's shorter one, SNAP_GUARD; or the same override
- * count now exceeds CUE_LIMIT). Pre-loading it as the live draft made the editor fail with a confusing technical
- * error the instant it opened, before the user touched anything. A stale decision is still shown (never erased -
- * it stays in data/review_decisions), just not reused as if it still applied: the draft starts clean so the
- * user decides again against the CURRENT cues. A non-stale decision is unaffected - still pre-loaded as always. */
-export function initialDraftFor(e: Pick<ReviewEntry, 'decision' | 'stale'>): DecisionData {
-  return e.stale ? defaultDraft() : draftFromEntry(e)
-}
-
-function hasCorrections(d: DecisionData): boolean {
-  return d.phase_offset_beats !== 0 || d.global_shift.bars !== 0 || d.global_shift.beats !== 0 || Object.keys(d.cue_overrides).length > 0
-}
-
-/** 2026-11-13 (contrato único, point 4): "Aprobar" is retired - it saved a status the real write path
- * never reads (confirmed: harm_write_v1/cmd_write never consult review_decisions.usable() at all). What
- * "Guardar" actually saves now is just the real cue edits ("Quitar"/"Devolver"); status is a pure,
- * automatic consequence of whether there are any - 'approved' is never set by this app going forward
- * (a track whose OLD decision still has it keeps displaying correctly, just unreachable from here on). */
-export function draftToPayload(d: DecisionData): Omit<DecisionData, 'decided_at'> {
-  return {
-    status: hasCorrections(d) ? 'corrected' : 'pending',
-    phase_offset_beats: d.phase_offset_beats,
-    global_shift: { ...d.global_shift },
-    cue_overrides: JSON.parse(JSON.stringify(d.cue_overrides)) as DecisionData['cue_overrides'],
-  }
-}
-
-function core(d: DecisionData) {
-  return JSON.stringify({ p: d.phase_offset_beats, g: d.global_shift, o: d.cue_overrides })
-}
-
-/** Same corrections (status ignored): is there anything unsaved? */
-function sameCorrections(a: DecisionData, b: DecisionData): boolean {
-  return core(a) === core(b)
-}
-
-/** Unsaved changes vs the stored decision. A pending track is never "dirty" until the user changes something. */
-export function isDirty(draft: DecisionData, saved: DecisionData): boolean {
-  return !sameCorrections(draft, saved)
-}
-
-// ---------------------------------------------------------------- write button rule
-export interface WriteInput {
-  entry: ReviewEntry | undefined
-  rekordboxOpen: boolean
-  dirty: boolean
-  preview: ReviewPreview | null
-  writing: boolean
-  /** A change still being saved blocks EVERY write. */
-  saveBlock?: string | null
-}
-
-/** One rule for every "Write to Rekordbox" button: disabled with a visible reason until all conditions hold. */
-export function writeState(i: WriteInput): { enabled: boolean; reason: string | null } {
-  const no = (reason: string) => ({ enabled: false, reason })
-  const e = i.entry
-  if (!e) return no(T.prepare.reviewLogic.esteTemaNoEstaEn)
-  if (i.writing) return no(T.prepare.reviewLogic.escribiendo)
-  if (i.saveBlock) return no(i.saveBlock)
-  if (i.rekordboxOpen) return no(T.prepare.reviewLogic.cerraRekordboxParaEscribir)
-  const blocker = e.flags.find((f) => f.severity === 'blocker')
-  if (blocker) return no(blocker.reason_es)
-  // 2026-11-13 (contrato único, point 4): "Aprobar" is retired - the real gate going forward is e.eligible
-  // (summary.auto_eligible && !manualEdit, the same check harm_review_v1.track_entry() already computes),
-  // checked below. A 'pending' decision.status no longer blocks writing by itself - it never had a real
-  // consumer at write time (confirmed: harm_write_v1 never reads review_decisions.usable()).
-  if (i.dirty) return no(T.prepare.reviewLogic.tenesCambiosSinGuardarGuardalos)
-  // a `stale` decision (made on an older plan) never blocks: the write does not read it, and the screen has no way to
-  // renew it - it left 145 of 170 writable tracks stuck (2026-12-10). The preview-hash check below is what protects
-  // "what you see is what gets written".
-  if (!i.preview) return no(T.prepare.reviewLogic.abriLaVistaPreviaAntes)
-  if (i.preview.stateHash !== e.stateHash) return no(T.prepare.reviewLogic.laVistaPreviaQuedoVieja)
-  if (i.preview.afterStatus === 'NOOP') return no(T.prepare.reviewLogic.yaEstaAlDiaRekordbox)
-  if (i.preview.afterStatus !== 'OK') return no(T.prepare.reviewLogic.noSePuedeEscribir + (i.preview.afterReasons.join('; ') || i.preview.afterStatus))
-  if (!e.eligible) return no(notEligibleWhy(e) || T.prepare.reviewLogic.esteTemaTodaviaNoSe)
-  return { enabled: true, reason: null }
-}
-
 /** A track left with 0 proposed cues that still has PHA memory cues in Rekordbox from an earlier write: nothing
  * will update or remove those (a plan with no cues is never written). Null when that is not the case. */
 export function oldCuesStayWarning(preview: Pick<ReviewPreview, 'after' | 'currentInRekordbox'> | null): string | null {
@@ -538,38 +310,6 @@ export function sectionPadsSummary(pads: number | null | undefined, notes: strin
   const parts = pads ? [`${pads} ${pads === 1 ? T.prepare.reviewLogic.hotCueDeSeccion : T.prepare.reviewLogic.hotCuesDeSeccion}`] : []
   if (notes?.length) parts.push(...notes)
   return parts.join(' · ')
-}
-
-export type VocalChangeKind ='appeared' | 'disappeared' | 'recolored' | 'moved'
-export interface VocalChangeItem {
-  kind: VocalChangeKind
-  before: PreviewCue | null
-  after: PreviewCue | null
-}
-
-/** What the vocal answers changed: cues present BEFORE the answers (preview.vocalBefore) vs now (preview.after).
- * Same position (within 50 ms) -> unchanged or "recolored" (other color/state); then, among the rest, the same state
- * within 8 s -> "moved"; anything left -> "disappeared" (before only) / "appeared" (now only). In time order. */
-export function vocalChangeDiff(before: PreviewCue[], after: PreviewCue[]): VocalChangeItem[] {
-  const at = (c: PreviewCue) => c.ms ?? c.simple_ms ?? c.analyzer_ms
-  const leftB = [...before].sort((x, y) => at(x) - at(y))
-  const leftA = [...after].sort((x, y) => at(x) - at(y))
-  const out: VocalChangeItem[] = []
-  const take = (match: (b: PreviewCue, a: PreviewCue) => boolean, kindOf: (b: PreviewCue, a: PreviewCue) => VocalChangeKind | null) => {
-    for (const b of [...leftB]) {
-      const a = leftA.find((x) => match(b, x))
-      if (!a) continue
-      leftB.splice(leftB.indexOf(b), 1)
-      leftA.splice(leftA.indexOf(a), 1)
-      const kind = kindOf(b, a)
-      if (kind) out.push({ kind, before: b, after: a })
-    }
-  }
-  take((b, a) => Math.abs(at(b) - at(a)) <= 50, (b, a) => (b.state_bits !== a.state_bits || b.color_label !== a.color_label ? 'recolored' : null))
-  take((b, a) => b.state_bits === a.state_bits && Math.abs(at(b) - at(a)) <= 8000, () => 'moved')
-  for (const b of leftB) out.push({ kind: 'disappeared', before: b, after: null })
-  for (const a of leftA) out.push({ kind: 'appeared', before: null, after: a })
-  return out.sort((x, y) => at((x.after ?? x.before) as PreviewCue) - at((y.after ?? y.before) as PreviewCue))
 }
 
 // ---------------------------------------------------------------- CDJ-style waveform (dj-ui/CDJWaveform + CDJOverview)
@@ -759,12 +499,6 @@ export function formatMs(ms: number | null | undefined): string {
   return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`
 }
 
-// ---------------------------------------------------------------- bars and pulses
-export function barPulseLabel(bar: number | null | undefined, pulse: number | null | undefined): string {
-  if (bar === null || bar === undefined || pulse === null || pulse === undefined) return '—'
-  return bar >= 1 ? T.prepare.reviewLogic.compasBeat(bar, pulse) : T.prepare.reviewLogic.antesDelCompas1Beat(pulse)
-}
-
 // ---------------------------------------------------------------- "listen without leaving the app" (redesign point 0)
 /** ms of the FIRST proposed cue (same "ms ?? simple_ms ?? analyzer_ms" fallback the Timeline uses for its own
  * focus point) - what the detail panel's audio player centers on; null when there is nothing proposed yet. */
@@ -776,7 +510,7 @@ export function firstCueMs(preview: Pick<ReviewPreview, 'after'>): number | null
 }
 
 /** Seconds of context played before/after the cue by default - mirrors vocalLogic.CLIP_CONTEXT_PAD_SECONDS's role. */
-export const REVIEW_CLIP_PAD_SECONDS = 4
+const REVIEW_CLIP_PAD_SECONDS = 4
 
 /** URL of the audio fragment around ``centerMs`` - the server re-resolves the real file path itself (from the
  * `preview` command, by ``key``) and never trusts a path from this request; see rekordboxReviewPlugin.ts.
@@ -851,13 +585,6 @@ export function deleteConsequences(preview: DeletePreview): string[] {
 export type BatchDeletePreviewRow = ({ ok: true } & DeletePreview) | { ok: false; key: string; error: string; message?: string }
 export type BatchDeleteResultRow = ({ ok: true } & DeleteResult) | { ok: false; key: string; error: string; message?: string }
 export type BatchForgetResultRow = { ok: true; key: string; forgottenAt: string } | { ok: false; key: string; error: string; message?: string }
-
-export function toggleKeySelection(selected: ReadonlySet<string>, key: string): Set<string> {
-  const next = new Set(selected)
-  if (next.has(key)) next.delete(key)
-  else next.add(key)
-  return next
-}
 
 // ---------------------------------------------------------------- "Secciones": the 5 energy sections (Intro → Build Up → Main → Build Down → Outro)
 /** The 4 transitions between the 5 sections, in their FIXED order (the same one the backend validates - human_decisions_v1.SECCION_TIPOS). */
@@ -985,90 +712,4 @@ export function barAtMs(grid: Array<[number, number]>, ms: number): number | nul
   let bar = 0
   for (let i = 0; i <= idx; i++) if (grid[i]![1] === 1) bar++
   return bar > 0 ? bar : null
-}
-
-// ---------------------------------------------------------------- the three zones: Para revisar / Listos para escribir / Avisos
-/** What a track in "Avisos" needs: something OUTSIDE PHA (import / analyze in Rekordbox) or a real system error - never a question.
- * What the compression resolved is NOT an aviso (it is told in «Qué decidió PHA»), and what it could not resolve is a question. */
-export type AvisoCode = 'error' | 'cambio_manual' | 'sin_audio' | 'sin_grilla' | 'sin_importar' | 'sin_analizar'
-export const AVISO_CODES: readonly AvisoCode[] = ['error', 'cambio_manual', 'sin_audio', 'sin_grilla', 'sin_importar', 'sin_analizar']
-/** tone: red is ONLY for a real system error; "sin grilla" is orange (warn); the rest is grey. */
-export const AVISO_META: Record<AvisoCode, { label: string; tone: 'danger' | 'warn' | 'neutral'; why: string }> = {
-  error: { label: T.prepare.reviewLogic.errorDelSistema, tone: 'danger', why: T.prepare.reviewLogic.phaFalloAlCalcularEste },
-  cambio_manual: { label: T.prepare.reviewLogic.cambiadoEnRekordbox, tone: 'warn', why: T.prepare.reviewLogic.cambiasteEnRekordboxAlgoQue },
-  sin_audio: { label: T.prepare.reviewLogic.faltaElAudio, tone: 'warn', why: T.prepare.reviewLogic.elArchivoDeAudioDe },
-  sin_grilla: { label: T.prepare.reviewLogic.sinGrilla, tone: 'warn', why: T.prepare.reviewLogic.rekordboxNoTieneLaGrilla },
-  sin_importar: { label: T.prepare.reviewLogic.sinImportar, tone: 'neutral', why: T.prepare.reviewLogic.todaviaNoEstaEnRekordbox },
-  sin_analizar: { label: T.prepare.reviewLogic.faltaAnalisis, tone: 'neutral', why: T.prepare.reviewLogic.elTemaEstaEnRekordbox },
-}
-
-/** A track PHA analysed, with its grid, that still has no plan: the plan is computed on its own within a minute or so of
- * Rekordbox finishing - one that stays here is a system error, never something to wait for quietly. */
-export const PLAN_MISSING_WHY = T.prepare.reviewLogic.phaAnalizoEsteTemaPero
-
-/** The sentence shown for a track's aviso (the code's own, or the more exact one this track has). */
-export function avisoWhy(e: Pick<ReviewEntry, 'planMissing'>, code: AvisoCode): string {
-  return code === 'error' && e.planMissing ? PLAN_MISSING_WHY : AVISO_META[code].why
-}
-
-/** The aviso a track carries, or null. A track with an open question is never an aviso (the question comes first). */
-export function avisoOf(e: Pick<ReviewEntry, 'contentId' | 'status' | 'flags' | 'hasGrid' | 'manualEdit' | 'audioMissing' | 'planMissing'>, qi: QuestionIndex): AvisoCode | null {
-  if (categoryOf(e, qi) === 'duda') return null
-  if (e.audioMissing && e.status !== 'no_importado_a_rekordbox') return 'sin_audio'
-  if (e.planMissing) return 'error'
-  switch (e.status) {
-    case 'fallo': return 'error'
-    case 'no_importado_a_rekordbox': return 'sin_importar'
-    case 'pendiente_de_reanalisis': return e.hasGrid ? 'sin_analizar' : 'sin_grilla'
-    case 'vigente': return e.flags.some((f) => f.code === 'NO_GRID') ? 'sin_grilla' : e.manualEdit ? 'cambio_manual' : null
-    default: return null // bloqueado is a question; desactualizado waits for an answer or saved sections, not an aviso
-  }
-}
-
-/** "Listos para escribir": tracks whose writing WOULD change Rekordbox (dry_run's WOULD_WRITE) - never merely "has no questions":
- * a track already written and up to date is not ready to write. */
-export function isReadyToWrite(e: Pick<ReviewEntry, 'contentId' | 'status' | 'flags' | 'eligible' | 'wouldWrite'>, qi: QuestionIndex): boolean {
-  return categoryOf(e, qi) === 'al_dia' && e.eligible && e.wouldWrite === true
-}
-
-export interface ZoneCounts {
-  revisar: { questions: number; tracks: number; byKind: Record<QueueKind, number> }
-  escribir: number
-  avisos: { tracks: number; byCode: Record<AvisoCode, number> }
-}
-
-/** The numbers on the three zone cards - the same classification the lists use, so a card and its list can never disagree. */
-export function zoneCounts(entries: ReviewEntry[], questions: ReadonlyArray<Pick<DudaQuestion, 'contentId' | 'kind'>>): ZoneCounts {
-  const qi = questionIndex(questions)
-  const known = new Set(entries.map((e) => e.contentId).filter((c): c is string => c !== null))
-  const byKind: Record<QueueKind, number> = { compas: 0, frase: 0, voz: 0, cue_conflict: 0, revisar: 0, grilla: 0, over_limit: 0 }
-  for (const q of questions) if (known.has(q.contentId)) byKind[q.kind]++
-  let tracks = 0
-  const byCode: Record<AvisoCode, number> = { error: 0, cambio_manual: 0, sin_audio: 0, sin_grilla: 0, sin_importar: 0, sin_analizar: 0 }
-  let escribir = 0
-  for (const e of entries) {
-    const cat = categoryOf(e, qi)
-    if (cat === 'duda') tracks++
-    if (e.status === 'vigente' && e.flags.some((f) => f.code === 'OVER_LIMIT')) byKind.over_limit++
-    const aviso = avisoOf(e, qi)
-    if (aviso) byCode[aviso]++
-    if (isReadyToWrite(e, qi)) escribir++
-  }
-  return { revisar: { questions: Object.values(byKind).reduce((a, b) => a + b, 0), tracks, byKind }, escribir, avisos: { tracks: Object.values(byCode).reduce((a, b) => a + b, 0), byCode } }
-}
-
-
-/** What the line under a track says after an answer, in words a person reads (never the internal state names): how many questions are
- * left, or that the track is done and where it went. A failed recalculation keeps the server's own message (it says what to do). */
-export function resultNotice(i: { serverMessage: string; remaining: number; status: string; wouldWrite: boolean | null | undefined }): string {
-  // "Corregí la grilla" puts what the new measurement said on a first line of its own: it leads the result, whatever else is left
-  const nl = i.serverMessage.indexOf('\n')
-  if (nl > 0) return `${i.serverMessage.slice(0, nl)} ${resultNotice({ ...i, serverMessage: i.serverMessage.slice(nl + 1) })}`
-  if (/no se pudo/i.test(i.serverMessage)) return i.serverMessage
-  const undone = i.serverMessage.startsWith('Deshecho') ? T.prepare.reviewLogic.deshecho : ''
-  if (i.remaining > 0) return T.prepare.reviewLogic.quedanEnEsteTema(undone, i.remaining, T.common.elegir.preguntaPreguntas(i.remaining === 1))
-  if (i.status !== 'vigente') return i.serverMessage
-  if (i.wouldWrite === true) return T.prepare.reviewLogic.listoNoQuedanPreguntasEn3(undone)
-  if (i.wouldWrite === false) return T.prepare.reviewLogic.listoNoQuedanPreguntasEn2(undone)
-  return T.prepare.reviewLogic.listoNoQuedanPreguntasEn(undone)
 }

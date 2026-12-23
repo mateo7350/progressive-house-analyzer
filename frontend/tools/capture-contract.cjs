@@ -86,7 +86,7 @@ async function main() {
   save({ name: 'delete-preview-batch', state: '3 vigente tracks (read-only)', method: 'POST', url: `${API}/delete-preview-batch`, request: { keys }, schema: 'BatchDeletePreview', response: await call('POST', `${API}/delete-preview-batch`, { keys }) })
 
   // ---- the Dudas list: every kind, mixed ----
-  save({ name: 'question-list', state: 'all open Dudas: voz + frase + compás + cue_conflict', method: 'GET', url: `${API}/question-list`, schema: 'DudasList', response: await call('GET', `${API}/question-list`) })
+  save({ name: 'question-list', state: 'all open Dudas: voz + frase + compás + grilla', method: 'GET', url: `${API}/question-list`, schema: 'DudasList', response: await call('GET', `${API}/question-list`) })
 
   // ---- reads ----
   for (const [name, p, schema, state] of [

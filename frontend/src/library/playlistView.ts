@@ -2,8 +2,9 @@
 // Pure (no rendering, no network), so it is tested directly. It only lists and measures: whether two tracks go well
 // together is mate's call, never computed here.
 import type { PlaylistView } from '../api/reviewSchemas'
-import { splitArtistTitle, type PlaylistGroup, type QuestionIndex, type ReviewEntry } from '../prepare/reviewLogic'
+import { splitArtistTitle, type PlaylistGroup, type ReviewEntry } from '../prepare/reviewLogic'
 import { libraryStatus, tracksOf, type LibraryStatus, type PlaylistSelection } from './libraryPlaylists'
+import type { QuestionsByTrack } from '../prepare/steps'
 import { SECTIONS_LABEL, sectionsOf, type SectionsState } from './librarySections'
 import { T } from '../texts'
 
@@ -51,7 +52,7 @@ export function segmentsOf(cues: StripCue[], durationSeconds: number | null): Se
   })
 }
 
-function makeRow(rowKey: string, contentId: string | null, entry: ReviewEntry | undefined, rb: RbTrack | undefined, qi: QuestionIndex, position: number | null): TrackRow {
+function makeRow(rowKey: string, contentId: string | null, entry: ReviewEntry | undefined, rb: RbTrack | undefined, questions: QuestionsByTrack, position: number | null): TrackRow {
   const named = rb?.title ? { title: rb.title, artist: rb.artist || null } : splitArtistTitle(entry?.name ?? '')
   const pending = entry?.wouldWrite === true && !!rb?.planned
   const cues: StripCue[] = (pending ? rb?.planned : rb?.cues) ?? []
@@ -63,7 +64,7 @@ function makeRow(rowKey: string, contentId: string | null, entry: ReviewEntry | 
     cues, pending, segments: segmentsOf(cues, durationSeconds),
     voice: cues.length ? cues.some((c) => c.color === 'pink') : null,
     sections: entry ? sectionsOf(entry) : null,
-    status: entry ? libraryStatus(entry, qi) : { label: T.library.playlistView.noEstaEnPha, tone: 'neutral' },
+    status: entry ? libraryStatus(entry, questions) : { label: T.library.playlistView.noEstaEnPha, tone: 'neutral' },
     position,
   }
 }
@@ -74,17 +75,17 @@ export function playlistNode(view: PlaylistView | null, selection: PlaylistSelec
 
 /** The rows of the selection. A Rekordbox playlist is listed whole and in its own order, also the tracks PHA does not
  * know; anything else is PHA's own list, completed with Rekordbox's data. */
-export function rowsFor(selection: PlaylistSelection, view: PlaylistView | null, entries: ReviewEntry[], groups: PlaylistGroup[], qi: QuestionIndex, loading = false): TrackRow[] {
+export function rowsFor(selection: PlaylistSelection, view: PlaylistView | null, entries: ReviewEntry[], groups: PlaylistGroup[], questions: QuestionsByTrack, loading = false): TrackRow[] {
   const node = playlistNode(view, selection)
   if (node && view) {
     const byContent = new Map(entries.filter((e) => e.contentId).map((e) => [e.contentId as string, e]))
     return node.contentIds.map((id, i) => {
-      const row = makeRow(`${id}#${i}`, id, byContent.get(id), view.tracks[id], qi, i + 1)
+      const row = makeRow(`${id}#${i}`, id, byContent.get(id), view.tracks[id], questions, i + 1)
       // PHA's list has not arrived yet: no saying what it knows
       return loading && !row.entry ? { ...row, status: { label: '…', tone: 'neutral' as const } } : row
     })
   }
-  return tracksOf(entries, groups, selection).map((e) => makeRow(e.key, e.contentId, e, e.contentId ? view?.tracks[e.contentId] : undefined, qi, null))
+  return tracksOf(entries, groups, selection).map((e) => makeRow(e.key, e.contentId, e, e.contentId ? view?.tracks[e.contentId] : undefined, questions, null))
 }
 
 export function matchesQuery(row: Pick<TrackRow, 'title' | 'artist'>, query: string): boolean {

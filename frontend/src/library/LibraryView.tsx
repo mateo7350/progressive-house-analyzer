@@ -7,11 +7,12 @@ import { SECTIONS_LABEL, type SectionsState } from './librarySections'
 import { Plus, X } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, pageContentStyle, segmentedItem, segmentedTrack, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
-import { normalizePath, questionIndex } from '../prepare/reviewLogic'
+import { normalizePath } from '../prepare/reviewLogic'
+import { questionsByTrack } from '../prepare/steps'
 import RemoveTrackDialog, { type RemoveSelection } from '../prepare/RemoveTrackDialog'
 import { reviewApi } from '../prepare/reviewApi'
 import type { PlaylistView } from '../api/reviewSchemas'
-import type { DudasState, ReviewState } from '../prepare/ReviewSection'
+import type { DudasState, ReviewState } from '../prepare/reviewState'
 import { NO_PLAYLIST_GROUP, PENDING_SELECTION, pathsInPlaylists, railItems, railWithLoose, type PlaylistSelection } from './libraryPlaylists'
 import DestinationPicker, { useDestinations } from './DestinationPicker'
 import { destinationValue, NO_DESTINATION, type DestinationDraft } from './destinationLogic'
@@ -123,7 +124,7 @@ export default function LibraryView({
     })
     return () => { cancelled = true }
   }, [review.entries, viewVersion])
-  const qi = useMemo(() => questionIndex(dudas.questions), [dudas.questions])
+  const questions = useMemo(() => questionsByTrack(dudas.questions), [dudas.questions])
   const [selectMode, setSelectMode] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
   // 2026-10-07 (Discover "Fase 1" point 4, Fase 2, and the "sin analizar todavía" fix): every Registry track
@@ -408,7 +409,7 @@ export default function LibraryView({
   const loose = withoutPlaylist(unanalyzedImports, pathsInPlaylists(view), normalizePath)
   const known = playlist === null || !!node || (playlist === PENDING_SELECTION ? unanalyzedImports.length > 0 : railWithLoose(rail, loose.length).some((r) => r.id === playlist))
   const selection = known || review.loading || (!view && !viewError) ? playlist : null
-  const listed = selection === PENDING_SELECTION ? [] : rowsFor(selection, view, review.entries, review.groups, qi, review.loading && review.entries.length === 0)
+  const listed = selection === PENDING_SELECTION ? [] : rowsFor(selection, view, review.entries, review.groups, questions, review.loading && review.entries.length === 0)
   const inOrder = !!node
   const canEditOrder = mode === 'playlist' && node?.kind === 'playlist' && !selectMode
   const orderEditorOpen = editingOrder && canEditOrder && !!node && !!view && !creating && !adding && !loops
@@ -422,7 +423,7 @@ export default function LibraryView({
   // Imports PHA has not analyzed have no sections.
   const unanalyzedListed = selection === null || selection === PENDING_SELECTION ? unanalyzedImports : selection === NO_PLAYLIST_GROUP ? loose : []
   const filteredUnanalyzedImports = sectionsFilter || addedFilter !== 'any' ? [] : unanalyzedListed.filter((t) => matchesQuery({ title: t.title ?? '', artist: t.artist }, query))
-  const phases = phasePlaylists(view).map(({ phase, node: n }) => ({ phase, rows: n ? rowsFor(PLAYLIST_PREFIX + n.id, view, review.entries, review.groups, qi, review.loading && review.entries.length === 0) : null }))
+  const phases = phasePlaylists(view).map(({ phase, node: n }) => ({ phase, rows: n ? rowsFor(PLAYLIST_PREFIX + n.id, view, review.entries, review.groups, questions, review.loading && review.entries.length === 0) : null }))
   const opened = (mode === 'phases' ? phases.flatMap((p) => p.rows ?? []) : listed).find((r) => r.rowKey === openKey)
   const playlistsOf = (row: TrackRow) => row.contentId && view
     ? view.tree.filter((n) => n.kind === 'playlist' && n.contentIds.includes(row.contentId as string)).map((n) => n.name)
@@ -783,7 +784,7 @@ export default function LibraryView({
           <TrackDetail
             key={opened.rowKey}
             row={opened}
-            qi={qi}
+            questions={questions}
             playlists={playlistsOf(opened)}
             preview={opened.entry ? review.previews[opened.entry.key] : undefined}
             previewError={opened.entry ? review.previewErrors[opened.entry.key] : undefined}

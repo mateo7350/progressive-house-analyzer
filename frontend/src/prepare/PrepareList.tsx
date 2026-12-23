@@ -1,0 +1,172 @@
+// Preparar's first screen: what the person still has to do, what is ready to write and what is done, counted in tracks. Each row
+// says what is missing and has ONE button. System errors are one line apart. While anything is loading it says so - never "0".
+import { useState, type ReactNode } from 'react'
+import { RefreshCw } from 'lucide-react'
+import { colors } from '../app/theme'
+import UnanalyzedTracksSection from './UnanalyzedTracksSection'
+import RemoveTrackDialog from './RemoveTrackDialog'
+import { ALL_GROUP, groupLabel } from './playlistLogic'
+import type { LibraryScanResult } from './newLibraryScan'
+import { splitArtistTitle, type PlaylistGroup, type ReviewEntry } from './reviewLogic'
+import { actionText, missingText, type Progress } from './steps'
+import { Button, faint, Segments } from './ui'
+import { T } from '../texts'
+
+export type ListTab = 'falta' | 'completos'
+
+export interface Row {
+  entry: ReviewEntry
+  progress: Progress
+}
+
+interface Props {
+  loading: boolean
+  loadError: string | null
+  tab: ListTab
+  onTab: (tab: ListTab) => void
+  falta: Row[]
+  completos: Row[]
+  errors: Row[]
+  readyCount: number
+  preparingCount: number
+  onOpen: (key: string) => void
+  onReady: () => void
+  query: string
+  onQuery: (q: string) => void
+  groups: PlaylistGroup[]
+  playlist: string
+  onPlaylist: (id: string) => void
+  onRefresh: () => void
+  refreshing: boolean
+  onRemoved: (keys: string[]) => void
+  scan: Pick<LibraryScanResult, 'configured' | 'libraryPath' | 'filesFound' | 'invalid'> | null
+  scanError: string | null
+  newCount: number
+}
+
+export default function PrepareList(p: Props) {
+  const t = T.prepare.preparar
+  const [unanalyzed, setUnanalyzed] = useState(false)
+  const [selecting, setSelecting] = useState(false)
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
+  const [removing, setRemoving] = useState(false)
+  const [showErrors, setShowErrors] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const rows = p.tab === 'falta' ? p.falta : p.completos
+
+  const errorWhy = (e: ReviewEntry) => (e.audioMissing ? t.faltaElAudio(e.path) : e.flags.find((f) => f.severity === 'blocker')?.reason_es ?? t.fallaAlCalcular)
+  const copy = () => {
+    void navigator.clipboard.writeText(p.errors.map((r) => `${r.entry.name}: ${errorWhy(r.entry)}`).join('\n')).then(() => setCopied(true))
+  }
+  const toggle = (key: string) => setChosen((s) => { const next = new Set(s); if (next.has(key)) next.delete(key); else next.add(key); return next })
+  const allRows = [...p.falta, ...p.completos, ...p.errors]
+
+  const count = (id: 'falta' | 'listos' | 'completos', label: string, n: number, onClick: () => void) => {
+    const on = p.tab === id
+    return (
+      <button type="button" data-count={id} aria-pressed={id === 'listos' ? undefined : on} onClick={onClick} disabled={p.loading}
+        style={{ flex: '1 1 190px', textAlign: 'left', padding: '14px 18px', borderRadius: 12, border: `1px solid ${on ? colors.accentHover : colors.cardBorder}`, background: colors.card, color: colors.text, fontFamily: 'inherit', cursor: p.loading ? 'default' : 'pointer' }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: colors.textDim }}>{label}</div>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <span data-count-value style={{ fontSize: 30, fontWeight: 800 }}>{p.loading ? '…' : n}</span>
+          <span style={faint}>{t.tracks(n)}</span>
+        </div>
+      </button>
+    )
+  }
+
+  const row = ({ entry, progress }: Row, action: ReactNode) => {
+    const name = splitArtistTitle(entry.name)
+    return (
+      <li key={entry.key} data-row={entry.key} data-step-kind={progress.step} style={{ borderTop: `1px solid ${colors.rowDivider}`, padding: '12px 4px', display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+        {selecting && <input type="checkbox" data-row-check aria-label={entry.name} checked={chosen.has(entry.key)} onChange={() => toggle(entry.key)} />}
+        <div style={{ flex: 1, minWidth: 260 }}>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>{name.title} <span style={{ ...faint, fontWeight: 400 }}>{name.artist}</span></div>
+          {progress.group === 'error' ? <div style={faint}>{errorWhy(entry)}</div> : <div data-row-missing style={faint}>{missingText(progress)}</div>}
+        </div>
+        <Segments progress={progress} />
+        {action}
+      </li>
+    )
+  }
+  const open = (r: Row, primary: boolean) => <Button data-row-action kind={primary ? 'primary' : 'plain'} style={{ minWidth: 190 }} onClick={() => p.onOpen(r.entry.key)}>{actionText(r.progress)}</Button>
+
+  return (
+    <div data-prepare-list style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        {count('falta', t.teFaltaAVos, p.falta.length, () => p.onTab('falta'))}
+        {count('listos', t.listosParaEscribir, p.readyCount, p.onReady)}
+        {count('completos', t.completos, p.completos.length, () => p.onTab('completos'))}
+      </div>
+
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input data-search value={p.query} onChange={(e) => p.onQuery(e.target.value)} placeholder={t.buscar} aria-label={t.buscar}
+          style={{ flex: '1 1 220px', minHeight: 36, padding: '0 12px', borderRadius: 8, border: `1px solid ${colors.inputBorder}`, background: colors.inputBg, color: colors.text, fontFamily: 'inherit', fontSize: 13, boxSizing: 'border-box' }} />
+        {p.groups.length > 0 && (
+          <select data-playlist value={p.playlist} onChange={(e) => p.onPlaylist(e.target.value)} aria-label={t.todasLasPlaylists}
+            style={{ minHeight: 36, padding: '0 10px', borderRadius: 8, border: `1px solid ${colors.inputBorder}`, background: colors.inputBg, color: colors.text, fontFamily: 'inherit', fontSize: 13, maxWidth: 260 }}>
+            <option value={ALL_GROUP}>{t.todasLasPlaylists}</option>
+            {p.groups.map((g) => <option key={g.id} value={g.id}>{groupLabel(g)}</option>)}
+          </select>
+        )}
+        <Button data-refresh onClick={p.onRefresh} disabled={p.refreshing}><RefreshCw size={13} />{p.refreshing ? t.actualizando : t.actualizar}</Button>
+        <Button data-select-mode onClick={() => { setSelecting((v) => !v); setChosen(new Set()) }}>{selecting ? t.cancelar : t.sacarTracks}</Button>
+        {selecting && chosen.size > 0 && <Button data-remove-chosen style={{ background: colors.dangerSolid, borderColor: colors.dangerSolid, color: colors.accentText }} onClick={() => setRemoving(true)}>{t.sacarSeleccionados(chosen.size)}</Button>}
+      </div>
+
+      {p.loadError && <div role="alert" data-load-error style={{ fontSize: 13, color: colors.danger, background: colors.dangerWash, borderRadius: 8, padding: '8px 12px' }}>{p.loadError}</div>}
+
+      {p.loading ? (
+        <div data-loading role="status" style={{ ...faint, padding: '24px 4px' }}>{p.loadError ? null : t.cargando}</div>
+      ) : (
+        <>
+          {p.preparingCount > 0 && <div data-preparing-line role="status" style={faint}>{t.preparandoMas(p.preparingCount)}</div>}
+          {p.tab === 'falta' && p.falta.length > 0 && (
+            <div><Button kind="primary" data-start-first onClick={() => p.onOpen(p.falta[0]!.entry.key)}>{t.empezarPorElPrimero}</Button></div>
+          )}
+          {rows.length === 0 ? (
+            <div data-empty style={{ ...faint, padding: '18px 4px' }}>{p.query || p.playlist !== ALL_GROUP ? t.nadaCoincide : p.tab === 'falta' ? t.nadaTeFalta : t.nadaCompleto}</div>
+          ) : (
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{rows.map((r, i) => row(r, open(r, p.tab === 'falta' && i === 0)))}</ul>
+          )}
+        </>
+      )}
+
+      {!p.loading && p.errors.length > 0 && (
+        <div data-errors style={{ borderTop: `1px solid ${colors.cardBorder}`, paddingTop: 10 }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.danger }}>
+            <span>{t.conError(p.errors.length)}</span>
+            <Button data-copy-errors onClick={copy}>{copied ? t.copiado : t.copiarDetalle}</Button>
+            <Button data-show-errors aria-expanded={showErrors} onClick={() => setShowErrors((v) => !v)}>{showErrors ? t.cerrar : T.prepare.pasos.ver}</Button>
+          </div>
+          {showErrors && <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{p.errors.map((r) => row(r, open(r, false)))}</ul>}
+        </div>
+      )}
+
+      <div style={{ borderTop: `1px solid ${colors.cardBorder}`, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
+        <Button data-unanalyzed aria-expanded={unanalyzed} onClick={() => setUnanalyzed((v) => !v)}>{t.sinAnalizar}</Button>
+        {p.scanError && <div style={{ color: colors.danger, fontSize: 12 }}>{p.scanError}</div>}
+        {unanalyzed && (
+          <div style={{ alignSelf: 'stretch', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16 }}>
+            {p.scan?.configured && (
+              <div style={{ ...faint, marginBottom: 10 }}>
+                {p.scan.libraryPath} · {p.newCount} {T.common.elegir.temaTemas(p.newCount === 1)} · {p.scan.filesFound} {p.scan.filesFound === 1 ? T.prepare.prepareView.archivoRevisado : T.prepare.prepareView.archivosRevisados}
+                {p.scan.invalid.length > 0 && T.prepare.prepareView.conProblemas(p.scan.invalid.length)}
+              </div>
+            )}
+            {p.scan && !p.scan.configured && <div style={{ fontSize: 12, color: colors.warn, marginBottom: 10 }}>{T.prepare.prepareView.faltaElegirLaCarpetaDe}</div>}
+            <UnanalyzedTracksSection />
+            {(p.scan?.invalid ?? []).map((e) => <div key={e.path} style={faint}>⚠ {e.reason.replace(/_/g, ' ')}: {e.path}</div>)}
+          </div>
+        )}
+      </div>
+
+      {removing && (
+        <RemoveTrackDialog
+          selection={allRows.filter((r) => chosen.has(r.entry.key)).map((r) => ({ id: r.entry.key, key: r.entry.key, path: r.entry.path, label: r.entry.name }))}
+          onClose={() => { setRemoving(false); setSelecting(false); setChosen(new Set()) }}
+          onDone={p.onRemoved} />
+      )}
+    </div>
+  )
+}

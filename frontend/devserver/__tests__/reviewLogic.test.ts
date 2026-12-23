@@ -1,13 +1,12 @@
 // Tests for src/prepare/reviewLogic.ts (pure logic of the "Para revisar" UI:
-// chips/filters, draft editing, the write-button rule, timeline geometry).
+// flag labels, timeline geometry, the clip URL, energy-section marking).
 // Same manual runner convention as the other devserver tests:
 //
 //   npx tsc devserver/__tests__/reviewLogic.test.ts --outDir <tmpdir> --module commonjs \
 //     --target es2020 --esModuleInterop --skipLibCheck --ignoreConfig --types node
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
-import { REASON_ORDER, categoryOf, openKinds, questionIndex, audibleMarker, barBeatInBar, cdjDetailDragMs, cdjDetailMsAtX, phraseLabel, reasonLabel, batchWritable, chipsFor, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, defaultDraft, draftFromEntry, draftToPayload, firstCueMs, gridMarkers, isDirty, jumpByPulses, mmSs, overviewMsAtFrac, triggerMarker, writeState, SECTION_GREY, SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type SectionDraft, type ReviewEntry, type ReviewFlag, type ReviewPreview } from '../../src/prepare/reviewLogic'
-import { AVISO_CODES, AVISO_META, PLAN_MISSING_WHY, QUEUE_KINDS, avisoOf, avisoWhy, isReadyToWrite, zoneCounts, type DudaQuestion } from '../../src/prepare/reviewLogic'
+import { REASON_ORDER, audibleMarker, barBeatInBar, cdjDetailDragMs, cdjDetailMsAtX, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, firstCueMs, gridMarkers, jumpByPulses, mmSs, overviewMsAtFrac, triggerMarker, SECTION_GREY, SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type SectionDraft } from '../../src/prepare/reviewLogic'
 import { oldCuesStayWarning } from '../../src/prepare/reviewLogic'
 
 let passed = 0
@@ -17,24 +16,6 @@ function test(name: string, fn: () => void) {
   console.log(`ok - ${name}`)
 }
 
-const flag = (code: string, severity: 'blocker' | 'review' = 'review'): ReviewFlag => ({ code, severity, reason_es: `motivo ${code}`, data: {} })
-
-function entry(over: Partial<ReviewEntry> = {}): ReviewEntry {
-  const flags = over.flags ?? []
-  return {
-    key: '1', contentId: '1', trackId: null, source: 'old', name: 'Track A', path: 'C:/Music/A.wav', proposedCues: 5, status: 'vigente', flags,
-    summary: { blockers: flags.filter((f) => f.severity === 'blocker').map((f) => f.code), reviews: flags.filter((f) => f.severity === 'review').map((f) => f.code), auto_eligible: flags.length === 0, doubt_score: 0 },
-    decision: { status: 'pending', phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} },
-    stale: false, eligible: false, eligibilityReason: '', inRekordbox: true, hasGrid: true, dbMatchesDecision: null, stateHash: 'h1', ...over,
-  }
-}
-
-function preview(e: ReviewEntry, over: Partial<ReviewPreview> = {}): ReviewPreview {
-  return { ...e, after: [], proposal: [], afterStatus: 'OK', afterReasons: [], afterWarnings: [], currentInRekordbox: [], phases: {}, firstAudible: null, analyzerBeat1: null, bar1Ms: null, grid: [], firstAudibleMs: null, manualCues: 0, rekordboxOpen: false, ...over }
-}
-
-const approved = { status: 'approved' as const, phase_offset_beats: 0, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} }
-
 test('mmSs: matches review_flags.py\'s own _mm_ss exactly (truncated whole seconds, not rounded)', () => {
   assert.equal(mmSs(78.7), '1:18')
   assert.equal(mmSs(409.99), '6:49')
@@ -42,15 +23,6 @@ test('mmSs: matches review_flags.py\'s own _mm_ss exactly (truncated whole secon
   assert.equal(mmSs(60), '1:00')
   assert.equal(mmSs(5), '0:05')
 })
-
-test('chips are plain-language, blockers and doubts keep their severity, ordered by relevance', () => {
-  const e = entry({ flags: [flag('ARC_LOW_BAND_FALLBACK'), flag('NO_GRID', 'blocker'), flag('UNIFIED_PHASE')] })
-  const chips = chipsFor(e)
-  assert.deepEqual(chips.map((c) => c.label), ['Sin grilla', 'Compás/frase', 'Color por banda grave'])
-  assert.equal(chips[0]!.severity, 'blocker')
-  assert.match(chips[1]!.title, /motivo/)
-})
-
 
 test('oldCuesStayWarning: only when 0 cues are proposed AND Rekordbox still has PHA cues from before', () => {
   const cur = [{ ms: 1000, color: 1, comment: 'PHA 100' }, { ms: 9000, color: 2, comment: 'PHA 110' }]
@@ -71,50 +43,6 @@ test('REASON_LABEL and REASON_ORDER match exactly the flag codes the backend can
   assert.deepEqual(Object.keys(REASON_LABEL).sort(), [...producible].sort(), 'a label exists for a code nobody produces, or a produced code has no label')
   assert.deepEqual([...REASON_ORDER].sort(), [...producible].sort())
   for (const c of producible) assert.ok(REASON_LABEL[c]!.length > 0)
-})
-
-test('payload: no corrections is pending (Aprobar retired) vs corrected; dirty only when corrections differ from the saved decision', () => {
-  const saved = defaultDraft()
-  assert.equal(draftToPayload(saved).status, 'pending')
-  const edited = { ...saved, phase_offset_beats: 3 }
-  assert.equal(draftToPayload(edited).status, 'corrected')
-  assert.equal(isDirty(saved, saved), false)
-  assert.equal(isDirty(edited, saved), true)
-  const e = entry({ decision: { status: 'corrected', phase_offset_beats: 3, global_shift: { bars: 0, beats: 0 }, cue_overrides: {} } })
-  assert.equal(isDirty(edited, draftFromEntry(e)), false)
-  const copy = draftFromEntry(e)
-  copy.cue_overrides['0'] = { action: 'delete' }
-  assert.equal(e.decision.cue_overrides['0'], undefined) // deep copy
-})
-
-test('writeState: every condition disables the button with a visible Spanish reason, in priority order', () => {
-  const base = entry({ decision: { ...approved }, eligible: true, flags: [] })
-  const ok = { entry: base, rekordboxOpen: false, dirty: false, preview: preview(base), writing: false }
-  assert.deepEqual(writeState(ok), { enabled: true, reason: null })
-  assert.match(writeState({ ...ok, entry: undefined }).reason!, /no está en Rekordbox/)
-  assert.match(writeState({ ...ok, writing: true }).reason!, /Escribiendo/)
-  assert.equal(writeState({ ...ok, rekordboxOpen: true }).reason, 'Cerrá Rekordbox para escribir.')
-  const blocked = entry({ decision: { ...approved }, flags: [flag('NO_GRID', 'blocker')] })
-  assert.equal(writeState({ ...ok, entry: blocked, preview: preview(blocked) }).reason, 'motivo NO_GRID')
-  assert.match(writeState({ ...ok, dirty: true }).reason!, /cambios sin guardar/)
-  const pending = entry({ eligible: false })
-  assert.match(writeState({ ...ok, entry: pending, preview: preview(pending) }).reason!, /todavía no se puede escribir/)
-  const pendingDoubt = entry({ flags: [flag('OVER_LIMIT')] })
-  assert.match(writeState({ ...ok, entry: pendingDoubt, preview: preview(pendingDoubt) }).reason!, /todavía no se puede escribir/)
-  const stale = entry({ decision: { ...approved }, stale: true, eligible: true })
-  assert.equal(writeState({ ...ok, entry: stale, preview: preview(stale) }).enabled, true, 'a decision on an older plan never blocks the write')
-  assert.match(writeState({ ...ok, preview: null }).reason!, /vista previa/)
-  assert.match(writeState({ ...ok, preview: preview({ ...base, stateHash: 'OTHER' }) }).reason!, /vista previa quedó vieja/)
-  assert.match(writeState({ ...ok, preview: preview(base, { afterStatus: 'BLOCKED', afterReasons: ['dos cues en el mismo compás'] }) }).reason!, /mismo compás/)
-  const notEligible = entry({ decision: { ...approved }, eligible: false, eligibilityReason: 'Falta algo.' })
-  assert.equal(writeState({ ...ok, entry: notEligible, preview: preview(notEligible) }).reason, 'Falta algo.')
-})
-
-test('batch buttons: only eligible tracks that differ from Rekordbox', () => {
-  const a = entry({ key: 'a', eligible: true, wouldWrite: true })
-  const b = entry({ key: 'b', eligible: true, wouldWrite: false })
-  const c = entry({ key: 'c', eligible: false })
-  assert.deepEqual(batchWritable([a, b, c]).map((x) => x.key), ['a'])
 })
 
 // ---- CDJ-style waveform: markers for the PQTZ grid/cues, click-to-seek math, beat jump (redesign, real waveform) ---
@@ -270,28 +198,6 @@ test('cueClipUrl/cueClipStartSeconds/cueClipDuration with full:true - "Escuchar 
   assert.equal(cueClipDuration(43684, 4, true), undefined) // real length unknown here - ScrubbablePlayer falls back to the browser's own duration
 })
 
-test('phrase rule is visible in plain Spanish', () => {
-  const aligned = { phrase: { status: 'ALIGNED' as const, reason: '', anchorBar: 1, shiftBeats: 2, confidence: 'high' } }
-  assert.equal(phraseLabel(aligned), 'Alineado a la frase, compás 1 · cues corridos +2 beats')
-  assert.equal(phraseLabel({ phrase: { ...aligned.phrase, shiftBeats: 0 } }), 'Alineado a la frase, compás 1')
-  assert.equal(phraseLabel({ phrase: { ...aligned.phrase, shiftBeats: -1 } }), 'Alineado a la frase, compás 1 · cues corridos −1 beat')
-  assert.match(phraseLabel({ phrase: { status: 'UNCERTAIN', reason: 'Ningún corrimiento único.', anchorBar: 1, shiftBeats: null, confidence: null } })!, /^Frase incierta/)
-  assert.match(phraseLabel({ phrase: { status: 'NO_ANCHOR', reason: 'No pude leer el audio.', anchorBar: null, shiftBeats: null, confidence: null } })!, /no aplicada/)
-  assert.equal(phraseLabel({ phrase: { status: 'NO_DATA', reason: '', anchorBar: null, shiftBeats: null, confidence: null } }), null)
-  assert.equal(phraseLabel({}), null)
-  assert.equal(reasonLabel('UNIFIED_PHASE'), 'Compás/frase')
-})
-
-// ---- the write button when only the section hot cues change ----------------------------------------------------
-test('Write stays enabled when the memory cues are already in Rekordbox and only the section hot cues change', () => {
-  // the backend says there is something to write (afterStatus OK, eligible); identical memory cues are no reason to block
-  const e = entry({ eligible: true, wouldWrite: true })
-  const cue = { index: 0, cue: 'Am', state_bits: '101', color_label: null, color: 6, analyzer_ms: 1000, ms: 1000, simple_ms: 1000, beat_in_bar: 1, shift_beats: 0, offset_ms: 0, bar: 1, pulse: 1 }
-  const p = preview(e, { after: [cue], currentInRekordbox: [{ ms: 1000, color: 6, comment: 'Am', bar: 1, pulse: 1 }], stateHash: e.stateHash })
-  assert.deepEqual(writeState({ entry: e, rekordboxOpen: false, dirty: false, preview: p, writing: false }), { enabled: true, reason: null })
-})
-
-
 console.log(`\n${passed} tests passed`)
 
 // ---- "Secciones" (the 4 energy-section transitions) ---------------------------------------------------------------
@@ -391,88 +297,3 @@ test('barAtMs counts downbeats on the real grid', () => {
 })
 
 // ---------------------------------------------------------------- the three zones
-const dq = (contentId: string, kind: DudaQuestion['kind'], id = `${kind}:${contentId}`): DudaQuestion => ({ id, kind, contentId, seconds: 10, bar: 1, pulse: 1, barLabel: 'Compás 1', message: 'm', closeLabel: null })
-const overLimit = flag('OVER_LIMIT')
-
-test('openKinds: a vigente track with the OVER_LIMIT flag has the "demasiados cues" question; a track without it does not', () => {
-  assert.deepEqual(openKinds(entry({ flags: [overLimit] }), {}), ['over_limit'])
-  assert.deepEqual(openKinds(entry({ flags: [] }), {}), [])
-  assert.deepEqual(openKinds(entry({ status: 'fallo', flags: [overLimit] }), {}), [])
-  assert.equal(categoryOf(entry({ flags: [overLimit] }), {}), 'duda')
-})
-
-test('avisoOf: only what needs something OUTSIDE PHA; red is only the system error; a track with a question is never an aviso', () => {
-  const qi = questionIndex([dq('9', 'voz')])
-  assert.equal(avisoOf(entry({ status: 'fallo' }), {}), 'error')
-  assert.equal(avisoOf(entry({ status: 'no_importado_a_rekordbox' }), {}), 'sin_importar')
-  assert.equal(avisoOf(entry({ status: 'pendiente_de_reanalisis', hasGrid: true }), {}), 'sin_analizar')
-  assert.equal(avisoOf(entry({ status: 'pendiente_de_reanalisis', hasGrid: false }), {}), 'sin_grilla')
-  assert.equal(avisoOf(entry({ flags: [flag('NO_GRID', 'blocker')] }), {}), 'sin_grilla')
-  assert.equal(avisoOf(entry({ contentId: '9' }), qi), null)                         // it has a question: the question comes first
-  assert.equal(avisoOf(entry({ status: 'desactualizado' }), {}), null)               // a transitory recalculation is not an aviso
-  assert.equal(avisoOf(entry({ flags: [flag('UNIFIED_PHASE')] }), {}), null)
-  assert.equal(avisoOf(entry({ flags: [overLimit] }), {}), null)                     // what compression could not solve is a QUESTION, never an aviso
-  assert.deepEqual(AVISO_CODES.filter((c) => AVISO_META[c].tone === 'danger'), ['error']) // red only for a real system error
-  assert.equal(AVISO_META.sin_grilla.tone, 'warn')
-})
-
-test('avisoOf: analyzed but without a plan is a system error said as such; a missing audio file is its own aviso', () => {
-  assert.equal(avisoOf(entry({ status: 'pendiente_de_reanalisis', hasGrid: true, planMissing: true }), {}), 'error')
-  assert.equal(avisoWhy(entry({ planMissing: true }), 'error'), PLAN_MISSING_WHY)
-  assert.equal(avisoWhy(entry({}), 'error'), AVISO_META.error.why)
-  assert.equal(avisoOf(entry({ status: 'pendiente_de_reanalisis', hasGrid: true, audioMissing: true }), {}), 'sin_audio')
-  assert.equal(avisoOf(entry({ status: 'no_importado_a_rekordbox', audioMissing: true }), {}), 'sin_importar')
-})
-
-test('avisoOf: a hand change in Rekordbox is listed (never in no zone at all), after an open question', () => {
-  assert.equal(avisoOf(entry({ manualEdit: true }), {}), 'cambio_manual')
-  assert.equal(avisoOf(entry({ manualEdit: true, contentId: '9' }), questionIndex([dq('9', 'voz')])), null)
-  assert.equal(zoneCounts([entry({ manualEdit: true })], []).avisos.tracks, 1)
-})
-
-test('isReadyToWrite: only a track whose writing WOULD change Rekordbox - not merely "has no questions"', () => {
-  const base = { eligible: true, wouldWrite: true as boolean | null }
-  assert.equal(isReadyToWrite(entry(base), {}), true)
-  assert.equal(isReadyToWrite(entry({ ...base, wouldWrite: false }), {}), false)   // already written and up to date
-  assert.equal(isReadyToWrite(entry({ ...base, wouldWrite: null }), {}), false)    // unknown is never "ready"
-  assert.equal(isReadyToWrite(entry({ ...base, eligible: false }), {}), false)
-  assert.equal(isReadyToWrite(entry({ ...base, contentId: '9' }), questionIndex([dq('9', 'frase')])), false) // a question is still open
-})
-
-test('zoneCounts: the numbers of the three cards, by the same classification the lists use', () => {
-  const entries = [
-    entry({ key: 'a', contentId: 'a', eligible: true, wouldWrite: true }),
-    entry({ key: 'b', contentId: 'b', eligible: true, wouldWrite: false }),
-    entry({ key: 'c', contentId: 'c' }),
-    entry({ key: 'd', contentId: 'd', flags: [overLimit] }),
-    entry({ key: 'e', contentId: 'e', status: 'fallo' }),
-    entry({ key: 'f', contentId: 'f', status: 'no_importado_a_rekordbox' }),
-    entry({ key: 'g', contentId: 'g', flags: [flag('NO_GRID', 'blocker')] }),
-  ]
-  const z = zoneCounts(entries, [dq('c', 'voz', 'v1'), dq('c', 'voz', 'v2'), dq('c', 'frase'), dq('zzz', 'compas')])
-  assert.equal(z.revisar.byKind.voz, 2)
-  assert.equal(z.revisar.byKind.frase, 1)
-  assert.equal(z.revisar.byKind.compas, 0)            // that question belongs to a track that is not in the list
-  assert.equal(z.revisar.byKind.over_limit, 1)
-  assert.equal(z.revisar.questions, 4)
-  assert.equal(z.revisar.tracks, 2)                   // c (questions) + d (over limit)
-  assert.equal(z.escribir, 1)                         // only a: b is already written, c/d have questions
-  assert.deepEqual(z.avisos.byCode, { error: 1, cambio_manual: 0, sin_audio: 0, sin_grilla: 1, sin_importar: 1, sin_analizar: 0 })
-  assert.equal(z.avisos.tracks, 3)
-  assert.deepEqual(Object.keys(z.revisar.byKind).sort(), [...QUEUE_KINDS].sort())
-})
-
-// resultNotice: plain-language result line after answering (no "vigente" jargon).
-{
-  const { resultNotice } = require('../../src/prepare/reviewLogic') as typeof import('../../src/prepare/reviewLogic')
-  const base = { serverMessage: 'Guardado y recalculado: el track está al día.', status: 'vigente' }
-  assert.equal(resultNotice({ ...base, remaining: 2, wouldWrite: true }), 'Quedan 2 preguntas en este track.')
-  // «Corregí la grilla»: what the new measurement said leads the line, and is never swallowed by the generic one
-  const grid = { ...base, serverMessage: 'Releí la grilla y sigue corrida 115 ms: revisá.\nGrilla re-exportada y track recalculado.' }
-  assert.equal(resultNotice({ ...grid, remaining: 1, wouldWrite: true }), 'Releí la grilla y sigue corrida 115 ms: revisá. Quedan 1 pregunta en este track.')
-  assert.equal(resultNotice({ ...base, remaining: 1, wouldWrite: true }), 'Quedan 1 pregunta en este track.')
-  assert.equal(resultNotice({ ...base, remaining: 0, wouldWrite: true }), 'Listo. No quedan preguntas en este track: pasó a Listos para escribir.')
-  assert.ok(!/vigente/.test(resultNotice({ ...base, remaining: 0, wouldWrite: undefined })))
-  assert.equal(resultNotice({ ...base, remaining: 0, wouldWrite: true, serverMessage: 'No se pudo recalcular' }), 'No se pudo recalcular')
-  assert.ok(resultNotice({ ...base, remaining: 0, wouldWrite: true, serverMessage: 'Deshecho y recalculado' }).startsWith('Deshecho. '))
-}

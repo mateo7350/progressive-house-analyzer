@@ -461,7 +461,8 @@ def answer_vocal_question(content_id: str, start_seconds: float, end_seconds: fl
 
 
 def answer_section_question(content_id: str, tipo: str, answer: str, seconds: float | None = None,
-                            grid: list[dict] | None = None, decisions_dir: Path | None = None) -> dict:
+                            grid: list[dict] | None = None, decisions_dir: Path | None = None,
+                            from_question: bool = False) -> dict:
     """The ONE writer, same pattern as compás/frase/voz - human_decisions_v1.record(), kind="seccion".
     ``answer`` is "marcado" (needs ``seconds`` - the real absolute position mate is looking at; this
     function never guesses one) or "no_existe" (this track has no such transition - ``seconds`` is
@@ -486,7 +487,8 @@ def answer_section_question(content_id: str, tipo: str, answer: str, seconds: fl
     return hd.record(content_id, "seccion", grid_beat_index=grid_beat_index, seconds=real_seconds,
                      plan_origin=0, tipo=tipo,
                      question=TXT.review_questions_v1.limite_de_seccion_marcado_por(tipo),
-                     answer=answer, grid_fingerprint_value=fp, directory=decisions_dir)
+                     answer=answer, grid_fingerprint_value=fp, directory=decisions_dir,
+                     extra={"from_question": True} if from_question else None)  # so «Deshacer» can take it back
 
 
 # ---------------------------------------------------------------------------------------------------------

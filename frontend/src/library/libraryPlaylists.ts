@@ -1,7 +1,8 @@
 // What the Library screen lists: Rekordbox's own playlists (read-only), in their own order. Pure, so it is tested
 // without rendering.
 import type { PlaylistView } from '../api/reviewSchemas'
-import { avisoOf, AVISO_META, categoryOf, isReadyToWrite, normalizePath, type PlaylistGroup, type QuestionIndex, type ReviewEntry } from '../prepare/reviewLogic'
+import { normalizePath, type PlaylistGroup, type ReviewEntry } from '../prepare/reviewLogic'
+import { trackProgress, type QuestionsByTrack } from '../prepare/steps'
 import { T } from '../texts'
 
 /** Rail entry: null = every track, 'pending' = Discover imports PHA has not analyzed yet, otherwise a group id. */
@@ -54,12 +55,14 @@ export interface LibraryStatus {
   tone: 'danger' | 'warn' | 'good' | 'neutral'
 }
 
-/** One word on where the track stands - the same classification Prepare's three zones use. */
-export function libraryStatus(e: ReviewEntry, qi: QuestionIndex): LibraryStatus {
-  if (categoryOf(e, qi) === 'duda') return { label: T.library.libraryPlaylists.tienePreguntas, tone: 'warn' }
-  const aviso = avisoOf(e, qi)
-  if (aviso) return { label: AVISO_META[aviso].label, tone: AVISO_META[aviso].tone }
-  if (isReadyToWrite(e, qi)) return { label: T.library.libraryPlaylists.listoParaEscribir, tone: 'good' }
-  if (e.status === 'vigente' && e.wouldWrite === false) return { label: T.library.libraryPlaylists.alDiaEnRekordbox, tone: 'neutral' }
-  return { label: '—', tone: 'neutral' }
+/** One word on where the track stands - the same answer Preparar gives (prepare/steps.ts). */
+export function libraryStatus(e: ReviewEntry, questions: QuestionsByTrack): LibraryStatus {
+  const t = T.library.libraryPlaylists
+  switch (trackProgress(e, e.contentId ? questions[e.contentId] ?? [] : []).group) {
+    case 'falta': return { label: t.teFaltaAVos, tone: 'warn' }
+    case 'listos': return { label: t.listoParaEscribir, tone: 'good' }
+    case 'completos': return { label: t.completo, tone: 'neutral' }
+    case 'preparando': return { label: t.preparando, tone: 'neutral' }
+    case 'error': return { label: t.errorDelSistema, tone: 'danger' }
+  }
 }

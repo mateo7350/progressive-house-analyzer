@@ -13,9 +13,10 @@ import { silentWaveformSource, toRealTrackWaveform } from '../prepare/reviewWave
 import { apiGet } from '../api/client'
 import { ByPathSchema } from '../api/phaSchemas'
 import {
-  avisoOf, avisoWhy, cdjDetailDragMs, cdjDetailMsAtX, cueClipUrl, cueMarkers, cueSectionSpans, gridMarkers, mmSs, overviewMsAtFrac,
-  toThreeBandWaveform, type QuestionIndex, type ReviewPreview, type ThreeBandWaveform,
+  cdjDetailDragMs, cdjDetailMsAtX, cueClipUrl, cueMarkers, cueSectionSpans, gridMarkers, mmSs, overviewMsAtFrac,
+  toThreeBandWaveform, type ReviewPreview, type ThreeBandWaveform,
 } from '../prepare/reviewLogic'
+import { missingText, trackProgress, type QuestionsByTrack } from '../prepare/steps'
 import { SECTIONS_LABEL } from './librarySections'
 import type { TrackRow } from './playlistView'
 import { Dot, hexOf, Stars } from './trackBits'
@@ -24,9 +25,9 @@ import { T } from '../texts'
 const PX_PER_SECOND = 55
 const PLAYHEAD_RATIO = 0.27
 
-export default function TrackDetail({ row, qi, playlists, preview, previewError, loadPreview, onClose, onOpenInPrepare, onRemove, onEditPlanningSections }: {
+export default function TrackDetail({ row, questions, playlists, preview, previewError, loadPreview, onClose, onOpenInPrepare, onRemove, onEditPlanningSections }: {
   row: TrackRow
-  qi: QuestionIndex
+  questions: QuestionsByTrack
   playlists: string[]
   preview: ReviewPreview | undefined
   previewError: string | undefined
@@ -109,7 +110,7 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
     if (e.buttons === 1 && drag.current) seek(cdjDetailDragMs(drag.current.ms, e.clientX - drag.current.x, PX_PER_SECOND))
   }
 
-  const aviso = entry ? avisoOf(entry, qi) : null
+  const missing = entry ? missingText(trackProgress(entry, entry.contentId ? questions[entry.contentId] ?? [] : [])) : ''
   return (
     <aside data-track-detail style={{ borderTop: `1px solid ${colors.cardBorderHover}`, background: colors.card, padding: '12px 14px', fontSize: 12, maxHeight: '42vh', overflowY: 'auto' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
@@ -160,7 +161,7 @@ export default function TrackDetail({ row, qi, playlists, preview, previewError,
           <span style={{ color: colors.textDim }}>{playlists.length ? playlists.join(' · ') : T.library.trackDetail.ninguna}</span>
           <span style={{ color: colors.textFaint }}>{T.library.trackDetail.archivo}</span>
           <span style={{ color: colors.textDim, wordBreak: 'break-all' }}>{entry?.path ?? rb?.path ?? '—'}</span>
-          {aviso && entry && <span style={{ gridColumn: '1 / -1', color: colors.textDim, lineHeight: 1.5 }}>{avisoWhy(entry, aviso)}</span>}
+          {missing && <span data-track-missing style={{ gridColumn: '1 / -1', color: colors.textDim, lineHeight: 1.5 }}>{missing}</span>}
         </div>
         <div style={{ flex: '1 1 320px', minWidth: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, marginBottom: 4 }}>

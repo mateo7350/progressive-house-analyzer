@@ -420,7 +420,7 @@ def cmd_preview(req: dict) -> dict:
         t = _resolve(db, tables, key)
         content_id = t.get("content_id")
         if not content_id:
-            return {"ok": True, "key": key, "name": t.get("track"), "status": hps.PENDIENTE,
+            return {"ok": True, "key": key, "name": t.get("track"), "status": hps.PENDIENTE, "path": t.get("path"),  # the player needs it
                     "eligibilityReason": TXT.review_api.importa_el_tema_en_rekordbox,
                     "rekordboxOpen": bool(pid())}
         tr, _err = sync._find_track(db.session, tables, t)
@@ -689,7 +689,8 @@ def _cmd_decision(req: dict) -> dict:
             raise ApiError("BAD_REQUEST", TXT.review_api.falta_contentid_tipo_uno_de)
         try:
             entry = rqv.answer_section_question(content_id, tipo, answer,
-                                                seconds=float(seconds) if seconds is not None else None)
+                                                seconds=float(seconds) if seconds is not None else None,
+                                                from_question=bool(req.get("fromQuestion")))
         except ValueError as exc:
             raise ApiError("BAD_REQUEST", str(exc))
         return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],

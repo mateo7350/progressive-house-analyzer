@@ -274,7 +274,8 @@ function validateDecisionRequest(body: Record<string, unknown>): { ok: true; pay
     if (!(SECCION_TIPOS as readonly unknown[]).includes(body.tipo)) return bad('BAD_REQUEST', T.server.reviewGuards.tipoDeSeccionInvalido)
     if (!(SECCION_ANSWERS as readonly unknown[]).includes(body.answer)) return bad('BAD_REQUEST', T.server.reviewGuards.answerDebeSerMarcadoO)
     if (body.seconds !== undefined && body.seconds !== null && !isFiniteNumber(body.seconds)) return bad('BAD_REQUEST', T.server.reviewGuards.secondsInvalido)
-    return { ok: true, payload: { kind, contentId, tipo: body.tipo, answer: body.answer, ...(body.seconds === undefined || body.seconds === null ? {} : { seconds: body.seconds }) } }
+    // one mark moved from a frase question: the track is recalculated in the same call
+    return { ok: true, payload: { kind, contentId, tipo: body.tipo, answer: body.answer, recompute: true, ...(body.seconds === undefined || body.seconds === null ? {} : { seconds: body.seconds }), ...(body.fromQuestion === true ? { fromQuestion: true } : {}) } }
   }
   return bad('BAD_KIND', T.server.reviewGuards.tipoDeDecisionDesconocido)
 }

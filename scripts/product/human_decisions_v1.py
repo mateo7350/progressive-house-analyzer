@@ -153,8 +153,10 @@ def revoke_last(content_id: str, directory: Path | None = None) -> list[dict]:
     revoked (empty = nothing to undo). Append-only history: nothing is deleted."""
     dor.check(directory or DEFAULT_STORE_DIR)
     decisions = _load_raw(content_id, directory)
-    # Secciones marks have their own draft/save flow: "Deshacer" is for answers to QUESTIONS only
-    live = [d for d in decisions if not d.get("revoked_at") and d.get("source") is None and d.get("answered_at") and d["kind"] != "seccion"]
+    # Secciones marks have their own draft/save flow: "Deshacer" is for answers to QUESTIONS only - a mark moved by answering a
+    # question ("from_question") is one of those
+    live = [d for d in decisions if not d.get("revoked_at") and d.get("source") is None and d.get("answered_at")
+            and (d["kind"] != "seccion" or d.get("from_question"))]
     if not live:
         return []
     latest = max(datetime.fromisoformat(d["answered_at"]) for d in live)

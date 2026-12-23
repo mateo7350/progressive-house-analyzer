@@ -1,0 +1,184 @@
+// "Marcá dónde empieza cada parte": the 4 transitions between the 5 energy sections, saved together.
+//
+// A mark is ALWAYS taken from the player's position (the white line), never from a click on a rail: the full-track rail is ~50 px
+// for the whole track, so a click there is off by seconds. A click on a rail only MOVES the player.
+//
+// Keys (only while this step is on screen): Space play/pause, ←/→ 8 bars, 1-4 mark, N = the track does not have the selected
+// part, Enter = save. Typing in a field is never hijacked.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { colors, FONT_MONO } from '../app/theme'
+import TrackPlayer, { type TrackPlayerHandle } from './TrackPlayer'
+import { reviewApi } from './reviewApi'
+import { setUnsavedMarks } from './unsavedMarks'
+import {
+  SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, mmSs, sectionBands, sectionDraftFromSaved, sectionLandedMessage,
+  sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type ReviewEntry, type ReviewPreview, type SectionDraft,
+} from './reviewLogic'
+import { Button, faint, Headline, Kbd } from './ui'
+import { T } from '../texts'
+
+export default function SectionsStep({ entry, preview, onSaved }: { entry: ReviewEntry; preview: ReviewPreview | null; onSaved: () => void }) {
+  const t = T.prepare.preparar
+  const names = [t.elBuildUp, t.elMain, t.elBuildDown, t.elOutro]
+  const player = useRef<TrackPlayerHandle>(null)
+  const [draft, setDraft] = useState<SectionDraft>(emptySectionDraft)
+  const [selected, setSelected] = useState(0)
+  const [seconds, setSeconds] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [closeMark, setCloseMark] = useState<{ i: number; ms: number; text: string } | null>(null) // waiting for "¿seguro?"
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const baseline = useRef<string | null>(null)
+  const grid = preview?.grid ?? []
+
+  // the saved marks become the draft ONCE (never overwriting marks being taken)
+  useEffect(() => {
+    if (baseline.current !== null || !preview?.sections || preview.grid.length === 0) return
+    const saved = sectionDraftFromSaved(preview.sections.slots, preview.grid)
+    baseline.current = JSON.stringify(saved)
+    setDraft(saved)
+  }, [preview])
+
+  const dirty = baseline.current !== null && JSON.stringify(draft) !== baseline.current
+  useEffect(() => { setUnsavedMarks(dirty) }, [dirty])
+  useEffect(() => () => setUnsavedMarks(false), [])
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  const unavailable = !preview ? t.cargandoElTrack : grid.length === 0 ? t.sinGrillaParaMarcar : null
+  const errors = sectionOrderErrors(draft)
+  const orderBad = sectionsHaveOrderError(draft)
+  const missing = SECTION_TRANSITIONS.filter((tr) => draft[tr.tipo].status === 'sin_marcar').length
+  const canSave = sectionsComplete(draft) && !orderBad && !saving && !closeMark
+
+  const selectNext = (next: SectionDraft) => {
+    const i = SECTION_TRANSITIONS.findIndex((tr) => next[tr.tipo].status === 'sin_marcar')
+    if (i >= 0) setSelected(i)
+  }
+  const set = (i: number, slot: SectionDraft[keyof SectionDraft]) => {
+    const next = { ...draft, [SECTION_TRANSITIONS[i]!.tipo]: slot }
+    setCloseMark(null)
+    setError(null)
+    setDraft(next)
+    selectNext(next)
+  }
+  const place = (i: number, ms: number) => {
+    set(i, { status: 'marcado', ms })
+    setMessage(sectionLandedMessage(SECTION_TRANSITIONS[i]!.label, ms, barAtMs(grid, ms)))
+  }
+  const mark = (i: number) => {
+    if (unavailable) return
+    const snapped = snapMark(seconds * 1000, grid)
+    if (!snapped) return
+    const text = closeMarkWarning(draft, SECTION_TRANSITIONS[i]!.tipo, snapped.ms, grid)
+    setSelected(i)
+    if (text) { setMessage(null); setCloseMark({ i, ms: snapped.ms, text }) }
+    else place(i, snapped.ms)
+  }
+  const noExiste = (i: number) => {
+    set(i, { status: 'no_existe' })
+    setMessage(T.prepare.reviewSection.esteTemaNoLaTiene(SECTION_TRANSITIONS[i]!.label))
+  }
+  const clear = (i: number) => {
+    set(i, { status: 'sin_marcar' })
+    setSelected(i)
+    setMessage(null)
+  }
+  const save = async () => {
+    if (!entry.contentId || !canSave) return
+    setSaving(true)
+    setError(null)
+    const items = SECTION_TRANSITIONS.map((tr) => {
+      const s = draft[tr.tipo]
+      return s.status === 'marcado' ? { tipo: tr.tipo, answer: 'marcado' as const, seconds: s.ms / 1000 } : { tipo: tr.tipo, answer: 'no_existe' as const }
+    })
+    const res = await reviewApi.saveSections(entry.contentId, items)
+    setSaving(false)
+    if (!res.ok) { setError(t.noSePudoGuardar(res.message)); return }
+    baseline.current = JSON.stringify(draft)
+    setUnsavedMarks(false)
+    onSaved()
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const onButton = el?.tagName === 'BUTTON'
+      if (e.key === ' ') { if (onButton) return; e.preventDefault(); player.current?.toggle() }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); player.current?.jumpBars(-1) }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); player.current?.jumpBars(1) }
+      else if (e.key >= '1' && e.key <= '4') { e.preventDefault(); mark(Number(e.key) - 1) }
+      else if (e.key === 'Escape' && closeMark) { e.preventDefault(); setCloseMark(null) }
+      else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); noExiste(selected) }
+      else if (e.key === 'Enter' && !onButton) { e.preventDefault(); void save() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const durationMs = grid.length ? grid[grid.length - 1]![0] : 0
+  const layer = useMemo(() => ({
+    bands: sectionBands(draft, durationMs),
+    marksMs: SECTION_TRANSITIONS.flatMap((tr) => { const s = draft[tr.tipo]; return s.status === 'marcado' ? [s.ms] : [] }),
+  }), [draft, durationMs])
+
+  return (
+    <div data-sections-step style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <Headline title={t.seccionesTitulo}>{t.seccionesTexto}</Headline>
+      <TrackPlayer ref={player} entry={entry} preview={preview} sections={layer} onSeconds={setSeconds} onPlayingChange={setPlaying} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+        <Button kind="primary" data-play onClick={() => player.current?.toggle()}>{playing ? t.pausar : t.escuchar} <Kbd>{t.espacio}</Kbd></Button>
+        <Button data-jump="-1" disabled={!!unavailable} onClick={() => player.current?.jumpBars(-1)}><Kbd>←</Kbd> {t.atras8}</Button>
+        <Button data-jump="1" disabled={!!unavailable} onClick={() => player.current?.jumpBars(1)}>{t.adelante8} <Kbd>→</Kbd></Button>
+        {durationMs > 0 && <span style={{ ...faint, fontFamily: FONT_MONO }}>{t.posicionDe(mmSs(seconds), mmSs(durationMs / 1000))}</span>}
+      </div>
+      {unavailable && <div style={{ fontSize: 12, color: colors.warn }}>{unavailable}</div>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        {SECTION_TRANSITIONS.map((tr, i) => {
+          const s = draft[tr.tipo]
+          const err = errors[tr.tipo]
+          return (
+            <div key={tr.tipo} data-section-slot={tr.tipo} data-status={s.status} onClick={() => setSelected(i)}
+              style={{ flex: '1 1 190px', padding: '12px 14px', borderRadius: 10, border: `1px solid ${err ? colors.danger : selected === i ? colors.accentHover : colors.cardBorder}`, background: err ? colors.dangerWash : colors.card, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, fontSize: 13 }}>
+                <span>{t.empieza(names[i]!)}</span><Kbd>{i + 1}</Kbd>
+              </div>
+              {s.status === 'sin_marcar' ? (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <Button data-section-mark disabled={!!unavailable} style={{ flex: '1 1 auto' }} onClick={(ev) => { ev.stopPropagation(); mark(i) }}>{t.marcarAca}</Button>
+                  <Button data-section-none style={{ border: 'none', color: colors.textDim, padding: '0 8px' }} onClick={(ev) => { ev.stopPropagation(); noExiste(i) }}>{t.noTiene}</Button>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 36 }}>
+                  <span data-section-value style={{ fontSize: 17, fontWeight: 800 }}>{s.status === 'no_existe' ? t.noTiene : mmSs(s.ms / 1000)}</span>
+                  <Button data-section-change style={{ border: 'none', color: colors.accentHover, padding: '0 4px' }} onClick={(ev) => { ev.stopPropagation(); clear(i) }}>{t.cambiar}</Button>
+                </div>
+              )}
+              {err && <div data-section-error style={{ fontSize: 12, color: colors.danger }}>{err}</div>}
+            </div>
+          )
+        })}
+      </div>
+      {closeMark && (
+        <div data-section-confirm role="alertdialog" aria-label={T.prepare.sectionsPanel.marcasMuyJuntas} style={{ fontSize: 13, fontWeight: 600, color: colors.warn, background: colors.warnWash, padding: '8px 12px', borderRadius: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span>{closeMark.text}</span>
+          <Button data-section-confirm-yes onClick={() => place(closeMark.i, closeMark.ms)}>{t.siMarcarAhi}</Button>
+          <Button data-section-confirm-no onClick={() => setCloseMark(null)}>{t.no} <Kbd>{t.esc}</Kbd></Button>
+        </div>
+      )}
+      {message && !closeMark && <div data-section-landed role="status" style={{ fontSize: 13, color: colors.textDim }}>{message}</div>}
+      <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Button kind="primary" data-sections-save disabled={!canSave} onClick={() => void save()}>{saving ? t.guardando : t.guardarYSeguir}</Button>
+        <span style={{ ...faint, color: orderBad ? colors.danger : colors.textFaint }}>{orderBad ? t.marcaRompeElOrden : t.faltanMarcas(missing)}</span>
+      </div>
+      {error && <div data-sections-result role="status" style={{ fontSize: 13, color: colors.danger }}>{error}</div>}
+    </div>
+  )
+}

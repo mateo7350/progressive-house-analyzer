@@ -71,6 +71,14 @@ const ReviewEntryObject = z.object({
   takeableHotCues: num.optional(),
   groups: z.array(str).optional(),
   sectionsState: z.enum(['sin_marcar', 'parciales', 'completas']).optional(),
+  /** how many section hot cues the track has once written (one per mark, plus the Intro) */
+  sectionCount: num.optional(),
+  /** why a track PHA had already written is ready to write again, in plain words */
+  writeReason: strNull.optional(),
+  /** out-of-date plans only: Rekordbox holds exactly what that plan says */
+  writtenMatches: z.boolean().nullable().optional(),
+  /** true = its plan is brought up to date on its own (new music); false = when opened */
+  autoRecalc: z.boolean().optional(),
   wouldWrite: z.boolean().nullable().optional(),
 })
 
@@ -186,7 +194,8 @@ const DudaCandidateSchema: z.ZodType<DudaCandidate> = z.object({
   bar_residue: num.optional(), phrase_residue: num.optional(), origin_beat: num, label: str, seconds: num.optional(), mmss: str.optional(),
 })
 /** Every kind of question Dudas can show. The browser walk's coverage check is built from THIS list: a new kind fails it until it has a case. */
-export const DUDA_KINDS = ['compas', 'frase', 'voz', 'cue_conflict', 'revisar', 'grilla'] as const
+export const DUDA_KINDS = ['compas', 'frase', 'voz', 'grilla'] as const
+const VoiceEffectSchema = z.object({ color: str, cue: z.boolean() })
 const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   id: str,
   kind: z.enum(DUDA_KINDS),
@@ -206,9 +215,10 @@ const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   currentVocal: numNull.optional(),
   realCoverage: numNull.optional(),
   context: str.optional(),
-  conflictKind: str.optional(),
-  humanTime: num.optional(),
-  newCueSeconds: num.optional(),
+  // voz only: what each answer would do on this track
+  effects: z.object({ si: VoiceEffectSchema, no: VoiceEffectSchema, no_se_puede: VoiceEffectSchema }).optional(),
+  // frase only: the one mark that does not agree with the others, and where it would go
+  dissent: z.object({ tipo: str, section: str, seconds: num, moveToSeconds: numNull, bars: num }).nullable().optional(),
   // grilla only (the real kicks against the Rekordbox grid)
   gridKind: str.optional(),
   calibratedMs: num.optional(),
@@ -224,6 +234,9 @@ export const AnswerOkSchema = z.looseObject({
   message: str.optional(),
   recompute: z.looseObject({ attempted: z.boolean(), ok: z.boolean(), seconds: num, status: strNull, proposedCues: numNull, error: strNull }).optional(),
 })
+
+/** The recalculation queue (frontend/devserver/harmPlanPoller.ts): POST recalculate and GET recalc-status answer the same. */
+export const RecalcStatusSchema = z.object({ running: strNull, queued: z.array(str), finished: num, failed: z.record(str, str) })
 
 /** POST fix-grid ("Corregí la grilla"): grid re-exported from Rekordbox + plan recomputed. */
 export const FixGridResponseSchema = z.looseObject({

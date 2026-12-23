@@ -1,0 +1,259 @@
+// One track: where it stands (4 steps) and ONLY the step it is on. Everything else - removing a cue, what PHA decided on its
+// own, changing the sections, taking the track out - lives in the "⋯" menu.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { MoreHorizontal } from 'lucide-react'
+import { colors } from '../app/theme'
+import CuesPanel, { type PanelKind } from './CuesPanel'
+import QuestionStep from './QuestionStep'
+import SectionsStep from './SectionsStep'
+import TrackPlayer from './TrackPlayer'
+import RemoveTrackDialog from './RemoveTrackDialog'
+import { buildQueue } from './questionQueue'
+import { reviewApi } from './reviewApi'
+import { confirmLeaveMarks } from './unsavedMarks'
+import type { DudasState, RecalcState, ReviewState } from './reviewState'
+import type { Progress } from './steps'
+import { mmSs, oldCuesStayWarning, replacedCuesWarning, splitArtistTitle, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type DudaQuestion } from './reviewLogic'
+import { Button, card, dim, faint, Headline, Kbd, StepBar } from './ui'
+import { T } from '../texts'
+
+interface Props {
+  entry: ReviewEntry
+  progress: Progress
+  /** This track's open questions. */
+  questions: DudaQuestion[]
+  review: ReviewState
+  dudas: DudasState
+  recalc: RecalcState
+  /** "Track k de n" of the pending tracks; null when this one is not in that line. */
+  position: { k: number; n: number } | null
+  next: ReviewEntry | null
+  readyCount: number
+  /** Loop playlists this track is in (names), once known. */
+  loopNames: string[] | null
+  onBack: () => void
+  onNext: () => void
+  onReady: () => void
+}
+
+function Message({ title, children, extra }: { title: string; children?: ReactNode; extra?: ReactNode }) {
+  return <div style={card}><Headline title={title}>{children}</Headline>{extra}</div>
+}
+
+/** The way out for a track stopped because something of PHA's was changed by hand in Rekordbox. */
+function TakeHotCue({ entry, review }: { entry: ReviewEntry; review: ReviewState }) {
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
+  const take = async () => {
+    if (!entry.contentId) return
+    setBusy(true)
+    const res = await reviewApi.takeHotCue(entry.contentId)
+    setBusy(false)
+    setSaid(res.ok ? (res.data.message ?? T.prepare.reviewSection.listo) : res.message)
+    if (res.ok) void review.refresh()
+  }
+  if (!entry.takeableHotCues && !said) return null
+  return (
+    <div>
+      {!!entry.takeableHotCues && <Button data-take-hotcue disabled={busy} onClick={() => void take()}>{busy ? T.prepare.reviewSection.recalculando : T.prepare.reviewSection.tomarMiCambioComoLa}</Button>}
+      {said && <div data-take-hotcue-result style={{ ...faint, marginTop: 6 }}>{said}</div>}
+    </div>
+  )
+}
+
+export default function TrackScreen({ entry, progress, questions, review, dudas, recalc, position, next, readyCount, loopNames, onBack, onNext, onReady }: Props) {
+  const t = T.prepare.preparar
+  const preview = review.previews[entry.key] ?? null
+  const previewError = review.previewErrors[entry.key] ?? null
+  const [menu, setMenu] = useState(false)
+  const [panel, setPanel] = useState<PanelKind | null>(null)
+  const [removing, setRemoving] = useState(false)
+  const [editSections, setEditSections] = useState(false)
+  const [splitGroups, setSplitGroups] = useState<ReadonlySet<string>>(new Set())
+  const { loadPreview } = review
+  const { request } = recalc
+
+  // the preview follows the track: whatever recalculates it changes its status, decision or state hash
+  useEffect(() => {
+    if (!entry.inRekordbox) return
+    void loadPreview(entry.key)
+  }, [entry.key, entry.inRekordbox, entry.status, entry.stateHash, entry.decision.decided_at, loadPreview])
+
+  // an out-of-date (or missing) plan is brought up to date as soon as the track is opened: this one goes first
+  const waiting = !!entry.planMissing || (entry.status === 'desactualizado' && !entry.manualEdit)
+  useEffect(() => {
+    if (waiting && entry.contentId) void request(entry.contentId)
+  }, [waiting, entry.contentId, request])
+  const failure = entry.contentId ? recalc.failed[entry.contentId] : undefined
+
+  const step = progress.step
+  const items = useMemo(() => {
+    if (step !== 'grilla' && step !== 'compas' && step !== 'frase' && step !== 'voz') return []
+    const mine = questions.filter((q) => q.kind === step)
+    return step === 'voz' ? buildQueue(mine, splitGroups) : buildQueue(mine)
+  }, [questions, step, splitGroups])
+  // "Duda 2 de 5": answering takes a card away, so the position is counted from how many there were
+  const total = useRef(0)
+  total.current = Math.max(total.current, items.length)
+
+  const name = splitArtistTitle(entry.name)
+  const player = !entry.audioMissing && <TrackPlayer entry={entry} preview={preview} />
+  const padNotes = (preview?.padNotes ?? entry.padNotes ?? []).map((n) => <div key={n} data-pad-note style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>{n}</div>)
+  const notice = entry.contentId ? dudas.notices[entry.contentId] : undefined
+  const canUndo = !!entry.contentId && dudas.undoStack[dudas.undoStack.length - 1] === entry.contentId
+  const undo = canUndo && (
+    <Button data-undo disabled={!!dudas.answering} onClick={() => void dudas.undoLast()}>{t.deshacer} <Kbd>{t.ctrlZ}</Kbd></Button>
+  )
+  const nextButton = next && <Button kind="primary" data-next-track onClick={onNext}>{t.siguienteTrack(splitArtistTitle(next.name).title)}</Button>
+
+  const blocker = entry.flags.find((f) => f.severity === 'blocker')?.reason_es
+  const marked = preview?.sections?.slots.filter((s) => s.status === 'marcado' && s.ms !== null) ?? []
+  const sectionsLine = entry.sectionsState === 'completas' ? t.cuesYSecciones(entry.proposedCues, entry.sectionCount ?? 0) : null
+
+  let body: ReactNode
+  if (step === 'error') {
+    body = <Message title={t.errorTitulo} extra={entry.audioMissing ? null : player}>{entry.audioMissing ? t.faltaElAudio(entry.path) : blocker ?? t.fallaAlCalcular}</Message>
+  } else if (step === 'importar') {
+    body = <Message title={t.importarTitulo} extra={player}>{t.importarTexto}</Message>
+  } else if (step === 'analizar') {
+    body = <Message title={t.sinGrillaTitulo} extra={player}>{t.sinGrillaTexto}</Message>
+  } else if (step === 'sin_analisis') {
+    body = <Message title={t.sinAnalisisTitulo} extra={player}>{t.sinAnalisisTexto}</Message>
+  } else if (step === 'manual') {
+    body = <Message title={t.manualTitulo} extra={<>{padNotes}<TakeHotCue entry={entry} review={review} />{player}</>}>{entry.eligibilityReason ?? t.manualTexto}</Message>
+  } else if (waiting) {
+    body = (
+      <div style={card} data-preparing>
+        <Headline title={t.preparandoTitulo}>{t.preparandoTexto}</Headline>
+        {failure !== undefined && (
+          <div data-recalc-failed style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.danger }}>
+            <span>{t.preparandoFallo(failure)}</span>
+            <Button data-recalc-retry onClick={() => entry.contentId && void request(entry.contentId)}>{t.reintentar}</Button>
+          </div>
+        )}
+        <div style={dim}>{t.escucharMientras}</div>
+        {player}
+        {next && <div><Button data-next-track onClick={onNext}>{t.pasarAlSiguiente}</Button></div>}
+      </div>
+    )
+  } else if (editSections || step === 'secciones') {
+    body = (
+      <SectionsStep entry={entry} preview={preview} onSaved={() => {
+        setEditSections(false)
+        void review.refresh()
+        void dudas.refresh()
+        void loadPreview(entry.key)
+      }} />
+    )
+  } else if (items.length > 0) {
+    body = (
+      <QuestionStep key={items[0]!.id} entry={entry} preview={preview} item={items[0]!} dudas={dudas}
+        index={total.current - items.length} total={total.current}
+        onSplit={() => setSplitGroups((s) => new Set([...s, items[0]!.id]))} />
+    )
+  } else if (step === 'grilla' || step === 'compas' || step === 'frase' || step === 'voz') {
+    body = <Message title={dudas.error ? t.errorTitulo : t.cargando}>{dudas.error ? t.noSePudieronLeerDudas(dudas.error) : null}</Message>
+  } else if (step === 'cues') {
+    body = (
+      <Message title={t.demasiadosCues(entry.proposedCues)} extra={<><div><Button kind="primary" data-choose-cues onClick={() => setPanel('cues')}>{t.elegirCues}</Button></div>{player}</>} />
+    )
+  } else if (step === 'revisar' || step === 'abrir') {
+    body = <Message title={t.revisarTitulo} extra={player}>{entry.eligibilityReason ?? blocker}</Message>
+  } else if (step === 'escribir') {
+    body = (
+      <div style={card} data-ready>
+        <Headline title={t.listoTitulo}>{t.listoTexto}</Headline>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>{t.asiVaAQuedar(entry.proposedCues, entry.sectionCount ?? 0)}</div>
+        {entry.writeReason && <div data-write-reason style={dim}>{entry.writeReason}</div>}
+        {replacedCuesWarning(preview?.manualCues ?? entry.manualCues) && <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600 }}>{replacedCuesWarning(preview?.manualCues ?? entry.manualCues)}</div>}
+        {oldCuesStayWarning(preview) && <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600 }}>{oldCuesStayWarning(preview)}</div>}
+        {padNotes}
+        {player}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {nextButton}
+          <Button kind={next ? 'plain' : 'primary'} data-see-ready onClick={onReady}>{t.verLosListos(readyCount)}</Button>
+          {undo}
+        </div>
+      </div>
+    )
+  } else {
+    const rows: Array<[string, string]> = [
+      [t.dtSecciones, marked.map((s) => `${s.label} ${mmSs(s.ms! / 1000)}`).join(' · ') || t.noTiene],
+      [t.dtDudas, t.ningunaPendiente],
+      [t.dtRekordbox, sectionsLine ?? ''],
+      [t.dtPlaylist, (entry.groups ?? []).filter((g) => g !== 'none').map((g) => playlistName(review.groups, g)).filter(Boolean).join(', ') || t.sinPlaylist],
+      [t.dtLoops, loopNames === null ? t.cargando : loopNames.join(', ') || t.sinPlaylistDeLoops],
+    ]
+    body = (
+      <div style={card} data-complete>
+        <Headline title={t.completoTitulo}>{t.completoTexto}</Headline>
+        <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 18, rowGap: 8, fontSize: 13 }}>
+          {rows.map(([dt, dd]) => [
+            <dt key={dt} style={{ color: colors.textFaint }}>{dt}</dt>,
+            <dd key={`${dt}-v`} data-summary={dt} style={{ margin: 0 }}>{dd}</dd>,
+          ])}
+        </dl>
+        {padNotes}
+        {player}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {nextButton}
+          <Button data-back-bottom onClick={onBack}>{t.volverAPreparar}</Button>
+        </div>
+      </div>
+    )
+  }
+
+  const item = (id: string, label: string, onClick: () => void, color: string = colors.text) => (
+    <button type="button" role="menuitem" data-menu={id} onClick={() => { setMenu(false); onClick() }}
+      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 14px', background: 'transparent', border: 'none', color, fontFamily: 'inherit', fontSize: 13, cursor: 'pointer' }}>{label}</button>
+  )
+
+  return (
+    <div data-track-screen data-step-kind={step} style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1040, width: '100%', margin: '0 auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        <Button data-back onClick={onBack}>{t.volver}</Button>
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <div data-track-name style={{ fontSize: 17, fontWeight: 800 }}>{name.title}</div>
+          <div style={faint}>{name.artist}</div>
+        </div>
+        {position && <span data-track-position style={faint}>{t.trackDe(position.k, position.n)}</span>}
+        <div style={{ position: 'relative' }}>
+          <Button data-more aria-haspopup="menu" aria-expanded={menu} aria-label={t.masOpciones} title={t.masOpciones} style={{ padding: '0 10px' }} onClick={() => setMenu((v) => !v)}><MoreHorizontal size={18} /></Button>
+          {menu && (
+            <>
+              <div onClick={() => setMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 20 }} />
+              <div role="menu" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 21, minWidth: 220, background: colors.raised, border: `1px solid ${colors.inputBorder}`, borderRadius: 10, padding: '6px 0' }}>
+                {!waiting && (preview?.after.length ?? 0) > 0 && item('cue', t.menuQuitarCue, () => setPanel('cues'))}
+                {preview && !waiting && item('decidido', t.menuQueDecidio, () => setPanel('decidido'))}
+                {!waiting && step !== 'secciones' && entry.status === 'vigente' && item('secciones', t.menuSecciones, () => setEditSections(true))}
+                {editSections && item('volver-paso', t.cerrar, () => { if (confirmLeaveMarks()) setEditSections(false) })}
+                {item('sacar', t.menuSacar, () => setRemoving(true), colors.danger)}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <StepBar progress={progress} />
+      {notice && (
+        <div data-testid="dudas-result" role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.textDim, background: colors.accentWash, borderRadius: 8, padding: '8px 12px' }}>
+          <span>{notice}</span>
+          {step !== 'escribir' && undo}
+        </div>
+      )}
+      {dudas.answerError && <div data-answer-error role="alert" style={{ fontSize: 13, color: colors.danger, background: colors.dangerWash, borderRadius: 8, padding: '8px 12px' }}>{t.noSePudoGuardar(dudas.answerError)}</div>}
+      {previewError && !preview && <div role="alert" style={{ fontSize: 13, color: colors.danger, background: colors.dangerWash, borderRadius: 8, padding: '8px 12px' }}>{T.prepare.reviewSection.noSePudoCargarEl(previewError)}</div>}
+      {review.notice && <div data-review-notice role="status" style={faint}>{review.notice}</div>}
+
+      {body}
+
+      {panel && <CuesPanel kind={panel} entry={entry} preview={preview as ReviewPreview | null} review={review} onClose={() => setPanel(null)} />}
+      {removing && <RemoveTrackDialog selection={[{ id: entry.key, key: entry.key, path: entry.path, label: entry.name }]} onClose={() => setRemoving(false)} onDone={review.removeEntries} />}
+    </div>
+  )
+}
+
+function playlistName(groups: PlaylistGroup[], id: string): string {
+  const g = groups.find((x) => x.id === id)
+  return g ? g.label || g.name : ''
+}

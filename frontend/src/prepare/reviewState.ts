@@ -1,0 +1,321 @@
+// The state Preparar and Biblioteca share (one instance, created in AppShell, never unmounted): the track list, the previews,
+// the writes, the questions with their answers, and the recalculation of out-of-date plans.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { reviewApi, type ApiResult, type WriteResponse } from './reviewApi'
+import type { DudaQuestion, PlaylistGroup, ReviewEntry, ReviewPreview, SectionTipo } from './reviewLogic'
+import { T } from '../texts'
+
+export interface ReviewState {
+  entries: ReviewEntry[]
+  groups: PlaylistGroup[]
+  playlistsAvailable: boolean
+  rekordboxOpen: boolean
+  loading: boolean
+  /** true once the list has arrived at least once */
+  loaded: boolean
+  error: string | null
+  notice: string | null
+  /** The track open in Preparar (Biblioteca's «Abrir en Preparar» sets it too). */
+  selectedKey: string | null
+  select: (key: string | null) => void
+  refresh: () => Promise<void>
+  previews: Record<string, ReviewPreview>
+  /** key -> the server error of the last loadPreview(key) that failed; cleared when it loads. */
+  previewErrors: Record<string, string>
+  loadPreview: (key: string) => Promise<ReviewPreview | null>
+  /** "Quitar" / "Volver a poner": saved and recalculated at once; ``cueBusy`` while that runs (nothing is written meanwhile). */
+  deleteCue: (key: string, seconds: number) => Promise<boolean>
+  undeleteCue: (key: string, contentId: string, decisionId: string) => Promise<boolean>
+  cueBusy: boolean
+  /** True only when something was written. */
+  writeKeys: (keys: string[]) => Promise<boolean>
+  writing: boolean
+  lastWrite: (WriteResponse & { keys: string[] }) | null
+  /** Drops the "Escrito en Rekordbox" box once that write has been undone. */
+  clearLastWrite: () => void
+  /** «Sacar track»: drops the tracks from the local list at once (they are already gone, verified) - no refresh(). */
+  removeEntries: (keys: string[]) => void
+}
+
+export function useReviewState(): ReviewState {
+  const [entries, setEntries] = useState<ReviewEntry[]>([])
+  const [groups, setGroups] = useState<PlaylistGroup[]>([])
+  const [playlistsAvailable, setPlaylistsAvailable] = useState(true)
+  const [rekordboxOpen, setRekordboxOpen] = useState(false)
+  // starts true: the fetch only starts after the first paint, and a false here reads as "confirmed empty"
+  const [loading, setLoading] = useState(true)
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [previews, setPreviews] = useState<Record<string, ReviewPreview>>({})
+  const [previewErrors, setPreviewErrors] = useState<Record<string, string>>({})
+  const [writing, setWriting] = useState(false)
+  const [lastWrite, setLastWrite] = useState<ReviewState['lastWrite']>(null)
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    const res = await reviewApi.list()
+    if (res.ok) {
+      setEntries(res.data.tracks)
+      setGroups(res.data.groups)
+      setPlaylistsAvailable(res.data.playlistsAvailable)
+      setRekordboxOpen(res.data.rekordboxOpen)
+      setLoaded(true)
+    } else setError(res.message)
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  const loadPreview = useCallback(async (key: string) => {
+    const res = await reviewApi.preview(key)
+    if (!res.ok) {
+      setPreviewErrors((p) => ({ ...p, [key]: res.message }))
+      return null
+    }
+    setPreviews((p) => ({ ...p, [key]: res.data }))
+    setPreviewErrors((p) => { if (!(key in p)) return p; const n = { ...p }; delete n[key]; return n })
+    setRekordboxOpen(res.data.rekordboxOpen)
+    return res.data
+  }, [])
+
+  const [cueBusy, setCueBusy] = useState(false)
+  const cueBusyRef = useRef(false)
+  const cueEdit = useCallback(async (key: string, send: () => ReturnType<typeof reviewApi.deleteCue>) => {
+    if (cueBusyRef.current) return false
+    cueBusyRef.current = true
+    setCueBusy(true)
+    try {
+      const res = await send()
+      setNotice(res.ok ? res.data.message : res.message)
+      await refresh()
+      await loadPreview(key)
+      return res.ok
+    } finally {
+      cueBusyRef.current = false
+      setCueBusy(false)
+    }
+  }, [refresh, loadPreview])
+  const deleteCue = useCallback((key: string, seconds: number) => cueEdit(key, () => reviewApi.deleteCue(key, seconds)), [cueEdit])
+  const undeleteCue = useCallback((key: string, contentId: string, decisionId: string) => cueEdit(key, () => reviewApi.undeleteCue(contentId, decisionId)), [cueEdit])
+
+  const writeKeys = useCallback(async (keys: string[]): Promise<boolean> => {
+    const no = (why: string) => { setNotice(why); return false }
+    // Last line of defence, whatever button called this: never write while a cue change is still being saved.
+    if (cueBusyRef.current) return no(T.prepare.reviewSection.esperaSeEstaGuardandoUn)
+    setWriting(true)
+    setNotice(null)
+    try {
+      let hashes: Record<string, string> = {}
+      const onlyKey = keys.length === 1 ? keys[0] : undefined
+      const onlyHash = onlyKey !== undefined ? previews[onlyKey]?.stateHash : undefined
+      if (onlyKey !== undefined && onlyHash) hashes[onlyKey] = onlyHash
+      else {
+        const batch = await reviewApi.previewBatch(keys)
+        if (!batch.ok) return no(batch.message)
+        const bad = batch.data.tracks.find((t) => !t.eligible || !t.stateHash)
+        if (bad) return no(T.prepare.reviewSection.noSeEscribioNada2(bad.name, bad.eligibilityReason || T.prepare.reviewSection.noSePuedeEscribir))
+        hashes = Object.fromEntries(batch.data.tracks.map((t) => [t.key, t.stateHash as string]))
+      }
+      // Phase 1: the plan summary (nothing written). Refuses if a plan changed since the preview the user saw.
+      const plan = await reviewApi.writePlan(keys, hashes)
+      if (!plan.ok) return no(plan.message)
+      if (plan.data.firstRealWriteEver) return no(T.prepare.reviewSection.noSeEscribioNadaEn)
+      if (plan.data.wouldWriteCount === 0) {
+        const why = plan.data.summary.flatMap((r) => r.reasons).filter(Boolean).join('; ')
+        return no(why ? T.prepare.reviewSection.noSeEscribioNada(why) : T.prepare.reviewSection.noSeEscribioNadaNingun)
+      }
+      // Phase 2: the real write (harm_write_v1.real_run), with the same fingerprints.
+      const res = await reviewApi.write(keys, hashes)
+      if (!res.ok) return no(res.message)
+      setLastWrite({ ...res.data, keys })
+      setNotice(res.data.message)
+      await refresh()
+      await Promise.all(keys.map((k) => loadPreview(k)))
+      return res.data.writtenCount > 0
+    } finally {
+      setWriting(false)
+    }
+  }, [previews, refresh, loadPreview])
+
+  const clearLastWrite = useCallback(() => setLastWrite(null), [])
+
+  // «Sacar track»: the tracks are already gone (verified) by the time this runs - just drop them from the local list,
+  // like every other mutation here, instead of a full refresh() (spawns Python, re-reads everything).
+  const removeEntries = useCallback((keys: string[]) => {
+    if (keys.length === 0) return
+    const gone = new Set(keys)
+    setEntries((es) => es.filter((e) => !gone.has(e.key)))
+    setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
+  }, [])
+
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, loaded, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, removeEntries }
+}
+
+// ------------------------------------------------------------------ questions
+export interface DudasState {
+  questions: DudaQuestion[]
+  loading: boolean
+  /** true once the questions have arrived at least once */
+  loaded: boolean
+  error: string | null
+  /** an answer that the server rejected: shown next to the question, never in place of it */
+  answerError: string | null
+  answering: string | null
+  refresh: () => Promise<void>
+  answerCompas: (q: DudaQuestion, c: { bar_residue: number }) => Promise<void>
+  answerFrase: (q: DudaQuestion, c: { phrase_residue: number }) => Promise<void>
+  /** "Moverlo N compases": the odd section mark goes where the others agree. */
+  moveMark: (q: DudaQuestion, tipo: SectionTipo, seconds: number) => Promise<void>
+  answerVoz: (q: DudaQuestion, answer: 'si' | 'no') => Promise<void>
+  /** Adjacent voice stretches answered the same way: recorded one by one, the track recalculated ONCE. */
+  answerVozGroup: (qs: DudaQuestion[], answer: 'si' | 'no' | 'no_se_puede') => Promise<void>
+  /** "Que decida PHA": closes the question with the conservative default (compás / frase / voz). */
+  answerUnknown: (q: DudaQuestion) => Promise<void>
+  /** "Dejarla así": the cues go on the grid as it is. */
+  leaveGrid: (q: DudaQuestion) => Promise<void>
+  /** "Ya la corregí": re-reads the real grid + recomputes the plan; the result line lands in `notices`. */
+  fixGrid: (q: DudaQuestion) => Promise<void>
+  /** What a person can do with each kind of question - declared by the backend. */
+  optionsByKind: Record<string, string[]>
+  /** Last result line per track (contentId). */
+  notices: Record<string, string>
+  /** Tracks answered in this session, most recent last: what «Deshacer» (Ctrl+Z) will undo next. */
+  undoStack: string[]
+  /** Undoes the last answer: the server revokes it, recalculates, the question comes back. Resolves with the track it affected. */
+  undoLast: () => Promise<string | null>
+}
+
+type Answer = Promise<ApiResult<{ message?: string | undefined }>>
+
+/** `onChanged`: called after an answer / grid fix recalculated a track, so the list refreshes by itself. */
+export function useDudasState(onChanged?: () => void): DudasState {
+  const [questions, setQuestions] = useState<DudaQuestion[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [answerError, setAnswerError] = useState<string | null>(null)
+  const [answering, setAnswering] = useState<string | null>(null)
+  const [optionsByKind, setOptionsByKind] = useState<Record<string, string[]>>({})
+  const [notices, setNotices] = useState<Record<string, string>>({})
+  const [undoStack, setUndoStack] = useState<string[]>([])
+  const busy = useRef(false) // a second key press while one answer is being saved does nothing
+
+  const read = useCallback(async (silent: boolean) => {
+    if (!silent) setLoading(true)
+    setError(null)
+    const res = await reviewApi.dudasList()
+    if (res.ok) { setQuestions(res.data.questions); setOptionsByKind(res.data.optionsByKind); setLoaded(true) }
+    else setError(res.message)
+    setLoading(false)
+  }, [])
+  const refresh = useCallback(() => read(true), [read])
+  useEffect(() => { void read(false) }, [read])
+
+  // Every answer is recorded AND the track is recalculated in the same call (the server does both).
+  const settle = async (q: DudaQuestion | DudaQuestion[], call: () => Answer) => {
+    if (busy.current) return
+    busy.current = true
+    const closed = Array.isArray(q) ? q : [q]
+    const first = closed[0]!
+    setAnswering(first.id)
+    setAnswerError(null)
+    const res = await call()
+    if (res.ok) {
+      setNotices((n) => ({ ...n, [first.contentId]: res.data.message ?? T.prepare.reviewSection.guardado }))
+      setUndoStack((s) => [...s, first.contentId])
+      setQuestions((qs) => qs.filter((x) => !closed.some((c) => c.id === x.id)))
+      await read(true)
+      onChanged?.()
+    } else setAnswerError(res.message)
+    setAnswering(null)
+    busy.current = false
+  }
+
+  const span = (q: DudaQuestion) => ({ startSeconds: q.seconds ?? 0, endSeconds: q.endSeconds ?? (q.seconds ?? 0) + 16 })
+  const answerCompas = (q: DudaQuestion, c: { bar_residue: number }) => settle(q, () => reviewApi.answerCompas(q.contentId, c.bar_residue))
+  const answerFrase = (q: DudaQuestion, c: { phrase_residue: number }) => settle(q, () => reviewApi.answerFrase(q.contentId, c.phrase_residue))
+  const moveMark = (q: DudaQuestion, tipo: SectionTipo, seconds: number) => settle(q, () => reviewApi.moveSectionMark(q.contentId, tipo, seconds))
+  const answerVoz = (q: DudaQuestion, answer: 'si' | 'no') => settle(q, () => reviewApi.answerVoz(q.contentId, span(q).startSeconds, span(q).endSeconds, answer))
+  const answerVozGroup = (qs: DudaQuestion[], answer: 'si' | 'no' | 'no_se_puede') => settle(qs, () => reviewApi.answerVozGroup(qs[0]!.contentId, qs.map(span), answer))
+  const answerUnknown = async (q: DudaQuestion) => {
+    if (q.kind === 'compas') return settle(q, () => reviewApi.answerCompasUnknown(q.contentId))
+    if (q.kind === 'frase') return settle(q, () => reviewApi.answerFraseUnknown(q.contentId))
+    if (q.kind === 'voz') return settle(q, () => reviewApi.answerVoz(q.contentId, span(q).startSeconds, span(q).endSeconds, 'no_se_puede'))
+  }
+  const leaveGrid = (q: DudaQuestion) => settle(q, () => reviewApi.leaveGrid(q.contentId))
+
+  const fixGrid = async (q: DudaQuestion): Promise<void> => {
+    if (busy.current) return
+    busy.current = true
+    setAnswering(q.id)
+    const res = await reviewApi.fixGrid(q.contentId)
+    setNotices((n) => ({ ...n, [q.contentId]: res.ok ? `${res.data.gridOffsetMessage ? res.data.gridOffsetMessage + ' ' : ''}${res.data.message} ${res.data.warning}` : T.prepare.reviewSection.noSePudoCorregirLa(res.message) }))
+    if (res.ok) {
+      await read(true) // the question closes by itself when the recomputed plan is no longer blocked
+      onChanged?.()
+    }
+    setAnswering(null)
+    busy.current = false
+  }
+
+  const undoLast = async (): Promise<string | null> => {
+    const contentId = undoStack[undoStack.length - 1]
+    if (!contentId || busy.current) return null
+    busy.current = true
+    setAnswering(T.prepare.reviewSection.undo(contentId))
+    const res = await reviewApi.undoAnswer(contentId)
+    setUndoStack((s) => s.slice(0, -1))
+    if (res.ok) {
+      setNotices((n) => ({ ...n, [contentId]: res.data.message ?? T.prepare.reviewSection.deshecho }))
+      await read(true) // the undone question is asked again
+      onChanged?.()
+    } else setAnswerError(res.message)
+    setAnswering(null)
+    busy.current = false
+    return res.ok ? contentId : null
+  }
+
+  return { questions, loading, loaded, error, answerError, answering, refresh, answerCompas, answerFrase, moveMark, answerVoz, answerVozGroup, answerUnknown, leaveGrid, fixGrid, optionsByKind, notices, undoStack, undoLast }
+}
+
+// ------------------------------------------------------------------ out-of-date plans
+export interface RecalcState {
+  /** Puts this track first in line. Nothing is written to Rekordbox. */
+  request: (contentId: string) => Promise<void>
+  /** contentId -> why it did not get a plan */
+  failed: Record<string, string>
+}
+
+const POLL_WAITING_MS = 2000
+const POLL_BACKGROUND_MS = 15000
+
+/** `waiting`: the open track is waiting for its plan. `preparing`: how many tracks of the list are being prepared. */
+export function useRecalc(waiting: boolean, preparing: number, onFinished: () => void): RecalcState {
+  const [failed, setFailed] = useState<Record<string, string>>({})
+  const seen = useRef<number | null>(null)
+  const done = useRef(onFinished)
+  done.current = onFinished
+  const take = useCallback((s: { finished: number; failed: Record<string, string> }) => {
+    if (seen.current !== null && s.finished !== seen.current) done.current()
+    seen.current = s.finished
+    setFailed(s.failed)
+  }, [])
+  const request = useCallback(async (contentId: string) => {
+    const res = await reviewApi.recalculate(contentId)
+    if (res.ok) take(res.data)
+    else setFailed((f) => ({ ...f, [contentId]: res.message }))
+  }, [take])
+  // the count of finished runs as of when the screen opened: what finishes after this is news
+  useEffect(() => { void reviewApi.recalcStatus().then((r) => { if (r.ok) take(r.data) }) }, [take])
+  const every = waiting ? POLL_WAITING_MS : preparing > 0 ? POLL_BACKGROUND_MS : null
+  useEffect(() => {
+    if (every === null) return
+    const id = setInterval(() => { void reviewApi.recalcStatus().then((r) => { if (r.ok) take(r.data) }) }, every)
+    return () => clearInterval(id)
+  }, [every, take])
+  return { request, failed }
+}

@@ -7,7 +7,7 @@ import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/c
 import {
   AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, PlaylistAddSchema, LoopPlaylistsStateSchema, LoopDecisionSchema, LoopWriteSchema, BatchPreviewSchema, 
   DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
-  ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema,
+  ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema, RecalcStatusSchema,
 } from '../api/reviewSchemas'
 import type { DecisionData } from './reviewLogic'
 import { T } from '../texts'
@@ -83,10 +83,14 @@ export const reviewApi = {
   answerCompasUnknown: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'compas', contentId, answer: 'no_se_puede' }),
   answerFraseUnknown: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'frase', contentId, answer: 'no_se_puede' }),
   answerFrase: (contentId: string, phraseResidue: number) => call('POST', 'decision', AnswerOkSchema, { kind: 'frase', contentId, phraseResidue }),
-  answerCueConflict: (contentId: string, humanTime: number, answer: 'mantener_borrado' | 'aceptar_nuevo') =>
-    call('POST', 'decision', AnswerOkSchema, { kind: 'cue_conflict', contentId, humanTime, answer }),
-  /** "Ya lo revisé": the track whose old cue deletes could not be located was listened to. */
-  answerListened: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'revisar', contentId }),
+  /** "Dejarla así": the cues go on the grid as it is. */
+  leaveGrid: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'grilla', contentId, answer: 'dejar_asi' }),
+  /** One section mark moved by answering a question (so «Deshacer» can take it back). */
+  moveSectionMark: (contentId: string, tipo: string, seconds: number) =>
+    call('POST', 'decision', AnswerOkSchema, { kind: 'seccion', contentId, tipo, answer: 'marcado', seconds, fromQuestion: true }),
+  /** An opened track's out-of-date (or missing) plan goes first in line. Writes nothing to Rekordbox. */
+  recalculate: (contentId: string) => call('POST', 'recalculate', RecalcStatusSchema, { contentId }),
+  recalcStatus: () => call('GET', 'recalc-status', RecalcStatusSchema),
   /** The 4 transitions of one track, saved together; the track is recalculated once, in the same call. */
   saveSections: (contentId: string, items: Array<{ tipo: string; answer: 'marcado' | 'no_existe'; seconds?: number }>) =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'secciones', contentId, items }),

@@ -3,9 +3,11 @@
 
 export const libraryTexts = {
   libraryPlaylists: {
-    alDiaEnRekordbox: 'Al día en Rekordbox',
+    teFaltaAVos: 'Te falta a vos',
     listoParaEscribir: 'Listo para escribir',
-    tienePreguntas: 'Tiene preguntas',
+    completo: 'Completo',
+    preparando: 'PHA lo está preparando',
+    errorDelSistema: 'Error del sistema',
     sinPlaylist: 'Sin playlist',
   },
   librarySections: {

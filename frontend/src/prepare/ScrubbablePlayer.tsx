@@ -202,6 +202,8 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
           if (startAt > 0 && !soughtRef.current) e.currentTarget.currentTime = startAt
         }}
         onCanPlay={(e) => { if (wantsPlayRef.current) safePlay(e.currentTarget) }}
+        // audio that cannot be loaded must not leave a play request (and its "Preparando audio…") waiting forever
+        onError={() => { wantsPlayRef.current = false; setPreparing(false); setPlaying(false); onPlayingChange?.(false) }}
         onTimeUpdate={(e) => {
           const t = e.currentTarget.currentTime
           setCurrent(t)

@@ -18,9 +18,11 @@ void test('tracksOf: the playlist order wins over the list order; groups without
   assert.equal(tracksOf(tracks, groups, null).length, 3)
 })
 
-void test('libraryStatus: the same answer the zones of Preparar give', () => {
-  const entry = { contentId: '1', status: 'vigente', flags: [], hasGrid: true, eligible: true, wouldWrite: true } as unknown as ReviewEntry
+void test('libraryStatus: the same answer Preparar gives', () => {
+  const entry = { contentId: '1', status: 'vigente', flags: [], hasGrid: true, eligible: true, wouldWrite: true, sectionsState: 'completas' } as unknown as ReviewEntry
   assert.equal(libraryStatus(entry, {}).label, 'Listo para escribir')
-  assert.equal(libraryStatus({ ...entry, wouldWrite: false }, {}).label, 'Al día en Rekordbox')
-  assert.equal(libraryStatus({ ...entry, planMissing: true }, {}).tone, 'danger')
+  assert.equal(libraryStatus({ ...entry, wouldWrite: false }, {}).label, 'Completo')
+  assert.equal(libraryStatus({ ...entry, sectionsState: 'sin_marcar' }, {}).label, 'Te falta a vos')
+  assert.equal(libraryStatus({ ...entry, status: 'pendiente_de_reanalisis', planMissing: true }, {}).label, 'PHA lo está preparando')
+  assert.equal(libraryStatus({ ...entry, status: 'fallo' }, {}).tone, 'danger')
 })
