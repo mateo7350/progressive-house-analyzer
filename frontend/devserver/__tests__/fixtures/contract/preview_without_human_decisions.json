@@ -33,6 +33,9 @@
   "takeableHotCues": 0,
   "blockedInfo": null,
   "wouldWrite": true,
+  "writeReason": "Ya estaba escrito: se mueven 3 cues, se agregan 5 cues, cambia el color de 1 cue.",
+  "writtenMatches": null,
+  "autoRecalc": false,
   "audioMissing": false,
   "planMissing": false,
   "decision": {
@@ -60,6 +63,7 @@
    "doubt_score": 0
   },
   "sectionsState": "sin_marcar",
+  "sectionCount": 0,
   "writePreview": {
    "content_id": "175203761",
    "status": "WOULD_WRITE",

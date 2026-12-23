@@ -24,7 +24,7 @@
   "proposedCues": 10,
   "stale": true,
   "dbMatchesDecision": null,
-  "stateHash": "3e77c693f9a26c10f883c6e2989369907bbbb7257d6dcf96037b053c75468d63",
+  "stateHash": "6fbecb5e7102be23b15d68828513d644ce42f02794e1b99a40e6c13b355bdcba",
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
@@ -33,6 +33,9 @@
   "takeableHotCues": 0,
   "blockedInfo": null,
   "wouldWrite": false,
+  "writeReason": null,
+  "writtenMatches": null,
+  "autoRecalc": false,
   "audioMissing": false,
   "planMissing": false,
   "decision": {
@@ -195,7 +198,8 @@
    "auto_eligible": true,
    "doubt_score": 0
   },
-  "sectionsState": "sin_marcar",
+  "sectionsState": "completas",
+  "sectionCount": 5,
   "writePreview": {
    "content_id": "108424102",
    "status": "NOOP_ALREADY_CURRENT",
@@ -5333,38 +5337,38 @@
     {
      "tipo": "intro_buildup",
      "label": "Intro → Build Up",
-     "status": "sin_marcar",
-     "ms": null,
-     "bar": null,
-     "snappedMs": null,
-     "snappedBar": null
+     "status": "marcado",
+     "ms": 62006,
+     "bar": 33,
+     "snappedMs": 62006,
+     "snappedBar": 33
     },
     {
      "tipo": "buildup_main",
      "label": "Build Up → Main",
-     "status": "sin_marcar",
-     "ms": null,
-     "bar": null,
-     "snappedMs": null,
-     "snappedBar": null
+     "status": "marcado",
+     "ms": 123941,
+     "bar": 65,
+     "snappedMs": 123941,
+     "snappedBar": 65
     },
     {
      "tipo": "main_builddown",
      "label": "Main → Build Down",
-     "status": "sin_marcar",
-     "ms": null,
-     "bar": null,
-     "snappedMs": null,
-     "snappedBar": null
+     "status": "marcado",
+     "ms": 185877,
+     "bar": 97,
+     "snappedMs": 185877,
+     "snappedBar": 97
     },
     {
      "tipo": "builddown_outro",
      "label": "Build Down → Outro",
-     "status": "sin_marcar",
-     "ms": null,
-     "bar": null,
-     "snappedMs": null,
-     "snappedBar": null
+     "status": "marcado",
+     "ms": 247813,
+     "bar": 129,
+     "snappedMs": 247813,
+     "snappedBar": 129
     }
    ],
    "names": [
@@ -5375,7 +5379,7 @@
     "Outro"
    ],
    "orderConflict": false,
-   "complete": false
+   "complete": true
   },
   "phaDecided": [
    {
@@ -5429,10 +5433,6 @@
    {
     "kind": "migracion_anulada",
     "text": "Anulada: migración con posición errónea (3 posiciones de tus ediciones de cues en «Para revisar»). No se usa."
-   },
-   {
-    "kind": "revisar_escuchando",
-    "text": "Tenés 5 borrados de cue en «Para revisar» que no se pueden ubicar: revisá este track escuchando."
    }
   ],
   "deletedCues": []

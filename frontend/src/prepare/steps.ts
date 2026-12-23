@@ -3,6 +3,7 @@
 //
 // Order of what is pending: grid / compás → sections → phrase → voice → too many cues → write. A question of an out-of-date
 // plan is never shown nor counted: the plan is brought up to date first.
+import { buildQueue } from './questionQueue'
 import type { DudaQuestion, ReviewEntry } from './reviewLogic'
 import { T } from '../texts'
 
@@ -17,13 +18,13 @@ export interface Progress {
   group: Group
   step: StepKind
   done: { analizado: boolean; secciones: boolean; dudas: boolean; escrito: boolean }
-  /** Questions of an up-to-date plan, all kinds. */
+  /** Questions of an up-to-date plan as the person will see them (adjacent voice stretches are one). */
   questions: number
   /** Too many cues for Rekordbox: the person has to choose which to remove. */
   overLimit: boolean
 }
 
-type QuestionOfKind = Pick<DudaQuestion, 'kind'>
+type QuestionOfKind = Pick<DudaQuestion, 'kind'> & Partial<DudaQuestion>
 export type ProgressEntry = Pick<ReviewEntry,
   'status' | 'flags' | 'hasGrid' | 'eligible' | 'wouldWrite' | 'manualEdit' | 'audioMissing' | 'planMissing' | 'sectionsState' | 'writtenMatches' | 'autoRecalc'>
 
@@ -32,7 +33,7 @@ export function trackProgress(e: ProgressEntry, questions: ReadonlyArray<Questio
   const flagged = (code: string) => e.flags.some((f) => f.code === code)
   const live = e.status === 'vigente' || e.status === 'bloqueado'
   const stale = e.status === 'desactualizado'
-  const count = live ? questions.length : 0
+  const count = live ? buildQueue(questions as DudaQuestion[]).length : 0
   const overLimit = e.status === 'vigente' && flagged('OVER_LIMIT')
   const secciones = e.sectionsState === 'completas'
   const written = e.status === 'vigente' ? e.wouldWrite === false : stale && e.writtenMatches === true
@@ -101,7 +102,7 @@ export function missingText(p: Progress): string {
       const dudas = p.questions - (p.step === 'grilla' ? 1 : 0)
       if (dudas > 0) parts.push(t.dudas(dudas))
       if (p.overLimit) parts.push(t.quitarCues)
-      if (!p.done.escrito) parts.push(t.escribir)
+      if (!p.done.escrito || !p.done.secciones) parts.push(t.escribir) // marking the sections adds hot cues to write
       const last = parts.pop() ?? ''
       return t.falta(parts.length ? t.lista(parts.join(', '), last) : last)
     }

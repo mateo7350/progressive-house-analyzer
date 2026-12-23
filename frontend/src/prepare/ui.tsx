@@ -51,6 +51,22 @@ export function Answer({ label, keyName, effect, dot, busy, onClick, answer }: {
   )
 }
 
+function StepIcon({ done, now }: { done: boolean; now: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}>
+      {done ? (
+        <>
+          <circle cx="8" cy="8" r="8" fill={colors.good} />
+          <path d="M4.5 8.2l2.4 2.4 4.6-5" fill="none" stroke={colors.bg} strokeWidth="2" />
+        </>
+      ) : (
+        <circle cx="8" cy="8" r="7" fill="none" stroke={now ? colors.accentHover : colors.cardBorderHover} strokeWidth="2" />
+      )}
+      {now && <circle cx="8" cy="8" r="3" fill={colors.accentHover} />}
+    </svg>
+  )
+}
+
 /** Analizado (or Grilla) · Secciones · Dudas · Escrito, with the current one marked. */
 export function StepBar({ progress }: { progress: Progress }) {
   const t = T.prepare.preparar
@@ -75,7 +91,7 @@ export function StepBar({ progress }: { progress: Progress }) {
           <li key={s.label} data-step={i} data-state={now ? 'current' : s.done ? 'done' : 'pending'} aria-current={now ? 'step' : undefined}
             style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, fontWeight: now ? 800 : 600, color: now || s.done ? colors.text : colors.textFaint }}>
             <span style={{ height: 4, borderRadius: 2, background: now ? colors.accentHover : s.done ? colors.good : colors.cardBorder }} />
-            <span>{s.done && !now ? '✓ ' : ''}{s.label}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><StepIcon done={s.done && !now} now={now} />{s.label}</span>
           </li>
         )
       })}

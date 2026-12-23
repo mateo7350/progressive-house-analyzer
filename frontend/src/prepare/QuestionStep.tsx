@@ -112,15 +112,17 @@ export default function QuestionStep({ entry, preview, item, index, total, dudas
   const under = item.kind !== 'grilla' ? q.context : movable ? t.bomboCorrido(Math.round(Math.abs(q.calibratedMs!)), q.calibratedMs! < 0) : q.message
 
   return (
+    <>
     <div data-question-card data-kind={item.kind} data-group={item.questions.length > 1 ? item.questions.length : undefined} style={card}>
-      {total > 1 && <div data-question-progress style={faint}>{t.duda(index + 1, total)}</div>}
+      {item.kind !== 'grilla' && total > 0 && <div data-question-progress style={faint}>{t.duda(index + 1, total)}</div>}
       <Headline title={headline}>{under}</Headline>
       <TrackPlayer ref={player} entry={entry} preview={preview} stretch={stretch} onPlayingChange={setPlaying} />
       {stretch && (
-        <div>
-          <Button kind="primary" data-listen onClick={() => player.current?.toggle()} style={{ minHeight: 44, fontSize: 15 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+          <Button kind="primary" data-listen onClick={() => player.current?.toggle()} style={{ minHeight: 52, fontSize: 17, padding: '0 24px' }}>
             {playing ? t.frenar : t.escucharTramo(mmSs(stretch.start), mmSs(stretch.end))} <Kbd>{t.espacio}</Kbd>
           </Button>
+          <span style={faint}>{t.frenaSolo}</span>
         </div>
       )}
       {item.questions.length > 1 && <div data-group-note style={faint}>{t.tramosSeguidos(item.questions.length)}</div>}
@@ -179,7 +181,8 @@ export default function QuestionStep({ entry, preview, item, index, total, dudas
       )}
 
       {busy && <div data-testid="dudas-busy" style={faint}>{t.guardandoRespuesta}</div>}
-      <div style={faint}>{t.alContestar}</div>
     </div>
+    {item.kind !== 'grilla' && <div style={faint}>{t.alContestar}</div>}
+    </>
   )
 }

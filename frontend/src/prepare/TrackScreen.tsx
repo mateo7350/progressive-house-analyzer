@@ -72,6 +72,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
   const [splitGroups, setSplitGroups] = useState<ReadonlySet<string>>(new Set())
   const { loadPreview } = review
   const { request } = recalc
+  const writtenWhen = useWrittenWhen(entry.contentId, progress.step === 'completo')
 
   // the preview follows the track: whatever recalculates it changes its status, decision or state hash
   useEffect(() => {
@@ -96,8 +97,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
   const total = useRef(0)
   total.current = Math.max(total.current, items.length)
 
-  const name = splitArtistTitle(entry.name)
-  const player = !entry.audioMissing && <TrackPlayer entry={entry} preview={preview} />
+  const player = !entry.audioMissing && <TrackPlayer entry={entry} preview={preview} overview listen={{ label: t.escuchar }} />
   const padNotes = (preview?.padNotes ?? entry.padNotes ?? []).map((n) => <div key={n} data-pad-note style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>{n}</div>)
   const notice = entry.contentId ? dudas.notices[entry.contentId] : undefined
   const canUndo = !!entry.contentId && dudas.undoStack[dudas.undoStack.length - 1] === entry.contentId
@@ -125,15 +125,17 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
     body = (
       <div style={card} data-preparing>
         <Headline title={t.preparandoTitulo}>{t.preparandoTexto}</Headline>
+        {/* no value: PHA cannot know how far it is, so the bar only says it is working */}
+        {failure === undefined && <progress data-preparing-bar aria-label={t.avance} style={{ width: '100%', height: 6, accentColor: colors.accentHover }} />}
         {failure !== undefined && (
           <div data-recalc-failed style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.danger }}>
             <span>{t.preparandoFallo(failure)}</span>
             <Button data-recalc-retry onClick={() => entry.contentId && void request(entry.contentId)}>{t.reintentar}</Button>
           </div>
         )}
-        <div style={dim}>{t.escucharMientras}</div>
-        {player}
-        {next && <div><Button data-next-track onClick={onNext}>{t.pasarAlSiguiente}</Button></div>}
+        {/* the old plan's cues are not shown: only the track */}
+        {!entry.audioMissing && <TrackPlayer entry={entry} preview={preview && { ...preview, after: [] }} listen={{ label: t.escucharMientras, primary: true }}
+          beside={next && <Button data-next-track onClick={onNext}>{t.pasarAlSiguiente}</Button>} />}
       </div>
     )
   } else if (editSections || step === 'secciones') {
@@ -163,12 +165,12 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
     body = (
       <div style={card} data-ready>
         <Headline title={t.listoTitulo}>{t.listoTexto}</Headline>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>{t.asiVaAQuedar(entry.proposedCues, entry.sectionCount ?? 0)}</div>
+        {player}
+        <div style={dim}>{t.asiVaAQuedar(entry.proposedCues, entry.sectionCount ?? 0)}</div>
         {entry.writeReason && <div data-write-reason style={dim}>{entry.writeReason}</div>}
         {replacedCuesWarning(preview?.manualCues ?? entry.manualCues) && <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600 }}>{replacedCuesWarning(preview?.manualCues ?? entry.manualCues)}</div>}
         {oldCuesStayWarning(preview) && <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600 }}>{oldCuesStayWarning(preview)}</div>}
         {padNotes}
-        {player}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {nextButton}
           <Button kind={next ? 'plain' : 'primary'} data-see-ready onClick={onReady}>{t.verLosListos(readyCount)}</Button>
@@ -178,25 +180,28 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
     )
   } else {
     const rows: Array<[string, string]> = [
-      [t.dtSecciones, marked.map((s) => `${s.label} ${mmSs(s.ms! / 1000)}`).join(' · ') || t.noTiene],
+      // a section is named by where the transition arrives ("Intro → Build Up" is the Build Up); the Intro has no mark
+      [t.dtSecciones, marked.length ? [t.intro, ...marked.map((s) => `${s.label.split('→').pop()!.trim()} ${mmSs(s.ms! / 1000)}`)].join(' · ') : t.noTiene],
       [t.dtDudas, t.ningunaPendiente],
-      [t.dtRekordbox, sectionsLine ?? ''],
-      [t.dtPlaylist, (entry.groups ?? []).filter((g) => g !== 'none').map((g) => playlistName(review.groups, g)).filter(Boolean).join(', ') || t.sinPlaylist],
+      [t.dtRekordbox, [sectionsLine, writtenWhen && t.escritoEl(writtenWhen)].filter(Boolean).join(', ')],
+      // the loop playlists have their own line below
+      [t.dtPlaylist, (entry.groups ?? []).filter((g) => g !== 'none').map((g) => playlistName(review.groups, g)).filter((x) => x && !x.startsWith(t.dtLoops)).join(', ') || t.sinPlaylist],
       [t.dtLoops, loopNames === null ? t.cargando : loopNames.join(', ') || t.sinPlaylistDeLoops],
     ]
     body = (
       <div style={card} data-complete>
         <Headline title={t.completoTitulo}>{t.completoTexto}</Headline>
-        <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 18, rowGap: 8, fontSize: 13 }}>
-          {rows.map(([dt, dd]) => [
-            <dt key={dt} style={{ color: colors.textFaint }}>{dt}</dt>,
-            <dd key={`${dt}-v`} data-summary={dt} style={{ margin: 0 }}>{dd}</dd>,
-          ])}
+        {player}
+        <dl style={{ margin: 0, fontSize: 14 }}>
+          {rows.map(([dt, dd], i) => (
+            <div key={dt} style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 20px', padding: '12px 0', borderTop: i ? `1px solid ${colors.rowDivider}` : undefined }}>
+              <dt style={{ flex: '0 0 130px', color: colors.textFaint }}>{dt}</dt>
+              <dd data-summary={dt} style={{ margin: 0, flex: '1 1 300px', fontWeight: 600 }}>{dd}</dd>
+            </div>
+          ))}
         </dl>
         {padNotes}
-        {player}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {nextButton}
+        <div>
           <Button data-back-bottom onClick={onBack}>{t.volverAPreparar}</Button>
         </div>
       </div>
@@ -210,12 +215,9 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
 
   return (
     <div data-track-screen data-step-kind={step} style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1040, width: '100%', margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-        <Button data-back onClick={onBack}>{t.volver}</Button>
-        <div style={{ flex: 1, minWidth: 220 }}>
-          <div data-track-name style={{ fontSize: 17, fontWeight: 800 }}>{name.title}</div>
-          <div style={faint}>{name.artist}</div>
-        </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px 18px', flexWrap: 'wrap' }}>
+        <Button data-back style={{ border: 'none', padding: 0, color: colors.textDim }} onClick={onBack}>{t.volver}</Button>
+        <h1 data-track-name style={{ flex: '1 1 360px', margin: 0, fontSize: 22, fontWeight: 800, letterSpacing: '-0.01em' }}>{entry.name}</h1>
         {position && <span data-track-position style={faint}>{t.trackDe(position.k, position.n)}</span>}
         <div style={{ position: 'relative' }}>
           <Button data-more aria-haspopup="menu" aria-expanded={menu} aria-label={t.masOpciones} title={t.masOpciones} style={{ padding: '0 10px' }} onClick={() => setMenu((v) => !v)}><MoreHorizontal size={18} /></Button>
@@ -234,7 +236,8 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
         </div>
       </div>
 
-      <StepBar progress={progress} />
+      {/* while the plan is brought up to date the step under way is the first one */}
+      <StepBar progress={waiting && step !== 'manual' && step !== 'error' ? { ...progress, step: 'preparando', done: { ...progress.done, analizado: false } } : progress} />
       {notice && (
         <div data-testid="dudas-result" role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.textDim, background: colors.accentWash, borderRadius: 8, padding: '8px 12px' }}>
           <span>{notice}</span>
@@ -251,6 +254,24 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
       {removing && <RemoveTrackDialog selection={[{ id: entry.key, key: entry.key, path: entry.path, label: entry.name }]} onClose={() => setRemoving(false)} onDone={review.removeEntries} />}
     </div>
   )
+}
+
+/** "hoy a las 15:40" for a track that is in the last write; only that one is dated. */
+function useWrittenWhen(contentId: string | null, wanted: boolean): string | null {
+  const [when, setWhen] = useState<string | null>(null)
+  useEffect(() => {
+    if (!wanted || !contentId) return
+    let alive = true
+    void reviewApi.lastWrite().then((res) => {
+      const last = res.ok ? res.data.lastWrite : null
+      if (!alive || !last?.tracks.some((x) => x.contentId === contentId)) return
+      const at = new Date(last.writtenAt)
+      const hour = at.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
+      setWhen(at.toDateString() === new Date().toDateString() ? T.prepare.preparar.hoyALas(hour) : T.prepare.preparar.elDiaALas(at.toLocaleDateString('es-AR'), hour))
+    })
+    return () => { alive = false }
+  }, [contentId, wanted])
+  return when
 }
 
 function playlistName(groups: PlaylistGroup[], id: string): string {

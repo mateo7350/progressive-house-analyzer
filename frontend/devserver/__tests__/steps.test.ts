@@ -44,6 +44,16 @@ void test('what is missing and the one button say the same thing', () => {
   assert.equal(actionText(asked), 'Contestar 2 dudas')
 })
 
+void test('adjacent voice stretches count as the one question the screen shows', () => {
+  const voz = (start: number) => ({ kind: 'voz' as const, id: `v${start}`, seconds: start, endSeconds: start + 16, currentVocal: 0 })
+  assert.equal(trackProgress({ ...done, wouldWrite: true }, [voz(0), voz(16), voz(32)]).questions, 1)
+})
+
+void test('a track with its sections still to mark has writing still ahead, even when what is written matches', () => {
+  const p = trackProgress({ ...done, status: 'desactualizado', wouldWrite: null, writtenMatches: true, sectionsState: 'sin_marcar' }, [])
+  assert.equal(missingText(p), 'Falta: secciones y escribir')
+})
+
 void test('an out-of-date plan asks and counts nothing', () => {
   const stale: ProgressEntry = { ...done, status: 'desactualizado', wouldWrite: null }
   const kept = trackProgress({ ...stale, writtenMatches: true }, [q('voz')])

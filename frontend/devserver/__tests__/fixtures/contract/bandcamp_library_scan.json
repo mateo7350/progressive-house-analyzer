@@ -7,8 +7,8 @@
  "schema": "LibraryScan",
  "httpStatus": 200,
  "body": {
-  "configured": false,
-  "libraryPath": null,
+  "configured": true,
+  "libraryPath": "C:\\phc\\gate\\music",
   "filesFound": 0,
   "tracks": [],
   "invalid": []

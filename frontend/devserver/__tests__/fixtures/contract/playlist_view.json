@@ -43,6 +43,20 @@
     "contentIds": []
    },
    {
+    "id": "27494034",
+    "name": "Naranja",
+    "kind": "playlist",
+    "parentId": "88932948",
+    "contentIds": []
+   },
+   {
+    "id": "100563742",
+    "name": "Amarillo",
+    "kind": "playlist",
+    "parentId": "88932948",
+    "contentIds": []
+   },
+   {
     "id": "101613225",
     "name": "Peak",
     "kind": "playlist",
@@ -88,6 +102,13 @@
     "name": "Todo",
     "kind": "folder",
     "parentId": null,
+    "contentIds": []
+   },
+   {
+    "id": "216096171",
+    "name": "Celeste",
+    "kind": "playlist",
+    "parentId": "88932948",
     "contentIds": []
    },
    {
@@ -230,6 +251,15 @@
     ]
    },
    {
+    "id": "208746650",
+    "name": "Azul",
+    "kind": "playlist",
+    "parentId": "88932948",
+    "contentIds": [
+     "46876478"
+    ]
+   },
+   {
     "id": "6623570",
     "name": "Test Armonía",
     "kind": "playlist",
@@ -304,6 +334,15 @@
     ]
    },
    {
+    "id": "42109575",
+    "name": "Morado",
+    "kind": "playlist",
+    "parentId": "88932948",
+    "contentIds": [
+     "12941114"
+    ]
+   },
+   {
     "id": "154376705",
     "name": "PHA prueba playlist",
     "kind": "playlist",
@@ -313,8 +352,23 @@
      "33809381",
      "6406958",
      "64427427",
-     "88456727"
+     "88456727",
+     "108424102"
     ]
+   },
+   {
+    "id": "88932948",
+    "name": "Loops",
+    "kind": "folder",
+    "parentId": null,
+    "contentIds": []
+   },
+   {
+    "id": "245173235",
+    "name": "Rojo",
+    "kind": "playlist",
+    "parentId": "88932948",
+    "contentIds": []
    }
   ],
   "tracks": {
@@ -611,7 +665,48 @@
      }
     ],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 0,
+      "color": "yellow"
+     },
+     {
+      "ms": 220327,
+      "color": "orange"
+     },
+     {
+      "ms": 251802,
+      "color": "red"
+     },
+     {
+      "ms": 267540,
+      "color": "green"
+     },
+     {
+      "ms": 283278,
+      "color": "red"
+     },
+     {
+      "ms": 314753,
+      "color": "green"
+     },
+     {
+      "ms": 330490,
+      "color": "yellow"
+     },
+     {
+      "ms": 346228,
+      "color": "orange"
+     },
+     {
+      "ms": 361966,
+      "color": "red"
+     },
+     {
+      "ms": 377703,
+      "color": "yellow"
+     }
+    ]
    },
    "12941114": {
     "artist": "Adana Twins & Ocean Flor",
@@ -989,7 +1084,44 @@
      }
     ],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 0,
+      "color": "purple"
+     },
+     {
+      "ms": 15483,
+      "color": "red"
+     },
+     {
+      "ms": 46451,
+      "color": "green"
+     },
+     {
+      "ms": 92903,
+      "color": "red"
+     },
+     {
+      "ms": 108386,
+      "color": "green"
+     },
+     {
+      "ms": 123870,
+      "color": "purple"
+     },
+     {
+      "ms": 309676,
+      "color": "blue"
+     },
+     {
+      "ms": 325160,
+      "color": "green"
+     },
+     {
+      "ms": 340644,
+      "color": "purple"
+     }
+    ]
    },
    "23479637": {
     "artist": "Audio Junkies",
@@ -1580,11 +1712,6 @@
       "ms": 286403,
       "color": "aqua",
       "comment": "PHA 400"
-     },
-     {
-      "ms": 320088,
-      "color": "pink",
-      "comment": "PHA 010"
      },
      {
       "ms": 353772,
@@ -2551,7 +2678,44 @@
      }
     ],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 7807,
+      "color": "green"
+     },
+     {
+      "ms": 85855,
+      "color": "red"
+     },
+     {
+      "ms": 101465,
+      "color": "green"
+     },
+     {
+      "ms": 117075,
+      "color": "red"
+     },
+     {
+      "ms": 179514,
+      "color": "green"
+     },
+     {
+      "ms": 195124,
+      "color": "red"
+     },
+     {
+      "ms": 226343,
+      "color": "green"
+     },
+     {
+      "ms": 241953,
+      "color": "red"
+     },
+     {
+      "ms": 273172,
+      "color": "green"
+     }
+    ]
    },
    "64427427": {
     "artist": "London Grammar (Antdot & Vicentini Remix) ",
@@ -4861,7 +5025,28 @@
     "color": "green",
     "durationSeconds": 376,
     "path": "C:/DJ_Ingestion/bridges___molac_remix_.mp3",
-    "cues": [],
+    "cues": [
+     {
+      "ms": 5000,
+      "color": null,
+      "comment": "mi cue"
+     },
+     {
+      "ms": 5000,
+      "color": null,
+      "comment": "mi cue"
+     },
+     {
+      "ms": 5000,
+      "color": null,
+      "comment": "mi cue"
+     },
+     {
+      "ms": 5000,
+      "color": null,
+      "comment": "mi cue"
+     }
+    ],
     "addedDate": "2026-07-07",
     "planned": [
      {
@@ -5032,7 +5217,44 @@
      }
     ],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 1,
+      "color": "aqua"
+     },
+     {
+      "ms": 16696,
+      "color": "green"
+     },
+     {
+      "ms": 66783,
+      "color": "purple"
+     },
+     {
+      "ms": 250435,
+      "color": "green"
+     },
+     {
+      "ms": 267131,
+      "color": "purple"
+     },
+     {
+      "ms": 283827,
+      "color": "green"
+     },
+     {
+      "ms": 317218,
+      "color": "purple"
+     },
+     {
+      "ms": 333913,
+      "color": "green"
+     },
+     {
+      "ms": 350609,
+      "color": "purple"
+     }
+    ]
    },
    "115785887": {
     "artist": "Guy Didden",
@@ -6084,7 +6306,32 @@
      }
     ],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 1497,
+      "color": "blue"
+     },
+     {
+      "ms": 65499,
+      "color": "purple"
+     },
+     {
+      "ms": 225504,
+      "color": "blue"
+     },
+     {
+      "ms": 273506,
+      "color": "purple"
+     },
+     {
+      "ms": 321507,
+      "color": "blue"
+     },
+     {
+      "ms": 417510,
+      "color": "green"
+     }
+    ]
    },
    "137127251": {
     "artist": "Rebeat & Parlando",
@@ -7620,7 +7867,48 @@
      }
     ],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 4,
+      "color": "yellow"
+     },
+     {
+      "ms": 32004,
+      "color": "orange"
+     },
+     {
+      "ms": 240004,
+      "color": "green"
+     },
+     {
+      "ms": 352004,
+      "color": "orange"
+     },
+     {
+      "ms": 416004,
+      "color": "green"
+     },
+     {
+      "ms": 448004,
+      "color": "orange"
+     },
+     {
+      "ms": 464004,
+      "color": "green"
+     },
+     {
+      "ms": 480004,
+      "color": "yellow"
+     },
+     {
+      "ms": 512004,
+      "color": "green"
+     },
+     {
+      "ms": 528004,
+      "color": "yellow"
+     }
+    ]
    },
    "174550395": {
     "artist": "K Loveski, Tali Muss",
@@ -8359,7 +8647,44 @@
      }
     ],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 68,
+      "color": "green"
+     },
+     {
+      "ms": 16202,
+      "color": "red"
+     },
+     {
+      "ms": 48471,
+      "color": "blue"
+     },
+     {
+      "ms": 129143,
+      "color": "purple"
+     },
+     {
+      "ms": 225950,
+      "color": "blue"
+     },
+     {
+      "ms": 258218,
+      "color": "purple"
+     },
+     {
+      "ms": 371159,
+      "color": "green"
+     },
+     {
+      "ms": 435697,
+      "color": "red"
+     },
+     {
+      "ms": 484100,
+      "color": "purple"
+     }
+    ]
    },
    "184982914": {
     "artist": "Jamie Stevens",
@@ -8633,7 +8958,44 @@
     "path": "C:\\DJ Library\\BandCamp\\Hyunji-A - Memories in Sepia (Jhonny LP & Andrea a Remix).wav",
     "cues": [],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 0,
+      "color": "blue"
+     },
+     {
+      "ms": 47213,
+      "color": "red"
+     },
+     {
+      "ms": 125902,
+      "color": "purple"
+     },
+     {
+      "ms": 267541,
+      "color": "red"
+     },
+     {
+      "ms": 299016,
+      "color": "green"
+     },
+     {
+      "ms": 314754,
+      "color": "purple"
+     },
+     {
+      "ms": 346229,
+      "color": "red"
+     },
+     {
+      "ms": 409180,
+      "color": "blue"
+     },
+     {
+      "ms": 424917,
+      "color": "green"
+     }
+    ]
    },
    "190050909": {
     "artist": "Jamie Stevens",
@@ -9253,7 +9615,48 @@
     "path": "C:\\DJ Library\\BandCamp\\Khetouin, Orange & Indigo - Robot Meditation (Nico Szabo Remix).wav",
     "cues": [],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 492,
+      "color": "green"
+     },
+     {
+      "ms": 31967,
+      "color": "purple"
+     },
+     {
+      "ms": 63443,
+      "color": "green"
+     },
+     {
+      "ms": 110656,
+      "color": "red"
+     },
+     {
+      "ms": 252295,
+      "color": "pink"
+     },
+     {
+      "ms": 283771,
+      "color": "red"
+     },
+     {
+      "ms": 362459,
+      "color": "green"
+     },
+     {
+      "ms": 456886,
+      "color": "red"
+     },
+     {
+      "ms": 472623,
+      "color": "green"
+     },
+     {
+      "ms": 488361,
+      "color": "red"
+     }
+    ]
    },
    "206705039": {
     "artist": "HYUNJI",
@@ -10343,7 +10746,44 @@
      }
     ],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 3,
+      "color": "aqua"
+     },
+     {
+      "ms": 204591,
+      "color": "green"
+     },
+     {
+      "ms": 220328,
+      "color": "orange"
+     },
+     {
+      "ms": 299016,
+      "color": "aqua"
+     },
+     {
+      "ms": 314753,
+      "color": "red"
+     },
+     {
+      "ms": 330491,
+      "color": "green"
+     },
+     {
+      "ms": 377703,
+      "color": "orange"
+     },
+     {
+      "ms": 456391,
+      "color": "green"
+     },
+     {
+      "ms": 472128,
+      "color": "aqua"
+     }
+    ]
    },
    "221586493": {
     "artist": "Nordfold",
@@ -10942,7 +11382,48 @@
      }
     ],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 2,
+      "color": "red"
+     },
+     {
+      "ms": 16137,
+      "color": "green"
+     },
+     {
+      "ms": 177482,
+      "color": "red"
+     },
+     {
+      "ms": 193616,
+      "color": "green"
+     },
+     {
+      "ms": 209751,
+      "color": "orange"
+     },
+     {
+      "ms": 225885,
+      "color": "green"
+     },
+     {
+      "ms": 242020,
+      "color": "red"
+     },
+     {
+      "ms": 322692,
+      "color": "green"
+     },
+     {
+      "ms": 338827,
+      "color": "red"
+     },
+     {
+      "ms": 387230,
+      "color": "green"
+     }
+    ]
    },
    "236244727": {
     "artist": "Ernes Guevara",
@@ -12344,7 +12825,44 @@
      }
     ],
     "addedDate": "2026-10-12",
-    "planned": null
+    "planned": [
+     {
+      "ms": 16,
+      "color": "red"
+     },
+     {
+      "ms": 63487,
+      "color": "purple"
+     },
+     {
+      "ms": 206296,
+      "color": "red"
+     },
+     {
+      "ms": 222164,
+      "color": "green"
+     },
+     {
+      "ms": 317370,
+      "color": "red"
+     },
+     {
+      "ms": 333238,
+      "color": "green"
+     },
+     {
+      "ms": 380841,
+      "color": "red"
+     },
+     {
+      "ms": 396709,
+      "color": "green"
+     },
+     {
+      "ms": 412576,
+      "color": "yellow"
+     }
+    ]
    },
    "267113639": {
     "artist": "Marsh",

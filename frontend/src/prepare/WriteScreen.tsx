@@ -1,6 +1,6 @@
 // "Listos para escribir": ONE button that writes the cues, the section hot cues and the loop playlists. The list on screen is
-// the preview; a confirmation (with the backup box, and in stages: one track, about ten, the rest) stands before anything is
-// written. The loop playlists use the same write as their own panel, after the cues, and only when every ready track is written.
+// the preview of exactly what the button writes, and the button waits for the backup box. While hardly anything has been written
+// yet it offers stages: one track, about ten, the rest. The loop playlists use the same write as their own panel, after the cues, and only when every ready track is written.
 import { useState } from 'react'
 import { colors } from '../app/theme'
 import { expectedLists, hasChanges } from '../library/loopPlaylistsLogic'
@@ -8,74 +8,20 @@ import { reviewApi } from './reviewApi'
 import { UndoLastWrite } from './UndoLastWrite'
 import type { LoopState } from './loopState'
 import type { ReviewState } from './reviewState'
-import { replacedCuesWarning, sectionPadsSummary, splitArtistTitle, type ReviewEntry } from './reviewLogic'
-import { Button, card, dim, faint, Headline } from './ui'
+import { replacedCuesWarning, type ReviewEntry } from './reviewLogic'
+import { Button, dim, faint, Headline } from './ui'
 import { T } from '../texts'
 
 interface Props {
   /** The tracks ready to be written. */
   tracks: ReviewEntry[]
+  /** A first big load (hardly anything written yet): offer to write one, then about ten, then the rest. */
+  staged: boolean
   review: ReviewState
   loops: LoopState
   onBack: () => void
   onOpen: (key: string) => void
   onUndone: () => void
-}
-
-/** Lists, by name, what is about to be written - nothing is written until the box is ticked and the button pressed. */
-function WriteDialog({ tracks, onCancel, onConfirm }: { tracks: ReviewEntry[]; onCancel: () => void; onConfirm: (keys: string[]) => void }) {
-  const t = T.prepare.reviewSection
-  // first ONE track (preferably one that has cues of the person's own), then about ten, then the rest
-  const first = tracks.find((e) => (e.manualCues ?? 0) > 0) ?? tracks[0]
-  const stages: Array<{ id: 'uno' | 'diez' | 'todos'; label: string; tracks: ReviewEntry[] }> = [
-    { id: 'uno', label: t.soloUnoParaProbar, tracks: first ? [first] : [] },
-    { id: 'diez', label: t.unosDiez, tracks: tracks.slice(0, 10) },
-    { id: 'todos', label: t.todos2(tracks.length), tracks },
-  ]
-  const [stage, setStage] = useState<'uno' | 'diez' | 'todos'>(T.common.elegir.unoTodos(tracks.length > 1))
-  const [backupOk, setBackupOk] = useState(false)
-  const chosen = stages.find((x) => x.id === stage)!.tracks
-  const withForeign = chosen.filter((e) => (e.manualCues ?? 0) > 0)
-  const nForeign = withForeign.reduce((s, e) => s + (e.manualCues ?? 0), 0)
-  return (
-    <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div style={{ background: colors.card, border: `1px solid ${colors.inputBorder}`, borderRadius: 12, padding: 20, width: 'min(560px, 92vw)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {tracks.length > 0 && <div style={{ fontWeight: 800, fontSize: 15 }}>{t.seVanAEscribirDe(chosen.length, T.common.elegir.temaTemas(chosen.length === 1), '')}</div>}
-        {tracks.length > 0 && <div style={dim}>{t.esTodoONadaRevisa}</div>}
-        {tracks.length > 1 && (
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {stages.map((x) => <Button key={x.id} kind={stage === x.id ? 'primary' : 'plain'} data-write-stage={x.id} onClick={() => setStage(x.id)}>{x.label}</Button>)}
-          </div>
-        )}
-        {nForeign > 0 && (
-          <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>
-            {t.hay}{nForeign} {nForeign === 1 ? t.memoryCueQueNoEs : t.memoryCuesQueNoSon}{t.dePhaEn}{withForeign.length} {T.common.elegir.temaTemas(withForeign.length === 1)}{t.marcadosAbajoSeConservanPha}
-          </div>
-        )}
-        {chosen.length > 0 && (
-          <ol data-write-list style={{ margin: 0, overflowY: 'auto', fontSize: 12, lineHeight: 1.6, border: `1px solid ${colors.rowDivider}`, borderRadius: 8, padding: '8px 8px 8px 30px' }}>
-            {chosen.map((e) => (
-              <li key={e.key}>
-                {e.name || e.key}
-                {(e.manualCues ?? 0) > 0 && <span style={{ color: colors.warn, fontWeight: 600 }}>{t.conserva}{e.manualCues} {e.manualCues === 1 ? t.cueQueNoEs : t.cuesQueNoSon}{t.dePha}</span>}
-                {sectionPadsSummary(e.sectionPads, e.padNotes) && <div data-pad-note style={{ color: e.padNotes?.length ? colors.warn : colors.textDim }}>{sectionPadsSummary(e.sectionPads, e.padNotes)}</div>}
-              </li>
-            ))}
-          </ol>
-        )}
-        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: colors.text, cursor: 'pointer', lineHeight: 1.5 }}>
-          <input data-write-backup type="checkbox" checked={backupOk} onChange={(e) => setBackupOk(e.target.checked)} style={{ marginTop: 2 }} />
-          <span>{t.entiendoQuePhaHaceUna}</span>
-        </label>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <Button data-write-cancel onClick={onCancel}>{t.cancelar}</Button>
-          <Button kind="primary" data-write-confirm disabled={!backupOk} style={backupOk ? { background: colors.dangerSolid, borderColor: colors.dangerSolid } : {}} onClick={() => onConfirm(chosen.map((e) => e.key))}>
-            {tracks.length === 0 ? T.prepare.preparar.actualizarPlaylistsDeLoops : `${t.escribir}${chosen.length === 1 ? t.esteTema : t.estos(chosen.length)}${t.enRekordbox}`}
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
 }
 
 function WriteResult({ result }: { result: NonNullable<ReviewState['lastWrite']> }) {
@@ -93,9 +39,13 @@ function WriteResult({ result }: { result: NonNullable<ReviewState['lastWrite']>
   )
 }
 
-export default function WriteScreen({ tracks, review, loops, onBack, onOpen, onUndone }: Props) {
+type Stage = 'uno' | 'diez' | 'todos'
+
+export default function WriteScreen({ tracks, staged, review, loops, onBack, onOpen, onUndone }: Props) {
   const t = T.prepare.preparar
-  const [confirming, setConfirming] = useState(false)
+  const d = T.prepare.reviewSection
+  const [backupOk, setBackupOk] = useState(false)
+  const [stage, setStage] = useState<Stage>('uno')
   const [busy, setBusy] = useState(false)
   const [loopsSaid, setLoopsSaid] = useState<{ ok: boolean; text: string } | null>(null)
   const state = loops.state
@@ -103,8 +53,21 @@ export default function WriteScreen({ tracks, review, loops, onBack, onOpen, onU
   const loopsDue = !!state && state.outdated
   const loopNames = (contentId: string | null) => (state?.playlists ?? []).filter((p) => p.willBeCreated && p.entries.some((e) => e.contentId === contentId)).map((p) => p.name)
 
-  const write = async (keys: string[]) => {
-    setConfirming(false)
+  // the first big load goes in stages: first ONE track (preferably one with cues of the person's own), then about ten, then the rest
+  const first = tracks.find((e) => (e.manualCues ?? 0) > 0) ?? tracks[0]
+  const stages: Array<{ id: Stage; label: string; tracks: ReviewEntry[] }> = [
+    { id: 'uno', label: d.soloUnoParaProbar, tracks: first ? [first] : [] },
+    { id: 'diez', label: d.unosDiez, tracks: tracks.slice(0, 10) },
+    { id: 'todos', label: d.todos2(tracks.length), tracks },
+  ]
+  const inStages = staged && tracks.length > 1
+  const chosen = inStages ? stages.find((x) => x.id === stage)!.tracks : tracks
+  const withForeign = chosen.filter((e) => (e.manualCues ?? 0) > 0)
+  const nForeign = withForeign.reduce((sum, e) => sum + (e.manualCues ?? 0), 0)
+
+  const write = async () => {
+    const keys = chosen.map((e) => e.key)
+    setBackupOk(false) // the next write asks again
     setBusy(true)
     setLoopsSaid(null)
     const all = keys.length === tracks.length
@@ -118,51 +81,75 @@ export default function WriteScreen({ tracks, review, loops, onBack, onOpen, onU
     setBusy(false)
   }
 
-  const canWrite = !review.rekordboxOpen && !busy && !review.writing && !review.cueBusy && (tracks.length > 0 || loopsDue)
+  const something = tracks.length > 0 || loopsDue
+  const canWrite = backupOk && !review.rekordboxOpen && !busy && !review.writing && !review.cueBusy && something
   return (
     <div data-write-screen style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1040, width: '100%', margin: '0 auto' }}>
-      <div><Button data-back onClick={onBack}>{t.volver}</Button></div>
-      <div style={card}>
-        <Headline title={t.esperanUnBoton(tracks.length)}>{t.escribeTodo}</Headline>
-        {tracks.length === 0 && <div style={dim}>{t.nadaParaEscribir}</div>}
-        {tracks.length > 0 && (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {tracks.map((e) => {
-              const name = splitArtistTitle(e.name)
-              const names = loopNames(e.contentId)
-              return (
-                <li key={e.key} data-write-row={e.key} style={{ borderTop: `1px solid ${colors.rowDivider}`, padding: '10px 0', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div style={{ flex: 1, minWidth: 260 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700 }}>{name.title} <span style={{ ...faint, fontWeight: 400 }}>{name.artist}</span></div>
-                    <div style={faint}>{t.filaCues(e.proposedCues, e.sectionCount ?? 0)}{state ? ` · ${names.length ? t.filaLoops(names.join(', ')) : t.sinPlaylistDeLoops}` : ''}</div>
-                    {e.writeReason && <div data-write-reason style={dim}>{e.writeReason}</div>}
-                    {replacedCuesWarning(e.manualCues) && <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600 }}>{replacedCuesWarning(e.manualCues)}</div>}
-                    {(e.padNotes ?? []).map((n) => <div key={n} data-pad-note style={{ fontSize: 12, color: colors.warn }}>{n}</div>)}
-                  </div>
-                  <Button data-row-open onClick={() => onOpen(e.key)}>{T.prepare.pasos.ver}</Button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        <div style={faint}>{review.rekordboxOpen ? t.rekordboxAbierto : t.rekordboxCerrado}</div>
-        {!state && <div style={faint}>{loops.error ?? t.cargando}</div>}
-        {tracks.length === 0 && loopsDue && <div style={dim}>{t.soloLoopsTexto}</div>}
-        {(tracks.length > 0 || loopsDue) && (
-          <div>
-            <Button kind="primary" data-write-open disabled={!canWrite} style={{ minHeight: 48, fontSize: 15, padding: '0 22px' }} onClick={() => setConfirming(true)}>
-              {busy || review.writing ? t.guardando : tracks.length === 0 ? t.actualizarPlaylistsDeLoops : t.escribirEnRekordbox(tracks.length)}
-            </Button>
-          </div>
-        )}
-        <div style={faint}>{t.despuesExporta}</div>
-        {review.lastWrite && <WriteResult result={review.lastWrite} />}
-        {loopsSaid && <div data-loops-result role="status" style={{ fontSize: 13, color: loopsSaid.ok ? colors.good : colors.danger }}>{loopsSaid.text}</div>}
-        {review.notice && <div data-review-notice role="status" style={faint}>{review.notice}</div>}
-        <UndoLastWrite rekordboxOpen={review.rekordboxOpen} writing={review.writing} writeMarker={review.lastWrite}
-          onUndone={() => { review.clearLastWrite(); void review.refresh(); void loops.reload(); onUndone() }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px 18px', flexWrap: 'wrap' }}>
+        <Button data-back style={{ border: 'none', padding: 0, color: colors.textDim }} onClick={onBack}>{t.volver}</Button>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, letterSpacing: '-0.01em' }}>{t.listosParaEscribir}</h1>
       </div>
-      {confirming && <WriteDialog tracks={tracks} onCancel={() => setConfirming(false)} onConfirm={(keys) => void write(keys)} />}
+      <Headline title={t.esperanUnBoton(tracks.length)}>{t.escribeTodo}</Headline>
+      {tracks.length === 0 && <div style={dim}>{t.nadaParaEscribir}</div>}
+      {chosen.length > 0 && (
+        <ul data-write-list style={{ listStyle: 'none', margin: 0, padding: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.card, overflow: 'hidden' }}>
+          {chosen.map((e) => {
+            const names = loopNames(e.contentId)
+            return (
+              <li key={e.key} data-write-row={e.key} style={{ borderTop: `1px solid ${colors.rowDivider}`, marginTop: -1, padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px', justifyContent: 'space-between' }}>
+                  <button type="button" data-row-open onClick={() => onOpen(e.key)} style={{ padding: 0, border: 0, background: 'transparent', color: colors.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, textAlign: 'left', cursor: 'pointer' }}>{e.name}</button>
+                  <span style={dim}>{t.filaCues(e.proposedCues, e.sectionCount ?? 0)}{state ? ` · ${names.length ? t.filaLoops(names.join(', ')) : t.sinPlaylistDeLoops}` : ''}</span>
+                </div>
+                {e.writeReason && <div data-write-reason style={dim}>{e.writeReason}</div>}
+                {replacedCuesWarning(e.manualCues) && <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600 }}>{replacedCuesWarning(e.manualCues)}</div>}
+                {(e.padNotes ?? []).map((n) => <div key={n} data-pad-note style={{ fontSize: 12, color: colors.warn }}>{n}</div>)}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {inStages && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={faint}>{t.primeraVez}</span>
+          {stages.map((x) => <Button key={x.id} kind={stage === x.id ? 'primary' : 'plain'} data-write-stage={x.id} onClick={() => setStage(x.id)}>{x.label}</Button>)}
+        </div>
+      )}
+      {nForeign > 0 && (
+        <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>
+          {d.hay}{nForeign} {nForeign === 1 ? d.memoryCueQueNoEs : d.memoryCuesQueNoSon}{d.dePhaEn}{withForeign.length} {T.common.elegir.temaTemas(withForeign.length === 1)}{d.marcadosAbajoSeConservanPha}
+        </div>
+      )}
+      {!state && <div style={faint}>{loops.error ?? t.cargando}</div>}
+      {tracks.length === 0 && loopsDue && <div style={dim}>{t.soloLoopsTexto}</div>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
+        <div data-rekordbox-state style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: review.rekordboxOpen ? colors.warn : colors.textDim }}>
+          <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="8" fill={review.rekordboxOpen ? colors.warn : colors.good} />
+            <path d={review.rekordboxOpen ? 'M5 5l6 6M11 5l-6 6' : 'M4.5 8.2l2.4 2.4 4.6-5'} fill="none" stroke={colors.bg} strokeWidth="2" />
+          </svg>
+          {review.rekordboxOpen ? t.rekordboxAbierto : t.rekordboxCerrado}
+        </div>
+        {something && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32, fontSize: 14, cursor: 'pointer' }}>
+            <input data-write-backup type="checkbox" checked={backupOk} onChange={(e) => setBackupOk(e.target.checked)} style={{ width: 18, height: 18, margin: 0, accentColor: colors.accent }} />
+            {t.hiceElBackup}
+          </label>
+        )}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 18px' }}>
+        {something && (
+          <Button kind="primary" data-write-confirm disabled={!canWrite} style={{ minHeight: 52, fontSize: 17, padding: '0 24px' }} onClick={() => void write()}>
+            {busy || review.writing ? t.guardando : tracks.length === 0 ? t.actualizarPlaylistsDeLoops : t.escribirEnRekordbox(chosen.length)}
+          </Button>
+        )}
+        <span style={faint}>{t.despuesExporta}</span>
+      </div>
+      {review.lastWrite && <WriteResult result={review.lastWrite} />}
+      {loopsSaid && <div data-loops-result role="status" style={{ fontSize: 13, color: loopsSaid.ok ? colors.good : colors.danger }}>{loopsSaid.text}</div>}
+      {review.notice && !review.lastWrite && <div data-review-notice role="status" style={faint}>{review.notice}</div>}
+      <UndoLastWrite rekordboxOpen={review.rekordboxOpen} writing={review.writing} writeMarker={review.lastWrite}
+        onUndone={() => { review.clearLastWrite(); void review.refresh(); void loops.reload(); onUndone() }} />
     </div>
   )
 }

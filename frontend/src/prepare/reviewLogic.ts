@@ -305,13 +305,6 @@ export function replacedCuesWarning(n: number | null | undefined): string | null
   return T.prepare.reviewLogic.rekordboxTieneDePhaEn(n, n === 1 ? T.prepare.reviewLogic.memoryCueQueNoEs : T.prepare.reviewLogic.memoryCuesQueNoSon, n === 1 ? 'conserva' : 'conservan', n === 1 ? 'ocupa' : 'ocupan')
 }
 
-/** What the write-confirm list says about the section hot cues of one track. */
-export function sectionPadsSummary(pads: number | null | undefined, notes: string[] | null | undefined): string {
-  const parts = pads ? [`${pads} ${pads === 1 ? T.prepare.reviewLogic.hotCueDeSeccion : T.prepare.reviewLogic.hotCuesDeSeccion}`] : []
-  if (notes?.length) parts.push(...notes)
-  return parts.join(' · ')
-}
-
 // ---------------------------------------------------------------- CDJ-style waveform (dj-ui/CDJWaveform + CDJOverview)
 // "Para revisar"'s waveform is the SAME Rekordbox-style renderer Mix Trainer already uses
 // (frontend/src/dj-ui/CDJWaveform.tsx: zoomed detail rail, + CDJOverview.tsx: full-track rail below it) - never

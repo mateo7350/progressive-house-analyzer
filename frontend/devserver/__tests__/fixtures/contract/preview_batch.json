@@ -22,10 +22,10 @@
     "eligible": true,
     "eligibilityReason": null,
     "manualEdit": false,
-    "stateHash": "3e77c693f9a26c10f883c6e2989369907bbbb7257d6dcf96037b053c75468d63",
+    "stateHash": "6fbecb5e7102be23b15d68828513d644ce42f02794e1b99a40e6c13b355bdcba",
     "dbMatchesDecision": null,
     "manualCues": 0,
-    "sectionPads": 0,
+    "sectionPads": 5,
     "padNotes": [],
     "takeableHotCues": 0
    },

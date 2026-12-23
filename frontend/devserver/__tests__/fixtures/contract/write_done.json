@@ -8,7 +8,7 @@
    "108424102"
   ],
   "previewHashes": {
-   "108424102": "3e77c693f9a26c10f883c6e2989369907bbbb7257d6dcf96037b053c75468d63"
+   "108424102": "6fbecb5e7102be23b15d68828513d644ce42f02794e1b99a40e6c13b355bdcba"
   },
   "confirm": true
  },
@@ -25,57 +25,57 @@
      "content_id": "108424102",
      "delete": [
       {
-       "id": "2469380841",
-       "uuid": "ef767e22-5399-4636-b49d-585ee9901f47",
+       "id": "2600750759",
+       "uuid": "e0a5e241-29f2-4571-a9f7-d2bd1976780b",
        "in_ms": 21360,
        "color": 3,
        "comment": "PHA 100"
       },
       {
-       "id": "259116707",
-       "uuid": "5d22b841-b495-4702-8ccd-d43be1900cc4",
+       "id": "3928427358",
+       "uuid": "e340a9a0-6021-431d-847e-5e7ed1d40dff",
        "in_ms": 145232,
        "color": 7,
        "comment": "PHA 110"
       },
       {
-       "id": "3756319210",
-       "uuid": "4b2b0b49-386d-4c7e-aed4-8305017fa616",
+       "id": "236019611",
+       "uuid": "8e0b7baf-898e-48a2-992d-50358f109ef7",
        "in_ms": 176200,
        "color": 7,
        "comment": "PHA 110"
       },
       {
-       "id": "513756872",
-       "uuid": "758c0711-aff5-494f-a64b-b844ab0a7d97",
+       "id": "574161448",
+       "uuid": "b83eb24d-dde5-4f2f-ad52-4b326e46fd15",
        "in_ms": 253619,
        "color": 7,
        "comment": "PHA 110"
       },
       {
-       "id": "480885392",
-       "uuid": "261df8e3-9489-428e-a10a-cde31d150f93",
+       "id": "2108009899",
+       "uuid": "f808bef7-9052-4197-8448-e910ef2202ef",
        "in_ms": 284587,
        "color": 7,
        "comment": "PHA 110"
       },
       {
-       "id": "1006188157",
-       "uuid": "f4507d87-0e30-4409-8b24-c36a84f29dea",
+       "id": "3135715283",
+       "uuid": "e0732009-587b-4bc3-b8ac-8efaafcdb27b",
        "in_ms": 315555,
        "color": 7,
        "comment": "PHA 110"
       },
       {
-       "id": "317666556",
-       "uuid": "55ade6e9-b5bb-413b-91f0-9ad9403cae22",
+       "id": "2407546837",
+       "uuid": "c992c069-0f5e-4712-ad35-b94a2977bd97",
        "in_ms": 362006,
        "color": 3,
        "comment": "PHA 100"
       },
       {
-       "id": "892027782",
-       "uuid": "e238909a-63b9-499b-b6ec-ff74d8538b90",
+       "id": "3691998569",
+       "uuid": "4dd8ec60-2258-4e0f-bcc9-3581ccda43f6",
        "in_ms": 423942,
        "color": 6,
        "comment": "PHA 101"
@@ -86,63 +86,110 @@
        "in_ms": 5877,
        "color": 5,
        "comment": "PHA 400",
-       "row_uuid": "f4651b3f-620e-4e27-86c9-8b29ba02bcdb"
+       "row_uuid": "0f9634a8-fe72-417b-9a42-9246dd71fecd"
       },
       {
        "in_ms": 114264,
        "color": 3,
        "comment": "PHA 300",
-       "row_uuid": "1841f8f0-ef8a-49a7-953e-68e415720059"
+       "row_uuid": "6a315cf4-3190-4f0f-be8b-ef2e821f3bb2"
       },
       {
        "in_ms": 160716,
        "color": 0,
        "comment": "PHA 010",
-       "row_uuid": "33d3c8c9-f963-4442-a971-70f19654cf60"
+       "row_uuid": "ff12d1b0-cdcb-4f50-b666-9870aa30ab6f"
       },
       {
        "in_ms": 207167,
        "color": 3,
        "comment": "PHA 300",
-       "row_uuid": "95ae21e8-b2a5-46a9-9c0e-52b127c3baa1"
+       "row_uuid": "3f1f156a-a640-4ae7-abc6-91c9839e255e"
       },
       {
        "in_ms": 222651,
        "color": 1,
        "comment": "PHA 100",
-       "row_uuid": "4a5fd757-0d8a-4766-be56-44ba712912f8"
+       "row_uuid": "b98728d4-942f-46a2-8213-b79d1c78c038"
       },
       {
        "in_ms": 253619,
        "color": 4,
        "comment": "PHA 000",
-       "row_uuid": "1a4e1d38-b3b0-48c0-a58b-8914a50fd258"
+       "row_uuid": "cb4367aa-cb94-4aa7-a125-ef2da5080883"
       },
       {
        "in_ms": 331039,
        "color": 0,
        "comment": "PHA 010",
-       "row_uuid": "211351c4-d2af-46d7-b129-4636631099e6"
+       "row_uuid": "4061a472-1898-43f8-b95b-844a051dd982"
       },
       {
        "in_ms": 346522,
        "color": 3,
        "comment": "PHA 300",
-       "row_uuid": "10c45f49-c787-47f5-9f43-d4433ff3b9c0"
+       "row_uuid": "9d52ea18-bc2c-4a47-8246-a3eba840dd93"
       },
       {
        "in_ms": 362006,
        "color": 1,
        "comment": "PHA 100",
-       "row_uuid": "81172d3b-52d7-4843-b46d-0a010281c91c"
+       "row_uuid": "104fa498-bf55-4b2e-8a62-8ba525d0dcf3"
       },
       {
        "in_ms": 485878,
        "color": 5,
        "comment": "PHA 400",
-       "row_uuid": "2834d5f3-477b-4c0d-865e-dd9067283125"
+       "row_uuid": "552d991a-cbe3-414b-9d57-9d11bcafcda0"
       }
-     ]
+     ],
+     "hot": {
+      "insert": [
+       {
+        "kind": 1,
+        "section": "Intro",
+        "in_ms": 70,
+        "color_table_index": 22,
+        "comment": "Intro",
+        "uuid": "fe7592fc-185c-4628-bf6f-60d90640e763"
+       },
+       {
+        "kind": 2,
+        "section": "Build Up",
+        "in_ms": 62006,
+        "color_table_index": 9,
+        "comment": "Build Up",
+        "uuid": "8c186cad-b929-438e-8aa9-1c3fc860304c"
+       },
+       {
+        "kind": 3,
+        "section": "Main",
+        "in_ms": 123941,
+        "color_table_index": 22,
+        "comment": "Main",
+        "uuid": "32e0358a-5bd0-4204-bb4d-ad6c82c4b932"
+       },
+       {
+        "kind": 5,
+        "section": "Build Down",
+        "in_ms": 185877,
+        "color_table_index": 22,
+        "comment": "Build Down",
+        "uuid": "f8ffab87-2134-4639-b78f-2d4e20bb259a"
+       },
+       {
+        "kind": 6,
+        "section": "Outro",
+        "in_ms": 247813,
+        "color_table_index": 42,
+        "comment": "Outro",
+        "uuid": "cc314bdb-b40b-4b66-be13-d0e6ba8628cb"
+       }
+      ],
+      "delete": [],
+      "keep": [],
+      "previous_owned": []
+     }
     },
     "kept_unrecognized": []
    }

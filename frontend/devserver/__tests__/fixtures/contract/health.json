@@ -11,7 +11,7 @@
   "health": {
    "ok": true,
    "ready_to_write": true,
-   "generated_at": "2026-12-22T09:26:42",
+   "generated_at": "2026-12-23T18:12:28",
    "checks": [
     {
      "id": "venv_rekordbox",
@@ -66,28 +66,84 @@
      "id": "disk_space",
      "label": "Espacio para la copia de seguridad",
      "status": "ok",
-     "message": "Hay 185.7 GB libres; una copia necesita ~208 MB.",
+     "message": "Hay 173.8 GB libres; una copia necesita ~208 MB.",
      "fix": ""
     },
     {
      "id": "backups",
      "label": "Copias de seguridad acumuladas",
      "status": "ok",
-     "message": "Hay 0 copias (.bak) que ocupan 0 MB.",
+     "message": "Hay 11 copias (.bak) que ocupan 90 MB.",
      "fix": "Nunca las borro sola."
     },
     {
      "id": "decisions",
      "label": "Respuestas guardadas",
      "status": "ok",
-     "message": "Hay respuestas tuyas de 782 tracks en data/human_decisions (no se pierden al re-analizar).",
+     "message": "Hay respuestas tuyas de 814 tracks en data/human_decisions (no se pierden al re-analizar).",
      "fix": ""
     }
    ],
    "backups": {
-    "count": 0,
-    "total_mb": 0,
-    "files": []
+    "count": 11,
+    "total_mb": 90.1,
+    "files": [
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261223_172631-2temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-22 17:43"
+     },
+     {
+      "name": "master.db.pha_loops_20261223_172649_663467.bak",
+      "mb": 8.2,
+      "modified": "2026-12-23 17:26"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261223_173811-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-23 17:26"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261223_174046-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-23 17:40"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261223_174050-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-23 17:40"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261223_174239-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-23 17:42"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261223_174243-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-23 17:42"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261223_174657-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-23 17:46"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261223_174701-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-23 17:46"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261223_181120-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-23 18:10"
+     },
+     {
+      "name": "master.db.PHA-antes-de-escribir-20261223_181124-1temas.bak",
+      "mb": 8.2,
+      "modified": "2026-12-23 18:11"
+     }
+    ]
    },
    "summary": "Todo listo para escribir."
   }

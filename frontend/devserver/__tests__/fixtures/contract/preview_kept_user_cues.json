@@ -27,12 +27,15 @@
   "stateHash": "7d455652c567dae3213ddd799c389c6a4570b2f6da36d5b2b2b30f5d45c09613",
   "phrase": null,
   "vocalChanged": false,
-  "manualCues": 1,
+  "manualCues": 5,
   "sectionPads": 0,
   "padNotes": [],
   "takeableHotCues": 0,
   "blockedInfo": null,
   "wouldWrite": true,
+  "writeReason": null,
+  "writtenMatches": null,
+  "autoRecalc": false,
   "audioMissing": false,
   "planMissing": false,
   "decision": {
@@ -60,6 +63,7 @@
    "doubt_score": 0
   },
   "sectionsState": "sin_marcar",
+  "sectionCount": 0,
   "writePreview": {
    "content_id": "113002289",
    "status": "WOULD_WRITE",
@@ -502,6 +506,34 @@
   "afterReasons": [],
   "afterWarnings": [],
   "currentInRekordbox": [
+   {
+    "ms": 5000,
+    "color": 9,
+    "comment": "mi cue",
+    "bar": 3,
+    "pulse": 3
+   },
+   {
+    "ms": 5000,
+    "color": 9,
+    "comment": "mi cue",
+    "bar": 3,
+    "pulse": 3
+   },
+   {
+    "ms": 5000,
+    "color": 9,
+    "comment": "mi cue",
+    "bar": 3,
+    "pulse": 3
+   },
+   {
+    "ms": 5000,
+    "color": 9,
+    "comment": "mi cue",
+    "bar": 3,
+    "pulse": 3
+   },
    {
     "ms": 5000,
     "color": 9,

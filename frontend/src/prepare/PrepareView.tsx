@@ -140,11 +140,11 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   return (
     <div style={pageContentStyle}>
       {writeView ? (
-        <WriteScreen tracks={ready} review={review} loops={loops} onBack={toList} onOpen={(key) => { setWriteView(false); openTrack(key) }}
+        <WriteScreen tracks={ready} staged={rows.filter((r) => r.progress.group === 'completos').length < 10} review={review} loops={loops} onBack={toList} onOpen={(key) => { setWriteView(false); openTrack(key) }}
           onUndone={() => void dudas.refresh()} />
       ) : (
         <>
-          <SectionHeader title={T.prepare.preparar.titulo} subtitle={T.prepare.preparar.subtitulo} />
+          <SectionHeader title={T.prepare.preparar.titulo} />
           <PrepareList loading={loading} loadError={review.error ?? dudas.error} tab={tab} onTab={setTab}
             falta={falta} completos={completos} errors={errors} readyCount={ready.length} preparingCount={preparingCount}
             onOpen={openTrack} onReady={toReady} query={query} onQuery={setQuery}

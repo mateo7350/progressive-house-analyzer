@@ -30,6 +30,9 @@
   "takeableHotCues": 0,
   "blockedInfo": null,
   "wouldWrite": true,
+  "writeReason": "Ya estaba escrito: se agregan 2 cues.",
+  "writtenMatches": null,
+  "autoRecalc": false,
   "audioMissing": false,
   "planMissing": false,
   "decision": {
@@ -57,6 +60,7 @@
    "doubt_score": 0
   },
   "sectionsState": "sin_marcar",
+  "sectionCount": 0,
   "key": "102974150",
   "source": "old",
   "inRekordbox": true,

@@ -14,6 +14,30 @@
     "path": "Lista de reproducción de análisis CUE"
    },
    {
+    "id": "100563742",
+    "path": "Loops > Amarillo"
+   },
+   {
+    "id": "208746650",
+    "path": "Loops > Azul"
+   },
+   {
+    "id": "216096171",
+    "path": "Loops > Celeste"
+   },
+   {
+    "id": "42109575",
+    "path": "Loops > Morado"
+   },
+   {
+    "id": "27494034",
+    "path": "Loops > Naranja"
+   },
+   {
+    "id": "245173235",
+    "path": "Loops > Rojo"
+   },
+   {
     "id": "145161709",
     "path": "Nuevos"
    },
@@ -43,6 +67,10 @@
    }
   ],
   "folders": [
+   {
+    "id": "88932948",
+    "path": "Loops"
+   },
    {
     "id": "2435141683",
     "path": "Todo"

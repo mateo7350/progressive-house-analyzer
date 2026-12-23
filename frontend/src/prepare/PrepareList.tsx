@@ -61,14 +61,14 @@ export default function PrepareList(p: Props) {
   const toggle = (key: string) => setChosen((s) => { const next = new Set(s); if (next.has(key)) next.delete(key); else next.add(key); return next })
   const allRows = [...p.falta, ...p.completos, ...p.errors]
 
-  const count = (id: 'falta' | 'listos' | 'completos', label: string, n: number, onClick: () => void) => {
+  const count = (id: 'falta' | 'listos' | 'completos', label: string, n: number, color: string, onClick: () => void) => {
     const on = p.tab === id
     return (
       <button type="button" data-count={id} aria-pressed={id === 'listos' ? undefined : on} onClick={onClick} disabled={p.loading}
-        style={{ flex: '1 1 190px', textAlign: 'left', padding: '14px 18px', borderRadius: 12, border: `1px solid ${on ? colors.accentHover : colors.cardBorder}`, background: colors.card, color: colors.text, fontFamily: 'inherit', cursor: p.loading ? 'default' : 'pointer' }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: colors.textDim }}>{label}</div>
+        style={{ flex: '1 1 190px', textAlign: 'left', padding: '14px 18px', borderRadius: 12, border: `1px solid ${on ? colors.accent : colors.cardBorder}`, background: on ? colors.accentWash : colors.card, color: colors.text, fontFamily: 'inherit', cursor: p.loading ? 'default' : 'pointer' }}>
+        <div style={{ fontSize: 14, fontWeight: 700 }}>{label}</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-          <span data-count-value style={{ fontSize: 30, fontWeight: 800 }}>{p.loading ? '…' : n}</span>
+          <span data-count-value style={{ fontSize: 28, fontWeight: 800, color }}>{p.loading ? '…' : n}</span>
           <span style={faint}>{t.tracks(n)}</span>
         </div>
       </button>
@@ -78,7 +78,7 @@ export default function PrepareList(p: Props) {
   const row = ({ entry, progress }: Row, action: ReactNode) => {
     const name = splitArtistTitle(entry.name)
     return (
-      <li key={entry.key} data-row={entry.key} data-step-kind={progress.step} style={{ borderTop: `1px solid ${colors.rowDivider}`, padding: '12px 4px', display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+      <li key={entry.key} data-row={entry.key} data-step-kind={progress.step} style={{ borderTop: `1px solid ${colors.rowDivider}`, marginTop: -1, padding: '14px 18px', display: 'flex', gap: '10px 20px', alignItems: 'center', flexWrap: 'wrap' }}>
         {selecting && <input type="checkbox" data-row-check aria-label={entry.name} checked={chosen.has(entry.key)} onChange={() => toggle(entry.key)} />}
         <div style={{ flex: 1, minWidth: 260 }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{name.title} <span style={{ ...faint, fontWeight: 400 }}>{name.artist}</span></div>
@@ -89,14 +89,23 @@ export default function PrepareList(p: Props) {
       </li>
     )
   }
-  const open = (r: Row, primary: boolean) => <Button data-row-action kind={primary ? 'primary' : 'plain'} style={{ minWidth: 190 }} onClick={() => p.onOpen(r.entry.key)}>{actionText(r.progress)}</Button>
+  const open = (r: Row) => (
+    <Button data-row-action style={{ flex: '0 0 216px', justifyContent: 'space-between', minHeight: 40 }} onClick={() => p.onOpen(r.entry.key)}>
+      {actionText(r.progress)}<span aria-hidden="true" style={{ color: colors.textFaint }}>›</span>
+    </Button>
+  )
+  const table = (list: Row[]) => (
+    <ul style={{ listStyle: 'none', margin: 0, padding: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.card, overflow: 'hidden' }}>
+      {list.map((r) => row(r, open(r)))}
+    </ul>
+  )
 
   return (
     <div data-prepare-list style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        {count('falta', t.teFaltaAVos, p.falta.length, () => p.onTab('falta'))}
-        {count('listos', t.listosParaEscribir, p.readyCount, p.onReady)}
-        {count('completos', t.completos, p.completos.length, () => p.onTab('completos'))}
+        {count('falta', t.teFaltaAVos, p.falta.length, colors.warn, () => p.onTab('falta'))}
+        {count('listos', t.listosParaEscribir, p.readyCount, colors.good, p.onReady)}
+        {count('completos', t.completos, p.completos.length, colors.text, () => p.onTab('completos'))}
       </div>
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -120,14 +129,21 @@ export default function PrepareList(p: Props) {
         <div data-loading role="status" style={{ ...faint, padding: '24px 4px' }}>{p.loadError ? null : t.cargando}</div>
       ) : (
         <>
-          {p.preparingCount > 0 && <div data-preparing-line role="status" style={faint}>{t.preparandoMas(p.preparingCount)}</div>}
-          {p.tab === 'falta' && p.falta.length > 0 && (
-            <div><Button kind="primary" data-start-first onClick={() => p.onOpen(p.falta[0]!.entry.key)}>{t.empezarPorElPrimero}</Button></div>
-          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px 24px' }}>
+            <div>
+              {p.preparingCount > 0 && (
+                <div data-preparing-line role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: colors.textDim }}>
+                  <span aria-hidden="true" style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: colors.accent }} />
+                  {t.preparandoMas(p.preparingCount)}
+                </div>
+              )}
+            </div>
+            {p.tab === 'falta' && p.falta.length > 0 && <Button kind="primary" data-start-first style={{ minHeight: 44, padding: '0 20px' }} onClick={() => p.onOpen(p.falta[0]!.entry.key)}>{t.empezarPorElPrimero}</Button>}
+          </div>
           {rows.length === 0 ? (
             <div data-empty style={{ ...faint, padding: '18px 4px' }}>{p.query || p.playlist !== ALL_GROUP ? t.nadaCoincide : p.tab === 'falta' ? t.nadaTeFalta : t.nadaCompleto}</div>
           ) : (
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{rows.map((r, i) => row(r, open(r, p.tab === 'falta' && i === 0)))}</ul>
+            table(rows)
           )}
         </>
       )}
@@ -139,7 +155,7 @@ export default function PrepareList(p: Props) {
             <Button data-copy-errors onClick={copy}>{copied ? t.copiado : t.copiarDetalle}</Button>
             <Button data-show-errors aria-expanded={showErrors} onClick={() => setShowErrors((v) => !v)}>{showErrors ? t.cerrar : T.prepare.pasos.ver}</Button>
           </div>
-          {showErrors && <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{p.errors.map((r) => row(r, open(r, false)))}</ul>}
+          {showErrors && <div style={{ marginTop: 10 }}>{table(p.errors)}</div>}
         </div>
       )}
 

@@ -36,9 +36,11 @@ interface Props {
   /** Current playback position (seconds into the clip) on every `timeupdate` - e.g. so a waveform can draw a
    * playhead in sync with this player, without duplicating its own `<audio>` element. */
   onTimeUpdate?: (seconds: number) => void
+  /** Only the audio (and "Preparando audio…"): for a screen that draws its own button and reads the position on its waveform. */
+  bare?: boolean
 }
 
-const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function ScrubbablePlayer({ src, duration: knownDuration, startAt = 0, onPlayingChange, onTimeUpdate }, handleRef) {
+const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function ScrubbablePlayer({ src, duration: knownDuration, startAt = 0, onPlayingChange, onTimeUpdate, bare = false }, handleRef) {
   const ref = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState(0)
@@ -146,6 +148,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      {!bare && <>
       <button
         onClick={toggle}
         aria-label={playing ? T.prepare.scrubbablePlayer.pausar : T.prepare.scrubbablePlayer.reproducir}
@@ -168,8 +171,9 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO, flex: 'none' }}>
         {formatTime(current)} / {formatTime(duration)}
       </span>
+      </>}
       {preparing && <LoadingIndicator label={T.prepare.scrubbablePlayer.preparandoAudio} />}
-      <button
+      {!bare && <button
         onClick={() => cyclePlaybackRate()}
         aria-label={T.prepare.scrubbablePlayer.velocidadDeReproduccion(playbackRateLabel(rate))}
         title={T.prepare.scrubbablePlayer.velocidadDeReproduccionX1X1}
@@ -178,7 +182,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
           background: rate === 1 ? 'transparent' : colors.accent, color: rate === 1 ? colors.textDim : colors.accentText, border: `1px solid ${rate === 1 ? colors.inputBorder : colors.accent}` }}
       >
         {playbackRateLabel(rate)}
-      </button>
+      </button>}
       <audio
         ref={ref}
         src={src}

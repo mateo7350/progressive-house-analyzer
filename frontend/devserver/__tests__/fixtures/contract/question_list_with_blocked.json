@@ -23,7 +23,21 @@
     "quadrature": 9,
     "currentVocal": 1,
     "realCoverage": 0.3574,
-    "context": "el 28/9 dijiste «hay voz» en 2:03–2:19"
+    "context": "el 28/9 dijiste «hay voz» en 2:03–2:19",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -39,7 +53,21 @@
     "quadrature": 10,
     "currentVocal": 1,
     "realCoverage": 0.3703,
-    "context": "el 28/9 dijiste «hay voz» en 2:03–2:19; el 28/9 dijiste «hay voz» en 2:19–2:34"
+    "context": "el 28/9 dijiste «hay voz» en 2:03–2:19; el 28/9 dijiste «hay voz» en 2:19–2:34",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -55,7 +83,21 @@
     "quadrature": 11,
     "currentVocal": 1,
     "realCoverage": 0.3509,
-    "context": "el 28/9 dijiste «hay voz» en 2:19–2:34; el 28/9 dijiste «hay voz» en 2:34–2:50"
+    "context": "el 28/9 dijiste «hay voz» en 2:19–2:34; el 28/9 dijiste «hay voz» en 2:34–2:50",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -70,7 +112,21 @@
     "endSeconds": 216.821,
     "quadrature": 14,
     "currentVocal": 1,
-    "realCoverage": 0.4332
+    "realCoverage": 0.4332,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -85,7 +141,21 @@
     "endSeconds": 294.24,
     "quadrature": 19,
     "currentVocal": 1,
-    "realCoverage": 0.4413
+    "realCoverage": 0.4413,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -101,7 +171,21 @@
     "quadrature": 20,
     "currentVocal": 1,
     "realCoverage": 0.3251,
-    "context": "el 28/9 dijiste «hay voz» en 4:54–5:09"
+    "context": "el 28/9 dijiste «hay voz» en 4:54–5:09",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -117,7 +201,21 @@
     "quadrature": 21,
     "currentVocal": 1,
     "realCoverage": 0.3832,
-    "context": "el 28/9 dijiste «hay voz» en 4:54–5:09; el 28/9 dijiste «hay voz» en 5:09–5:25"
+    "context": "el 28/9 dijiste «hay voz» en 4:54–5:09; el 28/9 dijiste «hay voz» en 5:09–5:25",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -132,7 +230,21 @@
     "endSeconds": 371.66,
     "quadrature": 24,
     "currentVocal": 1,
-    "realCoverage": 0.451
+    "realCoverage": 0.451,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -148,7 +260,21 @@
     "quadrature": 25,
     "currentVocal": 1,
     "realCoverage": 0.338,
-    "context": "el 28/9 dijiste «hay voz» en 6:11–6:27"
+    "context": "el 28/9 dijiste «hay voz» en 6:11–6:27",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -164,7 +290,21 @@
     "quadrature": 26,
     "currentVocal": 1,
     "realCoverage": 0.3187,
-    "context": "el 28/9 dijiste «hay voz» en 6:11–6:27; el 28/9 dijiste «hay voz» en 6:27–6:42"
+    "context": "el 28/9 dijiste «hay voz» en 6:11–6:27; el 28/9 dijiste «hay voz» en 6:27–6:42",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -180,18 +320,21 @@
     "quadrature": 30,
     "currentVocal": 1,
     "realCoverage": 0.3724,
-    "context": "el 28/9 dijiste «hay voz» en 7:29–7:44"
-   },
-   {
-    "kind": "revisar",
-    "contentId": "108424102",
-    "seconds": null,
-    "message": "Habías quitado 5 cues de este track en «Para revisar» y no se puede saber cuáles. Escuchalo y, si sobra alguno, sacalo con «Quitar».",
-    "closeLabel": null,
-    "bar": null,
-    "pulse": null,
-    "barLabel": "—",
-    "id": "revisar:108424102"
+    "context": "el 28/9 dijiste «hay voz» en 7:29–7:44",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -207,7 +350,21 @@
     "quadrature": 10,
     "currentVocal": 0,
     "realCoverage": 0.3542,
-    "context": "el 28/9 dijiste «hay voz» en 2:19–2:34"
+    "context": "el 28/9 dijiste «hay voz» en 2:19–2:34",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "amarillo",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -223,7 +380,21 @@
     "quadrature": 18,
     "currentVocal": 0,
     "realCoverage": 0.3611,
-    "context": "el 28/9 dijiste «hay voz» en 4:38–4:54"
+    "context": "el 28/9 dijiste «hay voz» en 4:38–4:54",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "amarillo",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -239,18 +410,50 @@
     "quadrature": 22,
     "currentVocal": 1,
     "realCoverage": 0.399,
-    "context": "el 28/9 dijiste «hay voz» en 5:25–5:40; el 28/9 dijiste «hay voz» en 5:40–5:56"
+    "context": "el 28/9 dijiste «hay voz» en 5:25–5:40; el 28/9 dijiste «hay voz» en 5:40–5:56",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
-    "kind": "revisar",
-    "contentId": "115785887",
-    "seconds": null,
-    "message": "Habías quitado un cue de este track en «Para revisar» y no se puede saber cuál. Escuchalo y, si sobra alguno, sacalo con «Quitar».",
-    "closeLabel": null,
-    "bar": null,
-    "pulse": null,
-    "barLabel": "—",
-    "id": "revisar:115785887"
+    "kind": "voz",
+    "contentId": "115688794",
+    "seconds": 283.827,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 137,
+    "pulse": 1,
+    "barLabel": "Compás 137 · beat 1",
+    "id": "voz:115688794:18",
+    "endSeconds": 300.522,
+    "quadrature": 18,
+    "currentVocal": 0,
+    "realCoverage": 0.3953,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "verde",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "verde",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -266,35 +469,21 @@
     "quadrature": 6,
     "currentVocal": 1,
     "realCoverage": 0.3042,
-    "context": "el 28/9 dijiste «hay voz» en 1:18–1:34"
-   },
-   {
-    "kind": "frase",
-    "contentId": "122051854",
-    "seconds": 0,
-    "message": "¿Dónde arranca un bloque de 4 compases?",
-    "closeLabel": "Dejá las frases como están",
-    "bar": 1,
-    "pulse": 1,
-    "barLabel": "Compás 1 · beat 1",
-    "id": "frase:122051854",
-    "candidates": [
-     {
-      "phrase_residue": 0,
-      "origin_beat": 0,
-      "label": "3 anclas (en 0:00)",
-      "seconds": 0,
-      "mmss": "0:00"
+    "context": "el 28/9 dijiste «hay voz» en 1:18–1:34",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
      },
-     {
-      "phrase_residue": 8,
-      "origin_beat": 8,
-      "label": "1 ancla (en 0:04)",
-      "seconds": 3.903,
-      "mmss": "0:04"
+     "no": {
+      "color": "naranja",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
      }
-    ],
-    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
+    }
    },
    {
     "kind": "voz",
@@ -310,7 +499,21 @@
     "quadrature": 1,
     "currentVocal": 1,
     "realCoverage": 0.3271,
-    "context": "el 28/9 dijiste «hay voz» en 0:00–0:15; el 28/9 dijiste «hay voz» en 0:15–0:30"
+    "context": "el 28/9 dijiste «hay voz» en 0:00–0:15; el 28/9 dijiste «hay voz» en 0:15–0:30",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -326,82 +529,21 @@
     "quadrature": 8,
     "currentVocal": 1,
     "realCoverage": 0.336,
-    "context": "el 28/9 dijiste «hay voz» en 1:48–2:03; el 28/9 dijiste «hay voz» en 2:03–2:19"
-   },
-   {
-    "kind": "voz",
-    "contentId": "12941114",
-    "seconds": 139.603,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 73,
-    "pulse": 1,
-    "barLabel": "Compás 73 · beat 1",
-    "id": "voz:12941114:10",
-    "endSeconds": 155.087,
-    "quadrature": 10,
-    "currentVocal": 1,
-    "realCoverage": 0.3003,
-    "context": "el 28/9 dijiste «hay voz» en 2:04–2:19; el 28/9 dijiste «hay voz» en 2:19–2:35"
-   },
-   {
-    "kind": "voz",
-    "contentId": "12941114",
-    "seconds": 155.087,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 81,
-    "pulse": 1,
-    "barLabel": "Compás 81 · beat 1",
-    "id": "voz:12941114:11",
-    "endSeconds": 170.571,
-    "quadrature": 11,
-    "currentVocal": 1,
-    "realCoverage": 0.3181,
-    "context": "el 28/9 dijiste «hay voz» en 2:19–2:35; el 28/9 dijiste «hay voz» en 2:35–2:50"
-   },
-   {
-    "kind": "voz",
-    "contentId": "12941114",
-    "seconds": 170.571,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 89,
-    "pulse": 1,
-    "barLabel": "Compás 89 · beat 1",
-    "id": "voz:12941114:12",
-    "endSeconds": 186.055,
-    "quadrature": 12,
-    "currentVocal": 1,
-    "realCoverage": 0.3477,
-    "context": "el 28/9 dijiste «hay voz» en 2:35–2:50; el 28/9 dijiste «hay voz» en 2:50–3:06"
-   },
-   {
-    "kind": "voz",
-    "contentId": "12941114",
-    "seconds": 186.055,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 97,
-    "pulse": 1,
-    "barLabel": "Compás 97 · beat 1",
-    "id": "voz:12941114:13",
-    "endSeconds": 201.539,
-    "quadrature": 13,
-    "currentVocal": 1,
-    "realCoverage": 0.3255,
-    "context": "el 28/9 dijiste «hay voz» en 2:50–3:06; el 28/9 dijiste «hay voz» en 3:06–3:21"
-   },
-   {
-    "kind": "revisar",
-    "contentId": "132714786",
-    "seconds": null,
-    "message": "Habías quitado 6 cues de este track en «Para revisar» y no se puede saber cuáles. Escuchalo y, si sobra alguno, sacalo con «Quitar».",
-    "closeLabel": null,
-    "bar": null,
-    "pulse": null,
-    "barLabel": "—",
-    "id": "revisar:132714786"
+    "context": "el 28/9 dijiste «hay voz» en 1:48–2:03; el 28/9 dijiste «hay voz» en 2:03–2:19",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -417,7 +559,21 @@
     "quadrature": 5,
     "currentVocal": 1,
     "realCoverage": 0.3277,
-    "context": "el 28/9 dijiste «hay voz» en 0:47–1:03; el 28/9 dijiste «hay voz» en 1:03–1:19"
+    "context": "el 28/9 dijiste «hay voz» en 0:47–1:03; el 28/9 dijiste «hay voz» en 1:03–1:19",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "naranja",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -433,7 +589,21 @@
     "quadrature": 23,
     "currentVocal": 1,
     "realCoverage": 0.3721,
-    "context": "el 28/9 dijiste «hay voz» en 5:49–6:05"
+    "context": "el 28/9 dijiste «hay voz» en 5:49–6:05",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "naranja",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -449,7 +619,21 @@
     "quadrature": 6,
     "currentVocal": 1,
     "realCoverage": 0.3974,
-    "context": "el 28/9 dijiste «hay voz» en 1:14–1:29; el 28/9 dijiste «hay voz» en 1:29–1:44"
+    "context": "el 28/9 dijiste «hay voz» en 1:14–1:29; el 28/9 dijiste «hay voz» en 1:29–1:44",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -464,18 +648,21 @@
     "endSeconds": 134.015,
     "quadrature": 9,
     "currentVocal": 1,
-    "realCoverage": 0.4827
-   },
-   {
-    "kind": "revisar",
-    "contentId": "137127251",
-    "seconds": null,
-    "message": "Habías quitado un cue de este track en «Para revisar» y no se puede saber cuál. Escuchalo y, si sobra alguno, sacalo con «Quitar».",
-    "closeLabel": null,
-    "bar": null,
-    "pulse": null,
-    "barLabel": "—",
-    "id": "revisar:137127251"
+    "realCoverage": 0.4827,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -491,7 +678,21 @@
     "quadrature": 4,
     "currentVocal": 1,
     "realCoverage": 0.4406,
-    "context": "el 28/9 dijiste «no hay voz» en 1:04–1:20"
+    "context": "el 28/9 dijiste «no hay voz» en 1:04–1:20",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -507,7 +708,21 @@
     "quadrature": 7,
     "currentVocal": 1,
     "realCoverage": 0.3916,
-    "context": "el 28/9 dijiste «hay voz» en 1:32–1:48"
+    "context": "el 28/9 dijiste «hay voz» en 1:32–1:48",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -522,7 +737,21 @@
     "endSeconds": 185.885,
     "quadrature": 12,
     "currentVocal": 1,
-    "realCoverage": 0.4224
+    "realCoverage": 0.4224,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -537,7 +766,21 @@
     "endSeconds": 340.724,
     "quadrature": 22,
     "currentVocal": 0,
-    "realCoverage": 0.3767
+    "realCoverage": 0.3767,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "amarillo",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -553,7 +796,21 @@
     "quadrature": 5,
     "currentVocal": 0,
     "realCoverage": 0.3492,
-    "context": "el 28/9 dijiste «hay voz» en 1:02–1:18"
+    "context": "el 28/9 dijiste «hay voz» en 1:02–1:18",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "naranja",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "naranja",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -568,7 +825,21 @@
     "endSeconds": 249.817,
     "quadrature": 16,
     "currentVocal": 1,
-    "realCoverage": 0.4292
+    "realCoverage": 0.4292,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -584,7 +855,21 @@
     "quadrature": 22,
     "currentVocal": 1,
     "realCoverage": 0.3011,
-    "context": "el 28/9 dijiste «hay voz» en 5:12–5:28; el 28/9 dijiste «hay voz» en 5:28–5:43"
+    "context": "el 28/9 dijiste «hay voz» en 5:12–5:28; el 28/9 dijiste «hay voz» en 5:28–5:43",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -600,49 +885,21 @@
     "quadrature": 7,
     "currentVocal": 0,
     "realCoverage": 0.3028,
-    "context": "el 28/9 dijiste «hay voz» en 2:05–2:20"
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "155254467",
-    "seconds": 297.08,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue naranja. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 152,
-    "pulse": 2,
-    "barLabel": "Compás 152 · beat 2",
-    "id": "cue_conflict:155254467:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 297.08,
-    "newCueSeconds": 296.576
-   },
-   {
-    "kind": "frase",
-    "contentId": "159853505",
-    "seconds": 0.005,
-    "message": "¿Dónde arranca un bloque de 4 compases?",
-    "closeLabel": "Dejá las frases como están",
-    "bar": 1,
-    "pulse": 1,
-    "barLabel": "Compás 1 · beat 1",
-    "id": "frase:159853505",
-    "candidates": [
-     {
-      "phrase_residue": 0,
-      "origin_beat": 0,
-      "label": "1 ancla (en 0:00)",
-      "seconds": 0.005,
-      "mmss": "0:00"
+    "context": "el 28/9 dijiste «hay voz» en 2:05–2:20",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
      },
-     {
-      "phrase_residue": 8,
-      "origin_beat": 8,
-      "label": "1 ancla (en 0:04)",
-      "seconds": 3.94,
-      "mmss": "0:04"
+     "no": {
+      "color": "rojo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rojo",
+      "cue": true
      }
-    ],
-    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
+    }
    },
    {
     "kind": "voz",
@@ -658,7 +915,21 @@
     "quadrature": 5,
     "currentVocal": 1,
     "realCoverage": 0.3112,
-    "context": "el 28/9 dijiste «hay voz» en 1:03–1:18"
+    "context": "el 28/9 dijiste «hay voz» en 1:03–1:18",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -673,43 +944,20 @@
     "endSeconds": 236.113,
     "quadrature": 15,
     "currentVocal": 1,
-    "realCoverage": 0.479
-   },
-   {
-    "kind": "compas",
-    "contentId": "164847509",
-    "seconds": 1.455,
-    "message": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
-    "closeLabel": "Usá la grilla de Rekordbox",
-    "bar": 0,
-    "pulse": 4,
-    "barLabel": "Antes del compás 1 · beat 4",
-    "id": "compas:164847509",
-    "barStatus": "conflicto",
-    "detail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
-    "candidates": [
-     {
-      "bar_residue": 2,
-      "origin_beat": 2,
-      "is_rekordbox": true,
-      "is_anchor": false,
-      "label": "Rekordbox + 1 ancla (en 0:01)",
-      "seconds": 1.455,
-      "mmss": "0:01"
+    "realCoverage": 0.479,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
      },
-     {
-      "bar_residue": 3,
-      "origin_beat": 3,
-      "is_rekordbox": false,
-      "is_anchor": false,
-      "label": "1 ancla (en 0:02)",
-      "seconds": 1.943,
-      "mmss": "0:02"
+     "no": {
+      "color": "violeta",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
      }
-    ],
-    "fixGridOption": {
-     "label": "Corregí la grilla en Rekordbox",
-     "explanation": "Un conflicto entre anclas en distintas partes del track suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el track. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
     }
    },
    {
@@ -726,35 +974,21 @@
     "quadrature": 17,
     "currentVocal": 1,
     "realCoverage": 0.6625,
-    "context": "el 28/9 dijiste «no hay voz» en 4:16–4:32"
-   },
-   {
-    "kind": "frase",
-    "contentId": "181009759",
-    "seconds": 0,
-    "message": "¿Dónde arranca un bloque de 4 compases?",
-    "closeLabel": "Dejá las frases como están",
-    "bar": 1,
-    "pulse": 1,
-    "barLabel": "Compás 1 · beat 1",
-    "id": "frase:181009759",
-    "candidates": [
-     {
-      "phrase_residue": 0,
-      "origin_beat": 0,
-      "label": "1 ancla (en 0:00)",
-      "seconds": 0,
-      "mmss": "0:00"
+    "context": "el 28/9 dijiste «no hay voz» en 4:16–4:32",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
      },
-     {
-      "phrase_residue": 8,
-      "origin_beat": 8,
-      "label": "1 ancla (en 0:04)",
-      "seconds": 3.935,
-      "mmss": "0:04"
+     "no": {
+      "color": "naranja",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
      }
-    ],
-    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
+    }
    },
    {
     "kind": "voz",
@@ -770,7 +1004,21 @@
     "quadrature": 16,
     "currentVocal": 1,
     "realCoverage": 0.3336,
-    "context": "el 23/9 dijiste «hay voz» en 3:56–4:11; el 23/9 dijiste «hay voz» en 4:11–4:27"
+    "context": "el 23/9 dijiste «hay voz» en 3:56–4:11; el 23/9 dijiste «hay voz» en 4:11–4:27",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "amarillo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -786,21 +1034,50 @@
     "quadrature": 17,
     "currentVocal": 1,
     "realCoverage": 0.3399,
-    "context": "el 23/9 dijiste «hay voz» en 4:11–4:27"
+    "context": "el 23/9 dijiste «hay voz» en 4:11–4:27",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
-    "kind": "cue_conflict",
-    "contentId": "196326859",
-    "seconds": 365.74,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue verde. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 193,
+    "kind": "voz",
+    "contentId": "205679666",
+    "seconds": 252.295,
+    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
+    "closeLabel": "Que decida PHA",
+    "bar": 129,
     "pulse": 1,
-    "barLabel": "Compás 193 · beat 1",
-    "id": "cue_conflict:196326859:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 365.74,
-    "newCueSeconds": 365.74
+    "barLabel": "Compás 129 · beat 1",
+    "id": "voz:205679666:17",
+    "endSeconds": 268.033,
+    "quadrature": 17,
+    "currentVocal": 1,
+    "realCoverage": 0.4281,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "rojo",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -816,7 +1093,21 @@
     "quadrature": 15,
     "currentVocal": 0,
     "realCoverage": 0.4277,
-    "context": "el 28/9 dijiste «no hay voz» en 3:46–4:02"
+    "context": "el 28/9 dijiste «no hay voz» en 3:46–4:02",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "aguamarina",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -832,7 +1123,21 @@
     "quadrature": 19,
     "currentVocal": 0,
     "realCoverage": 0.5268,
-    "context": "el 28/9 dijiste «no hay voz» en 4:50–5:06"
+    "context": "el 28/9 dijiste «no hay voz» en 4:50–5:06",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "aguamarina",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "aguamarina",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -847,7 +1152,21 @@
     "endSeconds": 92.893,
     "quadrature": 4,
     "currentVocal": 1,
-    "realCoverage": 0.4155
+    "realCoverage": 0.4155,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -863,7 +1182,21 @@
     "quadrature": 11,
     "currentVocal": 0,
     "realCoverage": 0.3057,
-    "context": "el 23/9 dijiste «hay voz» en 3:06–3:21"
+    "context": "el 23/9 dijiste «hay voz» en 3:06–3:21",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "violeta",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -879,21 +1212,21 @@
     "quadrature": 14,
     "currentVocal": 1,
     "realCoverage": 0.3681,
-    "context": "el 23/9 dijiste «hay voz» en 3:37–3:52; el 28/9 dijiste «hay voz» en 3:52–4:08"
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "220526404",
-    "seconds": 425.02,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue aguamarina. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 217,
-    "pulse": 1,
-    "barLabel": "Compás 217 · beat 1",
-    "id": "cue_conflict:220526404:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 425.02,
-    "newCueSeconds": 425.02
+    "context": "el 23/9 dijiste «hay voz» en 3:37–3:52; el 28/9 dijiste «hay voz» en 3:52–4:08",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -909,7 +1242,21 @@
     "quadrature": 11,
     "currentVocal": 1,
     "realCoverage": 0.3472,
-    "context": "el 28/9 dijiste «hay voz» en 2:37–2:53; el 28/9 dijiste «hay voz» en 2:53–3:08"
+    "context": "el 28/9 dijiste «hay voz» en 2:37–2:53; el 28/9 dijiste «hay voz» en 2:53–3:08",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "verde",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -925,7 +1272,21 @@
     "quadrature": 12,
     "currentVocal": 1,
     "realCoverage": 0.3169,
-    "context": "el 28/9 dijiste «hay voz» en 2:53–3:08; el 28/9 dijiste «hay voz» en 3:08–3:24"
+    "context": "el 28/9 dijiste «hay voz» en 2:53–3:08; el 28/9 dijiste «hay voz» en 3:08–3:24",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "azul",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -941,172 +1302,78 @@
     "quadrature": 25,
     "currentVocal": 1,
     "realCoverage": 0.3048,
-    "context": "el 28/9 dijiste «hay voz» en 6:17–6:33"
+    "context": "el 28/9 dijiste «hay voz» en 6:17–6:33",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "verde",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
-    "kind": "cue_conflict",
-    "contentId": "26116378",
-    "seconds": 437.09,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue verde. Mientras no contestes, se respeta tu borrado.",
+    "kind": "grilla",
+    "contentId": "265895619",
+    "seconds": null,
+    "message": "La grilla tiene otro problema: la distancia entre los golpes de kick y la grilla cambia a lo largo del track (el tempo no sigue al audio). Revisala en Rekordbox; moverla entera no alcanza.",
     "closeLabel": null,
-    "bar": 225,
-    "pulse": 1,
-    "barLabel": "Compás 225 · beat 1",
-    "id": "cue_conflict:26116378:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 437.09,
-    "newCueSeconds": 437.097
+    "bar": null,
+    "pulse": null,
+    "barLabel": "—",
+    "id": "grilla:265895619",
+    "gridKind": "otro_problema",
+    "calibratedMs": -4.5,
+    "firstBeatMs": null,
+    "proposedFirstBeatMs": null,
+    "proposedLabel": null,
+    "fixGridOption": {
+     "label": "Corregí la grilla en Rekordbox",
+     "explanation": "Movela en Rekordbox hasta la posición indicada, guardá, y apretá el botón: PHA vuelve a leer la grilla, mide de nuevo y cierra la duda si quedó bien. PHA no toca la grilla."
+    }
    },
    {
-    "kind": "voz",
-    "contentId": "261679069",
-    "seconds": 220.353,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 113,
-    "pulse": 1,
-    "barLabel": "Compás 113 · beat 1",
-    "id": "voz:261679069:15",
-    "endSeconds": 236.09,
-    "quadrature": 15,
-    "currentVocal": 1,
-    "realCoverage": 0.3677,
-    "context": "el 28/9 dijiste «hay voz» en 3:40–3:56; el 28/9 dijiste «hay voz» en 3:56–4:11"
-   },
-   {
-    "kind": "voz",
-    "contentId": "261679069",
-    "seconds": 236.09,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 121,
-    "pulse": 1,
-    "barLabel": "Compás 121 · beat 1",
-    "id": "voz:261679069:16",
-    "endSeconds": 251.828,
-    "quadrature": 16,
-    "currentVocal": 1,
-    "realCoverage": 0.3169,
-    "context": "el 28/9 dijiste «hay voz» en 3:56–4:11; el 28/9 dijiste «hay voz» en 4:11–4:27"
-   },
-   {
-    "kind": "voz",
-    "contentId": "261679069",
-    "seconds": 267.566,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 137,
-    "pulse": 1,
-    "barLabel": "Compás 137 · beat 1",
-    "id": "voz:261679069:18",
-    "endSeconds": 283.303,
-    "quadrature": 18,
-    "currentVocal": 1,
-    "realCoverage": 0.3868,
-    "context": "el 28/9 dijiste «hay voz» en 4:27–4:43; el 28/9 dijiste «hay voz» en 4:43–4:59"
-   },
-   {
-    "kind": "voz",
-    "contentId": "261679069",
-    "seconds": 283.303,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 145,
-    "pulse": 1,
-    "barLabel": "Compás 145 · beat 1",
-    "id": "voz:261679069:19",
-    "endSeconds": 299.041,
-    "quadrature": 19,
-    "currentVocal": 1,
-    "realCoverage": 0.3868,
-    "context": "el 28/9 dijiste «hay voz» en 4:43–4:59"
-   },
-   {
-    "kind": "voz",
-    "contentId": "261679069",
-    "seconds": 393.467,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 201,
-    "pulse": 1,
-    "barLabel": "Compás 201 · beat 1",
-    "id": "voz:261679069:26",
-    "endSeconds": 409.205,
-    "quadrature": 26,
-    "currentVocal": 0,
-    "realCoverage": 0.3678
-   },
-   {
-    "kind": "voz",
+    "kind": "compas",
     "contentId": "267684948",
-    "seconds": 93.733,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 49,
-    "pulse": 1,
-    "barLabel": "Compás 49 · beat 1",
-    "id": "voz:267684948:7",
-    "endSeconds": 109.343,
-    "quadrature": 7,
-    "currentVocal": 0,
-    "realCoverage": 0.3876
-   },
-   {
-    "kind": "voz",
-    "contentId": "267684948",
-    "seconds": 109.343,
-    "message": "¿Hay algo cantado que chocaría con otra voz? (Los recortes cortos no cuentan.)",
-    "closeLabel": "Que decida PHA",
-    "bar": 57,
-    "pulse": 1,
-    "barLabel": "Compás 57 · beat 1",
-    "id": "voz:267684948:8",
-    "endSeconds": 124.953,
-    "quadrature": 8,
-    "currentVocal": 0,
-    "realCoverage": 0.3844
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "268160986",
-    "seconds": 312.23,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue verde. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 161,
-    "pulse": 1,
-    "barLabel": "Compás 161 · beat 1",
-    "id": "cue_conflict:268160986:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 312.23,
-    "newCueSeconds": 312.216
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "268160986",
-    "seconds": 359.06,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rojo. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 185,
-    "pulse": 1,
-    "barLabel": "Compás 185 · beat 1",
-    "id": "cue_conflict:268160986:1",
-    "conflictKind": "delete_overridden",
-    "humanTime": 359.06,
-    "newCueSeconds": 359.045
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "268160986",
-    "seconds": 374.67,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue violeta. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 193,
-    "pulse": 1,
-    "barLabel": "Compás 193 · beat 1",
-    "id": "cue_conflict:268160986:2",
-    "conflictKind": "delete_overridden",
-    "humanTime": 374.67,
-    "newCueSeconds": 374.654
+    "seconds": 1.05,
+    "message": "¿En cuál de estos puntos cae el primer tiempo fuerte?",
+    "closeLabel": "Usá la grilla de Rekordbox",
+    "bar": 1,
+    "pulse": 3,
+    "barLabel": "Compás 1 · beat 3",
+    "id": "compas:267684948",
+    "barStatus": "conflicto",
+    "detail": "Las anclas no coinciden en dónde cae el compás 1: escuchá y confirmá.",
+    "candidates": [
+     {
+      "bar_residue": 2,
+      "origin_beat": 2,
+      "is_rekordbox": true,
+      "is_anchor": false,
+      "label": "Rekordbox + 1 ancla (en 0:01)",
+      "seconds": 1.05,
+      "mmss": "0:01"
+     },
+     {
+      "bar_residue": 3,
+      "origin_beat": 3,
+      "is_rekordbox": false,
+      "is_anchor": false,
+      "label": "1 ancla (en 0:02)",
+      "seconds": 1.538,
+      "mmss": "0:02"
+     }
+    ],
+    "fixGridOption": {
+     "label": "Corregí la grilla en Rekordbox",
+     "explanation": "Un conflicto entre anclas en distintas partes del track suele significar que la grilla está corrida en una sección: revisá el compás 1 en cada candidato de abajo (fijate en los tiempos indicados); si en uno cae bien y en otro no, lo real es corregir la grilla en Rekordbox, no elegir un candidato - ningún candidato sería correcto para todo el track. Corregir la grilla cambia su huella; el track se recalcula solo en la próxima corrida y esta pregunta se cierra sin que hagas nada más acá."
+    }
    },
    {
     "kind": "voz",
@@ -1120,9 +1387,23 @@
     "id": "voz:273392073:15",
     "endSeconds": 236.126,
     "quadrature": 15,
-    "currentVocal": 0,
+    "currentVocal": 1,
     "realCoverage": 0.3304,
-    "context": "el 28/9 dijiste «hay voz» en 3:40–3:56"
+    "context": "el 28/9 dijiste «hay voz» en 3:40–3:56",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "verde",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1138,35 +1419,21 @@
     "quadrature": 18,
     "currentVocal": 0,
     "realCoverage": 0.3395,
-    "context": "el 28/9 dijiste «hay voz» en 4:25–4:41"
-   },
-   {
-    "kind": "frase",
-    "contentId": "295983914",
-    "seconds": 0.268,
-    "message": "¿Dónde arranca un bloque de 4 compases?",
-    "closeLabel": "Dejá las frases como están",
-    "bar": 1,
-    "pulse": 1,
-    "barLabel": "Compás 1 · beat 1",
-    "id": "frase:295983914",
-    "candidates": [
-     {
-      "phrase_residue": 0,
-      "origin_beat": 0,
-      "label": "1 ancla (en 0:00)",
-      "seconds": 0.268,
-      "mmss": "0:00"
+    "context": "el 28/9 dijiste «hay voz» en 4:25–4:41",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
      },
-     {
-      "phrase_residue": 8,
-      "origin_beat": 8,
-      "label": "1 ancla (en 0:04)",
-      "seconds": 4.171,
-      "mmss": "0:04"
+     "no": {
+      "color": "verde",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "verde",
+      "cue": true
      }
-    ],
-    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
+    }
    },
    {
     "kind": "voz",
@@ -1181,49 +1448,21 @@
     "endSeconds": 203.195,
     "quadrature": 13,
     "currentVocal": 1,
-    "realCoverage": 0.4875
-   },
-   {
-    "kind": "frase",
-    "contentId": "303271594",
-    "seconds": 1.327,
-    "message": "¿Dónde arranca un bloque de 4 compases?",
-    "closeLabel": "Dejá las frases como están",
-    "bar": 0,
-    "pulse": 4,
-    "barLabel": "Antes del compás 1 · beat 4",
-    "id": "frase:303271594",
-    "candidates": [
-     {
-      "phrase_residue": 2,
-      "origin_beat": 2,
-      "label": "1 ancla (en 0:01)",
-      "seconds": 1.327,
-      "mmss": "0:01"
+    "realCoverage": 0.4875,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
      },
-     {
-      "phrase_residue": 10,
-      "origin_beat": 10,
-      "label": "1 ancla (en 0:05)",
-      "seconds": 5.167,
-      "mmss": "0:05"
+     "no": {
+      "color": "verde",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
      }
-    ],
-    "detail": "Corregido automáticamente: origen movido -1 pulsos (respaldado por 2 fuentes en compás). No pude confirmar dónde arranca la frase: escuchá y confirmá."
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "334665148",
-    "seconds": 125,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rojo. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 65,
-    "pulse": 1,
-    "barLabel": "Compás 65 · beat 1",
-    "id": "cue_conflict:334665148:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 125,
-    "newCueSeconds": 125.009
+    }
    },
    {
     "kind": "voz",
@@ -1239,21 +1478,21 @@
     "quadrature": 19,
     "currentVocal": 1,
     "realCoverage": 0.3363,
-    "context": "el 28/9 dijiste «hay voz» en 4:41–4:56"
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "334987008",
-    "seconds": 437.3,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue aguamarina. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 225,
-    "pulse": 1,
-    "barLabel": "Compás 225 · beat 1",
-    "id": "cue_conflict:334987008:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 437.3,
-    "newCueSeconds": 437.303
+    "context": "el 28/9 dijiste «hay voz» en 4:41–4:56",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "verde",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1269,21 +1508,21 @@
     "quadrature": 15,
     "currentVocal": 0,
     "realCoverage": 0.3082,
-    "context": "el 28/9 dijiste «hay voz» en 3:40–3:56"
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "46876478",
-    "seconds": 320.1,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rosa. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 153,
-    "pulse": 1,
-    "barLabel": "Compás 153 · beat 1",
-    "id": "cue_conflict:46876478:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 320.1,
-    "newCueSeconds": 320.088
+    "context": "el 28/9 dijiste «hay voz» en 3:40–3:56",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "rojo",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rojo",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1299,49 +1538,21 @@
     "quadrature": 17,
     "currentVocal": 1,
     "realCoverage": 0.3051,
-    "context": "el 28/9 dijiste «hay voz» en 4:24–4:41"
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "52729345",
-    "seconds": 413.95,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue violeta. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 201,
-    "pulse": 1,
-    "barLabel": "Compás 201 · beat 1",
-    "id": "cue_conflict:52729345:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 413.95,
-    "newCueSeconds": 413.922
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "62087872",
-    "seconds": 47.38,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rojo. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 25,
-    "pulse": 1,
-    "barLabel": "Compás 25 · beat 1",
-    "id": "cue_conflict:62087872:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 47.38,
-    "newCueSeconds": 47.365
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "62087872",
-    "seconds": 173.28,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue violeta. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 89,
-    "pulse": 1,
-    "barLabel": "Compás 89 · beat 1",
-    "id": "cue_conflict:62087872:1",
-    "conflictKind": "delete_overridden",
-    "humanTime": 173.28,
-    "newCueSeconds": 173.267
+    "context": "el 28/9 dijiste «hay voz» en 4:24–4:41",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "azul",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1357,7 +1568,21 @@
     "quadrature": 13,
     "currentVocal": 1,
     "realCoverage": 0.3551,
-    "context": "el 28/9 dijiste «hay voz» en 2:53–3:09; el 28/9 dijiste «hay voz» en 3:09–3:24"
+    "context": "el 28/9 dijiste «hay voz» en 2:53–3:09; el 28/9 dijiste «hay voz» en 3:09–3:24",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1373,7 +1598,21 @@
     "quadrature": 14,
     "currentVocal": 1,
     "realCoverage": 0.3433,
-    "context": "el 28/9 dijiste «hay voz» en 3:09–3:24; el 28/9 dijiste «hay voz» en 3:24–3:40"
+    "context": "el 28/9 dijiste «hay voz» en 3:09–3:24; el 28/9 dijiste «hay voz» en 3:24–3:40",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "rojo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1389,21 +1628,21 @@
     "quadrature": 18,
     "currentVocal": 1,
     "realCoverage": 0.3018,
-    "context": "el 28/9 dijiste «hay voz» en 4:27–4:43"
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "62087872",
-    "seconds": 267.71,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rosa. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 137,
-    "pulse": 1,
-    "barLabel": "Compás 137 · beat 1",
-    "id": "cue_conflict:62087872:2",
-    "conflictKind": "delete_overridden",
-    "humanTime": 267.71,
-    "newCueSeconds": 267.694
+    "context": "el 28/9 dijiste «hay voz» en 4:27–4:43",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1418,7 +1657,21 @@
     "endSeconds": 92.903,
     "quadrature": 6,
     "currentVocal": 1,
-    "realCoverage": 0.457
+    "realCoverage": 0.457,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "verde",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1433,7 +1686,21 @@
     "endSeconds": 170.323,
     "quadrature": 11,
     "currentVocal": 1,
-    "realCoverage": 0.4295
+    "realCoverage": 0.4295,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "verde",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1449,7 +1716,21 @@
     "quadrature": 18,
     "currentVocal": 1,
     "realCoverage": 0.3561,
-    "context": "el 28/9 dijiste «hay voz» en 4:23–4:38"
+    "context": "el 28/9 dijiste «hay voz» en 4:23–4:38",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "rojo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1465,7 +1746,21 @@
     "quadrature": 19,
     "currentVocal": 1,
     "realCoverage": 0.3509,
-    "context": "el 28/9 dijiste «hay voz» en 4:23–4:38; el 28/9 dijiste «hay voz» en 4:38–4:54"
+    "context": "el 28/9 dijiste «hay voz» en 4:23–4:38; el 28/9 dijiste «hay voz» en 4:38–4:54",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "rojo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1480,7 +1775,21 @@
     "endSeconds": 267.647,
     "quadrature": 17,
     "currentVocal": 0,
-    "realCoverage": 0.3749
+    "realCoverage": 0.3749,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "azul",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "azul",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1495,21 +1804,21 @@
     "endSeconds": 330.598,
     "quadrature": 21,
     "currentVocal": 0,
-    "realCoverage": 0.394
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "709006175",
-    "seconds": 189.16,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue amarillo. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 97,
-    "pulse": 1,
-    "barLabel": "Compás 97 · beat 1",
-    "id": "cue_conflict:709006175:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 189.16,
-    "newCueSeconds": 189.171
+    "realCoverage": 0.394,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "verde",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "verde",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1525,7 +1834,21 @@
     "quadrature": 5,
     "currentVocal": 0,
     "realCoverage": 0.3309,
-    "context": "el 28/9 dijiste «hay voz» en 1:04–1:20"
+    "context": "el 28/9 dijiste «hay voz» en 1:04–1:20",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "verde",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "verde",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1540,7 +1863,21 @@
     "endSeconds": 112.001,
     "quadrature": 7,
     "currentVocal": 0,
-    "realCoverage": 0.3906
+    "realCoverage": 0.3906,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "verde",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "verde",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1556,7 +1893,21 @@
     "quadrature": 9,
     "currentVocal": 1,
     "realCoverage": 0.3563,
-    "context": "el 28/9 dijiste «hay voz» en 2:08–2:24"
+    "context": "el 28/9 dijiste «hay voz» en 2:08–2:24",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1571,7 +1922,21 @@
     "endSeconds": 176.036,
     "quadrature": 11,
     "currentVocal": 1,
-    "realCoverage": 0.4062
+    "realCoverage": 0.4062,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "violeta",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1587,7 +1952,21 @@
     "quadrature": 14,
     "currentVocal": 1,
     "realCoverage": 0.3781,
-    "context": "el 28/9 dijiste «hay voz» en 3:28–3:44"
+    "context": "el 28/9 dijiste «hay voz» en 3:28–3:44",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "violeta",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1603,7 +1982,21 @@
     "quadrature": 7,
     "currentVocal": 0,
     "realCoverage": 0.4282,
-    "context": "el 28/9 dijiste «no hay voz» en 1:36–1:52"
+    "context": "el 28/9 dijiste «no hay voz» en 1:36–1:52",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "rojo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rojo",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1618,7 +2011,21 @@
     "endSeconds": 144.296,
     "quadrature": 9,
     "currentVocal": 1,
-    "realCoverage": 0.45
+    "realCoverage": 0.45,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "rojo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1634,105 +2041,21 @@
     "quadrature": 14,
     "currentVocal": 0,
     "realCoverage": 0.4543,
-    "context": "el 26/9 dijiste «no hay voz» en 3:24–3:40; el 26/9 dijiste «no hay voz» en 3:40–3:56"
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "829613779",
-    "seconds": 312.23,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue verde. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 161,
-    "pulse": 1,
-    "barLabel": "Compás 161 · beat 1",
-    "id": "cue_conflict:829613779:0",
-    "conflictKind": "delete_overridden",
-    "humanTime": 312.23,
-    "newCueSeconds": 312.242
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "829613779",
-    "seconds": 359.06,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue rojo. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 185,
-    "pulse": 1,
-    "barLabel": "Compás 185 · beat 1",
-    "id": "cue_conflict:829613779:1",
-    "conflictKind": "delete_overridden",
-    "humanTime": 359.06,
-    "newCueSeconds": 359.071
-   },
-   {
-    "kind": "cue_conflict",
-    "contentId": "829613779",
-    "seconds": 374.67,
-    "message": "Borraste este cue el 30/9 (sobre el sistema de colores anterior). El plan de hoy pone ahí un cue violeta. Mientras no contestes, se respeta tu borrado.",
-    "closeLabel": null,
-    "bar": 193,
-    "pulse": 1,
-    "barLabel": "Compás 193 · beat 1",
-    "id": "cue_conflict:829613779:2",
-    "conflictKind": "delete_overridden",
-    "humanTime": 374.67,
-    "newCueSeconds": 374.681
-   },
-   {
-    "kind": "frase",
-    "contentId": "83960053",
-    "seconds": 0.206,
-    "message": "¿Dónde arranca un bloque de 4 compases?",
-    "closeLabel": "Dejá las frases como están",
-    "bar": 1,
-    "pulse": 1,
-    "barLabel": "Compás 1 · beat 1",
-    "id": "frase:83960053",
-    "candidates": [
-     {
-      "phrase_residue": 0,
-      "origin_beat": 0,
-      "label": "2 anclas (en 0:00)",
-      "seconds": 0.206,
-      "mmss": "0:00"
+    "context": "el 26/9 dijiste «no hay voz» en 3:24–3:40; el 26/9 dijiste «no hay voz» en 3:40–3:56",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
      },
-     {
-      "phrase_residue": 4,
-      "origin_beat": 4,
-      "label": "2 anclas (en 0:02)",
-      "seconds": 2.189,
-      "mmss": "0:02"
-     }
-    ],
-    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
-   },
-   {
-    "kind": "frase",
-    "contentId": "91626644",
-    "seconds": 0.002,
-    "message": "¿Dónde arranca un bloque de 4 compases?",
-    "closeLabel": "Dejá las frases como están",
-    "bar": 1,
-    "pulse": 1,
-    "barLabel": "Compás 1 · beat 1",
-    "id": "frase:91626644",
-    "candidates": [
-     {
-      "phrase_residue": 0,
-      "origin_beat": 0,
-      "label": "1 ancla (en 0:00)",
-      "seconds": 0.002,
-      "mmss": "0:00"
+     "no": {
+      "color": "azul",
+      "cue": true
      },
-     {
-      "phrase_residue": 8,
-      "origin_beat": 8,
-      "label": "1 ancla (en 0:04)",
-      "seconds": 4.002,
-      "mmss": "0:04"
+     "no_se_puede": {
+      "color": "azul",
+      "cue": true
      }
-    ],
-    "detail": "No pude confirmar dónde arranca la frase: escuchá y confirmá."
+    }
    },
    {
     "kind": "voz",
@@ -1747,7 +2070,21 @@
     "endSeconds": 91.431,
     "quadrature": 6,
     "currentVocal": 0,
-    "realCoverage": 0.3708
+    "realCoverage": 0.3708,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "rojo",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rojo",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1763,7 +2100,21 @@
     "quadrature": 9,
     "currentVocal": 1,
     "realCoverage": 0.3336,
-    "context": "el 28/9 dijiste «hay voz» en 2:05–2:21; el 28/9 dijiste «hay voz» en 2:21–2:37"
+    "context": "el 28/9 dijiste «hay voz» en 2:05–2:21; el 28/9 dijiste «hay voz» en 2:21–2:37",
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": true
+     },
+     "no": {
+      "color": "naranja",
+      "cue": false
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": true
+     }
+    }
    },
    {
     "kind": "voz",
@@ -1778,7 +2129,21 @@
     "endSeconds": 236.152,
     "quadrature": 15,
     "currentVocal": 1,
-    "realCoverage": 0.4404
+    "realCoverage": 0.4404,
+    "effects": {
+     "si": {
+      "color": "rosa",
+      "cue": false
+     },
+     "no": {
+      "color": "naranja",
+      "cue": true
+     },
+     "no_se_puede": {
+      "color": "rosa",
+      "cue": false
+     }
+    }
    }
   ],
   "optionsByKind": {
@@ -1796,12 +2161,9 @@
     "no",
     "no_se_puede"
    ],
-   "cue_conflict": [
-    "mantener_borrado",
-    "aceptar_nuevo"
-   ],
-   "revisar": [
-    "revisado"
+   "grilla": [
+    "fix_grid",
+    "dejar_asi"
    ]
   }
  },

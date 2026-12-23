@@ -63,7 +63,7 @@ export function swatch(label: string | null) {
 const CDJ_PX_PER_SECOND = 55
 const CDJ_PLAYHEAD_RATIO = 0.27
 
-export default function Timeline({ entryKey, trackName, preview, phase, threeBand, currentTimeSeconds, onSeek, focusSpans, sections }: {
+export default function Timeline({ entryKey, trackName, preview, phase, threeBand, currentTimeSeconds, onSeek, focusSpans, sections, overviewOnly = false }: {
   entryKey: string
   trackName: string
   preview: Pick<ReviewPreview, 'grid' | 'after' | 'firstAudibleMs'>
@@ -73,6 +73,8 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
    * loading; once loaded, `available: false` means Rekordbox hasn't generated that analysis for this track yet -
    * shown as a plain note below, never a fabricated band. */
   threeBand: ThreeBandWaveform | null
+  /** Only the whole-track rail, with the cues: the screens that show the result. */
+  overviewOnly?: boolean
   /** CueAudioPlayer's current position in absolute track seconds - both rails follow this as their live playhead. */
   currentTimeSeconds: number
   /** Clicking either rail calls this with the clicked ms - wired to CueAudioPlayer.seekTo in ReviewDetail. */
@@ -131,6 +133,7 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
 
   return (
     <div style={{ marginBottom: 12 }}>
+      {!overviewOnly && <>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
         <HelpIcon label={T.prepare.reviewSection.comoLeerLaFormaDe}>
           {T.prepare.reviewSection.arribaZoomConLaGrilla}
@@ -164,7 +167,8 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
         />
       </div>
       <div style={{ height: 6 }} />
-      <div data-rail="overview" data-highlight={focusSpans?.map((s) => s.color).join(' ')} style={{ height: 50, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
+      </>}
+      <div data-rail="overview" data-highlight={focusSpans?.map((s) => s.color).join(' ')} style={{ height: 64, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
         <CDJOverview
           source={source}
           real={real}

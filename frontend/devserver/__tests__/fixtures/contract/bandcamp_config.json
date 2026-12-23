@@ -7,7 +7,7 @@
  "schema": "LocalConfig",
  "httpStatus": 200,
  "body": {
-  "newOfficialLibraryPath": ""
+  "newOfficialLibraryPath": "C:\\phc\\gate\\music"
  },
  "note": null
 }

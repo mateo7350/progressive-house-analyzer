@@ -195,7 +195,8 @@ async function statesSection(tracks) {
 
   // 5) fabricated on the sandbox COPY: blocked / pending analysis / no cues
   const donor = ['127128717', '95433704'].find((c) => { const p = planOf(c); return p && p.blocked_info })
-  const free = vigentes.filter((t) => !Object.values(stateTracks).includes(t.key) && t.decision.status === 'pending')
+  // any vigente track no other state uses: not one with cue edits of the person's own, nor one already written
+  const free = vigentes.filter((t) => !Object.values(stateTracks).includes(t.key) && t.decision.status !== 'corrected' && t.wouldWrite !== false)
   if (donor && free.length >= 3) {
     const [b, u, n] = free
     fabricate('block', b.contentId, donor)

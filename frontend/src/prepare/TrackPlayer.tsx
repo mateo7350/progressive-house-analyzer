@@ -1,9 +1,11 @@
 // The track's audio and its waveform. The player is there whenever the track has audio - with or without a plan, cues or a
 // grid - and always plays the whole track; a question's stretch starts exactly where it starts (no lead-in) and stops at its
 // end. What the buttons say comes only from what the <audio> element really does.
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
 import Timeline, { type RailSpan } from './Timeline'
+import { Button } from './ui'
+import { T } from '../texts'
 import { reviewApi } from './reviewApi'
 import { cueClipUrl, jumpByPulses, toThreeBandWaveform, type ReviewEntry, type ReviewPreview, type sectionBands, type ThreeBandWaveform } from './reviewLogic'
 
@@ -29,9 +31,15 @@ interface Props {
   onPlayingChange?: (playing: boolean) => void
   /** where the white line is, in seconds of the whole track */
   onSeconds?: (seconds: number) => void
+  /** only the whole track with its cues (the result screens) */
+  overview?: boolean
+  /** a listen button of its own, with these words, for the screens that draw none */
+  listen?: { label: string; primary?: boolean }
+  /** what goes on the same line as that button */
+  beside?: ReactNode
 }
 
-const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ entry, preview, stretch = null, sections, onPlayingChange, onSeconds }, handle) {
+const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ entry, preview, stretch = null, sections, onPlayingChange, onSeconds, overview = false, listen, beside }, handle) {
   const player = useRef<ScrubbablePlayerHandle>(null)
   const [playing, setPlaying] = useState(false)
   const [seconds, setSeconds] = useState(0)
@@ -88,12 +96,13 @@ const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ 
     if (playing) player.current?.seekTo(target)
     else player.current?.seekToSilent(target)
   }
+  const toggle = () => {
+    if (playing) player.current?.pause()
+    else if (stretch) playStretch()
+    else player.current?.seekTo(player.current.getCurrentTime())
+  }
   useImperativeHandle(handle, () => ({
-    toggle: () => {
-      if (playing) player.current?.pause()
-      else if (stretch) playStretch()
-      else player.current?.seekTo(player.current.getCurrentTime())
-    },
+    toggle,
     replay: playStretch,
     jumpBars: (direction) => {
       const target = preview ? jumpByPulses(preview.grid, seconds * 1000, direction * 32) : null
@@ -106,13 +115,19 @@ const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ 
   if (entry.audioMissing) return null
   return (
     <div data-track-player data-playing={playing}>
-      <ScrubbablePlayer ref={player} src={cueClipUrl(entry.key, 0, undefined, true)} onTimeUpdate={setSeconds}
+      <ScrubbablePlayer bare ref={player} src={cueClipUrl(entry.key, 0, undefined, true)} onTimeUpdate={setSeconds}
         onPlayingChange={(p) => { setPlaying(p); onPlayingChange?.(p) }} />
       {preview && preview.grid.length > 0 && (
-        <div style={{ marginTop: 8 }}>
-          <Timeline entryKey={entry.key} trackName={entry.name} preview={preview} phase={entry.decision.phase_offset_beats ?? 0}
+        <div>
+          <Timeline overviewOnly={overview} entryKey={entry.key} trackName={entry.name} preview={preview} phase={entry.decision.phase_offset_beats ?? 0}
             threeBand={threeBand} currentTimeSeconds={seconds} onSeek={(ms) => go(ms / 1000)} sections={sections}
             {...(focusSpans ? { focusSpans } : {})} />
+        </div>
+      )}
+      {listen && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 4 }}>
+          <Button data-play kind={listen.primary ? 'primary' : 'plain'} onClick={toggle}>{playing ? T.prepare.preparar.pausar : listen.label}</Button>
+          {beside}
         </div>
       )}
     </div>

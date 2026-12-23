@@ -21,15 +21,18 @@
   "proposedCues": 10,
   "stale": true,
   "dbMatchesDecision": null,
-  "stateHash": "3e77c693f9a26c10f883c6e2989369907bbbb7257d6dcf96037b053c75468d63",
+  "stateHash": "6fbecb5e7102be23b15d68828513d644ce42f02794e1b99a40e6c13b355bdcba",
   "phrase": null,
   "vocalChanged": false,
   "manualCues": 0,
-  "sectionPads": 0,
+  "sectionPads": 5,
   "padNotes": [],
   "takeableHotCues": 0,
   "blockedInfo": null,
   "wouldWrite": true,
+  "writeReason": "Ya estaba escrito: se mueven 6 cues, se agregan 2 cues, cambia el color de 2 cues, cambian las secciones.",
+  "writtenMatches": null,
+  "autoRecalc": false,
   "audioMissing": false,
   "planMissing": false,
   "decision": {
@@ -192,12 +195,14 @@
    "auto_eligible": true,
    "doubt_score": 0
   },
-  "sectionsState": "sin_marcar",
+  "sectionsState": "completas",
+  "sectionCount": 5,
   "key": "108424102",
   "source": "old",
   "inRekordbox": true,
   "groups": [
-   "rb:1762552478"
+   "rb:1762552478",
+   "rb:154376705"
   ]
  },
  "note": null
