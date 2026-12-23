@@ -148,11 +148,13 @@ class PermanenceFilesTests(unittest.TestCase):
         text = (ROOT / "docs" / "USO_DIARIO.md").read_text(encoding="utf-8")
         self.assertLessEqual(len(text.splitlines()), 60)  # one page
         low = text.lower()
-        for topic in ("iniciar_pha.bat", "Para revisar", "Cerrá Rekordbox", "Escribir los", "Qué decidió PHA", "Escrito en Rekordbox",
-                      "copias de seguridad", "restaurar", "data\\review_decisions", "Revisar el sistema", "NO hacer", "Rekordbox abierto"):
+        for topic in ("iniciar_pha.bat", "Te falta a vos", "Listos para escribir", "Completos", "obligatorias antes de escribir", "Cerrá Rekordbox",
+                      "Qué decidió PHA", "Escrito en Rekordbox", "Deshacer la última escritura", "copias de seguridad", "restaurar",
+                      "data\\review_decisions", "Revisar el sistema", "NO hacer", "Rekordbox abierto"):
             self.assertIn(topic.lower(), low, topic)
-        for flag in ("Sin grilla", "Compás/frase", "Grilla corrida", "Más de 10 cues", "Sin importar", "Sin analizar"):
-            self.assertIn(flag, text, flag)
+        for name in ("Importar en Rekordbox", "Analizar en Rekordbox", "Cambiaste algo en Rekordbox", "Grilla corrida", "Más de 10 cues",
+                     "errores del sistema", "Archivos sin analizar"):
+            self.assertIn(name, text, name)
         self.assertIn("nunca se borran solas", low)
         # control characters once sneaked into the paths (a backslash-r / backslash-v written as real CR/VT bytes)
         raw = (ROOT / "docs" / "USO_DIARIO.md").read_bytes().replace(bytes([13, 10]), bytes([10]))
