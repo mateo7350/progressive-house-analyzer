@@ -63,7 +63,7 @@ def _mm_ss(seconds: float) -> str:
 
 
 def compute_flags(plan: dict, grid: list[dict] | None, *, in_rekordbox: bool = True,
-                  first_audible_ms: float | None = None, first_strong_onset_ms: float | None = None) -> list[dict]:
+                  first_audible_ms: float | None = None) -> list[dict]:
     """Flags for one track. ``plan`` = {cues:[{start_seconds, state_bits, ...}]}."""
     cues = plan.get("cues") or []
     n = len(cues)

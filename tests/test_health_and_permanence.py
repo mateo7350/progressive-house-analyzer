@@ -151,7 +151,7 @@ class PermanenceFilesTests(unittest.TestCase):
         for topic in ("iniciar_pha.bat", "Para revisar", "Cerrá Rekordbox", "Escribir los", "Qué decidió PHA", "Guardado en disco",
                       "copias de seguridad", "restaurar", "data\\review_decisions", "Revisar el sistema", "NO hacer", "Rekordbox abierto"):
             self.assertIn(topic.lower(), low, topic)
-        for flag in ("Compás corrido", "Intro vacío", "Frase incierta", "Sin importar", "Sin analizar", "Desfase grande"):
+        for flag in ("Sin grilla", "Compás/frase", "Grilla corrida", "Más de 10 cues", "Sin importar", "Sin analizar"):
             self.assertIn(flag, text, flag)
         self.assertIn("nunca se borran solas", low)
         # control characters once sneaked into the paths (a backslash-r / backslash-v written as real CR/VT bytes)

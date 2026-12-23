@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 const BASE = process.env.PHA_E2E_BASE ?? 'http://localhost:5199'
 if (!/:5199$/.test(BASE)) throw new Error(`refusing to run against ${BASE}: only the sandbox server on :5199`)
-const SANDBOX = 'C:\\phc\\gate'
+const SANDBOX = process.env.PHA_SANDBOX_DIR ?? 'C:\\phc\\gate'
 const LIBRARY = join(SANDBOX, 'lib')
 // titles of their own on every run: an earlier run's entries stay in the sandbox registry
 const RUN = String(Date.now()).slice(-6)

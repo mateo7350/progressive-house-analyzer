@@ -80,8 +80,12 @@ do not self-assign one.
   (`closeMarkWarning`); no es una pregunta de Review ni un aviso que quede.
 - **A futuro, fase 2 (anotado, no ahora):** con ~30-40 temas marcados por mate, evaluar un detector que proponga marcas
   en temas nuevos aprendiendo de las suyas, medido contra sus correcciones.
-- **A futuro (no construido):** para destrabar un tema frenado por un hot cue movido, un botón «Tomar mi cambio como la
-  nueva marca» que convierta la posición nueva en la decisión de sección.
+- **«Tomar mi cambio como la nueva marca» (construido, commit `0985676`; `harm_write_v1.take_hot_cue_changes`):** destraba un
+  track frenado por un hot cue movido a mano. La posición nueva pasa a ser la marca de esa sección (Build Up, Main, Build
+  Down, Outro; el Intro no, porque es el principio del track) y la fila vuelve a ser de PHA tal como está. Un cambio que no
+  puede ser marca (color o nombre en el mismo lugar) hace que el hot cue pase a ser de mate: PHA deja de tocarlo. Nunca
+  escribe en Rekordbox; si las posiciones nuevas quedan fuera de orden, no guarda nada. Botón en «Listos para escribir»
+  (`takeableHotCues`).
 - **Las secciones ya no cortan ni protegen memory cues** (`cue_plan` volvió a ser solo armonía). Siguen votando la frase
   (`section_marks_v1`, pregunta si una marca discrepa). Las 4 marcas hechas antes del 2026-12-10 (Babasónicos, `46876478`)
   habían quedado en el bloque de 8 compases: están anuladas con `needs_remark` y la pantalla pide marcarlas de nuevo.
@@ -185,6 +189,19 @@ do not self-assign one.
   origin is the real shift-corrected q1 cue; the open Solee "Loslassen" indicio, beat 644, t=306.9 s, NOT confirmed by ear)
   stay in Git history; do not rebuild it without a new real-data measurement. Which rules are applied is the generated
   table below, never prose.
+
+## Playlists de loops y Grilla corrida — estado real (2026-12-22)
+
+- **Playlists de loops (carpeta «Loops» en Rekordbox, 6 playlists por color: Naranja, Amarillo, Celeste, Azul, Morado,
+  Rojo):** marcar las secciones es **obligatorio**. Un track con secciones incompletas queda **afuera** de las playlists
+  (la pantalla lo cuenta como «le faltan secciones por marcar»). Hoy casi toda la biblioteca queda afuera por esto (solo
+  un track tiene las secciones completas): las playlists salen casi vacías hasta que mate marque. No es un bug.
+- **Regla vigente de loops: familia, binaria.** La regla de **mitades** (`loop_halves_v1`) está construida y **sin
+  aplicar**: falló la validación (57 % de contradicciones contra un criterio de < 10 %). No reabrir sin una validación nueva.
+- **Grilla corrida (`GRID_OFFSET`, `grid_offset_review_v1`):** **aplicada en el código**, pero **no retrostampada** en la
+  biblioteca actual a propósito (se va a reemplazar): los 203 planes guardados siguen «desactualizados» y no tienen el
+  flag. Se aplica sola a partir de la próxima biblioteca, cuando los tracks se procesen con el código nuevo. No recalcular
+  los planes de la biblioteca actual para esto. Se arregla en Rekordbox, nunca desde PHA.
 
 ## Reglas activas
 

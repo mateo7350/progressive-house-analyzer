@@ -1,6 +1,6 @@
 """Compose frozen V/M outputs, then adapt only track_analysis.json into copied XML."""
 from __future__ import annotations
-import csv, hashlib, html, json, math, shutil, urllib.parse, xml.etree.ElementTree as ET
+import csv, hashlib, json, math, shutil, urllib.parse, xml.etree.ElementTree as ET
 from pathlib import Path
 import numpy as np
 import soundfile as sf

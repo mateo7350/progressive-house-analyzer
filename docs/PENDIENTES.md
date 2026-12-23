@@ -1,47 +1,28 @@
 # Pendientes
 
-Lista corta de mejoras y cambios pendientes que no tienen todavía su propio documento, más punteros a los que sí.
+Lista corta de lo que sigue abierto, con punteros a los documentos que tienen el detalle. Actualizada el 2026-12-22.
+Las reglas que existen y su estado real están en la tabla «Reglas activas» de `CLAUDE.md` (generada, no a mano).
 
-## Resuelto: aviso cuando el contexto de un tema no se puede leer
+## Para que las playlists de loops tengan contenido
+- Marcar las secciones de los tracks. Un track con secciones incompletas queda afuera de las playlists de loops; hoy casi
+  todos quedan afuera por esto. Lo hace mate desde «Marcar secciones».
 
-**Implementado 2026-10-05** (el hallazgo seguía abierto desde 2026-10-02 — texto original de la investigación
-abajo). Ya no se descarta en silencio: `vocal_questions.old_contexts_unreadable()` detecta exactamente los mismos
-temas que `old_contexts()` saltea, y cada uno aparece en «Para revisar» con la bandera `CONTEXT_UNREADABLE`
-(«No se pudo leer el análisis de este tema: se muestran cues guardadas, sin tus respuestas ni la regla actual.» +
-el motivo y la ruta), más un aviso global en el encabezado con la cantidad de temas afectados. Ver
-`docs/REVIEW_FLAGS_HUMAN_EAR_V1.md`'s hermano de implementación y `tests/test_context_unreadable_v1.py`.
+## Decisiones de mate sin tomar
+- Reglas construidas y probadas que ninguna pantalla llama (conectar o borrar): conflicto de voz vieja (política A y B),
+  kick anchor sin confirmar, saltos de ritmo, resolvedor HMM, agrupación por loop repetido. Ver la tabla de `CLAUDE.md`.
+- Palabras en inglés de los juegos de entrenamiento (Pivot, Play, Close, decoración de CDJScreen).
+- Archivo de prueba suelto: `C:\phc\gridoff\measure.py` (medición de la grilla).
 
-<details>
-<summary>Hallazgo original (2026-10-02)</summary>
+## A futuro (anotado, no construido)
+- Fase 2 de secciones: con ~30-40 tracks marcados por mate, evaluar un detector que proponga marcas en tracks nuevos.
+- Código viejo de `review_decisions` sin lectores útiles: se borra junto con un recálculo de los planes (tocar
+  `build_harm_plan_v1` deja todos los planes «desactualizados»).
 
-Si el contexto de un tema no se puede leer, la app lo descarta sin avisar y muestra las cues congeladas originales
-como si fueran las actuales.
-
-- **Dónde:** `scripts/rekordbox_writers/vocal_questions.py::old_contexts` arma el contexto de cada tema de la
-  librería vieja solo si encuentra su archivo de voz
-  (`output/memory_cue_library_preparation_v1/full_frozen_hvr_v1/vocal/<sha256>.json`); si `is_file()` da falso,
-  el tema simplemente no entra a la lista. Sin contexto, `review_api.all_plans` no aplica nada de lo que se calcula
-  encima de lo guardado: ni la regla de ritmo vigente, ni las respuestas de voz/melodía/ritmo, ni Melodía V1.
-  El plan queda con las cues congeladas de septiembre (H/V/R), con sus colores viejos.
-- **Cómo apareció:** en la prueba visual del resaltado de cuadraturas se armaron copias de la app dentro del
-  scratchpad de la sesión, una carpeta muy profunda. Ahí la ruta al archivo de voz de *Christian Hornbostel – Out
-  of the Matrix* medía **269 caracteres**; Windows tiene `LongPathsEnabled = 0` (límite 260), así que Python no
-  podía abrirlo. La pantalla de Review mostró 9 cues congeladas (amarillo / morado `110`) en lugar de las 12 cues
-  reales M/V/R (verde / amarillo / azul / aguamarina). En `C:\progressive-house-analyzer` la misma ruta mide 165
-  caracteres y todo funciona. No afectó datos ni a Rekordbox.
-- **Riesgo:** cualquier causa de lectura fallida (ruta larga, archivo borrado o movido, disco desconectado,
-  permisos) produce el mismo resultado: datos viejos presentados como actuales, sin ningún aviso.
-
-</details>
-
-## Pendientes documentados en otros lugares
-
-- **Límite de cues de contenido 10 → 9 + cue obligatorio en el primer beat:** diseño y simulación completos
-  (2026-10-05, no implementado — pendiente de tu aprobación explícita), scratchpad de esa sesión
-  (`task2_limit9/DISENO_LIMITE_9_MAS_ANCLA.md`). `docs/MELODY_V1.md`, sección «Pendiente», tiene el puntero original.
-- **Melodía para temas fuera de «Prueba Melodía»:** `docs/MELODY_V1.md`.
-- **Límites conocidos de «Editar cuadraturas»** (bloques poco visibles en el carril con zoom, borrador de corrimiento
-  que se pierde al aplicar respuestas en un tema ya aprobado): `docs/EDIT_MODE_V1.md`.
-- **Melodía: transiciones a mitad de cuadratura sin bandera** (≈3,5 % de las cuadraturas sin duda hoy, caso real:
-  Adana Twins & Ocean Flor — Keep On Coming 0:31–1:18; correlación parcial del 22 % con caída de agudos/brillo —
-  limitación conocida, sin acción inmediata): `docs/MELODY_MID_QUADRATURE_TRANSITION_GAP_2026-10-09.md`.
+## Documentados en otros lugares
+- **Grilla corrida:** aplicada en el código, **no** retrostampada en la biblioteca actual a propósito (se va a
+  reemplazar); se aplica a partir de la próxima biblioteca. Ver `CLAUDE.md`.
+- **Límite de cues 10 → 9 + cue obligatorio en el primer beat:** diseño de 2026-10-05, nunca implementado; es de la
+  época de los memory cues con secciones y hoy los memory cues son solo armonía. Antes de retomarlo, confirmarlo con mate.
+- **Límites conocidos de «Editar cuadraturas»:** `docs/EDIT_MODE_V1.md`.
+- **Melodía: transiciones a mitad de cuadratura sin bandera:** `docs/MELODY_MID_QUADRATURE_TRANSITION_GAP_2026-10-09.md`
+  (histórico: Melodía V1 ya no es parte del producto actual, queda como registro).

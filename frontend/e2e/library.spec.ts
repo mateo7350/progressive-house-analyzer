@@ -439,3 +439,60 @@ test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / 
   await panel.getByRole('button', { name: 'Cerrar' }).click()
   await expect(panel).toHaveCount(0)
 })
+
+// The same panel with the REAL Python behind it (no stand-in): the sandbox holds the one track with all its sections
+// marked, so it is the one that enters a playlist. The write goes to the sandbox copy of master.db (never the real one),
+// and the test leaves the decisions and the playlists as it found them.
+test('Biblioteca · «Playlists de loops» with the real Python: pin / exclude / take back and the confirmed write on the sandbox copy', async ({ page }) => {
+  await openWarm(page)
+  await page.getByRole('button', { name: 'Playlists de loops' }).click()
+  const panel = page.locator('[data-loop-playlists]')
+  await expect(panel.locator('[data-loop-status]')).toContainText('al día', { timeout: 300_000 })
+  const tab = (name: RegExp) => panel.getByRole('tab', { name })
+
+  // who is in Azul, and why almost everybody is not evaluated
+  await tab(/^Azul/).click()
+  await expect(panel.locator('[data-loop-entry]')).toHaveCount(1)
+  await expect(panel.locator('[data-loop-current]')).toContainText('no se evalúan todavía')
+  const mine = (await panel.locator('[data-loop-entry]').first().getAttribute('data-loop-entry')) as string
+  expect(mine).toMatch(/^\d+$/)
+
+  // «Agregar igual» on a playlist the track is not in, then back to the rule: nothing to write at the end
+  await tab(/^Naranja/).click()
+  await panel.getByRole('button', { name: /Ver quiénes quedan afuera/ }).click()
+  await expect(panel.locator(`[data-loop-out="${mine}"]`)).toBeVisible()
+  await panel.locator(`[data-loop-out="${mine}"]`).getByRole('button', { name: 'Agregar igual' }).click()
+  await expect(panel.locator(`[data-loop-entry="${mine}"]`)).toContainText('Fijado a mano', { timeout: 120_000 })
+  await expect(panel.locator('[data-loop-status]')).toContainText('desactualizado')
+  await panel.locator(`[data-loop-entry="${mine}"]`).getByRole('button', { name: 'Dejar que decida la regla' }).click()
+  await expect(panel.locator(`[data-loop-entry="${mine}"]`)).toHaveCount(0, { timeout: 120_000 })
+  await expect(panel.locator('[data-loop-status]')).toContainText('al día', { timeout: 120_000 })
+
+  // take it out of Azul: the dry run shows what would change and writes nothing, the confirmed write does it
+  await tab(/^Azul/).click()
+  await panel.locator(`[data-loop-entry="${mine}"]`).getByRole('button', { name: 'Sacar de esta playlist' }).click()
+  await expect(panel.locator('[data-loop-status]')).toContainText('desactualizado', { timeout: 120_000 })
+  await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
+  const confirm = panel.locator('[data-loop-confirm]')
+  await expect(confirm).toContainText('Azul', { timeout: 120_000 })
+  await expect(confirm).toContainText('Salen de la playlist')
+  await confirm.getByRole('button', { name: 'Volver' }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(panel.locator('[data-loop-status]')).toContainText('desactualizado')
+  await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
+  await confirm.getByRole('button', { name: 'Sí, actualizar' }).click()
+  await expect(panel.locator('[data-loop-done]')).toBeVisible({ timeout: 300_000 })
+  await expect(panel.locator('[data-loop-status]')).toContainText('al día', { timeout: 120_000 })
+
+  // and back: the rule decides again, a second confirmed write puts the track back in Azul
+  await panel.getByRole('button', { name: /Ver quiénes quedan afuera/ }).click()
+  await panel.locator(`[data-loop-out="${mine}"]`).getByRole('button', { name: 'Dejar que decida la regla' }).click()
+  await expect(panel.locator('[data-loop-status]')).toContainText('desactualizado', { timeout: 120_000 })
+  await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
+  await panel.locator('[data-loop-confirm]').getByRole('button', { name: 'Sí, actualizar' }).click()
+  await expect(panel.locator('[data-loop-done]')).toBeVisible({ timeout: 300_000 })
+  await expect(panel.locator('[data-loop-status]')).toContainText('al día', { timeout: 120_000 })
+  await expect(panel.locator(`[data-loop-entry="${mine}"]`)).toHaveCount(1)
+  await panel.getByRole('button', { name: 'Cerrar' }).click()
+  await expect(panel).toHaveCount(0)
+})

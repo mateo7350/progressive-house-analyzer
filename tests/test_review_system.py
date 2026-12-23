@@ -82,8 +82,8 @@ class FlagTests(unittest.TestCase):
         self.assertEqual(codes(compute_flags(plan([3000 + 70, 5000 + 70, 9000 + 70]), GRID)), [])
         flagged_plan = plan([3000 + 70, 5000 + 70, 9000 + 70])
         flagged_plan["grid_offset_review"] = {"unmeasurable": False, "flagged": True, "calibrated_ms": -70.0,
-                                              "mad_ms": 3.0, "n": 50, "message": "La grilla queda 70 ms después del golpe real: corregila."}
-        self.assertEqual(codes(compute_flags(flagged_plan, GRID)), ["LARGE_OFFSET"])
+                                              "mad_ms": 3.0, "n": 50, "kind": "corregible", "proposed_first_beat_ms": 1000.0}
+        self.assertEqual(codes(compute_flags(flagged_plan, GRID)), ["GRID_OFFSET"])
 
     def test_cue_count_flags(self):
         # FEW_CUES removed entirely (2026-10-21): a track with 1-2 cues shows no flag at all any more - only

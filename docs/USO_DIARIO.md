@@ -28,10 +28,11 @@
 - **Sacar track** (en el track abierto, en Biblioteca o con *Seleccionar* para varios) es la única forma de sacar algo. Antes de hacer nada muestra qué le va a pasar a cada track. Si el track está en Rekordbox pregunta si **también** sale de ahí: por defecto **No** (PHA deja de mostrarlo; Rekordbox y el archivo quedan como están). Con **Sí** se borra de Rekordbox (cerrado) y el audio va a la carpeta «Eliminados». Si no está en Rekordbox y PHA tiene su archivo, el audio va a «Eliminados» y se borran sus datos de PHA. No se deshace desde la app.
 
 ## Qué significan los chips de cada track
-- **Compás corrido / ambiguo**: los cues del análisis no caen en el beat 1 de Rekordbox. Elegí en qué beat empieza el compás de verdad.
-- **Intro vacío**: el audio empieza después del primer beat de la grilla. Suele resolverse solo con la regla de frase.
-- **Alineado a la frase** (no es problema): la app movió todos los cues juntos a inicios de frase (cada 8 compases desde el primer sonido). **Frase incierta / Sin ancla de frase**: la app no pudo decidir sola; te la pregunta.
-- **Desfase grande**: los cues están lejos del beat de Rekordbox. Revisá que la grilla de Rekordbox sea correcta. **Pocos cues / Sin cues**: revisá que no falte ninguno.
+- **Sin grilla**: Rekordbox todavía no analizó el track; no se puede escribir hasta que lo haga.
+- **Compás/frase**: PHA no pudo decidir solo dónde empieza el compás o la frase y te lo pregunta en *Para revisar*.
+- **Grilla corrida**: la grilla de Rekordbox no coincide con los golpes de kick. **Se arregla en Rekordbox**, no acá: corregí la grilla allá y volvé a analizar el track.
+- **Más de 10 cues**: no entran todos los cues en el límite de Rekordbox; si PHA no logra comprimir, te pregunta cuáles quitar.
+- **Color por banda grave**: el color de una cuadratura se decidió solo con la banda grave porque el resto no alcanzaba; miralo antes de escribir.
 
 ## Voz
 Cuando el sistema no está seguro de si una cuadratura tiene voz, te lo pregunta en **Para revisar**. La definición vale siempre: voz = una persona que *canta o habla con palabras*; no cuentan sintetizadores ni fragmentos sin palabras. «Que decida PHA» deja el resultado automático; Sí/No manda siempre.

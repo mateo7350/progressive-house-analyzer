@@ -24,7 +24,6 @@ import statistics
 import subprocess
 import sys
 import tempfile
-import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4

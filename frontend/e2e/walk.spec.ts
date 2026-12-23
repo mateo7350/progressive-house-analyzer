@@ -11,7 +11,7 @@ import { join } from 'node:path'
 
 const BASE = process.env.PHA_E2E_BASE ?? 'http://localhost:5199'
 if (!/:5199$/.test(BASE)) throw new Error(`refusing to run against ${BASE}: the walk is only allowed against the sandbox server on :5199`)
-const SANDBOX = 'C:\\phc\\gate'
+const SANDBOX = process.env.PHA_SANDBOX_DIR ?? 'C:\\phc\\gate'
 const DECISIONS = join(SANDBOX, 'data', 'human_decisions')
 // pristine source for every restore: the REAL data/human_decisions is only ever READ (copied into the sandbox)
 const DECISIONS_BACKUP = 'C:/progressive-house-analyzer/data/human_decisions'
@@ -1179,49 +1179,74 @@ test('Entrenamiento · «Planificar una mezcla»: every step, the booth, the mem
   expect(await w.check()).toEqual([])
 })
 
-test('Biblioteca · section editor of «Planificar una mezcla»: real waveform, add, move, delete and save', async ({ page }) => {
-  const w = watch(page)
-  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await nav(page, 'Biblioteca').click()
-  await page.locator('[data-playlist-rail] button', { hasText: 'Warm' }).click({ timeout: 90_000 })
-  await rows(page).first().click({ timeout: 120_000 })
-  const open = button(page, 'Secciones para «Planificar una mezcla»')
-  await open.click()
-  const canvas = page.locator('[data-section-waveform] canvas').last()
-  await expect(canvas).toBeVisible({ timeout: 120_000 })
-  const limits = page.getByText(/^Límites \(\d+\)$/i)
-  const before = Number((await limits.innerText()).match(/\d+/)![0])
-  expect(before, 'the sandbox track starts without sections').toBe(0)
-  const addLimit = button(page, 'Agregar límite')
-  await expect(addLimit).toBeDisabled()
-  // only whole quadratures, so that every resulting section has a valid length
-  const pickWhole = async (frac: number): Promise<void> => {
-    for (let f = frac; f < frac + 0.1; f += 0.006) {
-      await clickAt(canvas, f)
-      if (/^Q\d+$/.test((await page.locator('[data-pending]').innerText()).trim())) return
-    }
-    throw new Error(`no whole quadrature near ${frac}`)
+// The section editor SAVES (a ground-truth file per track, and the track registry notes it). Keep what the sandbox had,
+// start with no saved sections whatever an earlier run left, and give the returned function to put everything back.
+function setAsideSavedSections(): () => void {
+  if (!existsSync(join(SANDBOX, '.gate_sandbox'))) throw new Error(`${SANDBOX} is not a sandbox: refusing to touch its files`)
+  const data = join(SANDBOX, 'data')
+  const analysis = join(data, 'new_library_analysis')
+  const folders = new Set(readdirSync(analysis))
+  const sectionFiles = (): string[] => readdirSync(analysis)
+    .flatMap((t) => ['section_ground_truth.json', 'section_ground_truth.json.bak'].map((f) => join(analysis, t, f)))
+    .filter((f) => existsSync(f))
+  const kept = new Map([...sectionFiles(), ...['track_registry.json', 'track_registry.json.bak'].map((f) => join(data, f)).filter((f) => existsSync(f))]
+    .map((f) => [f, readFileSync(f)] as const))
+  for (const f of sectionFiles()) rmSync(f)
+  return () => {
+    for (const f of sectionFiles()) rmSync(f)
+    for (const [f, bytes] of kept) writeFileSync(f, bytes)
+    for (const t of readdirSync(analysis)) if (!folders.has(t)) rmSync(join(analysis, t), { recursive: true })
   }
-  await pickWhole(0.2); await addLimit.click()
-  await pickWhole(0.6); await addLimit.click()
-  await expect(limits).toContainText('(2)')
-  await expect(page.getByText(/SECCIÓN 1/)).toBeVisible()
-  const row = page.locator('div[style*="cursor: pointer"]', { hasText: /^Q\d+(\.5)?$/ })
-  const second = await row.nth(1).innerText()
-  await row.nth(1).click()
-  await pickWhole(0.8)
-  await button(page, 'Mover el elegido a la marca').click()
-  await expect(row.nth(1)).not.toHaveText(second)
-  await button(page, 'Borrar el elegido').click()
-  await expect(limits).toContainText('(1)')
-  await pickWhole(0.4); await addLimit.click()
-  await button(page, 'Guardar').click()
-  await expect(page.getByText(/Guardado \(versión 1\)/)).toBeVisible({ timeout: 60_000 })
-  await button(page, '← Volver a Biblioteca').click()
-  await rows(page).first().click()
-  await open.click()
-  await expect(limits, 'saved on disk').toContainText('(2)', { timeout: 120_000 })
-  expect(await w.check()).toEqual([])
+}
+
+test('Biblioteca · section editor of «Planificar una mezcla»: real waveform, add, move, delete and save', async ({ page }) => {
+  const restore = setAsideSavedSections()
+  try {
+    const w = watch(page)
+    await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+    await nav(page, 'Biblioteca').click()
+    await page.locator('[data-playlist-rail] button', { hasText: 'Warm' }).click({ timeout: 90_000 })
+    await rows(page).first().click({ timeout: 120_000 })
+    const open = button(page, 'Secciones para «Planificar una mezcla»')
+    await open.click()
+    const canvas = page.locator('[data-section-waveform] canvas').last()
+    await expect(canvas).toBeVisible({ timeout: 120_000 })
+    const limits = page.getByText(/^Límites \(\d+\)$/i)
+    const before = Number((await limits.innerText()).match(/\d+/)![0])
+    expect(before, 'the track starts without sections').toBe(0)
+    const addLimit = button(page, 'Agregar límite')
+    await expect(addLimit).toBeDisabled()
+    // only whole quadratures, so that every resulting section has a valid length
+    const pickWhole = async (frac: number): Promise<void> => {
+      for (let f = frac; f < frac + 0.1; f += 0.006) {
+        await clickAt(canvas, f)
+        if (/^Q\d+$/.test((await page.locator('[data-pending]').innerText()).trim())) return
+      }
+      throw new Error(`no whole quadrature near ${frac}`)
+    }
+    await pickWhole(0.2); await addLimit.click()
+    await pickWhole(0.6); await addLimit.click()
+    await expect(limits).toContainText('(2)')
+    await expect(page.getByText(/SECCIÓN 1/)).toBeVisible()
+    const row = page.locator('div[style*="cursor: pointer"]', { hasText: /^Q\d+(\.5)?$/ })
+    const second = await row.nth(1).innerText()
+    await row.nth(1).click()
+    await pickWhole(0.8)
+    await button(page, 'Mover el elegido a la marca').click()
+    await expect(row.nth(1)).not.toHaveText(second)
+    await button(page, 'Borrar el elegido').click()
+    await expect(limits).toContainText('(1)')
+    await pickWhole(0.4); await addLimit.click()
+    await button(page, 'Guardar').click()
+    await expect(page.getByText(/Guardado \(versión 1\)/)).toBeVisible({ timeout: 60_000 })
+    await button(page, '← Volver a Biblioteca').click()
+    await rows(page).first().click()
+    await open.click()
+    await expect(limits, 'saved on disk').toContainText('(2)', { timeout: 120_000 })
+    expect(await w.check()).toEqual([])
+  } finally {
+    restore()
+  }
 })
 
 test('COVERAGE: every kind of question and every option the BACKEND declares was exercised with a real click', async ({ request }) => {

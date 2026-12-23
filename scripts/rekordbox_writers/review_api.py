@@ -369,7 +369,7 @@ def cmd_unanalyzed_tracks(req: dict) -> dict:
     return {"ok": True, "rekordboxOpen": bool(pid()), "available": True, "tracks": tracks}
 
 
-def _resolve(db, tables, key: str, draft: dict | None = None):
+def _resolve(db, tables, key: str):
     """2026-11-02 (Paso b): HARM-only track lookup via harm_review_v1.known_tracks() - never all_plans()
     (deleted with the old H/V/R/M/V/R reconstruction machinery)."""
     tracks = hrv.known_tracks(sync, ft.forgotten_keys(), _dedupe_by_path, content_id_by_path=hrv.content_ids_by_path(db.session, tables),

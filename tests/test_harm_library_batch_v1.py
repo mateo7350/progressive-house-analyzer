@@ -109,6 +109,10 @@ class ProcessTrackRespectsDecisionsDirTests(unittest.TestCase):
         self.grid_dir = Path(self._tmp.name) / "grid_cache"
         self.grid_dir.mkdir(parents=True)
         self.old_rows = {}
+        # the kick/grid measurement reads real audio; these tests use a stand-in file, so it is stubbed (it has its own tests)
+        patcher = patch.object(hlb.bhp, "grid_offset_review", return_value={"unmeasurable": True, "why": "stand_in"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         import json
         (self.grid_dir / "1.json").write_text(json.dumps({"grid": GRID, "first_pha_cue_ms": None}),
                                               encoding="utf-8")

@@ -40,6 +40,7 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
     setError('')
     const res = await reviewApi.loopPlaylistsDecide(loop, contentId, action)
     if (!res.ok) { setError(res.message || t.noSePudoGuardar); return }
+    if (phase === 'done') setPhase('idle') // a new change after a finished write: the update button is needed again
     await load()
   }
 
