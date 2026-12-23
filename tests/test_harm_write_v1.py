@@ -2,6 +2,9 @@
 concurrent-run lock, undo-from-backup. No real DB write is exercised here (per this round's explicit
 rule) - real_run()/undo_last_write() are tested against a fake adapter only."""
 import sys
+import json
+import subprocess
+import time
 import tempfile
 import unittest
 from pathlib import Path
@@ -192,6 +195,13 @@ class LockTests(unittest.TestCase):
         hw.LOCK_PATH.write_text('{"pid": 1, "started_at": 0}', encoding="utf-8")  # epoch 0 - ancient
         result = hw.acquire_lock()
         self.assertTrue(result["stale_cleared"])
+        hw.release_lock()
+
+    def test_a_recent_lock_whose_process_is_gone_does_not_block(self):
+        gone = subprocess.Popen([sys.executable, "-c", "pass"])
+        gone.wait()
+        hw.LOCK_PATH.write_text(json.dumps({"pid": gone.pid, "started_at": time.time()}), encoding="utf-8")
+        self.assertTrue(hw.acquire_lock()["stale_cleared"])
         hw.release_lock()
 
 

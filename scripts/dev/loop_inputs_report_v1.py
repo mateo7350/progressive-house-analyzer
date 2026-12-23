@@ -1,60 +1,21 @@
 """Read-only report for step 0 of "playlists de loops por color": runs loop_inputs_v1 over every stored plan and writes
 output/loop_inputs_v1/{inputs.json,report.md}. Reads data/harm_plans, data/harm_feature_cache and data/human_decisions;
-writes ONLY under output/. A track whose chroma is not in the cache is listed, never computed (no audio is analysed)."""
+writes ONLY under output/. A track whose chroma is not in the cache is listed, never computed (no audio is analysed). The app makes the same
+inputs.json itself (loop_inputs_build_v1); this script adds the report."""
 from __future__ import annotations
 
 import json
-import pickle
 import sys
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
-import harm_feature_cache_v1 as hfc  # noqa: E402
-import human_decisions_v1 as hd  # noqa: E402
+import loop_inputs_build_v1 as lib  # noqa: E402
 import loop_inputs_v1 as li  # noqa: E402
 
 PLANS = ROOT / "data" / "harm_plans"
 OUT = ROOT / "output" / "loop_inputs_v1"
-
-
-def load_cached_track(audio_sha256: str):
-    path = hfc.cache_dir() / f"track_{hfc._key(hfc.track_key(audio_sha256))}.pkl"
-    return pickle.loads(path.read_bytes()) if path.is_file() else None
-
-
-def sections_state(content_id: str) -> dict:
-    """complete = the 4 transitions are answered (marcado / no_existe) and none is waiting to be re-marked."""
-    dec = hd.section_decisions(content_id)
-    answered = {t: (d or {}).get("answer") for t, d in dec.items()}
-    complete = all(a in hd.SECCION_ANSWERS for a in answered.values()) and hd.sections_to_remark(content_id) is None
-    main = None
-    b, m = dec.get("buildup_main"), dec.get("main_builddown")
-    if b and m and b.get("answer") == "marcado" and m.get("answer") == "marcado":
-        main = [float(b["seconds"]), float(m["seconds"])]
-    return {"answers": answered, "complete": complete, "main": main}
-
-
-def track_inputs(path: Path) -> dict | None:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    plan, cid = data.get("plan"), data["content_id"]
-    if not plan or plan.get("blocked") or not plan.get("rows"):
-        return {"content_id": cid, "skipped": "sin plan usable" if not plan else "bloqueado/sin filas"}
-    track = load_cached_track(data["fingerprints"]["audio_sha256"])
-    if track is None:
-        return {"content_id": cid, "skipped": "sin caché de armonía"}
-    quads, mismatch = [], 0
-    for r in plan["rows"]:
-        bits = r["state_bits"]
-        voice = bits[1] == "1"
-        rec = li.quadrature_inputs(track, r["quadrature"], r["start_seconds"], r["end_seconds"], voice)
-        stored = r.get("voice_arc", "0") if voice else bits[0]
-        if stored != rec["digit"]:
-            rec["differs_from_plan"] = {"plan": stored, "now": rec["digit"]}
-            mismatch += 1
-        quads.append(rec)
-    return {"content_id": cid, "plan_computed_at": data.get("computed_at"), "sections": sections_state(cid), "quadratures": quads, "mismatch": mismatch}
 
 
 def pct(n: int, d: int) -> str:
@@ -64,7 +25,7 @@ def pct(n: int, d: int) -> str:
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     files = sorted(p for p in PLANS.glob("*.json") if ".bak" not in p.name)
-    tracks = [t for t in (track_inputs(p) for p in files) if t is not None]
+    tracks = [{**lib.track_inputs(p), "code": lib.code_stamp()} for p in files]
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "inputs.json").write_text(json.dumps(tracks, ensure_ascii=False, default=str), encoding="utf-8")
     ok = [t for t in tracks if "quadratures" in t]

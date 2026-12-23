@@ -69,3 +69,40 @@ void test('tick: a computed plan is reported, a track is not tried twice, a wait
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+void test('tick: a track that cannot get a plan yet does not hold up the others', async () => {
+  const dir = sandbox({ a: track('1', 'aa'), b: track('2', 'bb') })
+  try {
+    voice(dir, 'aa')
+    voice(dir, 'bb')
+    const script = join(dir, 'fake.cjs')
+    writeFileSync(script, `const id = process.argv[3]
+      console.log(JSON.stringify(id === '1' ? { ok: true, computed: [], failed: [], waiting: [{ contentId: id, reason: 'NO_GRID' }] }
+        : { ok: true, computed: [id], failed: [], waiting: [] }))`)
+    const poller = new HarmPlanPoller({ dataDir: dir, pythonPath: process.execPath, script })
+    await poller.tick()
+    assert.deepEqual(poller.candidates(), ['2', '1'])
+    assert.deepEqual((await poller.tick())?.computed, ['2'])
+    const crashed = new HarmPlanPoller({ dataDir: dir, pythonPath: join(dir, 'no-such-python.exe') })
+    await crashed.tick()
+    assert.deepEqual(crashed.candidates(), ['2', '1'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+void test('tick: an analysed track PHA never imported is asked for, and gets its plan', async () => {
+  const dir = sandbox({}) // added to Rekordbox by hand: no registry entry
+  try {
+    voice(dir, 'zz')
+    writeFileSync(join(dir, 'new_library_analysis', 'zz', 'summary.json'), '{}')
+    const script = join(dir, 'fake.cjs')
+    writeFileSync(script, `console.log(JSON.stringify(process.argv[2] === '--list' ? { ok: true, pending: ['9'] }
+      : { ok: true, computed: [process.argv[3]], failed: [], waiting: [] }))`)
+    const poller = new HarmPlanPoller({ dataDir: dir, pythonPath: process.execPath, script })
+    assert.deepEqual((await poller.tick())?.computed, ['9'])
+    assert.equal(await poller.tick(), null) // tried once
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

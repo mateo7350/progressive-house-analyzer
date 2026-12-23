@@ -29,7 +29,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 CODE_DIRS = ("scripts", "src")
-JUNCTION_DIRS = (".venv", ".venv-rekordbox-audit")
+JUNCTION_DIRS = (".venv", ".venv-rekordbox-audit",
+                 ".venv-beatthis", ".venv-svad-keums", ".venv-vocal-separation")  # the last three: analysing a track
 # data/ subfolders that are huge or pure backups: created EMPTY in a data='copy' sandbox
 DATA_SKIP = {"harm_feature_cache", "_backups_manual", "backups_batch_run_2026-10-22", "harm_batch_logs"}
 # output/ subfolders the review backend READS (rekordbox_sync.OLD_LIBRARY/DEV_*, vocal_questions.LIBRARY, audio_probe cache):

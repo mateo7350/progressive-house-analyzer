@@ -381,15 +381,15 @@ test('Biblioteca · «Agregar a una playlist»: destination, tracks already ther
 })
 
 test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / exclude / take back, the dry run before the write (the Python side is a stand-in)', async ({ page }) => {
-  const entry = (contentId: string, pinned = false) => ({ contentId, ownQuadratures: 2, totalQuadratures: 4, pinned, warning: pinned ? { reason: 'afuera', text: 'Tiene Rojo en 3:10.' } : null, composition: {} })
+  const entry = (contentId: string, pinned = false) => ({ contentId, ownQuadratures: 2, totalQuadratures: 4, pinned, warning: pinned ? { reason: 'afuera', text: 'Tiene Rojo en 3:10.' } : null, composition: {}, held: null })
   const playlists = [0, 1, 2, 3, 4, 5, 'sin_armonia'].map((loop, i) => ({
-    loop, name: loop === 'sin_armonia' ? 'Sin armonía' : `Color ${i}`, entries: loop === 0 ? [entry('111'), entry('222', true)] : [],
+    loop, name: loop === 'sin_armonia' ? 'Sin armonía' : `Color ${i}`, entries: loop === 0 ? [entry('111'), entry('222', true)] : loop === 1 ? [{ ...entry('555'), held: 'secciones' }] : [],
     excluded: loop === 0 ? [{ contentId: '333', reason: 'afuera', text: 'En 1:23 el color no se define y alguno cae fuera de la familia del loop.' }, { contentId: '444', reason: 'manual', text: 'Lo sacó mate a mano de esta playlist.' }] : [],
     pendingSections: loop === 0 ? 2 : 0, written: false, outdated: loop === 0 ? { added: 2, removed: 0 } : null, willBeCreated: loop !== 'sin_armonia',
   }))
   const decided: Array<Record<string, unknown>> = []
   const written: Array<Record<string, unknown>> = []
-  await page.route('**/api/rekordbox-review/loop-playlists-state', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, playlists, folderWritten: false, writtenAt: null, outdated: true, staleInputs: ['9'] }) }))
+  await page.route('**/api/rekordbox-review/loop-playlists-state', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, playlists, folderWritten: false, writtenAt: null, outdated: true, notJudged: [{ contentId: '9', reason: 'bloqueado' }], buildError: null }) }))
   await page.route('**/api/rekordbox-review/loop-playlists-decide', (route) => { decided.push(route.request().postDataJSON() as Record<string, unknown>); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, decision: {} }) }) })
   await page.route('**/api/rekordbox-review/loop-playlists-write', (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>
@@ -402,7 +402,7 @@ test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / 
   await page.getByRole('button', { name: 'Playlists de loops' }).click()
   const panel = page.locator('[data-loop-playlists]')
   await expect(panel.locator('[data-loop-status]')).toContainText('desactualizado')
-  await expect(panel).toContainText('1 track no se muestra')
+  await expect(panel).toContainText('1 track no se evalúa: tiene una duda sin contestar.')
   await expect(panel).toContainText('Entran 2 tracks.')
   await expect(panel).toContainText('2 tracks no se evalúan todavía')
   await expect(panel.locator('[data-loop-entry="222"]')).toContainText('Fijado a mano')
@@ -417,6 +417,10 @@ test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / 
   await panel.locator('[data-loop-out="444"]').getByRole('button', { name: 'Dejar que decida la regla' }).click()
   expect(decided).toEqual([{ loop: 0, contentId: '111', action: 'exclude' }, { loop: 0, contentId: '222', action: 'clear' },
     { loop: 0, contentId: '333', action: 'pin' }, { loop: 0, contentId: '444', action: 'clear' }])
+
+  // a written track PHA cannot judge right now stays in its playlist, and the row says why
+  await panel.locator('[data-loop-tab="1"]').click()
+  await expect(panel.locator('[data-loop-entry="555"]')).toContainText('Se queda como está: le faltan secciones por marcar')
 
   // the update: first what WOULD happen (nothing written), then the confirmed write with the lists that were seen
   await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
@@ -434,7 +438,7 @@ test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / 
   await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
   await confirm.getByRole('button', { name: 'Sí, actualizar' }).click()
   await expect(panel.locator('[data-loop-done]')).toBeVisible()
-  expect(written[2]).toMatchObject({ confirm: true, expected: { '0': ['111', '222'] } })
+  expect(written[2]).toMatchObject({ confirm: true, expected: { '0': ['111', '222'], '1': ['555'] } })
   expect(Object.keys((written[2] as { expected: Record<string, unknown> }).expected)).toEqual(['0', '1', '2', '3', '4', '5'])
   await panel.getByRole('button', { name: 'Cerrar' }).click()
   await expect(panel).toHaveCount(0)

@@ -3,29 +3,29 @@
 **Regla de oro: Rekordbox manda sobre dónde están los beats; vos mandás sobre dónde empieza el compás cuando hay duda. La app nunca pisa una corrección tuya.**
 
 ## Flujo de cada día
-1. **Descargá** el track. Desde **Descubrir** o **Biblioteca → Agregar archivos** elegís al importarlo a qué playlist de Rekordbox va (o *Decidir después*: queda en «Sin playlist»).
-2. **Importalo en Rekordbox** y esperá a que termine de analizar (aparece la onda y el BPM).
-3. **Abrí la app** con doble clic en `iniciar_pha.bat` (se abre solo el navegador; cerrar la ventana negra la apaga).
-4. Entrá a **Preparar**. Arriba hay **tres zonas**; cada una es un número y se toca para abrirla:
-   - **Para revisar**: las *preguntas* que solo vos podés responder (compás, frase, voz, conflicto de cue). El número cuenta preguntas, no tracks.
+1. **Abrí la app** con doble clic en `iniciar_pha.bat` (se abre solo el navegador; cerrar la ventana negra la apaga).
+2. **Importá** (con Rekordbox cerrado): **Biblioteca → + Agregar archivos** (o **Descubrir → Descargar de tu colección**): título, artista, estrellas, color y **Playlist de destino** (o *Decidir después*) → **Confirmar**. PHA lo manda **solo** a Rekordbox; si está abierto queda «Pendiente de que cierres Rekordbox» y reintenta.
+3. **Abrí Rekordbox** y esperá a que analice el track (aparece la onda y el BPM). Después **cerralo**.
+4. **Preparar → Sin analizar → Analizar todos** (o tildá y **Analizar seleccionados**). No escribe en Rekordbox. El plan de cues se arma solo, de a un track (unos 2 minutos cada uno), con la app abierta.
+5. En **Preparar** hay **tres zonas**; cada una es un número y se toca para abrirla:
+   - **Para revisar**: las *preguntas* que solo vos podés responder. El número cuenta preguntas, no tracks.
    - **Listos para escribir**: los tracks cuya escritura *cambiaría algo en Rekordbox*. Un track ya escrito y al día no aparece.
-   - **Avisos**: tracks que necesitan algo *fuera de PHA* (importarlos o analizarlos en Rekordbox, un error del sistema). No hay nada que responder acá.
-   Si el track es nuevo, analizalo primero (Preparar → Sin analizar).
-5. **Respondé las preguntas** (Para revisar → *Empezar a responder*). Se muestran **de a una**, con «Pregunta 2 de 3 de este track · 12 de 34».
-   - Voz: **S** = sí hay voz, **N** = no hay voz, **U** = *Que decida PHA*. Si hay varios tramos de voz seguidos, una tarjeta los responde juntos; **Uno por uno** los separa.
-   - Compás / frase: elegí un candidato (**1–9**) y escuchá con **Espacio**. Si no podés saberlo: *Usá la grilla de Rekordbox* (compás) o *Dejá las frases como están* (frase). El compás es «¿dónde cae el primer tiempo fuerte?»; la frase es «¿dónde arranca un bloque de 4 compases?».
-   - Conflicto de cue: **M** = *Mantener mi borrado*, **A** = *Aceptar el cue nuevo*.
-   - **→ Saltear** deja la pregunta abierta y pasa a la siguiente. **Deshacer** (botón en el aviso de resultado, o **Ctrl+Z**) quita tu última respuesta, recalcula el track y vuelve a preguntarla.
-   Cada respuesta **recalcula el track en el momento**. Debajo de cada track, **Qué decidió PHA** lista lo que PHA resolvió por su cuenta y por qué (un cue fijado a mano que reemplazó, respuestas de voz viejas que quedaron fuera, qué ocultó la compresión de cues). No hay nada que responder ahí.
-6. **Secciones de energía** (opcional, por track): *Marcar secciones* abre las 4 transiciones sobre la misma onda. Se marcan desde la posición del reproductor (**1–4**), **N** = «este track no la tiene». Las marcas son un **borrador** hasta tocar **Guardar secciones**; si salís del track con marcas sin guardar, te avisa. Marcarlas puede cerrar solo la pregunta de frase de ese track (el aviso de resultado lo dice). Al **Escribir en Rekordbox** van a **hot cues**: A Intro (principio del track), B Build Up, C Main, D Build Down, E Outro. Si algo salió mal, **Deshacer la última escritura** (en «Listos para escribir», con Rekordbox cerrado).
-7. **Cerrá Rekordbox** (y fijate que no quede su Agent en el área de notificaciones, junto al reloj).
-8. Entrá a **Listos para escribir**. Abrí cualquier track para ver su vista previa y tocá **Escribir los N listos…**. La escritura es **escalonada**: primero *Solo uno (para probar)* —elegí uno que tenga cues tuyos—, después *Unos diez*, después *Todos*. El cuadro lista los tracks por nombre y exige tildar que entendés que PHA hace una copia de seguridad de Rekordbox antes de escribir. Es todo o nada. **Verificá**: debe decir «Guardado en disco: confirmado». Abrí Rekordbox y mirá los cues del track.
+   - **Avisos**: tracks que PHA no puede escribir así (cambiado en Rekordbox, sin grilla, sin importar, error). No hay preguntas ahí.
+6. **Respondé las preguntas** (Para revisar). Se muestran **de a una**; **Espacio** escucha el tramo.
+   - Voz: **S** = sí hay voz, **N** = no hay voz. Si hay varios tramos seguidos, una tarjeta los responde juntos; **U** (*Uno por uno*) los separa.
+   - Compás / frase: elegí un candidato (**1–9**). Si no podés saberlo: *Usá la grilla de Rekordbox* (compás) o *Dejá las frases como están* (frase).
+   - Conflicto de cue: **M** = *Mantener mi borrado*, **A** = *Aceptar el cue nuevo*. **Grilla corrida**: corregí la grilla en Rekordbox, volvé y tocá **Corregí la grilla en Rekordbox**.
+   - **→ Saltear** deja la pregunta abierta. **Deshacer** (o **Ctrl+Z**) quita tu última respuesta y vuelve a preguntarla.
+   Cada respuesta **recalcula el track**. **Qué decidió PHA** lista lo que PHA resolvió solo y por qué; no hay nada que responder ahí.
+7. **Secciones** (por track; sin las 4 no entra en las playlists de loops): **Marcar secciones** → **Marcar acá** en las 4 transiciones (**1–4**) o **No la tiene** (**N**) → **Guardar secciones** (hasta ahí son borrador). Van a **hot cues**: A Intro, B Build Up, C Main, D Build Down, E Outro.
+8. **Cerrá Rekordbox** (y su Agent, junto al reloj). **Listos para escribir → Escribir los N listos…**: con varios, primero *Solo uno (para probar)*, después *Unos diez*, después todos; tildá la copia de seguridad. Es todo o nada. Debe decir **«Escrito en Rekordbox»**. Para volver atrás: **Deshacer la última escritura**.
+9. **Playlists de loops** (**Biblioteca → Playlists de loops**): al abrir, PHA evalúa solo los tracks nuevos o recalculados (unos segundos). Revisá y tocá **Actualizar en Rekordbox** (cerrado). Si PHA no puede evaluar un track que ya estaba (faltan datos o secciones), lo **deja donde está** y lo avisa.
 
 ## Avisos: qué significa cada uno
 - **Sin importar**: el track no está en Rekordbox. Importalo (o *Sacar* si no lo querés en PHA). **Falta análisis**: está en Rekordbox pero PHA todavía no lo calculó: Preparar → Sin analizar. **Sin grilla** (gris/naranja): Rekordbox todavía no analizó el track. Esperá a que termine (aparece la onda y el BPM).
-- **Error del sistema** (rojo, solo errores reales): algo falló al calcular ese track. Anotá el mensaje y no sigas escribiendo ese track.
+- **Error del sistema** (rojo): algo falló al calcular ese track. Si el detalle dice que el plan «se calcula solo», esperá (unos 2 minutos por track pendiente, con la app abierta). Si sigue ahí, anotá el mensaje.
 - Más de 10 cues: si PHA logra comprimir, lo cuenta en *Qué decidió PHA*; si no puede, es una **pregunta** (qué cues quitar), no un aviso.
-- **Sacar track** (en el track abierto, en Biblioteca o con *Seleccionar* para varios) es la única forma de sacar algo. Antes de hacer nada muestra qué le va a pasar a cada track. Si el track está en Rekordbox pregunta si **también** sale de ahí: por defecto **No** (PHA deja de mostrarlo; Rekordbox y el archivo quedan como están). Con **Sí** se borra de Rekordbox (cerrado) y el audio va a la carpeta «Eliminados». Si no está en Rekordbox y PHA tiene su archivo, el audio va a «Eliminados» y se borran sus datos de PHA. No se deshace desde la app.
+- **Sacar track** (en el track abierto, en Biblioteca o con *Seleccionar* para varios) es la única forma de sacar algo. Antes de hacer nada muestra qué le va a pasar a cada track. Si el track está en Rekordbox pregunta si **también** sale de ahí: por defecto **No** (PHA deja de mostrarlo; Rekordbox y el archivo quedan como están). Con **Sí** se borra de Rekordbox (cerrado) y el audio va a la carpeta «Eliminados». Si no está en Rekordbox y PHA tiene su archivo, el audio va a «Eliminados» y se borran sus datos de PHA. No se deshace desde la app; un track sacado solo de PHA puede seguir en *Sin analizar*, y analizarlo no lo trae de vuelta.
 
 ## Qué significan los chips de cada track
 - **Sin grilla**: Rekordbox todavía no analizó el track; no se puede escribir hasta que lo haga.
@@ -35,7 +35,7 @@
 - **Color por banda grave**: el color de una cuadratura se decidió solo con la banda grave porque el resto no alcanzaba; miralo antes de escribir.
 
 ## Voz
-Cuando el sistema no está seguro de si una cuadratura tiene voz, te lo pregunta en **Para revisar**. La definición vale siempre: voz = una persona que *canta o habla con palabras*; no cuentan sintetizadores ni fragmentos sin palabras. «Que decida PHA» deja el resultado automático; Sí/No manda siempre.
+Cuando el sistema no está seguro de si una cuadratura tiene voz, te lo pregunta en **Para revisar**. La definición vale siempre: voz = una persona que *canta o habla con palabras*; no cuentan sintetizadores ni fragmentos sin palabras. Tu Sí o No manda siempre.
 
 ## Copias de seguridad y cómo volver atrás
 Antes de cada escritura se guarda `master.db.pha_sync_…bak` en `%APPDATA%\Pioneer\rekordbox\`. Para restaurar: **cerrá Rekordbox** y, en PowerShell, copiá esa copia encima de `master.db` (cada escritura deja un `RESTORE.txt` con el comando exacto en `output\rekordbox_sync_ui_v1\<fecha>\`). Las copias **nunca se borran solas**: podés borrar a mano las más viejas cuando confirmes que todo anda.

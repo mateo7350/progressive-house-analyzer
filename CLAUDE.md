@@ -191,18 +191,33 @@ do not self-assign one.
   stay in Git history; do not rebuild it without a new real-data measurement. Which rules are applied is the generated
   table below, never prose.
 
-## Playlists de loops y Grilla corrida — estado real (2026-12-22)
+## Playlists de loops y Grilla corrida — estado real (2026-12-23)
 
 - **Playlists de loops (carpeta «Loops» en Rekordbox, 6 playlists por color: Naranja, Amarillo, Celeste, Azul, Morado,
   Rojo):** marcar las secciones es **obligatorio**. Un track con secciones incompletas queda **afuera** de las playlists
   (la pantalla lo cuenta como «le faltan secciones por marcar»). Hoy casi toda la biblioteca queda afuera por esto (solo
-  un track tiene las secciones completas): las playlists salen casi vacías hasta que mate marque. No es un bug.
+  un track tiene las secciones completas).
+- **Datos de loops: los arma la app sola (2026-12-23).** Al abrir el panel (y antes de escribir), `review_api` corre
+  `loop_inputs_build_v1.py` con `.venv` para todo plan nuevo, recalculado o juzgado con otro código, y guarda
+  `output/loop_inputs_v1/inputs.json` (solo caché; unos segundos para toda la biblioteca). No depende de ningún script a
+  mano.
+- **Nunca se saca un track por falta de datos:** uno que PHA había escrito y hoy no puede juzgar (sin datos, plan
+  bloqueado, secciones por marcar) queda en su playlist (`loop_playlists_api_v1.desired`). Solo lo saca la regla con datos
+  al día, o que mate lo saque a mano.
 - **Regla vigente de loops: familia, binaria.** La regla de **mitades** (`loop_halves_v1`) está construida y **sin
   aplicar**: falló la validación (57 % de contradicciones contra un criterio de < 10 %). No reabrir sin una validación nueva.
 - **Grilla corrida (`GRID_OFFSET`, `grid_offset_review_v1`):** **aplicada en el código**, pero **no retrostampada** en la
   biblioteca actual a propósito (se va a reemplazar): los 203 planes guardados siguen «desactualizados» y no tienen el
   flag. Se aplica sola a partir de la próxima biblioteca, cuando los tracks se procesen con el código nuevo. No recalcular
   los planes de la biblioteca actual para esto. Se arregla en Rekordbox, nunca desde PHA.
+
+## Planes de tracks nuevos
+
+`harmPlanPoller` calcula de a uno (~2 min) los planes que faltan, **también de tracks agregados a mano en Rekordbox** (los
+pide con `harm_plan_new_v1.py --list` cada vez que termina un análisis). Uno que espera la grilla o falla la corrida va al
+final de la fila. Un candado de una corrida cortada (proceso muerto) se libera solo (`harm_write_v1.acquire_lock`). Un
+track **olvidado** que sigue en Rekordbox aparece en «Sin analizar» y analizarlo no lo trae de vuelta (sin cambiar).
+Un plan «desactualizado» **no se recalcula solo**: se rehace al guardar secciones o contestar una duda suya.
 
 ## Reglas activas
 
@@ -232,10 +247,11 @@ Status: **aplicada** = a real entry point reaches it; **sin conectar** = built a
 | Rhythm jumps (edges) | bandera | `rhythm_jump_rule:rhythm_edges` | — | `tests/test_preguntas_v1.py` | **sin conectar** |
 | Harmonic context resolver (HMM) | regla | `hmm_resolve_v1:resolve` | — | `tests/test_hmm_resolve_v1.py` | **sin conectar** |
 | Repeated-loop grouping | regla | `loop_repetition_grouping_v1:resolve_type_b_by_loop_evidence` | — | — (no direct test) | **sin conectar** |
-| Loop inputs per quadrature | regla | `loop_inputs_v1:quadrature_inputs` | `loop_inputs_report_v1:track_inputs` | `tests/test_loop_inputs_v1.py` | **construida, sin pantalla** |
+| Loop inputs per quadrature | regla | `loop_inputs_v1:quadrature_inputs` | `loop_inputs_build_v1:track_inputs` | `tests/test_loop_inputs_v1.py` | **aplicada** |
 | Loop halves rule (prepared, not applied) | regla | `loop_halves_v1:classify` | `loop_playlists_halves_v1:judge` | `tests/test_loop_halves_v1.py` | **construida, sin pantalla** |
-| Loop playlists by colour | regla | `loop_playlists_v1:build_playlists_detail` | `loop_playlists_api_v1:state` | `tests/test_loop_playlists_v1.py` | **aplicada** |
-| Loop playlists: pins and exclusions by hand | regla | `loop_playlists_decisions_v1:manual_map` | `review_api:cmd_loop_playlists_write` | `tests/test_loop_playlists_decisions_v1.py` | **aplicada** |
+| Loop playlists by colour | regla | `loop_playlists_v1:build_playlists_detail` | `loop_playlists_api_v1:desired` | `tests/test_loop_playlists_v1.py` | **aplicada** |
+| Loop playlists: missing data never takes a track out | regla | `loop_playlists_api_v1:desired` | `review_api:cmd_loop_playlists_write` | `tests/test_loop_playlists_api_v1.py` | **aplicada** |
+| Loop playlists: pins and exclusions by hand | regla | `loop_playlists_decisions_v1:manual_map` | `loop_playlists_api_v1:desired` | `tests/test_loop_playlists_decisions_v1.py` | **aplicada** |
 | Loop playlists: write to Rekordbox | regla | `loop_playlists_write_v1:write` | `review_api:cmd_loop_playlists_write` | `tests/test_loop_playlists_write_v1.py` | **aplicada** |
 
 <!-- REGLAS-ACTIVAS:END -->

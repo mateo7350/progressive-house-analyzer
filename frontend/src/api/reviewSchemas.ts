@@ -299,6 +299,8 @@ export const LoopPlaylistsStateSchema = z.object({
     entries: z.array(z.object({
       contentId: str, ownQuadratures: num, totalQuadratures: num, pinned: z.boolean(),
       warning: z.object({ reason: str, text: str }).nullable(),
+      /** written before, and PHA cannot judge it right now: it stays where it was */
+      held: z.enum(['datos', 'secciones']).nullable(),
     })),
     excluded: z.array(z.object({ contentId: str, reason: str, text: str })),
     pendingSections: num,
@@ -309,7 +311,9 @@ export const LoopPlaylistsStateSchema = z.object({
   folderWritten: z.boolean(),
   writtenAt: strNull,
   outdated: z.boolean(),
-  staleInputs: z.array(str),
+  /** tracks with a plan that could not be judged, and why */
+  notJudged: z.array(z.object({ contentId: str, reason: str })),
+  buildError: strNull,
 })
 export type LoopPlaylistsState = z.infer<typeof LoopPlaylistsStateSchema>
 export const LoopDecisionSchema = z.looseObject({ decision: z.looseObject({}) })

@@ -100,5 +100,17 @@ class ComputeTests(unittest.TestCase):
         self.assertEqual(self.run_compute(ids=("1", "9"))["skipped"], ["1", "9"])
 
 
+class PendingTests(unittest.TestCase):
+    def test_analysed_tracks_without_a_plan_record_whoever_added_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            audio = Path(tmp) / "a.wav"
+            audio.write_bytes(b"x")
+            known = [{"content_id": "1", "path": str(audio)}, {"content_id": "2", "path": str(audio)},
+                     {"content_id": "1", "path": str(audio)}, {"content_id": None, "path": str(audio)},
+                     {"content_id": "3", "path": str(Path(tmp) / "gone.wav")}, {"content_id": "4", "path": str(audio)}]
+            self.assertEqual(hpn.pending_ids(known, has_record=lambda c: c == "2", has_voice=lambda p: True), ["1", "4"])
+            self.assertEqual(hpn.pending_ids(known, has_record=lambda c: False, has_voice=lambda p: False), [])
+
+
 if __name__ == "__main__":
     unittest.main()

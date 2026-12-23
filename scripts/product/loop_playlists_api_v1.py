@@ -1,17 +1,19 @@
 """loop_playlists_api_v1 (2026-12-22): what the review API needs to show and change the "playlists de loops por color".
 
-* ``load_tracks``  the loop inputs (output/loop_inputs_v1/inputs.json, made offline by scripts/dev/loop_inputs_report_v1.py
-  with the interpreter that has librosa) joined with what must be LIVE: whether each track's sections are complete NOW, and
-  the date it was added to Rekordbox. A track whose stored plan is newer than the inputs are is listed as ``stale`` and is
-  left out of every playlist (its inputs describe another plan) until the inputs are made again.
-* ``state``        the seven playlists as the rule gives them today (with the manual decisions applied), who stays out of each
-  and why (time + cause), what is out of date against what was last written to Rekordbox.
+* ``ensure_inputs``  makes the loop inputs that are missing or older than their plan (loop_inputs_build_v1, run with the
+  audio interpreter), so nobody has to run anything by hand.
+* ``load_tracks``  those inputs joined with what must be LIVE: whether each track's sections are complete NOW, and the date
+  it was added to Rekordbox. A track with no up to date data is reported as not judged, with the reason.
+* ``desired``      what each playlist should hold: what the rule gives, plus - where it was - every track PHA had written that
+  it cannot judge right now (data missing, or sections to mark). Missing data never takes a track out of a playlist.
+* ``state``        the seven playlists (with the manual decisions applied), who stays out of each and why (time + cause),
+  what is out of date against what was last written to Rekordbox.
 * ``decide``       pin / exclude / clear, through loop_playlists_decisions_v1.
 Never writes Rekordbox; the write is loop_playlists_write_v1.
 """
 from __future__ import annotations
 
-import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,12 +21,30 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 
 import human_decisions_v1 as hd  # noqa: E402
+import loop_inputs_build_v1 as lib  # noqa: E402
 import loop_playlists_decisions_v1 as ld  # noqa: E402
 import loop_playlists_v1 as lp  # noqa: E402
 import loop_playlists_write_v1 as lw  # noqa: E402
-import pha_data_paths_v1 as pdp  # noqa: E402
 
-INPUTS = ROOT / "output" / "loop_inputs_v1" / "inputs.json"
+AUDIO_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
+BUILD_TIMEOUT_SECONDS = 600
+STALE = "viejo"  # the inputs are still older than the plan (the build could not run)
+HELD_DATA, HELD_SECTIONS = "datos", "secciones"
+
+
+def _run_build(path: Path) -> str | None:
+    cmd = [str(AUDIO_PYTHON), str(Path(lib.__file__).resolve()), "--out", str(path)]
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=BUILD_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return repr(exc)[:300]
+    return None if done.returncode == 0 else (done.stderr or done.stdout or str(done.returncode))[-300:]
+
+
+def ensure_inputs(inputs_path: Path | None = None, plans_dir: Path | None = None, run=_run_build) -> str | None:
+    """Makes the missing / outdated loop data before it is read. None when fine, else what went wrong."""
+    path = inputs_path or lib.INPUTS
+    return run(path) if lib.pending(path, plans_dir) else None
 
 
 def sections_complete(content_id: str) -> bool:
@@ -34,47 +54,66 @@ def sections_complete(content_id: str) -> bool:
 
 
 def _plan_stamp(content_id: str) -> str | None:
-    path = pdp.HARM_PLAN_STORE_DIR / f"{content_id}.json"
-    return json.loads(path.read_text(encoding="utf-8")).get("computed_at") if path.is_file() else None
+    return lib.plan_stamp(content_id)
 
 
-def load_tracks(added: dict[str, str | None], inputs_path: Path | None = None) -> tuple[dict, list[str]]:
-    """({content_id: {quads, sections_complete, added}}, stale ids). ``added`` maps content id -> 'YYYY-MM-DD' or None."""
-    path = inputs_path or INPUTS
-    if not path.is_file():
-        return {}, []
-    tracks, stale = {}, []
-    for t in json.loads(path.read_text(encoding="utf-8")):
-        if "quadratures" not in t:
-            continue
-        cid = t["content_id"]
+def load_tracks(added: dict[str, str | None], inputs_path: Path | None = None) -> tuple[dict, dict[str, str]]:
+    """({content_id: {quads, sections_complete, added}}, {content_id: why it is not judged}). ``added`` maps content id ->
+    'YYYY-MM-DD' or None."""
+    tracks, not_judged = {}, {}
+    for cid, t in lib.load_entries(inputs_path or lib.INPUTS).items():
         if t.get("plan_computed_at") is not None and t["plan_computed_at"] != _plan_stamp(cid):
-            stale.append(cid)
-            continue
-        tracks[cid] = {"quads": t["quadratures"], "sections_complete": sections_complete(cid), "added": added.get(cid)}
-    return tracks, sorted(stale)
+            not_judged[cid] = STALE
+        elif "quadratures" not in t:
+            not_judged[cid] = t.get("skipped") or lib.UNREADABLE
+        else:
+            tracks[cid] = {"quads": t["quadratures"], "sections_complete": sections_complete(cid), "added": added.get(cid)}
+    return tracks, not_judged
+
+
+def desired(tracks: dict, in_rekordbox: set[str], decisions_dir: Path | None = None, state_dir: Path | None = None) -> tuple:
+    """(rule detail, {loop: ids the playlist should hold}, {content_id: why it is only held}, write state)."""
+    written = lw.load_state(state_dir)
+    manual = ld.manual_map(decisions_dir)
+    detail = lp.build_playlists_detail(tracks, manual)
+    held = {}
+    for cid in sorted({c for ids in written.get("written", {}).values() for c in ids} & in_rekordbox):
+        if cid not in tracks:
+            held[cid] = HELD_DATA
+        elif not tracks[cid]["sections_complete"]:
+            held[cid] = HELD_SECTIONS
+    lists = lw.desired_lists({k: v["entries"] for k, v in detail.items()}, written, set(held), manual)
+    return detail, lists, held, written
 
 
 def _entry(e: dict) -> dict:
     warning = e["warning"]
-    return {"contentId": e["content_id"], "ownQuadratures": e["own"], "totalQuadratures": e["total"], "pinned": e["pinned"],
+    return {"held": None, "contentId": e["content_id"], "ownQuadratures": e["own"], "totalQuadratures": e["total"], "pinned": e["pinned"],
             "composition": e["composition"],
             "warning": None if warning is None else {"reason": warning["reason"], "text": lp.describe_exclusion(warning["reason"], warning.get("at"))}}
 
 
-def state(tracks: dict, stale: list[str], decisions_dir: Path | None = None, state_dir: Path | None = None) -> dict:
+def _held_entry(content_id: str, why: str) -> dict:
+    return {"held": why, "contentId": content_id, "ownQuadratures": 0, "totalQuadratures": 0, "pinned": False, "composition": {},
+            "warning": None}
+
+
+def state(tracks: dict, not_judged: dict[str, str], in_rekordbox: set[str], decisions_dir: Path | None = None,
+          state_dir: Path | None = None) -> dict:
     """Everything the screen needs about the playlists, read-only."""
-    written = lw.load_state(state_dir)
-    detail = lp.build_playlists_detail(tracks, ld.manual_map(decisions_dir))
-    desired = lw.desired_lists({k: v["entries"] for k, v in detail.items()}, written)
-    behind = lw.outdated(desired, written)
+    detail, lists, held, written = desired(tracks, in_rekordbox, decisions_dir, state_dir)
+    behind = lw.outdated(lists, written)
     playlists = []
     for loop in lp.LOOP_KEYS:
         d = detail[loop]
-        playlists.append({"loop": loop, "name": lp.loop_label(loop), "entries": [_entry(e) for e in d["entries"]],
+        by_id = {e["content_id"]: e for e in d["entries"]}
+        ids = lists.get(loop, list(by_id))
+        playlists.append({"loop": loop, "name": lp.loop_label(loop),
+                          "entries": [_entry(by_id[c]) if c in by_id else _held_entry(c, held[c]) for c in ids],
                           "excluded": [{"contentId": x["content_id"], "reason": x["reason"],
                                         "text": lp.describe_exclusion(x["reason"], x["at"])} for x in d["excluded"]],
                           "pendingSections": d["pending_sections"], "written": written.get("playlists", {}).get(str(loop)) is not None,
-                          "outdated": loop in behind and behind[loop] or None, "willBeCreated": loop in desired})
+                          "outdated": loop in behind and behind[loop] or None, "willBeCreated": loop in lists})
     return {"playlists": playlists, "folderWritten": written.get("folder_id") is not None, "writtenAt": written.get("written_at"),
-            "outdated": bool(behind), "staleInputs": stale}
+            "outdated": bool(behind),
+            "notJudged": [{"contentId": c, "reason": why} for c, why in sorted(not_judged.items()) if c in in_rekordbox]}

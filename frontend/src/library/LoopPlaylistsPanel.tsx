@@ -60,13 +60,15 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
     setError('')
     const res = await reviewApi.loopPlaylistsWrite(expectedLists(state), false)
     if (!res.ok) { setError(res.message || t.noSePudoEscribir); setPhase('confirming'); return }
+    await load() // first the new state: «Listo» never shows next to «desactualizado»
     setPhase('done')
     setPlan(null)
-    await load()
     onWritten()
   }
 
   const label = (id: string) => trackLabel(id, view.tracks)
+  const blocked = state?.notJudged.filter((x) => x.reason === 'bloqueado') ?? []
+  const unread = state?.notJudged.filter((x) => x.reason !== 'bloqueado') ?? []
 
   return (
     <div data-loop-playlists style={{ flex: 1, minWidth: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 14, background: colors.bg, padding: '14px 16px' }}>
@@ -89,7 +91,9 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
             {phase === 'looking' && <span style={{ color: colors.textDim }}>{t.mirando}</span>}
             {phase === 'done' && <span role="status" data-loop-done style={{ color: colors.good }}>{t.listo}</span>}
           </div>
-          {state.staleInputs.length > 0 && <div style={{ fontSize: 12, color: colors.warn, marginBottom: 8 }}>{t.entradasViejas(state.staleInputs.length)}</div>}
+          {state.buildError && <div role="alert" data-loop-error style={{ fontSize: 12, color: colors.danger, marginBottom: 8 }}>{t.falloElCalculo} {state.buildError}</div>}
+          {blocked.length > 0 && <div data-loop-blocked style={{ fontSize: 12, color: colors.warn, marginBottom: 8 }}>{t.noEvaluadosBloqueados(blocked.length)}</div>}
+          {unread.length > 0 && <div data-loop-unread style={{ fontSize: 12, color: colors.warn, marginBottom: 8 }}>{t.noEvaluados(unread.length)} {unread.map((x) => label(x.contentId)).join(' · ')}</div>}
 
           {(phase === 'confirming' || phase === 'writing') && plan && (
             <div role="dialog" aria-label={t.confirmarTitulo} data-loop-confirm style={{ marginBottom: 12, border: `1px solid ${colors.cardBorderHover}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
@@ -134,10 +138,14 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
                   <div key={e.contentId} data-loop-entry={e.contentId} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 10px', fontSize: 12, borderBottom: `1px solid ${colors.rowDivider}` }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(e.contentId)}</div>
-                      <div style={{ color: colors.textFaint, fontSize: 11 }}>
-                        {t.cuadraturas(e.ownQuadratures, e.totalQuadratures)}
-                        {e.pinned && <span style={{ color: colors.accentHover }}> · {t.fijado}</span>}
-                      </div>
+                      {e.held
+                        ? <div data-loop-held={e.held} style={{ color: colors.warn, fontSize: 11 }}>{e.held === 'secciones' ? t.seQuedaSinSecciones : t.seQuedaSinDatos}</div>
+                        : (
+                          <div style={{ color: colors.textFaint, fontSize: 11 }}>
+                            {t.cuadraturas(e.ownQuadratures, e.totalQuadratures)}
+                            {e.pinned && <span style={{ color: colors.accentHover }}> · {t.fijado}</span>}
+                          </div>
+                        )}
                       {e.warning && <div style={{ color: colors.warn, fontSize: 11 }}>{t.avisoFijado}: {e.warning.text}</div>}
                     </div>
                     {rowKind(e, null) === 'pinned'

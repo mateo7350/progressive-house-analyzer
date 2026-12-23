@@ -148,7 +148,7 @@ class PermanenceFilesTests(unittest.TestCase):
         text = (ROOT / "docs" / "USO_DIARIO.md").read_text(encoding="utf-8")
         self.assertLessEqual(len(text.splitlines()), 60)  # one page
         low = text.lower()
-        for topic in ("iniciar_pha.bat", "Para revisar", "Cerrá Rekordbox", "Escribir los", "Qué decidió PHA", "Guardado en disco",
+        for topic in ("iniciar_pha.bat", "Para revisar", "Cerrá Rekordbox", "Escribir los", "Qué decidió PHA", "Escrito en Rekordbox",
                       "copias de seguridad", "restaurar", "data\\review_decisions", "Revisar el sistema", "NO hacer", "Rekordbox abierto"):
             self.assertIn(topic.lower(), low, topic)
         for flag in ("Sin grilla", "Compás/frase", "Grilla corrida", "Más de 10 cues", "Sin importar", "Sin analizar"):

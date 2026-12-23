@@ -1290,17 +1290,22 @@ def cmd_playlist_add(req: dict) -> dict:
             "added": report["plan"]["add"], "backup": report["backup"]}
 
 
-def _loop_playlists_now() -> tuple[dict, list[str]]:
-    """The loop inputs joined with what is live (sections now, added date). Read-only."""
+def _loop_playlists_now() -> tuple[dict, dict, set[str], str | None]:
+    """The loop data (made now if missing or older than its plan) joined with what is live: sections, added date, which
+    tracks Rekordbox has. Reads Rekordbox and the plans; writes only the loop data cache."""
     view = cmd_playlist_view({})["tracks"]
-    return lpa.load_tracks({cid: t.get("addedDate") for cid, t in view.items()})
+    error = lpa.ensure_inputs()
+    tracks, not_judged = lpa.load_tracks({cid: t.get("addedDate") for cid, t in view.items()})
+    known = set(view) - ft.forgotten_keys()  # a forgotten track is in no PHA list: not counted, and nothing to answer about it
+    return ({c: t for c, t in tracks.items() if c in known}, {c: why for c, why in not_judged.items() if c in known},
+            set(view), error)
 
 
 def cmd_loop_playlists_state(req: dict) -> dict:
     """The seven loop playlists as the rule gives them now, who stays out of each and why, and whether Rekordbox is out of
-    date. Read-only, also with Rekordbox open."""
-    tracks, stale = _loop_playlists_now()
-    return {"ok": True, **lpa.state(tracks, stale)}
+    date. Never writes Rekordbox, also works with it open."""
+    tracks, not_judged, in_rekordbox, error = _loop_playlists_now()
+    return {"ok": True, **lpa.state(tracks, not_judged, in_rekordbox), "buildError": error}
 
 
 def cmd_loop_playlists_decide(req: dict) -> dict:
@@ -1325,10 +1330,8 @@ def cmd_loop_playlists_write(req: dict) -> dict:
     dry = req.get("dryRun") is True
     if not dry and req.get("confirm") is not True:
         raise ApiError("CONFIRM_REQUIRED", TXT.review_api.lp_falta_confirmacion)
-    tracks, _stale = _loop_playlists_now()
-    written = lpw.load_state()
-    result = {k: v["entries"] for k, v in lpa.lp.build_playlists_detail(tracks, lpd.manual_map()).items()}
-    desired = lpw.desired_lists(result, written)
+    tracks, _not_judged, in_rekordbox, _error = _loop_playlists_now()
+    desired = lpa.desired(tracks, in_rekordbox)[1]
     if {str(k): v for k, v in desired.items()} != expected:
         raise ApiError("PLAYLISTS_CHANGED", TXT.review_api.lp_cambiaron)
     refusals = {"REKORDBOX_OPEN": TXT.review_api.lp_cerra_rekordbox, "REKORDBOX_OPEN_BEFORE_COMMIT": TXT.review_api.lp_cerra_rekordbox,

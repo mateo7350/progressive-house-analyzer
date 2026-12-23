@@ -10,11 +10,11 @@ function test(name: string, fn: () => void): void {
   console.log(`ok - ${name}`)
 }
 
-const entry = (contentId: string, pinned = false) => ({ contentId, ownQuadratures: 1, totalQuadratures: 2, pinned, warning: null })
+const entry = (contentId: string, pinned = false) => ({ contentId, ownQuadratures: 1, totalQuadratures: 2, pinned, warning: null, held: null })
 const playlist = (loop: number | 'sin_armonia', ids: string[], willBeCreated: boolean) => ({
   loop, name: String(loop), entries: ids.map((i) => entry(i)), excluded: [], pendingSections: 0, written: false, outdated: null, willBeCreated,
 })
-const state = (playlists: LoopPlaylistsState['playlists']): LoopPlaylistsState => ({ playlists, folderWritten: false, writtenAt: null, outdated: true, staleInputs: [] })
+const state = (playlists: LoopPlaylistsState['playlists']): LoopPlaylistsState => ({ playlists, folderWritten: false, writtenAt: null, outdated: true, notJudged: [], buildError: null })
 
 test('expected lists: only the playlists the write keeps, by their key, in the order shown', () => {
   const s = state([playlist(0, ['b', 'a'], true), playlist(1, [], true), playlist('sin_armonia', [], false)])

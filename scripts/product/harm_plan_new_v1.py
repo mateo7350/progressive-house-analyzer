@@ -9,6 +9,10 @@ A track that already has a stored plan record - also a failed one - is left alon
 
     python scripts/product/harm_plan_new_v1.py --content-id ID [--content-id ID ...]
 prints one JSON line: {"ok", "computed": [ids], "failed": [{"contentId", "reason"}], "waiting": [{...}], "skipped": [ids]}
+
+    python scripts/product/harm_plan_new_v1.py --list
+prints {"ok", "pending": [ids]}: every track PHA analysed that has no plan record, whether PHA imported it or mate added it
+to Rekordbox by hand (the poller's own registry check only sees the first kind).
 """
 from __future__ import annotations
 
@@ -34,6 +38,16 @@ def upsert_index(entry: dict, cache_dir: Path) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(path)
+
+
+def pending_ids(known: list[dict], has_record, has_voice) -> list[str]:
+    """The same tracks the screen reports as analysed and without a plan: what still has to be computed."""
+    out: list[str] = []
+    for t in known:
+        cid, path = str(t.get("content_id") or ""), t.get("path")
+        if cid and cid not in out and not has_record(cid) and path and Path(path).is_file() and has_voice(path):
+            out.append(cid)
+    return out
 
 
 def compute(content_ids: list[str], known: list[dict], has_record, has_voice, export, recompute, cache_dir: Path) -> dict:
@@ -67,7 +81,9 @@ def compute(content_ids: list[str], known: list[dict], has_record, has_voice, ex
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--content-id", action="append", required=True)
+    what = parser.add_mutually_exclusive_group(required=True)
+    what.add_argument("--content-id", action="append")
+    what.add_argument("--list", action="store_true")
     args = parser.parse_args()
 
     import forgotten_tracks as ft
@@ -89,6 +105,10 @@ def main() -> int:
         engine = getattr(db, "engine", None)
         if engine is not None:
             engine.dispose()
+    if args.list:
+        print(json.dumps({"ok": True, "pending": pending_ids(known, has_record=lambda cid: hps.load(cid) is not None,
+                                                           has_voice=lambda p: vq.new_library_native_file(p) is not None)}))
+        return 0
     hgx.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     result = compute(args.content_id, known, has_record=lambda cid: hps.load(cid) is not None,
                      has_voice=lambda p: vq.new_library_native_file(p) is not None,

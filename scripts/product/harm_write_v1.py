@@ -156,10 +156,36 @@ def is_idempotent_noop(plan_cues: list[dict], live_cues: list[dict]) -> bool:
     return want == have
 
 
+def _process_alive(pid) -> bool:
+    """False only when that process is certainly gone. (Never os.kill on Windows: signal 0 there is Ctrl+C.)"""
+    if not isinstance(pid, int) or pid <= 0:
+        return True
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except OSError:
+            return True
+        return True
+    import ctypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ctypes.get_last_error() != 87            # ERROR_INVALID_PARAMETER: there is no such process
+    try:
+        code = ctypes.c_ulong()
+        ok = kernel32.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))
+        return not ok or code.value == 259              # STILL_ACTIVE
+    finally:
+        kernel32.CloseHandle(ctypes.c_void_p(handle))
+
+
 def acquire_lock(lock_path: Path | None = None) -> dict:
-    """Refuses to start a second run while one is already in progress. A lock file older than
-    LOCK_STALE_SECONDS is treated as abandoned (a crashed previous run), not a live one - but is reported
-    in the result so the caller knows it cleaned up after a crash, never silently.
+    """Refuses to start a second run while one is already in progress. A lock whose process is gone, or older than
+    LOCK_STALE_SECONDS, is treated as abandoned (a run cut short: the app or the PC closed), not a live one - but is
+    reported in the result so the caller knows it cleaned up after a crash, never silently.
 
     ``lock_path`` (2026-11-11, Opus checkpoint point 7f): None keeps using LOCK_PATH (the real Rekordbox
     write lock, unchanged) - harm_library_batch_v1.run_batch() reuses this exact function with its own,
@@ -170,7 +196,7 @@ def acquire_lock(lock_path: Path | None = None) -> dict:
     if lock_path.is_file():
         existing = json.loads(lock_path.read_text(encoding="utf-8"))
         age = time.time() - existing.get("started_at", 0)
-        if age < LOCK_STALE_SECONDS:
+        if age < LOCK_STALE_SECONDS and _process_alive(existing.get("pid")):
             raise AnotherRunInProgress(f"another run started {age:.0f}s ago (pid {existing.get('pid')}) - "
                                        "refusing to start a second one")
         stale_cleared = True

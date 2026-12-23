@@ -81,12 +81,21 @@ def save_state(state: dict, directory: Path | None = None) -> None:
 
 
 # --------------------------------------------------------------------------------------------------------- desired
-def desired_lists(result: dict, state: dict) -> dict:
+def desired_lists(result: dict, state: dict, held: set[str] | None = None, manual: dict | None = None) -> dict:
     """{loop_key: [content ids in order]} for the playlists to keep: the ones worth creating (never an empty Sin armonía) and
-    every one PHA already owns (an emptied colour playlist keeps existing so it can be refreshed)."""
+    every one PHA already owns (an emptied colour playlist keeps existing so it can be refreshed). ``held`` = tracks PHA
+    cannot judge right now: each one it had written stays where it was, unless mate excluded it by hand."""
     owned = {k for k in state.get("playlists", {})}
     keep = [loop for loop in lp.LOOP_KEYS if loop in lp.playlists_to_create(result) or str(loop) in owned]
-    return {loop: [e["content_id"] for e in result[loop]] for loop in keep}
+    out = {}
+    for loop in keep:
+        ids = [e["content_id"] for e in result[loop]]
+        excluded = set(((manual or {}).get(loop) or {}).get(ld.EXCLUDE) or [])
+        for position, cid in enumerate(state.get("written", {}).get(str(loop)) or []):
+            if held and cid in held and cid not in ids and cid not in excluded:
+                ids.insert(min(position, len(ids)), cid)
+        out[loop] = ids
+    return out
 
 
 def outdated(desired: dict, state: dict) -> dict:

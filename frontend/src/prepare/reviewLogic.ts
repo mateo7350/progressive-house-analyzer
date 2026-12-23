@@ -121,7 +121,7 @@ export function classifyStatus(status: PlanStatus): StatusClass {
     case 'bloqueado': return 'duda'
     case 'pendiente_de_reanalisis': return 'aviso_proceso' // "importá o analizá en Rekordbox"
     case 'no_importado_a_rekordbox': return 'aviso_proceso'
-    case 'desactualizado': return 'aviso_proceso' // transitory: "recalculando" (answers recalculate the track at once)
+    case 'desactualizado': return 'aviso_proceso' // nothing recalculates it on its own: an answer or saved sections do
     case 'fallo': return 'error'
     case 'vigente': return 'al_dia'
     default: {
@@ -305,18 +305,24 @@ export interface Chip {
   title: string
 }
 
+/** Why this track cannot be written, as the screen says it. A stale plan says what has to be done: nothing redoes it alone. */
+function notEligibleWhy(e: Pick<ReviewEntry, 'status' | 'eligibilityReason'>): string | null {
+  return e.status === 'desactualizado' ? T.prepare.reviewLogic.planSinActualizarPorque : e.eligibilityReason
+}
+
 export function chipsFor(entry: ReviewEntry): Chip[] {
   const chips = [...entry.flags]
     .sort((a, b) => REASON_ORDER.indexOf(a.code) - REASON_ORDER.indexOf(b.code))
     .map((f) => ({ code: f.code, label: reasonLabel(f.code), severity: f.severity, title: f.reason_es }))
   // a status that is not "al día" gets its own chip (a blocked / failed track used to show none at all)
   const statusChip = STATUS_CHIP[classifyStatus(entry.status)]
-  return statusChip ? [{ code: `STATUS_${entry.status.toUpperCase()}`, label: STATUS_LABEL[entry.status], severity: statusChip, title: STATUS_LABEL[entry.status] }, ...chips] : chips
+  const title = entry.status === 'desactualizado' ? T.prepare.reviewLogic.planSinActualizarPorque : STATUS_LABEL[entry.status]
+  return statusChip ? [{ code: `STATUS_${entry.status.toUpperCase()}`, label: STATUS_LABEL[entry.status], severity: statusChip, title }, ...chips] : chips
 }
 
 const STATUS_CHIP: Record<StatusClass, 'blocker' | 'review' | 'info' | null> = { duda: 'review', aviso_proceso: 'info', error: 'blocker', al_dia: null }
 const STATUS_LABEL: Record<PlanStatus, string> = {
-  vigente: T.prepare.reviewLogic.alDia, bloqueado: T.prepare.reviewLogic.compasSinResolver, desactualizado: T.prepare.reviewLogic.recalculando,
+  vigente: T.prepare.reviewLogic.alDia, bloqueado: T.prepare.reviewLogic.compasSinResolver, desactualizado: T.prepare.reviewLogic.planSinActualizar,
   pendiente_de_reanalisis: T.prepare.reviewLogic.importaOAnalizaEnRekordbox, fallo: T.prepare.reviewLogic.errorDelSistema, no_importado_a_rekordbox: T.prepare.reviewLogic.noEstaEnRekordbox,
 }
 
@@ -508,7 +514,7 @@ export function writeState(i: WriteInput): { enabled: boolean; reason: string | 
   if (i.preview.stateHash !== e.stateHash) return no(T.prepare.reviewLogic.laVistaPreviaQuedoVieja)
   if (i.preview.afterStatus === 'NOOP') return no(T.prepare.reviewLogic.yaEstaAlDiaRekordbox)
   if (i.preview.afterStatus !== 'OK') return no(T.prepare.reviewLogic.noSePuedeEscribir + (i.preview.afterReasons.join('; ') || i.preview.afterStatus))
-  if (!e.eligible) return no(e.eligibilityReason || T.prepare.reviewLogic.esteTemaTodaviaNoSe)
+  if (!e.eligible) return no(notEligibleWhy(e) || T.prepare.reviewLogic.esteTemaTodaviaNoSe)
   return { enabled: true, reason: null }
 }
 
@@ -1015,7 +1021,7 @@ export function avisoOf(e: Pick<ReviewEntry, 'contentId' | 'status' | 'flags' | 
     case 'no_importado_a_rekordbox': return 'sin_importar'
     case 'pendiente_de_reanalisis': return e.hasGrid ? 'sin_analizar' : 'sin_grilla'
     case 'vigente': return e.flags.some((f) => f.code === 'NO_GRID') ? 'sin_grilla' : e.manualEdit ? 'cambio_manual' : null
-    default: return null // bloqueado is a question; desactualizado is a transitory recalculation
+    default: return null // bloqueado is a question; desactualizado waits for an answer or saved sections, not an aviso
   }
 }
 
