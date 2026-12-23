@@ -54,7 +54,10 @@ test.beforeAll(() => {
 })
 
 test('Ajustes: the library folder is saved', async ({ page }) => {
+  // what was saved before arrives after the screen does, and would overwrite what is typed before it
+  const loaded = page.waitForResponse((r) => r.url().endsWith('/api/bandcamp-proxy/config'), { timeout: 120_000 })
   await open(page, 'Ajustes')
+  await loaded
   await page.getByPlaceholder('D:\\DJ Library', { exact: true }).fill(LIBRARY)
   await page.getByRole('button', { name: 'Guardar' }).first().click()
   await expect.poll(() => config().newOfficialLibraryPath).toBe(LIBRARY)
@@ -220,72 +223,4 @@ test('Biblioteca: «Agregar archivos» cancelled, a row of an unanalyzed import 
   await page.getByRole('main').getByRole('button', { name: 'Cerrar', exact: true }).click() // the report's, not the bar's
   await expect(page.getByText(/^Enviado\./)).toHaveCount(0)
   expect(entry(CUATRO)?.discover_classification?.rekordbox_status).toBe('sent_pending_analysis')
-})
-
-async function openSelection(page: Page, zone: 'avisos' | 'escribir' | 'revisar'): Promise<void> {
-  await open(page, 'Preparar')
-  await page.locator(`[data-zone="${zone}"]`).click()
-  await expect(page.locator(`[data-review-view="${zone}"]`)).toBeVisible({ timeout: 300_000 })
-  await expect(page.locator('[data-track-row]').first()).toBeVisible({ timeout: 300_000 })
-}
-
-/** The sandbox's data points at REAL audio: nothing that deletes or moves it may reach the server. */
-async function catchRemovals(page: Page): Promise<Array<{ url: string; body: unknown }>> {
-  const sent: Array<{ url: string; body: unknown }> = []
-  await page.route(/\/(delete-batch|forget-batch)$|\/api\/tracks\/[^/]+\/remove$/, async (route) => {
-    const r = route.request()
-    sent.push({ url: r.url(), body: r.postDataJSON() as unknown })
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, tracks: [] }) })
-  })
-  return sent
-}
-
-test('Avisos: «Sacar» on a track that is not in Rekordbox forgets it and never asks for a Rekordbox delete', async ({ page }) => {
-  const sent = await catchRemovals(page)
-  await open(page, 'Preparar')
-  await expect(page.locator('[data-zone="avisos"] [data-zone-count]')).not.toHaveText('…', { timeout: 300_000 })
-  test.skip(Number((await page.locator('[data-zone="avisos"] [data-zone-count]').innerText()).trim()) === 0, 'no aviso in this data')
-  await openSelection(page, 'avisos')
-  const row = page.locator('[data-track-row]').filter({ has: page.getByRole('button', { name: 'Sacar' }) }).first()
-  test.skip((await row.count()) === 0, 'no track without import in this data')
-  await row.getByRole('button', { name: 'Sacar' }).click()
-  await expect(sacarDialog(page).getByText('No está en Rekordbox')).toBeVisible({ timeout: 300_000 })
-  await expect(sacarDialog(page).getByText('¿También sacarlo de Rekordbox?')).toHaveCount(0)
-  await confirmDialog(page)
-  expect(sent.some((s) => /forget-batch/.test(s.url))).toBe(true)
-  expect(sent.some((s) => /delete-batch/.test(s.url))).toBe(false)
-  expect((sent[0]!.body as { confirmStillInRekordbox?: boolean }).confirmStillInRekordbox).toBeUndefined()
-})
-
-test('«Sacar seleccionados»: by default nothing leaves Rekordbox; deleting two there needs the typed phrase', async ({ page }) => {
-  const sent = await catchRemovals(page)
-  await openSelection(page, 'escribir')
-  const select = async (): Promise<void> => {
-    await page.getByRole('button', { name: 'Seleccionar', exact: true }).click()
-    await page.locator('[data-track-row]').nth(0).click()
-    await page.locator('[data-track-row]').nth(1).click()
-    await page.getByRole('button', { name: /^Sacar seleccionados \(2\)$/ }).click()
-  }
-  const dialog = page.getByRole('dialog', { name: 'Sacar track' })
-  const button = dialog.getByRole('button', { name: 'Sacar', exact: true })
-
-  await select()
-  await expect(dialog.getByText('¿También sacarlo de Rekordbox?')).toBeVisible({ timeout: 300_000 })
-  await expect(dialog.getByRole('radio', { name: 'No, solo de PHA' })).toBeChecked()
-  await confirmDialog(page)
-  expect(sent).toHaveLength(1)
-  expect(sent[0]!.url).toMatch(/forget-batch$/)
-  expect(sent[0]!.body).toMatchObject({ confirmStillInRekordbox: true })
-
-  sent.length = 0
-  await openSelection(page, 'escribir') // the faked answer dropped nothing from the server's list
-  await select()
-  await dialog.getByRole('radio', { name: 'Sí, también de Rekordbox' }).check({ timeout: 300_000 })
-  await dialog.getByText('Entiendo lo que va a pasar').click()
-  await expect(button, 'the checkbox alone is not enough').toBeDisabled()
-  await dialog.getByPlaceholder('BORRAR 2').fill('BORRAR 2')
-  await button.click()
-  await expect.poll(() => sent.length).toBeGreaterThan(0)
-  expect(sent[0]!.url).toMatch(/delete-batch$/)
-  expect((sent[0]!.body as { keys: string[] }).keys).toHaveLength(2)
 })

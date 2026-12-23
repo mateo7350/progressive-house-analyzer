@@ -1,29 +1,662 @@
-// «Preparar» and «Ajustes», every control clicked for real in the sandbox (:5199). Nothing analysed or written for real: the
-// analysis queue is a stand-in where a click would start work.
-import { type Locator, type Page, type Route } from '@playwright/test'
+// «Preparar» (and two checks of «Sin analizar» and «Ajustes»): every control clicked for real in the sandbox (:5199) and its
+// effect checked, a new track taken all the way to «Completo», and the two cases of an out-of-date plan. Writes go to the
+// sandbox's copy of master.db only; removals are stopped in the browser (the sandbox's data points at the real audio).
+//
+//   (sandbox server running on :5199)   npx playwright test prepare
+import { type Page, type Locator, type Route } from '@playwright/test'
 import { test, expect } from './fixtures'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
+import { DUDA_KINDS } from '../src/api/reviewSchemas'
 
 const BASE = process.env.PHA_E2E_BASE ?? 'http://localhost:5199'
 if (!/:5199$/.test(BASE)) throw new Error(`refusing to run against ${BASE}: only the sandbox server on :5199`)
+const SANDBOX = process.env.PHA_SANDBOX_DIR ?? 'C:\\phc\\gate'
+const PY_ROOT = 'C:/progressive-house-analyzer'
+const DECISIONS = join(SANDBOX, 'data', 'human_decisions')
+// only ever READ: the pristine source the sandbox's decisions are put back from
+const DECISIONS_SOURCE = `${PY_ROOT}/data/human_decisions`
+const LONG = 600_000
 
-const json = (route: Route, body: unknown, status = 200): Promise<void> => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
-const nav = (page: Page, label: string): Locator => page.locator('nav button', { hasText: label }).first()
-const problemsOf = (page: Page): string[] => {
-  const problems: string[] = []
-  page.on('pageerror', (e) => problems.push(`uncaught exception: ${e.message.slice(0, 300)}`))
-  return problems
+// ------------------------------------------------------------------------------------------------------------- helpers
+type Row = { key: string; contentId: string; source: string; name: string; status: string; sectionsState: string; proposedCues: number; hasGrid: boolean; inRekordbox: boolean; audioMissing?: boolean; manualEdit?: unknown; flags: Array<{ code: string; severity: string; reason_es: string; data: unknown }> }
+type Q = { id: string; kind: string; contentId: string }
+const readJson = (file: string): any => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null) // eslint-disable-line @typescript-eslint/no-explicit-any
+const fabricate = (...args: string[]): Record<string, unknown> => {
+  const out = execFileSync(`${PY_ROOT}/.venv-rekordbox-audit/Scripts/python.exe`, ['-I', join(SANDBOX, 'scripts', 'dev', 'fabricate_gate_states_v1.py'), ...args],
+    { env: { ...process.env, APPDATA: join(SANDBOX, 'appdata'), PHA_SANDBOX_DIR: SANDBOX }, encoding: 'utf8', timeout: LONG })
+  const result = JSON.parse(out.trim().split('\n').pop() ?? '{}') as Record<string, unknown>
+  expect(result.ok, `fabricate ${args.join(' ')}: ${JSON.stringify(result)}`).toBe(true)
+  return result
+}
+const get = async <T>(page: Page, route: string): Promise<T> => (await (await page.request.get(`${BASE}/api/rekordbox-review/${route}`, { timeout: LONG })).json()) as T
+const post = async <T>(page: Page, route: string, data: unknown): Promise<T> => (await (await page.request.post(`${BASE}/api/rekordbox-review/${route}`, { data, timeout: LONG })).json()) as T
+const tracks = async (page: Page): Promise<Row[]> => (await get<{ tracks: Row[] }>(page, 'review-list')).tracks
+const entryOf = async (page: Page, contentId: string): Promise<Row> => (await tracks(page)).find((t) => t.contentId === contentId) as Row
+const questionsOf = async (page: Page, contentId: string): Promise<Q[]> => (await get<{ questions: Q[] }>(page, 'question-list')).questions.filter((q) => q.contentId === contentId)
+const live = (contentId: string): number => ((readJson(join(DECISIONS, `${contentId}.json`))?.decisions ?? []) as Array<{ revoked_at?: string | null }>).filter((d) => !d.revoked_at).length
+const reply = (route: Route, body: unknown, status = 200): Promise<void> => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+/** The server's real answer, changed on its way to the screen. */
+async function alter<T>(page: Page, path: string, change: (body: T) => void): Promise<void> {
+  await page.route(`**/api/rekordbox-review/${path}`, async (route) => {
+    const res = await route.fetch({ timeout: LONG })
+    const body = (await res.json()) as T
+    change(body)
+    await route.fulfill({ response: res, json: body })
+  })
 }
 
-test('Preparar · «Sin analizar»: search again, select, analyse the selected and all, and «Volver a revisar la carpeta»', async ({ page }) => {
-  const problems = problemsOf(page)
+const used = new Set<string>()
+/** A track no other test of this run touched: in Rekordbox, with a grid, its plan up to date. Every run restores the sandbox's
+ *  decisions, which leaves the plans of the run before out of date: when none fits, they are brought up to date one by one. */
+async function freshTrack(page: Page, want: (t: Row, qs: Q[]) => boolean = () => true): Promise<Row> {
+  const usable = (x: Row): boolean => x.inRekordbox && x.hasGrid && !!x.contentId && !x.audioMissing && !x.manualEdit && !used.has(x.contentId)
+  const pick = async (): Promise<Row | undefined> => {
+    const all = await tracks(page)
+    const qs = (await get<{ questions: Q[] }>(page, 'question-list')).questions
+    return all.find((x) => x.status === 'vigente' && usable(x) && want(x, qs.filter((q) => q.contentId === x.contentId)))
+  }
+  let t = await pick()
+  if (!t) {
+    const saved = (x: Row): number => statSync(join(SANDBOX, 'data', 'harm_plans', `${x.contentId}.json`), { throwIfNoEntry: false })?.mtimeMs ?? 0
+    const stale = (await tracks(page)).filter((x) => x.status === 'desactualizado' && x.source === 'old' && usable(x)).sort((a, b) => saved(b) - saved(a))
+    for (const x of stale.slice(0, 30)) {
+      fabricate('recompute', x.contentId)
+      if ((t = await pick())) break
+    }
+  }
+  expect(t, 'the sandbox has a track for this case').toBeTruthy()
+  used.add((t as Row).contentId)
+  return t as Row
+}
+
+/** Section marks on the plan's own 4-bar blocks, `shift` beats off for each (all 0 = no phrase question). */
+function marksOnGrid(contentId: string, shift: number[] = [0, 0, 0, 0]): Array<{ tipo: string; answer: 'marcado'; seconds: number }> {
+  const grid = (readJson(join(SANDBOX, 'data', 'harm_grid_cache', `${contentId}.json`)) as { grid: Array<{ time_ms: number }> }).grid
+  const origin: number = readJson(join(SANDBOX, 'data', 'harm_plans', `${contentId}.json`))?.plan?.unified_phase?.origin ?? 0
+  return ['intro_buildup', 'buildup_main', 'main_builddown', 'builddown_outro'].map((tipo, i) => ({ tipo, answer: 'marcado' as const, seconds: grid[origin + 64 * (i + 1) + shift[i]!]!.time_ms / 1000 }))
+}
+async function markSections(page: Page, contentId: string, shift?: number[]): Promise<void> {
+  const r = await post<{ ok?: boolean; message?: string }>(page, 'decision', { kind: 'secciones', contentId, items: marksOnGrid(contentId, shift) })
+  expect(r.ok, r.message).not.toBe(false)
+}
+
+const nav = (page: Page, label: string): Locator => page.locator('nav button', { hasText: label }).first()
+const value = (page: Page, tab: string): Locator => page.locator(`[data-count="${tab}"] [data-count-value]`)
+const card = (page: Page): Locator => page.locator('[data-question-card]')
+const screen = (page: Page): Locator => page.locator('[data-track-screen]')
+const playing = (page: Page): Locator => page.locator('[data-track-player]')
+const nothingFocused = (page: Page): Promise<void> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+async function home(page: Page): Promise<void> {
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await nav(page, 'Preparar').click()
+  await expect(value(page, 'falta'), 'loading is over').not.toHaveText('…', { timeout: LONG })
+}
+/** Opens the track from whichever of the three groups lists it. */
+async function openTrack(page: Page, t: Row): Promise<void> {
+  await home(page)
+  for (const tab of ['falta', 'completos']) {
+    await page.locator(`[data-count="${tab}"]`).click()
+    await page.locator('[data-search]').fill(t.name)
+    const row = page.locator(`[data-row=${JSON.stringify(t.key)}] [data-row-action]`)
+    if (await row.count()) { await row.click(); await expect(screen(page)).toBeVisible(); return }
+  }
+  await page.locator('[data-count="listos"]').click()
+  await page.locator(`[data-write-row=${JSON.stringify(t.key)}] [data-row-open]`).click()
+  await expect(screen(page)).toBeVisible()
+}
+/** Waits for the answer just given to be saved and the track recalculated. */
+async function settled(page: Page): Promise<void> {
+  await page.waitForTimeout(500)
+  await expect(page.locator('[data-testid="dudas-busy"]')).toHaveCount(0, { timeout: LONG })
+  await page.waitForTimeout(1500)
+}
+
+const exercised = new Set<string>()
+async function answer(page: Page, option: string, button: string): Promise<void> {
+  const kind = (await card(page).getAttribute('data-kind')) as string
+  await card(page).locator(`[data-answer="${button}"]`).click()
+  await settled(page)
+  await expect(page.locator('[data-answer-error]')).toHaveCount(0)
+  exercised.add(`${kind}:${option}`)
+}
+
+let problems: string[] = []
+test.beforeEach(({ page }) => {
+  problems = []
+  page.on('pageerror', (e) => problems.push(`uncaught exception: ${e.message.slice(0, 300)}`))
+})
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  expect(problems).toEqual([])
+})
+
+test.beforeAll(() => {
+  if (!existsSync(join(SANDBOX, '.gate_sandbox'))) throw new Error('the sandbox marker is missing: this is not the quality-gate sandbox')
+  rmSync(DECISIONS, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
+  mkdirSync(DECISIONS, { recursive: true })
+  for (const f of readdirSync(DECISIONS_SOURCE)) cpSync(join(DECISIONS_SOURCE, f), join(DECISIONS, f), { recursive: true })
+})
+
+// ---------------------------------------------------------------------------------------------------------------- list
+test('list: loading is said, counts, search, playlists, «Actualizar», «Archivos sin analizar», «Empezar por el primero»', async ({ page }) => {
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await nav(page, 'Preparar').click()
+  await expect(page.locator('[data-loading]'), 'while loading it says so').toBeVisible()
+  await expect(value(page, 'falta'), 'and never counts 0').toHaveText('…')
+  await expect(value(page, 'falta')).not.toHaveText('…', { timeout: LONG })
+  const rows = page.locator('[data-row]')
+  const all = Number(await value(page, 'falta').innerText())
+  await expect(rows).toHaveCount(all)
+
+  await page.locator('[data-count="completos"]').click()
+  await expect(page.locator('[data-count="completos"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(rows).toHaveCount(Number(await value(page, 'completos').innerText()))
+  await page.locator('[data-count="falta"]').click()
+
+  const first = (await rows.first().innerText()).split('\n')[0]!.trim().slice(0, 8)
+  await page.locator('[data-search]').fill('zzz no track has this')
+  await expect(page.locator('[data-empty]')).toBeVisible()
+  await page.locator('[data-search]').fill(first)
+  await expect(rows.first()).toBeVisible()
+  expect(await rows.count()).toBeLessThan(all)
+  await page.locator('[data-search]').fill('')
+  await expect(rows).toHaveCount(all)
+
+  expect(await page.locator('[data-playlist] option').count()).toBeGreaterThan(1)
+  await page.locator('[data-playlist]').selectOption({ index: 1 })
+  expect(await rows.count(), 'a playlist never shows more than everything').toBeLessThanOrEqual(all)
+  await page.locator('[data-playlist]').selectOption({ index: 0 })
+  await expect(rows).toHaveCount(all)
+
+  const listed = page.waitForResponse((r) => r.url().includes('/review-list'), { timeout: LONG })
+  await page.locator('[data-refresh]').click()
+  await expect(page.locator('[data-refresh]')).toBeDisabled()
+  await listed
+  await expect(page.locator('[data-refresh]')).toBeEnabled({ timeout: LONG })
+  await expect(value(page, 'falta')).not.toHaveText('…', { timeout: LONG })
+
+  await page.locator('[data-unanalyzed]').click()
+  await expect(page.locator('[data-unanalyzed]')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByText(/Tracks de Rekordbox sin analizar/)).toBeVisible({ timeout: LONG })
+  await page.locator('[data-unanalyzed]').click()
+  await expect(page.getByText(/Tracks de Rekordbox sin analizar/)).toHaveCount(0)
+
+  await page.locator('[data-start-first]').click()
+  await expect(page.locator('[data-track-name]')).toContainText(first)
+  await page.locator('[data-back]').click()
+  await expect(page.locator('[data-prepare-list]')).toBeVisible()
+})
+
+test('list: system errors are one line apart, with the detail to copy', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await alter<{ tracks: Row[] }>(page, 'review-list', (body) => { body.tracks[0]!.audioMissing = true })
+  await home(page)
+  const errors = page.locator('[data-errors]')
+  await expect(errors).toContainText('1 track tiene un error del sistema.')
+  await page.locator('[data-copy-errors]').click()
+  await expect(page.locator('[data-copy-errors]')).toHaveText('Copiado')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Falta el archivo de audio')
+  await expect(errors.locator('[data-row]')).toHaveCount(0)
+  await page.locator('[data-show-errors]').click()
+  await expect(errors.locator('[data-row]')).toHaveCount(1)
+  await page.locator('[data-show-errors]').click()
+  await expect(errors.locator('[data-row]')).toHaveCount(0)
+})
+
+test('list: «Sacar tracks…» - nothing leaves Rekordbox unless asked, and deleting there needs the typed phrase', async ({ page }) => {
+  const sent: Array<{ url: string; body: unknown }> = []
+  await page.route(/\/(delete-batch|forget-batch)$/, (r) => { sent.push({ url: r.request().url(), body: r.request().postDataJSON() }); return reply(r, { ok: false, message: 'no se saca en esta prueba' }, 500) })
+  const dialog = page.getByRole('dialog', { name: 'Sacar track' })
+  const go = dialog.getByRole('button', { name: 'Sacar', exact: true })
+  const choose = async (): Promise<void> => {
+    await home(page)
+    await page.locator('[data-select-mode]').click()
+    await expect(page.locator('[data-remove-chosen]')).toHaveCount(0)
+    await page.locator('[data-row-check]').nth(0).check()
+    await page.locator('[data-row-check]').nth(1).check()
+    await expect(page.locator('[data-remove-chosen]')).toHaveText('Sacar 2 tracks')
+    await page.locator('[data-remove-chosen]').click()
+    await expect(dialog.getByRole('radio', { name: 'No, solo de PHA' })).toBeChecked({ timeout: LONG })
+  }
+  await choose()
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  expect(sent).toEqual([])
+  await expect(page.locator('[data-row-check]'), 'closing the dialog leaves the selection mode').toHaveCount(0)
+
+  await choose()
+  await dialog.getByText('Entiendo lo que va a pasar').click()
+  await go.click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0]!.url).toMatch(/forget-batch$/)
+
+  sent.length = 0
+  await choose()
+  await dialog.getByRole('radio', { name: 'Sí, también de Rekordbox' }).check()
+  await dialog.getByText('Entiendo lo que va a pasar').click()
+  await expect(go, 'the box alone is not enough').toBeDisabled()
+  await dialog.getByPlaceholder('BORRAR 2').fill('BORRAR 2')
+  await go.click()
+  await expect.poll(() => sent.length).toBeGreaterThan(0)
+  expect(sent[0]!.url).toMatch(/delete-batch$/)
+  expect((sent[0]!.body as { keys: string[] }).keys).toHaveLength(2)
+
+  await home(page)
+  await page.locator('[data-select-mode]').click()
+  await page.locator('[data-select-mode]').click()
+  await expect(page.locator('[data-row-check]')).toHaveCount(0)
+})
+
+// ------------------------------------------------------------------------------------------------- an out-of-date plan
+test('out-of-date plan: opening the track recalculates it on its own; meanwhile only listening and passing on', async ({ page }) => {
+  await home(page)
+  const t = await freshTrack(page, (x) => x.sectionsState !== 'completas')
+  fabricate('stale', t.contentId)
+  await openTrack(page, t)
+  const preparing = page.locator('[data-preparing]')
+  await expect(preparing).toBeVisible()
+  await expect(card(page), 'no question of the old plan').toHaveCount(0)
+  await expect(page.locator('[data-preparing-bar]')).toBeVisible()
+  await preparing.locator('[data-play]').click()
+  await expect(playing(page)).toHaveAttribute('data-playing', 'true', { timeout: 60_000 })
+  await preparing.locator('[data-play]').click()
+  await expect(playing(page)).toHaveAttribute('data-playing', 'false')
+  await expect(page.locator('[data-sections-step]'), 'without pressing anything').toBeVisible({ timeout: LONG })
+  expect((await entryOf(page, t.contentId)).status).toBe('vigente')
+})
+
+test('out-of-date plan: a recalculation that fails says why and can be retried; «Pasar al siguiente» moves on', async ({ page }) => {
+  const asked: string[] = []
+  await page.route('**/api/rekordbox-review/recalculate', (r) => {
+    const id = (r.request().postDataJSON() as { contentId: string }).contentId
+    asked.push(id)
+    return reply(r, { running: null, queued: [], finished: 0, failed: { [id]: 'falla simulada' } })
+  })
+  await home(page)
+  const stale = (await tracks(page)).find((x) => x.status === 'desactualizado' && x.inRekordbox && x.sectionsState !== 'completas') as Row
+  // opened from the whole list (a search would leave it as «1 de 1», with nothing to pass on to)
+  await page.locator(`[data-row=${JSON.stringify(stale.key)}] [data-row-action]`).click()
+  await expect(page.locator('[data-recalc-failed]')).toContainText('falla simulada')
+  const before = asked.length
+  await page.locator('[data-recalc-retry]').click()
+  await expect.poll(() => asked.length).toBeGreaterThan(before)
+  const name = await page.locator('[data-track-name]').innerText()
+  await page.locator('[data-next-track]').click()
+  await expect(page.locator('[data-track-name]')).not.toHaveText(name)
+})
+
+// -------------------------------------------------------------------------------------------- the track and its menu
+test('sections: listen, jump, mark, «No tiene», «Cambiar», marks too close, the keys, and unsaved marks are not lost by accident', async ({ page }) => {
+  const saved: Array<{ items: Array<{ answer: string }> }> = []
+  await page.route('**/api/rekordbox-review/decision', (r) => { saved.push(r.request().postDataJSON() as (typeof saved)[number]); return reply(r, { ok: true, message: 'Guardado (simulado).' }) })
+  await home(page)
+  const t = await freshTrack(page, (x) => x.sectionsState !== 'completas')
+  await openTrack(page, t)
+  const at = page.locator('[data-sections-step]').getByText(/^\d+:\d\d de \d+:\d\d$/)
+  const slot = (i: number): Locator => page.locator('[data-section-slot]').nth(i)
+  await expect(at).toHaveText(/^0:00 de/, { timeout: 120_000 })
+  await page.locator('[data-jump="1"]').click()
+  await expect(at).not.toHaveText(/^0:00 de/)
+  await page.locator('[data-jump="-1"]').click()
+  await expect(at).toHaveText(/^0:0[01] de/)
+  await page.locator('[data-play]').click()
+  await expect(playing(page)).toHaveAttribute('data-playing', 'true', { timeout: 60_000 })
+  await page.locator('[data-play]').click()
+  await expect(playing(page)).toHaveAttribute('data-playing', 'false')
+  // a click on the whole-track rail only moves the player
+  const rail = (await page.locator('[data-rail="overview"]').boundingBox())!
+  await page.mouse.click(rail.x + rail.width * 0.2, rail.y + rail.height / 2)
+  await expect(at).not.toHaveText(/^0:0[01] de/)
+  await expect(page.locator('[data-section-slot][data-status="marcado"]')).toHaveCount(0)
+
+  await expect(page.locator('[data-sections-save]')).toBeDisabled()
+  await slot(0).locator('[data-section-mark]').click()
+  await expect(slot(0)).toHaveAttribute('data-status', 'marcado')
+  await slot(1).locator('[data-section-mark]').click() // in the same place: too close
+  await expect(page.locator('[data-section-confirm]')).toBeVisible()
+  await page.locator('[data-section-confirm-no]').click()
+  await expect(slot(1)).toHaveAttribute('data-status', 'sin_marcar')
+  await slot(1).locator('[data-section-mark]').click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-section-confirm]')).toHaveCount(0)
+  await slot(1).locator('[data-section-mark]').click()
+  await page.locator('[data-section-confirm-yes]').click()
+  await expect(slot(1)).toHaveAttribute('data-status', 'marcado')
+  await slot(1).locator('[data-section-change]').click()
+  await expect(slot(1)).toHaveAttribute('data-status', 'sin_marcar')
+  await slot(1).locator('[data-section-none]').click()
+  await expect(slot(1)).toHaveAttribute('data-status', 'no_existe')
+
+  // leaving with marks that were not saved asks first; refusing stays
+  page.once('dialog', (d) => void d.dismiss())
+  await page.locator('[data-back]').click()
+  await expect(page.locator('[data-sections-step]')).toBeVisible()
+
+  await nothingFocused(page)
+  await page.keyboard.press(' ')
+  await expect(playing(page)).toHaveAttribute('data-playing', 'true', { timeout: 60_000 })
+  await page.keyboard.press(' ')
+  await expect(playing(page)).toHaveAttribute('data-playing', 'false')
+  const where = await at.innerText()
+  await page.keyboard.press('ArrowRight')
+  await expect(at).not.toHaveText(where)
+  await page.keyboard.press('ArrowLeft')
+  for (const key of ['3', '4']) {
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight')
+    await page.keyboard.press(key)
+  }
+  await slot(1).locator('[data-section-change]').click()
+  await page.keyboard.press('n')
+  await expect(slot(1)).toHaveAttribute('data-status', 'no_existe')
+  await expect(page.locator('[data-sections-save]')).toBeEnabled()
+  await nothingFocused(page)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => saved.length).toBe(1)
+  expect(saved[0]!.items.map((i) => i.answer)).toEqual(['marcado', 'no_existe', 'marcado', 'marcado'])
+})
+
+test('menu ⋯: remove a cue and put it back, what PHA decided, change the sections, take the track out', async ({ page }) => {
+  await home(page)
+  const t = await freshTrack(page, (x) => x.proposedCues > 3)
+  await markSections(page, t.contentId)
+  await openTrack(page, t)
+  const more = page.locator('[data-more]')
+  const panel = page.locator('[data-side-panel]')
+  const cues = async (): Promise<number> => (await entryOf(page, t.contentId)).proposedCues
+
+  await more.click()
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+  const dots = (await more.boundingBox())!
+  await page.mouse.click(dots.x + dots.width / 2, dots.y + dots.height / 2) // a second click on «⋯» lands on what closes the menu
+  await expect(page.locator('[role="menu"]')).toHaveCount(0)
+
+  const before = await cues()
+  await more.click(); await page.locator('[data-menu="cue"]').click()
+  await expect(panel).toBeVisible()
+  await panel.locator('[data-cue-delete]').nth(1).click()
+  await expect(panel.locator('[data-cue-undelete]').first(), 'it can be put back').toBeVisible({ timeout: LONG })
+  await expect.poll(cues, { timeout: LONG }).not.toBe(before)
+  await panel.locator('[data-cue-undelete]').first().click()
+  await expect(panel.locator('[data-cue-undelete]')).toHaveCount(0, { timeout: LONG })
+  await expect.poll(cues, { timeout: LONG }).toBe(before)
+  await page.locator('[data-panel-close]').click()
+  await expect(panel).toHaveCount(0)
+
+  await more.click(); await page.locator('[data-menu="decidido"]').click()
+  await expect(panel).toBeVisible()
+  await page.locator('[data-panel-close]').click()
+  await expect(panel).toHaveCount(0)
+
+  await more.click(); await page.locator('[data-menu="secciones"]').click()
+  await expect(page.locator('[data-sections-step]')).toBeVisible()
+  await more.click(); await page.locator('[data-menu="volver-paso"]').click()
+  await expect(page.locator('[data-sections-step]')).toHaveCount(0)
+
+  await more.click(); await page.locator('[data-menu="sacar"]').click()
+  const dialog = page.getByRole('dialog', { name: 'Sacar track' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
+test('too many cues: the only step is choosing which to remove', async ({ page }) => {
+  await home(page)
+  const t = await freshTrack(page)
+  await markSections(page, t.contentId)
+  await alter<{ tracks: Row[] }>(page, 'review-list', (body) => {
+    const mine = body.tracks.find((x) => x.contentId === t.contentId)!
+    mine.flags = [...mine.flags, { code: 'OVER_LIMIT', severity: 'review', reason_es: 'Más de 10 cues', data: {} }]
+  })
+  await alter<{ questions: Q[] }>(page, 'question-list', (body) => { body.questions = body.questions.filter((q) => q.contentId !== t.contentId) })
+  await openTrack(page, t)
+  await expect(screen(page)).toHaveAttribute('data-step-kind', 'cues')
+  await page.locator('[data-choose-cues]').click()
+  await expect(page.locator('[data-side-panel] [data-cue-delete]').first()).toBeVisible()
+  await page.locator('[data-panel-close]').click()
+})
+
+// ----------------------------------------------------------------------------------------------------------- questions
+test('voice: listen to the stretch, «Sí», «No», «Que decida PHA», their keys, one by one, «Deshacer» and Ctrl+Z', async ({ page }) => {
+  await home(page)
+  const voice = (_: Row, qs: Q[]): boolean => qs.some((q) => q.kind === 'voz') && !qs.some((q) => q.kind === 'grilla' || q.kind === 'compas')
+  for (const [option, key] of [['si', 's'], ['no', 'n'], ['no_se_puede', 'd']] as const) {
+    const t = await freshTrack(page, voice)
+    await markSections(page, t.contentId)
+    await openTrack(page, t)
+    await expect(card(page)).toHaveAttribute('data-kind', 'voz')
+    const open = (await questionsOf(page, t.contentId)).length
+    const decided = live(t.contentId)
+
+    const listen = page.locator('[data-listen]')
+    await expect(listen).toContainText(/Escuchar \d+:\d\d a \d+:\d\d/)
+    await listen.click()
+    await expect(playing(page)).toHaveAttribute('data-playing', 'true', { timeout: 60_000 })
+    await listen.click()
+    await expect(playing(page)).toHaveAttribute('data-playing', 'false')
+    await nothingFocused(page)
+    await page.keyboard.press('r')
+    await expect(playing(page)).toHaveAttribute('data-playing', 'true', { timeout: 60_000 })
+    await page.keyboard.press(' ')
+    await expect(card(page).locator('[data-answer-effect]')).toHaveCount(3)
+
+    await answer(page, option, option)
+    expect(live(t.contentId), 'the answer is stored').toBeGreaterThan(decided)
+    expect((await questionsOf(page, t.contentId)).length).toBeLessThan(open)
+
+    await page.locator('[data-undo]').first().click()
+    await settled(page)
+    expect(live(t.contentId), '«Deshacer» takes it back').toBe(decided)
+    await expect(card(page)).toBeVisible()
+    await nothingFocused(page)
+    await page.keyboard.press(key)
+    await settled(page)
+    expect(live(t.contentId), 'the key answers too').toBeGreaterThan(decided)
+    await page.keyboard.press('Control+z')
+    await settled(page)
+    expect(live(t.contentId), 'Ctrl+Z takes it back').toBe(decided)
+  }
+  const grouped = await freshTrack(page, voice)
+  await markSections(page, grouped.contentId)
+  await openTrack(page, grouped)
+  if (await card(page).locator('[data-answer="split"]').count()) {
+    await card(page).locator('[data-answer="split"]').click()
+    await expect(page.locator('[data-question-card][data-group]')).toHaveCount(0)
+  } else test.info().annotations.push({ type: 'note', description: 'no adjacent voice stretches on the chosen track' })
+})
+
+test('phrase: only after the sections, when the marks disagree - keep it, move it, or close it', async ({ page }) => {
+  await home(page)
+  const calm = (_: Row, qs: Q[]): boolean => !qs.some((q) => q.kind === 'grilla' || q.kind === 'compas')
+  const fourth = async (key: string): Promise<number> => (await post<{ sections: { slots: Array<{ ms: number }> } }>(page, 'preview', { key })).sections.slots[3]!.ms
+  for (const how of ['keep', 'move'] as const) {
+    const t = await freshTrack(page, calm)
+    await markSections(page, t.contentId, [0, 0, 0, 4])
+    await openTrack(page, t)
+    await expect(card(page)).toHaveAttribute('data-kind', 'frase')
+    const before = await fourth(t.key)
+    await answer(page, 'candidate', how === 'keep' ? 'candidate-0' : 'move')
+    expect((await questionsOf(page, t.contentId)).filter((q) => q.kind === 'frase'), 'asked once').toEqual([])
+    if (how === 'keep') expect(await fourth(t.key)).toBe(before)
+    else expect(await fourth(t.key)).not.toBe(before)
+  }
+  const split = await freshTrack(page, calm)
+  await markSections(page, split.contentId, [0, 0, 4, 4])
+  await openTrack(page, split)
+  await expect(card(page)).toHaveAttribute('data-kind', 'frase')
+  await answer(page, 'no_se_puede', 'close')
+  expect((await questionsOf(page, split.contentId)).filter((q) => q.kind === 'frase')).toEqual([])
+})
+
+test('compás: each candidate, «fix the grid» and closing it', async ({ page }) => {
+  await home(page)
+  const donor = fabricate('donor').contentId as string
+  const t = await freshTrack(page, (x, qs) => x.contentId !== donor && !qs.some((q) => q.kind === 'grilla'))
+  const file = join(DECISIONS, `${t.contentId}.json`)
+  const original = existsSync(file) ? readFileSync(file) : null
+  for (const [option, button] of [['candidate', 'candidate-0'], ['candidate', 'candidate-1'], ['no_se_puede', 'close'], ['fix_grid', 'fix_grid']] as const) {
+    if (original) cpSync(join(DECISIONS_SOURCE, `${t.contentId}.json`), file)
+    else rmSync(file, { force: true })
+    fabricate('recompute', t.contentId)
+    fabricate('block', t.contentId, donor)
+    await openTrack(page, t)
+    await expect(card(page)).toHaveAttribute('data-kind', 'compas')
+    await answer(page, option, button)
+    if (option !== 'fix_grid') expect((await questionsOf(page, t.contentId)).filter((q) => q.kind === 'compas'), `${button} closes it`).toEqual([])
+  }
+})
+
+test('shifted grid: it goes first; «Dejarla así» leaves it and «Ya la corregí» measures again', async ({ page }) => {
+  await home(page)
+  for (const button of ['dejar_asi', 'fix_grid'] as const) {
+    const t = await freshTrack(page, (_, qs) => !qs.some((q) => q.kind === 'compas'))
+    fabricate('gridoffset', t.contentId, 'fresh') // the plan says the kicks are 115 ms off the grid
+    await openTrack(page, t)
+    await expect(screen(page)).toHaveAttribute('data-step-kind', 'grilla')
+    await expect(page.locator('[data-grid-steps]')).toContainText('0:00,000')
+    // «I fixed it»: a corrected grid makes the plan out of date, so it is measured again (here the grid did not move)
+    if (button === 'fix_grid') fabricate('stale', t.contentId)
+    await answer(page, button, button)
+    await expect(page.locator('[data-question-card][data-kind="grilla"]')).toHaveCount(0)
+    expect((await questionsOf(page, t.contentId)).filter((q) => q.kind === 'grilla')).toEqual([])
+  }
+})
+
+// --------------------------------------------------------------------------------------------- a new track, to the end
+test('a new track: prepared, sections, questions, written, «Completo» - stays so when recalculated, and a write can be undone', async ({ page }) => {
+  await home(page)
+  // «new music» is a track of the new folder: its plan is the one PHA computes on its own
+  const t = (await tracks(page)).find((x) => x.source === 'new' && (x.status === 'vigente' || x.status === 'desactualizado') && x.inRekordbox && x.hasGrid && x.sectionsState !== 'completas' && !x.manualEdit && !x.audioMissing && !used.has(x.contentId)) as Row
+  expect(t, 'the sandbox has a track from the new folder').toBeTruthy()
+  used.add(t.contentId)
+  fabricate('unplan', t.contentId)
+
+  // the server may compute it again on its own before the screen finishes loading, so what the screen is told is held
+  // at «no plan yet» (what the server answers until then) for this one look
+  let held = true
+  await alter<{ tracks: Array<Row & { planMissing?: boolean }> }>(page, 'review-list', (body) => {
+    if (!held) return
+    const mine = body.tracks.find((x) => x.contentId === t.contentId)!
+    mine.status = 'pendiente_de_reanalisis'
+    mine.planMissing = true
+  })
+  await home(page)
+  await expect(page.locator('[data-preparing-line]'), 'waiting for its plan').toBeVisible()
+  await expect(page.locator('[data-errors]'), 'is not a system error').toHaveCount(0)
+  held = false
+  await post(page, 'recalculate', { contentId: t.contentId }) // what the server does on its own when an analysis finishes
+  await expect.poll(async () => (await entryOf(page, t.contentId)).status, { timeout: LONG }).toBe('vigente')
+
+  await openTrack(page, t)
+  await expect(page.locator('[data-sections-step]').getByText(/^0:00 de/)).toBeVisible({ timeout: 120_000 })
+  for (const key of ['1', '2', '3', '4']) {
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight')
+    await page.keyboard.press(key)
+  }
+  await page.locator('[data-sections-save]').click()
+  await expect(page.locator('[data-sections-step]')).toHaveCount(0, { timeout: LONG })
+  await page.waitForTimeout(3000)
+  for (let i = 0; i < 20 && (await card(page).count()); i++) {
+    const kind = await card(page).getAttribute('data-kind')
+    await card(page).locator(kind === 'voz' ? '[data-answer="no"]' : '[data-answer="candidate-0"]').click()
+    await settled(page)
+  }
+  await expect(page.locator('[data-ready]')).toBeVisible()
+  await page.locator('[data-ready] [data-play]').click()
+  await expect(playing(page)).toHaveAttribute('data-playing', 'true', { timeout: 60_000 })
+  await page.locator('[data-ready] [data-play]').click()
+  await page.locator('[data-see-ready]').click()
+
+  await expect(page.locator('[data-write-screen]')).toBeVisible()
+  const confirm = page.locator('[data-write-confirm]')
+  await expect(confirm, 'not without the backup').toBeDisabled()
+  const stages = page.locator('[data-write-stage]')
+  if (await stages.count()) {
+    await page.locator('[data-write-stage="uno"]').click()
+    await expect(page.locator('[data-write-row]')).toHaveCount(1)
+    await page.locator('[data-write-stage="diez"]').click()
+    await page.locator('[data-write-stage="todos"]').click()
+  }
+  await page.locator('[data-write-row] [data-row-open]').first().click()
+  await expect(screen(page)).toBeVisible()
+  await page.locator('[data-see-ready]').click()
+  if (await stages.count()) await page.locator('[data-write-stage="todos"]').click()
+  await expect(page.locator(`[data-write-row=${JSON.stringify(t.key)}]`)).toBeVisible()
+  await page.locator('[data-write-backup]').check()
+  await confirm.click()
+  await expect(page.locator('[data-write-result]')).toContainText('0 sin escribir', { timeout: LONG })
+  const inRekordbox = fabricate('livecues', t.contentId) as unknown as { memory: number[]; hot: Record<string, number> }
+  expect(inRekordbox.memory.length).toBeGreaterThan(0)
+  expect(Object.keys(inRekordbox.hot).length).toBeGreaterThan(0)
+
+  await openTrack(page, t)
+  await expect(page.locator('[data-complete]')).toBeVisible()
+  await expect(page.locator('[data-summary="En Rekordbox"]')).toContainText('escrito hoy a las')
+  await page.locator('[data-back-bottom]').click()
+  await expect(page.locator('[data-prepare-list]')).toBeVisible()
+
+  // out of date with nothing visible changing: still «Completos», and opening it recalculates and leaves it complete
+  fabricate('stale', t.contentId)
+  await home(page)
+  await page.locator('[data-count="completos"]').click()
+  await expect(page.locator(`[data-row=${JSON.stringify(t.key)}]`)).toBeVisible()
+  await openTrack(page, t)
+  await expect.poll(async () => (await entryOf(page, t.contentId)).status, { timeout: LONG }).toBe('vigente')
+  await expect(page.locator('[data-complete]')).toBeVisible({ timeout: LONG })
+
+  // a hot cue moved by hand in Rekordbox stops the track; «Tomar mi cambio» makes it the mark
+  fabricate('movehotcue', t.contentId, 'B', String(inRekordbox.hot['2']! + 3000)) // pad B (Kind 2), still before the next one
+  await openTrack(page, t)
+  await expect(screen(page)).toHaveAttribute('data-step-kind', 'manual')
+  await page.locator('[data-take-hotcue]').click()
+  await expect(page.locator('[data-take-hotcue-result]')).toContainText('nueva marca', { timeout: 120_000 })
+
+  // «Deshacer la última escritura»: asks, can be cancelled, and puts Rekordbox back
+  await home(page)
+  await page.locator('[data-count="listos"]').click()
+  const undo = page.locator('[data-undo-write-open]')
+  await undo.click()
+  await page.getByRole('dialog', { name: 'Deshacer la última escritura' }).getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page.locator('[data-undo-write-confirm]')).toHaveCount(0)
+  await undo.click()
+  await page.locator('[data-undo-write-confirm]').click()
+  await expect(page.locator('[data-undo-write-result]')).toBeVisible({ timeout: LONG })
+})
+
+test('write screen with only the loop playlists behind: its button writes those and no cues', async ({ page }) => {
+  const sent: string[] = []
+  await alter<{ outdated: boolean }>(page, 'loop-playlists-state', (body) => { body.outdated = true })
+  await alter<{ tracks: Array<{ wouldWrite?: boolean }> }>(page, 'review-list', (body) => { for (const x of body.tracks) x.wouldWrite = false })
+  await page.route('**/api/rekordbox-review/loop-playlists-write', (r) => { sent.push((r.request().postDataJSON() as { dryRun?: boolean }).dryRun ? 'dry' : 'real'); return reply(r, { ok: false, message: 'no se escribe en esta prueba' }, 500) })
+  await page.route('**/api/rekordbox-review/write', (r) => { sent.push('cues'); return reply(r, { ok: false }, 500) })
+  await home(page)
+  await page.locator('[data-count="listos"]').click()
+  const button = page.locator('[data-write-confirm]')
+  await expect(button).toContainText('playlists de loops', { timeout: LONG })
+  await page.locator('[data-write-backup]').check()
+  await button.click()
+  await expect(page.locator('[data-loops-result]')).toContainText('no se escribe en esta prueba', { timeout: LONG })
+  expect(sent).toEqual(['dry'])
+})
+
+test('every kind of question and every answer the backend declares was clicked for real', async ({ page }) => {
+  const declared = await get<{ optionsByKind: Record<string, string[]> }>(page, 'question-list')
+  expect(Object.keys(declared.optionsByKind).sort(), 'a new kind of question needs a test here').toEqual([...DUDA_KINDS].sort())
+  const missing = Object.entries(declared.optionsByKind).flatMap(([k, options]) => options.map((o) => `${k}:${o}`)).filter((x) => !exercised.has(x))
+  expect(missing, 'declared by the backend but not clicked').toEqual([])
+})
+
+// ------------------------------------------------------------------------------------------------ outside this redesign
+
+test('Preparar · «Sin analizar»: search again, select, analyse the selected and all, and «Actualizar» scans the folder again', async ({ page }) => {
   const added: Array<{ items: Array<{ audioPath: string; label: string }> }> = []
   const tracks = [1, 2, 3].map((i) => ({ content_id: `9000${i}`, path: `C:\\fixture\\sin-analizar-${i}.wav`, title: `Sin analizar ${i}`, artist: 'PHA' }))
   let searches = 0
-  await page.route('**/api/rekordbox-review/unanalyzed-tracks', (r) => { searches++; return json(r, { ok: true, rekordboxOpen: false, available: true, tracks }) })
-  await page.route('**/api/pha-analysis/queue/add', (r) => { added.push(r.request().postDataJSON() as (typeof added)[number]); return json(r, { ok: true }, 202) })
+  await page.route('**/api/rekordbox-review/unanalyzed-tracks', (r) => { searches++; return reply(r, { ok: true, rekordboxOpen: false, available: true, tracks }) })
+  await page.route('**/api/pha-analysis/queue/add', (r) => { added.push(r.request().postDataJSON() as (typeof added)[number]); return reply(r, { ok: true }, 202) })
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await nav(page, 'Preparar').click()
-  await page.locator('main button', { hasText: /^Sin analizar$/ }).click()
+  await page.locator('[data-unanalyzed]').click()
   await expect(page.getByText('Tracks de Rekordbox sin analizar (3)')).toBeVisible({ timeout: 60_000 })
 
   const before = searches
@@ -44,11 +677,10 @@ test('Preparar · «Sin analizar»: search again, select, analyse the selected a
   await expect(page.getByText('3 tracks en la cola: mirá el progreso abajo.')).toBeVisible()
   expect(added.at(-1)?.items).toHaveLength(3)
 
-  // «Volver a revisar la carpeta» scans the library folder again and says what it found
-  const scan = page.getByRole('button', { name: 'Volver a revisar la carpeta' })
-  await scan.click()
-  await expect(scan, 'the scan finishes').toBeEnabled({ timeout: 120_000 })
-  expect(problems).toEqual([])
+  // «Actualizar» also scans the library folder again
+  const scanned = page.waitForResponse((r) => r.url().includes('/library-scan'), { timeout: 120_000 })
+  await page.locator('[data-refresh]').click()
+  expect((await scanned).ok()).toBe(true)
 })
 
 test('Ajustes · «Revisar el sistema»: run the check and open the list of backups', async ({ page }) => {
@@ -67,374 +699,3 @@ test('Ajustes · «Revisar el sistema»: run the check and open the list of back
   } else test.info().annotations.push({ type: 'note', description: 'the sandbox has no backups yet: the list button is not offered' })
 })
 
-const rows = (page: Page): Locator => page.locator('[data-review-view] [data-track-row]')
-async function openZone(page: Page, z: 'revisar' | 'escribir' | 'avisos'): Promise<void> {
-  if ((await page.locator(`[data-zone="${z}"]`).count()) === 0) await nav(page, 'Preparar').click()
-  await page.waitForFunction(() => { const n = document.querySelector('[data-zone="revisar"] [data-zone-count]'); return !!n && n.textContent !== '…' }, null, { timeout: 300_000 })
-  await page.locator(`[data-zone="${z}"]`).click()
-  await expect(page.locator(`[data-review-view="${z}"]`)).toBeVisible()
-}
-
-test('Preparar · list: «Actualizar», «Filtros», playlists, kind chips, «Empezar a responder» and the question controls', async ({ page }) => {
-  const problems = problemsOf(page)
-  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await nav(page, 'Preparar').click()
-  await openZone(page, 'revisar')
-  const refresh = page.getByRole('button', { name: /^(Actualizar|Actualizando…)$/ })
-  await refresh.click()
-  await expect(page.getByRole('button', { name: 'Actualizar', exact: true }), 'the refresh finishes').toBeEnabled({ timeout: 300_000 })
-
-  // «Filtros» opens the playlist buttons; choosing one narrows the list, «Todas» brings everything back
-  const filters = page.getByRole('button', { name: /^Filtros/ })
-  await filters.click()
-  await expect(filters).toHaveAttribute('aria-expanded', 'true')
-  await expect(rows(page).first()).toBeVisible({ timeout: 120_000 })
-  const all = await rows(page).count()
-  const todas = page.locator('button:not([data-filter-pill])', { hasText: /^Todas \(\d+\)$/ })
-  await expect(todas).toBeVisible()
-  const groups = todas.locator('xpath=following-sibling::button')
-  expect(await groups.count(), 'the playlists of the library are offered').toBeGreaterThan(0)
-  const narrowed: number[] = []
-  for (let i = 0; i < Math.min(await groups.count(), 4); i++) {
-    await groups.nth(i).click()
-    narrowed.push(await rows(page).count())
-    expect(narrowed.at(-1)!, 'a playlist never shows more than the whole list').toBeLessThanOrEqual(all)
-  }
-  await todas.click()
-  await expect(rows(page), '«Todas» brings every track back').toHaveCount(all)
-  await filters.click()
-  await expect(filters).toHaveAttribute('aria-expanded', 'false')
-
-  // every kind chip of the zone card opens that kind of question; each question has its own controls
-  const seen: string[] = []
-  const chips = await page.locator('[data-zone-kind]').evaluateAll((els) => els.map((e) => e.getAttribute('data-zone-kind')))
-  for (const kind of chips) {
-    await page.locator(`[data-zone-kind="${kind}"]`).click()
-    const start = page.locator('[data-start-queue]')
-    if (await start.count()) await start.click()
-    else await rows(page).first().click()
-    const card = page.locator('[data-question-card]').first()
-    if (!(await card.count())) continue
-    seen.push(kind as string)
-    const listen = card.locator('[data-answer="listen"]')
-    if (await listen.count()) {
-      await listen.click(); await card.locator('[data-answer="replay"]').click()
-    }
-    if (kind === 'frase') {
-      await card.locator('[data-frase-sections]').click()
-      await expect(page.locator('[data-sections-draft], [data-sections-panel], [data-section-slot]').first(), 'the sections panel opens').toBeVisible({ timeout: 60_000 })
-    }
-    if (kind === 'over_limit') {
-      await card.locator('[data-answer="open_cues"]').click()
-      await expect(page.getByRole('complementary', { name: 'Cues del track' })).toBeVisible()
-      await page.getByRole('complementary', { name: 'Cues del track' }).click({ position: { x: 4, y: 4 } }) // the backdrop closes it
-      await expect(page.getByRole('complementary', { name: 'Cues del track' })).toHaveCount(0)
-    }
-    if (kind === 'voz' && (await card.locator('[data-answer="split"]').count())) {
-      await card.locator('[data-answer="split"]').click()
-      await expect(page.locator('[data-question-card][data-group]'), 'split: no longer a group').toHaveCount(0)
-    }
-  }
-  test.info().annotations.push({ type: 'kinds', description: seen.join(',') })
-  expect(seen.length, 'at least one kind of question was reachable').toBeGreaterThan(0)
-  expect(problems).toEqual([])
-})
-
-test('Preparar · open track: previous/next, player (listen full, CUE, jumps, Secciones), cues panel, help and «Sacar track»', async ({ page }) => {
-  const problems = problemsOf(page)
-  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await nav(page, 'Preparar').click()
-  await openZone(page, 'escribir')
-  await expect(rows(page).first()).toBeVisible({ timeout: 120_000 })
-  expect(await rows(page).count()).toBeGreaterThan(2)
-  await rows(page).first().click()
-  const name = page.locator('[data-track-name]').first()
-  await expect(name).toBeVisible({ timeout: 60_000 })
-  const first = (await name.innerText()).trim()
-  await expect(page.locator('[data-nav-prev]'), 'the first track has no previous').toBeDisabled()
-  await page.locator('[data-nav-next]').click()
-  await expect.poll(async () => (await name.innerText()).trim()).not.toBe(first)
-  await page.locator('[data-nav-prev]').click()
-  await expect.poll(async () => (await name.innerText()).trim()).toBe(first)
-
-  // the player of the track
-  const full = page.getByRole('button', { name: 'Escuchar completo' })
-  await expect(full).toBeVisible({ timeout: 60_000 })
-  await full.click()
-  await expect(page.getByRole('button', { name: 'Volver al fragmento' })).toBeVisible()
-  await expect(page.getByText('Reproduciendo el track completo.')).toBeVisible()
-  await page.getByRole('button', { name: 'Volver al fragmento' }).click()
-  await expect(page.getByText(/Fragmento alrededor del primer cue/)).toBeVisible()
-  // in the full-track mode the seek bar is the position: the jumps move it by bars, forwards and back
-  await full.click()
-  const seekBar = page.locator('[data-review-view] input[type="range"]').first()
-  await expect(seekBar).toBeEnabled({ timeout: 60_000 })
-  const pos = async (): Promise<number> => Number(await seekBar.inputValue())
-  await seekBar.fill('300')
-  const rail = page.locator('[data-rail="detail"]').first()
-  await expect(rail).toBeVisible()
-  // each jump goes to the first cue ± that many bars (not relative to where the player is): the four land in order
-  const landed: Record<string, number> = {}
-  for (const j of ['◀◀ −8 compases', '◀ −4 compases', '+4 compases ▶', '+8 compases ▶▶']) {
-    await page.getByRole('button', { name: j }).click()
-    await page.waitForTimeout(400)
-    landed[j] = await pos()
-  }
-  expect(landed['◀ −4 compases']!, '−4 is after −8').toBeGreaterThanOrEqual(landed['◀◀ −8 compases']!)
-  expect(landed['+4 compases ▶']!, '+4 is after −4').toBeGreaterThan(landed['◀ −4 compases']!)
-  expect(landed['+8 compases ▶▶']!, '+8 is after +4').toBeGreaterThan(landed['+4 compases ▶']!)
-  await page.getByRole('button', { name: 'CUE', exact: true }).click() // snaps to the nearest beat without playing
-  const b = (await rail.boundingBox())!
-  const dragFrom = await pos()
-  await page.mouse.move(b.x + b.width * 0.7, b.y + b.height / 2)
-  await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.3, b.y + b.height / 2, { steps: 5 }); await page.mouse.up()
-  await expect.poll(async () => Math.abs((await pos()) - dragFrom), 'dragging the waveform moves the position').toBeGreaterThan(0)
-  await page.getByRole('button', { name: 'Volver al fragmento' }).click()
-  const sections = page.locator('[data-sections-toggle]')
-  if (await sections.count()) {
-    await sections.click()
-    await expect(sections).toHaveText('Salir de Secciones')
-    await sections.click()
-    await expect(sections).toHaveText('Secciones')
-  }
-
-  // the cues panel: opens, its box swallows clicks, the backdrop closes it
-  const panel = page.getByRole('complementary', { name: 'Cues del track' })
-  await page.locator('[data-cues-panel-open]').click()
-  await expect(panel).toBeVisible()
-  await panel.getByText('Cues del track').click() // inside: stays open
-  await expect(panel).toBeVisible()
-  await panel.click({ position: { x: 4, y: 4 } })
-  await expect(panel).toHaveCount(0)
-
-  // «?» help
-  const help = page.getByRole('button', { name: /./ }).filter({ hasText: /^\?$/ }).first()
-  if (await help.count()) {
-    await help.click()
-    await expect(help).toHaveAttribute('aria-expanded', 'true')
-    await help.click()
-    await expect(help).toHaveAttribute('aria-expanded', 'false')
-  }
-
-  // «Escribir en Rekordbox» of the open track asks the server for the plan of THAT track alone (stopped here: nothing is written)
-  const planRequests: Array<{ keys: string[]; confirm?: boolean }> = []
-  await page.route('**/api/rekordbox-review/write', (r) => { planRequests.push(r.request().postDataJSON() as (typeof planRequests)[number]); return json(r, { message: 'plan simulado: no se escribe' }, 500) })
-  const write = page.getByRole('button', { name: 'Escribir en Rekordbox', exact: true }).first()
-  if (await write.isEnabled()) {
-    await write.click()
-    await expect.poll(() => planRequests.length).toBeGreaterThan(0)
-    expect(planRequests[0]!.keys, 'only the open track').toHaveLength(1)
-    expect(planRequests.some((q) => q.confirm), 'nothing was confirmed for writing').toBe(false)
-  }
-
-  // «Sacar track» of the open track: asks, and cancelling removes nothing
-  await page.getByRole('button', { name: 'Sacar track', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Sacar track' })
-  await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Cancelar' }).click()
-  await expect(dialog).toHaveCount(0)
-  await expect(name).toHaveText(first)
-  expect(problems).toEqual([])
-})
-
-test('Preparar · «Sacar track» that fails says so and closes with «Cerrar»; a track over the limit offers «Elegir cues a quitar»', async ({ page }) => {
-  const problems = problemsOf(page)
-  // the server refuses every removal: nothing real is removed
-  await page.route(/\/(delete-batch|forget-batch)$|\/api\/tracks\/[^/]+\/remove$/, (r) => json(r, { ok: false, message: 'no se pudo sacar (simulado)' }, 500))
-  // one track reported over the limit, as the backend flags it when compression found no fit
-  await page.route('**/api/rekordbox-review/review-list', async (route) => {
-    const res = await route.fetch()
-    const body = (await res.json()) as { tracks: Array<{ status: string; flags: unknown[]; proposedCues: number; name: string }> }
-    const t = (body.tracks ?? []).find((x) => x.status === 'vigente')
-    if (t) { t.flags = [...t.flags, { code: 'OVER_LIMIT', severity: 'review', reason_es: 'Más de 10 cues', data: {} }]; t.proposedCues = 12 }
-    return route.fulfill({ response: res, json: body })
-  })
-  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await nav(page, 'Preparar').click()
-  await openZone(page, 'revisar')
-  const chip = page.locator('[data-zone-kind="over_limit"]')
-  await expect(chip, 'the track over the limit is a question of its own kind').toBeVisible({ timeout: 120_000 })
-  await chip.click()
-  await rows(page).first().click()
-  const card = page.locator('[data-question-card][data-kind="over_limit"]')
-  for (let i = 0; i < 14 && (await card.count()) === 0; i++) { // the track may have other questions first
-    const next = page.locator('[data-queue-next]')
-    if (!(await next.count()) || !(await next.isEnabled())) break
-    await next.click(); await page.waitForTimeout(250)
-  }
-  await expect(card).toBeVisible({ timeout: 60_000 })
-  await card.locator('[data-answer="open_cues"]').click()
-  const panel = page.getByRole('complementary', { name: 'Cues del track' })
-  await expect(panel).toBeVisible()
-  await panel.getByRole('button', { name: '✕ Cerrar' }).click()
-  await expect(panel).toHaveCount(0)
-
-  await page.getByRole('button', { name: 'Sacar track', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Sacar track' })
-  await expect(dialog.getByRole('button', { name: 'Sacar', exact: true })).toBeDisabled({ timeout: 120_000 })
-  await dialog.getByText('Entiendo lo que va a pasar').click()
-  await dialog.getByRole('button', { name: 'Sacar', exact: true }).click()
-  await expect(dialog.getByText(/no se pudo sacar \(simulado\)/)).toBeVisible({ timeout: 60_000 })
-  await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click()
-  await expect(dialog).toHaveCount(0)
-  expect(problems).toEqual([])
-})
-
-test('Preparar · Avisos: «Sacar» on a track that is not in Rekordbox asks first and cancelling removes nothing', async ({ page }) => {
-  const problems = problemsOf(page)
-  const removals: string[] = []
-  await page.route(/\/(delete-batch|forget-batch)$|\/api\/tracks\/[^/]+\/remove$/, (r) => { removals.push(r.request().url()); return json(r, { ok: false, message: 'no se saca en esta prueba' }, 500) })
-  // one track reported as never imported to Rekordbox, the way the backend labels it
-  await page.route('**/api/rekordbox-review/review-list', async (route) => {
-    const res = await route.fetch()
-    const body = (await res.json()) as { tracks: Array<{ status: string; name: string }> }
-    for (const t of (body.tracks ?? []).filter((x) => x.status === 'vigente')) t.status = 'no_importado_a_rekordbox' // some of them have questions: those stay questions
-    return route.fulfill({ response: res, json: body })
-  })
-  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await nav(page, 'Preparar').click()
-  const pill = page.locator('[data-zone-aviso="sin_importar"]') // the zone card offers each kind of aviso as a button
-  await expect(pill).toBeVisible({ timeout: 120_000 })
-  await pill.click()
-  await openZone(page, 'avisos')
-  const sacar = page.locator('[data-track-row] [role="button"]', { hasText: 'Sacar' }).first()
-  await expect(sacar, 'a track not imported to Rekordbox can be taken out from the list').toBeVisible({ timeout: 120_000 })
-  await sacar.click()
-  const dialog = page.getByRole('dialog', { name: /^Sacar/ })
-  await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Cancelar' }).click()
-  await expect(dialog).toHaveCount(0)
-  await sacar.focus(); await page.keyboard.press('Enter') // the keyboard opens it too
-  await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Cancelar' }).click()
-  expect(removals, 'cancelling removes nothing').toEqual([])
-  expect(problems).toEqual([])
-})
-
-test('Preparar · «Ver cambios — por tus respuestas de voz» opens and closes the list of what the voice answers changed', async ({ page }) => {
-  const problems = problemsOf(page)
-  // as if the plan before the voice answers had no cues: every cue of today's plan appeared with them
-  await page.route('**/api/rekordbox-review/preview', async (route) => {
-    const res = await route.fetch()
-    const body = (await res.json()) as Record<string, unknown>
-    if (route.request().method() === 'POST' && Array.isArray(body.after)) body.vocalBefore = []
-    return route.fulfill({ response: res, json: body })
-  })
-  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await nav(page, 'Preparar').click()
-  await openZone(page, 'escribir')
-  await rows(page).first().click()
-  const toggle = page.getByRole('button', { name: /^Ver cambios \(\d+\)/ })
-  await expect(toggle).toBeVisible({ timeout: 120_000 })
-  await toggle.click()
-  await expect(page.getByText('apareció').first()).toBeVisible()
-  await toggle.click()
-  await expect(page.getByText('apareció')).toHaveCount(0)
-  expect(problems).toEqual([])
-})
-
-test('Preparar · panel «Secciones de energía» with the mouse: Marcar acá, No la tiene, Quitar, marks too close, Guardar y siguiente, Salir', async ({ page }) => {
-  const problems = problemsOf(page)
-  const saved: Array<{ kind: string; items?: Array<{ tipo: string; answer: string }> }> = []
-  await page.route('**/api/rekordbox-review/decision', (r) => {
-    const body = r.request().postDataJSON() as (typeof saved)[number]
-    if (body.kind !== 'secciones') return r.continue()
-    saved.push(body)
-    return json(r, { ok: true, message: 'Guardado (simulado en la prueba).' })
-  })
-  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await nav(page, 'Preparar').click()
-  await openZone(page, 'revisar')
-  await page.waitForFunction(() => ![...document.querySelectorAll('main button')].some((b) => (b as HTMLElement).innerText.includes('Actualizando')), null, { timeout: 300_000 })
-  await page.waitForTimeout(1500)
-  await page.locator('[data-sections-session]').click()
-  const name = page.locator('[data-track-name]').first()
-  await expect(name).toBeVisible({ timeout: 60_000 })
-  const first = (await name.innerText()).trim()
-  if (!(await page.locator('[data-sections-panel]').count())) await page.locator('[data-sections-toggle]').click()
-  await expect(page.locator('[data-sections-panel]')).toBeVisible()
-  const slot = (tipo: string): Locator => page.locator(`[data-section-slot="${tipo}"]`)
-  const value = async (tipo: string): Promise<string> => (await slot(tipo).locator('[data-section-value]').innerText()).trim()
-  const T = ['intro_buildup', 'buildup_main', 'main_builddown', 'builddown_outro']
-  await expect(slot(T[0]!).getByRole('button', { name: /^Marcar acá/ }), 'the blocks have loaded').toBeEnabled({ timeout: 90_000 })
-  await page.waitForFunction(() => { const m = [...document.body.innerText.matchAll(/(\d+:\d{2}) \/ (\d+:\d{2})/g)]; return m.length > 0 && m.every((x) => x[2] !== '0:00') }, null, { timeout: 180_000 })
-  const overview = page.locator('[data-rail="overview"]').first()
-  const goTo = async (frac: number): Promise<void> => { const b = (await overview.boundingBox())!; await overview.click({ position: { x: b.width * frac, y: b.height / 2 } }); await page.waitForTimeout(500) }
-  const markHere = (i: number): Promise<void> => slot(T[i]!).getByRole('button', { name: /^Marcar acá/ }).click()
-
-  await goTo(0.1); await markHere(0)
-  expect(await value(T[0]!), '«Marcar acá» marks where the line is').toMatch(/^\d+:\d{2} \(compás \d+\)$/)
-  // the same place again for the next transition: too close to the other mark, the screen asks first
-  await markHere(1)
-  const confirm = page.locator('[data-section-confirm]')
-  await expect(confirm).toBeVisible()
-  await page.locator('[data-section-confirm-no]').click()
-  await expect(confirm).toHaveCount(0)
-  expect(await value(T[1]!), '«No» leaves it unmarked').toBe('sin marcar')
-  await markHere(1)
-  await page.locator('[data-section-confirm-yes]').click()
-  await expect(confirm).toHaveCount(0)
-  expect(await value(T[1]!), '«Sí, marcar ahí» marks it').toMatch(/^\d+:\d{2}/)
-  // «Quitar» takes a mark off; «No la tiene» says the track has no such transition
-  await slot(T[1]!).getByRole('button', { name: 'Quitar' }).click()
-  expect(await value(T[1]!)).toBe('sin marcar')
-  await slot(T[3]!).getByRole('button', { name: /^No la tiene/ }).click()
-  expect(await value(T[3]!)).toBe('este track no la tiene')
-  await slot(T[3]!).getByRole('button', { name: 'Quitar' }).click()
-  expect(await value(T[3]!)).toBe('sin marcar')
-  // marks in order, far apart, and the track is ready to save
-  await goTo(0.3); await markHere(1)
-  await goTo(0.55); await markHere(2)
-  await goTo(0.8); await markHere(3)
-  for (const t of T) expect(await value(t), `${t} is marked`).toMatch(/^\d+:\d{2}/)
-  // save together and go on to the next track
-  const next = page.locator('[data-sections-save-next]')
-  await expect(next).toBeEnabled()
-  await next.click()
-  await expect.poll(() => saved.length, 'the four marks were sent together').toBe(1)
-  expect(saved[0]!.items!.map((i) => i.tipo)).toEqual(T)
-  await expect.poll(async () => (await name.innerText()).trim(), 'it goes on to the next track').not.toBe(first)
-  // leaving the marking: the panel closes
-  if (!(await page.locator('[data-sections-panel]').count())) await page.locator('[data-sections-toggle]').click()
-  await expect(page.locator('[data-sections-panel]')).toBeVisible()
-  await page.getByRole('button', { name: 'Salir de Secciones' }).first().click()
-  await expect(page.locator('[data-sections-panel]')).toHaveCount(0)
-  expect(problems).toEqual([])
-})
-
-test('Preparar · playlist buttons of «Filtros» narrow the list to one playlist and «Todas» brings it back', async ({ page }) => {
-  const problems = problemsOf(page)
-  // the sandbox library has no playlists of its own: the backend's answer is given two, the tracks split between them
-  await page.route('**/api/rekordbox-review/review-list', async (route) => {
-    const res = await route.fetch()
-    const body = (await res.json()) as { tracks?: Array<{ groups?: string[] }>; groups?: unknown[] }
-    const tracks = body.tracks ?? []
-    tracks.forEach((t, i) => { t.groups = [i % 2 === 0 ? 'fx-uno' : 'fx-dos'] })
-    const total = (id: string): number => tracks.filter((t) => t.groups?.[0] === id).length
-    body.groups = [
-      { id: 'fx-uno', name: 'Uno', kind: 'rekordbox', label: 'Uno', total: total('fx-uno') },
-      { id: 'fx-dos', name: 'Dos', kind: 'rekordbox', label: 'Dos', total: total('fx-dos') },
-    ]
-    return route.fulfill({ response: res, json: body })
-  })
-  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
-  await nav(page, 'Preparar').click()
-  await openZone(page, 'revisar')
-  const filters = page.getByRole('button', { name: /^Filtros/ })
-  await filters.click()
-  await expect(rows(page).first()).toBeVisible({ timeout: 120_000 })
-  const todas = page.locator('button:not([data-filter-pill])', { hasText: /^Todas$/ })
-  const uno = page.getByRole('button', { name: /^Uno \(\d+\)$/ })
-  const dos = page.getByRole('button', { name: /^Dos \(\d+\)$/ })
-  await expect(uno).toBeVisible()
-  const all = await rows(page).count()
-  await uno.click()
-  const nUno = await rows(page).count()
-  await dos.click()
-  const nDos = await rows(page).count()
-  expect(nUno + nDos, 'each track is in exactly one of the two playlists').toBe(all)
-  expect(nUno, 'a playlist narrows the list').toBeLessThan(all)
-  await todas.click()
-  await expect(rows(page), '«Todas» brings every track back').toHaveCount(all)
-  expect(problems).toEqual([])
-})

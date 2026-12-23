@@ -6,6 +6,7 @@ make_gate_sandbox_v1.py (it looks for the ``.gate_sandbox`` marker next to ``scr
   python fabricate_gate_states_v1.py donor                                         # a content id whose plan IS blocked (for `block`)
   python fabricate_gate_states_v1.py unplan  <contentId>                           # plan removed -> pendiente de reanálisis
   python fabricate_gate_states_v1.py nocues  <contentId>                           # vigente plan with 0 projected cues
+  python fabricate_gate_states_v1.py stale   <contentId>                           # same plan, marked as computed by older code
   python fabricate_gate_states_v1.py cuedelete <contentId>                         # one cue removed by the person
   python fabricate_gate_states_v1.py gridoffset <contentId>                        # a plan whose kicks sit 115 ms before the grid (stale, so fix-grid recomputes it)
   python fabricate_gate_states_v1.py recompute <contentId>                         # plan thrown away and computed again
@@ -57,6 +58,11 @@ def main(argv: list[str]) -> dict:
         path = path or (ROOT / "data" / "harm_plans" / f"{cid}.json")
         path.unlink()
         return {"ok": True, "op": op, "contentId": cid}
+    if op == "stale":
+        # the plan as it is, but computed by "other code": PHA must call it out of date
+        doc = hps.load(cid)
+        hps.save_plan(cid, doc["plan"], {**doc["fingerprints"], "code_fingerprint": "gate-stale"})
+        return {"ok": True, "op": op, "contentId": cid}
     if op == "nocues":
         doc = hps.load(cid)
         plan = doc["plan"]
@@ -80,8 +86,12 @@ def main(argv: list[str]) -> dict:
         plan = doc["plan"]
         plan["grid_offset_review"] = {"unmeasurable": False, "flagged": True, "kind": "corregible", "calibrated_ms": -115.0, "mad_ms": 3.0,
                                       "n": 100, "segments": [], "segment_spread_ms": 1.0, "first_beat_ms": 115.0, "proposed_first_beat_ms": 0.0}
-        # marked stale on purpose: "Corregí la grilla" only recomputes a track whose plan is not vigente (here the grid itself does not change)
-        hps._write(cid, {**doc, "plan": plan, "fingerprints": {**(doc.get("fingerprints") or {}), "code_fingerprint": "gridoffset"}}, None)
+        # marked stale by default: "Corregí la grilla" only recomputes a track whose plan is not vigente (here the grid itself
+        # does not change). "fresh" keeps the plan up to date, so the app shows the question instead of recalculating on open.
+        fingerprints = dict(doc.get("fingerprints") or {})
+        if argv[2:] != ["fresh"]:
+            fingerprints["code_fingerprint"] = "gridoffset"
+        hps._write(cid, {**doc, "plan": plan, "fingerprints": fingerprints}, None)
         return {"ok": True, "op": op, "contentId": cid}
     if op == "recompute":
         import review_questions_v1 as rqv

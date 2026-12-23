@@ -85,7 +85,7 @@ do not self-assign one.
   Down, Outro; el Intro no, porque es el principio del track) y la fila vuelve a ser de PHA tal como está. Un cambio que no
   puede ser marca (color o nombre en el mismo lugar) hace que el hot cue pase a ser de mate: PHA deja de tocarlo. Nunca
   escribe en Rekordbox; si las posiciones nuevas quedan fuera de orden, no guarda nada. El botón aparece al abrir el track
-  frenado, que está en la zona «Avisos» como «Cambiado en Rekordbox» (`takeableHotCues`). No aparece para un hot cue
+  frenado, que figura en «Te falta a vos» (`takeableHotCues`). No aparece para un hot cue
   **borrado**: ese track sigue frenado.
 - **Las secciones ya no cortan ni protegen memory cues** (`cue_plan` volvió a ser solo armonía). Siguen votando la frase
   (`section_marks_v1`, pregunta si una marca discrepa). Las 4 marcas hechas antes del 2026-12-10 (Babasónicos, `46876478`)
@@ -207,9 +207,9 @@ do not self-assign one.
 - **Regla vigente de loops: familia, binaria.** La regla de **mitades** (`loop_halves_v1`) está construida y **sin
   aplicar**: falló la validación (57 % de contradicciones contra un criterio de < 10 %). No reabrir sin una validación nueva.
 - **Grilla corrida (`GRID_OFFSET`, `grid_offset_review_v1`):** **aplicada en el código**, pero **no retrostampada** en la
-  biblioteca actual a propósito (se va a reemplazar): los 203 planes guardados siguen «desactualizados» y no tienen el
-  flag. Se aplica sola a partir de la próxima biblioteca, cuando los tracks se procesen con el código nuevo. No recalcular
-  los planes de la biblioteca actual para esto. Se arregla en Rekordbox, nunca desde PHA.
+  biblioteca actual a propósito (se va a reemplazar): no correr un lote sobre los 203 planes para esto. Desde el
+  rediseño de Preparar, un track de la biblioteca actual se recalcula al abrirlo, y ahí le aparece el flag si
+  corresponde. Se arregla en Rekordbox, nunca desde PHA.
 
 ## Planes de tracks nuevos
 
@@ -217,7 +217,18 @@ do not self-assign one.
 pide con `harm_plan_new_v1.py --list` cada vez que termina un análisis). Uno que espera la grilla o falla la corrida va al
 final de la fila. Un candado de una corrida cortada (proceso muerto) se libera solo (`harm_write_v1.acquire_lock`). Un
 track **olvidado** que sigue en Rekordbox aparece en «Sin analizar» y analizarlo no lo trae de vuelta (sin cambiar).
-Un plan «desactualizado» **no se recalcula solo**: se rehace al guardar secciones o contestar una duda suya.
+Un plan «desactualizado» **se recalcula solo** (decisión de mate, rediseño de Preparar): al abrir el track, ese primero; la
+música nueva, además, de fondo. La biblioteca actual, solo al abrir. Mientras tanto no se muestran sus preguntas ni sus
+conteos, y nunca escribe en Rekordbox por su cuenta: si cambió algo visible respecto de lo escrito, vuelve a «Listos
+para escribir».
+
+## Preparar (rediseño aprobado por mate)
+
+Pasos de cada track: Analizado → Secciones → Dudas → Escrito (`frontend/src/prepare/steps.ts`, la única función que dice
+qué falta; la usan lista, detalle y contadores). **Las secciones son obligatorias antes de escribir.** La pregunta de frase
+solo aparece después de las secciones y solo si las marcas no coinciden. «Voz pegada a voz segura = voz sin preguntar»:
+**no aplicar**. No hay pregunta de conflicto de cue (el borrado de mate gana y queda en «Qué decidió PHA») ni «Revisar
+escuchando». Las waveforms (`CDJWaveform`, `CDJOverview`) no se tocan.
 
 ## Reglas activas
 
