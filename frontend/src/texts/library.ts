@@ -88,6 +88,7 @@ export const libraryTexts = {
     estadoEditada: (nombre: string) => `${nombre}: la cambiaste a mano en Rekordbox, no se toca.`,
     estadoBorrada: (nombre: string) => `${nombre}: la borraste a mano en Rekordbox, no se vuelve a crear.`,
     salen: 'Salen de la playlist:',
+    entranALaPlaylist: 'Entran a la playlist:',
     confirmarAviso: 'Rekordbox tiene que estar cerrado. Antes de escribir se hace una copia de seguridad y, si algo falla, no se cambia nada. No se toca ninguna otra playlist ni ningún track.',
     siActualizar: 'Sí, actualizar',
     volver: 'Volver',

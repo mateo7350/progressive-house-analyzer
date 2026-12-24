@@ -1,7 +1,7 @@
 // «Playlists de loops»: what the screen sends back to the write, and how it words what will happen.
 import assert from 'node:assert/strict'
 import type { LoopPlaylistsState, LoopWriteReport } from '../../src/api/reviewSchemas'
-import { expectedLists, hasChanges, rowKind, trackLabel, writeLine } from '../../src/library/loopPlaylistsLogic'
+import { changedPlaylists, expectedLists, hasChanges, rowKind, sameChanges, trackLabel, writeLine } from '../../src/library/loopPlaylistsLogic'
 
 let passed = 0
 function test(name: string, fn: () => void): void {
@@ -29,7 +29,7 @@ test('a track is read as «Artista — Título», the bare id when Rekordbox doe
   assert.equal(trackLabel('9', tracks), '9')
 })
 
-const item = (status: string, added = 0, removed = 0): LoopWriteReport['playlists'][number] => ({ loop: 0, name: 'Naranja', status, added, removed, removedTitles: [], renamedFrom: null })
+const item = (status: string, added = 0, removed = 0): LoopWriteReport['playlists'][number] => ({ loop: 0, name: 'Naranja', status, added, removed, removedTitles: [], addedTitles: [], renamedFrom: null })
 
 test('each outcome has its own line, and a hand edit or a hand delete says it will not be touched', () => {
   assert.match(writeLine(item('create', 3)), /se crea con 3 tracks/)
@@ -50,6 +50,15 @@ test('there is something to write when a folder or a playlist is created, or a p
   assert.equal(hasChanges({ dryRun: true, folder: 'create', playlists: [], backup: null }), true)
   assert.equal(hasChanges({ dryRun: true, folder: 'keep', playlists: [item('unchanged'), item('edited_by_hand')], backup: null }), false)
   assert.equal(hasChanges({ dryRun: true, folder: 'keep', playlists: [item('update', 1, 0)], backup: null }), true)
+})
+
+test('a write is the one that was shown only if the same tracks enter and leave the same playlists', () => {
+  const report = (playlists: LoopWriteReport['playlists']): LoopWriteReport => ({ dryRun: true, folder: 'keep', playlists, backup: null })
+  const update = { ...item('update', 1, 1), addedTitles: ['Nuevo'], removedTitles: ['Viejo'] }
+  assert.deepEqual(changedPlaylists(report([item('unchanged'), update, item('edited_by_hand')])).map((p) => p.status), ['update', 'edited_by_hand'])
+  assert.equal(sameChanges(report([update, item('unchanged')]), report([{ ...update }])), true)
+  assert.equal(sameChanges(report([{ ...update, addedTitles: ['Otro'] }]), report([update])), false, 'the same counts, another track')
+  assert.equal(sameChanges(report([]), report([update])), false)
 })
 
 test('the button a row offers depends on what the person already decided', () => {

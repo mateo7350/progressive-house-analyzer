@@ -1,9 +1,11 @@
 // "Listos para escribir": ONE button that writes the cues, the section hot cues and the loop playlists. The list on screen is
 // the preview of exactly what the button writes, and the button waits for the backup box. While hardly anything has been written
 // yet it offers stages: one track, about ten, the rest. The loop playlists use the same write as their own panel, after the cues, and only when every ready track is written.
-import { useState } from 'react'
+// Who enters and who leaves each of them is on screen before the button (the panel's own dry run); without it they are not touched.
+import { useEffect, useState } from 'react'
 import { colors } from '../app/theme'
-import { expectedLists, hasChanges } from '../library/loopPlaylistsLogic'
+import { changedPlaylists, expectedLists, hasChanges, sameChanges, writeLine } from '../library/loopPlaylistsLogic'
+import type { LoopPlaylistsState, LoopWriteReport } from '../api/reviewSchemas'
 import { reviewApi } from './reviewApi'
 import { UndoLastWrite } from './UndoLastWrite'
 import type { LoopState } from './loopState'
@@ -39,6 +41,25 @@ function WriteResult({ result }: { result: NonNullable<ReviewState['lastWrite']>
   )
 }
 
+/** Playlist by playlist, who enters and who leaves. */
+function LoopChanges({ report }: { report: LoopWriteReport }) {
+  const l = T.library.loopPlaylistsPanel
+  const changed = changedPlaylists(report)
+  return (
+    <>
+      {report.folder === 'create' && <div>{l.carpetaNueva}</div>}
+      {changed.length === 0 && <div style={dim}>{T.prepare.preparar.loopsSinCambios}</div>}
+      {changed.map((p) => (
+        <div key={p.loop} data-loops-change={p.loop}>
+          <div style={{ fontWeight: 600 }}>{writeLine(p)}</div>
+          {p.addedTitles.length > 0 && <div data-loops-enter style={{ marginLeft: 12, color: colors.good }}>{l.entranALaPlaylist} {p.addedTitles.join(' · ')}</div>}
+          {p.removedTitles.length > 0 && <div data-loops-leave style={{ marginLeft: 12, color: colors.warn }}>{l.salen} {p.removedTitles.join(' · ')}</div>}
+        </div>
+      ))}
+    </>
+  )
+}
+
 type Stage = 'uno' | 'diez' | 'todos'
 
 export default function WriteScreen({ tracks, staged, review, loops, onBack, onOpen, onUndone }: Props) {
@@ -51,6 +72,14 @@ export default function WriteScreen({ tracks, staged, review, loops, onBack, onO
   const state = loops.state
   // the lists as shown: the write refuses if they are different by then, so nothing is written that was not on screen
   const loopsDue = !!state && state.outdated
+  const [preview, setPreview] = useState<{ of: LoopPlaylistsState; report?: LoopWriteReport; failed?: string } | null>(null)
+  useEffect(() => {
+    if (!state?.outdated) return
+    let live = true
+    void reviewApi.loopPlaylistsWrite(expectedLists(state), true).then((r) => { if (live) setPreview(r.ok ? { of: state, report: r.data } : { of: state, failed: r.message }) })
+    return () => { live = false }
+  }, [state])
+  const look = loopsDue && preview?.of === state ? preview : null
   const loopNames = (contentId: string | null) => (state?.playlists ?? []).filter((p) => p.willBeCreated && p.entries.some((e) => e.contentId === contentId)).map((p) => p.name)
 
   // the first big load goes in stages: first ONE track (preferably one with cues of the person's own), then about ten, then the rest
@@ -65,32 +94,41 @@ export default function WriteScreen({ tracks, staged, review, loops, onBack, onO
   const withForeign = chosen.filter((e) => (e.manualCues ?? 0) > 0)
   const nForeign = withForeign.reduce((sum, e) => sum + (e.manualCues ?? 0), 0)
 
+  // the playlists are written only together with every ready track
+  const loopsIncluded = chosen.length === tracks.length
+
   const write = async () => {
     const keys = chosen.map((e) => e.key)
+    const shown = loopsIncluded ? look?.report : undefined
     setBackupOk(false) // the next write asks again
     setBusy(true)
     setLoopsSaid(null)
-    const all = keys.length === tracks.length
     const written = keys.length === 0 || await review.writeKeys(keys)
-    if (written && all && state && loopsDue) {
-      const look = await reviewApi.loopPlaylistsWrite(expectedLists(state), true)
-      const res = look.ok && !hasChanges(look.data) ? look : look.ok ? await reviewApi.loopPlaylistsWrite(expectedLists(state), false) : look
-      setLoopsSaid(res.ok ? { ok: true, text: t.loopsEscritas } : { ok: false, text: t.loopsFallaron(res.message) })
+    if (written && state && shown) {
+      const again = await reviewApi.loopPlaylistsWrite(expectedLists(state), true)
+      if (again.ok && !sameChanges(again.data, shown)) setLoopsSaid({ ok: false, text: t.loopsCambiaron })
+      else {
+        const res = again.ok && hasChanges(again.data) ? await reviewApi.loopPlaylistsWrite(expectedLists(state), false) : again
+        setLoopsSaid(res.ok ? { ok: true, text: t.loopsEscritas } : { ok: false, text: t.loopsFallaron(res.message) })
+      }
     }
     await loops.reload()
     setBusy(false)
   }
 
   const something = tracks.length > 0 || loopsDue
-  const canWrite = backupOk && !review.rekordboxOpen && !busy && !review.writing && !review.cueBusy && something
+  // never before the person can see what happens to the playlists
+  const loopsUnseen = loopsIncluded && (loopsDue ? !look : !state && !loops.error)
+  const canWrite = backupOk && !review.rekordboxOpen && !busy && !review.writing && !review.cueBusy && something && !loopsUnseen && (tracks.length > 0 || !!look?.report)
   return (
     <div data-write-screen style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1040, width: '100%', margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px 18px', flexWrap: 'wrap' }}>
         <Button data-back style={{ border: 'none', padding: 0, color: colors.textDim }} onClick={onBack}>{t.volver}</Button>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, letterSpacing: '-0.01em' }}>{t.listosParaEscribir}</h1>
       </div>
-      <Headline title={t.esperanUnBoton(tracks.length)}>{t.escribeTodo}</Headline>
-      {tracks.length === 0 && <div style={dim}>{t.nadaParaEscribir}</div>}
+      {/* with only the playlists behind, neither «0 tracks» nor «nothing to write» is true: the sentence below says it */}
+      {!(tracks.length === 0 && loopsDue) && <Headline title={t.esperanUnBoton(tracks.length)}>{t.escribeTodo}</Headline>}
+      {tracks.length === 0 && !loopsDue && <div style={dim}>{t.nadaParaEscribir}</div>}
       {chosen.length > 0 && (
         <ul data-write-list style={{ listStyle: 'none', margin: 0, padding: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.card, overflow: 'hidden' }}>
           {chosen.map((e) => {
@@ -122,6 +160,15 @@ export default function WriteScreen({ tracks, staged, review, loops, onBack, onO
       )}
       {!state && <div style={faint}>{loops.error ?? t.cargando}</div>}
       {tracks.length === 0 && loopsDue && <div style={dim}>{t.soloLoopsTexto}</div>}
+      {loopsDue && (
+        <div data-loops-preview style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.card, padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, lineHeight: 1.6 }}>
+          <div style={{ fontWeight: 700, fontSize: 14 }}>{t.loopsTitulo}</div>
+          {!loopsIncluded ? <div style={dim}>{t.loopsEnEstaTanda}</div>
+            : !look ? <div style={faint}>{t.loopsCalculando}</div>
+              : look.report ? <LoopChanges report={look.report} />
+                : <div style={{ color: colors.warn }}>{t.loopsNoSePudo(look.failed ?? '')}</div>}
+        </div>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
         <div data-rekordbox-state style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: review.rekordboxOpen ? colors.warn : colors.textDim }}>
           <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">

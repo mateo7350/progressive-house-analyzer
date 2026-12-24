@@ -574,6 +574,9 @@ test('a new track: prepared, sections, questions, written, «Completo» - stays 
   if (await stages.count()) {
     await page.locator('[data-write-stage="uno"]').click()
     await expect(page.locator('[data-write-row]')).toHaveCount(1)
+    // a partial lot does not touch the loop playlists, and says so
+    const playlists = page.locator('[data-loops-preview]')
+    if (await playlists.count()) await expect(playlists).toContainText('no se tocan')
     await page.locator('[data-write-stage="diez"]').click()
     await page.locator('[data-write-stage="todos"]').click()
   }
@@ -623,20 +626,78 @@ test('a new track: prepared, sections, questions, written, «Completo» - stays 
   await expect(page.locator('[data-undo-write-result]')).toBeVisible({ timeout: LONG })
 })
 
-test('write screen with only the loop playlists behind: its button writes those and no cues', async ({ page }) => {
+type Loops = { outdated: boolean; playlists: Array<{ loop: number | string; name: string; willBeCreated: boolean; entries: Array<{ contentId: string }> }> }
+type View = { tree: Array<{ name: string; contentIds: string[] }>; tracks: Record<string, { title: string }> }
+const loopBackups = (): number => readdirSync(join(SANDBOX, 'appdata', 'Pioneer', 'rekordbox')).filter((f) => /^master\.db\.pha_loops_.*\.bak$/.test(f)).length
+/** Writes the loop playlists as the rule gives them now (sandbox only), whatever state the run left them in. */
+async function loopsUpToDate(page: Page): Promise<Loops> {
+  let state = await get<Loops>(page, 'loop-playlists-state')
+  if (state.outdated) {
+    const expected = Object.fromEntries(state.playlists.filter((p) => p.willBeCreated).map((p) => [String(p.loop), p.entries.map((e) => e.contentId)]))
+    expect((await post<{ ok?: boolean; message?: string }>(page, 'loop-playlists-write', { expected, confirm: true })).ok).not.toBe(false)
+    state = await get<Loops>(page, 'loop-playlists-state')
+  }
+  return state
+}
+
+test('only the loop playlists behind: who enters and who leaves is on screen before the button, and that is what gets written', async ({ page }) => {
+  // a track the rule can judge (all its sections marked) is what can be put into a playlist by hand
+  await home(page)
+  const t = await freshTrack(page, (x) => x.sectionsState !== 'completas')
+  await markSections(page, t.contentId)
+  const before = await loopsUpToDate(page)
+  const numeric = before.playlists.filter((p) => p.willBeCreated && typeof p.loop === 'number')
+  const from = numeric.find((p) => p.entries.some((e) => e.contentId !== t.contentId)) ?? numeric.find((p) => p.entries.length > 0)!
+  expect(from, 'the sandbox has a track in a loop playlist').toBeTruthy()
+  const out = (from.entries.find((e) => e.contentId !== t.contentId) ?? from.entries[0]!).contentId
+  const to = numeric.find((p) => p !== from && !p.entries.some((e) => e.contentId === t.contentId))!
+  const names = (await get<View>(page, 'playlist-view')).tracks
+  // the person takes one track out of a playlist and puts another into one: PHA's own store, Rekordbox not touched yet
+  await post(page, 'loop-playlists-decide', { loop: from.loop, contentId: out, action: 'exclude' })
+  await post(page, 'loop-playlists-decide', { loop: to.loop, contentId: t.contentId, action: 'pin' })
+
+  const sent: string[] = []
+  await page.route('**/api/rekordbox-review/loop-playlists-write', (r) => { sent.push((r.request().postDataJSON() as { dryRun?: boolean }).dryRun ? 'dry' : 'real'); return r.continue() })
+  await page.route('**/api/rekordbox-review/write', (r) => { sent.push('cues'); return reply(r, { ok: false }, 500) })
+  await alter<{ tracks: Array<{ wouldWrite?: boolean }> }>(page, 'review-list', (body) => { for (const x of body.tracks) x.wouldWrite = false })
+  await home(page)
+  await page.locator('[data-count="listos"]').click()
+
+  const preview = page.locator('[data-loops-preview]')
+  await expect(preview.locator(`[data-loops-change="${from.loop}"] [data-loops-leave]`)).toContainText(names[out]!.title, { timeout: LONG })
+  await expect(preview.locator(`[data-loops-change="${to.loop}"] [data-loops-enter]`)).toContainText(names[t.contentId]!.title)
+  const button = page.locator('[data-write-confirm]')
+  await expect(button).toContainText('playlists de loops')
+  await expect(button, 'not without the backup').toBeDisabled()
+  expect(sent.filter((x) => x !== 'dry'), 'seen, and nothing written yet').toEqual([])
+
+  const backups = loopBackups()
+  await page.locator('[data-write-backup]').check()
+  await button.click()
+  await expect(page.locator('[data-loops-result]')).toContainText('actualizadas', { timeout: LONG })
+  expect(sent.filter((x) => x !== 'dry'), 'one write, of the playlists alone').toEqual(['real'])
+  expect(loopBackups(), 'the automatic backup was made').toBe(backups + 1)
+  const inRekordbox = async (name: string): Promise<string[]> => (await get<View>(page, 'playlist-view')).tree.find((n) => n.name === name)?.contentIds ?? []
+  expect(await inRekordbox(to.name)).toContain(t.contentId)
+  expect(await inRekordbox(from.name)).not.toContain(out)
+  await expect(page.locator('[data-loops-preview]'), 'nothing left to show').toHaveCount(0, { timeout: LONG })
+
+  await post(page, 'loop-playlists-decide', { loop: from.loop, contentId: out, action: 'clear' })
+  await post(page, 'loop-playlists-decide', { loop: to.loop, contentId: t.contentId, action: 'clear' })
+  await loopsUpToDate(page)
+})
+
+test('if what changes in the playlists cannot be worked out, it is said and they are not touched', async ({ page }) => {
   const sent: string[] = []
   await alter<{ outdated: boolean }>(page, 'loop-playlists-state', (body) => { body.outdated = true })
   await alter<{ tracks: Array<{ wouldWrite?: boolean }> }>(page, 'review-list', (body) => { for (const x of body.tracks) x.wouldWrite = false })
-  await page.route('**/api/rekordbox-review/loop-playlists-write', (r) => { sent.push((r.request().postDataJSON() as { dryRun?: boolean }).dryRun ? 'dry' : 'real'); return reply(r, { ok: false, message: 'no se escribe en esta prueba' }, 500) })
-  await page.route('**/api/rekordbox-review/write', (r) => { sent.push('cues'); return reply(r, { ok: false }, 500) })
+  await page.route('**/api/rekordbox-review/loop-playlists-write', (r) => { sent.push((r.request().postDataJSON() as { dryRun?: boolean }).dryRun ? 'dry' : 'real'); return reply(r, { ok: false, message: 'falla simulada' }, 500) })
   await home(page)
   await page.locator('[data-count="listos"]').click()
-  const button = page.locator('[data-write-confirm]')
-  await expect(button).toContainText('playlists de loops', { timeout: LONG })
+  await expect(page.locator('[data-loops-preview]')).toContainText('no se van a tocar: falla simulada', { timeout: LONG })
   await page.locator('[data-write-backup]').check()
-  await button.click()
-  await expect(page.locator('[data-loops-result]')).toContainText('no se escribe en esta prueba', { timeout: LONG })
-  expect(sent).toEqual(['dry'])
+  await expect(page.locator('[data-write-confirm]'), 'there is nothing else to write').toBeDisabled()
+  expect(sent).not.toContain('real')
 })
 
 test('every kind of question and every answer the backend declares was clicked for real', async ({ page }) => {

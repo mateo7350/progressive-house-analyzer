@@ -44,6 +44,17 @@ export function hasChanges(report: LoopWriteReport): boolean {
   return report.folder === 'create' || report.playlists.some((p) => p.status === 'create' || p.status === 'update' || p.renamedFrom !== null)
 }
 
+/** The playlists a write has something to say about: those that change, and those changed by hand that it will leave alone. */
+export function changedPlaylists(report: LoopWriteReport): LoopWriteReport['playlists'] {
+  return report.playlists.filter((p) => p.status !== 'unchanged' || p.renamedFrom !== null)
+}
+
+/** Is a write about to do exactly what the person was shown? */
+export function sameChanges(now: LoopWriteReport, shown: LoopWriteReport): boolean {
+  const said = (r: LoopWriteReport): string => JSON.stringify([r.folder, changedPlaylists(r).map((p) => [p.loop, p.status, p.addedTitles, p.removedTitles, p.renamedFrom])])
+  return said(now) === said(shown)
+}
+
 /** The decision a person's button means for a track in a playlist, given what the screen knows of it. */
 export type RowKind = 'natural' | 'pinned' | 'excluded-by-rule' | 'excluded-by-hand'
 export function rowKind(entry: { pinned: boolean } | null, excluded: { reason: string } | null): RowKind {

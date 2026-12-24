@@ -333,7 +333,7 @@ export const LoopDecisionSchema = z.looseObject({ decision: z.looseObject({}) })
 export const LoopWriteSchema = z.object({
   dryRun: z.boolean(),
   folder: str,
-  playlists: z.array(z.object({ loop: LoopKeySchema, name: str, status: str, added: num, removed: num, removedTitles: z.array(str), renamedFrom: strNull })),
+  playlists: z.array(z.object({ loop: LoopKeySchema, name: str, status: str, added: num, removed: num, removedTitles: z.array(str), addedTitles: z.array(str), renamedFrom: strNull })),
   backup: strNull,
 })
 export type LoopWriteReport = z.infer<typeof LoopWriteSchema>

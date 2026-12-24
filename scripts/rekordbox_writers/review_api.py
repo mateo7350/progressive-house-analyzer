@@ -1333,7 +1333,7 @@ def cmd_loop_playlists_write(req: dict) -> dict:
     if not dry and not report["passed"]:
         raise ApiError("READBACK_MISMATCH", TXT.review_api.lp_verificacion_fallo + "; ".join(report["post_problems"][:5]))
     items = [{"loop": i["loop"], "name": i["name"], "status": i["status"], "added": len(i["added"]), "removed": len(i["removed"]),
-              "removedTitles": i["removed_titles"], "renamedFrom": (i.get("rename") or {}).get("from")} for i in report["plan"]["items"]]
+              "removedTitles": i["removed_titles"], "addedTitles": i["added_titles"], "renamedFrom": (i.get("rename") or {}).get("from")} for i in report["plan"]["items"]]
     return {"ok": True, "dryRun": dry, "folder": report["plan"]["folder"]["action"], "playlists": items,
             "backup": report.get("backup")}
 

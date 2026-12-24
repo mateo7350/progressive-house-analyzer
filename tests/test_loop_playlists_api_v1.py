@@ -160,7 +160,7 @@ class Commands(unittest.TestCase):
         def fake(db, desired, apply=False, **kw):
             seen["apply"], seen["desired"] = apply, desired
             return {"plan": {"folder": {"action": "create"}, "items": [{"loop": 0, "name": "Naranja", "status": "create",
-                    "added": ["1"], "removed": [], "removed_titles": []}]}}
+                    "added": ["1"], "removed": [], "removed_titles": [], "added_titles": ["Uno"]}]}}
         api.lpw.write = fake
         self.addCleanup(setattr, api, "_loop_playlists_now", original)
         self.addCleanup(setattr, api.lpw, "write", writer)
@@ -169,6 +169,7 @@ class Commands(unittest.TestCase):
             {"playlists": {}}).items()}
         out = api.cmd_loop_playlists_write({"expected": expected, "dryRun": True})
         self.assertEqual((seen["apply"], out["dryRun"], out["folder"], out["playlists"][0]["added"]), (False, True, "create", 1))
+        self.assertEqual((out["playlists"][0]["addedTitles"], out["playlists"][0]["removedTitles"]), (["Uno"], []), "who enters and who leaves, by name")
 
 
 if __name__ == "__main__":
