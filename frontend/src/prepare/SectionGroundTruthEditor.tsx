@@ -7,7 +7,7 @@
 import { artistLabel } from '../app/trackLabel'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Move, Save } from 'lucide-react'
-import { colors, buttonPrimary, buttonDisabled, pageContentStyle } from '../app/theme'
+import { colors, buttonPrimary, buttonSecondary, buttonDisabled, pageContentStyle, waveMarker } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import CDJOverview from '../dj-ui/CDJOverview'
 import CueLegend, { cueHex } from '../mix-trainer/shared/CueLegend'
@@ -20,6 +20,7 @@ import { deriveSections, validateBoundaries, canAddBoundary, halfQuadratureIndex
 import { apiFetchJson, apiGet } from '../api/client'
 import { PrepareStatusSchema, SectionGroundTruthGetSchema, SectionGroundTruthSaveSchema, SyncResultSchema } from '../api/phaSchemas'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
 interface Props {
   /** Resolved by the caller (e.g. via GET /api/tracks/by-path for a ReviewEntry's path) - null means "not
    * registered in the Track Registry yet", same message as before. */
@@ -119,7 +120,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
   }, [registryTrackId])
 
   if (loading) return <div style={{ color: colors.textDim, fontSize: 13 }}>{T.prepare.sectionGroundTruthEditor.cargandoLaGrilla}</div>
-  if (loadError || !grid || !real || !analysisTrackId) return <div style={{ color: colors.danger, fontSize: 13 }}>{loadError}</div>
+  if (loadError || !grid || !real || !analysisTrackId) return <Notice kind="error" style={{ fontSize: 13 }}>{loadError}</Notice>
 
   const sections = deriveSections(boundaries, grid)
   const errors = validateBoundaries(boundaries, grid)
@@ -134,7 +135,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       (b): Marker => ({
         timeSeconds: grid.positions[b.halfQuadratureIndex]?.timeSeconds ?? 0,
         label: halfQuadratureIndexToLabel(b.halfQuadratureIndex),
-        color: b.id === selectedId ? '#ff36e0' : '#22ff66',
+        color: b.id === selectedId ? waveMarker.ideal : waveMarker.pivot,
         style: 'dashed',
         glow: b.id === selectedId ? 10 : 5,
       }),
@@ -144,7 +145,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
           {
             timeSeconds: grid.positions[pendingIndex]?.timeSeconds ?? 0,
             label: T.prepare.sectionGroundTruthEditor.pendiente2,
-            color: '#ffffff',
+            color: waveMarker.position,
             style: 'solid' as const,
           },
         ]
@@ -231,12 +232,12 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
   return (
     <div style={pageContentStyle}>
       <SectionHeader title={T.prepare.sectionGroundTruthEditor.seccionesParaPlanificarUnaMezcla} subtitle={T.prepare.sectionGroundTruthEditor.deAMediaCuadratura0(title, artistLabel(artist))} />
-      <button onClick={onClose} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, marginBottom: 16 }}>
+      <button onClick={onClose} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, marginBottom: 16 }}>
         {T.prepare.sectionGroundTruthEditor.volverABiblioteca}
       </button>
 
       <div style={{ marginBottom: 16, maxWidth: 900 }}>
-        <div data-section-waveform style={{ background: '#000', borderRadius: 6, padding: 8, height: 120 }}>
+        <div data-section-waveform style={{ background: waveMarker.black, borderRadius: 6, padding: 8, height: 120 }}>
           <CDJOverview
             source={{ durationSeconds: duration, resolutionPerSecond: 0, sample: () => 0 }} // never sampled: `real` is drawn
             real={real}
@@ -263,27 +264,27 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
         <button onClick={handleAdd} disabled={!canAdd} style={{ ...(canAdd ? buttonPrimary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
           <Plus size={13} />{T.prepare.sectionGroundTruthEditor.agregarLimite}
         </button>
-        <button onClick={handleDelete} disabled={!selected} style={{ ...(selected ? buttonPrimary : buttonDisabled), background: selected ? colors.dangerSolid : undefined, display: 'flex', alignItems: 'center', gap: 6 }}>
+        <button onClick={handleDelete} disabled={!selected} style={{ ...(selected ? buttonSecondary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
           <Trash2 size={13} />{T.prepare.sectionGroundTruthEditor.borrarElElegido}
         </button>
         <button onClick={handleMove} disabled={!canMove} style={{ ...(canMove ? buttonPrimary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
           <Move size={13} />{T.prepare.sectionGroundTruthEditor.moverElElegidoALa}
         </button>
-        <button onClick={handleSave} disabled={!canSave} style={{ ...(canSave ? buttonPrimary : buttonDisabled), background: canSave ? colors.goodSolid : undefined, display: 'flex', alignItems: 'center', gap: 6 }}>
+        <button onClick={handleSave} disabled={!canSave} style={{ ...(canSave ? buttonPrimary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
           <Save size={13} /> {saving ? T.prepare.sectionGroundTruthEditor.guardando : T.prepare.sectionGroundTruthEditor.guardar}
         </button>
       </div>
 
       {errors.length > 0 && (
-        <div style={{ marginBottom: 14, fontSize: 11.5, color: colors.danger }}>
+        <div style={{ marginBottom: 14, fontSize: 11.5 }}>
           {errors.map((e, i) => (
             <div key={i}>⚠ {e.message}</div>
           ))}
         </div>
       )}
-      {saveError && <div style={{ fontSize: 11.5, color: colors.danger, marginBottom: 14 }}>{saveError}</div>}
-      {saved && !saveError && <div style={{ fontSize: 11.5, color: colors.good, marginBottom: 14 }}>{T.prepare.sectionGroundTruthEditor.guardadoVersion(existingMeta?.version)}</div>}
-      {syncWarning && <div style={{ fontSize: 11.5, color: colors.warn, marginBottom: 14 }}>⚠ {syncWarning}</div>}
+      {saveError && <Notice kind="error" style={{ fontSize: 11.5, marginBottom: 14 }}>{saveError}</Notice>}
+      {saved && !saveError && <Notice kind="ok" style={{ fontSize: 11.5, marginBottom: 14 }}>{T.prepare.sectionGroundTruthEditor.guardadoVersion(existingMeta?.version)}</Notice>}
+      {syncWarning && <Notice kind="warn" style={{ fontSize: 11.5, marginBottom: 14 }}>{syncWarning}</Notice>}
 
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 320px' }}>
@@ -298,8 +299,8 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
                 marginBottom: 6,
                 borderRadius: 6,
                 cursor: 'pointer',
-                background: b.id === selectedId ? 'rgba(255,54,224,0.12)' : colors.card,
-                border: `1px solid ${b.id === selectedId ? '#ff36e0' : colors.cardBorder}`,
+                background: b.id === selectedId ? colors.selected : colors.card,
+                border: `1px solid ${b.id === selectedId ? colors.text : colors.cardBorder}`,
                 fontSize: 12.5,
               }}
             >

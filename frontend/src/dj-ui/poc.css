@@ -9,9 +9,7 @@ body.cdj-poc-body {
 }
 
 ::-webkit-scrollbar { height: 8px; width: 8px; }
-::-webkit-scrollbar-thumb { background: #33363c; border-radius: 4px; }
-
-select { color-scheme: dark; }
+::-webkit-scrollbar-thumb { background: var(--pha-rail); border-radius: 4px; }
 
 .cdj-waveform-canvas,
 .cdj-overview-canvas {

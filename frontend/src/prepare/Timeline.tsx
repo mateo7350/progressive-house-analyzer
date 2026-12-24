@@ -1,11 +1,11 @@
 // The track's waveform: Rekordbox's own 3-band rails (dj-ui/CDJWaveform on top, dj-ui/CDJOverview below - never rewritten
 // here) with the grid, the cues, the stretch a question is about and, while marking, the five sections.
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { colors, REKORDBOX_COLOR_HEX } from '../app/theme'
+import { colors, REKORDBOX_COLOR_HEX, SECTION_GREY, waveMarker } from '../app/theme'
 import CDJWaveform from '../dj-ui/CDJWaveform'
 import CDJOverview from '../dj-ui/CDJOverview'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
-import { SECTION_GREY, audibleMarker, cdjDetailDragMs, cdjDetailMsAtX, cueMarkers, cueSectionSpans, gridMarkers, overviewMsAtFrac, sectionBands, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker } from './reviewLogic'
+import { audibleMarker, cdjDetailDragMs, cdjDetailMsAtX, cueMarkers, cueSectionSpans, gridMarkers, overviewMsAtFrac, sectionBands, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker } from './reviewLogic'
 import { T } from '../texts'
 
 /** A translucent block over both waveform rails. */
@@ -30,7 +30,7 @@ function HelpIcon({ label, children, align = 'right' }: { label: string; childre
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        style={{ width: 17, height: 17, borderRadius: '50%', border: `1px solid ${colors.inputBorder}`, background: 'transparent', color: colors.textFaint, fontSize: 10.5, lineHeight: '15px', cursor: 'pointer', padding: 0 }}
+        style={{ width: 17, height: 17, borderRadius: '50%', border: `1px solid ${colors.buttonBorder}`, background: 'transparent', color: colors.textFaint, fontSize: 10.5, lineHeight: '15px', cursor: 'pointer', padding: 0 }}
       >
         ?
       </button>
@@ -39,7 +39,7 @@ function HelpIcon({ label, children, align = 'right' }: { label: string; childre
           role="tooltip"
           style={{
             position: 'absolute', zIndex: 20, top: 22, [align]: 0, width: 260, padding: '8px 10px', borderRadius: 8,
-            background: colors.card, border: `1px solid ${colors.cardBorder}`, boxShadow: '0 4px 16px rgba(0,0,0,0.35)',
+            background: colors.card, border: `1px solid ${colors.cardBorder}`, boxShadow: `0 4px 16px ${colors.shadow}`,
             fontSize: 11, lineHeight: 1.6, color: colors.textDim,
           }}
         >
@@ -52,7 +52,7 @@ function HelpIcon({ label, children, align = 'right' }: { label: string; childre
 
 export function swatch(label: string | null) {
   const key = (label ?? '').toLowerCase().replace('aquamarine', 'aqua')
-  return REKORDBOX_COLOR_HEX[key] ?? colors.inputBorder
+  return REKORDBOX_COLOR_HEX[key] ?? colors.buttonBorder
 }
 
 // ------------------------------------------------------------------ timeline: real Rekordbox-style waveform
@@ -93,12 +93,12 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
   const cueMks = useMemo(() => cueMarkers(preview.after, swatch, null), [preview.after])
   // Each cue's section as a translucent block over the waveform (display only - no click/drag on it yet).
   const sectionSpans = useMemo(() => cueSectionSpans(preview.after, swatch, durationMs > 0 ? durationMs : null), [preview.after, durationMs])
-  const audibleMks = useMemo(() => audibleMarker(preview.firstAudibleMs, colors.warn), [preview.firstAudibleMs])
+  const audibleMks = useMemo(() => audibleMarker(preview.firstAudibleMs, waveMarker.audible), [preview.firstAudibleMs])
   // CDJWaveform draws its own white playhead BEFORE the markers, so a bar accent (or cue) at the same x covered it
   // completely. The same white line again as the LAST marker keeps "where the audio is now" on top of everything.
   const sectionSpans2 = useMemo(() => (sections ? sections.bands.filter((b) => b.grey !== null).map((b) => ({ startSeconds: b.startMs / 1000, endSeconds: b.endMs / 1000, color: b.grey as string, opacity: 0.34 })) : null), [sections])
-  const sectionMks = useMemo((): WaveformMarker[] => (sections ? sections.marksMs.map((ms) => ({ timeSeconds: ms / 1000, label: '', color: '#e9ebee', style: 'solid' as const, glow: 9 })) : []), [sections])
-  const positionMks = useMemo(() => [{ timeSeconds: currentTimeSeconds, label: '', color: '#ffffff', style: 'solid' as const, glow: 4 }], [currentTimeSeconds])
+  const sectionMks = useMemo((): WaveformMarker[] => (sections ? sections.marksMs.map((ms) => ({ timeSeconds: ms / 1000, label: '', color: waveMarker.section, style: 'solid' as const, glow: 9 })) : []), [sections])
+  const positionMks = useMemo(() => [{ timeSeconds: currentTimeSeconds, label: '', color: waveMarker.position, style: 'solid' as const, glow: 4 }], [currentTimeSeconds])
 
   // Drag-to-scrub (point 1): a continuous gesture, not just a click. The tap itself (pointerdown) still jumps to
   // the clicked point, same as before (cdjDetailMsAtX, playhead-relative). Once dragging, though, every further
@@ -142,7 +142,7 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
         </HelpIcon>
       </div>
       {threeBand !== null && !threeBand.available && (
-        <div style={{ fontSize: 10.5, color: colors.warn, marginBottom: 4 }}>
+        <div style={{ fontSize: 10.5, color: colors.textDim, marginBottom: 4 }}>
           {T.prepare.reviewSection.rekordboxTodaviaNoGeneroEl}
         </div>
       )}
@@ -183,9 +183,9 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
       </div>
       {sections && durationMs > 0 && (
         // the named bands, to the same scale as the full-track rail right above (the canvas draws no text)
-        <div data-sections-strip style={{ position: 'relative', height: 18, marginTop: 3, borderRadius: 4, overflow: 'hidden', background: colors.neutralWash }}>
+        <div data-sections-strip style={{ position: 'relative', height: 18, marginTop: 3, borderRadius: 4, overflow: 'hidden', background: colors.stripEmpty, border: `2px solid ${colors.stripBase}` }}>
           {sections.bands.map((b, i) => (
-            <div key={i} title={b.name ?? T.prepare.reviewSection.sinNombreFaltaMarcarUna} style={{ position: 'absolute', top: 0, bottom: 0, left: `${(b.startMs / durationMs) * 100}%`, width: `${((b.endMs - b.startMs) / durationMs) * 100}%`, background: b.grey ?? 'transparent', opacity: 0.85, color: b.grey && b.grey !== SECTION_GREY[2] ? '#15181c' : '#f3f4f6', fontSize: 10.5, fontWeight: 700, lineHeight: '18px', paddingLeft: 5, whiteSpace: 'nowrap', overflow: 'hidden', borderLeft: i > 0 ? '1px solid #0b0d0f' : undefined }}>
+            <div key={i} title={b.name ?? T.prepare.reviewSection.sinNombreFaltaMarcarUna} style={{ position: 'absolute', top: 0, bottom: 0, left: `${(b.startMs / durationMs) * 100}%`, width: `${((b.endMs - b.startMs) / durationMs) * 100}%`, background: b.grey ?? 'transparent', opacity: 0.85, color: b.grey && b.grey !== SECTION_GREY[2] ? waveMarker.onSectionLight : waveMarker.onSectionDark, fontSize: 10.5, fontWeight: 700, lineHeight: '18px', paddingLeft: 5, whiteSpace: 'nowrap', overflow: 'hidden', borderLeft: i > 0 ? `1px solid ${waveMarker.sectionEdge}` : undefined }}>
               {b.name ?? ''}
             </div>
           ))}

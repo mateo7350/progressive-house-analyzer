@@ -16,6 +16,8 @@ import type { Progress } from './steps'
 import { mmSs, oldCuesStayWarning, replacedCuesWarning, splitArtistTitle, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type DudaQuestion } from './reviewLogic'
 import { Bar, Busy, Button, card, dim, faint, Headline, Kbd, StepBar } from './ui'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
+import { CircleAlert, Trash2 } from 'lucide-react'
 
 interface Props {
   entry: ReviewEntry
@@ -116,7 +118,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
   total.current = Math.max(total.current, items.length)
 
   const player = !entry.audioMissing && <TrackPlayer entry={entry} preview={preview} overview listen={{ label: t.escuchar }} />
-  const padNotes = (preview?.padNotes ?? entry.padNotes ?? []).map((n) => <div key={n} data-pad-note style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>{n}</div>)
+  const padNotes = (preview?.padNotes ?? entry.padNotes ?? []).map((n) => <Notice kind="warn" key={n} data-pad-note style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.5 }}>{n}</Notice>)
   const notice = entry.contentId ? dudas.notices[entry.contentId] : undefined
   const canUndo = !!entry.contentId && dudas.undoStack[dudas.undoStack.length - 1] === entry.contentId
   const undo = canUndo && (
@@ -154,7 +156,8 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
         {/* no value: PHA cannot know how far it is, so the bar only says it is working */}
         {failure === undefined && <Bar data-preparing-bar />}
         {failure !== undefined && (
-          <div data-recalc-failed style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.danger }}>
+          <div data-recalc-failed style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+            <CircleAlert size={15} aria-hidden />
             <span>{t.preparandoFallo(failure)}</span>
             <Button data-recalc-retry onClick={() => entry.contentId && void request(entry.contentId)}>{t.reintentar}</Button>
           </div>
@@ -203,8 +206,8 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
         {player}
         <div style={dim}>{t.asiVaAQuedar(entry.proposedCues, entry.sectionCount ?? 0)}</div>
         {entry.writeReason && <div data-write-reason style={dim}>{entry.writeReason}</div>}
-        {replacedCuesWarning(preview?.manualCues ?? entry.manualCues) && <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600 }}>{replacedCuesWarning(preview?.manualCues ?? entry.manualCues)}</div>}
-        {oldCuesStayWarning(preview) && <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600 }}>{oldCuesStayWarning(preview)}</div>}
+        {replacedCuesWarning(preview?.manualCues ?? entry.manualCues) && <Notice kind="warn" style={{ fontSize: 12, fontWeight: 600 }}>{replacedCuesWarning(preview?.manualCues ?? entry.manualCues)}</Notice>}
+        {oldCuesStayWarning(preview) && <Notice kind="warn" style={{ fontSize: 12, fontWeight: 600 }}>{oldCuesStayWarning(preview)}</Notice>}
         {padNotes}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {nextButton}
@@ -229,7 +232,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
         {player}
         <dl style={{ margin: 0, fontSize: 14 }}>
           {rows.map(([dt, dd], i) => (
-            <div key={dt} style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 20px', padding: '12px 0', borderTop: i ? `1px solid ${colors.rowDivider}` : undefined }}>
+            <div key={dt} style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 20px', padding: '12px 0', borderTop: i ? `1px solid ${colors.divider}` : undefined }}>
               <dt style={{ flex: '0 0 130px', color: colors.textFaint }}>{dt}</dt>
               <dd data-summary={dt} style={{ margin: 0, flex: '1 1 300px', fontWeight: 600 }}>{dd}</dd>
             </div>
@@ -243,9 +246,9 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
     )
   }
 
-  const item = (id: string, label: string, onClick: () => void, color: string = colors.text) => (
+  const item = (id: string, label: string, onClick: () => void, Icon?: typeof Trash2) => (
     <button type="button" role="menuitem" data-menu={id} onClick={() => { setMenu(false); onClick() }}
-      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 14px', background: 'transparent', border: 'none', color, fontFamily: 'inherit', fontSize: 13, cursor: 'pointer' }}>{label}</button>
+      style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', padding: '9px 14px', background: 'transparent', border: 'none', color: colors.text, fontFamily: 'inherit', fontSize: 13, cursor: 'pointer' }}>{Icon && <Icon size={14} aria-hidden />}{label}</button>
   )
 
   return (
@@ -259,12 +262,12 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
           {menu && (
             <>
               <div onClick={() => setMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 20 }} />
-              <div role="menu" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 21, minWidth: 220, background: colors.raised, border: `1px solid ${colors.inputBorder}`, borderRadius: 10, padding: '6px 0' }}>
+              <div role="menu" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 21, minWidth: 220, background: colors.raised, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '6px 0' }}>
                 {!waiting && !working && (preview?.after.length ?? 0) > 0 && item('cue', t.menuQuitarCue, () => setPanel('cues'))}
                 {preview && !waiting && item('decidido', t.menuQueDecidio, () => setPanel('decidido'))}
                 {!waiting && !working && step !== 'secciones' && entry.status === 'vigente' && item('secciones', t.menuSecciones, () => setEditSections(true))}
                 {editSections && item('volver-paso', t.cerrar, () => { if (confirmLeaveMarks()) setEditSections(false) })}
-                {item('sacar', t.menuSacar, () => setRemoving(true), colors.danger)}
+                {item('sacar', t.menuSacar, () => setRemoving(true), Trash2)}
               </div>
             </>
           )}
@@ -275,13 +278,13 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
       <StepBar progress={waiting && step !== 'manual' && step !== 'error' ? { ...progress, step: 'preparando', done: { ...progress.done, analizado: false } }
         : work?.what === 'secciones' && work.saved ? { ...progress, step: 'voz', done: { ...progress.done, secciones: true, dudas: false } } : progress} />
       {notice && (
-        <div data-testid="dudas-result" role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.textDim, background: colors.accentWash, borderRadius: 8, padding: '8px 12px' }}>
+        <div data-testid="dudas-result" role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.textDim, background: colors.selected, borderRadius: 8, padding: '8px 12px' }}>
           <span>{notice}</span>
           {step !== 'escribir' && undo}
         </div>
       )}
-      {dudas.answerError && <div data-answer-error role="alert" style={{ fontSize: 13, color: colors.danger, background: colors.dangerWash, borderRadius: 8, padding: '8px 12px' }}>{t.noSePudoGuardar(dudas.answerError)}</div>}
-      {previewError && !preview && <div role="alert" style={{ fontSize: 13, color: colors.danger, background: colors.dangerWash, borderRadius: 8, padding: '8px 12px' }}>{T.prepare.reviewSection.noSePudoCargarEl(previewError)}</div>}
+      {dudas.answerError && <Notice kind="error" data-answer-error role="alert" style={{ fontSize: 13, background: colors.selected, borderRadius: 8, padding: '8px 12px' }}>{t.noSePudoGuardar(dudas.answerError)}</Notice>}
+      {previewError && !preview && <Notice kind="error" role="alert" style={{ fontSize: 13, background: colors.selected, borderRadius: 8, padding: '8px 12px' }}>{T.prepare.reviewSection.noSePudoCargarEl(previewError)}</Notice>}
       {review.notice && <div data-review-notice role="status" style={faint}>{review.notice}</div>}
       {updating && work && (
         <Busy data-updating>

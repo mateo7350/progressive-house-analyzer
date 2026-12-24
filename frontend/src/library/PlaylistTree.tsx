@@ -15,8 +15,8 @@ function Row({ label, count, active, depth = 0, onClick, title }: { label: strin
       style={{
         display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: `6px 12px 6px ${12 + depth * 14}px`, border: 'none',
         cursor: onClick ? 'pointer' : 'default', textAlign: 'left', fontFamily: FONT_UI, fontSize: 12.5, fontWeight: active ? 700 : 500,
-        color: active ? colors.text : onClick ? colors.textDim : colors.textFaint, background: active ? colors.accentWash : 'transparent',
-        borderLeft: `2px solid ${active ? colors.accent : 'transparent'}`,
+        color: active ? colors.text : onClick ? colors.textDim : colors.textFaint, background: active ? colors.selected : 'transparent',
+        borderLeft: `2px solid ${active ? colors.limeEdge : 'transparent'}`,
       }}
     >
       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>

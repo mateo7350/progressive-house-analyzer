@@ -8,6 +8,7 @@ import type { PlaylistView } from '../api/reviewSchemas'
 import { formatDuration } from './playlistView'
 import { hasRepeats, isDirty, move, movedCount, putBack, removedIds, startDraft, take } from './playlistOrderLogic'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
 
 type Phase = 'editing' | 'confirming' | 'saving' | 'saved'
 
@@ -54,9 +55,9 @@ export default function PlaylistOrderEditor({ playlistId, name, contentIds, trac
         <button style={buttonSecondary} onClick={onClose} disabled={phase === 'saving'}>{dirty && phase !== 'saved' ? t.descartar : t.cerrar}</button>
       </div>
       <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.explicacion}</div>
-      {repeats && <div role="alert" style={{ fontSize: 12, color: colors.warn, marginBottom: 8 }}>{t.conRepetidos}</div>}
-      {error && <div role="alert" data-order-error style={{ fontSize: 12, color: colors.danger, marginBottom: 8 }}>{error}</div>}
-      {phase === 'saved' && <div role="status" data-order-saved style={{ fontSize: 12, color: colors.good, marginBottom: 8 }}>{t.guardado(draft.order.length)}</div>}
+      {repeats && <Notice kind="warn" role="alert" style={{ fontSize: 12, marginBottom: 8 }}>{t.conRepetidos}</Notice>}
+      {error && <Notice kind="error" role="alert" data-order-error style={{ fontSize: 12, marginBottom: 8 }}>{error}</Notice>}
+      {phase === 'saved' && <Notice kind="ok" role="status" data-order-saved style={{ fontSize: 12, marginBottom: 8 }}>{t.guardado(draft.order.length)}</Notice>}
 
       {phase !== 'saved' && (
         <div style={{ marginBottom: 10, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -66,7 +67,7 @@ export default function PlaylistOrderEditor({ playlistId, name, contentIds, trac
       )}
 
       {(phase === 'confirming' || phase === 'saving') && (
-        <div role="dialog" aria-label={t.guardar} data-order-confirm style={{ marginBottom: 12, border: `1px solid ${colors.cardBorderHover}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
+        <div role="dialog" aria-label={t.guardar} data-order-confirm style={{ marginBottom: 12, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
           <div style={{ fontWeight: 700, marginBottom: 4 }}>{t.confirmarTitulo(name, draft.order.length)}</div>
           <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.confirmarAviso}</div>
           <div style={{ display: 'flex', gap: 10 }}>
@@ -92,7 +93,7 @@ export default function PlaylistOrderEditor({ playlistId, name, contentIds, trac
             const { title, artist } = label(id)
             const rb = tracks[id]
             return (
-              <tr key={id} data-order-row={id} style={{ borderTop: `1px solid ${colors.rowDivider}` }}>
+              <tr key={id} data-order-row={id} style={{ borderTop: `1px solid ${colors.divider}` }}>
                 <td style={{ padding: '6px', color: colors.textFaint }}>{i + 1}</td>
                 <td style={{ padding: '6px', maxWidth: 0, width: '100%' }}>
                   <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={title}>{title}</div>
@@ -127,7 +128,7 @@ export default function PlaylistOrderEditor({ playlistId, name, contentIds, trac
           ))}
         </div>
       )}
-      {empty && phase === 'editing' && <div style={{ fontSize: 12, color: colors.warn, marginTop: 8 }}>{t.vacia}</div>}
+      {empty && phase === 'editing' && <Notice kind="warn" style={{ fontSize: 12, marginTop: 8 }}>{t.vacia}</Notice>}
 
     </div>
   )

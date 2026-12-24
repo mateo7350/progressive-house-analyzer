@@ -9,6 +9,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { colors, FONT_MONO } from '../../../app/theme'
 import { T } from '../../../texts'
+import { TriangleAlert } from 'lucide-react'
 
 export interface BoothSection {
   id: string
@@ -60,8 +61,8 @@ interface Props {
   continueDisabled: boolean
 }
 
-const HW_BORDER = 'oklch(0.28 0.014 250)'
-const GLOW = 'oklch(0.72 0.15 80)'
+const HW_BORDER = colors.textFaint
+const GLOW = colors.text
 // "2" removed - never actually reachable (tapLoop's doubling sequence
 // starts at 4 or 8 and only ever doubles: 4/8, 16, 32, 64), it was dead
 // filler in the strip. Centering below is now 3 fixed slots (prev/current/
@@ -94,15 +95,15 @@ function LoopKnob({ seed, active, onTap }: { seed: 4 | 8; active: boolean; onTap
           justifyContent: 'center',
           cursor: 'pointer',
           padding: 0,
-          background: 'radial-gradient(circle at 35% 30%, oklch(0.30 0.010 250), oklch(0.05 0.006 250) 75%)',
-          border: `1px solid ${active ? GLOW : 'oklch(0.24 0.014 250)'}`,
-          boxShadow: active ? `inset 0 1px 3px oklch(0 0 0 / 0.7), 0 0 8px oklch(0.75 0.18 80 / 0.45)` : 'inset 0 1px 3px oklch(0 0 0 / 0.7)',
+          background: colors.raised,
+          border: active ? `2px solid ${colors.limeEdge}` : `1px solid ${colors.cardBorder}`,
+          boxShadow: `inset 0 1px 3px ${colors.shadow}`,
         }}
       >
-        <span style={{ fontFamily: FONT_MONO, fontSize: 13, fontWeight: 700, color: GLOW, textShadow: active ? '0 0 6px oklch(0.75 0.18 80 / 0.9)' : 'none' }}>{seed}</span>
+        <span style={{ fontFamily: FONT_MONO, fontSize: 13, fontWeight: 700, color: GLOW }}>{seed}</span>
       </button>
       <div style={{ width: 1, height: 10, background: HW_BORDER }} />
-      <div style={{ border: `1px solid ${HW_BORDER}`, borderRadius: 3, padding: '1px 6px', fontSize: 7, fontWeight: 600, color: 'oklch(0.55 0.012 250)' }}>{seed === 4 ? '1/2X' : '2X'}</div>
+      <div style={{ border: `1px solid ${HW_BORDER}`, borderRadius: 3, padding: '1px 6px', fontSize: 7, fontWeight: 600, color: colors.textFaint }}>{seed === 4 ? '1/2X' : '2X'}</div>
     </div>
   )
 }
@@ -131,8 +132,8 @@ function SectionCard({
       style={{
         borderRadius: 8,
         padding: 8,
-        background: section.selected ? colors.accentWash : 'transparent',
-        border: `1px solid ${section.invalidLoop ? colors.dangerSolid : section.selected ? 'oklch(0.60 0.135 280 / 0.5)' : 'transparent'}`,
+        background: section.selected ? colors.selected : 'transparent',
+        border: section.invalidLoop ? `2px dashed ${colors.text}` : `1px solid ${section.selected ? colors.text : 'transparent'}`,
         cursor: 'pointer',
         display: 'flex',
         flexDirection: 'column',
@@ -147,7 +148,7 @@ function SectionCard({
             props.onRemove(side, section.id)
           }}
           title={T.mixTrainer.game4BoothMixer.quitarSeccion}
-          style={{ ...iconBtn, color: 'oklch(0.40 0.012 250)', fontSize: 12, fontWeight: 700 }}
+          style={{ ...iconBtn, color: colors.textFaint, fontSize: 12, fontWeight: 700 }}
         >
           ✕
         </button>
@@ -163,7 +164,7 @@ function SectionCard({
         >
           ◁
         </button>
-        <div style={{ minWidth: 32, height: 32, padding: '0 4px', borderRadius: 6, background: colors.card, border: `1px solid ${colors.inputBorder}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT_MONO, fontSize: 13, fontWeight: 700 }}>
+        <div style={{ minWidth: 32, height: 32, padding: '0 4px', borderRadius: 6, background: colors.card, border: `1px solid ${colors.buttonBorder}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT_MONO, fontSize: 13, fontWeight: 700 }}>
           {section.q}
         </div>
         <button
@@ -189,15 +190,15 @@ function SectionCard({
                 flexShrink: 0,
                 visibility: v == null ? 'hidden' : 'visible',
                 borderRadius: 4,
-                border: `1px solid ${on ? 'oklch(0.75 0.16 55)' : 'oklch(0.32 0.010 250)'}`,
-                background: on ? 'oklch(0.32 0.010 250)' : 'oklch(0.22 0.010 250)',
+                border: `1px solid ${on ? colors.text : colors.buttonBorder}`,
+                background: on ? colors.selected : colors.raised,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontFamily: FONT_MONO,
                 fontSize: 13,
                 fontWeight: 700,
-                color: on ? 'oklch(0.98 0.006 60)' : 'oklch(0.45 0.01 250)',
+                color: on ? colors.text : colors.textFaint,
               }}
             >
               {v}
@@ -205,9 +206,9 @@ function SectionCard({
           )
         })}
       </div>
-      {section.invalidLoop && <div style={{ textAlign: 'center', fontSize: 9, color: colors.danger }}>{T.mixTrainer.game4BoothMixer.sinLoopEnMain}</div>}
+      {section.invalidLoop && <div style={{ textAlign: 'center', fontSize: 9, fontWeight: 700 }}>{T.mixTrainer.game4BoothMixer.sinLoopEnMain}</div>}
 
-      <div style={{ background: 'oklch(0.07 0.006 250)', borderRadius: 8, padding: '10px 8px 6px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', gap: 10 }}>
+      <div style={{ background: colors.raised, borderRadius: 8, padding: '10px 8px 6px', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', gap: 10 }}>
         <LoopKnob seed={4} active={lit(4)} onTap={() => props.onLoopTap(side, section.id, 4)} />
         <LoopKnob seed={8} active={lit(8)} onTap={() => props.onLoopTap(side, section.id, 8)} />
       </div>
@@ -233,10 +234,10 @@ export default function BoothMixer(props: Props) {
   )
 
   return (
-    <div style={{ background: 'oklch(0.10 0.008 250)', border: `1px solid ${HW_BORDER}`, borderTop: `2px solid ${colors.accent}`, borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div style={{ background: colors.card, border: `1px solid ${HW_BORDER}`, borderTop: `2px solid ${colors.limeEdge}`, borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
         <button onClick={props.onCyclePhase} style={iconBtn} title={T.mixTrainer.game4BoothMixer.cambiarEntrePreYPost}>◁</button>
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', color: colors.accent }}>{props.phaseLabel}</div>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em' }}>{props.phaseLabel}</div>
         <button onClick={props.onCyclePhase} style={iconBtn} title={T.mixTrainer.game4BoothMixer.cambiarEntrePreYPost}>▷</button>
       </div>
       <div style={{ height: 1, background: HW_BORDER }} />
@@ -247,7 +248,7 @@ export default function BoothMixer(props: Props) {
           <div style={{ fontFamily: FONT_MONO, fontSize: 9, color: colors.textFaint, marginTop: 2 }}>{props.trackASummary}</div>
         </div>
         <div style={{ textAlign: 'center', paddingBottom: 8, minWidth: 0 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: colors.accent, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 6px' }}>{props.trackBName}</div>
+          <div style={{ fontSize: 11, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 6px' }}>{props.trackBName}</div>
           <div style={{ fontFamily: FONT_MONO, fontSize: 9, color: colors.textFaint, marginTop: 2 }}>{props.trackBSummary}</div>
         </div>
       </div>
@@ -268,8 +269,8 @@ export default function BoothMixer(props: Props) {
             style={{
               padding: '4px 10px',
               borderRadius: 999,
-              background: c.consistent ? colors.accentWash : colors.dangerWash,
-              border: `1px solid ${c.consistent ? 'oklch(0.60 0.135 280 / 0.4)' : colors.dangerSolid}`,
+              background: colors.selected,
+              border: c.consistent ? `1px solid ${colors.buttonBorder}` : `2px dashed ${colors.text}`,
               fontFamily: FONT_MONO,
               fontSize: 11,
               fontWeight: 700,
@@ -277,20 +278,20 @@ export default function BoothMixer(props: Props) {
               cursor: 'pointer',
             }}
           >
-            {c.label}
+            {!c.consistent && <TriangleAlert size={11} aria-hidden style={{ marginRight: 4, verticalAlign: -1 }} />}{c.label}
           </button>
         ))}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ height: 8, borderRadius: 3, background: colors.card, overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: `${props.structurePct}%`, background: props.structureConsistent ? colors.accent : colors.dangerSolid, transition: 'width 0.2s' }} />
+          <div style={{ height: '100%', width: `${props.structurePct}%`, background: props.structureConsistent ? colors.limeEdge : colors.textFaint, transition: 'width 0.2s' }} />
         </div>
-        <div style={{ fontFamily: FONT_MONO, fontSize: 10, textAlign: 'center', color: props.structureConsistent ? colors.textDim : colors.danger }}>{props.structureLabel}</div>
+        <div style={{ fontFamily: FONT_MONO, fontSize: 10, textAlign: 'center', color: props.structureConsistent ? colors.textDim : colors.text, fontWeight: props.structureConsistent ? 400 : 700 }}>{props.structureLabel}</div>
       </div>
 
       {props.messages.map((m) => (
-        <div key={m} style={{ fontSize: 11, color: colors.danger, textAlign: 'center' }}>
+        <div key={m} style={{ fontSize: 11, fontWeight: 700, textAlign: 'center' }}>
           {m}
         </div>
       ))}
@@ -304,13 +305,13 @@ export default function BoothMixer(props: Props) {
           {props.memoryTestLabel}
         </button>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={props.onBack} style={{ height: 34, padding: '0 14px', borderRadius: 6, border: `1px solid ${colors.inputBorder}`, background: 'transparent', color: colors.text, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button onClick={props.onBack} style={{ height: 34, padding: '0 14px', borderRadius: 6, border: `1px solid ${colors.buttonBorder}`, background: 'transparent', color: colors.text, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
             {T.mixTrainer.game4BoothMixer.volver}
           </button>
           <button
             onClick={props.onContinue}
             disabled={props.continueDisabled}
-            style={{ flex: 1, height: 34, borderRadius: 6, border: 'none', background: colors.accent, color: colors.accentText, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+            style={{ flex: 1, height: 34, borderRadius: 6, border: `1px solid ${colors.limeEdge}`, background: colors.lime, color: colors.onLime, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
           >
             {T.mixTrainer.game4BoothMixer.seguir}
           </button>

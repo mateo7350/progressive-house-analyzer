@@ -159,7 +159,7 @@ export default function QuestionStep({ entry, preview, item, index, total, dudas
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             {q.fixGridOption && <Answer answer="fix_grid" label={t.yaLaCorregi} keyName="G" effect={t.phaLaVuelveAMedir} busy={busy} onClick={fixGrid} />}
             <button type="button" data-answer="dejar_asi" disabled={busy} onClick={() => void dudas.leaveGrid(q)}
-              style={{ flex: '1 1 220px', textAlign: 'left', padding: '14px 16px', borderRadius: 10, border: `1px solid ${colors.inputBorder}`, background: colors.raised, color: busy ? colors.textFaint : colors.text, fontFamily: 'inherit', cursor: busy ? 'default' : 'pointer', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              style={{ flex: '1 1 220px', textAlign: 'left', padding: '14px 16px', borderRadius: 10, border: `1px solid ${colors.buttonBorder}`, background: colors.raised, color: busy ? colors.textFaint : colors.text, fontFamily: 'inherit', cursor: busy ? 'default' : 'pointer', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 15, fontWeight: 800 }}>{t.dejarlaAsi}</span>
               <span style={faint}>{t.cuesSobreLaGrilla}</span>
             </button>

@@ -165,7 +165,7 @@ export default function PreviewWaveform({ envelope, height = 28, showEnergyChang
         })}
         {rulerTicks.length > 0 && (
           <>
-            <line x1={0} y1={height} x2={VIEW_WIDTH} y2={height} stroke={colors.inputBorder} strokeWidth={1} />
+            <line x1={0} y1={height} x2={VIEW_WIDTH} y2={height} stroke={colors.buttonBorder} strokeWidth={1} />
             {rulerTicks.map((t) => (
               <line
                 key={t.seconds}
@@ -173,7 +173,7 @@ export default function PreviewWaveform({ envelope, height = 28, showEnergyChang
                 y1={height + RULER_GAP}
                 x2={(t.xPercent / 100) * VIEW_WIDTH}
                 y2={height + RULER_GAP + RULER_TICK_LENGTH}
-                stroke={t.isMinute ? colors.textFaint : colors.inputBorder}
+                stroke={t.isMinute ? colors.textFaint : colors.buttonBorder}
                 strokeWidth={t.isMinute ? 1.5 : 1}
               />
             ))}

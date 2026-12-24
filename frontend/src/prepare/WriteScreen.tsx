@@ -13,6 +13,7 @@ import type { ReviewState } from './reviewState'
 import { replacedCuesWarning, type ReviewEntry } from './reviewLogic'
 import { Busy, Button, dim, faint, Headline } from './ui'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
 
 interface Props {
   /** The tracks ready to be written. */
@@ -30,8 +31,8 @@ function WriteResult({ result }: { result: NonNullable<ReviewState['lastWrite']>
   const t = T.prepare.reviewSection
   const allOk = result.writtenCount > 0 && result.pendingCount === 0
   return (
-    <div data-write-result role="status" style={{ padding: '10px 12px', borderRadius: 10, background: allOk ? colors.goodWash : colors.dangerWash, fontSize: 12, lineHeight: 1.6, color: colors.text }}>
-      <div style={{ fontWeight: 700, color: allOk ? colors.good : colors.warn }}>{allOk ? t.escritoEnRekordbox : t.revisaElResultado}</div>
+    <div data-write-result role="status" style={{ padding: '10px 12px', borderRadius: 10, background: colors.selected, fontSize: 12, lineHeight: 1.6, color: colors.text }}>
+      <Notice kind={allOk ? 'ok' : 'warn'} style={{ fontWeight: 700 }}>{allOk ? t.escritoEnRekordbox : t.revisaElResultado}</Notice>
       <div>{t.escritosSinEscribir(result.writtenCount, result.pendingCount)}</div>
       <div>{result.message}</div>
       {Object.entries(result.results).filter(([, r]) => r.status !== 'WRITTEN').map(([id, r]) => (
@@ -52,8 +53,8 @@ function LoopChanges({ report }: { report: LoopWriteReport }) {
       {changed.map((p) => (
         <div key={p.loop} data-loops-change={p.loop}>
           <div style={{ fontWeight: 600 }}>{writeLine(p)}</div>
-          {p.addedTitles.length > 0 && <div data-loops-enter style={{ marginLeft: 12, color: colors.good }}>{l.entranALaPlaylist} {p.addedTitles.join(' · ')}</div>}
-          {p.removedTitles.length > 0 && <div data-loops-leave style={{ marginLeft: 12, color: colors.warn }}>{l.salen} {p.removedTitles.join(' · ')}</div>}
+          {p.addedTitles.length > 0 && <div data-loops-enter style={{ marginLeft: 12 }}>{l.entranALaPlaylist} {p.addedTitles.join(' · ')}</div>}
+          {p.removedTitles.length > 0 && <div data-loops-leave style={{ marginLeft: 12 }}>{l.salen} {p.removedTitles.join(' · ')}</div>}
         </div>
       ))}
     </>
@@ -134,14 +135,14 @@ export default function WriteScreen({ tracks, staged, review, loops, onBack, onO
           {chosen.map((e) => {
             const names = loopNames(e.contentId)
             return (
-              <li key={e.key} data-write-row={e.key} style={{ borderTop: `1px solid ${colors.rowDivider}`, marginTop: -1, padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <li key={e.key} data-write-row={e.key} style={{ borderTop: `1px solid ${colors.divider}`, marginTop: -1, padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px', justifyContent: 'space-between' }}>
                   <button type="button" data-row-open onClick={() => onOpen(e.key)} style={{ padding: 0, border: 0, background: 'transparent', color: colors.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, textAlign: 'left', cursor: 'pointer' }}>{e.name}</button>
                   <span style={dim}>{t.filaCues(e.proposedCues, e.sectionCount ?? 0)}{state ? ` · ${names.length ? t.filaLoops(names.join(', ')) : t.sinPlaylistDeLoops}` : ''}</span>
                 </div>
                 {e.writeReason && <div data-write-reason style={dim}>{e.writeReason}</div>}
-                {replacedCuesWarning(e.manualCues) && <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600 }}>{replacedCuesWarning(e.manualCues)}</div>}
-                {(e.padNotes ?? []).map((n) => <div key={n} data-pad-note style={{ fontSize: 12, color: colors.warn }}>{n}</div>)}
+                {replacedCuesWarning(e.manualCues) && <Notice kind="warn" style={{ fontSize: 12, fontWeight: 600 }}>{replacedCuesWarning(e.manualCues)}</Notice>}
+                {(e.padNotes ?? []).map((n) => <Notice kind="warn" key={n} data-pad-note style={{ fontSize: 12 }}>{n}</Notice>)}
               </li>
             )
           })}
@@ -154,7 +155,7 @@ export default function WriteScreen({ tracks, staged, review, loops, onBack, onO
         </div>
       )}
       {nForeign > 0 && (
-        <div style={{ fontSize: 12, color: colors.warn, fontWeight: 600, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.5 }}>
           {d.hay}{nForeign} {nForeign === 1 ? d.memoryCueQueNoEs : d.memoryCuesQueNoSon}{d.dePhaEn}{withForeign.length} {T.common.elegir.temaTemas(withForeign.length === 1)}{d.marcadosAbajoSeConservanPha}
         </div>
       )}
@@ -166,20 +167,20 @@ export default function WriteScreen({ tracks, staged, review, loops, onBack, onO
           {!loopsIncluded ? <div style={dim}>{t.loopsEnEstaTanda}</div>
             : !look ? <div style={faint}>{t.loopsCalculando}</div>
               : look.report ? <LoopChanges report={look.report} />
-                : <div style={{ color: colors.warn }}>{t.loopsNoSePudo(look.failed ?? '')}</div>}
+                : <Notice kind="warn">{t.loopsNoSePudo(look.failed ?? '')}</Notice>}
         </div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
-        <div data-rekordbox-state style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: review.rekordboxOpen ? colors.warn : colors.textDim }}>
+        <div data-rekordbox-state style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: review.rekordboxOpen ? colors.text : colors.textDim }}>
           <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="8" fill={review.rekordboxOpen ? colors.warn : colors.good} />
+            <circle cx="8" cy="8" r="8" fill={review.rekordboxOpen ? colors.text : colors.stepDone} />
             <path d={review.rekordboxOpen ? 'M5 5l6 6M11 5l-6 6' : 'M4.5 8.2l2.4 2.4 4.6-5'} fill="none" stroke={colors.bg} strokeWidth="2" />
           </svg>
           {review.rekordboxOpen ? t.rekordboxAbierto : t.rekordboxCerrado}
         </div>
         {something && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32, fontSize: 14, cursor: 'pointer' }}>
-            <input data-write-backup type="checkbox" checked={backupOk} onChange={(e) => setBackupOk(e.target.checked)} style={{ width: 18, height: 18, margin: 0, accentColor: colors.accent }} />
+            <input data-write-backup type="checkbox" checked={backupOk} onChange={(e) => setBackupOk(e.target.checked)} style={{ width: 18, height: 18, margin: 0, accentColor: colors.lime }} />
             {t.hiceElBackup}
           </label>
         )}
@@ -195,7 +196,7 @@ export default function WriteScreen({ tracks, staged, review, loops, onBack, onO
       {busy || review.writing ? <Busy data-writing>{t.escribiendoEnRekordbox}</Busy>
         : review.loading && review.loaded && <Busy data-list-updating>{t.actualizandoLaLista}</Busy>}
       {review.lastWrite && <WriteResult result={review.lastWrite} />}
-      {loopsSaid && <div data-loops-result role="status" style={{ fontSize: 13, color: loopsSaid.ok ? colors.good : colors.danger }}>{loopsSaid.text}</div>}
+      {loopsSaid && <Notice kind={loopsSaid.ok ? 'ok' : 'error'} data-loops-result role="status" style={{ fontSize: 13 }}>{loopsSaid.text}</Notice>}
       {review.notice && !review.lastWrite && <div data-review-notice role="status" style={faint}>{review.notice}</div>}
       <UndoLastWrite rekordboxOpen={review.rekordboxOpen} writing={review.writing} writeMarker={review.lastWrite}
         onUndone={() => { review.clearLastWrite(); void review.refresh(); void loops.reload(); onUndone() }} />

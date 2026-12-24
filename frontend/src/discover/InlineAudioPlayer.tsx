@@ -12,6 +12,7 @@ import { claimPlayback, releasePlayback } from './audioPlaybackRegistry'
 import { applyPlaybackRate, cyclePlaybackRate, getPlaybackRate, playbackRateLabel } from '../app/playbackRate'
 import { usePlaybackRate } from '../app/usePlaybackRate'
 import PreviewWaveform from './PreviewWaveform'
+import SeekBar from '../app/SeekBar'
 import { apiGetOptional } from '../api/client'
 import { WaveformEnvelopeSchema } from '../api/phaSchemas'
 import { T } from '../texts'
@@ -158,7 +159,7 @@ export default function InlineAudioPlayer({
     return (
       <div style={{ fontSize: 10.5, color: colors.textFaint, display: 'flex', gap: 8, alignItems: 'center' }}>
         {T.discover.inlineAudioPlayer.elAudioNoEstaDisponible}
-        <button onClick={retry} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, fontSize: 10.5, padding: '2px 8px', cursor: 'pointer' }}>
+        <button onClick={retry} style={{ background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, fontSize: 10.5, padding: '2px 8px', cursor: 'pointer' }}>
           {T.discover.inlineAudioPlayer.reintentar}
         </button>
       </div>
@@ -172,13 +173,11 @@ export default function InlineAudioPlayer({
       <button
         onClick={togglePlay}
         aria-label={playing ? T.discover.inlineAudioPlayer.pausar : T.discover.inlineAudioPlayer.escuchar}
-        style={{ background: colors.inputBg, border: `1px solid ${colors.inputBorder}`, color: colors.text, borderRadius: 6, width: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}
+        style={{ background: colors.card, border: `1px solid ${colors.buttonBorder}`, color: colors.text, borderRadius: 6, width: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}
       >
         {playing ? <Pause size={13} /> : <Play size={13} />}
       </button>
-      <input
-        type="range"
-        min={0}
+      <SeekBar
         max={1000}
         value={duration > 0 ? Math.round((current / duration) * 1000) : 0}
         disabled={duration <= 0}
@@ -186,7 +185,6 @@ export default function InlineAudioPlayer({
           const audio = audioRef.current
           if (audio && duration > 0) audio.currentTime = (Number(e.target.value) / 1000) * duration
         }}
-        style={{ flex: 1, minWidth: 0, accentColor: colors.accent }}
       />
       <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO, flex: 'none' }}>
         {loading ? '…' : `${fmt(current)} / ${fmt(duration)}`}
@@ -197,7 +195,7 @@ export default function InlineAudioPlayer({
         title={T.discover.inlineAudioPlayer.velocidadX1X15X2}
         data-playback-rate={rate}
         style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT_MONO, fontSize: 10.5, fontWeight: 700,
-          background: rate === 1 ? 'transparent' : colors.accent, color: rate === 1 ? colors.textDim : colors.accentText, border: `1px solid ${rate === 1 ? colors.inputBorder : colors.accent}` }}
+          background: rate === 1 ? 'transparent' : colors.lime, color: rate === 1 ? colors.textDim : colors.onLime, border: `1px solid ${rate === 1 ? colors.buttonBorder : colors.limeEdge}` }}
       >
         {playbackRateLabel(rate)}
       </button>

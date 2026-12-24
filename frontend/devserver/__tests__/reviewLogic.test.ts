@@ -6,7 +6,8 @@
 //     --target es2020 --esModuleInterop --skipLibCheck --ignoreConfig --types node
 //   node <tmpdir>/devserver/__tests__/reviewLogic.test.js
 import assert from 'node:assert/strict'
-import { REASON_ORDER, audibleMarker, barBeatInBar, cdjDetailDragMs, cdjDetailMsAtX, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, firstCueMs, gridMarkers, jumpByPulses, mmSs, overviewMsAtFrac, triggerMarker, SECTION_GREY, SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type SectionDraft } from '../../src/prepare/reviewLogic'
+import { REASON_ORDER, audibleMarker, barBeatInBar, cdjDetailDragMs, cdjDetailMsAtX, cueClipDuration, cueClipStartSeconds, cueClipUrl, cueMarkers, firstCueMs, gridMarkers, jumpByPulses, mmSs, overviewMsAtFrac, triggerMarker, SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, sectionBands, sectionDraftFromSaved, sectionLandedMessage, sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type SectionDraft } from '../../src/prepare/reviewLogic'
+import { SECTION_GREY } from '../../src/app/theme'
 import { oldCuesStayWarning } from '../../src/prepare/reviewLogic'
 
 let passed = 0

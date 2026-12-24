@@ -7,6 +7,7 @@
 // the user decides where the bar starts when there is doubt, and the app
 // never overwrites a user correction (stale decisions are shown, not erased).
 
+import { SECTION_GREY, waveMarker } from '../app/theme'
 import type { PLAN_STATUSES } from '../api/reviewSchemas'
 import { T } from '../texts'
 
@@ -334,8 +335,8 @@ export interface WaveformMarker {
 // purple), from the audible-sound marker's amber (colors.warn), and from the reference-cue marker's violet
 // (colors.accent) - while staying visually secondary (dim pulses, moderate glow) to all of those, per its role as
 // a background structural guide rather than a doubt/decision marker.
-const ACCENT_COLOR = 'rgba(110,210,225,0.92)'
-const PULSE_COLOR = 'rgba(110,210,225,0.32)'
+const ACCENT_COLOR = waveMarker.reference
+const PULSE_COLOR = waveMarker.pulse
 
 /**
  * Every PQTZ grid pulse within ``centerSeconds`` ± ``windowSeconds`` as a WaveformMarker - the accent pulse
@@ -590,7 +591,6 @@ export const SECTION_TRANSITIONS = [
 export type SectionTipo = (typeof SECTION_TRANSITIONS)[number]['tipo']
 const SECTION_NAMES = [T.prepare.reviewLogic.intro, T.prepare.reviewLogic.buildUp, T.prepare.reviewLogic.main, T.prepare.reviewLogic.buildDown, T.prepare.reviewLogic.outro] as const
 /** Neutral greys, NEVER the harmonic palette: colour on this waveform means harmony. Light = quiet (Intro/Outro), mid = Build Up/Down, dark = Main. */
-export const SECTION_GREY = ['#c9c9c9', '#8e8e8e', '#555555', '#8e8e8e', '#c9c9c9'] as const
 
 /** One slot of the 4: not marked yet, "this track does not have it", or a mark already carried to its 8-bar block. */
 type SectionSlot = { status: 'sin_marcar' } | { status: 'no_existe' } | { status: 'marcado'; ms: number }

@@ -22,17 +22,22 @@ button:not(:disabled):active {
   transform: scale(0.98);
 }
 
+a {
+  color: var(--pha-text);
+  text-decoration: underline;
+}
+
 /* Library's table rows are <tr>, not buttons. */
 tbody tr {
   transition: background 150ms ease;
 }
 tbody tr:hover {
-  background: oklch(0.19 0.013 250);
+  background: var(--pha-hover);
 }
 
 /* No keyboard focus ring existed anywhere in the new shell before this. */
 :focus-visible {
-  outline: 2px solid oklch(0.60 0.135 280);
+  outline: 2px solid var(--pha-text);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -62,7 +67,7 @@ tbody tr:hover {
   }
 }
 .pha-skeleton {
-  background: linear-gradient(90deg, oklch(0.19 0.013 250) 25%, oklch(0.23 0.014 250) 50%, oklch(0.19 0.013 250) 75%);
+  background: linear-gradient(90deg, var(--pha-card) 25%, var(--pha-selected) 50%, var(--pha-card) 75%);
   background-size: 200% 100%;
   animation: pha-shimmer 1.4s ease-in-out infinite;
   border-radius: 6px;
@@ -102,3 +107,9 @@ tbody tr:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The playback bar (app/SeekBar.tsx): played part and thumb in the bar colour, the rest on the rail. */
+.pha-seek { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 16px; margin: 0; background: transparent; cursor: pointer; }
+.pha-seek:disabled { cursor: default; opacity: 0.5; }
+.pha-seek::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--pha-limeEdge) var(--pha-fill), var(--pha-rail) var(--pha-fill)); }
+.pha-seek::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -4px; border-radius: 50%; border: 0; background: var(--pha-limeEdge); }

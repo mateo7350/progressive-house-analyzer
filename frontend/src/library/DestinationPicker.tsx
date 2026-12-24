@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { colors, inputStyle } from '../app/theme'
+import { inputStyle } from '../app/theme'
 import { T } from '../texts'
 import { apiTry } from '../api/client'
 import { PlaylistDestinationsSchema, type PlaylistDestinations } from '../api/phaSchemas'
 import { LATER, NEW_PLAYLIST, PLAYLIST_CHOICE, splitDestinations, type DestinationDraft } from './destinationLogic'
+import { Notice } from '../app/Notice'
 
 export interface Destinations extends Pick<PlaylistDestinations, 'playlists' | 'folders'> {
   failed: boolean
@@ -47,10 +48,10 @@ export default function DestinationPicker({ value, onChange, destinations }: {
             <option value="">{T.library.destinationPicker.root}</option>
             {destinations.folders.map((f) => <option key={f.id} value={f.path}>{f.path}</option>)}
           </select>
-          {value.newName.includes('>') && <div style={{ fontSize: 10.5, color: colors.warn }}>{T.library.destinationPicker.badName}</div>}
+          {value.newName.includes('>') && <Notice kind="warn" style={{ fontSize: 10.5 }}>{T.library.destinationPicker.badName}</Notice>}
         </>
       )}
-      {destinations.failed && <div style={{ fontSize: 10.5, color: colors.warn }}>{T.library.destinationPicker.unreadable}</div>}
+      {destinations.failed && <Notice kind="warn" style={{ fontSize: 10.5 }}>{T.library.destinationPicker.unreadable}</Notice>}
     </div>
   )
 }

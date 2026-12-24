@@ -7,6 +7,8 @@ import { CheckCircle2, TriangleAlert } from 'lucide-react'
 import { colors, inputStyle, buttonPrimary, buttonDisabled, cardStyle, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import HealthCheckPanel from '../prepare/HealthCheckPanel'
+import { Notice } from '../app/Notice'
+import AppearanceSetting from './AppearanceSetting'
 import { apiTry } from '../api/client'
 import { ConfigSaveSchema, LocalConfigSchema, SubsonicStatusSchema } from '../api/settingsSchemas'
 import { T } from '../texts'
@@ -53,6 +55,8 @@ export default function SettingsView() {
     <div style={pageContentStyle}>
       <SectionHeader title={T.settings.settingsView.ajustes} />
 
+      <AppearanceSetting />
+
       <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden' }}>
         <Field
           label={T.settings.settingsView.carpetaDeLaBiblioteca}
@@ -66,13 +70,13 @@ export default function SettingsView() {
             <button onClick={handleSave} disabled={folder === null} style={folder === null ? buttonDisabled : buttonPrimary}>
               {T.settings.settingsView.guardar}
             </button>
-            {saved && <span style={{ fontSize: 12, color: colors.good }}>{T.settings.settingsView.guardado}</span>}
+            {saved && <Notice kind="ok" style={{ fontSize: 12 }}>{T.settings.settingsView.guardado}</Notice>}
           </div>
         </Field>
 
         <div style={rowStyle}>
           <div style={labelStyle}>{T.settings.settingsView.credencialesDeSubsonicBandcamp}</div>
-          <div style={{ fontSize: 12, lineHeight: 1.5, color: subsonicConfigured ? colors.good : colors.warn }}>
+          <div style={{ fontSize: 12, lineHeight: 1.5, color: colors.text }}>
             {subsonicConfigured === null && T.settings.settingsView.revisando}
             {subsonicConfigured === true && <span style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}><CheckCircle2 size={14} style={{ flex: 'none', marginTop: 2 }} aria-hidden />{T.settings.settingsView.configuradasSeLeenDeFrontend}</span>}
             {subsonicConfigured === false && <span style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}><TriangleAlert size={14} style={{ flex: 'none', marginTop: 2 }} aria-hidden />{T.settings.settingsView.sinConfigurarCopiaFrontendEnv}</span>}

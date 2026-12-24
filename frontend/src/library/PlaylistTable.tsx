@@ -8,12 +8,18 @@ import { SECTIONS_LABEL } from './librarySections'
 import { formatAdded, formatDuration, junction, type Sort, type SortColumn, type TrackRow } from './playlistView'
 import { Dot, HarmonicStrip, Stars } from './trackBits'
 import { T } from '../texts'
+import { Check, CircleAlert, TriangleAlert } from 'lucide-react'
 
 const th: CSSProperties = { padding: '9px 6px', fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }
 const td: CSSProperties = { padding: '7px 6px', verticalAlign: 'middle', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }
 const mono: CSSProperties = { ...td, fontFamily: FONT_MONO, color: colors.textDim, fontSize: 11.5 }
 
-const TONES = { danger: colors.danger, warn: colors.warn, good: colors.good, neutral: colors.textFaint }
+// the tone of a status is its icon, not a colour
+const TONES = { danger: CircleAlert, warn: TriangleAlert, good: Check, neutral: null }
+function StatusIcon({ tone }: { tone: keyof typeof TONES }) {
+  const Icon = TONES[tone]
+  return Icon ? <Icon size={12} aria-hidden style={{ marginRight: 4, verticalAlign: -2 }} /> : null
+}
 
 export default function PlaylistTable({ rows, numbered, junctions, sort, onSort, selectMode, selected, selectable, onToggle, openKey, onOpen, children }: {
   rows: TrackRow[]
@@ -81,7 +87,7 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
                 data-track-row
                 onClick={() => (selectMode ? can && onToggle(r) : onOpen(r))}
                 aria-selected={!selectMode && openKey === r.rowKey}
-                style={{ borderBottom: `1px solid ${colors.rowDivider}`, cursor: selectMode && !can ? 'default' : 'pointer', background: !selectMode && openKey === r.rowKey ? colors.accentWash : undefined }}
+                style={{ borderBottom: `1px solid ${colors.divider}`, cursor: selectMode && !can ? 'default' : 'pointer', background: !selectMode && openKey === r.rowKey ? colors.selected : undefined }}
               >
                 {selectMode && (
                   <td style={td} onClick={(ev) => ev.stopPropagation()}>
@@ -102,10 +108,10 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
                 <td style={td}><HarmonicStrip segments={r.segments} durationSeconds={r.durationSeconds} pending={r.pending} /></td>
                 <td style={{ ...td, color: colors.textDim }}>{r.voice === null ? '—' : r.voice ? T.library.playlistTable.si : T.library.playlistTable.no}</td>
                 <td style={{ ...td, color: colors.textFaint, fontSize: 11.5 }}>{r.sections ? SECTIONS_LABEL[r.sections] : '—'}</td>
-                <td style={{ ...td, color: TONES[r.status.tone], fontSize: 11.5 }} title={r.status.label}>{r.status.label}</td>
+                <td style={{ ...td, color: r.status.tone === 'neutral' ? colors.textFaint : colors.text, fontSize: 11.5 }} title={r.status.label}><StatusIcon tone={r.status.tone} />{r.status.label}</td>
               </tr>
               {j && (
-                <tr data-junction aria-hidden style={{ borderBottom: `1px solid ${colors.rowDivider}`, color: colors.textFaint, fontSize: 10.5 }}>
+                <tr data-junction aria-hidden style={{ borderBottom: `1px solid ${colors.divider}`, color: colors.textFaint, fontSize: 10.5 }}>
                   <td colSpan={columns} style={{ padding: '1px 6px 1px 60px' }}>
                     <span style={{ display: 'inline-flex', gap: 14, alignItems: 'center', fontFamily: FONT_MONO }}>
                       <span>{j.bpmDiff === null ? T.library.playlistTable.bpm2 : T.library.playlistTable.bpm(j.bpmDiff > 0 ? '+' : '', j.bpmDiff)}</span>

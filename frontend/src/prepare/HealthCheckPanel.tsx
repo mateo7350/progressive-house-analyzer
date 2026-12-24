@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { colors, buttonPrimary, buttonDisabled, cardStyle } from '../app/theme'
 import { reviewApi, type HealthReport } from './reviewApi'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
 
-const STATUS_COLOR = { ok: colors.good, warn: colors.warn, fail: colors.danger } as const
 const STATUS_ICON = { ok: '✓', warn: '!', fail: '✗' } as const
 
 export default function HealthCheckPanel() {
@@ -33,20 +33,20 @@ export default function HealthCheckPanel() {
         <button onClick={() => void run()} disabled={loading} style={loading ? buttonDisabled : buttonPrimary}>
           {loading ? T.prepare.healthCheckPanel.revisando : T.prepare.healthCheckPanel.revisarAhora}
         </button>
-        {error && <div style={{ color: colors.danger, fontSize: 12, marginTop: 8 }}>{error}</div>}
+        {error && <Notice kind="error" style={{ fontSize: 12, marginTop: 8 }}>{error}</Notice>}
       </div>
       {report && (
         <div style={{ padding: '10px 18px 16px' }}>
-          <div style={{ fontSize: 12.5, fontWeight: 700, margin: '4px 0 8px', color: report.ready_to_write ? colors.good : colors.warn }}>{report.summary}</div>
+          <Notice kind={report.ready_to_write ? 'ok' : 'warn'} style={{ fontSize: 12.5, fontWeight: 700, margin: '4px 0 8px' }}>{report.summary}</Notice>
           {report.checks.map((c) => (
-            <div key={c.id} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: `1px solid ${colors.rowDivider}`, fontSize: 12, lineHeight: 1.5 }}>
-              <span style={{ width: 16, flex: 'none', fontWeight: 800, color: STATUS_COLOR[c.status] }}>{STATUS_ICON[c.status]}</span>
+            <div key={c.id} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: `1px solid ${colors.divider}`, fontSize: 12, lineHeight: 1.5 }}>
+              <span style={{ width: 16, flex: 'none', fontWeight: 800 }}>{STATUS_ICON[c.status]}</span>
               <div>
                 <div><b>{c.label}:</b> {c.message}</div>
                 {c.fix && <div style={{ color: colors.textDim }}>{T.prepare.healthCheckPanel.queHacer(c.fix)}</div>}
                 {c.id === 'backups' && report.backups.count > 0 && (
                   <>
-                    <button onClick={() => setShowBackups((v) => !v)} style={{ background: 'none', border: 'none', color: colors.accent, cursor: 'pointer', padding: 0, fontSize: 11.5 }}>
+                    <button onClick={() => setShowBackups((v) => !v)} style={{ background: 'none', border: 'none', color: colors.text, textDecoration: 'underline', cursor: 'pointer', padding: 0, fontSize: 11.5 }}>
                       {showBackups ? T.prepare.healthCheckPanel.ocultarLaLista : T.prepare.healthCheckPanel.verLaListaDeLa}
                     </button>
                     {showBackups && (

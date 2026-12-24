@@ -12,7 +12,7 @@ export function Dot({ color, title }: { color: string | null; title?: string }) 
 }
 
 export function Stars({ rating }: { rating: number | null }) {
-  return <span style={{ color: rating ? colors.warn : colors.textFaint, fontSize: 11, whiteSpace: 'nowrap' }}>{rating ? '★'.repeat(rating) : '—'}</span>
+  return <span style={{ color: rating ? colors.text : colors.textFaint, fontSize: 11, whiteSpace: 'nowrap' }}>{rating ? '★'.repeat(rating) : '—'}</span>
 }
 
 /** The track's cue colours from start to end, to scale. Faded = PHA's cues, not yet written to Rekordbox. */
@@ -23,7 +23,7 @@ export function HarmonicStrip({ segments, durationSeconds, pending, height = 10 
     <div
       data-harmonic-strip={pending ? 'pendiente' : 'rekordbox'}
       title={pending ? T.library.trackBits.cuesDePhaTodaviaSin : T.library.trackBits.memoryCuesEnRekordbox}
-      style={{ position: 'relative', width: '100%', minWidth: 60, height, borderRadius: 2, overflow: 'hidden', background: colors.neutralWash, opacity: pending ? 0.72 : 1, outline: pending ? `1px dashed ${colors.textDim}` : undefined, outlineOffset: 1 }}
+      style={{ position: 'relative', width: '100%', minWidth: 60, height, borderRadius: 2, overflow: 'hidden', background: colors.stripEmpty, border: `2px solid ${colors.stripBase}`, opacity: pending ? 0.72 : 1, outline: pending ? `1px dashed ${colors.textDim}` : undefined, outlineOffset: 1 }}
     >
       {segments.map((s, i) => (
         <div key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: `${(s.startSeconds / total) * 100}%`, width: `${((s.endSeconds - s.startSeconds) / total) * 100}%`, background: hexOf(s.color) }} />

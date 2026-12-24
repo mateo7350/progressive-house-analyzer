@@ -8,6 +8,7 @@ import { formatTime, isValidDuration, seekBarToTime, seekBarValue, SEEK_BAR_MAX 
 import { applyPlaybackRate, cyclePlaybackRate, playbackRateLabel } from '../app/playbackRate'
 import { usePlaybackRate } from '../app/usePlaybackRate'
 import LoadingIndicator from '../app/LoadingIndicator'
+import SeekBar from '../app/SeekBar'
 import { T } from '../texts'
 
 export interface ScrubbablePlayerHandle {
@@ -156,9 +157,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       >
         {playing ? <Pause size={14} /> : <Play size={14} />}
       </button>
-      <input
-        type="range"
-        min={0}
+      <SeekBar
         max={SEEK_BAR_MAX}
         value={seekBarValue(current, duration)}
         disabled={!isValidDuration(duration)}
@@ -166,7 +165,6 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
           const a = ref.current
           if (a && isValidDuration(duration)) a.currentTime = seekBarToTime(Number(e.target.value), duration)
         }}
-        style={{ flex: 1, minWidth: 0, accentColor: colors.accent }}
       />
       <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO, flex: 'none' }}>
         {formatTime(current)} / {formatTime(duration)}
@@ -179,7 +177,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
         title={T.prepare.scrubbablePlayer.velocidadDeReproduccionX1X1}
         data-playback-rate={rate}
         style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT_MONO, fontSize: 10.5, fontWeight: 700,
-          background: rate === 1 ? 'transparent' : colors.accent, color: rate === 1 ? colors.textDim : colors.accentText, border: `1px solid ${rate === 1 ? colors.inputBorder : colors.accent}` }}
+          background: rate === 1 ? 'transparent' : colors.lime, color: rate === 1 ? colors.textDim : colors.onLime, border: `1px solid ${rate === 1 ? colors.buttonBorder : colors.limeEdge}` }}
       >
         {playbackRateLabel(rate)}
       </button>}

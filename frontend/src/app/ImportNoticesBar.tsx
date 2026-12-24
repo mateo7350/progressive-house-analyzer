@@ -27,7 +27,7 @@ export default function ImportNoticesBar({ sidebarWidth, onViewLibrary }: { side
         maxHeight: '60vh',
         overflowY: 'auto',
         borderBottom: `1px solid ${colors.cardBorder}`,
-        background: colors.sidebar,
+        background: colors.bg,
         transition: T.app.importNoticesBar.left(motion.base, motion.ease),
       }}
     >
@@ -41,11 +41,11 @@ export default function ImportNoticesBar({ sidebarWidth, onViewLibrary }: { side
               display: 'flex',
               alignItems: 'center',
               gap: 12,
-              borderLeft: `3px solid ${isError ? colors.danger : colors.good}`,
-              background: isError ? colors.dangerWash : colors.goodWash,
+              borderLeft: `3px solid ${colors.text}`,
+              background: colors.selected,
             }}
           >
-            {isError ? <AlertTriangle size={15} color={colors.danger} style={{ flex: 'none' }} /> : <Check size={15} color={colors.good} style={{ flex: 'none' }} />}
+            {isError ? <AlertTriangle size={15} color={colors.text} style={{ flex: 'none' }} /> : <Check size={15} color={colors.text} style={{ flex: 'none' }} />}
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {isError ? T.app.importNoticesBar.noSePudoImportar : T.app.importNoticesBar.importado}: {n.artist} – {n.title}

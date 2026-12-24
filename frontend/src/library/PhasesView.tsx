@@ -35,7 +35,7 @@ export default function PhasesView({ columns, matches, openKey, onOpen }: {
                 key={r.rowKey}
                 onClick={() => onOpen(r)}
                 aria-pressed={openKey === r.rowKey}
-                style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 12px', border: 'none', borderBottom: `1px solid ${colors.rowDivider}`, background: openKey === r.rowKey ? colors.accentWash : 'transparent', color: colors.text, cursor: 'pointer', font: 'inherit' }}
+                style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 12px', border: 'none', borderBottom: `1px solid ${colors.divider}`, background: openKey === r.rowKey ? colors.selected : 'transparent', color: colors.text, cursor: 'pointer', font: 'inherit' }}
               >
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, fontWeight: 600 }}>
                   <span style={{ color: colors.textFaint, fontWeight: 500, fontSize: 11, width: 20, flex: 'none' }}>{r.position}</span>

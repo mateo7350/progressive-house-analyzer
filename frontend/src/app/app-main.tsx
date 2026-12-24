@@ -15,9 +15,6 @@ import AppShell from './AppShell'
 import '../dj-ui/poc.css'
 import './motion.css'
 
-document.body.style.background = 'oklch(0.16 0.012 250)'
-document.body.style.margin = '0'
-
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <AppShell />

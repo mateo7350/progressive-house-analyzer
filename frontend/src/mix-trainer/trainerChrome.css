@@ -4,15 +4,14 @@
    own inline style still wins over these defaults. */
 .pha-trainer select,
 .pha-trainer input:not([type='checkbox']):not([type='radio']):not([type='range']) {
-  background: oklch(0.14 0.012 250);
-  border: 1px solid oklch(0.36 0.016 250);
-  color: oklch(0.95 0.006 60);
+  background: var(--pha-card);
+  border: 1px solid var(--pha-checkBorder);
+  color: var(--pha-text);
   font-family: inherit;
   font-size: 13px;
   padding: 7px 10px;
   border-radius: 6px;
   box-sizing: border-box;
-  color-scheme: dark;
 }
 .pha-trainer input:not([type='checkbox']):not([type='radio']):not([type='range']) {
   font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace;
@@ -20,12 +19,12 @@
 .pha-trainer select:focus,
 .pha-trainer input:focus {
   outline: none;
-  border-color: oklch(0.60 0.135 280);
+  border-color: var(--pha-text);
 }
 .pha-trainer input[type='checkbox'],
 .pha-trainer input[type='radio'],
 .pha-trainer input[type='range'] {
-  accent-color: oklch(0.60 0.135 280);
+  accent-color: var(--pha-limeEdge);
 }
 .pha-trainer input[type='checkbox'] { width: 15px; height: 15px; vertical-align: -3px; }
 /* Buttons with no inline background of their own (e.g. "Remove Section",
@@ -33,15 +32,15 @@
 .pha-trainer button:not([style*='background']) {
   padding: 8px 14px;
   border-radius: 6px;
-  border: 1px solid oklch(0.36 0.016 250);
+  border: 1px solid var(--pha-buttonBorder);
   background: transparent;
-  color: oklch(0.95 0.006 60);
+  color: var(--pha-text);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
-.pha-trainer button:not([style*='background']):hover:not(:disabled) { border-color: oklch(0.60 0.135 280); }
-.pha-trainer button:not([style*='background']):disabled { color: oklch(0.52 0.012 250); border-color: oklch(0.30 0.014 250); cursor: not-allowed; }
+.pha-trainer button:not([style*='background']):hover:not(:disabled) { border-color: var(--pha-text); }
+.pha-trainer button:not([style*='background']):disabled { color: var(--pha-textFaint); border-color: var(--pha-cardBorder); cursor: not-allowed; }
 
 .pha-trainer button:disabled { opacity: 0.45; cursor: not-allowed; }

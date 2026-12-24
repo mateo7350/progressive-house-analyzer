@@ -5,7 +5,7 @@ import { artistLabel, isMissingArtist, trackLabel } from '../app/trackLabel'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SECTIONS_LABEL, type SectionsState } from './librarySections'
 import { Plus, X } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, pageContentStyle, segmentedItem, segmentedTrack, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
+import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, dotEdge, pageContentStyle, segmentedItem, segmentedTrack, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import { normalizePath } from '../prepare/reviewLogic'
 import { questionsByTrack } from '../prepare/steps'
@@ -36,15 +36,18 @@ import PreviewWaveform from '../discover/PreviewWaveform'
 import { apiFetchJson, apiTry } from '../api/client'
 import { AddLocalFilesSchema, CheckAnalyzedSchema, QueueAddSchema, SendPlanSchema, SendReportSchema, TrackListSchema, WaveformEnvelopeSchema, type SendAction, type TrackSummary } from '../api/phaSchemas'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
 
 const smallBtn = buttonSmall
+/** A toolbar button whose panel is open. */
+const pressed = { background: colors.selected, borderColor: colors.text }
 const td = { padding: '7px 6px', verticalAlign: 'middle' } as const
 
 // Hover highlight is a global CSS rule (motion.css's `tbody tr:hover`). Rows with nothing to open keep the default
 // cursor and say why in a tooltip.
 function LibraryRow({ children, onClick, clickable, title }: { children: ReactNode; onClick?: () => void; clickable: boolean; title?: string }) {
   return (
-    <tr onClick={onClick} title={title} style={{ borderBottom: `1px solid ${colors.rowDivider}`, cursor: clickable ? 'pointer' : 'default' }}>
+    <tr onClick={onClick} title={title} style={{ borderBottom: `1px solid ${colors.divider}`, cursor: clickable ? 'pointer' : 'default' }}>
       {children}
     </tr>
   )
@@ -58,7 +61,7 @@ const REKORDBOX_STATUS_LABEL: Record<string, string> = { imported: T.library.lib
 
 function RekordboxStatusChip({ status }: { status: string | null }) {
   if (!status) return null
-  return <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: colors.inputBg, color: colors.textDim }}>{REKORDBOX_STATUS_LABEL[status] ?? status}</span>
+  return <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: colors.card, color: colors.textDim }}>{REKORDBOX_STATUS_LABEL[status] ?? status}</span>
 }
 
 /** rating/color for a "sin analizar todavía" virtual row (req. 1) - these have no StatusPill/WriteMarkPill (no
@@ -68,7 +71,7 @@ function RatingColorBadge({ rating, color }: { rating: number | null; color: str
   return (
     <span style={{ fontSize: 10.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5, color: colors.textDim }}>
       {rating !== null && <span>{'★'.repeat(rating)}</span>}
-      {color && <span style={{ width: 8, height: 8, borderRadius: '50%', background: REKORDBOX_COLOR_HEX[color] ?? colors.textFaint, flex: 'none' }} title={color} />}
+      {color && <span style={{ width: 8, height: 8, borderRadius: '50%', boxShadow: dotEdge, background: REKORDBOX_COLOR_HEX[color] ?? colors.textFaint, flex: 'none' }} title={color} />}
     </span>
   )
 }
@@ -460,8 +463,8 @@ export default function LibraryView({
             : mode === 'phases'
               ? T.library.libraryView.warmGroovePeakYClosing
               : node
-                ? `${node.name} · ${node.contentIds.length} temas · ${formatDuration(totalSeconds(listed))}`
-                : `${rows.length + filteredUnanalyzedImports.length} de ${review.entries.length + unanalyzedImports.length} temas`
+                ? `${node.name} · ${node.contentIds.length} tracks · ${formatDuration(totalSeconds(listed))}`
+                : `${rows.length + filteredUnanalyzedImports.length} de ${review.entries.length + unanalyzedImports.length} tracks`
         }
         right={review.loading && review.entries.length > 0 ? <LoadingIndicator label={T.library.libraryView.actualizandoBiblioteca} /> : undefined}
       />
@@ -509,7 +512,7 @@ export default function LibraryView({
           </select>
         )}
         {query.trim() !== '' && (
-          <span style={{ ...pillStyle(colors.accentWash, colors.accentHover), display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ ...pillStyle(colors.selected, colors.text), display: 'flex', alignItems: 'center', gap: 6 }}>
             {T.library.libraryView.filtroActivo}{query}"
             <button onClick={() => setQuery('')} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'flex' }}>
               <X size={11} />
@@ -521,14 +524,14 @@ export default function LibraryView({
         </button>
         {checkState === 'checking' && <LoadingIndicator label={T.library.libraryView.actualizandoEstados} />}
         {checkState === 'rekordbox_open' && (
-          <span style={{ fontSize: 11.5, color: colors.warn }}>{T.library.libraryView.rekordboxEstaAbiertoCerraloPara}</span>
+          <Notice kind="warn" style={{ fontSize: 11.5 }}>{T.library.libraryView.rekordboxEstaAbiertoCerraloPara}</Notice>
         )}
         {checkState === 'error' && <LoadingErrorNotice message={checkMessage} />}
-        {canCreate && <button style={creatorOpen ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => { setEditingOrder(false); setAdding(false); setLoops(false); setCreating(!creatorOpen) }}>{T.library.newPlaylistPanel.nuevaPlaylist}</button>}
-        {canCreate && <button style={adderOpen ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => { setEditingOrder(false); setCreating(false); setLoops(false); setAdding(!adderOpen) }}>{T.library.addToPlaylistPanel.agregarAUnaPlaylist}</button>}
-        {canCreate && <button style={loopsOpen ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => { setEditingOrder(false); setCreating(false); setAdding(false); setLoops(!loopsOpen) }}>{T.library.loopPlaylistsPanel.boton}</button>}
-        {canEditOrder && <button style={orderEditorOpen ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={() => { setCreating(false); setAdding(false); setLoops(false); setEditingOrder(!orderEditorOpen) }}>{T.library.playlistOrderEditor.cambiarElOrden}</button>}
-        {mode === 'playlist' && <button style={selectMode ? { ...smallBtn, background: colors.accent, color: colors.accentText } : smallBtn} onClick={toggleSelectMode}>
+        {canCreate && <button style={creatorOpen ? { ...smallBtn, ...pressed } : smallBtn} onClick={() => { setEditingOrder(false); setAdding(false); setLoops(false); setCreating(!creatorOpen) }}>{T.library.newPlaylistPanel.nuevaPlaylist}</button>}
+        {canCreate && <button style={adderOpen ? { ...smallBtn, ...pressed } : smallBtn} onClick={() => { setEditingOrder(false); setCreating(false); setLoops(false); setAdding(!adderOpen) }}>{T.library.addToPlaylistPanel.agregarAUnaPlaylist}</button>}
+        {canCreate && <button style={loopsOpen ? { ...smallBtn, ...pressed } : smallBtn} onClick={() => { setEditingOrder(false); setCreating(false); setAdding(false); setLoops(!loopsOpen) }}>{T.library.loopPlaylistsPanel.boton}</button>}
+        {canEditOrder && <button style={orderEditorOpen ? { ...smallBtn, ...pressed } : smallBtn} onClick={() => { setCreating(false); setAdding(false); setLoops(false); setEditingOrder(!orderEditorOpen) }}>{T.library.playlistOrderEditor.cambiarElOrden}</button>}
+        {mode === 'playlist' && <button style={selectMode ? { ...smallBtn, ...pressed } : smallBtn} onClick={toggleSelectMode}>
           {selectMode ? T.library.libraryView.cancelarSeleccion : T.library.libraryView.seleccionarTemas}
         </button>}
         {mode === 'playlist' && selectMode && (
@@ -553,7 +556,7 @@ export default function LibraryView({
               )
             })()}
             <button
-              style={selectedKeys.size === 0 ? buttonDisabled : { ...smallBtn, color: colors.danger, borderColor: colors.danger }}
+              style={selectedKeys.size === 0 ? buttonDisabled : smallBtn}
               disabled={selectedKeys.size === 0}
               onClick={() => startRemove([...selectedKeys])}
             >
@@ -584,7 +587,7 @@ export default function LibraryView({
                   <button
                     key={n}
                     onClick={() => setLocalRating(n)}
-                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontSize: 16, color: (localRating ?? 0) >= n ? colors.warn : colors.inputBorder }}
+                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontSize: 16, color: (localRating ?? 0) >= n ? colors.text : colors.checkBorder }}
                   >
                     ★
                   </button>
@@ -602,7 +605,7 @@ export default function LibraryView({
                       height: 14,
                       borderRadius: '50%',
                       background: REKORDBOX_COLOR_HEX[col],
-                      border: localColor === col ? '1.5px solid #fff' : '1.5px solid transparent',
+                      border: localColor === col ? `1.5px solid ${colors.text}` : '1.5px solid transparent', boxShadow: dotEdge,
                       cursor: 'pointer',
                       padding: 0,
                     }}
@@ -611,7 +614,7 @@ export default function LibraryView({
               </div>
             </div>
             <DestinationPicker value={localDestination} onChange={setLocalDestination} destinations={destinations} />
-            {(localRating === null || !localColor || !destinationValue(localDestination)) && <div style={{ fontSize: 10.5, color: colors.warn }}>{T.library.destinationPicker.missingInAdd}</div>}
+            {(localRating === null || !localColor || !destinationValue(localDestination)) && <Notice kind="warn" style={{ fontSize: 10.5 }}>{T.library.destinationPicker.missingInAdd}</Notice>}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <button
                 style={localRating !== null && localColor && destinationValue(localDestination) && localPhase !== 'uploading' ? buttonPrimary : buttonDisabled}
@@ -642,7 +645,7 @@ export default function LibraryView({
             <div style={{ fontSize: 12, lineHeight: 1.7 }}>
               <div style={{ marginBottom: 6, color: colors.textFaint }}>{T.library.libraryView.vistaPreviaNadaSeEscribio}</div>
               {sendPlan.map((a) => (
-                <div key={a.registry_track_id} style={{ padding: '6px 0', borderBottom: `1px solid ${colors.rowDivider}` }}>
+                <div key={a.registry_track_id} style={{ padding: '6px 0', borderBottom: `1px solid ${colors.divider}` }}>
                   <div style={{ fontWeight: 600 }}>{a.title}</div>
                   <div style={{ color: colors.textFaint, fontSize: 11, wordBreak: 'break-all' }}>{a.audio_path}</div>
                   <div style={{ color: colors.textDim, fontSize: 11 }}>
@@ -663,7 +666,7 @@ export default function LibraryView({
           )}
           {sendPhase === 'done' && sendReport && (
             <div style={{ fontSize: 12 }}>
-              <div style={{ color: colors.good, marginBottom: 6 }}>{T.library.libraryView.enviado2((sendReport.registry_update_errors as unknown[] | undefined)?.length ? T.library.libraryView.atencionElRegistroNoSe : '')}</div>
+              <Notice kind="ok" style={{ marginBottom: 6 }}>{T.library.libraryView.enviado2((sendReport.registry_update_errors as unknown[] | undefined)?.length ? T.library.libraryView.atencionElRegistroNoSe : '')}</Notice>
               <pre style={{ fontSize: 10.5, color: colors.textFaint, whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: 200, overflowY: 'auto' }}>{JSON.stringify(sendReport, null, 2)}</pre>
               <button style={smallBtn} onClick={cancelSend}>
                 {T.library.libraryView.cerrar}

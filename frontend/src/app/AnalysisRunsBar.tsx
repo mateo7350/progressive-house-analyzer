@@ -8,6 +8,8 @@ import { colors, motion } from './theme'
 import { apiTry } from '../api/client'
 import { AnalysisQueueSchema, AnalysisQueueStopSchema, type AnalysisQueueStatus } from '../api/phaSchemas'
 import { T } from '../texts'
+import { Notice } from './Notice'
+import { CircleAlert } from 'lucide-react'
 
 const STAGE_LABEL: Record<string, string> = {
   starting: T.app.analysisRunsBar.iniciando,
@@ -127,13 +129,13 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
         overflowY: 'auto',
         borderTop: `1px solid ${colors.cardBorder}`,
         borderLeft: sidebarWidth > 0 ? `1px solid ${colors.cardBorder}` : undefined,
-        background: colors.sidebar,
+        background: colors.bg,
         transition: T.app.analysisRunsBar.left(motion.base, motion.ease),
       }}
     >
       <div style={{ padding: '7px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, marginBottom: 4 }}>
-          <span className={running ? 'pha-pulse' : undefined} style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: running ? colors.accent : completed ? colors.good : colors.textFaint }} />
+          <span className={running ? 'pha-pulse' : undefined} style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: running ? colors.limeEdge : completed ? colors.text : colors.textFaint }} />
           <span style={{ fontWeight: 700, color: colors.text }}>{completed ? T.app.analysisRunsBar.analisisCompletado(done) : T.app.analysisRunsBar.analisisDe(done, total)}</span>
           {running && (
             <span style={{ color: colors.textFaint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}>
@@ -145,7 +147,7 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
             <button
               onClick={stopRunning}
               title={T.app.analysisRunsBar.cortaElAnalisisDeEste}
-              style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.danger, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
+              style={{ background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.text, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
             >
               {T.app.analysisRunsBar.detener}
             </button>
@@ -153,7 +155,7 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
           {pendingExists && (
             <button
               onClick={togglePause}
-              style={{ marginLeft: running ? 0 : 'auto', background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
+              style={{ marginLeft: running ? 0 : 'auto', background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
             >
               {queue.paused ? T.app.analysisRunsBar.reanudar : T.app.analysisRunsBar.pausar}
             </button>
@@ -162,35 +164,35 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
             <button
               onClick={() => void clearDone()}
               disabled={clearing}
-              style={{ marginLeft: 'auto', background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: clearing ? 'default' : 'pointer', fontSize: 11, opacity: clearing ? 0.6 : 1 }}
+              style={{ marginLeft: 'auto', background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: clearing ? 'default' : 'pointer', fontSize: 11, opacity: clearing ? 0.6 : 1 }}
             >
               {T.app.analysisRunsBar.cerrar}
             </button>
           )}
         </div>
         {running && (
-          <div style={{ height: 4, borderRadius: 999, background: colors.inputBg, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${pct}%`, borderRadius: 999, background: colors.accent, transition: T.app.analysisRunsBar.width(motion.slow, motion.ease) }} />
+          <div style={{ height: 4, borderRadius: 999, background: colors.card, overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${pct}%`, borderRadius: 999, background: colors.limeEdge, transition: T.app.analysisRunsBar.width(motion.slow, motion.ease) }} />
           </div>
         )}
-        {stopMessage && <div style={{ fontSize: 10.5, color: colors.danger, marginTop: 4 }}>{stopMessage}</div>}
+        {stopMessage && <Notice kind="error" style={{ fontSize: 10.5, marginTop: 4 }}>{stopMessage}</Notice>}
       </div>
       {queue.items.filter((i) => i.status === 'queued').map((item) => (
         <div key={item.id} style={{ padding: '6px 16px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: colors.textFaint }} />
           <span style={{ color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.label}</span>
           <span style={{ color: colors.textFaint }}>{T.app.analysisRunsBar.enCola}</span>
-          <button onClick={() => removeItem(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
+          <button onClick={() => removeItem(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
             {T.app.analysisRunsBar.quitar}
           </button>
         </div>
       ))}
       {failed.map((item) => (
         <div key={item.id} style={{ padding: '6px 16px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
-          <span style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: colors.danger }} />
+          <CircleAlert size={13} aria-hidden style={{ flex: 'none' }} />
           <span style={{ color: colors.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>{item.label}</span>
-          <span style={{ color: colors.danger, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.error}</span>
-          <button onClick={() => retry(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
+          <span style={{ color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.error}</span>
+          <button onClick={() => retry(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
             {T.app.analysisRunsBar.reintentar}
           </button>
         </div>

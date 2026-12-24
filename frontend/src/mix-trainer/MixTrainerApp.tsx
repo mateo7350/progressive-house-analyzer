@@ -48,7 +48,7 @@ function ExitSessionButton({ onClick }: { onClick: () => void }) {
         height: 34,
         padding: '0 14px',
         background: colors.bg,
-        border: `1px solid ${hover ? colors.dangerSolid : colors.inputBorder}`,
+        border: `1px solid ${hover ? colors.text : colors.buttonBorder}`,
         color: colors.text,
         fontFamily: FONT_UI,
         fontSize: 12,
@@ -100,7 +100,7 @@ function GameCard({ opt, index, onSelect }: { opt: GameOption; index: number; on
       style={{
         textAlign: 'left',
         background: colors.card,
-        border: `1px solid ${hover ? colors.cardBorderHover : colors.cardBorder}`,
+        border: `1px solid ${hover ? colors.buttonBorder : colors.cardBorder}`,
         borderRadius: 12,
         padding: 20,
         display: 'flex',
@@ -113,7 +113,7 @@ function GameCard({ opt, index, onSelect }: { opt: GameOption; index: number; on
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 2, height: 28 }}>
         {bars.map((h, i) => (
-          <div key={i} style={{ width: 3, height: h, borderRadius: 1, background: 'oklch(0.60 0.135 280 / 0.6)' }} />
+          <div key={i} style={{ width: 3, height: h, borderRadius: 1, background: colors.textFaint }} />
         ))}
       </div>
       <div style={{ fontSize: 15, fontWeight: 700 }}>{opt.title}</div>

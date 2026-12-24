@@ -14,6 +14,7 @@ import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { apiFetchJson, apiGet, apiTry } from '../api/client'
 import { AnalyzedPollSchema, QueueAddResultSchema, UnanalyzedSchema, type UnanalyzedTrackData } from '../api/settingsSchemas'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
 
 const smallBtn = buttonSmall
 
@@ -141,7 +142,7 @@ export default function UnanalyzedTracksSection() {
       </div>
       {error && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={error} /></div>}
       {enqueuedCount !== null && (
-        <div style={{ fontSize: 11.5, color: colors.good, marginBottom: 8 }}>
+        <div style={{ fontSize: 11.5, marginBottom: 8 }}>
           {T.prepare.unanalyzedTracksSection.temaEnLaColaMira(enqueuedCount, enqueuedCount === 1 ? '' : 's')}
         </div>
       )}
@@ -149,7 +150,7 @@ export default function UnanalyzedTracksSection() {
         <div style={{ fontSize: 11.5, color: colors.textFaint }}>{T.prepare.unanalyzedTracksSection.cerraRekordboxParaBuscar}</div>
       )}
       {tracks !== null && tracks.length === 0 && (
-        <div style={{ fontSize: 11.5, color: colors.good }}>{T.prepare.unanalyzedTracksSection.todosTusTemasDeRekordbox}</div>
+        <Notice kind="ok" style={{ fontSize: 11.5 }}>{T.prepare.unanalyzedTracksSection.todosTusTemasDeRekordbox}</Notice>
       )}
       {tracks !== null && tracks.length > 0 && (
         <ul style={{ margin: 0, paddingLeft: 0, fontSize: 12, lineHeight: 1.7, color: colors.textDim, listStyle: 'none' }}>

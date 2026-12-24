@@ -55,7 +55,7 @@ export function UndoLastWrite({ rekordboxOpen, writing, writeMarker, onUndone }:
             {last.tracks.map((t) => <li key={t.contentId}>{t.name}</li>)}
           </ul>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button data-undo-write-confirm style={blocked ? buttonDisabled : { ...smallBtn, background: colors.dangerSolid, color: colors.accentText }} disabled={blocked} onClick={() => void undo(last)}>
+            <button data-undo-write-confirm style={blocked ? buttonDisabled : { ...smallBtn, background: colors.lime, borderColor: colors.limeEdge, color: colors.onLime }} disabled={blocked} onClick={() => void undo(last)}>
               {busy ? T.prepare.undoLastWrite.deshaciendo : T.prepare.undoLastWrite.siDeshacer}
             </button>
             <button style={smallBtn} disabled={busy} onClick={() => setAsking(false)}>{T.prepare.undoLastWrite.cancelar}</button>

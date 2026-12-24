@@ -21,7 +21,7 @@
 import { artistLabel, isMissingArtist } from '../app/trackLabel'
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Square, ExternalLink, Download, RefreshCw, Check, Upload, Search as SearchIcon } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonSecondary, buttonDisabled, pageContentStyle, segmentedTrack, segmentedItem, pillStyle, tagStyle, FONT_MONO } from '../app/theme'
+import { colors, inputStyle, buttonPrimary, buttonSecondary, buttonDisabled, pageContentStyle, segmentedTrack, segmentedItem, pillStyle, tagStyle, dotEdge, FONT_MONO, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import { BandcampDiscoveryProvider } from './bandcampDiscoveryProvider'
 import { BandcampSubsonicCollectionProvider, type CollectionStatus, type OwnedMatch } from './bandcampCollectionProvider'
@@ -38,6 +38,7 @@ import { DiscardedListSchema, DiscardResultSchema, ImportResultSchema, type Disc
 import DestinationPicker, { useDestinations } from '../library/DestinationPicker'
 import { destinationValue, NO_DESTINATION, type DestinationDraft } from '../library/destinationLogic'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
 
 const provider = new BandcampDiscoveryProvider()
 const collectionProvider = new BandcampSubsonicCollectionProvider()
@@ -45,14 +46,7 @@ const MAX_CONCURRENT_MATCH_LOOKUPS = 16
 
 const COLOR_OPTIONS: Exclude<RekordboxColor, null>[] = ['pink', 'red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple']
 const COLOR_HEX: Record<string, string> = {
-  pink: '#ff5cb3',
-  red: '#ff5c5c',
-  orange: '#ff8c1a',
-  yellow: '#ffd166',
-  green: '#4ee08a',
-  aqua: '#3fd4d4',
-  blue: '#3b7fd9',
-  purple: '#b06cf2',
+  ...REKORDBOX_COLOR_HEX,
 }
 
 // Real, live-verified Bandcamp top-level genre buckets for the `g` param
@@ -99,17 +93,17 @@ const PRICING_LABEL: Record<PricingStatus, string> = {
   UNKNOWN: T.discover.discoverView.precioDesconocido,
 }
 const PRICING_COLOR: Record<PricingStatus, string> = {
-  FREE_NYP: colors.good,
-  MINIMUM_PRICE: colors.warn,
+  FREE_NYP: colors.text,
+  MINIMUM_PRICE: colors.text,
   FIXED_PRICE: colors.textDim,
   UNKNOWN: colors.textFaint,
 }
 
 const PRICING_WASH: Record<PricingStatus, string> = {
-  FREE_NYP: colors.goodWash,
-  MINIMUM_PRICE: colors.warnWash,
-  FIXED_PRICE: colors.neutralWash,
-  UNKNOWN: colors.neutralWash,
+  FREE_NYP: colors.selected,
+  MINIMUM_PRICE: colors.selected,
+  FIXED_PRICE: colors.selected,
+  UNKNOWN: colors.selected,
 }
 
 const INSPECT_ERROR_MESSAGE: Record<InspectError, string> = {
@@ -515,7 +509,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
     const isPlaying = playingId === r.id
     const priceLabel = formatPrice(r)
     return (
-      <div key={r.id} style={{ background: colors.card, border: `1px solid ${streamPlayingId === r.id ? colors.accent : colors.cardBorder}`, borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div key={r.id} style={{ background: colors.card, border: `1px solid ${streamPlayingId === r.id ? colors.text : colors.cardBorder}`, borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {isPlaying && r.previewEmbedUrl ? (
           <iframe title={`preview-${r.id}`} style={{ border: 0, width: '100%', height: 120, borderRadius: 4 }} src={r.previewEmbedUrl} seamless />
         ) : (
@@ -528,8 +522,8 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 width: 64,
                 height: 64,
                 borderRadius: 6,
-                background: colors.inputBg,
-                border: `1px solid ${colors.inputBorder}`,
+                background: colors.card,
+                border: `1px solid ${colors.buttonBorder}`,
                 flex: 'none',
                 display: 'flex',
                 alignItems: 'center',
@@ -541,8 +535,8 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 position: 'relative',
               }}
             >
-              <span style={{ background: 'rgba(0,0,0,0.55)', borderRadius: '50%', width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {streamPlayingId === r.id ? <Pause size={14} color="#fff" /> : <Play size={14} color="#fff" />}
+              <span style={{ background: colors.artworkScrim, borderRadius: '50%', width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {streamPlayingId === r.id ? <Pause size={14} color={colors.onArtwork} /> : <Play size={14} color={colors.onArtwork} />}
               </span>
             </button>
             <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
@@ -556,7 +550,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         )}
 
         {isPlaying && (
-          <button onClick={() => togglePreview(r)} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
+          <button onClick={() => togglePreview(r)} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
             <Square size={12} />{T.discover.discoverView.cortar}
           </button>
         )}
@@ -597,7 +591,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
               <button
                 key={n}
                 onClick={() => setClassifyField(r.id, { rating: n })}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontSize: 13, color: (c.rating ?? 0) >= n ? colors.warn : colors.inputBorder }}
+                style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontSize: 13, color: (c.rating ?? 0) >= n ? colors.text : colors.checkBorder }}
               >
                 ★
               </button>
@@ -615,7 +609,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                   height: 13,
                   borderRadius: '50%',
                   background: COLOR_HEX[col],
-                  border: c.color === col ? '1.5px solid #fff' : '1.5px solid transparent',
+                  border: c.color === col ? `1.5px solid ${colors.text}` : '1.5px solid transparent', boxShadow: dotEdge,
                   cursor: 'pointer',
                   padding: 0,
                 }}
@@ -632,7 +626,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         />
 
         {ownedInfo[r.id] && (
-          <div style={{ fontSize: 10, color: ownedInfo[r.id]?.status === 'YES' ? colors.good : ownedInfo[r.id]?.status === 'NO' ? colors.textFaint : colors.warn }}>
+          <div style={{ fontSize: 10, color: ownedInfo[r.id]?.status === 'NO' ? colors.textFaint : colors.text }}>
             {ownedInfo[r.id]?.status === 'YES' && T.discover.discoverView.yaLoTenesEnTu}
             {ownedInfo[r.id]?.status === 'NO' && T.discover.discoverView.noLoTenes}
             {ownedInfo[r.id]?.status === 'UNKNOWN' && T.discover.discoverView.noSeSiLoTenes}
@@ -646,7 +640,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             if (dlState === 'done') {
               return (
                 <div>
-                  <div style={{ ...buttonPrimary, background: colors.goodSolid, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
+                  <div style={{ ...buttonSecondary, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
                     <Check size={13} />{T.discover.discoverView.descargado}{downloadedPaths[r.id]?.length ?? 0} {T.common.elegir.archivoArchivos((downloadedPaths[r.id]?.length ?? 0) === 1)})
                   </div>
                   <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>{T.discover.discoverView.listoParaPreparar}</div>
@@ -663,7 +657,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                   <Download size={13} />
                   {dlState === 'downloading' ? T.discover.discoverView.descargando : T.discover.discoverView.descargarDeTuColeccion}
                 </button>
-                {dlState === 'error' && <div style={{ fontSize: 10.5, color: colors.danger, marginTop: 4 }}>{downloadError[r.id]}</div>}
+                {dlState === 'error' && <Notice kind="error" style={{ fontSize: 10.5, marginTop: 4 }}>{downloadError[r.id]}</Notice>}
               </div>
             )
           }
@@ -679,7 +673,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           if (impState === 'done') {
             return (
               <div>
-                <div style={{ ...buttonPrimary, background: colors.goodSolid, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
+                <div style={{ ...buttonSecondary, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
                   <Check size={13} />{T.discover.discoverView.importado}{importedPaths[r.id]?.length ?? 0} {T.common.elegir.archivoArchivos((importedPaths[r.id]?.length ?? 0) === 1)})
                 </div>
                 <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>{T.discover.discoverView.descargadoAManoDesdeBandcamp}</div>
@@ -704,7 +698,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
               />
               <button
                 onClick={() => handleOpenInBandcamp(r)}
-                style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.inputBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
               >
                 <ExternalLink size={13} />
                 {openLabel}
@@ -738,7 +732,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 />
               </label>
               {missingClassification && impState !== 'importing' && (
-                <div style={{ fontSize: 10.5, color: colors.warn }}>{T.library.destinationPicker.missingInDiscover}</div>
+                <Notice kind="warn" style={{ fontSize: 10.5 }}>{T.library.destinationPicker.missingInDiscover}</Notice>
               )}
               {impState === 'importing' && <LoadingIndicator label={T.discover.discoverView.importando} />}
               {impState === 'error' && <LoadingErrorNotice message={importError[r.id] ?? T.discover.discoverView.errorDesconocido} />}
@@ -751,7 +745,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 style={{
                   ...buttonPrimary,
                   background: 'transparent',
-                  border: `1px solid ${colors.inputBorder}`,
+                  border: `1px solid ${colors.buttonBorder}`,
                   color: colors.textFaint,
                   fontSize: 11,
                   padding: '4px 10px',
@@ -803,7 +797,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           {discardedOpen && (
             <div style={{ marginTop: 6, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '6px 10px', maxHeight: 220, overflowY: 'auto' }}>
               {discardedList.map((d) => (
-                <div key={d.url} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', borderBottom: `1px solid ${colors.rowDivider}`, fontSize: 12 }}>
+                <div key={d.url} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', borderBottom: `1px solid ${colors.divider}`, fontSize: 12 }}>
                   <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     <span style={{ fontWeight: 600 }}>{d.title}</span>
                     <span style={{ color: colors.textFaint }}> — {artistLabel(d.artist)}</span>
@@ -830,7 +824,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           {releaseLoading ? T.discover.discoverView.cargando : T.discover.discoverView.cargarTemas}
         </button>
       </div>
-      {releaseError && <div style={{ fontSize: 12, color: colors.danger, marginBottom: 10 }}>{releaseError}</div>}
+      {releaseError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 10 }}>{releaseError}</Notice>}
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         {showSearch && (
@@ -860,8 +854,8 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           style={{
             ...buttonSecondary,
             height: 36,
-            background: nameYourPriceOnly ? colors.accentWash : colors.card,
-            border: `1px solid ${nameYourPriceOnly ? colors.accent : colors.cardBorder}`,
+            background: nameYourPriceOnly ? colors.selected : colors.card,
+            border: `1px solid ${nameYourPriceOnly ? colors.text : colors.cardBorder}`,
             color: nameYourPriceOnly ? colors.text : colors.textDim,
             fontSize: 12,
             fontWeight: 700,
@@ -915,7 +909,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             {inspecting ? T.discover.discoverView.mirando : T.discover.discoverView.mirar}
           </button>
         </div>
-        {inspectError && <div style={{ color: colors.danger, fontSize: 12.5, marginBottom: 12 }}>{inspectError}</div>}
+        {inspectError && <Notice kind="error" style={{ fontSize: 12.5, marginBottom: 12 }}>{inspectError}</Notice>}
         {inspectedResults.length > 0 && (
           <div style={{ marginTop: 12 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 12 }}>{inspectedResults.map(renderCard)}</div>
@@ -924,7 +918,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
       </details>
 
       {collectionStatus && (
-        <div style={{ fontSize: 11, marginBottom: 20, color: collectionStatus === 'connected' ? colors.good : colors.warn }}>
+        <div style={{ fontSize: 11, marginBottom: 20, color: collectionStatus === 'connected' ? colors.textDim : colors.text }}>
           {collectionStatus === 'not_configured' && T.discover.discoverView.subsonicSinConfigurarLasInstruccio}
           {collectionStatus === 'auth_failed' && T.discover.discoverView.subsonicRechazoElAccesoRevisa}
           {collectionStatus === 'unavailable' && T.discover.discoverView.noSePuedeConectarCon}
@@ -934,29 +928,29 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
 
       {loading && <SkeletonCards count={6} />}
       {recommendationsPartial && resultMode === 'recommended' && !recommendationsLoading && (
-        <div style={{ fontSize: 12, color: colors.warn, background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8, padding: '10px 14px', marginBottom: 12 }}>
+        <Notice kind="warn" style={{ fontSize: 12, background: colors.selected, borderRadius: 8, padding: '10px 14px', marginBottom: 12 }}>
           {T.discover.discoverView.bandcampNoContestoAlgunosPedidos}
-        </div>
+        </Notice>
       )}
       {recommendationsLoading && <SkeletonCards count={6} />}
-      {error && <div style={{ color: colors.danger, fontSize: 13 }}>{error}</div>}
+      {error && <Notice kind="error" style={{ fontSize: 13 }}>{error}</Notice>}
 
       {diagnostics && !loading && !recommendationsLoading && (
         <div style={{ marginBottom: 16 }}>
           {diagnostics.rateLimited && (
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.warn, background: colors.warnWash, border: `1px solid ${colors.warn}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
+            <Notice kind="warn" style={{ fontSize: 12.5, fontWeight: 600, background: colors.selected, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
               {T.discover.discoverView.bandcampFrenoElPedidoPor}
-            </div>
+            </Notice>
           )}
           {!diagnostics.rateLimited && diagnostics.networkError && (
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.danger, background: colors.dangerWash, border: `1px solid ${colors.danger}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
+            <Notice kind="error" style={{ fontSize: 12.5, fontWeight: 600, background: colors.selected, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
               {T.discover.discoverView.noSePudoConectarCon}
-            </div>
+            </Notice>
           )}
           {!diagnostics.rateLimited && !diagnostics.networkError && diagnostics.schemaError && (
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: colors.danger, background: colors.dangerWash, border: `1px solid ${colors.danger}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
+            <Notice kind="error" style={{ fontSize: 12.5, fontWeight: 600, background: colors.selected, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
               {T.discover.discoverView.bandcampDevolvioAlgoInesperadoPara}
-            </div>
+            </Notice>
           )}
           {!diagnostics.rateLimited && !diagnostics.networkError && !diagnostics.schemaError && allResults?.length === 0 && (
             <div style={{ fontSize: 12.5, color: colors.textDim, background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>

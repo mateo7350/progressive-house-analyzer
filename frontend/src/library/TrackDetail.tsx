@@ -2,8 +2,8 @@
 // the same CDJ waveform Preparar draws, and its cues. Read-only - editing and writing stay in Preparar, one explicit
 // button away. A track PHA does not know still shows its waveform and Rekordbox cues (no audio).
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { X } from 'lucide-react'
-import { colors, buttonSmall, FONT_MONO } from '../app/theme'
+import { Trash2, X } from 'lucide-react'
+import { colors, buttonSmall, FONT_MONO, waveMarker } from '../app/theme'
 import { artistLabel } from '../app/trackLabel'
 import CDJWaveform from '../dj-ui/CDJWaveform'
 import CDJOverview from '../dj-ui/CDJOverview'
@@ -21,6 +21,7 @@ import { SECTIONS_LABEL } from './librarySections'
 import type { TrackRow } from './playlistView'
 import { Dot, hexOf, Stars } from './trackBits'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
 
 const PX_PER_SECOND = 55
 const PLAYHEAD_RATIO = 0.27
@@ -112,7 +113,7 @@ export default function TrackDetail({ row, questions, playlists, preview, previe
 
   const missing = entry ? missingText(trackProgress(entry, entry.contentId ? questions[entry.contentId] ?? [] : [])) : ''
   return (
-    <aside data-track-detail style={{ borderTop: `1px solid ${colors.cardBorderHover}`, background: colors.card, padding: '12px 14px', fontSize: 12, maxHeight: '42vh', overflowY: 'auto' }}>
+    <aside data-track-detail style={{ borderTop: `1px solid ${colors.buttonBorder}`, background: colors.card, padding: '12px 14px', fontSize: 12, maxHeight: '42vh', overflowY: 'auto' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 14, fontWeight: 700 }}>{row.title}</span>
         <span style={{ color: colors.textDim }}>{artistLabel(row.artist)}</span>
@@ -122,7 +123,7 @@ export default function TrackDetail({ row, questions, playlists, preview, previe
         <span style={{ flex: 1 }} />
         {onOpenInPrepare && <button style={buttonSmall} onClick={onOpenInPrepare}>{T.library.trackDetail.abrirEnPreparar}</button>}
         {registryTrackId && <button style={buttonSmall} onClick={() => onEditPlanningSections(registryTrackId)}>{T.library.trackDetail.seccionesParaPlanificarUnaMezcla}</button>}
-        {onRemove && <button style={{ ...buttonSmall, color: colors.danger }} onClick={onRemove}>{T.library.trackDetail.sacarTema}</button>}
+        {onRemove && <button style={{ ...buttonSmall, display: 'inline-flex', alignItems: 'center', gap: 5 }} onClick={onRemove}><Trash2 size={12} aria-hidden />{T.library.trackDetail.sacarTema}</button>}
         <button aria-label={T.library.trackDetail.cerrarDetalle} onClick={onClose} style={{ ...buttonSmall, padding: '3px 6px' }}>
           <X size={12} />
         </button>
@@ -134,13 +135,13 @@ export default function TrackDetail({ row, questions, playlists, preview, previe
             style={{ height: 84, marginTop: 8, cursor: 'grab', touchAction: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
             <CDJWaveform source={source} real={real} currentTimeSeconds={seconds} beatTimes={beatTimes} phraseSegments={[]} mode="threeBand"
               pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} spans={spans}
-              markers={[...gridMks, ...cueMks, { timeSeconds: seconds, label: '', color: '#ffffff', style: 'solid', glow: 4 }]} />
+              markers={[...gridMks, ...cueMks, { timeSeconds: seconds, label: '', color: waveMarker.position, style: 'solid', glow: 4 }]} />
           </div>
           <div data-rail="overview" style={{ height: 40, marginTop: 4, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
             <CDJOverview source={source} real={real} currentTimeSeconds={seconds} mode="threeBand" pxPerSecond={PX_PER_SECOND}
               playheadRatio={PLAYHEAD_RATIO} markers={cueMks} onOverviewPointer={(frac: number) => seek(overviewMsAtFrac(frac, duration * 1000))} />
           </div>
-          {threeBand && !threeBand.available && <div style={{ color: colors.warn, fontSize: 11 }}>{T.library.trackDetail.rekordboxTodaviaNoGeneroLa}</div>}
+          {threeBand && !threeBand.available && <Notice kind="warn" style={{ fontSize: 11 }}>{T.library.trackDetail.rekordboxTodaviaNoGeneroLa}</Notice>}
         </>
       )}
       {waveError && <div style={{ color: colors.textFaint, marginTop: 8 }}>{T.library.trackDetail.noSePudoLeerLa}</div>}

@@ -26,7 +26,7 @@ export default function CuesPanel({ kind, entry, preview, review, onClose }: {
   const removed = preview?.deletedCues ?? []
   return (
     <div role="complementary" aria-label={title} onClick={onClose}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 900, display: 'flex', justifyContent: 'flex-end' }}>
+      style={{ position: 'fixed', inset: 0, background: colors.scrim, zIndex: 900, display: 'flex', justifyContent: 'flex-end' }}>
       <div data-side-panel={kind} onClick={(e) => e.stopPropagation()}
         style={{ width: 'min(440px, 94vw)', height: '100%', background: colors.card, borderLeft: `1px solid ${colors.cardBorder}`, overflowY: 'auto', padding: 18, display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -39,7 +39,7 @@ export default function CuesPanel({ kind, entry, preview, review, onClose }: {
             <thead><tr><th style={th}>#</th><th style={th}>{t.color}</th><th style={th}>{t.posicion}</th><th /></tr></thead>
             <tbody>
               {(preview?.after ?? []).map((c, i) => (
-                <tr key={c.analyzer_ms} data-cue-row={Math.round(c.analyzer_ms)} style={{ borderTop: `1px solid ${colors.rowDivider}` }}>
+                <tr key={c.analyzer_ms} data-cue-row={Math.round(c.analyzer_ms)} style={{ borderTop: `1px solid ${colors.divider}` }}>
                   <td style={td}>{i + 1}</td>
                   <td style={td}>{dot(swatch(c.color_label))}{c.cue}</td>
                   <td style={{ ...td, fontFamily: FONT_MONO }}>{formatMs(c.analyzer_ms)}</td>
@@ -67,7 +67,7 @@ export default function CuesPanel({ kind, entry, preview, review, onClose }: {
           <div data-deleted-cues style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <div style={{ fontSize: 13, fontWeight: 700 }}>{t.quitadosPorVos}</div>
             {removed.map((d) => (
-              <div key={d.decisionId} data-deleted-cue={d.ms} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: colors.textDim, padding: '4px 0', borderTop: `1px solid ${colors.rowDivider}` }}>
+              <div key={d.decisionId} data-deleted-cue={d.ms} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: colors.textDim, padding: '4px 0', borderTop: `1px solid ${colors.divider}` }}>
                 {dot(swatch(d.colorLabel))}
                 <span style={{ flex: 1, fontFamily: FONT_MONO, textDecoration: 'line-through' }}>{formatMs(d.ms)}</span>
                 <Button data-cue-undelete disabled={review.cueBusy || !entry.contentId} style={{ minHeight: 28, padding: '0 10px' }}

@@ -7,6 +7,7 @@ import { reviewApi } from '../prepare/reviewApi'
 import type { LoopKey, LoopPlaylistsState, LoopWriteReport, PlaylistView } from '../api/reviewSchemas'
 import { expectedLists, hasChanges, loopId, rowKind, trackLabel, writeLine } from './loopPlaylistsLogic'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
 
 type Phase = 'idle' | 'looking' | 'confirming' | 'writing' | 'done'
 
@@ -77,33 +78,33 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
         <button style={buttonSecondary} onClick={onClose} disabled={busy}>{t.cerrar}</button>
       </div>
       <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 12 }}>{t.explicacion}</div>
-      {loadError && <div role="alert" data-loop-error style={{ fontSize: 12, color: colors.danger, marginBottom: 8 }}>{loadError}</div>}
-      {error && <div role="alert" data-loop-error style={{ fontSize: 12, color: colors.danger, marginBottom: 8 }}>{error}</div>}
+      {loadError && <Notice kind="error" role="alert" data-loop-error style={{ fontSize: 12, marginBottom: 8 }}>{loadError}</Notice>}
+      {error && <Notice kind="error" role="alert" data-loop-error style={{ fontSize: 12, marginBottom: 8 }}>{error}</Notice>}
       {!state && !loadError && <div style={{ fontSize: 12, color: colors.textDim }}>{t.cargando}</div>}
 
       {state && (
         <>
           <div data-loop-status style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10, fontSize: 12 }}>
-            <span style={{ color: state.outdated ? colors.warn : colors.good }}>{state.outdated ? t.desactualizadas : t.alDia}</span>
+            <Notice kind={state.outdated ? 'warn' : 'ok'}>{state.outdated ? t.desactualizadas : t.alDia}</Notice>
             {!state.folderWritten && <span style={{ color: colors.textDim }}>{t.nuncaEscritas}</span>}
             {state.writtenAt && <span style={{ color: colors.textDim }}>{t.ultimaEscritura(state.writtenAt.replace('T', ' '))}</span>}
             {state.outdated && phase === 'idle' && <button style={buttonPrimary} onClick={() => void look()}>{t.actualizar}</button>}
             {phase === 'looking' && <span style={{ color: colors.textDim }}>{t.mirando}</span>}
-            {phase === 'done' && <span role="status" data-loop-done style={{ color: colors.good }}>{t.listo}</span>}
+            {phase === 'done' && <Notice kind="ok" role="status" data-loop-done>{t.listo}</Notice>}
           </div>
-          {state.buildError && <div role="alert" data-loop-error style={{ fontSize: 12, color: colors.danger, marginBottom: 8 }}>{t.falloElCalculo} {state.buildError}</div>}
-          {blocked.length > 0 && <div data-loop-blocked style={{ fontSize: 12, color: colors.warn, marginBottom: 8 }}>{t.noEvaluadosBloqueados(blocked.length)}</div>}
-          {unread.length > 0 && <div data-loop-unread style={{ fontSize: 12, color: colors.warn, marginBottom: 8 }}>{t.noEvaluados(unread.length)} {unread.map((x) => label(x.contentId)).join(' · ')}</div>}
+          {state.buildError && <Notice kind="error" role="alert" data-loop-error style={{ fontSize: 12, marginBottom: 8 }}>{t.falloElCalculo} {state.buildError}</Notice>}
+          {blocked.length > 0 && <Notice kind="warn" data-loop-blocked style={{ fontSize: 12, marginBottom: 8 }}>{t.noEvaluadosBloqueados(blocked.length)}</Notice>}
+          {unread.length > 0 && <Notice kind="warn" data-loop-unread style={{ fontSize: 12, marginBottom: 8 }}>{t.noEvaluados(unread.length)} {unread.map((x) => label(x.contentId)).join(' · ')}</Notice>}
 
           {(phase === 'confirming' || phase === 'writing') && plan && (
-            <div role="dialog" aria-label={t.confirmarTitulo} data-loop-confirm style={{ marginBottom: 12, border: `1px solid ${colors.cardBorderHover}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
+            <div role="dialog" aria-label={t.confirmarTitulo} data-loop-confirm style={{ marginBottom: 12, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
               <div style={{ fontWeight: 700, marginBottom: 6 }}>{t.confirmarTitulo}</div>
               <div style={{ fontSize: 12, marginBottom: 6 }}>{plan.folder === 'create' ? t.carpetaNueva : t.carpetaExistente}</div>
               {plan.playlists.map((p) => (
                 <div key={loopId(p.loop)} style={{ fontSize: 12, marginBottom: 4 }}>
                   {writeLine(p)}
                   {p.removedTitles.length > 0 && (
-                    <div style={{ color: colors.warn, marginLeft: 12 }}>{t.salen} {p.removedTitles.join(' · ')}</div>
+                    <div style={{ marginLeft: 12 }}>{t.salen} {p.removedTitles.join(' · ')}</div>
                   )}
                 </div>
               ))}
@@ -120,7 +121,7 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
           <div role="tablist" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
             {state.playlists.map((p) => (
               <button key={loopId(p.loop)} role="tab" aria-selected={p.loop === loop} data-loop-tab={loopId(p.loop)}
-                style={p.loop === loop ? { ...buttonSmall, background: colors.accent, color: colors.accentText } : buttonSmall}
+                style={p.loop === loop ? { ...buttonSmall, background: colors.lime, borderColor: colors.limeEdge, color: colors.onLime } : buttonSmall}
                 onClick={() => { setLoop(p.loop); setShowOut(false) }}>
                 {p.name} · {p.entries.length}{p.outdated ? ' •' : ''}
               </button>
@@ -135,18 +136,18 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
               </div>
               <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 8, maxHeight: 320, overflowY: 'auto' }}>
                 {current.entries.map((e) => (
-                  <div key={e.contentId} data-loop-entry={e.contentId} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 10px', fontSize: 12, borderBottom: `1px solid ${colors.rowDivider}` }}>
+                  <div key={e.contentId} data-loop-entry={e.contentId} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 10px', fontSize: 12, borderBottom: `1px solid ${colors.divider}` }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(e.contentId)}</div>
                       {e.held
-                        ? <div data-loop-held={e.held} style={{ color: colors.warn, fontSize: 11 }}>{e.held === 'secciones' ? t.seQuedaSinSecciones : t.seQuedaSinDatos}</div>
+                        ? <Notice kind="warn" data-loop-held={e.held} style={{ fontSize: 11 }}>{e.held === 'secciones' ? t.seQuedaSinSecciones : t.seQuedaSinDatos}</Notice>
                         : (
                           <div style={{ color: colors.textFaint, fontSize: 11 }}>
                             {t.cuadraturas(e.ownQuadratures, e.totalQuadratures)}
-                            {e.pinned && <span style={{ color: colors.accentHover }}> · {t.fijado}</span>}
+                            {e.pinned && <span style={{ fontWeight: 700 }}> · {t.fijado}</span>}
                           </div>
                         )}
-                      {e.warning && <div style={{ color: colors.warn, fontSize: 11 }}>{t.avisoFijado}: {e.warning.text}</div>}
+                      {e.warning && <Notice kind="warn" style={{ fontSize: 11 }}>{t.avisoFijado}: {e.warning.text}</Notice>}
                     </div>
                     {rowKind(e, null) === 'pinned'
                       ? <button style={buttonSmall} onClick={() => void decide(e.contentId, 'clear')}>{t.soltarFijado}</button>
@@ -162,7 +163,7 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
                 {showOut && (
                   <div data-loop-excluded style={{ marginTop: 6, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, maxHeight: 320, overflowY: 'auto' }}>
                     {current.excluded.map((x) => (
-                      <div key={x.contentId} data-loop-out={x.contentId} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 10px', fontSize: 12, borderBottom: `1px solid ${colors.rowDivider}` }}>
+                      <div key={x.contentId} data-loop-out={x.contentId} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 10px', fontSize: 12, borderBottom: `1px solid ${colors.divider}` }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(x.contentId)}</div>
                           <div style={{ color: colors.textFaint, fontSize: 11 }}>{x.text}</div>

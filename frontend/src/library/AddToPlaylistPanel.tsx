@@ -7,6 +7,7 @@ import type { PlaylistView } from '../api/reviewSchemas'
 import { addable, playlistTargets } from './addToPlaylistLogic'
 import TrackPicker from './TrackPicker'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
 
 type Phase = 'editing' | 'confirming' | 'saving' | 'saved'
 
@@ -53,8 +54,8 @@ export default function AddToPlaylistPanel({ view, initialPlaylistId, onClose, o
         <button style={buttonSecondary} onClick={onClose} disabled={phase === 'saving'}>{phase === 'saved' ? t.cerrar : t.cancelar}</button>
       </div>
       <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 12 }}>{t.explicacion}</div>
-      {error && <div role="alert" data-add-error style={{ fontSize: 12, color: colors.danger, marginBottom: 8 }}>{error}</div>}
-      {phase === 'saved' && <div role="status" data-add-saved style={{ fontSize: 12, color: colors.good, marginBottom: 8 }}>{t.agregados(savedCount, target?.label ?? '')}</div>}
+      {error && <Notice kind="error" role="alert" data-add-error style={{ fontSize: 12, marginBottom: 8 }}>{error}</Notice>}
+      {phase === 'saved' && <Notice kind="ok" role="status" data-add-saved style={{ fontSize: 12, marginBottom: 8 }}>{t.agregados(savedCount, target?.label ?? '')}</Notice>}
 
       {phase !== 'saved' && (
         <>
@@ -73,7 +74,7 @@ export default function AddToPlaylistPanel({ view, initialPlaylistId, onClose, o
       )}
 
       {(phase === 'confirming' || phase === 'saving') && target && (
-        <div role="dialog" aria-label={t.agregar} data-add-confirm style={{ marginTop: 12, border: `1px solid ${colors.cardBorderHover}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
+        <div role="dialog" aria-label={t.agregar} data-add-confirm style={{ marginTop: 12, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
           <div style={{ fontWeight: 700, marginBottom: 4 }}>{t.confirmarTitulo(toAdd.length, target.label)}</div>
           <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.confirmarAviso}</div>
           <div style={{ display: 'flex', gap: 10 }}>

@@ -2,6 +2,11 @@
 // A text is changed HERE; a component never carries its own words. tools/text-scan.cjs and the test «loose texts» enforce it.
 
 export const settingsTexts = {
+  appearance: {
+    apariencia: 'Apariencia',
+    dark: 'Oscuro',
+    light: 'Claro',
+  },
   settingsView: {
     sinConfigurarCopiaFrontendEnv: 'Sin configurar: copiá frontend/.env.local.example a frontend/.env.local y completá el usuario y la contraseña de Subsonic (Bandcamp → Fan Settings → Subsonic).',
     configuradasSeLeenDeFrontend: 'Configuradas (se leen de frontend/.env.local)',

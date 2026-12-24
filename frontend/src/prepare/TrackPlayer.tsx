@@ -1,6 +1,7 @@
 // The track's audio and its waveform. The player is there whenever the track has audio - with or without a plan, cues or a
 // grid - and always plays the whole track; a question's stretch starts exactly where it starts (no lead-in) and stops at its
 // end. What the buttons say comes only from what the <audio> element really does.
+import { waveMarker } from '../app/theme'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
 import Timeline, { type RailSpan } from './Timeline'
@@ -110,7 +111,7 @@ const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ 
     },
   }))
 
-  const focusSpans = useMemo((): RailSpan[] | undefined => (stretch && !sections ? [{ startSeconds: stretch.start, endSeconds: stretch.end, color: '#ffffff', opacity: 0.24 }] : undefined), [stretch?.start, stretch?.end, sections])
+  const focusSpans = useMemo((): RailSpan[] | undefined => (stretch && !sections ? [{ startSeconds: stretch.start, endSeconds: stretch.end, color: waveMarker.focus, opacity: 0.24 }] : undefined), [stretch?.start, stretch?.end, sections])
 
   if (entry.audioMissing) return null
   return (

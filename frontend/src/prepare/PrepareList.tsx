@@ -11,6 +11,8 @@ import { splitArtistTitle, type PlaylistGroup, type ReviewEntry } from './review
 import { actionText, missingText, type Progress } from './steps'
 import { Button, faint, Segments } from './ui'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
+import { CircleAlert, Trash2 } from 'lucide-react'
 
 export type ListTab = 'falta' | 'completos'
 
@@ -61,14 +63,14 @@ export default function PrepareList(p: Props) {
   const toggle = (key: string) => setChosen((s) => { const next = new Set(s); if (next.has(key)) next.delete(key); else next.add(key); return next })
   const allRows = [...p.falta, ...p.completos, ...p.errors]
 
-  const count = (id: 'falta' | 'listos' | 'completos', label: string, n: number, color: string, onClick: () => void) => {
+  const count = (id: 'falta' | 'listos' | 'completos', label: string, n: number, onClick: () => void) => {
     const on = p.tab === id
     return (
       <button type="button" data-count={id} aria-pressed={id === 'listos' ? undefined : on} onClick={onClick} disabled={p.loading}
-        style={{ flex: '1 1 190px', textAlign: 'left', padding: '14px 18px', borderRadius: 12, border: `1px solid ${on ? colors.accent : colors.cardBorder}`, background: on ? colors.accentWash : colors.card, color: colors.text, fontFamily: 'inherit', cursor: p.loading ? 'default' : 'pointer' }}>
+        style={{ flex: '1 1 190px', textAlign: 'left', padding: '14px 18px', borderRadius: 12, border: `1px solid ${on ? colors.text : colors.cardBorder}`, background: on ? colors.selected : colors.card, color: colors.text, fontFamily: 'inherit', cursor: p.loading ? 'default' : 'pointer' }}>
         <div style={{ fontSize: 14, fontWeight: 700 }}>{label}</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-          <span data-count-value style={{ fontSize: 28, fontWeight: 800, color }}>{p.loading ? '…' : n}</span>
+          <span data-count-value style={{ fontSize: 28, fontWeight: 800 }}>{p.loading ? '…' : n}</span>
           <span style={faint}>{t.tracks(n)}</span>
         </div>
       </button>
@@ -78,7 +80,7 @@ export default function PrepareList(p: Props) {
   const row = ({ entry, progress }: Row, action: ReactNode) => {
     const name = splitArtistTitle(entry.name)
     return (
-      <li key={entry.key} data-row={entry.key} data-step-kind={progress.step} style={{ borderTop: `1px solid ${colors.rowDivider}`, marginTop: -1, padding: '14px 18px', display: 'flex', gap: '10px 20px', alignItems: 'center', flexWrap: 'wrap' }}>
+      <li key={entry.key} data-row={entry.key} data-step-kind={progress.step} style={{ borderTop: `1px solid ${colors.divider}`, marginTop: -1, padding: '14px 18px', display: 'flex', gap: '10px 20px', alignItems: 'center', flexWrap: 'wrap' }}>
         {selecting && <input type="checkbox" data-row-check aria-label={entry.name} checked={chosen.has(entry.key)} onChange={() => toggle(entry.key)} />}
         <div style={{ flex: 1, minWidth: 260 }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{name.title} <span style={{ ...faint, fontWeight: 400 }}>{name.artist}</span></div>
@@ -103,27 +105,27 @@ export default function PrepareList(p: Props) {
   return (
     <div data-prepare-list style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        {count('falta', t.teFaltaAVos, p.falta.length, colors.warn, () => p.onTab('falta'))}
-        {count('listos', t.listosParaEscribir, p.readyCount, colors.good, p.onReady)}
-        {count('completos', t.completos, p.completos.length, colors.text, () => p.onTab('completos'))}
+        {count('falta', t.teFaltaAVos, p.falta.length, () => p.onTab('falta'))}
+        {count('listos', t.listosParaEscribir, p.readyCount, p.onReady)}
+        {count('completos', t.completos, p.completos.length, () => p.onTab('completos'))}
       </div>
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <input data-search value={p.query} onChange={(e) => p.onQuery(e.target.value)} placeholder={t.buscar} aria-label={t.buscar}
-          style={{ flex: '1 1 220px', minHeight: 36, padding: '0 12px', borderRadius: 8, border: `1px solid ${colors.inputBorder}`, background: colors.inputBg, color: colors.text, fontFamily: 'inherit', fontSize: 13, boxSizing: 'border-box' }} />
+          style={{ flex: '1 1 220px', minHeight: 36, padding: '0 12px', borderRadius: 8, border: `1px solid ${colors.buttonBorder}`, background: colors.card, color: colors.text, fontFamily: 'inherit', fontSize: 13, boxSizing: 'border-box' }} />
         {p.groups.length > 0 && (
           <select data-playlist value={p.playlist} onChange={(e) => p.onPlaylist(e.target.value)} aria-label={t.todasLasPlaylists}
-            style={{ minHeight: 36, padding: '0 10px', borderRadius: 8, border: `1px solid ${colors.inputBorder}`, background: colors.inputBg, color: colors.text, fontFamily: 'inherit', fontSize: 13, maxWidth: 260 }}>
+            style={{ minHeight: 36, padding: '0 10px', borderRadius: 8, border: `1px solid ${colors.buttonBorder}`, background: colors.card, color: colors.text, fontFamily: 'inherit', fontSize: 13, maxWidth: 260 }}>
             <option value={ALL_GROUP}>{t.todasLasPlaylists}</option>
             {p.groups.map((g) => <option key={g.id} value={g.id}>{groupLabel(g)}</option>)}
           </select>
         )}
         <Button data-refresh onClick={p.onRefresh} disabled={p.refreshing}><RefreshCw size={13} />{p.refreshing ? t.actualizando : t.actualizar}</Button>
         <Button data-select-mode onClick={() => { setSelecting((v) => !v); setChosen(new Set()) }}>{selecting ? t.cancelar : t.sacarTracks}</Button>
-        {selecting && chosen.size > 0 && <Button data-remove-chosen style={{ background: colors.dangerSolid, borderColor: colors.dangerSolid, color: colors.accentText }} onClick={() => setRemoving(true)}>{t.sacarSeleccionados(chosen.size)}</Button>}
+        {selecting && chosen.size > 0 && <Button data-remove-chosen onClick={() => setRemoving(true)}><Trash2 size={14} aria-hidden />{t.sacarSeleccionados(chosen.size)}</Button>}
       </div>
 
-      {p.loadError && <div role="alert" data-load-error style={{ fontSize: 13, color: colors.danger, background: colors.dangerWash, borderRadius: 8, padding: '8px 12px' }}>{p.loadError}</div>}
+      {p.loadError && <Notice kind="error" role="alert" data-load-error style={{ fontSize: 13, background: colors.selected, borderRadius: 8, padding: '8px 12px' }}>{p.loadError}</Notice>}
 
       {p.loading ? (
         <div data-loading role="status" style={{ ...faint, padding: '24px 4px' }}>{p.loadError ? null : t.cargando}</div>
@@ -133,7 +135,7 @@ export default function PrepareList(p: Props) {
             <div>
               {p.preparingCount > 0 && (
                 <div data-preparing-line role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: colors.textDim }}>
-                  <span aria-hidden="true" style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: colors.accent }} />
+                  <span aria-hidden="true" style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: colors.text }} />
                   {t.preparandoMas(p.preparingCount)}
                 </div>
               )}
@@ -150,7 +152,8 @@ export default function PrepareList(p: Props) {
 
       {!p.loading && p.errors.length > 0 && (
         <div data-errors style={{ borderTop: `1px solid ${colors.cardBorder}`, paddingTop: 10 }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.danger }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+            <CircleAlert size={15} aria-hidden />
             <span>{t.conError(p.errors.length)}</span>
             <Button data-copy-errors onClick={copy}>{copied ? t.copiado : t.copiarDetalle}</Button>
             <Button data-show-errors aria-expanded={showErrors} onClick={() => setShowErrors((v) => !v)}>{showErrors ? t.cerrar : T.prepare.pasos.ver}</Button>
@@ -161,7 +164,7 @@ export default function PrepareList(p: Props) {
 
       <div style={{ borderTop: `1px solid ${colors.cardBorder}`, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
         <Button data-unanalyzed aria-expanded={unanalyzed} onClick={() => setUnanalyzed((v) => !v)}>{t.sinAnalizar}</Button>
-        {p.scanError && <div style={{ color: colors.danger, fontSize: 12 }}>{p.scanError}</div>}
+        {p.scanError && <Notice kind="error" style={{ fontSize: 12 }}>{p.scanError}</Notice>}
         {unanalyzed && (
           <div style={{ alignSelf: 'stretch', border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16 }}>
             {p.scan?.configured && (
@@ -170,7 +173,7 @@ export default function PrepareList(p: Props) {
                 {p.scan.invalid.length > 0 && T.prepare.prepareView.conProblemas(p.scan.invalid.length)}
               </div>
             )}
-            {p.scan && !p.scan.configured && <div style={{ fontSize: 12, color: colors.warn, marginBottom: 10 }}>{T.prepare.prepareView.faltaElegirLaCarpetaDe}</div>}
+            {p.scan && !p.scan.configured && <Notice kind="warn" style={{ fontSize: 12, marginBottom: 10 }}>{T.prepare.prepareView.faltaElegirLaCarpetaDe}</Notice>}
             <UnanalyzedTracksSection />
             {(p.scan?.invalid ?? []).map((e) => <div key={e.path} style={faint}>⚠ {e.reason.replace(/_/g, ' ')}: {e.path}</div>)}
           </div>

@@ -7,6 +7,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { getLastApiError } from '../api/client'
 import { buttonPrimary, buttonSecondary, colors, FONT_MONO } from './theme'
 import { T } from '../texts'
+import { Notice } from './Notice'
 
 interface ErrorContext {
   selectedTrackKey: string | null
@@ -89,7 +90,7 @@ export default class SectionErrorBoundary extends Component<Props, State> {
     const detail = buildErrorDetail(this.props.section, error, componentStack, context, occurredAt)
     return (
       <div data-testid="section-error" role="alert" style={{ padding: 24, maxWidth: 900 }}>
-        <div style={{ fontSize: 16, fontWeight: 700, color: colors.danger, marginBottom: 6 }}>{T.app.sectionErrorBoundary.algoSeRompioEn(this.props.section)}</div>
+        <Notice kind="error" style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, justifyContent: 'center' }}>{T.app.sectionErrorBoundary.algoSeRompioEn(this.props.section)}</Notice>
         <div style={{ fontSize: 13, color: colors.textDim, marginBottom: 12 }}>
           {T.app.sectionErrorBoundary.elRestoDeLaApp(context?.selectedTrackName ? T.app.sectionErrorBoundary.temaSeleccionado(context.selectedTrackName) : '')}
         </div>

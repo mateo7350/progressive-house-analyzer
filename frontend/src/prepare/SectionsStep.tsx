@@ -17,6 +17,8 @@ import {
 } from './reviewLogic'
 import { Bar, Button, faint, Headline, Kbd } from './ui'
 import { T } from '../texts'
+import { Notice } from '../app/Notice'
+import { TriangleAlert } from 'lucide-react'
 
 export default function SectionsStep({ entry, preview, holdList, locked, onSaved }: {
   entry: ReviewEntry; preview: ReviewPreview | null; holdList: Hold
@@ -143,7 +145,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
         <Button data-jump="1" disabled={!!unavailable} onClick={() => player.current?.jumpBars(1)}>{t.adelante8} <Kbd>→</Kbd></Button>
         {durationMs > 0 && <span style={{ ...faint, fontFamily: FONT_MONO }}>{t.posicionDe(mmSs(seconds), mmSs(durationMs / 1000))}</span>}
       </div>
-      {unavailable && <div style={{ fontSize: 12, color: colors.warn }}>{unavailable}</div>}
+      {unavailable && <Notice kind="warn" style={{ fontSize: 12 }}>{unavailable}</Notice>}
       {!preview && <Bar />}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         {SECTION_TRANSITIONS.map((tr, i) => {
@@ -151,7 +153,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
           const err = errors[tr.tipo]
           return (
             <div key={tr.tipo} data-section-slot={tr.tipo} data-status={s.status} onClick={() => setSelected(i)}
-              style={{ flex: '1 1 190px', padding: '12px 14px', borderRadius: 10, border: `1px solid ${err ? colors.danger : selected === i ? colors.accentHover : colors.cardBorder}`, background: err ? colors.dangerWash : colors.card, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              style={{ flex: '1 1 190px', padding: '12px 14px', borderRadius: 10, border: `${err || selected === i ? 2 : 1}px solid ${err || selected === i ? colors.text : colors.cardBorder}`, background: err ? colors.selected : colors.card, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, fontSize: 13 }}>
                 <span>{t.empieza(names[i]!)}</span><Kbd>{i + 1}</Kbd>
               </div>
@@ -163,16 +165,17 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
               ) : (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 36 }}>
                   <span data-section-value style={{ fontSize: 17, fontWeight: 800 }}>{s.status === 'no_existe' ? t.noTiene : mmSs(s.ms / 1000)}</span>
-                  <Button data-section-change style={{ border: 'none', color: colors.accentHover, padding: '0 4px' }} onClick={(ev) => { ev.stopPropagation(); clear(i) }}>{t.cambiar}</Button>
+                  <Button data-section-change style={{ border: 'none', textDecoration: 'underline', padding: '0 4px' }} onClick={(ev) => { ev.stopPropagation(); clear(i) }}>{t.cambiar}</Button>
                 </div>
               )}
-              {err && <div data-section-error style={{ fontSize: 12, color: colors.danger }}>{err}</div>}
+              {err && <Notice kind="error" data-section-error style={{ fontSize: 12 }}>{err}</Notice>}
             </div>
           )
         })}
       </div>
       {closeMark && (
-        <div data-section-confirm role="alertdialog" aria-label={T.prepare.sectionsPanel.marcasMuyJuntas} style={{ fontSize: 13, fontWeight: 600, color: colors.warn, background: colors.warnWash, padding: '8px 12px', borderRadius: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div data-section-confirm role="alertdialog" aria-label={T.prepare.sectionsPanel.marcasMuyJuntas} style={{ fontSize: 13, fontWeight: 600, background: colors.selected, padding: '8px 12px', borderRadius: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <TriangleAlert size={15} aria-hidden />
           <span>{closeMark.text}</span>
           <Button data-section-confirm-yes onClick={() => place(closeMark.i, closeMark.ms)}>{t.siMarcarAhi}</Button>
           <Button data-section-confirm-no onClick={() => setCloseMark(null)}>{t.no} <Kbd>{t.esc}</Kbd></Button>
@@ -181,9 +184,9 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
       {message && !closeMark && <div data-section-landed role="status" style={{ fontSize: 13, color: colors.textDim }}>{message}</div>}
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
         <Button kind="primary" data-sections-save disabled={!canSave} onClick={() => void save()}>{t.guardarYSeguir}</Button>
-        <span style={{ ...faint, color: orderBad ? colors.danger : colors.textFaint }}>{orderBad ? t.marcaRompeElOrden : t.faltanMarcas(missing)}</span>
+        <span style={{ ...faint, color: orderBad ? colors.text : colors.textFaint, fontWeight: orderBad ? 700 : 400 }}>{orderBad ? t.marcaRompeElOrden : t.faltanMarcas(missing)}</span>
       </div>
-      {error && <div data-sections-result role="status" style={{ fontSize: 13, color: colors.danger }}>{error}</div>}
+      {error && <Notice kind="error" data-sections-result role="status" style={{ fontSize: 13 }}>{error}</Notice>}
     </div>
   )
 }

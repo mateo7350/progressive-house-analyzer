@@ -75,7 +75,7 @@ function NavButton({
         cursor: 'pointer',
         textAlign: 'left',
         fontFamily: FONT_UI,
-        background: active ? colors.accentWash : hover ? 'oklch(0.60 0.135 280 / 0.08)' : 'transparent',
+        background: active ? colors.selected : hover ? colors.hover : 'transparent',
         color: active ? colors.text : muted ? colors.textFaint : colors.textDim,
         fontSize: muted ? 12 : 13,
         fontWeight: muted ? 600 : 700,
@@ -83,7 +83,7 @@ function NavButton({
         transition: T.app.appShell.backgroundColor(motion.base, motion.ease, motion.base, motion.ease),
       }}
     >
-      <Icon size={16} strokeWidth={2} color={active ? colors.accent : colors.textFaint} style={{ flex: 'none' }} />
+      <Icon size={16} strokeWidth={2} color={active ? colors.text : colors.textFaint} style={{ flex: 'none' }} />
       {!collapsed && label}
     </button>
   )
@@ -191,7 +191,7 @@ export default function AppShell() {
           style={{
             width: collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH,
             flex: 'none',
-            background: colors.sidebar,
+            background: colors.bg,
             borderRight: `1px solid ${colors.cardBorder}`,
             padding: '16px 12px',
             display: 'flex',
@@ -203,7 +203,7 @@ export default function AppShell() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px 20px' }}>
-            <div style={{ width: 24, height: 24, borderRadius: 6, background: colors.accent, flex: 'none' }} />
+            <div style={{ width: 24, height: 24, borderRadius: 6, background: colors.lime, flex: 'none' }} />
             {!collapsed && <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>{T.app.appShell.pha}</div>}
           </div>
 

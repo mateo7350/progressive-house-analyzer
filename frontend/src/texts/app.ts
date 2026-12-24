@@ -71,8 +71,4 @@ export const appTexts = {
     unknownArtist: 'unknown artist',
     sinArtista: 'Sin artista',
   },
-  theme: {
-    backgroundColor: (base: string, ease: string, base2: string, ease2: string) => `background ${base} ${ease}, color ${base2} ${ease2}`,
-    backgroundBorderColorColor: (base: string, ease: string, base2: string, ease2: string, base3: string, ease3: string) => `background ${base} ${ease}, border-color ${base2} ${ease2}, color ${base3} ${ease3}`,
-  },
 }
