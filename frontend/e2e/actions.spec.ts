@@ -54,13 +54,31 @@ test.beforeAll(() => {
 })
 
 test('Ajustes: the library folder is saved', async ({ page }) => {
-  // what was saved before arrives after the screen does, and would overwrite what is typed before it
-  const loaded = page.waitForResponse((r) => r.url().endsWith('/api/bandcamp-proxy/config'), { timeout: 120_000 })
   await open(page, 'Ajustes')
-  await loaded
   await page.getByPlaceholder('D:\\DJ Library', { exact: true }).fill(LIBRARY)
   await page.getByRole('button', { name: 'Guardar' }).first().click()
   await expect.poll(() => config().newOfficialLibraryPath).toBe(LIBRARY)
+})
+
+test('Ajustes: what is typed before the saved folder arrives is not overwritten by it, and nothing empty can be saved', async ({ page }) => {
+  let arrive: () => void = () => {}
+  const held = new Promise<void>((done) => { arrive = done })
+  await page.route('**/api/bandcamp-proxy/config', async (r) => { await held; await r.continue() })
+  await open(page, 'Ajustes')
+  const field = page.getByPlaceholder('D:\\DJ Library', { exact: true })
+  const save = page.getByRole('button', { name: 'Guardar' }).first()
+  await expect(save, 'saving now would erase the saved folder').toBeDisabled()
+  await field.fill('X:\\lo que escribo')
+  const arrived = page.waitForResponse((r) => r.url().endsWith('/api/bandcamp-proxy/config'))
+  arrive()
+  await arrived
+  await page.waitForTimeout(500)
+  await expect(field).toHaveValue('X:\\lo que escribo')
+  // and without typing anything, the saved one is shown
+  await page.unroute('**/api/bandcamp-proxy/config')
+  await open(page, 'Ajustes')
+  await expect(field).toHaveValue(LIBRARY)
+  await expect(save).toBeEnabled()
 })
 
 /** Rekordbox's playlists of the sandbox as the app reads them: path of the warm-up one, and who is in each. */

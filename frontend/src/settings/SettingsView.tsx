@@ -4,20 +4,12 @@
 // icons, no decoration - this is a technical config form.
 import { useEffect, useState, type ReactNode } from 'react'
 import { CheckCircle2, TriangleAlert } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, cardStyle, pageContentStyle } from '../app/theme'
+import { colors, inputStyle, buttonPrimary, buttonDisabled, cardStyle, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import HealthCheckPanel from '../prepare/HealthCheckPanel'
 import { apiTry } from '../api/client'
 import { ConfigSaveSchema, LocalConfigSchema, SubsonicStatusSchema } from '../api/settingsSchemas'
 import { T } from '../texts'
-
-interface SettingsState {
-  newOfficialLibraryPath: string
-}
-
-const DEFAULTS: SettingsState = {
-  newOfficialLibraryPath: '',
-}
 
 const rowStyle = { padding: '16px 18px', borderBottom: `1px solid ${colors.divider}` }
 const labelStyle = { fontSize: 13, fontWeight: 700, marginBottom: 8 }
@@ -35,24 +27,25 @@ function Field({ label, placeholder, hint, value, onChange, children }: { label:
 }
 
 export default function SettingsView() {
-  const [settings, setSettings] = useState<SettingsState>(DEFAULTS)
+  // null until what was saved arrives or the person types: whatever they typed wins over what arrives later
+  const [folder, setFolder] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [subsonicConfigured, setSubsonicConfigured] = useState<boolean | null>(null)
 
   useEffect(() => {
     void apiTry('/api/bandcamp-proxy/config', LocalConfigSchema).then((r) => {
-      if (r.ok) setSettings((prev) => ({ ...prev, newOfficialLibraryPath: r.data.newOfficialLibraryPath }))
+      if (r.ok) setFolder((typed) => typed ?? r.data.newOfficialLibraryPath)
     })
     void apiTry('/api/bandcamp-proxy/subsonic/status', SubsonicStatusSchema).then((r) => setSubsonicConfigured(r.ok ? !!r.data.configured : false))
   }, [])
 
-  function set<K extends keyof SettingsState>(key: K, value: string) {
+  function type(value: string) {
     setSaved(false)
-    setSettings((prev) => ({ ...prev, [key]: value }))
+    setFolder(value)
   }
 
   async function handleSave() {
-    await apiTry('/api/bandcamp-proxy/config', ConfigSaveSchema, { method: 'POST', body: { newOfficialLibraryPath: settings.newOfficialLibraryPath } })
+    await apiTry('/api/bandcamp-proxy/config', ConfigSaveSchema, { method: 'POST', body: { newOfficialLibraryPath: folder } })
     setSaved(true)
   }
 
@@ -65,11 +58,12 @@ export default function SettingsView() {
           label={T.settings.settingsView.carpetaDeLaBiblioteca}
           placeholder={T.settings.settingsView.dDjLibrary}
           hint={T.settings.settingsView.dondeDescubrirGuardaLoQue}
-          value={settings.newOfficialLibraryPath}
-          onChange={(v) => set('newOfficialLibraryPath', v)}
+          value={folder ?? ''}
+          onChange={type}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
-            <button onClick={handleSave} style={buttonPrimary}>
+            {/* with nothing loaded or typed, saving would erase the saved folder */}
+            <button onClick={handleSave} disabled={folder === null} style={folder === null ? buttonDisabled : buttonPrimary}>
               {T.settings.settingsView.guardar}
             </button>
             {saved && <span style={{ fontSize: 12, color: colors.good }}>{T.settings.settingsView.guardado}</span>}
