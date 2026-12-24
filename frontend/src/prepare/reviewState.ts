@@ -36,8 +36,30 @@ export interface ReviewState {
   clearLastWrite: () => void
   /** «Sacar track»: drops the tracks from the local list at once (they are already gone, verified) - no refresh(). */
   removeEntries: (keys: string[]) => void
-  /** Call when something starts being saved, and what it returns when done: a list read meanwhile is thrown away. */
-  holdList: () => () => void
+  /** Call when something starts being saved, and what it returns when the server has answered: a list read meanwhile is
+   *  thrown away. */
+  holdList: Hold
+  /** contentId -> what is being saved for it, until the list shows the result. */
+  work: Record<string, Work>
+}
+
+export interface Work {
+  what: 'secciones' | 'respuesta' | 'deshacer' | 'cambio'
+  /** true once the server has it: what is left is reading the list again */
+  saved: boolean
+}
+export type Hold = (contentId: string | null, what: Work['what']) => (ok: boolean) => void
+
+/** Runs a save while the list is held. */
+export async function holding<R extends { ok: boolean }>(done: ((ok: boolean) => void) | undefined, call: () => Promise<R>): Promise<R> {
+  let ok = false
+  try {
+    const res = await call()
+    ok = res.ok
+    return res
+  } finally {
+    done?.(ok)
+  }
 }
 
 export function useReviewState(): ReviewState {
@@ -56,7 +78,15 @@ export function useReviewState(): ReviewState {
   const [writing, setWriting] = useState(false)
   const [lastWrite, setLastWrite] = useState<ReviewState['lastWrite']>(null)
   const [gate] = useState(listGate)
-  const holdList = useCallback(() => gate.saving(), [gate])
+  const [work, setWork] = useState<Record<string, Work>>({})
+  const holdList = useCallback<Hold>((contentId, what) => {
+    const done = gate.saving()
+    if (contentId) setWork((w) => ({ ...w, [contentId]: { what, saved: false } }))
+    return (ok) => {
+      done()
+      if (contentId) setWork((w) => (ok ? { ...w, [contentId]: { what, saved: true } } : Object.fromEntries(Object.entries(w).filter(([id]) => id !== contentId))))
+    }
+  }, [gate])
   const refresh = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -69,6 +99,7 @@ export function useReviewState(): ReviewState {
       setPlaylistsAvailable(res.data.playlistsAvailable)
       setRekordboxOpen(res.data.rekordboxOpen)
       setLoaded(true)
+      setWork((w) => Object.fromEntries(Object.entries(w).filter(([, x]) => !x.saved))) // this list already has them
     } else setError(res.message)
     setLoading(false)
   }, [gate])
@@ -96,8 +127,7 @@ export function useReviewState(): ReviewState {
     cueBusyRef.current = true
     setCueBusy(true)
     try {
-      const done = holdList()
-      const res = await send().finally(done)
+      const res = await holding(holdList(null, 'cambio'), send) // the panel says it itself
       setNotice(res.ok ? res.data.message : res.message)
       await refresh()
       await loadPreview(key)
@@ -160,7 +190,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, loaded, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, removeEntries, holdList }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, loaded, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, removeEntries, holdList, work }
 }
 
 // ------------------------------------------------------------------ questions
@@ -201,7 +231,7 @@ type Answer = Promise<ApiResult<{ message?: string | undefined }>>
 
 /** `onChanged`: called after an answer / grid fix recalculated a track, so the list refreshes by itself. `holdList`: the
  *  list's, held while the server is saving. */
-export function useDudasState(onChanged?: () => void, holdList?: () => () => void): DudasState {
+export function useDudasState(onChanged?: () => void, holdList?: Hold): DudasState {
   const [questions, setQuestions] = useState<DudaQuestion[]>([])
   const [loading, setLoading] = useState(true)
   const [loaded, setLoaded] = useState(false)
@@ -223,10 +253,6 @@ export function useDudasState(onChanged?: () => void, holdList?: () => () => voi
   }, [])
   const refresh = useCallback(() => read(true), [read])
   useEffect(() => { void read(false) }, [read])
-  const saving = async <R,>(call: () => Promise<R>): Promise<R> => {
-    const done = holdList?.()
-    try { return await call() } finally { done?.() }
-  }
 
   // Every answer is recorded AND the track is recalculated in the same call (the server does both).
   const settle = async (q: DudaQuestion | DudaQuestion[], call: () => Answer) => {
@@ -236,7 +262,7 @@ export function useDudasState(onChanged?: () => void, holdList?: () => () => voi
     const first = closed[0]!
     setAnswering(first.id)
     setAnswerError(null)
-    const res = await saving(call)
+    const res = await holding(holdList?.(first.contentId, 'respuesta'), call)
     if (res.ok) {
       setNotices((n) => ({ ...n, [first.contentId]: res.data.message ?? T.prepare.reviewSection.guardado }))
       setUndoStack((s) => [...s, first.contentId])
@@ -268,7 +294,7 @@ export function useDudasState(onChanged?: () => void, holdList?: () => () => voi
     if (busy.current) return
     busy.current = true
     setAnswering(q.id)
-    const res = await saving(() => reviewApi.fixGrid(q.contentId))
+    const res = await holding(holdList?.(q.contentId, 'respuesta'), () => reviewApi.fixGrid(q.contentId))
     setNotices((n) => ({ ...n, [q.contentId]: res.ok ? `${res.data.gridOffsetMessage ? res.data.gridOffsetMessage + ' ' : ''}${res.data.message} ${res.data.warning}` : T.prepare.reviewSection.noSePudoCorregirLa(res.message) }))
     if (res.ok) {
       await read(true) // the question closes by itself when the recomputed plan is no longer blocked
@@ -283,7 +309,7 @@ export function useDudasState(onChanged?: () => void, holdList?: () => () => voi
     if (!contentId || busy.current) return null
     busy.current = true
     setAnswering(T.prepare.reviewSection.undo(contentId))
-    const res = await saving(() => reviewApi.undoAnswer(contentId))
+    const res = await holding(holdList?.(contentId, 'deshacer'), () => reviewApi.undoAnswer(contentId))
     setUndoStack((s) => s.slice(0, -1))
     if (res.ok) {
       setNotices((n) => ({ ...n, [contentId]: res.data.message ?? T.prepare.reviewSection.deshecho }))

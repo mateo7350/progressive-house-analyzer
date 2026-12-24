@@ -364,6 +364,51 @@ test('sections: listen, jump, mark, «No tiene», «Cambiar», marks too close, 
   expect(saved[0]!.items.map((i) => i.answer)).toEqual(['marcado', 'no_existe', 'marcado', 'marcado'])
 })
 
+test('sections: saving says so at once, nothing can be pressed twice, it moves on alone, and a failure keeps the marks', async ({ page }) => {
+  await home(page)
+  const t = await freshTrack(page, (x) => x.sectionsState !== 'completas')
+  await openTrack(page, t)
+  await expect(page.locator('[data-sections-step]').getByText(/^0:00 de/)).toBeVisible({ timeout: 120_000 })
+  await nothingFocused(page)
+  for (const key of ['1', '2', '3', '4']) {
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.press(key)
+  }
+  const marked = page.locator('[data-section-slot][data-status="marcado"]')
+  await expect(marked).toHaveCount(4)
+
+  // every save is held until the test lets it go; the first one then fails
+  let sent = 0
+  let go = (): void => {}
+  await page.route('**/api/rekordbox-review/decision', async (route) => {
+    const nth = ++sent
+    await new Promise<void>((r) => { go = r })
+    if (nth === 1) return reply(route, { ok: false, message: 'Falla a propósito.' }, 500)
+    return route.continue()
+  })
+  const save = page.locator('[data-sections-save]')
+  const working = page.locator('[data-working="secciones"]')
+  await save.click()
+  await expect(working.locator('[data-headline]')).toHaveText('Guardando tus secciones…')
+  await expect(working.locator('progress')).toBeVisible()
+  await expect(save).toBeHidden()
+  go()
+  await expect(page.locator('[data-sections-result]')).toContainText('Falla a propósito.')
+  await expect(working).toHaveCount(0)
+  await expect(marked, 'the marks are still there').toHaveCount(4)
+
+  await save.click()
+  await expect(working).toBeVisible()
+  await nothingFocused(page)
+  await page.keyboard.press('Enter') // nothing can be sent twice, by key either
+  await page.keyboard.press('1')
+  expect(sent).toBe(2)
+  go()
+  await expect(working.locator('[data-headline]'), 'saved, and said so while the list is read').toHaveText('Secciones guardadas', { timeout: LONG })
+  await expect(page.locator('[data-sections-step]'), 'on to the next step without pressing anything').toHaveCount(0, { timeout: LONG })
+  await expect(working).toHaveCount(0)
+})
+
 test('menu ⋯: remove a cue and put it back, what PHA decided, change the sections, take the track out', async ({ page }) => {
   await home(page)
   const t = await freshTrack(page, (x) => x.proposedCues > 3)
@@ -710,7 +755,13 @@ test('only the loop playlists behind: who enters and who leaves is on screen bef
   await post(page, 'loop-playlists-decide', { loop: to.loop, contentId: t.contentId, action: 'pin' })
 
   const sent: string[] = []
-  await page.route('**/api/rekordbox-review/loop-playlists-write', (r) => { sent.push((r.request().postDataJSON() as { dryRun?: boolean }).dryRun ? 'dry' : 'real'); return r.continue() })
+  let letWrite = (): void => {}
+  await page.route('**/api/rekordbox-review/loop-playlists-write', async (r) => {
+    const dry = (r.request().postDataJSON() as { dryRun?: boolean }).dryRun
+    sent.push(dry ? 'dry' : 'real')
+    if (!dry) await new Promise<void>((go) => { letWrite = go })
+    return r.continue()
+  })
   await page.route('**/api/rekordbox-review/write', (r) => { sent.push('cues'); return reply(r, { ok: false }, 500) })
   await alter<{ tracks: Array<{ wouldWrite?: boolean }> }>(page, 'review-list', (body) => { for (const x of body.tracks) x.wouldWrite = false })
   await home(page)
@@ -727,6 +778,10 @@ test('only the loop playlists behind: who enters and who leaves is on screen bef
   const backups = loopBackups()
   await page.locator('[data-write-backup]').check()
   await button.click()
+  await expect(page.locator('[data-writing]'), 'said while it writes').toContainText('Escribiendo en Rekordbox')
+  await expect(button).toBeDisabled()
+  await expect.poll(() => sent.includes('real'), { timeout: LONG }).toBe(true)
+  letWrite()
   await expect(page.locator('[data-loops-result]')).toContainText('actualizadas', { timeout: LONG })
   expect(sent.filter((x) => x !== 'dry'), 'one write, of the playlists alone').toEqual(['real'])
   expect(loopBackups(), 'the automatic backup was made').toBe(backups + 1)

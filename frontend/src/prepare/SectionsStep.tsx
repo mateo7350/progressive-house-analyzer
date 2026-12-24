@@ -9,15 +9,21 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { colors, FONT_MONO } from '../app/theme'
 import TrackPlayer, { type TrackPlayerHandle } from './TrackPlayer'
 import { reviewApi } from './reviewApi'
+import { holding, type Hold } from './reviewState'
 import { setUnsavedMarks } from './unsavedMarks'
 import {
   SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, mmSs, sectionBands, sectionDraftFromSaved, sectionLandedMessage,
   sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type ReviewEntry, type ReviewPreview, type SectionDraft,
 } from './reviewLogic'
-import { Button, faint, Headline, Kbd } from './ui'
+import { Bar, Button, faint, Headline, Kbd } from './ui'
 import { T } from '../texts'
 
-export default function SectionsStep({ entry, preview, holdList, onSaved }: { entry: ReviewEntry; preview: ReviewPreview | null; holdList: () => () => void; onSaved: () => void }) {
+export default function SectionsStep({ entry, preview, holdList, locked, onSaved }: {
+  entry: ReviewEntry; preview: ReviewPreview | null; holdList: Hold
+  /** what was marked is being saved or read back: nothing here can be pressed */
+  locked: boolean
+  onSaved: () => void
+}) {
   const t = T.prepare.preparar
   const names = [t.elBuildUp, t.elMain, t.elBuildDown, t.elOutro]
   const player = useRef<TrackPlayerHandle>(null)
@@ -27,7 +33,6 @@ export default function SectionsStep({ entry, preview, holdList, onSaved }: { en
   const [playing, setPlaying] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [closeMark, setCloseMark] = useState<{ i: number; ms: number; text: string } | null>(null) // waiting for "¿seguro?"
-  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const baseline = useRef<string | null>(null)
   const grid = preview?.grid ?? []
@@ -54,7 +59,7 @@ export default function SectionsStep({ entry, preview, holdList, onSaved }: { en
   const errors = sectionOrderErrors(draft)
   const orderBad = sectionsHaveOrderError(draft)
   const missing = SECTION_TRANSITIONS.filter((tr) => draft[tr.tipo].status === 'sin_marcar').length
-  const canSave = sectionsComplete(draft) && !orderBad && !saving && !closeMark
+  const canSave = sectionsComplete(draft) && !orderBad && !locked && !closeMark
 
   const selectNext = (next: SectionDraft) => {
     const i = SECTION_TRANSITIONS.findIndex((tr) => next[tr.tipo].status === 'sin_marcar')
@@ -90,16 +95,14 @@ export default function SectionsStep({ entry, preview, holdList, onSaved }: { en
     setMessage(null)
   }
   const save = async () => {
-    if (!entry.contentId || !canSave) return
-    setSaving(true)
+    const contentId = entry.contentId
+    if (!contentId || !canSave) return
     setError(null)
     const items = SECTION_TRANSITIONS.map((tr) => {
       const s = draft[tr.tipo]
       return s.status === 'marcado' ? { tipo: tr.tipo, answer: 'marcado' as const, seconds: s.ms / 1000 } : { tipo: tr.tipo, answer: 'no_existe' as const }
     })
-    const done = holdList()
-    const res = await reviewApi.saveSections(entry.contentId, items).finally(done)
-    setSaving(false)
+    const res = await holding(holdList(contentId, 'secciones'), () => reviewApi.saveSections(contentId, items))
     if (!res.ok) { setError(t.noSePudoGuardar(res.message)); return }
     baseline.current = JSON.stringify(draft)
     setUnsavedMarks(false)
@@ -110,7 +113,7 @@ export default function SectionsStep({ entry, preview, holdList, onSaved }: { en
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
-      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (locked || e.ctrlKey || e.metaKey || e.altKey) return
       const onButton = el?.tagName === 'BUTTON'
       if (e.key === ' ') { if (onButton) return; e.preventDefault(); player.current?.toggle() }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); player.current?.jumpBars(-1) }
@@ -141,6 +144,7 @@ export default function SectionsStep({ entry, preview, holdList, onSaved }: { en
         {durationMs > 0 && <span style={{ ...faint, fontFamily: FONT_MONO }}>{t.posicionDe(mmSs(seconds), mmSs(durationMs / 1000))}</span>}
       </div>
       {unavailable && <div style={{ fontSize: 12, color: colors.warn }}>{unavailable}</div>}
+      {!preview && <Bar />}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         {SECTION_TRANSITIONS.map((tr, i) => {
           const s = draft[tr.tipo]
@@ -176,7 +180,7 @@ export default function SectionsStep({ entry, preview, holdList, onSaved }: { en
       )}
       {message && !closeMark && <div data-section-landed role="status" style={{ fontSize: 13, color: colors.textDim }}>{message}</div>}
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Button kind="primary" data-sections-save disabled={!canSave} onClick={() => void save()}>{saving ? t.guardando : t.guardarYSeguir}</Button>
+        <Button kind="primary" data-sections-save disabled={!canSave} onClick={() => void save()}>{t.guardarYSeguir}</Button>
         <span style={{ ...faint, color: orderBad ? colors.danger : colors.textFaint }}>{orderBad ? t.marcaRompeElOrden : t.faltanMarcas(missing)}</span>
       </div>
       {error && <div data-sections-result role="status" style={{ fontSize: 13, color: colors.danger }}>{error}</div>}

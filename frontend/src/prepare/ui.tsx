@@ -1,5 +1,5 @@
 // Small shared pieces of Preparar's screens, on theme.ts tokens.
-import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ProgressHTMLAttributes, ReactNode } from 'react'
 import { colors, FONT_MONO } from '../app/theme'
 import { T } from '../texts'
 import type { Progress } from './steps'
@@ -31,6 +31,16 @@ export function Headline({ title, children }: { title: string; children?: ReactN
       {children && <p style={{ margin: 0, ...dim, fontSize: 14, maxWidth: '68ch' }}>{children}</p>}
     </div>
   )
+}
+
+/** Something is under way and PHA cannot know how far it is: the bar only says it is working. */
+export function Bar(props: ProgressHTMLAttributes<HTMLProgressElement>) {
+  return <progress aria-label={T.prepare.preparar.avance} style={{ width: '100%', height: 6, accentColor: colors.accentHover }} {...props} />
+}
+
+/** One line that says what is under way, with its bar. */
+export function Busy({ children, ...rest }: HTMLAttributes<HTMLDivElement>) {
+  return <div role="status" style={{ display: 'flex', flexDirection: 'column', gap: 6, ...dim }} {...rest}>{children}<Bar /></div>
 }
 
 /** A big answer: what it is, its key, and what it does on this track. */

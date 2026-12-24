@@ -11,7 +11,7 @@ import { UndoLastWrite } from './UndoLastWrite'
 import type { LoopState } from './loopState'
 import type { ReviewState } from './reviewState'
 import { replacedCuesWarning, type ReviewEntry } from './reviewLogic'
-import { Button, dim, faint, Headline } from './ui'
+import { Busy, Button, dim, faint, Headline } from './ui'
 import { T } from '../texts'
 
 interface Props {
@@ -187,11 +187,13 @@ export default function WriteScreen({ tracks, staged, review, loops, onBack, onO
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 18px' }}>
         {something && (
           <Button kind="primary" data-write-confirm disabled={!canWrite} style={{ minHeight: 52, fontSize: 17, padding: '0 24px' }} onClick={() => void write()}>
-            {busy || review.writing ? t.guardando : tracks.length === 0 ? t.actualizarPlaylistsDeLoops : t.escribirEnRekordbox(chosen.length)}
+            {busy || review.writing ? t.escribiendo : tracks.length === 0 ? t.actualizarPlaylistsDeLoops : t.escribirEnRekordbox(chosen.length)}
           </Button>
         )}
         <span style={faint}>{t.despuesExporta}</span>
       </div>
+      {busy || review.writing ? <Busy data-writing>{t.escribiendoEnRekordbox}</Busy>
+        : review.loading && review.loaded && <Busy data-list-updating>{t.actualizandoLaLista}</Busy>}
       {review.lastWrite && <WriteResult result={review.lastWrite} />}
       {loopsSaid && <div data-loops-result role="status" style={{ fontSize: 13, color: loopsSaid.ok ? colors.good : colors.danger }}>{loopsSaid.text}</div>}
       {review.notice && !review.lastWrite && <div data-review-notice role="status" style={faint}>{review.notice}</div>}

@@ -11,10 +11,10 @@ import RemoveTrackDialog from './RemoveTrackDialog'
 import { buildQueue } from './questionQueue'
 import { reviewApi } from './reviewApi'
 import { confirmLeaveMarks } from './unsavedMarks'
-import type { DudasState, RecalcState, ReviewState } from './reviewState'
+import { holding, type DudasState, type RecalcState, type ReviewState, type Work } from './reviewState'
 import type { Progress } from './steps'
 import { mmSs, oldCuesStayWarning, replacedCuesWarning, splitArtistTitle, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type DudaQuestion } from './reviewLogic'
-import { Button, card, dim, faint, Headline, Kbd, StepBar } from './ui'
+import { Bar, Busy, Button, card, dim, faint, Headline, Kbd, StepBar } from './ui'
 import { T } from '../texts'
 
 interface Props {
@@ -40,6 +40,23 @@ function Message({ title, children, extra }: { title: string; children?: ReactNo
   return <div style={card}><Headline title={title}>{children}</Headline>{extra}</div>
 }
 
+/** The step is being replaced by what was just saved: said as loudly as «poniendo al día», with nothing left to press twice. */
+function Working({ work, error, onRetry, onNext }: { work: Work; error: string | null; onRetry: () => void; onNext: (() => void) | null }) {
+  const t = T.prepare.preparar
+  const title = work.what === 'secciones' ? (work.saved ? t.seccionesGuardadas : t.guardandoSecciones)
+    : work.what === 'deshacer' ? (work.saved ? t.respuestaDeshecha : t.deshaciendoTuRespuesta)
+      : work.saved ? t.respuestaGuardada : t.guardandoTuRespuesta
+  const failed = work.saved ? error : null
+  return (
+    <div style={card} data-working={work.what} data-saved={work.saved}>
+      <Headline title={title}>{failed ? t.guardadoSinReleer(failed) : t.calculandoLasDudas}</Headline>
+      {failed ? <div><Button data-working-retry onClick={onRetry}>{t.reintentar}</Button></div> : <Bar />}
+      {/* not before the server has it: leaving then would lose the word on a failed save */}
+      {work.saved && onNext && <div><Button data-next-track onClick={onNext}>{t.pasarAlSiguiente}</Button></div>}
+    </div>
+  )
+}
+
 /** The way out for a track stopped because something of PHA's was changed by hand in Rekordbox. */
 function TakeHotCue({ entry, review }: { entry: ReviewEntry; review: ReviewState }) {
   const [busy, setBusy] = useState(false)
@@ -47,8 +64,9 @@ function TakeHotCue({ entry, review }: { entry: ReviewEntry; review: ReviewState
   const take = async () => {
     if (!entry.contentId) return
     setBusy(true)
-    const res = await reviewApi.takeHotCue(entry.contentId)
-    setBusy(false)
+    const contentId = entry.contentId
+    const res = await holding(review.holdList(contentId, 'cambio'), () => reviewApi.takeHotCue(contentId))
+    if (!res.ok) setBusy(false) // done: the button stays off until the list shows the track without it
     setSaid(res.ok ? (res.data.message ?? T.prepare.reviewSection.listo) : res.message)
     if (res.ok) void review.refresh()
   }
@@ -104,6 +122,14 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
   const undo = canUndo && (
     <Button data-undo disabled={!!dudas.answering} onClick={() => void dudas.undoLast()}>{t.deshacer} <Kbd>{t.ctrlZ}</Kbd></Button>
   )
+  const work = entry.contentId ? review.work[entry.contentId] : undefined
+  // Sections: the step is over when the list says so. An answer: the question card says it while there is one; with none left
+  // and the list not read yet, a question step would be empty.
+  const working = !!work && (work.what === 'secciones' || (items.length === 0 && (step === 'grilla' || step === 'compas' || step === 'frase' || step === 'voz')))
+  // whatever else is on screen is a little behind what was just saved
+  const updating = !!work && !working && items.length === 0
+  const loadingTrack = entry.inRekordbox && !entry.audioMissing && !preview && !previewError && !waiting && step !== 'secciones'
+  const workingCard = work && <Working work={work} error={review.error} onRetry={() => void review.refresh()} onNext={next ? onNext : null} />
   const nextButton = next && <Button kind="primary" data-next-track onClick={onNext}>{t.siguienteTrack(splitArtistTitle(next.name).title)}</Button>
 
   const blocker = entry.flags.find((f) => f.severity === 'blocker')?.reason_es
@@ -126,7 +152,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
       <div style={card} data-preparing>
         <Headline title={t.preparandoTitulo}>{t.preparandoTexto}</Headline>
         {/* no value: PHA cannot know how far it is, so the bar only says it is working */}
-        {failure === undefined && <progress data-preparing-bar aria-label={t.avance} style={{ width: '100%', height: 6, accentColor: colors.accentHover }} />}
+        {failure === undefined && <Bar data-preparing-bar />}
         {failure !== undefined && (
           <div data-recalc-failed style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.danger }}>
             <span>{t.preparandoFallo(failure)}</span>
@@ -138,19 +164,28 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
           beside={next && <Button data-next-track onClick={onNext}>{t.pasarAlSiguiente}</Button>} />}
       </div>
     )
-  } else if (editSections || step === 'secciones') {
+  } else if (editSections || step === 'secciones' || work?.what === 'secciones') {
     body = (
-      <SectionsStep entry={entry} preview={preview} holdList={review.holdList} onSaved={() => {
-        setEditSections(false)
-        void review.refresh()
-        void dudas.refresh()
-        void loadPreview(entry.key)
-      }} />
+      <>
+        {working && workingCard}
+        {/* kept (with its marks) while it is saved, in case that fails; hidden without losing its width, which the waveform
+            is measured by */}
+        <div style={working ? { height: 0, overflow: 'hidden', visibility: 'hidden' } : undefined}>
+          <SectionsStep entry={entry} preview={preview} holdList={review.holdList} locked={!!work} onSaved={() => {
+            setEditSections(false)
+            void review.refresh()
+            void dudas.refresh()
+            void loadPreview(entry.key)
+          }} />
+        </div>
+      </>
     )
+  } else if (working) {
+    body = workingCard
   } else if (items.length > 0) {
     body = (
       <QuestionStep key={items[0]!.id} entry={entry} preview={preview} item={items[0]!} dudas={dudas}
-        index={total.current - items.length} total={total.current}
+        index={total.current - items.length} total={total.current} undoing={work?.what === 'deshacer'}
         onSplit={() => setSplitGroups((s) => new Set([...s, items[0]!.id]))} />
     )
   } else if (step === 'grilla' || step === 'compas' || step === 'frase' || step === 'voz') {
@@ -225,9 +260,9 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
             <>
               <div onClick={() => setMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 20 }} />
               <div role="menu" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 21, minWidth: 220, background: colors.raised, border: `1px solid ${colors.inputBorder}`, borderRadius: 10, padding: '6px 0' }}>
-                {!waiting && (preview?.after.length ?? 0) > 0 && item('cue', t.menuQuitarCue, () => setPanel('cues'))}
+                {!waiting && !working && (preview?.after.length ?? 0) > 0 && item('cue', t.menuQuitarCue, () => setPanel('cues'))}
                 {preview && !waiting && item('decidido', t.menuQueDecidio, () => setPanel('decidido'))}
-                {!waiting && step !== 'secciones' && entry.status === 'vigente' && item('secciones', t.menuSecciones, () => setEditSections(true))}
+                {!waiting && !working && step !== 'secciones' && entry.status === 'vigente' && item('secciones', t.menuSecciones, () => setEditSections(true))}
                 {editSections && item('volver-paso', t.cerrar, () => { if (confirmLeaveMarks()) setEditSections(false) })}
                 {item('sacar', t.menuSacar, () => setRemoving(true), colors.danger)}
               </div>
@@ -237,7 +272,8 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
       </div>
 
       {/* while the plan is brought up to date the step under way is the first one */}
-      <StepBar progress={waiting && step !== 'manual' && step !== 'error' ? { ...progress, step: 'preparando', done: { ...progress.done, analizado: false } } : progress} />
+      <StepBar progress={waiting && step !== 'manual' && step !== 'error' ? { ...progress, step: 'preparando', done: { ...progress.done, analizado: false } }
+        : work?.what === 'secciones' && work.saved ? { ...progress, step: 'voz', done: { ...progress.done, secciones: true, dudas: false } } : progress} />
       {notice && (
         <div data-testid="dudas-result" role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.textDim, background: colors.accentWash, borderRadius: 8, padding: '8px 12px' }}>
           <span>{notice}</span>
@@ -247,6 +283,12 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
       {dudas.answerError && <div data-answer-error role="alert" style={{ fontSize: 13, color: colors.danger, background: colors.dangerWash, borderRadius: 8, padding: '8px 12px' }}>{t.noSePudoGuardar(dudas.answerError)}</div>}
       {previewError && !preview && <div role="alert" style={{ fontSize: 13, color: colors.danger, background: colors.dangerWash, borderRadius: 8, padding: '8px 12px' }}>{T.prepare.reviewSection.noSePudoCargarEl(previewError)}</div>}
       {review.notice && <div data-review-notice role="status" style={faint}>{review.notice}</div>}
+      {updating && work && (
+        <Busy data-updating>
+          {work.saved ? (review.error ? t.guardadoSinReleer(review.error) : t.actualizandoEsteTrack) : work.what === 'deshacer' ? t.deshaciendoTuRespuesta : t.guardandoElCambio}
+        </Busy>
+      )}
+      {loadingTrack && <Busy data-loading-track>{t.cargandoElTrack}</Busy>}
 
       {body}
 

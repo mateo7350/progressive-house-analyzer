@@ -8,7 +8,7 @@ import TrackPlayer, { type Stretch, type TrackPlayerHandle } from './TrackPlayer
 import type { DudasState } from './reviewState'
 import type { QueueItem } from './questionQueue'
 import { mmSs, type ReviewEntry, type ReviewPreview, type SectionTipo } from './reviewLogic'
-import { Answer, Button, card, faint, Headline, Kbd } from './ui'
+import { Answer, Busy, Button, card, faint, Headline, Kbd } from './ui'
 import { T } from '../texts'
 
 /** The colour words the backend uses (review_questions_v1._COLOR_ES). */
@@ -34,10 +34,12 @@ interface Props {
   index: number
   total: number
   dudas: DudasState
+  /** what is being saved is an undo */
+  undoing: boolean
   onSplit: () => void
 }
 
-export default function QuestionStep({ entry, preview, item, index, total, dudas, onSplit }: Props) {
+export default function QuestionStep({ entry, preview, item, index, total, dudas, undoing, onSplit }: Props) {
   const t = T.prepare.preparar
   const q = item.questions[0]!
   const player = useRef<TrackPlayerHandle>(null)
@@ -180,7 +182,7 @@ export default function QuestionStep({ entry, preview, item, index, total, dudas
         </>
       )}
 
-      {busy && <div data-testid="dudas-busy" style={faint}>{t.guardandoRespuesta}</div>}
+      {busy && <Busy data-testid="dudas-busy">{undoing ? t.deshaciendoTuRespuesta : t.guardandoRespuesta}</Busy>}
     </div>
     {item.kind !== 'grilla' && <div style={faint}>{t.alContestar}</div>}
     </>
