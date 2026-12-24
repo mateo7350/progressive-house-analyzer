@@ -163,7 +163,9 @@ test('list: loading is said, counts, search, playlists, «Actualizar», «Archiv
   await expect(rows).toHaveCount(Number(await value(page, 'completos').innerText()))
   await page.locator('[data-count="falta"]').click()
 
-  const first = (await rows.first().innerText()).split('\n')[0]!.trim().slice(0, 8)
+  // the start of the track's NAME: the row shows its title first, which need not be how the name starts
+  const firstKey = await rows.first().getAttribute('data-row')
+  const first = (await tracks(page)).find((x) => x.key === firstKey)!.name.slice(0, 8)
   await page.locator('[data-search]').fill('zzz no track has this')
   await expect(page.locator('[data-empty]')).toBeVisible()
   await page.locator('[data-search]').fill(first)
