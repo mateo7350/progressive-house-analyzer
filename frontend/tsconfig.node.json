@@ -23,6 +23,7 @@
     "src/discover/energyChangeDetector.ts",
     "src/prepare/reviewLogic.ts",
     "src/prepare/steps.ts",
+    "src/prepare/listGate.ts",
     "src/prepare/questionQueue.ts",
     "src/app/trackLabel.ts",
     "src/prepare/editModeLogic.ts",

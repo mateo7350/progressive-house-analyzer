@@ -1,6 +1,7 @@
 // The state Preparar and Biblioteca share (one instance, created in AppShell, never unmounted): the track list, the previews,
 // the writes, the questions with their answers, and the recalculation of out-of-date plans.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { listGate } from './listGate'
 import { reviewApi, type ApiResult, type WriteResponse } from './reviewApi'
 import type { DudaQuestion, PlaylistGroup, ReviewEntry, ReviewPreview, SectionTipo } from './reviewLogic'
 import { T } from '../texts'
@@ -35,6 +36,8 @@ export interface ReviewState {
   clearLastWrite: () => void
   /** «Sacar track»: drops the tracks from the local list at once (they are already gone, verified) - no refresh(). */
   removeEntries: (keys: string[]) => void
+  /** Call when something starts being saved, and what it returns when done: a list read meanwhile is thrown away. */
+  holdList: () => () => void
 }
 
 export function useReviewState(): ReviewState {
@@ -52,10 +55,14 @@ export function useReviewState(): ReviewState {
   const [previewErrors, setPreviewErrors] = useState<Record<string, string>>({})
   const [writing, setWriting] = useState(false)
   const [lastWrite, setLastWrite] = useState<ReviewState['lastWrite']>(null)
+  const [gate] = useState(listGate)
+  const holdList = useCallback(() => gate.saving(), [gate])
   const refresh = useCallback(async () => {
     setLoading(true)
     setError(null)
+    const usable = gate.asking()
     const res = await reviewApi.list()
+    if (!usable()) { setLoading(false); return }
     if (res.ok) {
       setEntries(res.data.tracks)
       setGroups(res.data.groups)
@@ -64,7 +71,7 @@ export function useReviewState(): ReviewState {
       setLoaded(true)
     } else setError(res.message)
     setLoading(false)
-  }, [])
+  }, [gate])
 
   useEffect(() => {
     void refresh()
@@ -89,7 +96,8 @@ export function useReviewState(): ReviewState {
     cueBusyRef.current = true
     setCueBusy(true)
     try {
-      const res = await send()
+      const done = holdList()
+      const res = await send().finally(done)
       setNotice(res.ok ? res.data.message : res.message)
       await refresh()
       await loadPreview(key)
@@ -98,7 +106,7 @@ export function useReviewState(): ReviewState {
       cueBusyRef.current = false
       setCueBusy(false)
     }
-  }, [refresh, loadPreview])
+  }, [refresh, loadPreview, holdList])
   const deleteCue = useCallback((key: string, seconds: number) => cueEdit(key, () => reviewApi.deleteCue(key, seconds)), [cueEdit])
   const undeleteCue = useCallback((key: string, contentId: string, decisionId: string) => cueEdit(key, () => reviewApi.undeleteCue(contentId, decisionId)), [cueEdit])
 
@@ -152,7 +160,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, loaded, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, removeEntries }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, loaded, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, removeEntries, holdList }
 }
 
 // ------------------------------------------------------------------ questions
@@ -191,8 +199,9 @@ export interface DudasState {
 
 type Answer = Promise<ApiResult<{ message?: string | undefined }>>
 
-/** `onChanged`: called after an answer / grid fix recalculated a track, so the list refreshes by itself. */
-export function useDudasState(onChanged?: () => void): DudasState {
+/** `onChanged`: called after an answer / grid fix recalculated a track, so the list refreshes by itself. `holdList`: the
+ *  list's, held while the server is saving. */
+export function useDudasState(onChanged?: () => void, holdList?: () => () => void): DudasState {
   const [questions, setQuestions] = useState<DudaQuestion[]>([])
   const [loading, setLoading] = useState(true)
   const [loaded, setLoaded] = useState(false)
@@ -214,6 +223,10 @@ export function useDudasState(onChanged?: () => void): DudasState {
   }, [])
   const refresh = useCallback(() => read(true), [read])
   useEffect(() => { void read(false) }, [read])
+  const saving = async <R,>(call: () => Promise<R>): Promise<R> => {
+    const done = holdList?.()
+    try { return await call() } finally { done?.() }
+  }
 
   // Every answer is recorded AND the track is recalculated in the same call (the server does both).
   const settle = async (q: DudaQuestion | DudaQuestion[], call: () => Answer) => {
@@ -223,14 +236,17 @@ export function useDudasState(onChanged?: () => void): DudasState {
     const first = closed[0]!
     setAnswering(first.id)
     setAnswerError(null)
-    const res = await call()
+    const res = await saving(call)
     if (res.ok) {
       setNotices((n) => ({ ...n, [first.contentId]: res.data.message ?? T.prepare.reviewSection.guardado }))
       setUndoStack((s) => [...s, first.contentId])
       setQuestions((qs) => qs.filter((x) => !closed.some((c) => c.id === x.id)))
       await read(true)
       onChanged?.()
-    } else setAnswerError(res.message)
+    } else {
+      setAnswerError(res.message)
+      onChanged?.() // whatever was thrown away while it was being saved is read again
+    }
     setAnswering(null)
     busy.current = false
   }
@@ -252,12 +268,12 @@ export function useDudasState(onChanged?: () => void): DudasState {
     if (busy.current) return
     busy.current = true
     setAnswering(q.id)
-    const res = await reviewApi.fixGrid(q.contentId)
+    const res = await saving(() => reviewApi.fixGrid(q.contentId))
     setNotices((n) => ({ ...n, [q.contentId]: res.ok ? `${res.data.gridOffsetMessage ? res.data.gridOffsetMessage + ' ' : ''}${res.data.message} ${res.data.warning}` : T.prepare.reviewSection.noSePudoCorregirLa(res.message) }))
     if (res.ok) {
       await read(true) // the question closes by itself when the recomputed plan is no longer blocked
-      onChanged?.()
     }
+    onChanged?.()
     setAnswering(null)
     busy.current = false
   }
@@ -267,13 +283,16 @@ export function useDudasState(onChanged?: () => void): DudasState {
     if (!contentId || busy.current) return null
     busy.current = true
     setAnswering(T.prepare.reviewSection.undo(contentId))
-    const res = await reviewApi.undoAnswer(contentId)
+    const res = await saving(() => reviewApi.undoAnswer(contentId))
     setUndoStack((s) => s.slice(0, -1))
     if (res.ok) {
       setNotices((n) => ({ ...n, [contentId]: res.data.message ?? T.prepare.reviewSection.deshecho }))
       await read(true) // the undone question is asked again
       onChanged?.()
-    } else setAnswerError(res.message)
+    } else {
+      setAnswerError(res.message)
+      onChanged?.()
+    }
     setAnswering(null)
     busy.current = false
     return res.ok ? contentId : null

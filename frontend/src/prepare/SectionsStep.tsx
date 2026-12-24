@@ -17,7 +17,7 @@ import {
 import { Button, faint, Headline, Kbd } from './ui'
 import { T } from '../texts'
 
-export default function SectionsStep({ entry, preview, onSaved }: { entry: ReviewEntry; preview: ReviewPreview | null; onSaved: () => void }) {
+export default function SectionsStep({ entry, preview, holdList, onSaved }: { entry: ReviewEntry; preview: ReviewPreview | null; holdList: () => () => void; onSaved: () => void }) {
   const t = T.prepare.preparar
   const names = [t.elBuildUp, t.elMain, t.elBuildDown, t.elOutro]
   const player = useRef<TrackPlayerHandle>(null)
@@ -97,7 +97,8 @@ export default function SectionsStep({ entry, preview, onSaved }: { entry: Revie
       const s = draft[tr.tipo]
       return s.status === 'marcado' ? { tipo: tr.tipo, answer: 'marcado' as const, seconds: s.ms / 1000 } : { tipo: tr.tipo, answer: 'no_existe' as const }
     })
-    const res = await reviewApi.saveSections(entry.contentId, items)
+    const done = holdList()
+    const res = await reviewApi.saveSections(entry.contentId, items).finally(done)
     setSaving(false)
     if (!res.ok) { setError(t.noSePudoGuardar(res.message)); return }
     baseline.current = JSON.stringify(draft)

@@ -116,7 +116,7 @@ export default function AppShell() {
   // esos dos kinds con un error claro (ver cmd_question_list) en vez de devolver una forma equivocada en
   // silencio, así que el frontend tampoco los pide más. "Dudas" ahora es compás/frase/voz/conflictos de
   // cues, mezclados por tiempo real - ver useDudasState() en ReviewSection.tsx.
-  const dudas = useDudasState(() => { void review.refresh() }) // an answer / grid fix recalculates a track: the list follows by itself
+  const dudas = useDudasState(() => { void review.refresh() }, review.holdList) // an answer / grid fix recalculates a track: the list follows by itself
   // Discover's "Recommended for you" starts loading the moment the app opens, not when the user first clicks
   // Discover (DiscoverView.tsx fully unmounts/remounts on every section change same as everything else here - see
   // the comment above). recommendationsCache.ts caches the result at module scope, so DiscoverView's own mount

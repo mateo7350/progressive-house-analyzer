@@ -106,10 +106,18 @@ async function openTrack(page: Page, t: Row): Promise<void> {
   await page.locator(`[data-write-row=${JSON.stringify(t.key)}] [data-row-open]`).click()
   await expect(screen(page)).toBeVisible()
 }
+/** «Deshacer» recalculates before the question is back. When it was the only one there is no card meanwhile, so nothing on
+ *  screen says "busy" for settled() to wait on: wait for the question itself. */
+async function askedAgain(page: Page): Promise<void> {
+  await expect(card(page), 'the question is asked again').toBeVisible({ timeout: LONG })
+  await settled(page)
+}
 /** Waits for the answer just given to be saved and the track recalculated. */
 async function settled(page: Page): Promise<void> {
   await page.waitForTimeout(500)
-  await expect(page.locator('[data-testid="dudas-busy"]')).toHaveCount(0, { timeout: LONG })
+  // the card says it while there is one; when the last question is gone only the greyed «Deshacer» does, and Ctrl+Z pressed
+  // meanwhile is rightly ignored
+  await expect(page.locator('[data-testid="dudas-busy"], [data-undo]:disabled')).toHaveCount(0, { timeout: LONG })
   await page.waitForTimeout(1500)
 }
 
@@ -445,15 +453,14 @@ test('voice: listen to the stretch, «Sí», «No», «Que decida PHA», their k
     expect((await questionsOf(page, t.contentId)).length).toBeLessThan(open)
 
     await page.locator('[data-undo]').first().click()
-    await settled(page)
+    await askedAgain(page)
     expect(live(t.contentId), '«Deshacer» takes it back').toBe(decided)
-    await expect(card(page)).toBeVisible()
     await nothingFocused(page)
     await page.keyboard.press(key)
     await settled(page)
     expect(live(t.contentId), 'the key answers too').toBeGreaterThan(decided)
     await page.keyboard.press('Control+z')
-    await settled(page)
+    await askedAgain(page)
     expect(live(t.contentId), 'Ctrl+Z takes it back').toBe(decided)
   }
   const grouped = await freshTrack(page, voice)
@@ -465,9 +472,55 @@ test('voice: listen to the stretch, «Sí», «No», «Que decida PHA», their k
   } else test.info().annotations.push({ type: 'note', description: 'no adjacent voice stretches on the chosen track' })
 })
 
+test('a track list read while an answer is being saved never takes the question off the screen', async ({ page }) => {
+  await home(page)
+  const t = await freshTrack(page, (_, qs) => qs.filter((q) => q.kind === 'voz').length >= 3 && !qs.some((q) => q.kind === 'grilla' || q.kind === 'compas'))
+  await markSections(page, t.contentId)
+  await openTrack(page, t)
+  await expect(card(page)).toHaveAttribute('data-kind', 'voz')
+
+  // the list asked for after the first answer is held back until the second answer is being saved
+  let letList = (): void => {}
+  let letAnswer = (): void => {}
+  let lists = 0
+  let answers = 0
+  const listHeld = new Promise<void>((asked) => {
+    void page.route('**/api/rekordbox-review/review-list', async (route) => {
+      if (lists++) return route.fallback()
+      const res = await route.fetch({ timeout: LONG })
+      const body = (await res.json()) as { tracks: Row[] }
+      body.tracks.find((x) => x.contentId === t.contentId)!.status = 'desactualizado' // as if it had caught the track half-way
+      const go = new Promise<void>((r) => { letList = r })
+      asked()
+      await go
+      await route.fulfill({ response: res, json: body })
+    })
+  })
+  await answer(page, 'si', 'si')
+  await listHeld
+  await page.route('**/api/rekordbox-review/decision', async (route) => {
+    if (answers++) return route.fallback()
+    await new Promise<void>((r) => { letAnswer = r })
+    await route.continue()
+  })
+  await card(page).locator('[data-answer="si"]').click()
+  await expect(page.locator('[data-testid="dudas-busy"]')).toBeVisible()
+  const arrived = page.waitForResponse('**/api/rekordbox-review/review-list')
+  letList()
+  await arrived
+  await page.waitForTimeout(1500)
+  await expect(card(page), 'the question stays while its answer is saved').toBeVisible()
+  await expect(page.locator('[data-preparing]')).toHaveCount(0)
+  letAnswer()
+  await settled(page)
+  await expect(page.locator('[data-preparing]')).toHaveCount(0)
+})
+
 test('phrase: only after the sections, when the marks disagree - keep it, move it, or close it', async ({ page }) => {
   await home(page)
-  const calm = (_: Row, qs: Q[]): boolean => !qs.some((q) => q.kind === 'grilla' || q.kind === 'compas')
+  // a phrase question already answered (the sandbox carries the real decisions) is rightly never asked again
+  const answered = (contentId: string): boolean => ((readJson(join(DECISIONS, `${contentId}.json`))?.decisions ?? []) as Array<{ kind: string; revoked_at?: string | null }>).some((d) => d.kind === 'frase' && !d.revoked_at)
+  const calm = (x: Row, qs: Q[]): boolean => !answered(x.contentId) && !qs.some((q) => q.kind === 'grilla' || q.kind === 'compas')
   const fourth = async (key: string): Promise<number> => (await post<{ sections: { slots: Array<{ ms: number }> } }>(page, 'preview', { key })).sections.slots[3]!.ms
   for (const how of ['keep', 'move'] as const) {
     const t = await freshTrack(page, calm)

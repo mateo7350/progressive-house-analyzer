@@ -140,7 +140,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
     )
   } else if (editSections || step === 'secciones') {
     body = (
-      <SectionsStep entry={entry} preview={preview} onSaved={() => {
+      <SectionsStep entry={entry} preview={preview} holdList={review.holdList} onSaved={() => {
         setEditSections(false)
         void review.refresh()
         void dudas.refresh()
