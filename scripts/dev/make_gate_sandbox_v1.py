@@ -7,7 +7,8 @@ What a sandbox contains (``dest`` = e.g. ``C:\\phc\\gate`` - keep it SHORT, see 
   dest/scripts, dest/src, dest/*.py       real copies of the code (the Python code resolves its data root from
                                           its OWN file location, so these copies read/write dest/data, never the repo's)
   dest/data                               ``empty`` (fresh, nothing in it) or ``copy`` (a real copy of data/, minus the
-                                          ~1 GB harm_feature_cache and backup folders, which stay empty)
+                                          backup folders, which stay empty). It includes the ~1 GB harm_feature_cache:
+                                          without it no track can be judged for the loop playlists nor recalculated fast.
   dest/appdata/Pioneer/rekordbox          ``copy``: master.db + masterPlaylists6.xml + share/ (the ANLZ files)
                                           copied from %APPDATA%. Run the sandbox with APPDATA=dest/appdata and every
                                           ``DB = %APPDATA%/Pioneer/rekordbox/master.db`` lookup lands on the copy.
@@ -32,7 +33,7 @@ CODE_DIRS = ("scripts", "src")
 JUNCTION_DIRS = (".venv", ".venv-rekordbox-audit",
                  ".venv-beatthis", ".venv-svad-keums", ".venv-vocal-separation")  # the last three: analysing a track
 # data/ subfolders that are huge or pure backups: created EMPTY in a data='copy' sandbox
-DATA_SKIP = {"harm_feature_cache", "_backups_manual", "backups_batch_run_2026-10-22", "harm_batch_logs"}
+DATA_SKIP = {"_backups_manual", "backups_batch_run_2026-10-22", "harm_batch_logs"}
 # output/ subfolders the review backend READS (rekordbox_sync.OLD_LIBRARY/DEV_*, vocal_questions.LIBRARY, audio_probe cache):
 # real copies, so nothing it writes there can reach the real output/ (which is ~18 GB and stays untouched).
 OUTPUT_COPY = ("memory_cue_library_preparation_v1/full_frozen_hvr_v1", "memory_cue_projection_v1", "mvp_end_to_end_dryrun_v1", "review_cache")
