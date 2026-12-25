@@ -206,12 +206,12 @@ export default function PrepareList(p: Props) {
         )}
       </div>
 
-      {removing && (
-        <RemoveTrackDialog
+      <AnimatePresence>{removing && (
+        <RemoveTrackDialog key="remove"
           selection={allRows.filter((r) => chosen.has(r.entry.key)).map((r) => ({ id: r.entry.key, key: r.entry.key, path: r.entry.path, label: r.entry.name }))}
           onClose={() => { setRemoving(false); setSelecting(false); setChosen(new Set()) }}
           onDone={p.onRemoved} />
-      )}
+      )}</AnimatePresence>
     </div>
   )
 }

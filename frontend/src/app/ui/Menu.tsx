@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { AnimatePresence, useIsPresent } from 'motion/react'
+import * as m from 'motion/react-m'
 import { Button } from './Button'
 
 export type MenuItem = { id: string; label: string; detail?: string | undefined; icon?: ComponentType<{ size?: number }> | undefined; onSelect: () => void }
@@ -10,6 +12,17 @@ const MOVES: Record<string, ((at: number, count: number) => number) | undefined>
   ArrowUp: (at, count) => (at - 1 + count) % count,
   Home: () => 0,
   End: (_, count) => count - 1,
+}
+
+/** The open list. While it is closing it is only a picture: nothing on it can be pressed. */
+function List({ ref, label, onKeyDown, children }: { ref: Ref<HTMLDivElement>; label: string; onKeyDown: (e: KeyboardEvent) => void; children: ReactNode }) {
+  const here = useIsPresent()
+  return (
+    <m.div ref={ref} role={here ? 'menu' : undefined} aria-label={label} className="pha-menu" onKeyDown={onKeyDown}
+      initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} style={{ pointerEvents: here ? undefined : 'none' }}>
+      {children}
+    </m.div>
+  )
 }
 
 /** The app's menu: a button and what it opens. Arrows move, Escape closes and gives the focus back to the button. */
@@ -34,18 +47,18 @@ export function Menu({ label, trigger, items, ...rest }: { label: string; trigge
   return (
     <div style={{ position: 'relative' }}>
       <Button ref={button} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen((v) => !v)} {...rest}>{trigger}</Button>
-      {open && (
-        <>
-          <div className="pha-menu-outside" onClick={() => setOpen(false)} />
-          <div ref={box} role="menu" aria-label={label} className="pha-menu" onKeyDown={onKeyDown}>
+      {open && <div className="pha-menu-outside" onClick={() => setOpen(false)} />}
+      <AnimatePresence>
+        {open && (
+          <List ref={box} label={label} onKeyDown={onKeyDown}>
             {items.map(({ id, label: text, detail, icon: Icon, onSelect }) => (
               <button type="button" role="menuitem" key={id} data-menu={id} className="pha-menu-item" onClick={() => { setOpen(false); onSelect() }}>
                 {Icon && <Icon size={14} />}{detail ? <span className="pha-menu-two">{text}<small>{detail}</small></span> : text}
               </button>
             ))}
-          </div>
-        </>
-      )}
+          </List>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

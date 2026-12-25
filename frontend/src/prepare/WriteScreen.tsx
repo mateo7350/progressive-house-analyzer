@@ -351,7 +351,7 @@ export default function WriteScreen({ tracks, nothingNewWritten, review, onBack,
         </section>
       )}
 
-      {asking && last && <UndoDialog last={last} rekordboxOpen={rekordboxOpen} onClose={() => setAsking(false)} onDone={undoDone} />}
+      <AnimatePresence>{asking && last && <UndoDialog key="undo" last={last} rekordboxOpen={rekordboxOpen} onClose={() => setAsking(false)} onDone={undoDone} />}</AnimatePresence>
     </div>
   )
 }

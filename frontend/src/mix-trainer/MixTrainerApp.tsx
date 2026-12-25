@@ -126,7 +126,8 @@ export default function MixTrainerApp({ onSessionChange }: { onSessionChange?: (
   }, [screen, onSessionChange])
 
   return (
-    <div className="pha-trainer">
+    // the menu and each game fade in like every other screen (the game itself, its clock and rules, are untouched)
+    <div key={screen} className="pha-trainer pha-enter">
       {screen === 'menu' && <MenuView onSelect={setScreen} />}
 
       {screen === 'quadrature-count' && (

@@ -176,7 +176,6 @@ tbody tr:hover {
 .pha-menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 21; min-width: 240px; box-sizing: border-box; padding: 6px;
   border: 1px solid var(--pha-buttonBorder); border-radius: 12px; background: var(--pha-overlay); box-shadow: 0 14px 36px var(--pha-shadow);
-  animation: pha-enter var(--pha-base) var(--pha-ease);
 }
 .pha-menu-item {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent;
@@ -195,6 +194,7 @@ tbody tr:hover {
   transition: opacity var(--pha-base) var(--pha-ease), transform var(--pha-base) var(--pha-ease), display var(--pha-base) allow-discrete, overlay var(--pha-base) allow-discrete;
 }
 .pha-dialog[open] { opacity: 1; transform: none; }
+.pha-dialog:not([open]) { pointer-events: none; } /* on its way out */
 @starting-style { .pha-dialog[open] { opacity: 0; transform: translateY(8px); } }
 .pha-dialog::backdrop { background: var(--pha-scrim); }
 .pha-dialog-body { padding: 20px; }

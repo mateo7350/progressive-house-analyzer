@@ -1,6 +1,7 @@
 // LIBRARY - the tracks PHA knows, organised by Rekordbox's own playlists (read-only, also with Rekordbox open), with a
 // detail panel of its own. The same review.entries Preparar uses (one shared useReviewState(), from AppShell.tsx).
 // PHA's old user-made libraries are not shown any more (mate, 2026-12-12); their data and commands stay in the backend.
+import { AnimatePresence } from 'motion/react'
 import { artistLabel, isMissingArtist, trackLabel } from '../app/trackLabel'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SECTIONS_LABEL, type SectionsState } from './librarySections'
@@ -634,7 +635,7 @@ export default function LibraryView({
         </div>
       )}
 
-      {removing && <RemoveTrackDialog selection={removing} onClose={() => setRemoving(null)} onDone={finishRemove} />}
+      <AnimatePresence>{removing && <RemoveTrackDialog key="remove" selection={removing} onClose={() => setRemoving(null)} onDone={finishRemove} />}</AnimatePresence>
 
       {sendPhase !== 'idle' && (
         <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16 }}>
@@ -678,9 +679,9 @@ export default function LibraryView({
         </div>
       )}
 
-      {mode === 'phases' && <PhasesView columns={phases} matches={(r) => matchesQuery(r, query)} openKey={openKey} onOpen={(r) => setOpenKey(r.rowKey)} />}
+      {mode === 'phases' && <div className="pha-enter"><PhasesView columns={phases} matches={(r) => matchesQuery(r, query)} openKey={openKey} onOpen={(r) => setOpenKey(r.rowKey)} /></div>}
 
-      {mode === 'playlist' && <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+      {mode === 'playlist' && <div className="pha-enter" style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
       <PlaylistTree tree={tree} others={railWithLoose(others, loose.length)} total={review.entries.length + unanalyzedImports.length} pending={unanalyzedImports.length} selected={selection} onSelect={(id) => { setPlaylist(id); setSort(null) }} />
       {/* 2026-10-14: no more maxHeight/overflowY here - the table now grows/shrinks with its real content (a
           1-row search result is a 1-row-tall box, not an empty 1000px one) and the PAGE's own scroll (AppShell's

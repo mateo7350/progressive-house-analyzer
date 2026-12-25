@@ -1,5 +1,7 @@
 // «Cambiar el orden» of one Rekordbox playlist: move tracks up or down, take some out, then one confirmed write. The
 // draft logic is in playlistOrderLogic.ts; the write is reviewApi.playlistEdit (all-or-nothing, with a backup, in Python).
+import { AnimatePresence } from 'motion/react'
+import { Folding } from '../app/ui/Folding'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { colors, buttonSmall } from '../app/theme'
@@ -67,16 +69,18 @@ export default function PlaylistOrderEditor({ playlistId, name, contentIds, trac
         </div>
       )}
 
-      {(phase === 'confirming' || phase === 'saving') && (
-        <div role="dialog" aria-label={t.guardar} data-order-confirm style={{ marginBottom: 12, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
-          <div style={{ fontWeight: 700, marginBottom: 4 }}>{t.confirmarTitulo(name, draft.order.length)}</div>
-          <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.confirmarAviso}</div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <Button kind="primary" disabled={phase === 'saving'} onClick={() => void save()}>{phase === 'saving' ? t.guardando : t.siGuardar}</Button>
-            <Button disabled={phase === 'saving'} onClick={() => setPhase('editing')}>{t.volver}</Button>
+      <AnimatePresence initial={false}>{(phase === 'confirming' || phase === 'saving') && (
+        <Folding key="confirm">
+          <div role="dialog" aria-label={t.guardar} data-order-confirm style={{ marginBottom: 12, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
+            <div style={{ fontWeight: 700, marginBottom: 4 }}>{t.confirmarTitulo(name, draft.order.length)}</div>
+            <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.confirmarAviso}</div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <Button kind="primary" disabled={phase === 'saving'} onClick={() => void save()}>{phase === 'saving' ? t.guardando : t.siGuardar}</Button>
+              <Button disabled={phase === 'saving'} onClick={() => setPhase('editing')}>{t.volver}</Button>
+            </div>
           </div>
-        </div>
-      )}
+        </Folding>
+      )}</AnimatePresence>
 
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
         <thead>

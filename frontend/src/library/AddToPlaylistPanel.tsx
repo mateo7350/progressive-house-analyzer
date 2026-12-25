@@ -1,5 +1,7 @@
 // «Agregar a una playlist»: pick the destination (an existing normal playlist) and the tracks; they go at the END and nothing
 // already there moves. One confirmed write (reviewApi.playlistAdd: all-or-nothing, with a backup, in Python).
+import { AnimatePresence } from 'motion/react'
+import { Folding } from '../app/ui/Folding'
 import { useMemo, useState } from 'react'
 import { colors, inputStyle } from '../app/theme'
 import { reviewApi } from '../prepare/reviewApi'
@@ -75,16 +77,18 @@ export default function AddToPlaylistPanel({ view, initialPlaylistId, onClose, o
         </>
       )}
 
-      {(phase === 'confirming' || phase === 'saving') && target && (
-        <div role="dialog" aria-label={t.agregar} data-add-confirm style={{ marginTop: 12, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
-          <div style={{ fontWeight: 700, marginBottom: 4 }}>{t.confirmarTitulo(toAdd.length, target.label)}</div>
-          <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.confirmarAviso}</div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <Button kind="primary" disabled={phase === 'saving'} onClick={() => void add()}>{phase === 'saving' ? t.agregando : t.siAgregar}</Button>
-            <Button disabled={phase === 'saving'} onClick={() => setPhase('editing')}>{t.volver}</Button>
+      <AnimatePresence initial={false}>{(phase === 'confirming' || phase === 'saving') && target && (
+        <Folding key="confirm">
+          <div role="dialog" aria-label={t.agregar} data-add-confirm style={{ marginTop: 12, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
+            <div style={{ fontWeight: 700, marginBottom: 4 }}>{t.confirmarTitulo(toAdd.length, target.label)}</div>
+            <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.confirmarAviso}</div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <Button kind="primary" disabled={phase === 'saving'} onClick={() => void add()}>{phase === 'saving' ? t.agregando : t.siAgregar}</Button>
+              <Button disabled={phase === 'saving'} onClick={() => setPhase('editing')}>{t.volver}</Button>
+            </div>
           </div>
-        </div>
-      )}
+        </Folding>
+      )}</AnimatePresence>
     </div>
   )
 }

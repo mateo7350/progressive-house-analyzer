@@ -132,7 +132,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
 
   if (review.selectedKey) {
     return (
-      <div style={pageContentStyle}>
+      <div key={`track-${review.selectedKey}`} className="pha-enter" style={pageContentStyle}>
         {open && openRow && !loading ? (
           <TrackScreen key={open.key} entry={open} progress={openRow.progress} questions={(open.contentId ? byTrack[open.contentId] : undefined) ?? []}
             review={review} dudas={dudas} recalc={recalc} position={at >= 0 && pending.has(open.key) ? { k: at + 1, n: line.length } : null}
@@ -144,7 +144,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
     )
   }
   return (
-    <div style={pageContentStyle}>
+    <div key={writeView ? 'write' : 'list'} className="pha-enter" style={pageContentStyle}>
       {writeView ? (
         <WriteScreen tracks={ready} nothingNewWritten={!rows.some((r) => r.progress.group === 'completos' && r.entry.source === 'new')} review={review} onBack={toList} onOpen={(key) => { setWriteView(false); openTrack(key) }}
           onUndone={() => void dudas.refresh()} onMissing={() => { toList(); setTab('falta') }} />

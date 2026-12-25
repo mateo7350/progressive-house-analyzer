@@ -2,6 +2,7 @@
 // own, changing the sections, taking the track out - lives in the "⋯" menu.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { MoreHorizontal } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { colors } from '../app/theme'
 import CuesPanel, { type PanelKind } from './CuesPanel'
 import QuestionStep from './QuestionStep'
@@ -304,8 +305,8 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
 
       {body}
 
-      {panel && <CuesPanel kind={panel} entry={entry} preview={preview as ReviewPreview | null} review={review} onClose={() => setPanel(null)} />}
-      {removing && <RemoveTrackDialog selection={[{ id: entry.key, key: entry.key, path: entry.path, label: entry.name }]} onClose={() => setRemoving(false)} onDone={review.removeEntries} />}
+      <AnimatePresence>{panel && <CuesPanel key="panel" kind={panel} entry={entry} preview={preview as ReviewPreview | null} review={review} onClose={() => setPanel(null)} />}</AnimatePresence>
+      <AnimatePresence>{removing && <RemoveTrackDialog key="remove" selection={[{ id: entry.key, key: entry.key, path: entry.path, label: entry.name }]} onClose={() => setRemoving(false)} onDone={review.removeEntries} />}</AnimatePresence>
     </div>
   )
 }

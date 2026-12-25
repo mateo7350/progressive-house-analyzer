@@ -1,6 +1,8 @@
 // «Playlists de loops»: the seven colour playlists as the rule gives them, who stays out of each and why, the person's own pins and
 // exclusions, and one confirmed write into Rekordbox (reviewApi.loopPlaylistsWrite: all-or-nothing, with a backup, in Python).
 // The rule and the write live in Python; this screen only shows them and sends back what the person decided.
+import { AnimatePresence } from 'motion/react'
+import { Folding } from '../app/ui/Folding'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { colors } from '../app/theme'
 import { reviewApi } from '../prepare/reviewApi'
@@ -97,27 +99,29 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
           {blocked.length > 0 && <Notice kind="warn" data-loop-blocked style={{ fontSize: 12, marginBottom: 8 }}>{t.noEvaluadosBloqueados(blocked.length)}</Notice>}
           {unread.length > 0 && <Notice kind="warn" data-loop-unread style={{ fontSize: 12, marginBottom: 8 }}>{t.noEvaluados(unread.length)} {unread.map((x) => label(x.contentId)).join(' · ')}</Notice>}
 
-          {(phase === 'confirming' || phase === 'writing') && plan && (
-            <div role="dialog" aria-label={t.confirmarTitulo} data-loop-confirm style={{ marginBottom: 12, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
-              <div style={{ fontWeight: 700, marginBottom: 6 }}>{t.confirmarTitulo}</div>
-              <div style={{ fontSize: 12, marginBottom: 6 }}>{plan.folder === 'create' ? t.carpetaNueva : t.carpetaExistente}</div>
-              {plan.playlists.map((p) => (
-                <div key={loopId(p.loop)} style={{ fontSize: 12, marginBottom: 4 }}>
-                  {writeLine(p)}
-                  {p.removedTitles.length > 0 && (
-                    <div style={{ marginLeft: 12 }}>{t.salen} {p.removedTitles.join(' · ')}</div>
+          <AnimatePresence initial={false}>{(phase === 'confirming' || phase === 'writing') && plan && (
+            <Folding key="confirm">
+              <div role="dialog" aria-label={t.confirmarTitulo} data-loop-confirm style={{ marginBottom: 12, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>{t.confirmarTitulo}</div>
+                <div style={{ fontSize: 12, marginBottom: 6 }}>{plan.folder === 'create' ? t.carpetaNueva : t.carpetaExistente}</div>
+                {plan.playlists.map((p) => (
+                  <div key={loopId(p.loop)} style={{ fontSize: 12, marginBottom: 4 }}>
+                    {writeLine(p)}
+                    {p.removedTitles.length > 0 && (
+                      <div style={{ marginLeft: 12 }}>{t.salen} {p.removedTitles.join(' · ')}</div>
+                    )}
+                  </div>
+                ))}
+                <div style={{ fontSize: 12, color: colors.textDim, margin: '8px 0 10px' }}>{hasChanges(plan) ? t.confirmarAviso : t.nada}</div>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  {hasChanges(plan) && (
+                    <Button kind="primary" disabled={phase === 'writing'} onClick={() => void write()}>{phase === 'writing' ? t.escribiendo : t.siActualizar}</Button>
                   )}
+                  <Button disabled={phase === 'writing'} onClick={() => { setPhase('idle'); setPlan(null) }}>{t.volver}</Button>
                 </div>
-              ))}
-              <div style={{ fontSize: 12, color: colors.textDim, margin: '8px 0 10px' }}>{hasChanges(plan) ? t.confirmarAviso : t.nada}</div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                {hasChanges(plan) && (
-                  <Button kind="primary" disabled={phase === 'writing'} onClick={() => void write()}>{phase === 'writing' ? t.escribiendo : t.siActualizar}</Button>
-                )}
-                <Button disabled={phase === 'writing'} onClick={() => { setPhase('idle'); setPlan(null) }}>{t.volver}</Button>
               </div>
-            </div>
-          )}
+            </Folding>
+          )}</AnimatePresence>
 
           <div role="tablist" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
             {state.playlists.map((p) => (

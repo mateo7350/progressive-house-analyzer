@@ -1,5 +1,7 @@
 // The side panel of the "⋯" menu: the track's cues (remove one) or "Qué decidió PHA" (what it settled on its own, with the cues
 // you removed and the way to put each one back). A removed cue always stays removed until you put it back.
+import { useIsPresent } from 'motion/react'
+import * as m from 'motion/react-m'
 import { colors } from '../app/theme'
 import { swatch } from './Timeline'
 import type { ReviewState } from './reviewState'
@@ -22,13 +24,14 @@ export default function CuesPanel({ kind, entry, preview, review, onClose }: {
   onClose: () => void
 }) {
   const t = T.prepare.preparar
+  const here = useIsPresent()
   const title = kind === 'cues' ? t.cuesDelTrack : t.menuQueDecidio
   const info = entry.status === 'desactualizado' ? [] : entry.flags.filter((f) => f.severity === 'info')
   const removed = preview?.deletedCues ?? []
   return (
-    <div role="complementary" aria-label={title} onClick={onClose}
-      style={{ position: 'fixed', inset: 0, background: colors.scrim, zIndex: 900, display: 'flex', justifyContent: 'flex-end' }}>
-      <div data-side-panel={kind} onClick={(e) => e.stopPropagation()}
+    <m.div role="complementary" aria-label={title} onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      style={{ position: 'fixed', inset: 0, background: colors.scrim, zIndex: 900, display: 'flex', justifyContent: 'flex-end', pointerEvents: here ? undefined : 'none' }}>
+      <m.div data-side-panel={here ? kind : undefined} onClick={(e) => e.stopPropagation()} initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
         style={{ width: 'min(440px, 94vw)', height: '100%', background: colors.card, borderLeft: `1px solid ${colors.cardBorder}`, overflowY: 'auto', padding: 18, display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <div style={{ fontSize: 16, fontWeight: 800 }}>{title}</div>
@@ -78,7 +81,7 @@ export default function CuesPanel({ kind, entry, preview, review, onClose }: {
           </div>
         )}
         {review.cueBusy && <div style={faint}>{t.guardandoCue}</div>}
-      </div>
-    </div>
+      </m.div>
+    </m.div>
   )
 }
