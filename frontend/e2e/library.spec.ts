@@ -397,7 +397,8 @@ test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / 
     written.push(body)
     const dry = body.dryRun === true
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, dryRun: dry, folder: 'create', backup: dry ? null : 'stand-in',
-      playlists: [{ loop: 0, name: 'Color 0', status: 'create', added: 2, removed: 0, removedTitles: [], addedTitles: ['Uno que entra', 'Otro que entra'], renamedFrom: null }, { loop: 1, name: 'Color 1', status: 'update', added: 0, removed: 1, removedTitles: ['Un track que sale'], addedTitles: [], renamedFrom: 'Color uno viejo' }] }) })
+      playlists: [{ loop: 0, name: 'Color 0', status: 'create', added: 2, removed: 0, removedTitles: [], addedTitles: ['Uno que entra', 'Otro que entra'], renamedFrom: null, addedIds: ['111', '222'], removedIds: [] }, { loop: 1, name: 'Color 1', status: 'update', added: 0, removed: 1, removedTitles: ['Un track que sale'], addedTitles: [], renamedFrom: 'Color uno viejo', addedIds: [], removedIds: ['777'] }],
+      lists: { '0': ['111', '222'], '1': ['555'], '2': [], '3': [], '4': [], '5': [] }, others: {} }) })
   })
   await openWarm(page)
   await page.getByRole('button', { name: 'Playlists de loops' }).click()

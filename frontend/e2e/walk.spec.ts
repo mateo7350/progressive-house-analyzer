@@ -353,7 +353,7 @@ test('Biblioteca · section editor of «Planificar una mezcla»: real waveform, 
     await page.locator('[data-playlist-rail] button', { hasText: 'Warm' }).click({ timeout: 90_000 })
     await rows(page).first().click({ timeout: 120_000 })
     const open = button(page, 'Secciones para «Planificar una mezcla»')
-    await open.click()
+    await open.click({ timeout: 120_000 }) // the button waits for the track list, which takes a while to be read
     const canvas = page.locator('[data-section-waveform] canvas').last()
     await expect(canvas).toBeVisible({ timeout: 120_000 })
     const limits = page.getByText(/^Límites \(\d+\)$/i)

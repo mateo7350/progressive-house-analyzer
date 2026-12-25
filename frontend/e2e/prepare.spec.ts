@@ -103,7 +103,9 @@ async function openTrack(page: Page, t: Row): Promise<void> {
     if (await row.count()) { await row.click(); await expect(screen(page)).toBeVisible(); return }
   }
   await page.locator('[data-count="listos"]').click()
-  await page.locator(`[data-write-row=${JSON.stringify(t.key)}] [data-row-open]`).click()
+  const ready = page.locator(`[data-write-row=${JSON.stringify(t.key)}]`)
+  await ready.locator('[data-write-toggle]').click() // «Abrir el track» is inside the opened row
+  await ready.locator('[data-row-open]').click()
   await expect(screen(page)).toBeVisible()
 }
 /** «Deshacer» recalculates before the question is back. When it was the only one there is no card meanwhile, so nothing on
@@ -467,7 +469,8 @@ test('too many cues: the only step is choosing which to remove', async ({ page }
   await openTrack(page, t)
   await expect(screen(page)).toHaveAttribute('data-step-kind', 'cues')
   await page.locator('[data-choose-cues]').click()
-  await expect(page.locator('[data-side-panel] [data-cue-delete]').first()).toBeVisible()
+  // the panel lists the cues once the track has been read, which can take a while
+  await expect(page.locator('[data-side-panel] [data-cue-delete]').first()).toBeVisible({ timeout: LONG })
   await page.locator('[data-panel-close]').click()
 })
 
