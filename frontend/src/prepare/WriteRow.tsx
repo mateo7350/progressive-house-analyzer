@@ -4,7 +4,8 @@ import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
 import { Check, ChevronDown } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { REKORDBOX_COLOR_HEX, colors, dotEdge, timing, transitionOf } from '../app/theme'
+import { REKORDBOX_COLOR_HEX, colors, dotEdge, transitionOf } from '../app/theme'
+import { useTiming } from '../app/useTiming'
 import { Checkbox } from '../app/ui/Checkbox'
 import { Button } from '../app/ui/Button'
 import { Notice } from '../app/Notice'
@@ -17,13 +18,17 @@ const fill = (colour: string | null): string => (colour ? REKORDBOX_COLOR_HEX[co
 const piece = (s: { left: number; width: number; colour: string | null }) => ({ left: `${s.left}%`, width: `calc(${s.width}% - ${s.width > 0 ? 2 : 0}px)`, backgroundColor: fill(s.colour) })
 /** the dark ground the colours sit on, with a rim: only seen in the light mode (yellow is not visible on white) */
 const frame = { background: colors.stripBase, borderRadius: 3, boxShadow: `0 0 0 3px ${colors.stripBase}` }
-const slide = { duration: Number.parseInt(timing.explain, 10) / 1000, delay: Number.parseInt(timing.base, 10) / 1000 }
 
-export function Strip({ pieces, height = 8, label, dimmed = false }: { pieces: Segment[]; height?: number; label?: string; dimmed?: boolean }) {
+/** `isNew`: a colour that was not there before grows into its place (a strip that never changes does not move at all). */
+export function Strip({ pieces, height = 8, label, dimmed = false, isNew }: { pieces: Segment[]; height?: number; label?: string; dimmed?: boolean; isNew?: (i: number) => boolean }) {
+  const { explain } = useTiming()
   return (
     <span data-write-strip role="img" aria-label={label ?? t.tira(pieces.map((p) => colourWord(p.colour)).join(', '))}
       style={{ display: 'block', position: 'relative', flex: '1 1 260px', minWidth: 0, height, ...frame }}>
-      {pieces.map((p, i) => <span key={i} style={{ position: 'absolute', top: 0, bottom: 0, borderRadius: 2, ...piece(p), opacity: dimmed ? 0.6 : 1 }} />)}
+      {pieces.map((p, i) => (isNew
+        ? <m.span key={p.left} data-new-cue={isNew(i) ? '' : undefined} initial={isNew(i) ? { scaleX: 0 } : false} animate={{ scaleX: 1 }} transition={explain}
+            style={{ position: 'absolute', top: 0, bottom: 0, borderRadius: 2, ...piece(p), originX: 0 }} />
+        : <span key={i} style={{ position: 'absolute', top: 0, bottom: 0, borderRadius: 2, ...piece(p), opacity: dimmed ? 0.6 : 1 }} />))}
     </span>
   )
 }
@@ -57,6 +62,7 @@ export function Playlists({ line, pending, nameOf }: { line: PlaylistLine | null
 }
 
 function Detail({ x, ownCues, onOpen }: { x: WriteTrack; ownCues: number; onOpen: () => void }) {
+  const { explain } = useTiming()
   const label = (text: string, strong: boolean) => <span style={{ flex: '0 0 92px', fontSize: 14, color: strong ? colors.text : colors.textFaint, fontWeight: strong ? 700 : 500 }}>{text}</span>
   return (
     <div data-write-detail style={{ padding: '6px 18px 18px 56px', display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -71,7 +77,7 @@ function Detail({ x, ownCues, onOpen }: { x: WriteTrack; ownCues: number; onOpen
         <span role="img" aria-label={t.tira(x.after.strip.map((c) => colourWord(c.color)).join(', '))} style={{ position: 'relative', flex: 1, minWidth: 0, height: 42 }}>
           {labelPlaces(x.after.sections, x.durationMs).map((s) => <span key={s.name} data-write-section={s.name} style={{ position: 'absolute', top: 0, left: `${s.left}%`, fontSize: 12, whiteSpace: 'nowrap', color: colors.textDim }}>{s.name}</span>)}
           <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 22, ...frame }}>
-            {slidingSegments(x).map((s, i) => <m.span key={i} initial={piece(s.from)} animate={piece(s)} transition={slide} style={{ position: 'absolute', top: 0, bottom: 0, borderRadius: 2 }} />)}
+            {slidingSegments(x).map((s, i) => <m.span key={i} initial={piece(s.from)} animate={piece(s)} transition={explain} style={{ position: 'absolute', top: 0, bottom: 0, borderRadius: 2 }} />)}
           </span>
         </span>
       </div>

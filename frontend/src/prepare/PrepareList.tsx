@@ -1,14 +1,17 @@
 // Preparar's first screen: what the person still has to do, what is ready to write and what is done, counted in tracks. Each row
 // says what is missing and has ONE button. System errors are one line apart. While anything is loading it says so - never "0".
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { AnimatePresence, useIsPresent } from 'motion/react'
+import * as m from 'motion/react-m'
 import { RefreshCw } from 'lucide-react'
 import { colors } from '../app/theme'
+import { useTiming } from '../app/useTiming'
 import UnanalyzedTracksSection from './UnanalyzedTracksSection'
 import RemoveTrackDialog from './RemoveTrackDialog'
 import { ALL_GROUP, groupLabel } from './playlistLogic'
 import type { LibraryScanResult } from './newLibraryScan'
 import { splitArtistTitle, type PlaylistGroup, type ReviewEntry } from './reviewLogic'
-import { actionText, missingText, type Progress } from './steps'
+import { actionText, missingText, withDeparted, type Progress } from './steps'
 import { faint, Segments } from './ui'
 import { Button } from '../app/ui/Button'
 import { T } from '../texts'
@@ -31,6 +34,9 @@ interface Props {
   onTab: (tab: ListTab) => void
   falta: Row[]
   completos: Row[]
+  /** «Te falta» as it was when the list was last on screen, and the tracks that are finished now */
+  before: Row[]
+  finished: ReadonlySet<string>
   errors: Row[]
   readyCount: number
   preparingCount: number
@@ -49,6 +55,18 @@ interface Props {
   newCount: number
 }
 
+/** One track of a list. A finished one closes and the ones below move up; on its way out it is only a picture. */
+function ListRow({ row, children }: { row: Row; children: ReactNode }) {
+  const here = useIsPresent()
+  const { after } = useTiming()
+  return (
+    <m.li data-row={here ? row.entry.key : undefined} data-step-kind={row.progress.step} aria-hidden={here ? undefined : true} exit={{ height: 0, opacity: 0, transition: after }}
+      style={{ borderTop: `1px solid ${colors.divider}`, marginTop: -1, overflow: 'hidden', pointerEvents: here ? undefined : 'none' }}>
+      <div style={{ padding: '14px 18px', display: 'flex', gap: '10px 20px', alignItems: 'center', flexWrap: 'wrap' }}>{children}</div>
+    </m.li>
+  )
+}
+
 export default function PrepareList(p: Props) {
   const t = T.prepare.preparar
   const [unanalyzed, setUnanalyzed] = useState(false)
@@ -57,7 +75,11 @@ export default function PrepareList(p: Props) {
   const [removing, setRemoving] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
   const [copied, setCopied] = useState(false)
-  const rows = p.tab === 'falta' ? p.falta : p.completos
+  // the first picture still has the rows that have just finished; the next one does not, and they are seen leaving
+  const [first, setFirst] = useState(() => !p.loading && withDeparted(p.before, p.falta, (r) => r.entry.key, p.finished).length > p.falta.length)
+  const [closing, setClosing] = useState(first)
+  useEffect(() => { setFirst(false) }, [])
+  const rows = p.tab !== 'falta' ? p.completos : first ? withDeparted(p.before, p.falta, (r) => r.entry.key, p.finished) : p.falta
 
   const errorWhy = (e: ReviewEntry) => (e.audioMissing ? t.faltaElAudio(e.path) : e.flags.find((f) => f.severity === 'blocker')?.reason_es ?? t.fallaAlCalcular)
   const copy = () => {
@@ -80,10 +102,11 @@ export default function PrepareList(p: Props) {
     )
   }
 
-  const row = ({ entry, progress }: Row, action: ReactNode) => {
+  const row = (r: Row, action: ReactNode) => {
+    const { entry, progress } = r
     const name = splitArtistTitle(entry.name)
     return (
-      <li key={entry.key} data-row={entry.key} data-step-kind={progress.step} style={{ borderTop: `1px solid ${colors.divider}`, marginTop: -1, padding: '14px 18px', display: 'flex', gap: '10px 20px', alignItems: 'center', flexWrap: 'wrap' }}>
+      <ListRow key={entry.key} row={r}>
         {selecting && <Checkbox data-row-check aria-label={entry.name} checked={chosen.has(entry.key)} onChange={() => toggle(entry.key)} />}
         <div style={{ flex: 1, minWidth: 260 }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{name.title} <span style={{ ...faint, fontWeight: 400 }}>{name.artist}</span></div>
@@ -91,7 +114,7 @@ export default function PrepareList(p: Props) {
         </div>
         <Segments progress={progress} />
         {action}
-      </li>
+      </ListRow>
     )
   }
   const open = (r: Row) => (
@@ -99,9 +122,9 @@ export default function PrepareList(p: Props) {
       {actionText(r.progress)}<span aria-hidden="true" style={{ color: colors.textFaint }}>›</span>
     </Button>
   )
-  const table = (list: Row[]) => (
-    <ul style={{ listStyle: 'none', margin: 0, padding: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.card, overflow: 'hidden' }}>
-      {list.map((r) => row(r, open(r)))}
+  const table = (list: Row[], name: string) => (
+    <ul key={`${name}|${p.query}|${p.playlist}`} style={{ listStyle: 'none', margin: 0, padding: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.card, overflow: 'hidden' }}>
+      <AnimatePresence initial={false} onExitComplete={() => setClosing(false)}>{list.map((r) => row(r, open(r)))}</AnimatePresence>
     </ul>
   )
 
@@ -145,10 +168,10 @@ export default function PrepareList(p: Props) {
             </div>
             {p.tab === 'falta' && p.falta.length > 0 && <Button kind="primary" data-start-first style={{ minHeight: 44, padding: '0 20px' }} onClick={() => p.onOpen(p.falta[0]!.entry.key)}>{t.empezarPorElPrimero}</Button>}
           </div>
-          {rows.length === 0 ? (
+          {rows.length === 0 && !(closing && p.tab === 'falta') ? (
             <div data-empty style={{ ...faint, padding: '18px 4px' }}>{p.query || p.playlist !== ALL_GROUP ? t.nadaCoincide : p.tab === 'falta' ? t.nadaTeFalta : t.nadaCompleto}</div>
           ) : (
-            table(rows)
+            table(rows, p.tab)
           )}
         </>
       )}
@@ -161,7 +184,7 @@ export default function PrepareList(p: Props) {
             <Button data-copy-errors onClick={copy}>{copied ? t.copiado : t.copiarDetalle}</Button>
             <Button data-show-errors aria-expanded={showErrors} onClick={() => setShowErrors((v) => !v)}>{showErrors ? t.cerrar : T.prepare.pasos.ver}</Button>
           </div>
-          {showErrors && <div style={{ marginTop: 10 }}>{table(p.errors)}</div>}
+          {showErrors && <div style={{ marginTop: 10 }}>{table(p.errors, 'error')}</div>}
         </div>
       )}
 

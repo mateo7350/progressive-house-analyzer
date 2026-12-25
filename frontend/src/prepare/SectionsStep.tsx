@@ -6,7 +6,8 @@
 // Keys (only while this step is on screen): Space play/pause, ←/→ 8 bars, 1-4 mark, N = the track does not have the selected
 // part, Enter = save. Typing in a field is never hijacked.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { colors } from '../app/theme'
+import * as m from 'motion/react-m'
+import { colors, transitionOf } from '../app/theme'
 import TrackPlayer, { type TrackPlayerHandle } from './TrackPlayer'
 import { reviewApi } from './reviewApi'
 import { holding, type Hold } from './reviewState'
@@ -37,6 +38,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
   const [message, setMessage] = useState<string | null>(null)
   const [closeMark, setCloseMark] = useState<{ i: number; ms: number; text: string } | null>(null) // waiting for "¿seguro?"
   const [error, setError] = useState<string | null>(null)
+  const [justPlaced, setJustPlaced] = useState<number | null>(null) // the one mark that appears with a movement
   const baseline = useRef<string | null>(null)
   const grid = preview?.grid ?? []
 
@@ -77,6 +79,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
   }
   const place = (i: number, ms: number) => {
     set(i, { status: 'marcado', ms })
+    setJustPlaced(i)
     setMessage(sectionLandedMessage(SECTION_TRANSITIONS[i]!.label, ms, barAtMs(grid, ms)))
   }
   const mark = (i: number) => {
@@ -90,6 +93,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
   }
   const noExiste = (i: number) => {
     set(i, { status: 'no_existe' })
+    setJustPlaced(i)
     setMessage(T.prepare.reviewSection.esteTemaNoLaTiene(SECTION_TRANSITIONS[i]!.label))
   }
   const clear = (i: number) => {
@@ -154,7 +158,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
           const err = errors[tr.tipo]
           return (
             <div key={tr.tipo} data-section-slot={tr.tipo} data-status={s.status} onClick={() => setSelected(i)}
-              style={{ flex: '1 1 190px', padding: '12px 14px', borderRadius: 10, border: `${err || selected === i ? 2 : 1}px solid ${err || selected === i ? colors.text : colors.cardBorder}`, background: err ? colors.selected : colors.card, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              style={{ flex: '1 1 190px', padding: '12px 14px', borderRadius: 10, border: `1px solid ${err ? colors.text : selected === i ? colors.limeEdge : colors.cardBorder}`, boxShadow: `0 0 0 1px ${err ? colors.text : selected === i ? colors.limeEdge : 'transparent'}`, transition: transitionOf('border-color', 'box-shadow'), background: err ? colors.selected : colors.card, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, fontSize: 13 }}>
                 <span>{t.empieza(names[i]!)}</span><Kbd>{i + 1}</Kbd>
               </div>
@@ -165,7 +169,8 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
                 </div>
               ) : (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 36 }}>
-                  <span data-section-value style={{ fontSize: 17, fontWeight: 800 }}>{s.status === 'no_existe' ? t.noTiene : mmSs(s.ms / 1000)}</span>
+                  <m.span key={s.status === 'no_existe' ? s.status : s.ms} data-section-value initial={justPlaced === i ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }}
+                    style={{ fontSize: 17, fontWeight: 800 }}>{s.status === 'no_existe' ? t.noTiene : mmSs(s.ms / 1000)}</m.span>
                   <Button data-section-change style={{ border: 'none', textDecoration: 'underline', padding: '0 4px' }} onClick={(ev) => { ev.stopPropagation(); clear(i) }}>{t.cambiar}</Button>
                 </div>
               )}

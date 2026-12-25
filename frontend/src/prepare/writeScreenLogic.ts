@@ -23,6 +23,17 @@ export function segments(strip: Array<{ ms: number; color: string | null }>, dur
   return strip.map((c, i) => ({ left: (c.ms / end) * 100, width: (((strip[i + 1]?.ms ?? end) - c.ms) / end) * 100, colour: c.color }))
 }
 
+/** A preview's cues as the strip's entries, with the colour names the write screen gets. */
+export const previewStrip = (cues: Array<{ ms: number | null; color_label: string | null }>): Array<{ ms: number; color: string | null }> =>
+  cues.filter((c) => c.ms !== null)
+    .map((c) => ({ ms: c.ms as number, color: c.color_label?.toLowerCase().replace('aquamarine', 'aqua') ?? null }))
+    .sort((a, b) => a.ms - b.ms)
+
+/** A cue that was not there: none of its colour within a few bars. A phrase answer moves every cue a little, and a cue
+ *  that only moved is the same cue. */
+export const isNewCue = (cue: { ms: number; color: string | null }, before: ReadonlyArray<{ ms: number; color: string | null }>): boolean =>
+  !before.some((b) => b.color === cue.color && Math.abs(b.ms - cue.ms) <= 8000)
+
 const percentOf = (ms: number, durationMs: number): number => (durationMs > 0 ? Math.min(100, (ms / durationMs) * 100) : 0)
 
 /** Where each section's name goes above its strip, in percent: at its mark, and pushed aside only as far as needed for

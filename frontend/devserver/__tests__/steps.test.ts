@@ -1,7 +1,7 @@
 // Tests for src/prepare/steps.ts: where a track stands - the one answer Preparar's list, counts, track screen and Biblioteca share.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { actionText, missingText, questionsByTrack, trackProgress, type ProgressEntry } from '../../src/prepare/steps'
+import { actionText, missingText, questionsByTrack, trackProgress, withDeparted, type ProgressEntry } from '../../src/prepare/steps'
 import type { DudaQuestion, ReviewFlag } from '../../src/prepare/reviewLogic'
 
 const flag = (code: string, severity: 'blocker' | 'review' = 'review'): ReviewFlag => ({ code, severity, reason_es: code, data: {} })
@@ -75,4 +75,12 @@ void test('questionsByTrack groups by track', () => {
   const by = questionsByTrack([{ contentId: '1', id: 'a' }, { contentId: '2', id: 'b' }, { contentId: '1', id: 'c' }])
   assert.deepEqual(Object.keys(by).sort(), ['1', '2'])
   assert.equal(by['1']!.length, 2)
+})
+
+void test('a finished track is shown leaving from where it was; one that is gone for another reason is not', () => {
+  const same = (k: string) => k
+  assert.deepEqual(withDeparted(['a', 'b', 'c', 'd'], ['a', 'd'], same, new Set(['b', 'c'])), ['a', 'b', 'c', 'd'])
+  assert.deepEqual(withDeparted(['a', 'b', 'c'], ['a'], same, new Set(['c'])), ['a', 'c'])
+  assert.deepEqual(withDeparted(['a', 'b'], ['b'], same, new Set()), ['b'])
+  assert.deepEqual(withDeparted(['a'], ['a'], same, new Set(['a'])), ['a'])
 })

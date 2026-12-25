@@ -1,7 +1,7 @@
 // PREPARAR: a list of what is left (PrepareList), one track at a time showing only the step it is on (TrackScreen), and one
 // screen that writes (WriteScreen). Where each track stands is decided in ONE place: steps.ts. Writing to Rekordbox is always a
 // separate, explicit step.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import PrepareList, { type ListTab, type Row } from './PrepareList'
@@ -48,6 +48,12 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   const ready = scoped.filter((r) => r.progress.group === 'listos').map((r) => r.entry)
   const preparingCount = rows.filter((r) => r.progress.group === 'preparando').length
   const loading = !review.loaded || !dudas.loaded
+
+  // what «Te falta» showed last: a track that has finished since then is seen leaving when the list comes back
+  const onList = !review.selectedKey && !writeView && !loading
+  const lastFalta = useRef<Row[]>([])
+  useEffect(() => { if (onList) lastFalta.current = falta })
+  const finished = new Set(scoped.filter((r) => r.progress.group === 'listos' || r.progress.group === 'completos').map((r) => r.entry.key))
 
   const open = review.entries.find((e) => e.key === review.selectedKey) ?? null
   const openRow = rows.find((r) => r.entry.key === review.selectedKey) ?? null
@@ -145,7 +151,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
       ) : (
         <>
           <SectionHeader title={T.prepare.preparar.titulo} />
-          <PrepareList loading={loading} loadError={review.error ?? dudas.error} tab={tab} onTab={setTab}
+          <PrepareList loading={loading} loadError={review.error ?? dudas.error} tab={tab} onTab={setTab} before={lastFalta.current} finished={finished}
             falta={falta} completos={completos} errors={errors} readyCount={ready.length} preparingCount={preparingCount}
             onOpen={openTrack} onReady={toReady} query={query} onQuery={setQuery}
             groups={review.playlistsAvailable ? review.groups : []} playlist={playlist} onPlaylist={choosePlaylist}

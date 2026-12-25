@@ -8,6 +8,8 @@ import QuestionStep from './QuestionStep'
 import SectionsStep from './SectionsStep'
 import TrackPlayer from './TrackPlayer'
 import RemoveTrackDialog from './RemoveTrackDialog'
+import { Strip } from './WriteRow'
+import { isNewCue, previewStrip, segments } from './writeScreenLogic'
 import { buildQueue } from './questionQueue'
 import { reviewApi } from './reviewApi'
 import { confirmLeaveMarks } from './unsavedMarks'
@@ -117,7 +119,17 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
   // "Duda 2 de 5": answering takes a card away, so the position is counted from how many there were
   const total = useRef(0)
   total.current = Math.max(total.current, items.length)
+  // the bar of «Dudas» moves with every question answered, whatever its kind; a sliver stands for «you are here»
+  const open = questions.filter((q) => q.kind === 'compas' || q.kind === 'frase' || q.kind === 'voz').length
+  const asked = useRef(0)
+  asked.current = Math.max(asked.current, open)
+  const stepFill = step === 'compas' || step === 'frase' || step === 'voz' ? 0.1 + 0.9 * (asked.current ? 1 - open / asked.current : 0)
+    : step === 'escribir' ? 0.1 : 1
 
+  // the cues as they were while the last question was on screen: one that its answer adds grows into the strip
+  const cues = useMemo(() => previewStrip(preview?.after ?? []), [preview?.after])
+  const before = useRef<typeof cues | null>(null)
+  if (preview && !waiting && items.length > 0 && cues.length > 0) before.current = cues
   const player = !entry.audioMissing && <TrackPlayer entry={entry} preview={preview} overview listen={{ label: t.escuchar }} />
   const padNotes = (preview?.padNotes ?? entry.padNotes ?? []).map((n) => <Notice kind="warn" key={n} data-pad-note style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.5 }}>{n}</Notice>)
   const notice = entry.contentId ? dudas.notices[entry.contentId] : undefined
@@ -188,7 +200,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
     body = workingCard
   } else if (items.length > 0) {
     body = (
-      <QuestionStep key={items[0]!.id} entry={entry} preview={preview} item={items[0]!} dudas={dudas}
+      <QuestionStep entry={entry} preview={preview} item={items[0]!} dudas={dudas}
         index={total.current - items.length} total={total.current} undoing={work?.what === 'deshacer'}
         onSplit={() => setSplitGroups((s) => new Set([...s, items[0]!.id]))} />
     )
@@ -204,7 +216,12 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
     body = (
       <div style={card} data-ready>
         <Headline title={t.listoTitulo}>{t.listoTexto}</Headline>
-        {player}
+        {/* the colours instead of the waveform */}
+        {cues.length > 0 && (
+          <div data-ready-strip style={{ display: 'flex', padding: '0 3px' }}>
+            <Strip height={24} pieces={segments(cues, preview?.grid.at(-1)?.[0] ?? 0)} isNew={(i) => !!before.current && isNewCue(cues[i]!, before.current)} />
+          </div>
+        )}
         <div style={dim}>{t.asiVaAQuedar(entry.proposedCues, entry.sectionCount ?? 0)}</div>
         {entry.writeReason && <div data-write-reason style={dim}>{entry.writeReason}</div>}
         {replacedCuesWarning(preview?.manualCues ?? entry.manualCues) && <Notice kind="warn" style={{ fontSize: 12, fontWeight: 600 }}>{replacedCuesWarning(preview?.manualCues ?? entry.manualCues)}</Notice>}
@@ -214,6 +231,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
           {nextButton}
           <Button kind={next ? 'secondary' : 'primary'} data-see-ready onClick={onReady}>{t.verLosListos(readyCount)}</Button>
           {undo}
+          {!entry.audioMissing && <TrackPlayer entry={entry} preview={preview} waveless listen={{ label: t.escuchar }} />}
         </div>
       </div>
     )
@@ -266,7 +284,8 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
 
       {/* while the plan is brought up to date the step under way is the first one */}
       <StepBar progress={waiting && step !== 'manual' && step !== 'error' ? { ...progress, step: 'preparando', done: { ...progress.done, analizado: false } }
-        : work?.what === 'secciones' && work.saved ? { ...progress, step: 'voz', done: { ...progress.done, secciones: true, dudas: false } } : progress} />
+        : work?.what === 'secciones' && work.saved ? { ...progress, step: 'voz', done: { ...progress.done, secciones: true, dudas: false } } : progress}
+        fill={waiting ? 1 : work?.what === 'secciones' && work.saved ? 0.1 : stepFill} />
       {notice && (
         <div data-testid="dudas-result" role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.textDim, background: colors.selected, borderRadius: 8, padding: '8px 12px' }}>
           <span>{notice}</span>

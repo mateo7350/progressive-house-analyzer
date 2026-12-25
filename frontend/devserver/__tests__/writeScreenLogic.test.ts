@@ -2,8 +2,7 @@
 import assert from 'node:assert/strict'
 import type { LoopWriteReport, WriteTrack } from '../../src/api/reviewSchemas'
 import {
-  changeLines, frozenIds, initialMarked, labelPlaces, loopColour, onlyPlaylistRows, playlistLine, playlistsDue, segments, slidingSegments, whenWords,
-} from '../../src/prepare/writeScreenLogic'
+  changeLines, frozenIds, initialMarked, labelPlaces, loopColour, onlyPlaylistRows, playlistLine, playlistsDue, segments, slidingSegments, whenWords, isNewCue, previewStrip } from '../../src/prepare/writeScreenLogic'
 
 let passed = 0
 function test(name: string, fn: () => void): void {
@@ -116,4 +115,12 @@ test('section names sit at their marks and never on each other, nor past the end
   assert.deepEqual(at([['Intro', 0], ['Main', 30_000]]), [0, 30])
   assert.deepEqual(at([['Build Down', 88_000], ['Outro', 95_000]]), [83, 94])
   assert.deepEqual(at([['Intro', 0], ['Build Up', 1_000]]), [0, 6])
+})
+
+void test('a cue that only moved a few bars is the same cue; another colour or a far place is a new one', () => {
+  const before = previewStrip([{ ms: 60000, color_label: 'AQUAMARINE' }, { ms: 10000, color_label: 'RED' }, { ms: null, color_label: 'BLUE' }])
+  assert.deepEqual(before, [{ ms: 10000, color: 'red' }, { ms: 60000, color: 'aqua' }])
+  assert.equal(isNewCue({ ms: 13800, color: 'red' }, before), false)
+  assert.equal(isNewCue({ ms: 13800, color: 'pink' }, before), true)
+  assert.equal(isNewCue({ ms: 30000, color: 'red' }, before), true)
 })

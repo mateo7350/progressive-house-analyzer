@@ -34,13 +34,15 @@ interface Props {
   onSeconds?: (seconds: number) => void
   /** only the whole track with its cues (the result screens) */
   overview?: boolean
+  /** no waveform at all: only the sound and its button */
+  waveless?: boolean
   /** a listen button of its own, with these words, for the screens that draw none */
   listen?: { label: string; primary?: boolean }
   /** what goes on the same line as that button */
   beside?: ReactNode
 }
 
-const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ entry, preview, stretch = null, sections, onPlayingChange, onSeconds, overview = false, listen, beside }, handle) {
+const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ entry, preview, stretch = null, sections, onPlayingChange, onSeconds, overview = false, waveless = false, listen, beside }, handle) {
   const player = useRef<ScrubbablePlayerHandle>(null)
   const [playing, setPlaying] = useState(false)
   const [seconds, setSeconds] = useState(0)
@@ -48,11 +50,11 @@ const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ 
   const [threeBand, setThreeBand] = useState<ThreeBandWaveform | null>(null)
 
   useEffect(() => {
-    if (!entry.inRekordbox) return
+    if (!entry.inRekordbox || waveless) return
     let alive = true
     void reviewApi.waveform3Band(entry.key).then((res) => { if (alive && res.ok) setThreeBand(toThreeBandWaveform(res.data)) })
     return () => { alive = false }
-  }, [entry.key, entry.inRekordbox])
+  }, [entry.key, entry.inRekordbox, waveless])
 
   const report = useRef(onSeconds)
   report.current = onSeconds
@@ -118,7 +120,7 @@ const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ 
     <div data-track-player data-playing={playing}>
       <ScrubbablePlayer bare ref={player} src={cueClipUrl(entry.key, 0, undefined, true)} onTimeUpdate={setSeconds}
         onPlayingChange={(p) => { setPlaying(p); onPlayingChange?.(p) }} />
-      {preview && preview.grid.length > 0 && (
+      {!waveless && preview && preview.grid.length > 0 && (
         <div>
           <Timeline overviewOnly={overview} entryKey={entry.key} trackName={entry.name} preview={preview} phase={entry.decision.phase_offset_beats ?? 0}
             threeBand={threeBand} currentTimeSeconds={seconds} onSeek={(ms) => go(ms / 1000)} sections={sections}
@@ -126,7 +128,7 @@ const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ 
         </div>
       )}
       {listen && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 4 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: waveless ? 0 : 4 }}>
           <Button data-play kind={listen.primary ? 'primary' : 'secondary'} onClick={toggle}>{playing ? T.prepare.preparar.pausar : listen.label}</Button>
           {beside}
         </div>

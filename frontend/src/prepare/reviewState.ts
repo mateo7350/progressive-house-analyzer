@@ -239,11 +239,14 @@ export function useDudasState(onChanged?: () => void, holdList?: Hold): DudasSta
   const [notices, setNotices] = useState<Record<string, string>>({})
   const [undoStack, setUndoStack] = useState<string[]>([])
   const busy = useRef(false) // a second key press while one answer is being saved does nothing
+  const [reads] = useState(listGate) // a list read before a later answer was saved never brings its question back
 
   const read = useCallback(async (silent: boolean) => {
     if (!silent) setLoading(true)
     setError(null)
+    const current = reads.latest()
     const res = await reviewApi.dudasList()
+    if (!current()) return
     if (res.ok) { setQuestions(res.data.questions); setOptionsByKind(res.data.optionsByKind); setLoaded(true) }
     else setError(res.message)
     setLoading(false)
@@ -259,19 +262,22 @@ export function useDudasState(onChanged?: () => void, holdList?: Hold): DudasSta
     const first = closed[0]!
     setAnswering(first.id)
     setAnswerError(null)
+    const release = () => { setAnswering(null); busy.current = false }
     const res = await holding(holdList?.(first.contentId, 'respuesta'), call)
     if (res.ok) {
       setNotices((n) => ({ ...n, [first.contentId]: res.data.message ?? T.prepare.reviewSection.guardado }))
       setUndoStack((s) => [...s, first.contentId])
       setQuestions((qs) => qs.filter((x) => !closed.some((c) => c.id === x.id)))
+      // a voice answer leaves the others as they are: the next one can be answered at once, while the list is read
+      // again behind. A compás or a phrase can change what is asked next, so there the list is waited for.
+      if (first.kind === 'voz') release()
       await read(true)
       onChanged?.()
     } else {
       setAnswerError(res.message)
       onChanged?.() // whatever was thrown away while it was being saved is read again
     }
-    setAnswering(null)
-    busy.current = false
+    if (first.kind !== 'voz' || !res.ok) release()
   }
 
   const span = (q: DudaQuestion) => ({ startSeconds: q.seconds ?? 0, endSeconds: q.endSeconds ?? (q.seconds ?? 0) + 16 })

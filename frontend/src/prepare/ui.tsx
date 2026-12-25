@@ -1,6 +1,6 @@
 // Small shared pieces of Preparar's screens, on theme.ts tokens.
 import type { CSSProperties, HTMLAttributes, ProgressHTMLAttributes, ReactNode } from 'react'
-import { colors, dotEdge } from '../app/theme'
+import { colors, dotEdge, transitionOf } from '../app/theme'
 import { T } from '../texts'
 import type { Progress } from './steps'
 
@@ -65,8 +65,9 @@ function StepIcon({ done, now }: { done: boolean; now: boolean }) {
   )
 }
 
-/** Analizado (or Grilla) · Secciones · Dudas · Escrito, with the current one marked. */
-export function StepBar({ progress }: { progress: Progress }) {
+/** Analizado (or Grilla) · Secciones · Dudas · Escrito, with the current one marked. `fill`: how much of the current step
+ *  is behind (0 to 1), from facts only - the questions already answered. */
+export function StepBar({ progress, fill = 1 }: { progress: Progress; fill?: number }) {
   const t = T.prepare.preparar
   const grid = progress.step === 'grilla'
   const current: Record<Progress['step'], number> = {
@@ -88,7 +89,9 @@ export function StepBar({ progress }: { progress: Progress }) {
         return (
           <li key={s.label} data-step={i} data-state={now ? 'current' : s.done ? 'done' : 'pending'} aria-current={now ? 'step' : undefined}
             style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, fontWeight: now ? 800 : 600, color: now || s.done ? colors.text : colors.textFaint }}>
-            <span style={{ height: 4, borderRadius: 2, background: now ? colors.text : s.done ? colors.stepDone : colors.rail }} />
+            <span style={{ height: 4, borderRadius: 2, background: colors.rail, overflow: 'hidden' }}>
+              <span data-step-fill style={{ display: 'block', height: 4, borderRadius: 2, width: now ? `${Math.round(fill * 100)}%` : s.done ? '100%' : '0%', background: now ? colors.text : colors.stepDone, transition: transitionOf('width') }} />
+            </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><StepIcon done={s.done && !now} now={now} />{s.label}</span>
           </li>
         )
