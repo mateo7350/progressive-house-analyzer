@@ -166,8 +166,8 @@ tbody tr:hover {
   box-shadow: 0 14px 36px var(--pha-shadow); opacity: 0;
   transition: opacity var(--pha-base) var(--pha-ease), display var(--pha-base) allow-discrete, overlay var(--pha-base) allow-discrete;
 }
-.pha-select::picker(select):popover-open { opacity: 1; }
-@starting-style { .pha-select::picker(select):popover-open { opacity: 0; } }
+.pha-select:open::picker(select) { opacity: 1; }
+@starting-style { .pha-select:open::picker(select) { opacity: 0; } }
 .pha-select option { min-height: 0; padding: 8px 10px; border-radius: 8px; color: var(--pha-text); background: transparent; }
 .pha-select option:hover, .pha-select option:focus-visible { background: var(--pha-hover); }
 .pha-select option:checked { background: var(--pha-selected); }
