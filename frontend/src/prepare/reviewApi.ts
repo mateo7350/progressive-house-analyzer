@@ -8,6 +8,7 @@ import {
   AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, PlaylistAddSchema, LoopPlaylistsStateSchema, LoopDecisionSchema, LoopWriteSchema, BatchPreviewSchema, 
   DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
   ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema, RecalcStatusSchema,
+  WriteScreenSchema, RekordboxOpenSchema, WriteProgressSchema,
 } from '../api/reviewSchemas'
 import type { DecisionData } from './reviewLogic'
 import { T } from '../texts'
@@ -17,7 +18,8 @@ export type { HealthReport, LastWrite, WriteResponse } from '../api/reviewSchema
 const BASE = '/api/rekordbox-review'
 const NO_SERVER = T.prepare.reviewApi.noPudeComunicarmeConPha
 
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; message: string }
+/** `unchanged`: only on a failed write - whether Rekordbox was checked to hold what it held before. */
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; message: string; unchanged?: boolean }
 
 const ErrorEnvelope = z.looseObject({ ok: z.boolean().optional(), error: z.string().nullish(), message: z.string().nullish() })
 
@@ -38,7 +40,8 @@ async function call<S extends z.ZodType>(method: 'GET' | 'POST', path: string, s
   }
   const env = ErrorEnvelope.safeParse(json)
   if (!httpOk || !env.success || env.data.ok === false) {
-    return { ok: false, error: (env.success ? env.data.error : null) ?? `HTTP_${status}`, message: (env.success ? env.data.message : null) ?? NO_SERVER }
+    const unchanged = (json as { unchanged?: unknown } | undefined)?.unchanged
+    return { ok: false, error: (env.success ? env.data.error : null) ?? `HTTP_${status}`, message: (env.success ? env.data.message : null) ?? NO_SERVER, ...(typeof unchanged === 'boolean' ? { unchanged } : {}) }
   }
   const parsed = schema.safeParse(json)
   if (!parsed.success) {
@@ -126,9 +129,15 @@ export const reviewApi = {
   loopPlaylistsDecide: (loop: number | 'sin_armonia', contentId: string, action: 'pin' | 'exclude' | 'clear') =>
     call('POST', 'loop-playlists-decide', LoopDecisionSchema, { loop, contentId, action }),
   /** `dryRun`: what a write WOULD do (nothing is written, no confirmation needed). Without it: writes master.db - NEVER call without
-   * the person having confirmed in the panel. `expected` = the lists the screen showed: different now means nothing is written. */
-  loopPlaylistsWrite: (expected: Record<string, string[]>, dryRun: boolean) =>
-    call('POST', 'loop-playlists-write', LoopWriteSchema, dryRun ? { expected, dryRun: true } : { expected, confirm: true }),
+   * the person having confirmed in the panel. `expected` = the lists the screen showed: different now means nothing is written.
+   * `frozen`: ready tracks left unmarked (they stay as they are). `listed`: the rows on screen (dry run). */
+  loopPlaylistsWrite: (expected: Record<string, string[]> | null, dryRun: boolean, more?: { frozen?: string[]; listed?: string[] }) =>
+    call('POST', 'loop-playlists-write', LoopWriteSchema, { ...(expected ? { expected } : {}), ...more, ...(dryRun ? { dryRun: true } : { confirm: true }) }),
+  /** Today and after the write, per track (read-only). */
+  writeScreen: (keys: string[]) => call('POST', 'write-screen', WriteScreenSchema, { keys }),
+  rekordboxOpen: () => call('GET', 'rekordbox-open', RekordboxOpenSchema),
+  /** The steps of the write that is running, as the writer reports them. */
+  writeProgress: () => call('GET', 'write-progress', WriteProgressSchema),
   /** Stops showing the tracks; nothing is deleted. `evenInRekordbox` for the ones that stay there. */
   forgetBatch: (keys: string[], evenInRekordbox = false) => call('POST', 'forget-batch', BatchForgetSchema, { keys, ...(evenInRekordbox ? { confirmStillInRekordbox: true } : {}) }),
 }

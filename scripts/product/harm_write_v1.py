@@ -652,7 +652,17 @@ def recover_pending_write_intent(db_path: Path | None = None, adapter=None,
     return {"had_pending_intent": True, "results": results}
 
 
-def _confirm_persisted(db_path: Path, audit: list[dict]) -> None:
+def _say_unchanged(exc: BaseException, unchanged: bool) -> None:
+    """Marks a failure with what was CHECKED: True = the database holds what it held before the write, False =
+    something may have been written. The exception stays the one it was."""
+    exc.pha_unchanged = unchanged
+
+
+def _no_progress(phase: str, content_id: str | None = None) -> None:
+    pass
+
+
+def _confirm_persisted(db_path: Path, audit: list[dict], progress=_no_progress) -> None:
     """Recovered I/O mechanics (point 1 of this round's audit): the old writer never trusted its own
     in-session commit - it forced the SQLite WAL to checkpoint into master.db itself, then re-read from a
     FRESH connection to prove the write is really on disk, not just visible to the session that wrote it.
@@ -672,6 +682,8 @@ def _confirm_persisted(db_path: Path, audit: list[dict]) -> None:
         for a in audit:
             if not _memory_rows_ok(db, tables, a["content_id"], a) or not _hot_rows_ok(db, tables, a["content_id"], a):
                 mismatches.append(a["content_id"])
+            elif not wal_bytes:  # on disk and read back from a fresh connection
+                progress("verified", a["content_id"])
     finally:
         rs._release_db(db)
     if mismatches or wal_bytes:
@@ -703,8 +715,34 @@ def _save_last_write(doc: dict | None, snapshot_dir: Path | None) -> None:
     tmp.replace(path)
 
 
+def _cue_fingerprint(db_path: Path, content_ids: list[str]) -> list:
+    """Every cue row and cue cache of these tracks, as a comparable value (read-only)."""
+    import rekordbox_sync as rs
+    Rekordbox6Database, tables, _ = rs._db_modules()
+    db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
+    try:
+        out = []
+        for content_id in content_ids:
+            track = db.session.query(tables.DjmdContent).filter_by(ID=str(content_id)).one()
+            cache = db.session.query(tables.ContentCue).filter_by(ContentID=track.ID).one_or_none()
+            out.append((str(content_id), _cue_rows(db, tables, track), None if cache is None else cache.Cues))
+        return out
+    finally:
+        rs._release_db(db)
+
+
+def _nothing_written(db_path: Path, before_hash: str, content_ids: list[str], before: list) -> bool:
+    """Checked, never assumed: the same file, or at least the same cues on every track the write was going to touch."""
+    import rekordbox_sync as rs
+    try:
+        return rs.sha256(db_path) == before_hash or _cue_fingerprint(db_path, content_ids) == before
+    except Exception:  # could not look: not checked
+        return False
+
+
 def replace_pha_cues_transactional(db_path: Path, write_plans: list[dict],
-                                   snapshot_dir: Path | None = None, record_last_write: bool = False) -> dict:
+                                   snapshot_dir: Path | None = None, record_last_write: bool = False,
+                                   progress=_no_progress) -> dict:
     """THE shared entry point (point 2): real_run() and RealUndoAdapter.replace_many() both call this,
     never a parallel implementation. Recovers any pending intent first (point 5), refuses while Rekordbox
     is open or another run holds the lock, backs up the live DB (hash-verified), writes the intent log,
@@ -726,10 +764,17 @@ def replace_pha_cues_transactional(db_path: Path, write_plans: list[dict],
         while backup.exists():  # never overwrite a backup: an undo may still need it
             backup = backup.with_name(f"{backup.stem.split('+')[0]}+{n}.bak")
             n += 1
+        progress("copy")
         before_hash = rs.sha256(db_path)
-        shutil.copy2(db_path, backup)
-        if rs.sha256(backup) != before_hash:
-            raise RuntimeError("BACKUP_HASH_MISMATCH")
+        touched = [str(wp["content_id"]) for wp in write_plans]
+        before_cues = _cue_fingerprint(db_path, touched)
+        try:
+            shutil.copy2(db_path, backup)
+            if rs.sha256(backup) != before_hash:
+                raise RuntimeError("BACKUP_HASH_MISMATCH")
+        except BaseException as exc:
+            _say_unchanged(exc, _nothing_written(db_path, before_hash, touched, before_cues))
+            raise
         for wp in write_plans:  # known before the intent log, so an interrupted write can be recognised
             wp["insert"] = [{**x, "row_uuid": str(uuid.uuid4())} for x in wp["insert"]]
             for h in (wp.get("hot") or {}).get("insert", []):
@@ -742,19 +787,29 @@ def replace_pha_cues_transactional(db_path: Path, write_plans: list[dict],
                               "content_ids": [str(wp["content_id"]) for wp in write_plans],
                               "db_identity": ra.RealRekordboxAdapter(db_path).get_db_identity(),
                               "undone_at": None}, snapshot_dir)
+        progress("write")
         db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
+        failed: BaseException | None = None
         try:
             audit = _apply_and_verify_write(db, tables, write_plans)
             db.commit()
-        except BaseException:
+        except BaseException as exc:
+            failed = exc
             db.rollback()
             _clear_intent_log()
             if record_last_write:
                 _save_last_write(previous_record, snapshot_dir)
-            raise
         finally:
             rs._release_db(db)
-        _confirm_persisted(db_path, audit)
+        if failed is not None:
+            _say_unchanged(failed, _nothing_written(db_path, before_hash, touched, before_cues))
+            raise failed
+        progress("review")
+        try:
+            _confirm_persisted(db_path, audit, progress)
+        except BaseException as exc:  # committed: whatever happened, it cannot be said that nothing was written
+            _say_unchanged(exc, False)
+            raise
         import rekordbox_adapter_v1 as ra
         db_identity = ra.RealRekordboxAdapter(db_path).get_db_identity()
         for wp, a in zip(write_plans, audit):
@@ -1031,7 +1086,7 @@ def preview_real_write(content_ids: list[str], store_dir: Path | None = None,
 
 def real_run(content_ids: list[str], store_dir: Path | None = None, decisions_dir: Path | None = None,
             snapshot_dir: Path | None = None, adapter=None, db_path: Path | None = None,
-            grid_cache_dir: Path | None = None) -> dict:
+            grid_cache_dir: Path | None = None, progress=_no_progress) -> dict:
     """The real write (points 1-5 of the design round, point 4 of the safeguards round). Plans exactly
     like preview_real_write() (never a second calculation), then executes every eligible track's write
     plan exactly as built, in one all-or-nothing transaction (replace_pha_cues_transactional)."""
@@ -1042,7 +1097,8 @@ def real_run(content_ids: list[str], store_dir: Path | None = None, decisions_di
     results, write_plans = _plan_real_write(content_ids, store_dir, snapshot_dir, adapter, db_path,
                                             decisions_dir, grid_cache_dir)
     if write_plans:
-        outcome = replace_pha_cues_transactional(db_path, write_plans, snapshot_dir, record_last_write=True)
+        outcome = replace_pha_cues_transactional(db_path, write_plans, snapshot_dir, record_last_write=True,
+                                                 progress=progress)
         import harm_plan_store_v1 as hps
         for content_id in outcome["written"]:
             results[content_id]["status"] = "WRITTEN"

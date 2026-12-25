@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { MESSAGES_ES, REVIEW_BASE, createReviewHandler, parseCueAudioQuery, parseRangeHeader, type RunPython } from './reviewGuards'
 import { PythonWorkerManager, createReviewPythonRunner, type ReviewPythonRunner } from './pythonWorker'
 import { REPO_ROOT } from './paths'
+import { createWriteProgress } from './writeProgress'
 import { T } from '../src/texts'
 
 const ROOT = REPO_ROOT
@@ -24,6 +25,7 @@ const AUDIO_ERROR_STATUS: Record<string, number> = { UNKNOWN_TRACK: 404, NO_AUDI
 // The audio player re-checks the extension: the path comes from the `preview` command, where non-audio/mock
 // tracks are valid.
 const AUDIO_EXTENSIONS = ['.wav', '.mp3', '.flac', '.m4a', '.aiff', '.aif', '.ogg']
+const writeProgress = createWriteProgress()
 const runPython: RunPython = (command, payload) =>
   new Promise((resolve, reject) => {
     if (!existsSync(PYTHON)) return reject(new Error(`python_not_found: ${PYTHON}`))
@@ -34,6 +36,10 @@ const runPython: RunPython = (command, payload) =>
         reject(new Error(err ? `${String(err)} ${stderr}` : `unparseable_output: ${stdout.slice(0, 200)}`))
       }
     })
+    if (command === 'write' && (payload as { confirm?: unknown }).confirm === true) {
+      writeProgress.reset()
+      child.stderr?.on('data', (d) => writeProgress.feed(String(d)))
+    }
     child.stdin?.end(JSON.stringify(payload))
   })
 
@@ -211,7 +217,7 @@ export interface ReviewApi {
 /** The review API independent of Vite (devserver/phaApi.ts chains it with the others). One per server: creating a
  * new one shuts the previous runner down - on a Vite restart the new server is configured before the old one closes. */
 export function createReviewApi(options: ReviewApiOptions = {}): ReviewApi {
-  const handler = createReviewHandler({ runPython: (command, payload) => reviewRunner.runPython(command, payload) })
+  const handler = createReviewHandler({ runPython: (command, payload) => reviewRunner.runPython(command, payload), progress: writeProgress.read })
   void reviewRunner.close()
   const switchEnv = options.pythonWorkers !== undefined ? { PHA_PYTHON_WORKERS: options.pythonWorkers } : process.env
   const runner = (options.createRunner ?? createReviewRunner)(switchEnv)

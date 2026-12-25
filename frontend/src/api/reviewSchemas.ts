@@ -170,6 +170,25 @@ export const WriteResponseSchema = z.object({
 })
 export type WriteResponse = z.infer<typeof WriteResponseSchema>
 
+// "Listos para escribir": each track today and as the write will leave it, from the writer's own plan
+const StripSchema = z.array(z.object({ ms: num, color: strNull }))
+const TrackSideSchema = z.object({ strip: StripSchema, sections: z.array(z.object({ name: str, ms: num })) })
+export const WriteScreenSchema = z.object({
+  tracks: z.array(z.object({
+    key: str, contentId: str, name: str, status: str, reasons: z.array(str), durationMs: num,
+    kind: z.enum(['new', 'change']),
+    today: TrackSideSchema, after: TrackSideSchema,
+    changes: z.array(z.object({ kind: z.enum(['moved', 'colour', 'added', 'removed', 'comment']), ms: num, toMs: num.optional(), from: strNull.optional(), to: strNull.optional() })),
+    sectionChanges: z.array(z.object({ kind: z.enum(['moved', 'colour', 'added', 'removed']), section: str, ms: num, toMs: num.optional() })),
+    cueCount: num, sectionCount: num,
+  })),
+  rekordboxOpen: z.boolean(),
+})
+
+export type WriteTrack = z.infer<typeof WriteScreenSchema>['tracks'][number]
+export const RekordboxOpenSchema = z.object({ rekordboxOpen: z.boolean() })
+export const WriteProgressSchema = z.object({ run: num, phase: z.enum(['copy', 'write', 'review']).nullable(), verified: z.array(str) })
+
 // "Deshacer la última escritura": what it would undo (null = nothing), and the result
 export const LastWriteSchema = z.object({
   lastWrite: z.object({ writtenAt: str, tracks: z.array(z.object({ contentId: str, name: str })) }).nullable(),
@@ -333,7 +352,12 @@ export const LoopDecisionSchema = z.looseObject({ decision: z.looseObject({}) })
 export const LoopWriteSchema = z.object({
   dryRun: z.boolean(),
   folder: str,
-  playlists: z.array(z.object({ loop: LoopKeySchema, name: str, status: str, added: num, removed: num, removedTitles: z.array(str), addedTitles: z.array(str), renamedFrom: strNull })),
+  playlists: z.array(z.object({ loop: LoopKeySchema, name: str, status: str, added: num, removed: num, removedTitles: z.array(str), addedTitles: z.array(str), renamedFrom: strNull,
+    addedIds: z.array(str), removedIds: z.array(str) })),
+  // what to send back as `expected` to write exactly this
+  lists: z.record(str, z.array(str)),
+  // the tracks that change and are not rows of the screen: how they look in Rekordbox today
+  others: z.record(str, z.object({ name: str, durationMs: num, strip: z.array(z.object({ ms: num, color: strNull })) })),
   backup: strNull,
 })
 export type LoopWriteReport = z.infer<typeof LoopWriteSchema>

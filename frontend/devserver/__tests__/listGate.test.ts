@@ -24,3 +24,12 @@ void test('a list is shown unless a save ran at any moment between asking for it
   second()
   assert.ok(gate.asking()())
 })
+
+void test('when two reads overlap only the last one asked counts, whichever arrives first', () => {
+  const gate = listGate()
+  const older = gate.latest()
+  assert.ok(older(), 'nothing newer yet')
+  const newer = gate.latest()
+  assert.ok(!older(), 'the older read is ignored even if it arrives last')
+  assert.ok(newer())
+})

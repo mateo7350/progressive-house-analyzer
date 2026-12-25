@@ -6,11 +6,15 @@ export interface ListGate {
   saving: () => () => void
   /** Call when a list is asked for; the function it returns says, on arrival, whether it can be shown. */
   asking: () => () => boolean
+  /** Call when a list is asked for; the function it returns says whether no newer one has been asked for since: only the
+   *  last one asked decides what shows and when the reading is over, whatever order they arrive in. */
+  latest: () => () => boolean
 }
 
 export function listGate(): ListGate {
   let running = 0
   let finished = 0
+  let asked = 0
   return {
     saving: () => {
       running++
@@ -19,6 +23,10 @@ export function listGate(): ListGate {
     asking: () => {
       const before = finished
       return () => running === 0 && finished === before
+    },
+    latest: () => {
+      const mine = ++asked
+      return () => mine === asked
     },
   }
 }

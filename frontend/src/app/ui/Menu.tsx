@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type KeyboardEvent, type ReactNode } from 'react'
 import { Button } from './Button'
 
-export type MenuItem = { id: string; label: string; icon?: ComponentType<{ size?: number }> | undefined; onSelect: () => void }
+export type MenuItem = { id: string; label: string; detail?: string | undefined; icon?: ComponentType<{ size?: number }> | undefined; onSelect: () => void }
 
 const ITEMS = '[role="menuitem"]'
 /** Where each key takes the focus, from the item that has it. */
@@ -38,9 +38,9 @@ export function Menu({ label, trigger, items, ...rest }: { label: string; trigge
         <>
           <div className="pha-menu-outside" onClick={() => setOpen(false)} />
           <div ref={box} role="menu" aria-label={label} className="pha-menu" onKeyDown={onKeyDown}>
-            {items.map(({ id, label: text, icon: Icon, onSelect }) => (
+            {items.map(({ id, label: text, detail, icon: Icon, onSelect }) => (
               <button type="button" role="menuitem" key={id} data-menu={id} className="pha-menu-item" onClick={() => { setOpen(false); onSelect() }}>
-                {Icon && <Icon size={14} />}{text}
+                {Icon && <Icon size={14} />}{detail ? <span className="pha-menu-two">{text}<small>{detail}</small></span> : text}
               </button>
             ))}
           </div>

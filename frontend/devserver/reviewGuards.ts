@@ -298,12 +298,14 @@ export function checkWriteRequest(body: WriteBody, registry: PreviewRegistry): {
 function relay(result: Record<string, unknown>): ReviewResponse {
   if (result.ok === false) {
     const code = String(result.error ?? 'INTERNAL')
-    return { status: ERROR_STATUS[code] ?? 500, body: { ok: false, error: code, message: String(result.message ?? MESSAGES_ES.pythonFailed) } }
+    // a failed write says whether Rekordbox was CHECKED to be as before
+    const checked = typeof result.unchanged === 'boolean' ? { unchanged: result.unchanged } : {}
+    return { status: ERROR_STATUS[code] ?? 500, body: { ok: false, error: code, message: String(result.message ?? MESSAGES_ES.pythonFailed), ...checked } }
   }
   return { status: 200, body: result }
 }
 
-export function createReviewHandler(deps: { runPython: RunPython; registry?: PreviewRegistry }) {
+export function createReviewHandler(deps: { runPython: RunPython; registry?: PreviewRegistry; progress?: () => object }) {
   const registry = deps.registry ?? new PreviewRegistry()
   const safe = async (command: string, payload: Record<string, unknown>): Promise<ReviewResponse> => {
     try {
@@ -324,6 +326,9 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'health' && method === 'GET') return safe('health', {})
       if (route === 'loop-playlists-state' && method === 'GET') return safe('loop-playlists-state', {})
       if (route === 'last-write' && method === 'GET') return safe('last-write', {})
+      if (route === 'rekordbox-open' && method === 'GET') return safe('rekordbox-open', {})
+      // the steps of the write that is running (no Python: it is busy writing)
+      if (route === 'write-progress' && method === 'GET') return { status: 200, body: { ok: true, run: 0, phase: null, verified: [], ...deps.progress?.() } }
       if (route === 'question-list' && method === 'GET') {
         // 2026-11-13 (contrato único, real bug found running the app for real after today's backend
         // rewrite): this used to default an ABSENT kind to 'vocal' via parseQuestionKind() - correct for
@@ -380,6 +385,11 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         if (!d.ok) return { status: 400, body: { ok: false, error: d.error, message: d.message } }
         // an automated browser (a test driving the screen) is told apart so its answers never reach the real store
         return safe('decision', body.automated === true ? { ...d.payload, automated: true } : d.payload)
+      }
+      if (route === 'write-screen') {
+        const keys = validateKeyList(body.keys)
+        if (!keys.ok) return { status: 400, body: { ok: false, error: keys.error, message: keys.message } }
+        return safe('write-screen', { keys: keys.keys })
       }
       if (route === 'write') {
         const check = checkWriteRequest(body as WriteBody, registry)
@@ -451,10 +461,16 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         const exp = body.expected as Record<string, unknown> | null | undefined
         const expectedOk = typeof exp === 'object' && exp !== null && !Array.isArray(exp) && Object.keys(exp).length <= 7
           && Object.entries(exp).every(([k, v]) => /^([0-5]|sin_armonia)$/.test(k) && ids(v))
-        if (!expectedOk) return { status: 400, body: { ok: false, error: 'BAD_REQUEST', message: T.server.reviewGuards.pedidoDePlaylistsDeLoopsInvalido } }
-        if (body.dryRun === true) return safe('loop-playlists-write', { expected: exp, dryRun: true })
+        const bad = { status: 400, body: { ok: false, error: 'BAD_REQUEST', message: T.server.reviewGuards.pedidoDePlaylistsDeLoopsInvalido } }
+        // `frozen`: ready tracks left unmarked, which stay in the playlists as they are; `listed`: the rows on screen
+        const frozen = body.frozen ?? []
+        const listed = body.listed
+        if (!ids(frozen) || (listed !== undefined && !ids(listed))) return bad
+        const extra = { ...(frozen.length ? { frozen } : {}), ...(listed === undefined ? {} : { listed }) }
+        if (body.dryRun === true) return safe('loop-playlists-write', { ...(expectedOk ? { expected: exp } : {}), ...extra, dryRun: true })
+        if (!expectedOk) return bad
         if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNoSeEscribieronLoops } }
-        return safe('loop-playlists-write', { expected: exp, confirm: true })
+        return safe('loop-playlists-write', { expected: exp, ...extra, confirm: true })
       }
       if (route === 'forget-batch') {
         const keys = validateKeyList(body.keys)

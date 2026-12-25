@@ -52,6 +52,7 @@ import review_questions_v1 as rqv  # noqa: E402
 import rekordbox_adapter_v1 as radapt  # noqa: E402
 import harm_grid_export_v1 as hgx  # noqa: E402
 import harm_preview_panel_v1 as hpp  # noqa: E402
+import write_screen_v1 as wsv  # noqa: E402
 import harmonic_comment_v1 as hc  # noqa: E402
 import section_hotcues_v1 as shc  # noqa: E402 - also puts the repo root on sys.path
 import text_names_v1 as text_names  # noqa: E402
@@ -781,6 +782,14 @@ def _require_fingerprints(keys: list[str], fingerprints: dict) -> None:
         raise ApiError("FINGERPRINT_REQUIRED", TXT.review_api.falta_la_huella_del_plan)
 
 
+PROGRESS_PREFIX = "PHA_PROGRESS "
+
+
+def _report_progress(phase: str, content_id: str | None = None) -> None:
+    """One line on stderr per real step of a write (stdout carries the answer); the dev server keeps the last state."""
+    print(PROGRESS_PREFIX + json.dumps({"phase": phase, "contentId": content_id}), file=sys.stderr, flush=True)
+
+
 def cmd_write(req: dict) -> dict:
     """Writes EXCLUSIVELY through harm_write_v1.real_run() - only VIGENTE HARM plans (B5 fingerprints). A
     key with no vigente plan is reported PENDIENTE_DE_ANALISIS, never written, never guessed from an old
@@ -844,13 +853,84 @@ def cmd_write(req: dict) -> dict:
             raise ApiError("SINGLE_TRACK_LIMIT",
                            TXT.review_api.hasta_confirmar_que_revisaste_el)
     _require_fingerprints(keys, fingerprints)  # the real write only ever runs for plans the user was shown
-    results = hw.real_run(content_ids)
+    reached = []
+
+    def progress(phase: str, content_id: str | None = None) -> None:
+        reached.append(phase)
+        _report_progress(phase, content_id)
+
+    try:
+        results = hw.real_run(content_ids, progress=progress)
+    except Exception as exc:
+        # "unchanged" only when checked by the writer, or when it never got as far as writing
+        return {"ok": False, "error": "WRITE_FAILED", "message": str(exc)[:400],
+                "unchanged": getattr(exc, "pha_unchanged", "write" not in reached)}
     written = {k: v for k, v in results.items() if v["status"] == "WRITTEN"}
     pendientes = {k: v for k, v in results.items() if v["status"] != "WRITTEN"}
     return {"ok": True, "dryRun": False, "results": results, "writtenCount": len(written),
             "pendingCount": len(pendientes),
             "message": (TXT.review_api.se_escribio_tema_s_en(len(written)) if written else
                         TXT.review_api.nada_se_escribio_ningun_tema)}
+
+
+def _colour_name(color) -> str | None:
+    """DjmdCue.Color -> its name; None for a cue without one (a person's own cue can have none)."""
+    return pl.CUE_COLOR_NAMES[color] if isinstance(color, int) and 0 <= color < len(pl.CUE_COLOR_NAMES) else None
+
+
+def cmd_write_screen(req: dict) -> dict:
+    """What "Listos para escribir" draws, read-only: for each track, its cues today, how they will be after the write
+    and what changes. All of it comes out of ONE harm_write_v1 planning, the same one the write runs."""
+    keys = [str(k) for k in req.get("keys") or []]
+    db, tables, pid = _open_db()
+    try:
+        chosen, lengths = {}, {}
+        for k in keys:
+            t = _resolve(db, tables, k)
+            if t.get("content_id"):
+                cid = str(t["content_id"])
+                chosen[cid] = (k, t.get("track"))
+                tr, _err = sync._find_track(db.session, tables, t)
+                lengths[cid] = int(getattr(tr, "Length", 0) or 0) * 1000
+    finally:
+        _close(db)
+    adapter = radapt.RealRekordboxAdapter(DB)
+    adapter.prefetch_memory_cues(chosen)
+    results = hw.preview_real_write(list(chosen), adapter=adapter, db_path=DB)
+    out = []
+    for cid, (key, name) in chosen.items():
+        result = results[cid]
+        plan = result.get("write_plan") or {}
+        memory, hot = adapter.get_memory_cues(cid), adapter.get_hot_cues(cid)
+        snapshot = radapt.load_write_snapshot(cid) or {}
+        written_before = bool(plan.get("delete") or (plan.get("hot") or {}).get("delete")
+                              or snapshot.get("cues") or snapshot.get("hot_cues"))
+        out.append({"key": key, "contentId": cid, "name": name, "status": result["status"],
+                    "reasons": result.get("reasons", []), "durationMs": lengths.get(cid, 0),
+                    **wsv.track_view(memory, hot, plan, written_before, _colour_name, snapshot.get("hot_cues") or [])})
+    return {"ok": True, "tracks": out, "rekordboxOpen": bool(pid())}
+
+
+def cmd_rekordbox_open(req: dict) -> dict:
+    """Only whether Rekordbox is running: the write screen asks every few seconds."""
+    return {"ok": True, "rekordboxOpen": bool(sync._db_modules()[2]())}
+
+
+def _strips_of(content_ids: list[str]) -> dict[str, dict]:
+    """{content_id: {name, durationMs, strip}} of tracks as they are in Rekordbox now (read-only)."""
+    if not content_ids:
+        return {}
+    adapter = radapt.RealRekordboxAdapter(DB)
+    adapter.prefetch_memory_cues(content_ids)
+    db, tables, _ = _open_db()
+    try:
+        rows = {c: db.session.query(tables.DjmdContent).filter_by(ID=c).first() for c in content_ids}
+        heads = {c: (r.Title if r is not None and r.Title else c, int(getattr(r, "Length", 0) or 0) * 1000)
+                 for c, r in rows.items()}
+    finally:
+        _close(db)
+    return {c: {"name": text_names.fix_mojibake(n), "durationMs": ms, "strip": wsv.strip(adapter.get_memory_cues(c), _colour_name)}
+            for c, (n, ms) in heads.items()}
 
 
 def _track_names(content_ids: list[str]) -> dict[str, str]:
@@ -1312,17 +1392,23 @@ def cmd_loop_playlists_write(req: dict) -> dict:
     """Writes the folder "Loops" and its playlists, through loop_playlists_write_v1 (backup, one transaction, verified
     before and after the commit). `dryRun: true` only reports what would change (what is added, what is taken out). A real
     write needs confirm:true, Rekordbox closed and `expected` = the lists the person saw: if they are different now, nothing
-    is written."""
+    is written.
+
+    `frozen`: tracks that are ready to be written and were left unmarked - they stay in the playlists exactly as they are.
+    The dry run answers the lists to send back as `expected` and, for the tracks that change and are not in `listed`, how
+    they look in Rekordbox today."""
+    dry = req.get("dryRun") is True
     expected = req.get("expected")
     ok = isinstance(expected, dict) and all(isinstance(v, list) and all(isinstance(i, str) and i for i in v) for v in expected.values())
-    if not ok:
+    if not ok and not dry:
         raise ApiError("BAD_REQUEST", TXT.review_api.lp_pedido_invalido)
-    dry = req.get("dryRun") is True
+    frozen = {str(i) for i in req.get("frozen") or []}
     if not dry and req.get("confirm") is not True:
         raise ApiError("CONFIRM_REQUIRED", TXT.review_api.lp_falta_confirmacion)
     tracks, _not_judged, in_rekordbox, _error = _loop_playlists_now()
-    desired = lpa.desired(tracks, in_rekordbox)[1]
-    if {str(k): v for k, v in desired.items()} != expected:
+    desired = lpa.desired(tracks, in_rekordbox, frozen=frozen)[1]
+    lists = {str(k): v for k, v in desired.items()}
+    if ok and lists != expected:
         raise ApiError("PLAYLISTS_CHANGED", TXT.review_api.lp_cambiaron)
     refusals = {"REKORDBOX_OPEN": TXT.review_api.lp_cerra_rekordbox, "REKORDBOX_OPEN_BEFORE_COMMIT": TXT.review_api.lp_cerra_rekordbox,
                 "FOLDER_NAME_TAKEN": TXT.review_api.lp_carpeta_ocupada, "FOLDER_GONE": TXT.review_api.lp_carpeta_borrada}
@@ -1333,14 +1419,20 @@ def cmd_loop_playlists_write(req: dict) -> dict:
     if not dry and not report["passed"]:
         raise ApiError("READBACK_MISMATCH", TXT.review_api.lp_verificacion_fallo + "; ".join(report["post_problems"][:5]))
     items = [{"loop": i["loop"], "name": i["name"], "status": i["status"], "added": len(i["added"]), "removed": len(i["removed"]),
-              "removedTitles": i["removed_titles"], "addedTitles": i["added_titles"], "renamedFrom": (i.get("rename") or {}).get("from")} for i in report["plan"]["items"]]
+              "removedTitles": i["removed_titles"], "addedTitles": i["added_titles"], "renamedFrom": (i.get("rename") or {}).get("from"),
+              "addedIds": i["added"], "removedIds": i["removed"]} for i in report["plan"]["items"]]
+    others = {}
+    if dry and isinstance(req.get("listed"), list):
+        listed = {str(i) for i in req["listed"]}
+        others = _strips_of(sorted({c for i in items for c in [*i["addedIds"], *i["removedIds"]]} - listed))
     return {"ok": True, "dryRun": dry, "folder": report["plan"]["folder"]["action"], "playlists": items,
-            "backup": report.get("backup")}
+            "lists": lists, "others": others, "backup": report.get("backup")}
 
 
 COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd_preview,
             "decision": cmd_decision, "fix-grid": cmd_fix_grid, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
+            "write-screen": cmd_write_screen, "rekordbox-open": cmd_rekordbox_open,
             "last-write": cmd_last_write, "undo-write": cmd_undo_write,
             
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit, "playlist-create": cmd_playlist_create, "playlist-add": cmd_playlist_add, "loop-playlists-state": cmd_loop_playlists_state, "loop-playlists-decide": cmd_loop_playlists_decide, "loop-playlists-write": cmd_loop_playlists_write,
@@ -1362,6 +1454,8 @@ def main(argv=None) -> int:
         result = cmd(json.loads(raw) if raw else {})
     except ApiError as exc:
         result = {"ok": False, "error": exc.code, "message": exc.message}
+        if argv[0] == "write":  # a refusal always comes before anything is written
+            result["unchanged"] = True
     except Exception as exc:  # never leak a traceback to the UI
         result = {"ok": False, "error": "INTERNAL", "message": f"Error interno: {str(exc)[:300]}"}
     print(json.dumps(result, ensure_ascii=False, default=str))

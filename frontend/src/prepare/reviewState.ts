@@ -29,11 +29,8 @@ export interface ReviewState {
   undeleteCue: (key: string, contentId: string, decisionId: string) => Promise<boolean>
   cueBusy: boolean
   /** True only when something was written. */
-  writeKeys: (keys: string[]) => Promise<boolean>
+  writeKeys: (keys: string[]) => Promise<WriteOutcome>
   writing: boolean
-  lastWrite: (WriteResponse & { keys: string[] }) | null
-  /** Drops the "Escrito en Rekordbox" box once that write has been undone. */
-  clearLastWrite: () => void
   /** «Sacar track»: drops the tracks from the local list at once (they are already gone, verified) - no refresh(). */
   removeEntries: (keys: string[]) => void
   /** Call when something starts being saved, and what it returns when the server has answered: a list read meanwhile is
@@ -42,6 +39,9 @@ export interface ReviewState {
   /** contentId -> what is being saved for it, until the list shows the result. */
   work: Record<string, Work>
 }
+
+/** `unchanged`: Rekordbox is known to hold what it held before. */
+type WriteOutcome = { ok: true; response: WriteResponse } | { ok: false; message: string; unchanged: boolean }
 
 export interface Work {
   what: 'secciones' | 'respuesta' | 'deshacer' | 'cambio'
@@ -76,7 +76,6 @@ export function useReviewState(): ReviewState {
   const [previews, setPreviews] = useState<Record<string, ReviewPreview>>({})
   const [previewErrors, setPreviewErrors] = useState<Record<string, string>>({})
   const [writing, setWriting] = useState(false)
-  const [lastWrite, setLastWrite] = useState<ReviewState['lastWrite']>(null)
   const [gate] = useState(listGate)
   const [work, setWork] = useState<Record<string, Work>>({})
   const holdList = useCallback<Hold>((contentId, what) => {
@@ -90,8 +89,10 @@ export function useReviewState(): ReviewState {
   const refresh = useCallback(async () => {
     setLoading(true)
     setError(null)
+    const latest = gate.latest()
     const usable = gate.asking()
     const res = await reviewApi.list()
+    if (!latest()) return // a newer read is on its way (two can overlap: after a write, then an undo)
     if (!usable()) { setLoading(false); return }
     if (res.ok) {
       setEntries(res.data.tracks)
@@ -140,12 +141,12 @@ export function useReviewState(): ReviewState {
   const deleteCue = useCallback((key: string, seconds: number) => cueEdit(key, () => reviewApi.deleteCue(key, seconds)), [cueEdit])
   const undeleteCue = useCallback((key: string, contentId: string, decisionId: string) => cueEdit(key, () => reviewApi.undeleteCue(contentId, decisionId)), [cueEdit])
 
-  const writeKeys = useCallback(async (keys: string[]): Promise<boolean> => {
-    const no = (why: string) => { setNotice(why); return false }
+  const writeKeys = useCallback(async (keys: string[]): Promise<WriteOutcome> => {
+    // nothing was sent to the writer yet: Rekordbox is as it was
+    const no = (message: string): WriteOutcome => ({ ok: false, message, unchanged: true })
     // Last line of defence, whatever button called this: never write while a cue change is still being saved.
     if (cueBusyRef.current) return no(T.prepare.reviewSection.esperaSeEstaGuardandoUn)
     setWriting(true)
-    setNotice(null)
     try {
       let hashes: Record<string, string> = {}
       const onlyKey = keys.length === 1 ? keys[0] : undefined
@@ -168,18 +169,14 @@ export function useReviewState(): ReviewState {
       }
       // Phase 2: the real write (harm_write_v1.real_run), with the same fingerprints.
       const res = await reviewApi.write(keys, hashes)
-      if (!res.ok) return no(res.message)
-      setLastWrite({ ...res.data, keys })
-      setNotice(res.data.message)
-      await refresh()
-      await Promise.all(keys.map((k) => loadPreview(k)))
-      return res.data.writtenCount > 0
+      // not told = not checked (the server stopped answering): never claimed
+      if (!res.ok) return { ok: false, message: res.message, unchanged: res.unchanged === true }
+      void refresh().then(() => Promise.all(keys.map((k) => loadPreview(k))))
+      return { ok: true, response: res.data }
     } finally {
       setWriting(false)
     }
   }, [previews, refresh, loadPreview])
-
-  const clearLastWrite = useCallback(() => setLastWrite(null), [])
 
   // «Sacar track»: the tracks are already gone (verified) by the time this runs - just drop them from the local list,
   // like every other mutation here, instead of a full refresh() (spawns Python, re-reads everything).
@@ -190,7 +187,7 @@ export function useReviewState(): ReviewState {
     setSelectedKey((k) => (k !== null && gone.has(k) ? null : k))
   }, [])
 
-  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, loaded, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, deleteCue, undeleteCue, cueBusy, writeKeys, writing, lastWrite, clearLastWrite, removeEntries, holdList, work }
+  return { entries, groups, playlistsAvailable, rekordboxOpen, loading, loaded, error, notice, selectedKey, select: setSelectedKey, refresh, previews, previewErrors, loadPreview, deleteCue, undeleteCue, cueBusy, writeKeys, writing, removeEntries, holdList, work }
 }
 
 // ------------------------------------------------------------------ questions

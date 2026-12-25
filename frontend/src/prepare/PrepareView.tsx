@@ -89,7 +89,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   }
 
   // ---- loop playlists: only read when a screen shows them -------------------------------------------------------
-  const loops = useLoopState((writeView && !open) || openRow?.progress.step === 'completo')
+  const loops = useLoopState(openRow?.progress.step === 'completo')
   const loopNames = !open ? null : loops.state
     ? loops.state.playlists.filter((p) => p.willBeCreated && p.entries.some((e) => e.contentId === open.contentId)).map((p) => p.name)
     : loops.error ? [] : null
@@ -140,8 +140,8 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   return (
     <div style={pageContentStyle}>
       {writeView ? (
-        <WriteScreen tracks={ready} staged={rows.filter((r) => r.progress.group === 'completos').length < 10} review={review} loops={loops} onBack={toList} onOpen={(key) => { setWriteView(false); openTrack(key) }}
-          onUndone={() => void dudas.refresh()} />
+        <WriteScreen tracks={ready} nothingNewWritten={!rows.some((r) => r.progress.group === 'completos' && r.entry.source === 'new')} review={review} onBack={toList} onOpen={(key) => { setWriteView(false); openTrack(key) }}
+          onUndone={() => void dudas.refresh()} onMissing={() => { toList(); setTab('falta') }} />
       ) : (
         <>
           <SectionHeader title={T.prepare.preparar.titulo} />

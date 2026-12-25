@@ -289,6 +289,39 @@ class ForcedMidTransactionFailureRollsBackCompletelyTests(RealRunContractTestBas
         self.assertIsNone(hw._read_intent_log())  # cleared on failure, never left dangling
 
 
+class ProgressAndFailureReportTests(RealRunContractTestBase):
+    """What «Listos para escribir» shows while and after a write comes from the writer, never from a timer or a guess."""
+
+    def test_the_steps_are_reported_as_they_happen(self):
+        content_id = self._a_real_content_id()
+        _set_live_pha_cues(self.db_path, content_id, [])
+        self._give_vigente_plan(content_id)
+        steps = []
+        hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path,
+                    progress=lambda phase, cid=None: steps.append((phase, cid)))
+        self.assertEqual(steps, [("copy", None), ("write", None), ("review", None), ("verified", str(content_id))])
+
+    def test_a_write_that_rolls_back_says_it_was_checked_and_nothing_changed(self):
+        content_id = self._a_real_content_id()
+        _set_live_pha_cues(self.db_path, content_id, [])
+        bad_plan = {"content_id": content_id, "delete": [{"in_ms": 999999, "color": 1, "comment": "PHA 100"}],
+                    "insert": [{"in_ms": 777, "color": 2, "comment": "PHA 200"}]}
+        with self.assertRaises(hw.WriteIntentMismatch) as cm:
+            hw.replace_pha_cues_transactional(self.db_path, [bad_plan], self.snapshot_dir)
+        self.assertIs(cm.exception.pha_unchanged, True)
+
+    def test_a_failure_after_the_commit_never_says_nothing_changed(self):
+        content_id = self._a_real_content_id()
+        _set_live_pha_cues(self.db_path, content_id, [])
+        self._give_vigente_plan(content_id)
+        import unittest.mock as mock
+        with mock.patch.object(hw, "_confirm_persisted", side_effect=hw.PersistenceUnconfirmed("x")):
+            with self.assertRaises(hw.PersistenceUnconfirmed) as cm:
+                hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
+        hw.release_lock()
+        self.assertIs(cm.exception.pha_unchanged, False)
+
+
 class RekordboxOpenRefusesToWriteTests(RealRunContractTestBase):
     def test_refuses_with_a_clear_reason_when_rekordbox_is_open(self):
         content_id = self._a_real_content_id()

@@ -246,6 +246,38 @@ async function main() {
     assert.match(String(res!.body.message), /No pude consultar Rekordbox/)
   })
 
+  await test('loop-playlists-write: the unmarked tracks travel with it, and a dry run needs no lists at all', async () => {
+    const { handler, calls } = makeHandler({ 'loop-playlists-write': { ok: true } })
+    const url = '/api/rekordbox-review/loop-playlists-write'
+    assert.equal((await handler.handle('POST', url, q(), { dryRun: true, frozen: ['3'], listed: ['3', '4'] }))!.status, 200)
+    assert.deepEqual(calls[0], { command: 'loop-playlists-write', payload: { frozen: ['3'], listed: ['3', '4'], dryRun: true } })
+    const expected = { '0': ['1'] }
+    assert.equal((await handler.handle('POST', url, q(), { expected, frozen: ['3'], confirm: true }))!.status, 200)
+    assert.deepEqual(calls[1], { command: 'loop-playlists-write', payload: { expected, frozen: ['3'], confirm: true } })
+    for (const bad of [{ frozen: 'a', dryRun: true }, { listed: ['a b'], dryRun: true }, { frozen: [1], expected, confirm: true }]) {
+      assert.equal((await handler.handle('POST', url, q(), bad))!.status, 400, JSON.stringify(bad))
+    }
+    assert.equal(calls.length, 2)
+  })
+
+  await test('the write screen: its tracks need valid keys; open/closed and the progress of a write are read without writing', async () => {
+    const { handler, calls } = makeHandler({ 'write-screen': { ok: true }, 'rekordbox-open': { ok: true, rekordboxOpen: false } })
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/write-screen', q(), { keys: [] }))!.status, 400)
+    assert.equal((await handler.handle('POST', '/api/rekordbox-review/write-screen', q(), { keys: ['1'], confirm: true }))!.status, 200)
+    assert.equal((await handler.handle('GET', '/api/rekordbox-review/rekordbox-open', q(), {}))!.status, 200)
+    assert.deepEqual(calls.map((c) => [c.command, c.payload]), [['write-screen', { keys: ['1'] }], ['rekordbox-open', {}]])
+    const progress = (await handler.handle('GET', '/api/rekordbox-review/write-progress', q(), {}))!
+    assert.deepEqual(progress.body, { ok: true, run: 0, phase: null, verified: [] })
+    assert.equal(calls.length, 2, 'no Python for the progress: it is busy writing')
+  })
+
+  await test('a failed write says whether Rekordbox was checked to be as before', async () => {
+    const { handler } = makeHandler({ write: { ok: false, error: 'WRITE_FAILED', message: 'x', unchanged: true } })
+    handler.registry.record('1', 'h')
+    const res = (await handler.handle('POST', '/api/rekordbox-review/write', q(), { keys: ['1'], previewHashes: { '1': 'h' }, confirm: true }))!
+    assert.equal((res.body as { unchanged?: boolean }).unchanged, true)
+  })
+
   await test('forget-batch: validates the keys before Python; a track still in Rekordbox only with the explicit flag', async () => {
     const { handler, calls } = makeHandler({ 'forget-batch': { ok: true, tracks: [] } })
     assert.equal((await handler.handle('POST', '/api/rekordbox-review/forget-batch', q(), { keys: ['../evil'] }))!.status, 400)

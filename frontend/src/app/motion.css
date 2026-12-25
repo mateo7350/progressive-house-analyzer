@@ -183,6 +183,11 @@ tbody tr:hover {
   color: var(--pha-text); font-size: 13px; text-align: left; cursor: pointer;
 }
 .pha-menu-item:hover, .pha-menu-item:focus-visible { background: var(--pha-hover); }
+.pha-menu-two { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+.pha-menu-two small { font-size: 12px; color: var(--pha-textFaint); }
+
+.pha-write-row { transition: background var(--pha-base) var(--pha-ease); }
+.pha-write-row:hover { background: var(--pha-raised); }
 
 .pha-dialog {
   box-sizing: border-box; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; overflow: auto;

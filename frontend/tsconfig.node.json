@@ -38,6 +38,7 @@
     "src/library/playlistOrderLogic.ts",
     "src/library/newPlaylistLogic.ts",
     "src/library/loopPlaylistsLogic.ts",
+    "src/prepare/writeScreenLogic.ts",
     "src/library/addToPlaylistLogic.ts",
     "src/texts/*.ts", "src/prepare/unsavedMarks.ts",
     "src/prepare/reviewWaveformAdapter.ts",

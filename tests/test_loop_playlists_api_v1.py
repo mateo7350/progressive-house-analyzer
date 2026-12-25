@@ -107,6 +107,17 @@ class State(unittest.TestCase):
         tracks, _ = lpa.load_tracks({}, self.inputs)
         self.assertEqual(lpa.desired(tracks, {"1"}, self.d / "dec", self.d / "st")[1][0], ["1"])
 
+    def test_a_ready_track_left_unmarked_stays_as_it_is_in_the_playlists(self):
+        tracks, _ = lpa.load_tracks({}, self.inputs)              # 1 is Naranja, 2 is Azul, neither written yet
+        lists = lpa.desired(tracks, self.HERE, self.d / "dec", self.d / "st", frozen={"2"})[1]
+        self.assertEqual((lists[0], lists[3]), (["1"], []))       # not written: it does not enter
+        self.written_naranja("1", "2")                            # 2 was written into Naranja; today it is Azul
+        frozen = lpa.desired(tracks, self.HERE, self.d / "dec", self.d / "st", frozen={"2"})
+        self.assertEqual((frozen[1][0], frozen[1][3], frozen[2]["2"]), (["1", "2"], [], lpa.HELD_UNMARKED))
+        self.assertEqual(lpa.desired(tracks, self.HERE, self.d / "dec", self.d / "st")[1][0], ["1"])  # marked: it moves
+        ld.decide(3, "2", ld.PIN, self.d / "dec")                 # a pin does not bring an unmarked track in either
+        self.assertEqual(lpa.desired(tracks, self.HERE, self.d / "dec", self.d / "st", frozen={"2"})[1][3], [])
+
 
 class Commands(unittest.TestCase):
     def setUp(self):
@@ -161,6 +172,9 @@ class Commands(unittest.TestCase):
             seen["apply"], seen["desired"] = apply, desired
             return {"plan": {"folder": {"action": "create"}, "items": [{"loop": 0, "name": "Naranja", "status": "create",
                     "added": ["1"], "removed": [], "removed_titles": [], "added_titles": ["Uno"]}]}}
+        original_strips = api._strips_of
+        api._strips_of = lambda ids: {i: {"name": "Uno", "durationMs": 1000, "strip": []} for i in ids}
+        self.addCleanup(setattr, api, "_strips_of", original_strips)
         api.lpw.write = fake
         self.addCleanup(setattr, api, "_loop_playlists_now", original)
         self.addCleanup(setattr, api.lpw, "write", writer)
@@ -170,6 +184,12 @@ class Commands(unittest.TestCase):
         out = api.cmd_loop_playlists_write({"expected": expected, "dryRun": True})
         self.assertEqual((seen["apply"], out["dryRun"], out["folder"], out["playlists"][0]["added"]), (False, True, "create", 1))
         self.assertEqual((out["playlists"][0]["addedTitles"], out["playlists"][0]["removedTitles"]), (["Uno"], []), "who enters and who leaves, by name")
+        self.assertEqual((out["playlists"][0]["addedIds"], out["others"], out["lists"]["0"]), (["1"], {}, ["1"]))
+        # without lists, and with the rows on screen: how the other tracks that change look today comes along
+        out = api.cmd_loop_playlists_write({"dryRun": True, "listed": []})
+        self.assertEqual(list(out["others"]), ["1"])
+        api.cmd_loop_playlists_write({"dryRun": True, "frozen": ["1"]})
+        self.assertEqual(seen["desired"].get(0, []), [], "an unmarked track does not enter")
 
 
 if __name__ == "__main__":

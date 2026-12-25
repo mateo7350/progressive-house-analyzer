@@ -29,7 +29,7 @@ import loop_playlists_write_v1 as lw  # noqa: E402
 AUDIO_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 BUILD_TIMEOUT_SECONDS = 600
 STALE = "viejo"  # the inputs are still older than the plan (the build could not run)
-HELD_DATA, HELD_SECTIONS = "datos", "secciones"
+HELD_DATA, HELD_SECTIONS, HELD_UNMARKED = "datos", "secciones", "desmarcado"
 
 
 def _run_build(path: Path) -> str | None:
@@ -71,14 +71,19 @@ def load_tracks(added: dict[str, str | None], inputs_path: Path | None = None) -
     return tracks, not_judged
 
 
-def desired(tracks: dict, in_rekordbox: set[str], decisions_dir: Path | None = None, state_dir: Path | None = None) -> tuple:
-    """(rule detail, {loop: ids the playlist should hold}, {content_id: why it is only held}, write state)."""
+def desired(tracks: dict, in_rekordbox: set[str], decisions_dir: Path | None = None, state_dir: Path | None = None,
+            frozen: set[str] | frozenset = frozenset()) -> tuple:
+    """(rule detail, {loop: ids the playlist should hold}, {content_id: why it is only held}, write state).
+    ``frozen``: ready tracks left out of this write; each stays in the playlists where PHA last wrote it, and only there."""
     written = lw.load_state(state_dir)
     manual = ld.manual_map(decisions_dir)
+    tracks = {k: v for k, v in tracks.items() if k not in frozen}
     detail = lp.build_playlists_detail(tracks, manual)
     held = {}
     for cid in sorted({c for ids in written.get("written", {}).values() for c in ids} & in_rekordbox):
-        if cid not in tracks:
+        if cid in frozen:
+            held[cid] = HELD_UNMARKED
+        elif cid not in tracks:
             held[cid] = HELD_DATA
         elif not tracks[cid]["sections_complete"]:
             held[cid] = HELD_SECTIONS

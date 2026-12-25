@@ -1,68 +1,53 @@
-// "Deshacer la última escritura": puts back what PHA's last write replaced, on the tracks it touched. Asks before
-// doing it, since it writes Rekordbox. Everything it decides lives in harm_write_v1.undo_recorded_write().
+// "Deshacer la última escritura": puts back what PHA's last write replaced, on the tracks it touched. Asks before doing
+// it, since it writes Rekordbox. Everything it decides lives in harm_write_v1.undo_recorded_write().
 import { useEffect, useState } from 'react'
-import { colors } from '../app/theme'
 import { reviewApi, type LastWrite } from './reviewApi'
-import { T } from '../texts'
+import { Dialog } from '../app/ui/Dialog'
 import { Button } from '../app/ui/Button'
+import { T } from '../texts'
 
-
-export function UndoLastWrite({ rekordboxOpen, writing, writeMarker, onUndone }: {
-  rekordboxOpen: boolean
-  writing: boolean
-  /** changes after every write from this screen, so the button is re-read */
-  writeMarker: unknown
-  onUndone: (contentIds: string[]) => void
-}) {
+/** The last write that can be undone. `marker` changes after every write or undo from the screen, so it is read again. */
+export function useLastWrite(marker: unknown): LastWrite | null {
   const [last, setLast] = useState<LastWrite | null>(null)
-  const [asking, setAsking] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
-  const [reads, setReads] = useState(0)
-
   useEffect(() => {
     let alive = true
     void reviewApi.lastWrite().then((r) => { if (alive) setLast(r.ok ? r.data.lastWrite : null) })
     return () => { alive = false }
-  }, [writeMarker, writing, reads])
+  }, [marker])
+  return last
+}
 
-  async function undo(shown: LastWrite) {
+export function UndoDialog({ last, rekordboxOpen, onClose, onDone }: {
+  last: LastWrite
+  rekordboxOpen: boolean
+  onClose: () => void
+  /** `message`: what happened, as the writer says it. */
+  onDone: (ok: boolean, message: string) => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const t = T.prepare.undoLastWrite
+  const n = last.tracks.length
+
+  async function undo() {
     setBusy(true)
-    const res = await reviewApi.undoWrite(shown.writtenAt)
+    const res = await reviewApi.undoWrite(last.writtenAt)
     setBusy(false)
-    setAsking(false)
-    setMessage(res.ok ? res.data.message : res.message)
-    setReads((n) => n + 1)
-    if (res.ok) onUndone(shown.tracks.map((t) => t.contentId))
+    onDone(res.ok, res.ok ? res.data.message : res.message)
   }
 
-  if (!last && !message) return null
-  const blocked = rekordboxOpen || writing || busy
-  const n = last?.tracks.length ?? 0
   return (
-    <div data-undo-write style={{ marginBottom: 8, fontSize: 11.5, lineHeight: 1.6, color: colors.text }}>
-      {last && !asking && (
-        <Button data-undo-write-open small disabled={blocked}
-          title={rekordboxOpen ? T.prepare.undoLastWrite.cerraRekordboxParaDeshacer : undefined}
-          onClick={() => { setMessage(null); setAsking(true) }}>
-          {T.prepare.undoLastWrite.deshacerLaUltimaEscritura2(n, T.common.elegir.temaTemas(n === 1), new Date(last.writtenAt).toLocaleString('es-AR', { hour12: false }))}
-        </Button>
-      )}
-      {last && asking && (
-        <div role="dialog" aria-label={T.prepare.undoLastWrite.deshacerLaUltimaEscritura} style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 8, padding: '8px 10px' }}>
-          <div>{T.prepare.undoLastWrite.en}{n === 1 ? T.prepare.undoLastWrite.esteTema : T.prepare.undoLastWrite.estosTemas}{T.prepare.undoLastWrite.losCuesYHotCues}</div>
-          <ul style={{ margin: '4px 0', paddingLeft: 18, maxHeight: 120, overflowY: 'auto' }}>
-            {last.tracks.map((t) => <li key={t.contentId}>{t.name}</li>)}
-          </ul>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button data-undo-write-confirm kind="primary" small disabled={blocked} onClick={() => void undo(last)}>
-              {busy ? T.prepare.undoLastWrite.deshaciendo : T.prepare.undoLastWrite.siDeshacer}
-            </Button>
-            <Button small disabled={busy} onClick={() => setAsking(false)}>{T.prepare.undoLastWrite.cancelar}</Button>
-          </div>
+    <Dialog label={t.deshacerLaUltimaEscritura} locked={busy} onClose={onClose}>
+      <div data-undo-write style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, lineHeight: 1.6 }}>
+        <div>{t.en}{n === 1 ? t.esteTema : t.estosTemas}{t.losCuesYHotCues}</div>
+        <ul style={{ margin: 0, paddingLeft: 18, maxHeight: 160, overflowY: 'auto' }}>
+          {last.tracks.map((x) => <li key={x.contentId}>{x.name}</li>)}
+        </ul>
+        {rekordboxOpen && <div>{t.cerraRekordboxParaDeshacer}</div>}
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button data-undo-write-confirm kind="primary" disabled={busy || rekordboxOpen} onClick={() => void undo()}>{busy ? t.deshaciendo : t.siDeshacer}</Button>
+          <Button disabled={busy} onClick={onClose}>{t.cancelar}</Button>
         </div>
-      )}
-      {message && <div data-undo-write-result role="status" style={{ marginTop: 4, color: colors.textDim }}>{message}</div>}
-    </div>
+      </div>
+    </Dialog>
   )
 }
