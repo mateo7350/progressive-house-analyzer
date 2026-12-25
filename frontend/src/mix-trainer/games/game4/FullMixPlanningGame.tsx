@@ -623,7 +623,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         <div style={{ display: 'flex', gap: 16, marginBottom: 16 }}>
           <label>
             {T.mixTrainer.game4FullMixPlanningGame.temaA}
-            <Select value={trackAId} onChange={(e) => setTrackAId(e.target.value)} style={{ display: 'block', marginTop: 4 }}>
+            <Select value={trackAId} onChange={(e) => setTrackAId(e.target.value)} style={{ display: 'flex', marginTop: 4 }}>
               {eligibleTracks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -633,7 +633,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           </label>
           <label>
             {T.mixTrainer.game4FullMixPlanningGame.temaB}
-            <Select value={trackBId} onChange={(e) => setTrackBId(e.target.value)} style={{ display: 'block', marginTop: 4 }}>
+            <Select value={trackBId} onChange={(e) => setTrackBId(e.target.value)} style={{ display: 'flex', marginTop: 4 }}>
               {eligibleTracks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}

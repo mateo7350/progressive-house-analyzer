@@ -154,6 +154,7 @@ tbody tr:hover {
 
 .pha-select, .pha-select::picker(select) { appearance: base-select; }
 .pha-select {
+  white-space: nowrap;
   display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; min-height: 36px; padding: 0 10px 0 12px;
   border: 1px solid var(--pha-checkBorder); border-radius: 8px; background: var(--pha-card); color: var(--pha-text); font-size: 13px; cursor: pointer;
 }
