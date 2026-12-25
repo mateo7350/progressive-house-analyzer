@@ -15,6 +15,7 @@ import { LIVES_OPTIONS, getLivesPreference, livesLabel, setLivesPreference } fro
 import { T } from '../../../texts'
 import { colors } from '../../../app/theme'
 import Verdict from '../../shared/Verdict'
+import { Button } from '../../../app/ui/Button'
 
 const TIMER_STORAGE_KEY = 'mixtrainer.colorCompatibility.timerSeconds'
 const LIVES_STORAGE_KEY = 'mixtrainer.colorCompatibility.lives'
@@ -115,7 +116,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
 
   if (screen === 'setup') {
     return (
-      <div style={{ minHeight: '100vh', background: colors.bg, fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
+      <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
         <div style={{ maxWidth: 640, margin: '0 auto' }}>
           <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game6ColorCompatibilityGame.coloresCompatibles}</div>
           <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 20 }}>
@@ -177,12 +178,12 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
               {T.mixTrainer.game6ColorCompatibilityGame.mejorRacha}<strong style={{ color: colors.text }}>{highScore}</strong>
             </div>
 
-            <button
+            <Button
               onClick={startGame}
-              style={{ background: colors.lime, border: 'none', color: colors.onLime, fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'pointer', letterSpacing: 0.5 }}
+              kind="primary"
             >
               {T.mixTrainer.game6ColorCompatibilityGame.empezar}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -191,7 +192,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
 
   if (screen === 'gameover') {
     return (
-      <div style={{ minHeight: '100vh', background: colors.bg, fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
+      <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
         <div style={{ maxWidth: 640, margin: '0 auto' }}>
           <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 20 }}>{T.mixTrainer.game6ColorCompatibilityGame.coloresCompatibles}</div>
           <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 24, textAlign: 'center' }}>
@@ -202,18 +203,18 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
               {T.mixTrainer.game6ColorCompatibilityGame.mejorRacha}<strong style={{ color: colors.text }}>{highScore}</strong>
             </div>
             <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
-              <button
+              <Button
                 onClick={startGame}
-                style={{ background: colors.lime, border: 'none', color: colors.onLime, fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
+                kind="primary"
               >
                 {T.mixTrainer.game6ColorCompatibilityGame.jugarDeNuevo}
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => setScreen('setup')}
-                style={{ background: colors.raised, border: `1px solid ${colors.buttonBorder}`, color: colors.text, fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
+
               >
                 {T.mixTrainer.game6ColorCompatibilityGame.configuracion}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -222,7 +223,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: colors.bg, fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 640, margin: '0 auto' }}>
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game6ColorCompatibilityGame.coloresCompatibles}</div>
         <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 20 }}>
@@ -234,7 +235,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
             {T.mixTrainer.game6ColorCompatibilityGame.racha}<strong data-streak style={{ color: colors.text, fontSize: 16 }}>{streak}</strong>
           </div>
           {timerSeconds !== null && (
-            <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 18, fontWeight: 700, color: colors.text }}>
+            <div style={{ fontSize: 18, fontWeight: 700, color: colors.text }}>
               {T.mixTrainer.game6ColorCompatibilityGame.s(timeLeft.toFixed(1))}
             </div>
           )}
@@ -301,23 +302,13 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
           </div>
 
           <div style={{ textAlign: 'center' }}>
-            <button
+            <Button
               onClick={confirm}
               disabled={!!feedback}
-              style={{
-                background: feedback ? colors.off : colors.lime,
-                border: 'none',
-                color: feedback ? colors.textFaint : colors.onLime,
-                fontWeight: 700,
-                fontSize: 13,
-                padding: '12px 28px',
-                borderRadius: 6,
-                cursor: feedback ? 'default' : 'pointer',
-                letterSpacing: 0.5,
-              }}
+              kind="primary"
             >
               {T.mixTrainer.game6ColorCompatibilityGame.confirmar}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

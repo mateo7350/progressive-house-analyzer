@@ -21,7 +21,7 @@
 import { artistLabel, isMissingArtist } from '../app/trackLabel'
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, Square, ExternalLink, Download, RefreshCw, Check, Upload, Search as SearchIcon } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonSecondary, buttonDisabled, pageContentStyle, segmentedTrack, segmentedItem, pillStyle, tagStyle, dotEdge, FONT_MONO, REKORDBOX_COLOR_HEX } from '../app/theme'
+import { colors, inputStyle, buttonPrimary, buttonSecondary, buttonDisabled, pageContentStyle, segmentedTrack, segmentedItem, pillStyle, tagStyle, dotEdge, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import { BandcampDiscoveryProvider } from './bandcampDiscoveryProvider'
 import { BandcampSubsonicCollectionProvider, type CollectionStatus, type OwnedMatch } from './bandcampCollectionProvider'
@@ -40,6 +40,7 @@ import { destinationValue, NO_DESTINATION, type DestinationDraft } from '../libr
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { Select } from '../app/ui/Select'
+import { Button } from '../app/ui/Button'
 
 const provider = new BandcampDiscoveryProvider()
 const collectionProvider = new BandcampSubsonicCollectionProvider()
@@ -551,9 +552,9 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
         )}
 
         {isPlaying && (
-          <button onClick={() => togglePreview(r)} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
+          <Button onClick={() => togglePreview(r)} style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
             <Square size={12} />{T.discover.discoverView.cortar}
-          </button>
+          </Button>
         )}
 
         {r.streamPath ? (
@@ -583,7 +584,7 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={pillStyle(PRICING_WASH[r.pricing.status], PRICING_COLOR[r.pricing.status])}>{PRICING_LABEL[r.pricing.status]}</span>
-          {priceLabel && <span style={{ fontSize: 11, color: colors.textFaint, fontFamily: FONT_MONO }}>{priceLabel}</span>}
+          {priceLabel && <span style={{ fontSize: 11, color: colors.textFaint }}>{priceLabel}</span>}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: `1px solid ${colors.cardBorder}`, paddingTop: 10 }}>
@@ -650,14 +651,14 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             }
             return (
               <div>
-                <button
+                <Button
                   onClick={() => handleDownloadOfficial(r)}
                   disabled={dlState === 'downloading'}
-                  style={{ ...(dlState === 'downloading' ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}
+                  kind="primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}
                 >
                   <Download size={13} />
                   {dlState === 'downloading' ? T.discover.discoverView.descargando : T.discover.discoverView.descargarDeTuColeccion}
-                </button>
+                </Button>
                 {dlState === 'error' && <Notice kind="error" style={{ fontSize: 10.5, marginTop: 4 }}>{downloadError[r.id]}</Notice>}
               </div>
             )
@@ -697,13 +698,13 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                 onChange={(destination) => setClassifyField(r.id, { destination })}
                 destinations={destinations}
               />
-              <button
+              <Button
                 onClick={() => handleOpenInBandcamp(r)}
-                style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
               >
                 <ExternalLink size={13} />
                 {openLabel}
-              </button>
+              </Button>
               <label
                 style={{
                   ...(importDisabled ? buttonDisabled : buttonPrimary),
@@ -740,22 +741,13 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
               {/* "No me interesa" (2026-10-14): muted on purpose, same visual weight as the Bandcamp link - this
                   is a rare, one-way-feeling action (reversible from "Descartados" below, but the card itself
                   disappears immediately), never styled like the primary Import button. */}
-              <button
+              <Button
                 onClick={() => void handleDiscard(r)}
                 disabled={discardingIds.has(r.id)}
-                style={{
-                  ...buttonPrimary,
-                  background: 'transparent',
-                  border: `1px solid ${colors.buttonBorder}`,
-                  color: colors.textFaint,
-                  fontSize: 11,
-                  padding: '4px 10px',
-                  cursor: discardingIds.has(r.id) ? 'default' : 'pointer',
-                  opacity: discardingIds.has(r.id) ? 0.6 : 1,
-                }}
+                kind="text" small
               >
                 {discardingIds.has(r.id) ? T.discover.discoverView.descartando : T.discover.discoverView.noMeInteresa}
-              </button>
+              </Button>
             </div>
           )
         })()}
@@ -789,12 +781,12 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           used list should never take up permanent space above the thing people actually came here for. */}
       {discardedList.length > 0 && (
         <div style={{ marginBottom: 10 }}>
-          <button
+          <Button
             onClick={() => setDiscardedOpen((v) => !v)}
-            style={{ ...buttonSecondary, fontSize: 11.5, padding: '4px 10px' }}
+            style={{ fontSize: 11.5, padding: '4px 10px' }}
           >
             {T.discover.discoverView.descartados(discardedList.length, discardedOpen ? '▴' : '▾')}
-          </button>
+          </Button>
           {discardedOpen && (
             <div style={{ marginTop: 6, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '6px 10px', maxHeight: 220, overflowY: 'auto' }}>
               {discardedList.map((d) => (
@@ -803,9 +795,9 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
                     <span style={{ fontWeight: 600 }}>{d.title}</span>
                     <span style={{ color: colors.textFaint }}> — {artistLabel(d.artist)}</span>
                   </div>
-                  <button onClick={() => void handleUndiscard(d.url)} style={{ ...buttonSecondary, fontSize: 11, padding: '3px 8px' }}>
+                  <Button onClick={() => void handleUndiscard(d.url)} style={{ fontSize: 11, padding: '3px 8px' }}>
                     {T.discover.discoverView.deshacer}
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
@@ -821,9 +813,9 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           onKeyDown={(e) => e.key === 'Enter' && loadRelease()}
           style={{ ...inputStyle, maxWidth: 460 }}
         />
-        <button onClick={loadRelease} disabled={releaseLoading || !releaseUrlInput.trim()} style={releaseLoading || !releaseUrlInput.trim() ? buttonDisabled : buttonSecondary}>
+        <Button onClick={loadRelease} disabled={releaseLoading || !releaseUrlInput.trim()}>
           {releaseLoading ? T.discover.discoverView.cargando : T.discover.discoverView.cargarTemas}
-        </button>
+        </Button>
       </div>
       {releaseError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 10 }}>{releaseError}</Notice>}
 
@@ -846,49 +838,41 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             />
           </>
         )}
-        <button
+        <Button
           onClick={() => {
             setNameYourPriceOnly((v) => !v)
             setPage(1) // toggling this filter changes the visible set - back to page 1 (§2)
           }}
           title={T.discover.discoverView.filtraAlInstanteLosResultados}
-          style={{
-            ...buttonSecondary,
-            height: 36,
-            background: nameYourPriceOnly ? colors.selected : colors.card,
-            border: `1px solid ${nameYourPriceOnly ? colors.text : colors.cardBorder}`,
-            color: nameYourPriceOnly ? colors.text : colors.textDim,
-            fontSize: 12,
-            fontWeight: 700,
-          }}
+          aria-pressed={nameYourPriceOnly}
         >
           {T.discover.discoverView.soloGratisAVoluntad0}
-        </button>
+        </Button>
         {showSearch && (
-          <button onClick={runSearch} disabled={loading} style={loading ? buttonDisabled : buttonPrimary}>
+          <Button onClick={runSearch} disabled={loading} kind="primary">
             {T.discover.discoverView.buscar}
-          </button>
+          </Button>
         )}
         {!showSearch && (
-          <button
+          <Button
             onClick={() => void loadRecommendations(true)}
             disabled={recommendationsLoading}
             title={T.discover.discoverView.vuelveAArmarLasRecomendaciones}
-            style={recommendationsLoading ? buttonDisabled : buttonSecondary}
+
           >
             {T.discover.discoverView.actualizarRecomendaciones}
-          </button>
+          </Button>
         )}
         {allResults && (
-          <button
+          <Button
             onClick={refreshCollection}
             disabled={refreshingCollection}
             title={T.discover.discoverView.revisaCualesDeLosResultados}
-            style={{ ...(refreshingCollection ? buttonDisabled : buttonSecondary), display: 'flex', alignItems: 'center', gap: 6 }}
+            style={{ display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <RefreshCw size={13} />
             {refreshingCollection ? T.discover.discoverView.revisando : T.discover.discoverView.revisarMiColeccionCualesYa}
-          </button>
+          </Button>
         )}
       </div>
       <details style={{ marginBottom: 16, maxWidth: 720 }}>
@@ -901,14 +885,14 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
             onKeyDown={(e) => e.key === 'Enter' && handleInspect()}
             style={{ ...inputStyle, flex: 1 }}
           />
-          <button
+          <Button
             onClick={handleInspect}
             disabled={inspecting || !bandcampUrlInput.trim()}
-            style={{ ...(inspecting || !bandcampUrlInput.trim() ? buttonDisabled : buttonPrimary), display: 'flex', alignItems: 'center', gap: 6 }}
+            kind="primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <SearchIcon size={13} />
             {inspecting ? T.discover.discoverView.mirando : T.discover.discoverView.mirar}
-          </button>
+          </Button>
         </div>
         {inspectError && <Notice kind="error" style={{ fontSize: 12.5, marginBottom: 12 }}>{inspectError}</Notice>}
         {inspectedResults.length > 0 && (
@@ -976,23 +960,23 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
           </div>
           {priceFiltered && priceFiltered.length > 0 && (resultMode === 'search' || totalPages > 1) && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, justifyContent: 'center' }}>
-              <button
+              <Button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
-                style={currentPage === 1 ? buttonDisabled : buttonPrimary}
+                kind="primary"
               >
                 {T.discover.discoverView.anterior}
-              </button>
+              </Button>
               <span style={{ fontSize: 12, color: colors.textDim }}>
                 {T.discover.discoverView.pagina(currentPage, totalPages, priceFiltered.length, priceFiltered.length === 1 ? 'resultado' : 'resultados')}
               </span>
-              <button
+              <Button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
-                style={currentPage === totalPages ? buttonDisabled : buttonPrimary}
+                kind="primary"
               >
                 {T.discover.discoverView.siguiente}
-              </button>
+              </Button>
             </div>
           )}
         </div>

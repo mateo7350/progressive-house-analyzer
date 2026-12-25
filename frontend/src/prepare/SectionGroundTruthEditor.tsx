@@ -7,7 +7,7 @@
 import { artistLabel } from '../app/trackLabel'
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Move, Save } from 'lucide-react'
-import { colors, buttonPrimary, buttonSecondary, buttonDisabled, pageContentStyle, waveMarker } from '../app/theme'
+import { colors, pageContentStyle, waveMarker } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import CDJOverview from '../dj-ui/CDJOverview'
 import CueLegend, { cueHex } from '../mix-trainer/shared/CueLegend'
@@ -21,6 +21,7 @@ import { apiFetchJson, apiGet } from '../api/client'
 import { PrepareStatusSchema, SectionGroundTruthGetSchema, SectionGroundTruthSaveSchema, SyncResultSchema } from '../api/phaSchemas'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Button } from '../app/ui/Button'
 interface Props {
   /** Resolved by the caller (e.g. via GET /api/tracks/by-path for a ReviewEntry's path) - null means "not
    * registered in the Track Registry yet", same message as before. */
@@ -232,9 +233,9 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
   return (
     <div style={pageContentStyle}>
       <SectionHeader title={T.prepare.sectionGroundTruthEditor.seccionesParaPlanificarUnaMezcla} subtitle={T.prepare.sectionGroundTruthEditor.deAMediaCuadratura0(title, artistLabel(artist))} />
-      <button onClick={onClose} style={{ ...buttonPrimary, background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, marginBottom: 16 }}>
+      <Button onClick={onClose} style={{ marginBottom: 16 }}>
         {T.prepare.sectionGroundTruthEditor.volverABiblioteca}
-      </button>
+      </Button>
 
       <div style={{ marginBottom: 16, maxWidth: 900 }}>
         <div data-section-waveform style={{ background: waveMarker.black, borderRadius: 6, padding: 8, height: 120 }}>
@@ -261,18 +262,18 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       </div>
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
-        <button onClick={handleAdd} disabled={!canAdd} style={{ ...(canAdd ? buttonPrimary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
+        <Button onClick={handleAdd} disabled={!canAdd} kind="primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Plus size={13} />{T.prepare.sectionGroundTruthEditor.agregarLimite}
-        </button>
-        <button onClick={handleDelete} disabled={!selected} style={{ ...(selected ? buttonSecondary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
+        </Button>
+        <Button onClick={handleDelete} disabled={!selected} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Trash2 size={13} />{T.prepare.sectionGroundTruthEditor.borrarElElegido}
-        </button>
-        <button onClick={handleMove} disabled={!canMove} style={{ ...(canMove ? buttonPrimary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
+        </Button>
+        <Button onClick={handleMove} disabled={!canMove} kind="primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Move size={13} />{T.prepare.sectionGroundTruthEditor.moverElElegidoALa}
-        </button>
-        <button onClick={handleSave} disabled={!canSave} style={{ ...(canSave ? buttonPrimary : buttonDisabled), display: 'flex', alignItems: 'center', gap: 6 }}>
+        </Button>
+        <Button onClick={handleSave} disabled={!canSave} kind="primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Save size={13} /> {saving ? T.prepare.sectionGroundTruthEditor.guardando : T.prepare.sectionGroundTruthEditor.guardar}
-        </button>
+        </Button>
       </div>
 
       {errors.length > 0 && (

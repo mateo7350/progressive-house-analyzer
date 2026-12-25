@@ -5,7 +5,7 @@ import { waveMarker } from '../app/theme'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
 import Timeline, { type RailSpan } from './Timeline'
-import { Button } from './ui'
+import { Button } from '../app/ui/Button'
 import { T } from '../texts'
 import { reviewApi } from './reviewApi'
 import { cueClipUrl, jumpByPulses, toThreeBandWaveform, type ReviewEntry, type ReviewPreview, type sectionBands, type ThreeBandWaveform } from './reviewLogic'
@@ -127,7 +127,7 @@ const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ 
       )}
       {listen && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 4 }}>
-          <Button data-play kind={listen.primary ? 'primary' : 'plain'} onClick={toggle}>{playing ? T.prepare.preparar.pausar : listen.label}</Button>
+          <Button data-play kind={listen.primary ? 'primary' : 'secondary'} onClick={toggle}>{playing ? T.prepare.preparar.pausar : listen.label}</Button>
           {beside}
         </div>
       )}

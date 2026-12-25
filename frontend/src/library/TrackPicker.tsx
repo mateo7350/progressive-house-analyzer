@@ -1,11 +1,12 @@
 // The list of tracks of the collection to tick (search + checkboxes, numbered in the order they were ticked). Shared by
 // «Nueva playlist» and «Agregar a una playlist»; the rules (search, order) are in newPlaylistLogic.ts.
 import { useMemo, useState } from 'react'
-import { colors, inputStyle, buttonSmall } from '../app/theme'
+import { colors, inputStyle } from '../app/theme'
 import type { PlaylistView } from '../api/reviewSchemas'
 import { pickable, toggleTrack } from './newPlaylistLogic'
 import { T } from '../texts'
 import { Checkbox } from '../app/ui/Checkbox'
+import { Button } from '../app/ui/Button'
 
 const MAX_LISTED = 120
 
@@ -27,7 +28,7 @@ export default function TrackPicker({ tracks, picked, onChange, countText, disab
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
         <input style={{ ...inputStyle, flex: '1 1 260px' }} value={query} placeholder={t.buscar} disabled={disabled} onChange={(e) => setQuery(e.target.value)} />
         <span data-track-picker-count style={{ fontSize: 12, color: colors.textDim }}>{countText}</span>
-        {picked.length > 0 && <button style={buttonSmall} disabled={disabled} onClick={() => onChange([])}>{t.quitarTodos}</button>}
+        {picked.length > 0 && <Button small disabled={disabled} onClick={() => onChange([])}>{t.quitarTodos}</Button>}
       </div>
       <div data-track-picker-list style={{ maxHeight: 280, overflowY: 'auto', border: `1px solid ${colors.cardBorder}`, borderRadius: 8 }}>
         {matches.slice(0, MAX_LISTED).map((m) => {

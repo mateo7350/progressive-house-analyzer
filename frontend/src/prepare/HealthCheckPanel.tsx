@@ -1,10 +1,11 @@
 // "Revisar el sistema" (Settings): read-only health check of the PHA <-> Rekordbox setup.
 // It only LISTS problems and what to do; it never deletes backups, repairs or installs anything.
 import { useState } from 'react'
-import { colors, buttonPrimary, buttonDisabled, cardStyle } from '../app/theme'
+import { colors, cardStyle } from '../app/theme'
 import { reviewApi, type HealthReport } from './reviewApi'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Button } from '../app/ui/Button'
 
 const STATUS_ICON = { ok: '✓', warn: '!', fail: '✗' } as const
 
@@ -30,9 +31,9 @@ export default function HealthCheckPanel() {
         <div style={{ fontSize: 11.5, color: colors.textFaint, lineHeight: 1.5, marginBottom: 10 }}>
           {T.prepare.healthCheckPanel.compruebaQueTodoLoNecesario}
         </div>
-        <button onClick={() => void run()} disabled={loading} style={loading ? buttonDisabled : buttonPrimary}>
+        <Button onClick={() => void run()} disabled={loading} kind="primary">
           {loading ? T.prepare.healthCheckPanel.revisando : T.prepare.healthCheckPanel.revisarAhora}
-        </button>
+        </Button>
         {error && <Notice kind="error" style={{ fontSize: 12, marginTop: 8 }}>{error}</Notice>}
       </div>
       {report && (

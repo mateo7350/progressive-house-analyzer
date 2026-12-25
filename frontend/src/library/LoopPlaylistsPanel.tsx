@@ -2,12 +2,13 @@
 // exclusions, and one confirmed write into Rekordbox (reviewApi.loopPlaylistsWrite: all-or-nothing, with a backup, in Python).
 // The rule and the write live in Python; this screen only shows them and sends back what the person decided.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { colors, buttonPrimary, buttonDisabled, buttonSecondary, buttonSmall } from '../app/theme'
+import { colors } from '../app/theme'
 import { reviewApi } from '../prepare/reviewApi'
 import type { LoopKey, LoopPlaylistsState, LoopWriteReport, PlaylistView } from '../api/reviewSchemas'
 import { expectedLists, hasChanges, loopId, rowKind, trackLabel, writeLine } from './loopPlaylistsLogic'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Button } from '../app/ui/Button'
 
 type Phase = 'idle' | 'looking' | 'confirming' | 'writing' | 'done'
 
@@ -75,7 +76,7 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
     <div data-loop-playlists style={{ flex: 1, minWidth: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 14, background: colors.bg, padding: '14px 16px' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 4 }}>
         <div style={{ fontSize: 15, fontWeight: 700, flex: 1 }}>{t.titulo}</div>
-        <button style={buttonSecondary} onClick={onClose} disabled={busy}>{t.cerrar}</button>
+        <Button onClick={onClose} disabled={busy}>{t.cerrar}</Button>
       </div>
       <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 12 }}>{t.explicacion}</div>
       {loadError && <Notice kind="error" role="alert" data-loop-error style={{ fontSize: 12, marginBottom: 8 }}>{loadError}</Notice>}
@@ -88,7 +89,7 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
             <Notice kind={state.outdated ? 'warn' : 'ok'}>{state.outdated ? t.desactualizadas : t.alDia}</Notice>
             {!state.folderWritten && <span style={{ color: colors.textDim }}>{t.nuncaEscritas}</span>}
             {state.writtenAt && <span style={{ color: colors.textDim }}>{t.ultimaEscritura(state.writtenAt.replace('T', ' '))}</span>}
-            {state.outdated && phase === 'idle' && <button style={buttonPrimary} onClick={() => void look()}>{t.actualizar}</button>}
+            {state.outdated && phase === 'idle' && <Button kind="primary" onClick={() => void look()}>{t.actualizar}</Button>}
             {phase === 'looking' && <span style={{ color: colors.textDim }}>{t.mirando}</span>}
             {phase === 'done' && <Notice kind="ok" role="status" data-loop-done>{t.listo}</Notice>}
           </div>
@@ -111,20 +112,20 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
               <div style={{ fontSize: 12, color: colors.textDim, margin: '8px 0 10px' }}>{hasChanges(plan) ? t.confirmarAviso : t.nada}</div>
               <div style={{ display: 'flex', gap: 10 }}>
                 {hasChanges(plan) && (
-                  <button style={phase === 'writing' ? buttonDisabled : buttonPrimary} disabled={phase === 'writing'} onClick={() => void write()}>{phase === 'writing' ? t.escribiendo : t.siActualizar}</button>
+                  <Button kind="primary" disabled={phase === 'writing'} onClick={() => void write()}>{phase === 'writing' ? t.escribiendo : t.siActualizar}</Button>
                 )}
-                <button style={buttonSecondary} disabled={phase === 'writing'} onClick={() => { setPhase('idle'); setPlan(null) }}>{t.volver}</button>
+                <Button disabled={phase === 'writing'} onClick={() => { setPhase('idle'); setPlan(null) }}>{t.volver}</Button>
               </div>
             </div>
           )}
 
           <div role="tablist" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
             {state.playlists.map((p) => (
-              <button key={loopId(p.loop)} role="tab" aria-selected={p.loop === loop} data-loop-tab={loopId(p.loop)}
-                style={p.loop === loop ? { ...buttonSmall, background: colors.lime, borderColor: colors.limeEdge, color: colors.onLime } : buttonSmall}
+              <Button key={loopId(p.loop)} role="tab" aria-selected={p.loop === loop} data-loop-tab={loopId(p.loop)}
+                kind="primary" small
                 onClick={() => { setLoop(p.loop); setShowOut(false) }}>
                 {p.name} · {p.entries.length}{p.outdated ? ' •' : ''}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -150,16 +151,16 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
                       {e.warning && <Notice kind="warn" style={{ fontSize: 11 }}>{t.avisoFijado}: {e.warning.text}</Notice>}
                     </div>
                     {rowKind(e, null) === 'pinned'
-                      ? <button style={buttonSmall} onClick={() => void decide(e.contentId, 'clear')}>{t.soltarFijado}</button>
-                      : <button style={buttonSmall} onClick={() => void decide(e.contentId, 'exclude')}>{t.sacar}</button>}
+                      ? <Button small onClick={() => void decide(e.contentId, 'clear')}>{t.soltarFijado}</Button>
+                      : <Button small onClick={() => void decide(e.contentId, 'exclude')}>{t.sacar}</Button>}
                   </div>
                 ))}
               </div>
 
               <div style={{ marginTop: 10 }}>
-                <button style={buttonSmall} onClick={() => setShowOut(!showOut)}>
+                <Button small onClick={() => setShowOut(!showOut)}>
                   {showOut ? t.ocultarAfuera : `${t.mostrarAfuera} (${current.excluded.length})`}
-                </button>
+                </Button>
                 {showOut && (
                   <div data-loop-excluded style={{ marginTop: 6, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, maxHeight: 320, overflowY: 'auto' }}>
                     {current.excluded.map((x) => (
@@ -169,8 +170,8 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
                           <div style={{ color: colors.textFaint, fontSize: 11 }}>{x.text}</div>
                         </div>
                         {rowKind(null, x) === 'excluded-by-hand'
-                          ? <button style={buttonSmall} onClick={() => void decide(x.contentId, 'clear')}>{t.volverALaRegla}</button>
-                          : <button style={buttonSmall} onClick={() => void decide(x.contentId, 'pin')}>{t.agregarIgual}</button>}
+                          ? <Button small onClick={() => void decide(x.contentId, 'clear')}>{t.volverALaRegla}</Button>
+                          : <Button small onClick={() => void decide(x.contentId, 'pin')}>{t.agregarIgual}</Button>}
                       </div>
                     ))}
                   </div>

@@ -11,6 +11,7 @@ import { SendQueueSchema, SendQueueStopSchema, type SendQueueStatus } from '../a
 import { T } from '../texts'
 import { Notice } from './Notice'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
+import { Button } from './ui/Button'
 
 
 const POLL_MS = 2000
@@ -100,22 +101,22 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
           </span>
           {running && <span style={{ color: colors.textFaint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}>{running.label}</span>}
           {running && (
-            <button
+            <Button
               onClick={stopRunning}
               title={T.app.sendToRekordboxBar.cortaElEnvioSiRekordbox}
-              style={{ marginLeft: 'auto', background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.text, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}
+              small style={{ marginLeft: 'auto' }}
             >
               {T.app.sendToRekordboxBar.detener}
-            </button>
+            </Button>
           )}
           {completed && (
-            <button
+            <Button
               onClick={() => void clearDone()}
               disabled={clearing}
-              style={{ marginLeft: 'auto', background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: clearing ? 'default' : 'pointer', fontSize: 11, opacity: clearing ? 0.6 : 1 }}
+              small style={{ marginLeft: 'auto' }}
             >
               {T.app.sendToRekordboxBar.cerrar}
-            </button>
+            </Button>
           )}
         </div>
         {stopMessage && <Notice kind="error" style={{ fontSize: 10.5, marginTop: 4 }}>{stopMessage}</Notice>}
@@ -125,9 +126,9 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
           <span style={{ width: 7, height: 7, borderRadius: '50%', flex: 'none', background: colors.textFaint }} />
           <span style={{ color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.label}</span>
           <span style={{ color: colors.textFaint }}>{T.app.sendToRekordboxBar.enCola}</span>
-          <button onClick={() => cancelItem(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
+          <Button onClick={() => cancelItem(item.id)} small>
             {T.app.sendToRekordboxBar.cancelar}
-          </button>
+          </Button>
         </div>
       ))}
       {blocked.map((item) => (
@@ -135,9 +136,9 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
           <TriangleAlert size={13} aria-hidden style={{ flex: 'none' }} />
           <span style={{ color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.label}</span>
           <span style={{ color: colors.textDim }}>{T.app.sendToRekordboxBar.pendienteDeQueCierresRekordbox}</span>
-          <button onClick={() => cancelItem(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
+          <Button onClick={() => cancelItem(item.id)} small>
             {T.app.sendToRekordboxBar.cancelar}
-          </button>
+          </Button>
         </div>
       ))}
       {failed.map((item) => (
@@ -145,12 +146,12 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
           <CircleAlert size={13} aria-hidden style={{ flex: 'none' }} />
           <span style={{ color: colors.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>{item.label}</span>
           <span style={{ color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.error}</span>
-          <button onClick={() => retry(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
+          <Button onClick={() => retry(item.id)} small>
             {T.app.sendToRekordboxBar.reintentar}
-          </button>
-          <button onClick={() => cancelItem(item.id)} style={{ background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 11 }}>
+          </Button>
+          <Button onClick={() => cancelItem(item.id)} small>
             {T.app.sendToRekordboxBar.cancelar}
-          </button>
+          </Button>
         </div>
       ))}
       {doneItems.filter((i) => i.registryUpdateWarning).map((item) => (

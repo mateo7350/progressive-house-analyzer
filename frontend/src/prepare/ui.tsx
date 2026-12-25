@@ -1,27 +1,15 @@
 // Small shared pieces of Preparar's screens, on theme.ts tokens.
-import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ProgressHTMLAttributes, ReactNode } from 'react'
-import { colors, dotEdge, FONT_MONO } from '../app/theme'
+import type { CSSProperties, HTMLAttributes, ProgressHTMLAttributes, ReactNode } from 'react'
+import { colors, dotEdge } from '../app/theme'
 import { T } from '../texts'
 import type { Progress } from './steps'
-
-const base: CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 36, padding: '0 16px', borderRadius: 8,
-  fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', border: `1px solid ${colors.buttonBorder}`, background: 'transparent', color: colors.text,
-}
-const primary: CSSProperties = { ...base, background: colors.lime, border: `1px solid ${colors.limeEdge}`, color: colors.onLime }
-const off: CSSProperties = { ...base, color: colors.textFaint, background: colors.off, border: `1px solid ${colors.cardBorder}`, cursor: 'default' }
 
 export const card: CSSProperties = { border: `1px solid ${colors.cardBorder}`, borderRadius: 12, background: colors.card, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 16 }
 export const dim: CSSProperties = { fontSize: 13, color: colors.textDim, lineHeight: 1.5 }
 export const faint: CSSProperties = { fontSize: 12, color: colors.textFaint, lineHeight: 1.5 }
 
-export function Button({ kind = 'plain', disabled, style, children, ...rest }: { kind?: 'plain' | 'primary' } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  const look = disabled ? off : kind === 'primary' ? primary : base
-  return <button type="button" disabled={disabled} style={{ ...look, ...style }} {...rest}>{children}</button>
-}
-
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd style={{ padding: '1px 6px', borderRadius: 5, border: `1px solid ${colors.buttonBorder}`, fontSize: 11, fontWeight: 600, fontFamily: FONT_MONO, background: colors.card, color: colors.textDim }}>{children}</kbd>
+  return <kbd style={{ padding: '1px 6px', borderRadius: 5, border: `1px solid ${colors.buttonBorder}`, fontSize: 11, fontWeight: 600, background: colors.card, color: colors.textDim }}>{children}</kbd>
 }
 
 export function Headline({ title, children }: { title: string; children?: ReactNode }) {

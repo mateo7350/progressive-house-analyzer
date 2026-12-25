@@ -1,7 +1,7 @@
 // «Agregar a una playlist»: pick the destination (an existing normal playlist) and the tracks; they go at the END and nothing
 // already there moves. One confirmed write (reviewApi.playlistAdd: all-or-nothing, with a backup, in Python).
 import { useMemo, useState } from 'react'
-import { colors, inputStyle, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
+import { colors, inputStyle } from '../app/theme'
 import { reviewApi } from '../prepare/reviewApi'
 import type { PlaylistView } from '../api/reviewSchemas'
 import { addable, playlistTargets } from './addToPlaylistLogic'
@@ -9,6 +9,7 @@ import TrackPicker from './TrackPicker'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { Select } from '../app/ui/Select'
+import { Button } from '../app/ui/Button'
 
 type Phase = 'editing' | 'confirming' | 'saving' | 'saved'
 
@@ -52,7 +53,7 @@ export default function AddToPlaylistPanel({ view, initialPlaylistId, onClose, o
     <div data-add-to-playlist style={{ flex: 1, minWidth: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 14, background: colors.bg, padding: '14px 16px' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 4 }}>
         <div style={{ fontSize: 15, fontWeight: 700, flex: 1 }}>{t.titulo}</div>
-        <button style={buttonSecondary} onClick={onClose} disabled={phase === 'saving'}>{phase === 'saved' ? t.cerrar : t.cancelar}</button>
+        <Button onClick={onClose} disabled={phase === 'saving'}>{phase === 'saved' ? t.cerrar : t.cancelar}</Button>
       </div>
       <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 12 }}>{t.explicacion}</div>
       {error && <Notice kind="error" role="alert" data-add-error style={{ fontSize: 12, marginBottom: 8 }}>{error}</Notice>}
@@ -69,7 +70,7 @@ export default function AddToPlaylistPanel({ view, initialPlaylistId, onClose, o
           <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 4 }}>{t.tracks}</div>
           <TrackPicker tracks={view.tracks} picked={picked} onChange={setPicked} disabled={!editing} alreadyIn={alreadyIn} countText={t.elegidos(toAdd.length)} />
           <div style={{ marginTop: 14 }}>
-            {editing && <button style={canAdd ? buttonPrimary : buttonDisabled} disabled={!canAdd} onClick={() => setPhase('confirming')}>{t.agregar}</button>}
+            {editing && <Button kind="primary" disabled={!canAdd} onClick={() => setPhase('confirming')}>{t.agregar}</Button>}
           </div>
         </>
       )}
@@ -79,8 +80,8 @@ export default function AddToPlaylistPanel({ view, initialPlaylistId, onClose, o
           <div style={{ fontWeight: 700, marginBottom: 4 }}>{t.confirmarTitulo(toAdd.length, target.label)}</div>
           <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.confirmarAviso}</div>
           <div style={{ display: 'flex', gap: 10 }}>
-            <button style={phase === 'saving' ? buttonDisabled : buttonPrimary} disabled={phase === 'saving'} onClick={() => void add()}>{phase === 'saving' ? t.agregando : t.siAgregar}</button>
-            <button style={buttonSecondary} disabled={phase === 'saving'} onClick={() => setPhase('editing')}>{t.volver}</button>
+            <Button kind="primary" disabled={phase === 'saving'} onClick={() => void add()}>{phase === 'saving' ? t.agregando : t.siAgregar}</Button>
+            <Button disabled={phase === 'saving'} onClick={() => setPhase('editing')}>{t.volver}</Button>
           </div>
         </div>
       )}

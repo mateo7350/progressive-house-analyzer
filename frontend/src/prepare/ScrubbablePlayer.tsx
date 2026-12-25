@@ -3,13 +3,14 @@
 // every place Prepare plays a fragment - currently the "Vocales" question clip (VocalSection.tsx).
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
-import { colors, buttonPrimary, FONT_MONO } from '../app/theme'
+import { colors } from '../app/theme'
 import { formatTime, isValidDuration, seekBarToTime, seekBarValue, SEEK_BAR_MAX } from './audioPlayerLogic'
 import { applyPlaybackRate, cyclePlaybackRate, playbackRateLabel } from '../app/playbackRate'
 import { usePlaybackRate } from '../app/usePlaybackRate'
 import LoadingIndicator from '../app/LoadingIndicator'
 import SeekBar from '../app/SeekBar'
 import { T } from '../texts'
+import { Button } from '../app/ui/Button'
 
 export interface ScrubbablePlayerHandle {
   /** Jumps to ``seconds`` into the clip and starts playing - e.g. "Ir a donde detectó voz". */
@@ -150,13 +151,13 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       {!bare && <>
-      <button
+      <Button
         onClick={toggle}
         aria-label={playing ? T.prepare.scrubbablePlayer.pausar : T.prepare.scrubbablePlayer.reproducir}
-        style={{ ...buttonPrimary, display: 'flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 30, padding: 0, flex: 'none' }}
+        kind="primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 30, padding: 0, flex: 'none' }}
       >
         {playing ? <Pause size={14} /> : <Play size={14} />}
-      </button>
+      </Button>
       <SeekBar
         max={SEEK_BAR_MAX}
         value={seekBarValue(current, duration)}
@@ -166,7 +167,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
           if (a && isValidDuration(duration)) a.currentTime = seekBarToTime(Number(e.target.value), duration)
         }}
       />
-      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO, flex: 'none' }}>
+      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', flex: 'none' }}>
         {formatTime(current)} / {formatTime(duration)}
       </span>
       </>}
@@ -176,7 +177,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
         aria-label={T.prepare.scrubbablePlayer.velocidadDeReproduccion(playbackRateLabel(rate))}
         title={T.prepare.scrubbablePlayer.velocidadDeReproduccionX1X1}
         data-playback-rate={rate}
-        style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT_MONO, fontSize: 10.5, fontWeight: 700,
+        style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontSize: 10.5, fontWeight: 700,
           background: rate === 1 ? 'transparent' : colors.lime, color: rate === 1 ? colors.textDim : colors.onLime, border: `1px solid ${rate === 1 ? colors.buttonBorder : colors.limeEdge}` }}
       >
         {playbackRateLabel(rate)}

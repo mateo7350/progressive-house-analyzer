@@ -47,6 +47,7 @@ import { waveMarker, colors } from '../../../app/theme'
 import Verdict from '../../shared/Verdict'
 import { Notice } from '../../../app/Notice'
 import { Select } from '../../../app/ui/Select'
+import { Button } from '../../../app/ui/Button'
 
 type Screen = 'menu' | 'loading' | 'pivot-a' | 'pivot-b' | 'select-launch' | 'reveal'
 
@@ -271,7 +272,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: colors.bg, fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1500, margin: '0 auto' }}>
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game3FreePivotEnergyGame.pivotLibreYEnergia}</div>
         <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 20 }}>{T.mixTrainer.game3FreePivotEnergyGame.autosyncActivadoElegiTusPropios}</div>
@@ -369,17 +370,13 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
             </div>
 
             {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
-            <button
+            <Button
               onClick={startGame}
               disabled={!trackAId || !trackBId}
-              style={
-                trackAId && trackBId
-                  ? { background: colors.lime, border: 'none', color: colors.onLime, fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'pointer', letterSpacing: 0.5 }
-                  : { background: colors.off, border: 'none', color: colors.textFaint, fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'default', letterSpacing: 0.5 }
-              }
+              kind="primary"
             >
               {T.mixTrainer.game3FreePivotEnergyGame.empezar}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -390,7 +387,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div style={{ fontSize: 13, color: colors.textDim, fontWeight: 700 }}>{phaseLabel[screen]}</div>
               {screen === 'select-launch' && (
-                <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: colors.text }}>
+                <div style={{ fontSize: 22, fontWeight: 700, color: colors.text }}>
                   {T.mixTrainer.game3FreePivotEnergyGame.s(timeLeft.toFixed(1))}
                 </div>
               )}
@@ -419,47 +416,38 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
 
             {screen === 'pivot-a' && (
               <div style={{ textAlign: 'center' }}>
-                <button
+                <Button
                   onClick={confirmPivotA}
                   disabled={!pivotA}
-                  style={{ background: pivotA ? colors.lime : colors.raised, border: 'none', color: pivotA ? colors.onLime : colors.textFaint, fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: pivotA ? 'pointer' : 'not-allowed' }}
+                  kind="primary"
                 >
                   {T.mixTrainer.game3FreePivotEnergyGame.confirmarPivotA}
-                </button>
+                </Button>
               </div>
             )}
 
             {screen === 'pivot-b' && (
               <div style={{ textAlign: 'center' }}>
-                <button
+                <Button
                   onClick={confirmPivotB}
                   disabled={!pivotB}
-                  style={{ background: pivotB ? colors.lime : colors.raised, border: 'none', color: pivotB ? colors.onLime : colors.textFaint, fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: pivotB ? 'pointer' : 'not-allowed' }}
+                  kind="primary"
                 >
                   {T.mixTrainer.game3FreePivotEnergyGame.confirmarPivotB}
-                </button>
+                </Button>
               </div>
             )}
 
             {screen === 'select-launch' && (
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: 13, color: colors.textDim, marginBottom: 12 }}>{T.mixTrainer.game3FreePivotEnergyGame.haceClicOArrastraSobre}</div>
-                <button
+                <Button
                   onClick={submitAnswer}
                   disabled={selectedLaunchBeatTimeSeconds == null}
-                  style={{
-                    background: selectedLaunchBeatTimeSeconds == null ? colors.raised : colors.lime,
-                    border: 'none',
-                    color: selectedLaunchBeatTimeSeconds == null ? colors.textFaint : colors.onLime,
-                    fontWeight: 700,
-                    fontSize: 13,
-                    padding: '10px 24px',
-                    borderRadius: 4,
-                    cursor: selectedLaunchBeatTimeSeconds == null ? 'not-allowed' : 'pointer',
-                  }}
+                  kind="primary"
                 >
                   {T.mixTrainer.game3FreePivotEnergyGame.enviar}
-                </button>
+                </Button>
               </div>
             )}
 
@@ -512,15 +500,15 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                 </div>
 
                 <div style={{ textAlign: 'center', display: 'flex', gap: 10, justifyContent: 'center' }}>
-                  <button onClick={newRound} style={{ background: colors.lime, border: 'none', color: colors.onLime, fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: 'pointer' }}>
+                  <Button onClick={newRound} kind="primary">
                     {T.mixTrainer.game3FreePivotEnergyGame.nuevaRonda}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     onClick={() => setScreen('menu')}
-                    style={{ background: colors.raised, border: `1px solid ${colors.buttonBorder}`, color: colors.text, fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: 'pointer' }}
+
                   >
                     {T.mixTrainer.game3FreePivotEnergyGame.cambiarTemas}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}

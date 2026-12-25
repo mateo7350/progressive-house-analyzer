@@ -3,7 +3,7 @@
 // button away. A track PHA does not know still shows its waveform and Rekordbox cues (no audio).
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Trash2, X } from 'lucide-react'
-import { colors, buttonSmall, FONT_MONO, waveMarker } from '../app/theme'
+import { colors, waveMarker } from '../app/theme'
 import { artistLabel } from '../app/trackLabel'
 import CDJWaveform from '../dj-ui/CDJWaveform'
 import CDJOverview from '../dj-ui/CDJOverview'
@@ -22,6 +22,7 @@ import type { TrackRow } from './playlistView'
 import { Dot, hexOf, Stars } from './trackBits'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Button } from '../app/ui/Button'
 
 const PX_PER_SECOND = 55
 const PLAYHEAD_RATIO = 0.27
@@ -117,16 +118,16 @@ export default function TrackDetail({ row, questions, playlists, preview, previe
       <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 14, fontWeight: 700 }}>{row.title}</span>
         <span style={{ color: colors.textDim }}>{artistLabel(row.artist)}</span>
-        <span style={{ color: colors.textDim, fontFamily: FONT_MONO }}>{row.bpm !== null ? row.bpm.toFixed(2) : '—'}{T.library.trackDetail.bpm}{row.tone ?? '—'}</span>
+        <span style={{ color: colors.textDim }}>{row.bpm !== null ? row.bpm.toFixed(2) : '—'}{T.library.trackDetail.bpm}{row.tone ?? '—'}</span>
         <Stars rating={row.rating} />
         <Dot color={row.color} />
         <span style={{ flex: 1 }} />
-        {onOpenInPrepare && <button style={buttonSmall} onClick={onOpenInPrepare}>{T.library.trackDetail.abrirEnPreparar}</button>}
-        {registryTrackId && <button style={buttonSmall} onClick={() => onEditPlanningSections(registryTrackId)}>{T.library.trackDetail.seccionesParaPlanificarUnaMezcla}</button>}
-        {onRemove && <button style={{ ...buttonSmall, display: 'inline-flex', alignItems: 'center', gap: 5 }} onClick={onRemove}><Trash2 size={12} aria-hidden />{T.library.trackDetail.sacarTema}</button>}
-        <button aria-label={T.library.trackDetail.cerrarDetalle} onClick={onClose} style={{ ...buttonSmall, padding: '3px 6px' }}>
+        {onOpenInPrepare && <Button small onClick={onOpenInPrepare}>{T.library.trackDetail.abrirEnPreparar}</Button>}
+        {registryTrackId && <Button small onClick={() => onEditPlanningSections(registryTrackId)}>{T.library.trackDetail.seccionesParaPlanificarUnaMezcla}</Button>}
+        {onRemove && <Button small style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} onClick={onRemove}><Trash2 size={12} aria-hidden />{T.library.trackDetail.sacarTema}</Button>}
+        <Button aria-label={T.library.trackDetail.cerrarDetalle} onClick={onClose} small style={{ padding: '3px 6px' }}>
           <X size={12} />
-        </button>
+        </Button>
       </div>
 
       {waveKey && !waveError && (
@@ -173,7 +174,7 @@ export default function TrackDetail({ row, questions, playlists, preview, previe
             {row.cues.map((c, i) => (
               <button key={i} onClick={() => seek(c.ms)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0, background: 'transparent', border: 'none', cursor: 'pointer', color: colors.textDim, font: 'inherit' }}>
                 <Dot color={c.color} />
-                <span style={{ fontFamily: FONT_MONO }}>{mmSs(c.ms / 1000)}</span>
+                <span>{mmSs(c.ms / 1000)}</span>
                 {c.comment && <span>{c.comment}</span>}
               </button>
             ))}

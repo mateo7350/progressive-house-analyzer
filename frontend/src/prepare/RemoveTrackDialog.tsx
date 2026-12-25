@@ -1,8 +1,8 @@
 // «Sacar tema», from Preparar and Biblioteca. It shows what will happen to each track, asks whether it also leaves
 // Rekordbox (default no) and needs a checkbox before doing anything. The decisions are in removeTrackLogic.ts.
 import { useEffect, useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
-import { colors, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
+import { AlertTriangle, Trash2 } from 'lucide-react'
+import { colors } from '../app/theme'
 import { apiFetchJson, apiGet } from '../api/client'
 import { RemovePreviewResponseSchema, RemoveResultSchema, TrackListSchema } from '../api/phaSchemas'
 import { SkeletonLine } from '../app/LoadingSkeleton'
@@ -16,6 +16,7 @@ import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { Checkbox, Radio } from '../app/ui/Checkbox'
 import { Dialog } from '../app/ui/Dialog'
+import { Button } from '../app/ui/Button'
 
 /** A selected track as the screens know it: `path` finds its registry entry when the screen does not have the id. */
 export type RemoveSelection = RemoveTarget & { path?: string }
@@ -143,7 +144,7 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
         {failures && (
           <>
             {failures.map((line) => <Notice kind="error" key={line}>{line}</Notice>)}
-            <button style={{ ...buttonSmall, marginTop: 10 }} onClick={onClose}>{T.prepare.removeTrackDialog.cerrar}</button>
+            <Button small style={{ marginTop: 10 }} onClick={onClose}>{T.prepare.removeTrackDialog.cerrar}</Button>
           </>
         )}
 
@@ -184,10 +185,10 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
               </div>
             )}
             <div style={{ display: 'flex', gap: 8 }}>
-              <button disabled={!canConfirm || removing} style={canConfirm && !removing ? buttonPrimary : buttonDisabled} onClick={() => void confirm()}>
-                {removing ? T.prepare.removeTrackDialog.sacando : T.prepare.removeTrackDialog.sacar}
-              </button>
-              <button disabled={removing} style={buttonSmall} onClick={onClose}>{T.prepare.removeTrackDialog.cancelar}</button>
+              <Button disabled={!canConfirm || removing} kind="primary" onClick={() => void confirm()}>
+                <Trash2 size={14} aria-hidden />{removing ? T.prepare.removeTrackDialog.sacando : T.prepare.removeTrackDialog.sacar}
+              </Button>
+              <Button disabled={removing} small onClick={onClose}>{T.prepare.removeTrackDialog.cancelar}</Button>
             </div>
           </>
         )}

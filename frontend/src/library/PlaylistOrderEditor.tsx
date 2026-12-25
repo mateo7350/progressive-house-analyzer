@@ -2,13 +2,14 @@
 // draft logic is in playlistOrderLogic.ts; the write is reviewApi.playlistEdit (all-or-nothing, with a backup, in Python).
 import { useState } from 'react'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
-import { colors, buttonPrimary, buttonDisabled, buttonSecondary, buttonSmall } from '../app/theme'
+import { colors, buttonSmall } from '../app/theme'
 import { reviewApi } from '../prepare/reviewApi'
 import type { PlaylistView } from '../api/reviewSchemas'
 import { formatDuration } from './playlistView'
 import { hasRepeats, isDirty, move, movedCount, putBack, removedIds, startDraft, take } from './playlistOrderLogic'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Button } from '../app/ui/Button'
 
 type Phase = 'editing' | 'confirming' | 'saving' | 'saved'
 
@@ -52,7 +53,7 @@ export default function PlaylistOrderEditor({ playlistId, name, contentIds, trac
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
         <div style={{ fontSize: 15, fontWeight: 700 }}>{t.titulo(name)}</div>
         <div style={{ flex: 1 }} />
-        <button style={buttonSecondary} onClick={onClose} disabled={phase === 'saving'}>{dirty && phase !== 'saved' ? t.descartar : t.cerrar}</button>
+        <Button onClick={onClose} disabled={phase === 'saving'}>{dirty && phase !== 'saved' ? t.descartar : t.cerrar}</Button>
       </div>
       <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.explicacion}</div>
       {repeats && <Notice kind="warn" role="alert" style={{ fontSize: 12, marginBottom: 8 }}>{t.conRepetidos}</Notice>}
@@ -61,7 +62,7 @@ export default function PlaylistOrderEditor({ playlistId, name, contentIds, trac
 
       {phase !== 'saved' && (
         <div style={{ marginBottom: 10, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          {phase === 'editing' && <button style={canSave ? buttonPrimary : buttonDisabled} disabled={!canSave} onClick={() => setPhase('confirming')}>{t.guardar}</button>}
+          {phase === 'editing' && <Button kind="primary" disabled={!canSave} onClick={() => setPhase('confirming')}>{t.guardar}</Button>}
           <span data-order-summary style={{ fontSize: 12, color: colors.textDim }}>{dirty ? t.cambios(movedCount(draft), removed.length) : t.sinCambios}</span>
         </div>
       )}
@@ -71,8 +72,8 @@ export default function PlaylistOrderEditor({ playlistId, name, contentIds, trac
           <div style={{ fontWeight: 700, marginBottom: 4 }}>{t.confirmarTitulo(name, draft.order.length)}</div>
           <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.confirmarAviso}</div>
           <div style={{ display: 'flex', gap: 10 }}>
-            <button style={phase === 'saving' ? buttonDisabled : buttonPrimary} disabled={phase === 'saving'} onClick={() => void save()}>{phase === 'saving' ? t.guardando : t.siGuardar}</button>
-            <button style={buttonSecondary} disabled={phase === 'saving'} onClick={() => setPhase('editing')}>{t.volver}</button>
+            <Button kind="primary" disabled={phase === 'saving'} onClick={() => void save()}>{phase === 'saving' ? t.guardando : t.siGuardar}</Button>
+            <Button disabled={phase === 'saving'} onClick={() => setPhase('editing')}>{t.volver}</Button>
           </div>
         </div>
       )}
@@ -123,7 +124,7 @@ export default function PlaylistOrderEditor({ playlistId, name, contentIds, trac
           {removed.map((id) => (
             <div key={id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '2px 0' }}>
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: colors.textDim }}>{label(id).title}</span>
-              <button style={buttonSmall} disabled={phase !== 'editing'} onClick={() => setDraft(putBack(draft, id))}>{t.volverAPoner}</button>
+              <Button small disabled={phase !== 'editing'} onClick={() => setDraft(putBack(draft, id))}>{t.volverAPoner}</Button>
             </div>
           ))}
         </div>

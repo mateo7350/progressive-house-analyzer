@@ -4,7 +4,7 @@
 // icons, no decoration - this is a technical config form.
 import { useEffect, useState, type ReactNode } from 'react'
 import { CheckCircle2, TriangleAlert } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonDisabled, cardStyle, pageContentStyle } from '../app/theme'
+import { colors, inputStyle, cardStyle, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import HealthCheckPanel from '../prepare/HealthCheckPanel'
 import { Notice } from '../app/Notice'
@@ -12,6 +12,7 @@ import AppearanceSetting from './AppearanceSetting'
 import { apiTry } from '../api/client'
 import { ConfigSaveSchema, LocalConfigSchema, SubsonicStatusSchema } from '../api/settingsSchemas'
 import { T } from '../texts'
+import { Button } from '../app/ui/Button'
 
 const rowStyle = { padding: '16px 18px', borderBottom: `1px solid ${colors.divider}` }
 const labelStyle = { fontSize: 13, fontWeight: 700, marginBottom: 8 }
@@ -67,9 +68,9 @@ export default function SettingsView() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
             {/* with nothing loaded or typed, saving would erase the saved folder */}
-            <button onClick={handleSave} disabled={folder === null} style={folder === null ? buttonDisabled : buttonPrimary}>
+            <Button onClick={handleSave} disabled={folder === null} kind="primary">
               {T.settings.settingsView.guardar}
-            </button>
+            </Button>
             {saved && <Notice kind="ok" style={{ fontSize: 12 }}>{T.settings.settingsView.guardado}</Notice>}
           </div>
         </Field>

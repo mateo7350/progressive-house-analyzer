@@ -6,7 +6,6 @@
 import type { CSSProperties } from 'react'
 
 export const FONT_UI = "'Manrope', Helvetica, Arial, sans-serif"
-export const FONT_MONO = "'JetBrains Mono', ui-monospace, Consolas, monospace"
 
 const dark = {
   bg: '#101010',
@@ -81,7 +80,7 @@ const THEME_STORAGE_KEY = 'pha.theme'
 export function themeCss(): string {
   const vars = (p: Record<ColorName, string>): string => Object.entries(p).map(([name, value]) => `--pha-${name}:${value};`).join('')
   return `:root{color-scheme:dark;${vars(dark)}--pha-tap:${timing.tap};--pha-base:${timing.base};--pha-explain:${timing.explain};--pha-ease:${timing.ease};}:root[data-theme="light"]{color-scheme:light;${vars(light)}}`
-    + 'body{margin:0;background:var(--pha-bg);color:var(--pha-text)}'
+    + 'body{margin:0;background:var(--pha-bg);color:var(--pha-text);font-variant-numeric:tabular-nums}' // one typeface: digits keep their width
     + ':root.pha-no-anim *{transition-duration:0s!important}'
 }
 

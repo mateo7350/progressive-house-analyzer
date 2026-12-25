@@ -28,38 +28,14 @@ import ColorCompatibilityGame from './games/game6/ColorCompatibilityGame'
 import { colors, FONT_UI } from '../app/theme'
 import './trainerChrome.css'
 import { T } from '../texts'
+import { Button } from '../app/ui/Button'
 
 type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility'
 
 // Design "Shared Trainer gameplay component rules": Exit Session ends the
 // round immediately (no confirmation modal), same as the old "← MENU".
 function ExitSessionButton({ onClick }: { onClick: () => void }) {
-  const [hover, setHover] = useState(false)
-  return (
-    <button
-      onClick={onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        position: 'fixed',
-        top: 14,
-        right: 18,
-        zIndex: 1000,
-        height: 34,
-        padding: '0 14px',
-        background: colors.bg,
-        border: `1px solid ${hover ? colors.text : colors.buttonBorder}`,
-        color: colors.text,
-        fontFamily: FONT_UI,
-        fontSize: 12,
-        fontWeight: 700,
-        borderRadius: 6,
-        cursor: 'pointer',
-      }}
-    >
-      {T.mixTrainer.mixTrainerApp.salirDelEjercicio}
-    </button>
-  )
+  return <Button onClick={onClick} style={{ position: 'fixed', top: 14, right: 18, zIndex: 1000, background: colors.bg }}>{T.mixTrainer.mixTrainerApp.salirDelEjercicio}</Button>
 }
 
 interface GameOption {

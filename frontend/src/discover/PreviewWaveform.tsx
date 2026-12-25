@@ -21,7 +21,7 @@
 // about dj-ui/ staying visually separate from the app shell, not about this component, which IS app-shell chrome -
 // these colors are oklch variants of the app's own accent hue (280), not a new palette.
 import { useId } from 'react'
-import { colors, FONT_MONO } from '../app/theme'
+import { colors } from '../app/theme'
 import { detectEnergyChanges } from './energyChangeDetector'
 
 export interface PreviewWaveformProps {
@@ -190,7 +190,7 @@ export default function PreviewWaveform({ envelope, height = 28, showEnergyChang
               left: `${t.xPercent}%`,
               top: labelRowTop,
               transform: 'translateX(4px)',
-              fontFamily: FONT_MONO,
+              
               fontSize: 8,
               lineHeight: `${LABEL_ROW_HEIGHT}px`,
               color: colors.textFaint,

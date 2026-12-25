@@ -7,7 +7,7 @@
 // search) always pauses and releases the audio - no zombie playback.
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause } from 'lucide-react'
-import { colors, FONT_MONO } from '../app/theme'
+import { colors } from '../app/theme'
 import { claimPlayback, releasePlayback } from './audioPlaybackRegistry'
 import { applyPlaybackRate, cyclePlaybackRate, getPlaybackRate, playbackRateLabel } from '../app/playbackRate'
 import { usePlaybackRate } from '../app/usePlaybackRate'
@@ -16,6 +16,7 @@ import SeekBar from '../app/SeekBar'
 import { apiGetOptional } from '../api/client'
 import { WaveformEnvelopeSchema } from '../api/phaSchemas'
 import { T } from '../texts'
+import { Button } from '../app/ui/Button'
 
 function fmt(sec: number): string {
   if (!isFinite(sec) || sec < 0) sec = 0
@@ -159,9 +160,9 @@ export default function InlineAudioPlayer({
     return (
       <div style={{ fontSize: 10.5, color: colors.textFaint, display: 'flex', gap: 8, alignItems: 'center' }}>
         {T.discover.inlineAudioPlayer.elAudioNoEstaDisponible}
-        <button onClick={retry} style={{ background: 'transparent', border: `1px solid ${colors.buttonBorder}`, color: colors.textDim, borderRadius: 6, fontSize: 10.5, padding: '2px 8px', cursor: 'pointer' }}>
+        <Button onClick={retry} small>
           {T.discover.inlineAudioPlayer.reintentar}
-        </button>
+        </Button>
       </div>
     )
   }
@@ -186,7 +187,7 @@ export default function InlineAudioPlayer({
           if (audio && duration > 0) audio.currentTime = (Number(e.target.value) / 1000) * duration
         }}
       />
-      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', fontFamily: FONT_MONO, flex: 'none' }}>
+      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', flex: 'none' }}>
         {loading ? '…' : `${fmt(current)} / ${fmt(duration)}`}
       </span>
       <button
@@ -194,7 +195,7 @@ export default function InlineAudioPlayer({
         aria-label={T.discover.inlineAudioPlayer.velocidad(playbackRateLabel(rate))}
         title={T.discover.inlineAudioPlayer.velocidadX1X15X2}
         data-playback-rate={rate}
-        style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT_MONO, fontSize: 10.5, fontWeight: 700,
+        style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontSize: 10.5, fontWeight: 700,
           background: rate === 1 ? 'transparent' : colors.lime, color: rate === 1 ? colors.textDim : colors.onLime, border: `1px solid ${rate === 1 ? colors.buttonBorder : colors.limeEdge}` }}
       >
         {playbackRateLabel(rate)}

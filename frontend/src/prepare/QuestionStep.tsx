@@ -8,7 +8,8 @@ import TrackPlayer, { type Stretch, type TrackPlayerHandle } from './TrackPlayer
 import type { DudasState } from './reviewState'
 import type { QueueItem } from './questionQueue'
 import { mmSs, type ReviewEntry, type ReviewPreview, type SectionTipo } from './reviewLogic'
-import { Answer, Busy, Button, card, faint, Headline, Kbd } from './ui'
+import { Answer, Busy, card, faint, Headline, Kbd } from './ui'
+import { Button } from '../app/ui/Button'
 import { T } from '../texts'
 
 /** The colour words the backend uses (review_questions_v1._COLOR_ES). */

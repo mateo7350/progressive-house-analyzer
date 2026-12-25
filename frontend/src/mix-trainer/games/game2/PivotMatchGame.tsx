@@ -40,6 +40,7 @@ import { T } from '../../../texts'
 import { waveMarker, colors } from '../../../app/theme'
 import Verdict from '../../shared/Verdict'
 import { Notice } from '../../../app/Notice'
+import { Button } from '../../../app/ui/Button'
 
 type Screen = 'menu' | 'loading' | 'playing' | 'reveal' | 'gameover'
 
@@ -252,7 +253,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
   const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: T.mixTrainer.game2PivotMatchGame.t1Beat, oneBar: T.mixTrainer.game2PivotMatchGame.t1Bar, wrong: 'WRONG' }
 
   return (
-    <div style={{ minHeight: '100vh', background: colors.bg, fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1500, margin: '0 auto' }}>
         <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game2PivotMatchGame.calzarElPivot}</div>
         <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 20 }}>
@@ -319,12 +320,12 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
             </div>
 
             {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
-            <button
+            <Button
               onClick={startGame}
-              style={{ background: colors.lime, border: 'none', color: colors.onLime, fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'pointer', letterSpacing: 0.5 }}
+              kind="primary"
             >
               {T.mixTrainer.game2PivotMatchGame.empezar}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -337,7 +338,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                 {T.mixTrainer.game2PivotMatchGame.puntos2}<strong style={{ color: colors.text, fontSize: 16 }}>{score}</strong>
               </div>
               {screen === 'playing' && (
-                <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: colors.text }}>
+                <div style={{ fontSize: 22, fontWeight: 700, color: colors.text }}>
                   {T.mixTrainer.game2PivotMatchGame.s(timeLeft.toFixed(1))}
                 </div>
               )}
@@ -371,33 +372,24 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                 <div style={{ fontSize: 13, color: colors.textDim, marginBottom: 12 }}>
                   {T.mixTrainer.game2PivotMatchGame.haceClicOArrastraSobre}
                 </div>
-                <button
+                <Button
                   onClick={submitAnswer}
                   disabled={selectedBeatTimeSeconds == null}
-                  style={{
-                    background: selectedBeatTimeSeconds == null ? colors.raised : colors.lime,
-                    border: 'none',
-                    color: selectedBeatTimeSeconds == null ? colors.textFaint : colors.onLime,
-                    fontWeight: 700,
-                    fontSize: 13,
-                    padding: '10px 24px',
-                    borderRadius: 4,
-                    cursor: selectedBeatTimeSeconds == null ? 'not-allowed' : 'pointer',
-                  }}
+                  kind="primary"
                 >
                   {T.mixTrainer.game2PivotMatchGame.enviar}
-                </button>
+                </Button>
               </div>
             )}
 
             {screen === 'reveal' && (
               <div style={{ textAlign: 'center' }}>
-                <button
+                <Button
                   onClick={lastResultValid === false ? endGame : nextQuestion}
-                  style={{ background: colors.lime, border: 'none', color: colors.onLime, fontWeight: 700, fontSize: 13, padding: '10px 24px', borderRadius: 6, cursor: 'pointer' }}
+                  kind="primary"
                 >
                   {lastResultValid === false ? T.mixTrainer.game2PivotMatchGame.verResultadoFinal : T.mixTrainer.game2PivotMatchGame.siguiente}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -412,18 +404,18 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
               {T.mixTrainer.game2PivotMatchGame.record}<strong style={{ color: colors.text }}>{highScore}</strong>
             </div>
             <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
-              <button
+              <Button
                 onClick={startGame}
-                style={{ background: colors.lime, border: 'none', color: colors.onLime, fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
+                kind="primary"
               >
                 {T.mixTrainer.game2PivotMatchGame.reintentar}
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => setScreen('menu')}
-                style={{ background: colors.raised, border: `1px solid ${colors.buttonBorder}`, color: colors.text, fontWeight: 700, fontSize: 13, padding: '10px 20px', borderRadius: 6, cursor: 'pointer' }}
+
               >
                 {T.mixTrainer.game2PivotMatchGame.menu}
-              </button>
+              </Button>
             </div>
           </div>
         )}

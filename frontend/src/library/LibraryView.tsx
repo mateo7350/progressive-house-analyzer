@@ -5,7 +5,7 @@ import { artistLabel, isMissingArtist, trackLabel } from '../app/trackLabel'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SECTIONS_LABEL, type SectionsState } from './librarySections'
 import { Plus, X } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonSmall, buttonDisabled, cardStyle, dotEdge, pageContentStyle, segmentedItem, segmentedTrack, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
+import { colors, inputStyle, buttonSmall, cardStyle, dotEdge, pageContentStyle, segmentedItem, segmentedTrack, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import { normalizePath } from '../prepare/reviewLogic'
 import { questionsByTrack } from '../prepare/steps'
@@ -39,10 +39,10 @@ import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { Select } from '../app/ui/Select'
 import { Checkbox } from '../app/ui/Checkbox'
+import { Button } from '../app/ui/Button'
 
 const smallBtn = buttonSmall
 /** A toolbar button whose panel is open. */
-const pressed = { background: colors.selected, borderColor: colors.text }
 const td = { padding: '7px 6px', verticalAlign: 'middle' } as const
 
 // Hover highlight is a global CSS rule (motion.css's `tbody tr:hover`). Rows with nothing to open keep the default
@@ -521,21 +521,21 @@ export default function LibraryView({
             </button>
           </span>
         )}
-        <button style={checkState === 'checking' ? buttonDisabled : smallBtn} disabled={checkState === 'checking'} onClick={() => void runCheckAnalyzed()}>
+        <Button small disabled={checkState === 'checking'} onClick={() => void runCheckAnalyzed()}>
           {T.library.libraryView.actualizarEstados}
-        </button>
+        </Button>
         {checkState === 'checking' && <LoadingIndicator label={T.library.libraryView.actualizandoEstados} />}
         {checkState === 'rekordbox_open' && (
           <Notice kind="warn" style={{ fontSize: 11.5 }}>{T.library.libraryView.rekordboxEstaAbiertoCerraloPara}</Notice>
         )}
         {checkState === 'error' && <LoadingErrorNotice message={checkMessage} />}
-        {canCreate && <button style={creatorOpen ? { ...smallBtn, ...pressed } : smallBtn} onClick={() => { setEditingOrder(false); setAdding(false); setLoops(false); setCreating(!creatorOpen) }}>{T.library.newPlaylistPanel.nuevaPlaylist}</button>}
-        {canCreate && <button style={adderOpen ? { ...smallBtn, ...pressed } : smallBtn} onClick={() => { setEditingOrder(false); setCreating(false); setLoops(false); setAdding(!adderOpen) }}>{T.library.addToPlaylistPanel.agregarAUnaPlaylist}</button>}
-        {canCreate && <button style={loopsOpen ? { ...smallBtn, ...pressed } : smallBtn} onClick={() => { setEditingOrder(false); setCreating(false); setAdding(false); setLoops(!loopsOpen) }}>{T.library.loopPlaylistsPanel.boton}</button>}
-        {canEditOrder && <button style={orderEditorOpen ? { ...smallBtn, ...pressed } : smallBtn} onClick={() => { setCreating(false); setAdding(false); setLoops(false); setEditingOrder(!orderEditorOpen) }}>{T.library.playlistOrderEditor.cambiarElOrden}</button>}
-        {mode === 'playlist' && <button style={selectMode ? { ...smallBtn, ...pressed } : smallBtn} onClick={toggleSelectMode}>
+        {canCreate && <Button small aria-pressed={creatorOpen} onClick={() => { setEditingOrder(false); setAdding(false); setLoops(false); setCreating(!creatorOpen) }}>{T.library.newPlaylistPanel.nuevaPlaylist}</Button>}
+        {canCreate && <Button small aria-pressed={adderOpen} onClick={() => { setEditingOrder(false); setCreating(false); setLoops(false); setAdding(!adderOpen) }}>{T.library.addToPlaylistPanel.agregarAUnaPlaylist}</Button>}
+        {canCreate && <Button small aria-pressed={loopsOpen} onClick={() => { setEditingOrder(false); setCreating(false); setAdding(false); setLoops(!loopsOpen) }}>{T.library.loopPlaylistsPanel.boton}</Button>}
+        {canEditOrder && <Button small aria-pressed={orderEditorOpen} onClick={() => { setCreating(false); setAdding(false); setLoops(false); setEditingOrder(!orderEditorOpen) }}>{T.library.playlistOrderEditor.cambiarElOrden}</Button>}
+        {mode === 'playlist' && <Button small aria-pressed={selectMode} onClick={toggleSelectMode}>
           {selectMode ? T.library.libraryView.cancelarSeleccion : T.library.libraryView.seleccionarTemas}
-        </button>}
+        </Button>}
         {mode === 'playlist' && selectMode && (
           <>
             <span style={{ fontSize: 11.5, color: colors.textFaint }}>{T.library.libraryView.seleccionados(selectedKeys.size)}</span>
@@ -547,23 +547,23 @@ export default function LibraryView({
               const busy = sendPhase !== 'idle'
               const disabled = !n || busy
               return (
-                <button
-                  style={disabled ? buttonDisabled : buttonPrimary}
+                <Button
+                  kind="primary"
                   disabled={disabled}
                   onClick={() => void startSendDryRun()}
                   title={!n ? T.library.libraryView.seleccionaAlMenosUnTema : ''}
                 >
                   {T.library.libraryView.enviarARekordbox2}{n || ''}
-                </button>
+                </Button>
               )
             })()}
-            <button
-              style={selectedKeys.size === 0 ? buttonDisabled : smallBtn}
+            <Button
+              small
               disabled={selectedKeys.size === 0}
               onClick={() => startRemove([...selectedKeys])}
             >
               {T.library.libraryView.sacar}{selectedKeys.size || ''}
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -618,16 +618,16 @@ export default function LibraryView({
             <DestinationPicker value={localDestination} onChange={setLocalDestination} destinations={destinations} />
             {(localRating === null || !localColor || !destinationValue(localDestination)) && <Notice kind="warn" style={{ fontSize: 10.5 }}>{T.library.destinationPicker.missingInAdd}</Notice>}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button
-                style={localRating !== null && localColor && destinationValue(localDestination) && localPhase !== 'uploading' ? buttonPrimary : buttonDisabled}
+              <Button
+                kind="primary"
                 disabled={localRating === null || !localColor || !destinationValue(localDestination) || localPhase === 'uploading'}
                 onClick={() => void confirmLocalFile()}
               >
                 {localIndex + 1 < localQueue.length ? T.library.libraryView.confirmarYSeguir : T.library.libraryView.confirmar}
-              </button>
-              <button style={smallBtn} disabled={localPhase === 'uploading'} onClick={cancelLocalQueue}>
+              </Button>
+              <Button small disabled={localPhase === 'uploading'} onClick={cancelLocalQueue}>
                 {T.library.libraryView.cancelar}
-              </button>
+              </Button>
               {localPhase === 'uploading' && <LoadingIndicator label={T.library.libraryView.agregando} />}
             </div>
           </div>
@@ -656,12 +656,12 @@ export default function LibraryView({
                 </div>
               ))}
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                <button style={sendPhase === 'applying' ? buttonDisabled : buttonPrimary} disabled={sendPhase === 'applying'} onClick={() => void confirmSend()}>
+                <Button kind="primary" disabled={sendPhase === 'applying'} onClick={() => void confirmSend()}>
                   {T.library.libraryView.confirmarYAplicar}
-                </button>
-                <button style={smallBtn} disabled={sendPhase === 'applying'} onClick={cancelSend}>
+                </Button>
+                <Button small disabled={sendPhase === 'applying'} onClick={cancelSend}>
                   {T.library.libraryView.cancelar}
-                </button>
+                </Button>
                 {sendPhase === 'applying' && <LoadingIndicator label={T.library.libraryView.escribiendoEnRekordbox} />}
               </div>
             </div>
@@ -670,9 +670,9 @@ export default function LibraryView({
             <div style={{ fontSize: 12 }}>
               <Notice kind="ok" style={{ marginBottom: 6 }}>{T.library.libraryView.enviado2((sendReport.registry_update_errors as unknown[] | undefined)?.length ? T.library.libraryView.atencionElRegistroNoSe : '')}</Notice>
               <pre style={{ fontSize: 10.5, color: colors.textFaint, whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: 200, overflowY: 'auto' }}>{JSON.stringify(sendReport, null, 2)}</pre>
-              <button style={smallBtn} onClick={cancelSend}>
+              <Button small onClick={cancelSend}>
                 {T.library.libraryView.cerrar}
-              </button>
+              </Button>
             </div>
           )}
         </div>

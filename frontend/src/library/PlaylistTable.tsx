@@ -2,7 +2,7 @@
 // looking, nothing in Rekordbox changes. In the playlist's own order, a thin line between two tracks puts side by side
 // what meets there - BPM difference, both keys, last colour of one and first of the next. Data only, no verdict.
 import { Fragment, type CSSProperties, type ReactNode } from 'react'
-import { colors, FONT_MONO } from '../app/theme'
+import { colors } from '../app/theme'
 import { artistLabel } from '../app/trackLabel'
 import { SECTIONS_LABEL } from './librarySections'
 import { formatAdded, formatDuration, junction, type Sort, type SortColumn, type TrackRow } from './playlistView'
@@ -13,7 +13,7 @@ import { Checkbox } from '../app/ui/Checkbox'
 
 const th: CSSProperties = { padding: '9px 6px', fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }
 const td: CSSProperties = { padding: '7px 6px', verticalAlign: 'middle', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }
-const mono: CSSProperties = { ...td, fontFamily: FONT_MONO, color: colors.textDim, fontSize: 11.5 }
+const mono: CSSProperties = { ...td, color: colors.textDim, fontSize: 11.5 }
 
 // the tone of a status is its icon, not a colour
 const TONES = { danger: CircleAlert, warn: TriangleAlert, good: Check, neutral: null }
@@ -114,7 +114,7 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
               {j && (
                 <tr data-junction aria-hidden style={{ borderBottom: `1px solid ${colors.divider}`, color: colors.textFaint, fontSize: 10.5 }}>
                   <td colSpan={columns} style={{ padding: '1px 6px 1px 60px' }}>
-                    <span style={{ display: 'inline-flex', gap: 14, alignItems: 'center', fontFamily: FONT_MONO }}>
+                    <span style={{ display: 'inline-flex', gap: 14, alignItems: 'center' }}>
                       <span>{j.bpmDiff === null ? T.library.playlistTable.bpm2 : T.library.playlistTable.bpm(j.bpmDiff > 0 ? '+' : '', j.bpmDiff)}</span>
                       <span>{j.toneA ?? '—'} → {j.toneB ?? '—'}</span>
                       <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>

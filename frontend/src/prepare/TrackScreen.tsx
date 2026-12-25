@@ -14,7 +14,8 @@ import { confirmLeaveMarks } from './unsavedMarks'
 import { holding, type DudasState, type RecalcState, type ReviewState, type Work } from './reviewState'
 import type { Progress } from './steps'
 import { mmSs, oldCuesStayWarning, replacedCuesWarning, splitArtistTitle, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type DudaQuestion } from './reviewLogic'
-import { Bar, Busy, Button, card, dim, faint, Headline, Kbd, StepBar } from './ui'
+import { Bar, Busy, card, dim, faint, Headline, Kbd, StepBar } from './ui'
+import { Button } from '../app/ui/Button'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { CircleAlert, Trash2 } from 'lucide-react'
@@ -211,7 +212,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
         {padNotes}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {nextButton}
-          <Button kind={next ? 'plain' : 'primary'} data-see-ready onClick={onReady}>{t.verLosListos(readyCount)}</Button>
+          <Button kind={next ? 'secondary' : 'primary'} data-see-ready onClick={onReady}>{t.verLosListos(readyCount)}</Button>
           {undo}
         </div>
       </div>

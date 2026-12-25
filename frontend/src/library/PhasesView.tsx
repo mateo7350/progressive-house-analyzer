@@ -1,5 +1,5 @@
 // "Fases": mate's Warm, Groove, Peak and Closing playlists side by side, each in its own Rekordbox order. Read-only.
-import { colors, FONT_MONO } from '../app/theme'
+import { colors } from '../app/theme'
 import { artistLabel } from '../app/trackLabel'
 import { formatDuration, totalSeconds, type TrackRow } from './playlistView'
 import { Dot, HarmonicStrip, Stars } from './trackBits'
@@ -44,8 +44,8 @@ export default function PhasesView({ columns, matches, openKey, onOpen }: {
                 </div>
                 <div style={{ fontSize: 11, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingLeft: 26 }}>{artistLabel(r.artist)}</div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 11, color: colors.textDim, paddingLeft: 26, margin: '2px 0 4px' }}>
-                  <span style={{ fontFamily: FONT_MONO }}>{r.bpm !== null ? Math.round(r.bpm * 10) / 10 : '—'}</span>
-                  <span style={{ fontFamily: FONT_MONO }}>{r.tone ?? '—'}</span>
+                  <span>{r.bpm !== null ? Math.round(r.bpm * 10) / 10 : '—'}</span>
+                  <span>{r.tone ?? '—'}</span>
                   <Stars rating={r.rating} />
                 </div>
                 <div style={{ paddingLeft: 26 }}>

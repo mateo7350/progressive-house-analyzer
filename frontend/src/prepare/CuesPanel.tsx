@@ -1,10 +1,11 @@
 // The side panel of the "⋯" menu: the track's cues (remove one) or "Qué decidió PHA" (what it settled on its own, with the cues
 // you removed and the way to put each one back). A removed cue always stays removed until you put it back.
-import { colors, FONT_MONO } from '../app/theme'
+import { colors } from '../app/theme'
 import { swatch } from './Timeline'
 import type { ReviewState } from './reviewState'
 import { formatMs, type ReviewEntry, type ReviewPreview } from './reviewLogic'
-import { Button, faint } from './ui'
+import { faint } from './ui'
+import { Button } from '../app/ui/Button'
 import { T } from '../texts'
 
 export type PanelKind = 'cues' | 'decidido'
@@ -42,7 +43,7 @@ export default function CuesPanel({ kind, entry, preview, review, onClose }: {
                 <tr key={c.analyzer_ms} data-cue-row={Math.round(c.analyzer_ms)} style={{ borderTop: `1px solid ${colors.divider}` }}>
                   <td style={td}>{i + 1}</td>
                   <td style={td}>{dot(swatch(c.color_label))}{c.cue}</td>
-                  <td style={{ ...td, fontFamily: FONT_MONO }}>{formatMs(c.analyzer_ms)}</td>
+                  <td style={{ ...td }}>{formatMs(c.analyzer_ms)}</td>
                   <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {c.first
                       ? <span style={faint}>{t.primerCue}</span>
@@ -69,7 +70,7 @@ export default function CuesPanel({ kind, entry, preview, review, onClose }: {
             {removed.map((d) => (
               <div key={d.decisionId} data-deleted-cue={d.ms} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: colors.textDim, padding: '4px 0', borderTop: `1px solid ${colors.divider}` }}>
                 {dot(swatch(d.colorLabel))}
-                <span style={{ flex: 1, fontFamily: FONT_MONO, textDecoration: 'line-through' }}>{formatMs(d.ms)}</span>
+                <span style={{ flex: 1, textDecoration: 'line-through' }}>{formatMs(d.ms)}</span>
                 <Button data-cue-undelete disabled={review.cueBusy || !entry.contentId} style={{ minHeight: 28, padding: '0 10px' }}
                   onClick={() => void review.undeleteCue(entry.key, entry.contentId ?? '', d.decisionId)}>{t.volverAPonerElCue}</Button>
               </div>

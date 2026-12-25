@@ -9,15 +9,15 @@
 // Progress is shown by the shared AnalysisRunsBar.tsx (bottom of the app, visible from any section) - not here.
 import { trackLabel as joinTrackLabel } from '../app/trackLabel'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { colors, buttonPrimary, buttonDisabled, buttonSmall } from '../app/theme'
+import { colors } from '../app/theme'
 import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
 import { apiFetchJson, apiGet, apiTry } from '../api/client'
 import { AnalyzedPollSchema, QueueAddResultSchema, UnanalyzedSchema, type UnanalyzedTrackData } from '../api/settingsSchemas'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { Checkbox } from '../app/ui/Checkbox'
+import { Button } from '../app/ui/Button'
 
-const smallBtn = buttonSmall
 
 type UnanalyzedTrack = UnanalyzedTrackData
 
@@ -122,19 +122,19 @@ export default function UnanalyzedTracksSection() {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>{T.prepare.unanalyzedTracksSection.temasDeRekordboxSinAnalizar(tracks ? ` (${tracks.length})` : '')}</div>
-        <button style={loading ? buttonDisabled : smallBtn} onClick={() => void search()} disabled={loading}>
+        <Button small onClick={() => void search()} disabled={loading}>
           {T.prepare.unanalyzedTracksSection.volverABuscarEnRekordbox}
-        </button>
+        </Button>
         {loading && <LoadingIndicator label={T.prepare.unanalyzedTracksSection.buscandoEnRekordbox} />}
         {tracks && tracks.length > 0 && (
-          <button style={enqueuing ? buttonDisabled : { ...buttonPrimary, padding: '3px 10px', fontSize: 11 }} disabled={enqueuing} onClick={enqueueAll}>
+          <Button kind="primary" style={{ padding: '3px 10px', fontSize: 11 }} disabled={enqueuing} onClick={enqueueAll}>
             {T.prepare.unanalyzedTracksSection.analizarTodos(tracks.length)}
-          </button>
+          </Button>
         )}
         {tracks && tracks.length > 0 && selected.size > 0 && (
-          <button style={enqueuing ? buttonDisabled : { ...smallBtn, fontWeight: 700 }} disabled={enqueuing} onClick={enqueueSelected}>
+          <Button small style={{ fontWeight: 700 }} disabled={enqueuing} onClick={enqueueSelected}>
             {T.prepare.unanalyzedTracksSection.analizarSeleccionados(selected.size)}
-          </button>
+          </Button>
         )}
         {enqueuing && <LoadingIndicator label={T.prepare.unanalyzedTracksSection.agregandoALaCola} />}
       </div>

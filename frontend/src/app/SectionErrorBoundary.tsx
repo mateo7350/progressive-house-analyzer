@@ -5,9 +5,10 @@
 // currently selected track and the last API contract failure.
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { getLastApiError } from '../api/client'
-import { buttonPrimary, buttonSecondary, colors, FONT_MONO } from './theme'
+import { colors } from './theme'
 import { T } from '../texts'
 import { Notice } from './Notice'
+import { Button } from './ui/Button'
 
 interface ErrorContext {
   selectedTrackKey: string | null
@@ -96,10 +97,10 @@ export default class SectionErrorBoundary extends Component<Props, State> {
         </div>
         <div style={{ fontSize: 13, color: colors.text, marginBottom: 12, wordBreak: 'break-word' }}>{error.name}: {error.message}</div>
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          <button type="button" data-testid="copy-error-detail" onClick={() => void this.copy()} style={buttonPrimary}>{copied ? T.app.sectionErrorBoundary.copiado : T.app.sectionErrorBoundary.copiarDetalle}</button>
-          <button type="button" onClick={this.retry} style={buttonSecondary}>{T.app.sectionErrorBoundary.reintentar}</button>
+          <Button data-testid="copy-error-detail" onClick={() => void this.copy()} kind="primary">{copied ? T.app.sectionErrorBoundary.copiado : T.app.sectionErrorBoundary.copiarDetalle}</Button>
+          <Button onClick={this.retry}>{T.app.sectionErrorBoundary.reintentar}</Button>
         </div>
-        <pre id={`pha-error-detail-${this.props.section}`} style={{ fontFamily: FONT_MONO, fontSize: 11, color: colors.textFaint, whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: 260, overflowY: 'auto', margin: 0 }}>{detail}</pre>
+        <pre id={`pha-error-detail-${this.props.section}`} style={{ fontSize: 11, color: colors.textFaint, whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: 260, overflowY: 'auto', margin: 0 }}>{detail}</pre>
       </div>
     )
   }

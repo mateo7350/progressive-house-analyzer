@@ -6,7 +6,7 @@
 // Keys (only while this step is on screen): Space play/pause, ←/→ 8 bars, 1-4 mark, N = the track does not have the selected
 // part, Enter = save. Typing in a field is never hijacked.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { colors, FONT_MONO } from '../app/theme'
+import { colors } from '../app/theme'
 import TrackPlayer, { type TrackPlayerHandle } from './TrackPlayer'
 import { reviewApi } from './reviewApi'
 import { holding, type Hold } from './reviewState'
@@ -15,7 +15,8 @@ import {
   SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, mmSs, sectionBands, sectionDraftFromSaved, sectionLandedMessage,
   sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type ReviewEntry, type ReviewPreview, type SectionDraft,
 } from './reviewLogic'
-import { Bar, Button, faint, Headline, Kbd } from './ui'
+import { Bar, faint, Headline, Kbd } from './ui'
+import { Button } from '../app/ui/Button'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { TriangleAlert } from 'lucide-react'
@@ -143,7 +144,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
         <Button kind="primary" data-play onClick={() => player.current?.toggle()}>{playing ? t.pausar : t.escuchar} <Kbd>{t.espacio}</Kbd></Button>
         <Button data-jump="-1" disabled={!!unavailable} onClick={() => player.current?.jumpBars(-1)}><Kbd>←</Kbd> {t.atras8}</Button>
         <Button data-jump="1" disabled={!!unavailable} onClick={() => player.current?.jumpBars(1)}>{t.adelante8} <Kbd>→</Kbd></Button>
-        {durationMs > 0 && <span style={{ ...faint, fontFamily: FONT_MONO }}>{t.posicionDe(mmSs(seconds), mmSs(durationMs / 1000))}</span>}
+        {durationMs > 0 && <span style={{ ...faint }}>{t.posicionDe(mmSs(seconds), mmSs(durationMs / 1000))}</span>}
       </div>
       {unavailable && <Notice kind="warn" style={{ fontSize: 12 }}>{unavailable}</Notice>}
       {!preview && <Bar />}

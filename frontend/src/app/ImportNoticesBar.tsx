@@ -4,9 +4,10 @@
 // still showing stacks below it instead of replacing it.
 import { useSyncExternalStore } from 'react'
 import { Check, X, AlertTriangle } from 'lucide-react'
-import { colors, buttonPrimary, transitionOf } from './theme'
+import { colors, transitionOf } from './theme'
 import { subscribe, getNotices, dismissNotice } from './importNoticesStore'
 import { T } from '../texts'
+import { Button } from './ui/Button'
 
 export default function ImportNoticesBar({ sidebarWidth, onViewLibrary }: { sidebarWidth: number; onViewLibrary: () => void }) {
   const notices = useSyncExternalStore(subscribe, getNotices)
@@ -53,9 +54,9 @@ export default function ImportNoticesBar({ sidebarWidth, onViewLibrary }: { side
               {isError && n.message && <div style={{ fontSize: 12, color: colors.textDim, marginTop: 2 }}>{n.message}</div>}
             </div>
             {!isError && (
-              <button onClick={onViewLibrary} style={{ ...buttonPrimary, flex: 'none', padding: '6px 12px', fontSize: 12 }}>
+              <Button onClick={onViewLibrary} kind="primary" style={{ flex: 'none', padding: '6px 12px', fontSize: 12 }}>
                 {T.app.importNoticesBar.verEnBiblioteca}
-              </button>
+              </Button>
             )}
             <button
               onClick={() => dismissNotice(n.id)}

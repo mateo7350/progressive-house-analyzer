@@ -1,7 +1,7 @@
 // «Nueva playlist»: name, where it goes (the start or an existing folder) and, optionally, the tracks. One confirmed write
 // (reviewApi.playlistCreate: all-or-nothing, with a backup, in Python). The rules are in newPlaylistLogic.ts.
 import { useMemo, useState } from 'react'
-import { colors, inputStyle, buttonPrimary, buttonDisabled, buttonSecondary } from '../app/theme'
+import { colors, inputStyle } from '../app/theme'
 import { reviewApi } from '../prepare/reviewApi'
 import type { PlaylistView } from '../api/reviewSchemas'
 import { folderOptions, nameProblem } from './newPlaylistLogic'
@@ -9,6 +9,7 @@ import TrackPicker from './TrackPicker'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { Select } from '../app/ui/Select'
+import { Button } from '../app/ui/Button'
 
 type Phase = 'editing' | 'confirming' | 'saving' | 'saved'
 
@@ -51,7 +52,7 @@ export default function NewPlaylistPanel({ view, onClose, onCreated }: {
     <div data-new-playlist style={{ flex: 1, minWidth: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 14, background: colors.bg, padding: '14px 16px' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 4 }}>
         <div style={{ fontSize: 15, fontWeight: 700, flex: 1 }}>{t.titulo}</div>
-        <button style={buttonSecondary} onClick={onClose} disabled={phase === 'saving'}>{phase === 'saved' ? t.cerrar : t.cancelar}</button>
+        <Button onClick={onClose} disabled={phase === 'saving'}>{phase === 'saved' ? t.cerrar : t.cancelar}</Button>
       </div>
       <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 12 }}>{t.explicacion}</div>
       {error && <Notice kind="error" role="alert" data-new-playlist-error style={{ fontSize: 12, marginBottom: 8 }}>{error}</Notice>}
@@ -77,7 +78,7 @@ export default function NewPlaylistPanel({ view, onClose, onCreated }: {
           <TrackPicker tracks={view.tracks} picked={picked} onChange={setPicked} disabled={!editing} countText={t.elegidos(picked.length)} />
 
           <div style={{ marginTop: 14 }}>
-            {editing && <button style={canCreate ? buttonPrimary : buttonDisabled} disabled={!canCreate} onClick={() => setPhase('confirming')}>{t.crear}</button>}
+            {editing && <Button kind="primary" disabled={!canCreate} onClick={() => setPhase('confirming')}>{t.crear}</Button>}
           </div>
         </>
       )}
@@ -87,8 +88,8 @@ export default function NewPlaylistPanel({ view, onClose, onCreated }: {
           <div style={{ fontWeight: 700, marginBottom: 4 }}>{t.confirmarTitulo(name.trim(), where, picked.length)}</div>
           <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.confirmarAviso}</div>
           <div style={{ display: 'flex', gap: 10 }}>
-            <button style={phase === 'saving' ? buttonDisabled : buttonPrimary} disabled={phase === 'saving'} onClick={() => void create()}>{phase === 'saving' ? t.creando : t.siCrear}</button>
-            <button style={buttonSecondary} disabled={phase === 'saving'} onClick={() => setPhase('editing')}>{t.volver}</button>
+            <Button kind="primary" disabled={phase === 'saving'} onClick={() => void create()}>{phase === 'saving' ? t.creando : t.siCrear}</Button>
+            <Button disabled={phase === 'saving'} onClick={() => setPhase('editing')}>{t.volver}</Button>
           </div>
         </div>
       )}

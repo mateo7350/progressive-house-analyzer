@@ -11,7 +11,8 @@ import { UndoLastWrite } from './UndoLastWrite'
 import type { LoopState } from './loopState'
 import type { ReviewState } from './reviewState'
 import { replacedCuesWarning, type ReviewEntry } from './reviewLogic'
-import { Busy, Button, dim, faint, Headline } from './ui'
+import { Busy, dim, faint, Headline } from './ui'
+import { Button } from '../app/ui/Button'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { Checkbox } from '../app/ui/Checkbox'
@@ -152,7 +153,7 @@ export default function WriteScreen({ tracks, staged, review, loops, onBack, onO
       {inStages && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <span style={faint}>{t.primeraVez}</span>
-          {stages.map((x) => <Button key={x.id} kind={stage === x.id ? 'primary' : 'plain'} data-write-stage={x.id} onClick={() => setStage(x.id)}>{x.label}</Button>)}
+          {stages.map((x) => <Button key={x.id} kind={stage === x.id ? 'primary' : 'secondary'} data-write-stage={x.id} onClick={() => setStage(x.id)}>{x.label}</Button>)}
         </div>
       )}
       {nForeign > 0 && (
