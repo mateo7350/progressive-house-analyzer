@@ -271,7 +271,7 @@ export default function AppShell() {
           own position:fixed/bottom:0 element, which overlapped instead of stacking the moment both had something
           to show (an import mid-send while an analysis also runs). SendToRekordboxBar first, AnalysisRunsBar last,
           so Analyze keeps sitting at the very bottom edge exactly where it always did when alone. */}
-      <div style={{ position: 'fixed', left: sidebarWidth, right: 0, bottom: 0, zIndex: 900, display: 'flex', flexDirection: 'column', transition: transitionOf('left') }}>
+      <div className="pha-status-bars" style={{ position: 'fixed', left: sidebarWidth, right: 0, bottom: 0, zIndex: 900, display: 'flex', flexDirection: 'column', transition: transitionOf('left') }}>
         <SendToRekordboxBar sidebarWidth={sidebarWidth} />
         <AnalysisRunsBar sidebarWidth={sidebarWidth} onQueueChanged={handleQueueChanged} />
       </div>

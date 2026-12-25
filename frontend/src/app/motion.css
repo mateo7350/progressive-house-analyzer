@@ -131,6 +131,8 @@ tbody tr:hover {
 .pha-btn-primary:not(:disabled):hover { background: var(--pha-limeHover); }
 .pha-btn-text { border-color: transparent; }
 .pha-btn-small { min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 11px; font-weight: 600; gap: 6px; }
+/* the status lines at the bottom lie over the page: their buttons stay compact so they cover as little as before */
+.pha-status-bars .pha-btn-small { min-height: 22px; }
 .pha-btn[aria-pressed="true"] { background: var(--pha-selected); border-color: var(--pha-text); }
 .pha-btn:disabled { background: var(--pha-off); border-color: var(--pha-cardBorder); color: var(--pha-textFaint); cursor: not-allowed; }
 .pha-btn-text:disabled { background: transparent; border-color: transparent; }

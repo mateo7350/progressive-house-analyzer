@@ -144,8 +144,8 @@ for (const game of COLOR_GAMES) {
     const first = await answer(true)
     await expect(streak).toHaveText('1')
     if (game.title === 'Colores compatibles') {
-      await expect(page.locator('button[data-option]', { hasText: /^Compatible ·/ })).toHaveCount(3)
-      await expect(page.locator('button[data-option]', { hasText: /^No compatible ·/ })).toHaveCount(3)
+      await expect(page.locator('button[data-option]', { hasText: /Compatible ·/ })).toHaveCount(3)
+      await expect(page.locator('button[data-option]', { hasText: /No compatible ·/ })).toHaveCount(3)
     }
     await expect(confirm).toBeEnabled({ timeout: 5000 })
     expect(await swatch(), 'the next question is another colour').not.toBe(first)

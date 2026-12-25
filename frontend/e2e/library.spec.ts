@@ -56,6 +56,7 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
   // selection: the checkbox cell does not also open/toggle twice; the row click toggles
   await page.getByRole('button', { name: 'Seleccionar tracks' }).click()
   const box = rows(page).first().locator('input[type="checkbox"]')
+  await expect(box, 'the review list has arrived: until then no row can be chosen').toBeEnabled({ timeout: 120_000 })
   await box.check()
   await expect(page.getByText('1 seleccionados')).toBeVisible()
   await box.uncheck()
@@ -449,6 +450,14 @@ test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / 
 // and the test leaves the decisions and the playlists as it found them.
 test('Biblioteca · «Playlists de loops» with the real Python: pin / exclude / take back and the confirmed write on the sandbox copy', async ({ page }) => {
   await openWarm(page)
+  // the copy starts as the person's library is today, which may be behind: bring its playlists up to date first
+  type Loops = { outdated: boolean; playlists: Array<{ loop: number | string; willBeCreated: boolean; entries: Array<{ contentId: string }> }> }
+  const loops = (await (await page.request.get(`${BASE}/api/rekordbox-review/loop-playlists-state`, { timeout: 300_000 })).json()) as Loops
+  if (loops.outdated) {
+    const expected = Object.fromEntries(loops.playlists.filter((p) => p.willBeCreated).map((p) => [String(p.loop), p.entries.map((e) => e.contentId)]))
+    const res = await page.request.post(`${BASE}/api/rekordbox-review/loop-playlists-write`, { data: { expected, confirm: true }, timeout: 300_000 })
+    expect(res.ok(), await res.text()).toBe(true)
+  }
   await page.getByRole('button', { name: 'Playlists de loops' }).click()
   const panel = page.locator('[data-loop-playlists]')
   await expect(panel.locator('[data-loop-status]')).toContainText('al día', { timeout: 300_000 })
