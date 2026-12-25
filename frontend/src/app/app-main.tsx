@@ -14,6 +14,7 @@ import MotionRoot from './MotionRoot'
 // resize-on-redraw effect (which fires on every currentTimeSeconds tick
 // once Play starts) kept re-measuring that same wrong box.
 import '../dj-ui/poc.css'
+import './fonts/manrope.css'
 import './motion.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
