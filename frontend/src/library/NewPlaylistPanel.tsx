@@ -8,6 +8,7 @@ import { folderOptions, nameProblem } from './newPlaylistLogic'
 import TrackPicker from './TrackPicker'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Select } from '../app/ui/Select'
 
 type Phase = 'editing' | 'confirming' | 'saving' | 'saved'
 
@@ -65,9 +66,9 @@ export default function NewPlaylistPanel({ view, onClose, onCreated }: {
             </label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: colors.textDim, flex: '1 1 220px' }}>
               {t.dondeVa}
-              <select style={inputStyle} value={parentId ?? ''} disabled={!editing} onChange={(e) => setParentId(e.target.value === '' ? null : e.target.value)}>
+              <Select style={inputStyle} value={parentId ?? ''} disabled={!editing} onChange={(e) => setParentId(e.target.value === '' ? null : e.target.value)}>
                 {folders.map((f) => <option key={f.id ?? 'root'} value={f.id ?? ''}>{`${'\u00A0\u00A0'.repeat(Math.max(0, f.depth - 1))}${f.label}`}</option>)}
-              </select>
+              </Select>
             </label>
           </div>
           {problemText && <Notice kind="warn" role="alert" data-new-playlist-problem style={{ fontSize: 12, marginBottom: 8 }}>{problemText}</Notice>}

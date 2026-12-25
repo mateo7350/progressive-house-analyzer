@@ -144,7 +144,7 @@ export default function TrackDetail({ row, questions, playlists, preview, previe
           {threeBand && !threeBand.available && <Notice kind="warn" style={{ fontSize: 11 }}>{T.library.trackDetail.rekordboxTodaviaNoGeneroLa}</Notice>}
         </>
       )}
-      {waveError && <div style={{ color: colors.textFaint, marginTop: 8 }}>{T.library.trackDetail.noSePudoLeerLa}</div>}
+      {waveError && <Notice kind="error" style={{ marginTop: 8 }}>{T.library.trackDetail.noSePudoLeerLa}</Notice>}
 
       {hasAudio && (
         <div style={{ marginTop: 8 }}>

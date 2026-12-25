@@ -80,7 +80,7 @@ const THEME_STORAGE_KEY = 'pha.theme'
 /** The stylesheet that gives the variables their value in each mode. */
 export function themeCss(): string {
   const vars = (p: Record<ColorName, string>): string => Object.entries(p).map(([name, value]) => `--pha-${name}:${value};`).join('')
-  return `:root{color-scheme:dark;${vars(dark)}}:root[data-theme="light"]{color-scheme:light;${vars(light)}}`
+  return `:root{color-scheme:dark;${vars(dark)}--pha-tap:${timing.tap};--pha-base:${timing.base};--pha-explain:${timing.explain};--pha-ease:${timing.ease};}:root[data-theme="light"]{color-scheme:light;${vars(light)}}`
     + 'body{margin:0;background:var(--pha-bg);color:var(--pha-text)}'
     + ':root.pha-no-anim *{transition-duration:0s!important}'
 }
@@ -165,18 +165,11 @@ export const pageContentStyle: CSSProperties = {
   boxSizing: 'border-box',
 }
 
-// Shared duration/easing tokens - motion.css owns anything that needs real CSS
-// (pseudo-classes, @keyframes); this is for inline `transition` strings so a style
-// swap driven by React state (active tab, disabled -> enabled, etc.) animates instead
-// of snapping.
-export const motion = {
-  fast: '120ms',
-  base: '150ms',
-  slow: '220ms',
-  ease: 'cubic-bezier(0.16, 1, 0.3, 1)',
-}
+// The only durations and curve of the app: 100 ms on a press; 220 ms to open, close, enter and leave; 420 ms only when
+// a cue moves to show a change. motion.css reads them as --pha-tap, --pha-base, --pha-explain and --pha-ease.
+export const timing = { tap: '100ms', base: '220ms', explain: '420ms', ease: 'cubic-bezier(.2,0,0,1)' }
 
-const transitionOf = (...properties: string[]): string => properties.map((p) => `${p} ${motion.base} ${motion.ease}`).join()
+export const transitionOf = (...properties: string[]): string => properties.map((p) => `${p} ${timing.base} ${timing.ease}`).join()
 
 const buttonBase: CSSProperties = {
   height: 36,
@@ -234,7 +227,7 @@ export const inputStyle: CSSProperties = {
   borderRadius: 6,
   width: '100%',
   boxSizing: 'border-box',
-  transition: `border-color ${motion.base} ${motion.ease}`,
+  transition: transitionOf('border-color'),
 }
 
 // Segmented control: the chosen option is a filled Lima pill.

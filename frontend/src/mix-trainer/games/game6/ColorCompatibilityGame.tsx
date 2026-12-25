@@ -14,6 +14,7 @@ import { TIMER_OPTIONS, getTimerPreference, setTimerPreference, timerLabel } fro
 import { LIVES_OPTIONS, getLivesPreference, livesLabel, setLivesPreference } from '../../shared/livesPreference'
 import { T } from '../../../texts'
 import { colors } from '../../../app/theme'
+import Verdict from '../../shared/Verdict'
 
 const TIMER_STORAGE_KEY = 'mixtrainer.colorCompatibility.timerSeconds'
 const LIVES_STORAGE_KEY = 'mixtrainer.colorCompatibility.lives'
@@ -134,7 +135,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
                     borderRadius: 4,
                     border: '1px solid ' + (timerSeconds === opt ? colors.limeEdge : colors.buttonBorder),
                     background: timerSeconds === opt ? colors.lime : colors.raised,
-                    color: timerSeconds === opt ? colors.text : colors.textDim,
+                    color: timerSeconds === opt ? colors.onLime : colors.textDim,
                     fontWeight: 700,
                     fontSize: 12,
                     letterSpacing: 0.5,
@@ -158,7 +159,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
                     borderRadius: 4,
                     border: '1px solid ' + (lives === opt ? colors.limeEdge : colors.buttonBorder),
                     background: lives === opt ? colors.lime : colors.raised,
-                    color: lives === opt ? colors.text : colors.textDim,
+                    color: lives === opt ? colors.onLime : colors.textDim,
                     fontWeight: 700,
                     fontSize: 12,
                     letterSpacing: 0.5,
@@ -233,7 +234,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
             {T.mixTrainer.game6ColorCompatibilityGame.racha}<strong data-streak style={{ color: colors.text, fontSize: 16 }}>{streak}</strong>
           </div>
           {timerSeconds !== null && (
-            <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 18, fontWeight: 700, color: timeLeft <= timerSeconds * 0.3 ? colors.text : colors.text }}>
+            <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 18, fontWeight: 700, color: colors.text }}>
               {T.mixTrainer.game6ColorCompatibilityGame.s(timeLeft.toFixed(1))}
             </div>
           )}
@@ -265,10 +266,8 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
               const isMarked = marked.has(c.color.name)
               let border = isMarked ? colors.limeEdge : colors.buttonBorder
               let bg = isMarked ? colors.selected : colors.raised
-              if (feedback) {
-                const correct = isMarked === c.compatible
-                border = bg = correct ? colors.selected : colors.selected
-              }
+              const verdict = feedback ? isMarked === c.compatible : null
+              if (verdict !== null) border = bg = colors.selected
               return (
                 <button
                   key={c.color.name}
@@ -288,9 +287,11 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
                     color: colors.text,
                     cursor: feedback ? 'default' : 'pointer',
                     opacity: 1, // the answer is what the game teaches: never dimmed like a disabled control
+                    outline: verdict === null ? 'none' : `2px ${verdict ? 'solid' : 'dashed'} ${colors.text}`,
                   }}
                 >
                   <div style={{ width: 30, height: 30, borderRadius: '50%', background: c.color.hex, border: `2px solid ${colors.dotEdge}`, boxShadow: `0 0 0 1px ${colors.dotEdge}` }} />
+                  {verdict !== null && <div style={{ fontSize: 11, fontWeight: 700 }}><Verdict ok={verdict}>{verdict ? T.mixTrainer.game6ColorCompatibilityGame.bien : T.mixTrainer.game6ColorCompatibilityGame.mal}</Verdict></div>}
                   {feedback && (
                     <div style={{ fontSize: 10, fontWeight: 700, textAlign: 'center' }}>{c.compatible ? T.mixTrainer.game6ColorCompatibilityGame.compatible : T.mixTrainer.game6ColorCompatibilityGame.noCompatible} · {stepsLabel(c.steps)}</div>
                   )}
@@ -306,7 +307,7 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
               style={{
                 background: feedback ? colors.off : colors.lime,
                 border: 'none',
-                color: colors.text,
+                color: feedback ? colors.textFaint : colors.onLime,
                 fontWeight: 700,
                 fontSize: 13,
                 padding: '12px 28px',

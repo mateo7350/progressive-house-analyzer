@@ -21,8 +21,6 @@ export const appTexts = {
     analisisCompletado: (done: number) => `Análisis completado (${done})`,
     memoryCues: 'memory cues',
     lineaDeTiempo: 'línea de tiempo',
-    width: (slow: string, ease: string) => `width ${slow} ${ease}`,
-    left: (base: string, ease: string) => `left ${base} ${ease}`,
     melodia: 'melodía',
     armonia: 'armonía',
   },
@@ -34,8 +32,6 @@ export const appTexts = {
     preparar: 'Preparar',
     descubrir: 'Descubrir',
     biblioteca: 'Biblioteca',
-    left: (base: string, ease: string) => `left ${base} ${ease}`,
-    backgroundColor: (base: string, ease: string, base2: string, ease2: string) => `background ${base} ${ease}, color ${base2} ${ease2}`,
     pha: 'PHA',
   },
   importNoticesBar: {
@@ -43,7 +39,6 @@ export const appTexts = {
     verEnBiblioteca: 'Ver en Biblioteca',
     importado: 'Importado',
     noSePudoImportar: 'No se pudo importar',
-    left: (base: string, ease: string) => `left ${base} ${ease}`,
   },
   sectionErrorBoundary: {
     reintentar: 'Reintentar',
@@ -63,7 +58,6 @@ export const appTexts = {
     cortaElEnvioSiRekordbox: 'Corta el envío si Rekordbox todavía no lo confirmó; si ya se escribió, no deshace nada',
     enviandoARekordboxDe: (done: number, total: number) => `Enviando a Rekordbox: ${done} de ${total}`,
     enviadoARekordbox: (done: number) => `Enviado a Rekordbox (${done})`,
-    left: (base: string, ease: string) => `left ${base} ${ease}`,
   },
   trackLabel: {
     sinTitulo: 'Sin título',

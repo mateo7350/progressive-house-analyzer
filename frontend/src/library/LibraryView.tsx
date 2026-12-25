@@ -37,6 +37,8 @@ import { apiFetchJson, apiTry } from '../api/client'
 import { AddLocalFilesSchema, CheckAnalyzedSchema, QueueAddSchema, SendPlanSchema, SendReportSchema, TrackListSchema, WaveformEnvelopeSchema, type SendAction, type TrackSummary } from '../api/phaSchemas'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Select } from '../app/ui/Select'
+import { Checkbox } from '../app/ui/Checkbox'
 
 const smallBtn = buttonSmall
 /** A toolbar button whose panel is open. */
@@ -507,9 +509,9 @@ export default function LibraryView({
         </label>
         <input placeholder={T.library.libraryView.buscarTituloOArtista} value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, maxWidth: 260 }} />
         {mode === 'playlist' && (
-          <select data-added-filter aria-label={T.library.addedFilter.etiqueta} value={addedFilter} onChange={(e) => setAddedFilter(e.target.value as AddedFilter)} style={{ ...inputStyle, width: 'auto', maxWidth: 220 }}>
+          <Select data-added-filter aria-label={T.library.addedFilter.etiqueta} value={addedFilter} onChange={(e) => setAddedFilter(e.target.value as AddedFilter)} style={{ ...inputStyle, width: 'auto', maxWidth: 220 }}>
             {ADDED_FILTERS.map((f) => <option key={f} value={f}>{T.library.addedFilter[f]}</option>)}
-          </select>
+          </Select>
         )}
         {query.trim() !== '' && (
           <span style={{ ...pillStyle(colors.selected, colors.text), display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -726,8 +728,7 @@ export default function LibraryView({
                 <LibraryRow key={key} onClick={rowClick} clickable={selectMode && !alreadyInRekordbox} title={selectMode ? undefined : T.library.libraryView.todaviaNoAnalizadoPorPha}>
                   {selectMode && (
                     <td style={td} onClick={(ev) => ev.stopPropagation()}>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={selectedKeys.has(key)}
                         disabled={alreadyInRekordbox}
                         onChange={() => toggleSelected(key)}

@@ -4,7 +4,7 @@
 // still showing stacks below it instead of replacing it.
 import { useSyncExternalStore } from 'react'
 import { Check, X, AlertTriangle } from 'lucide-react'
-import { colors, buttonPrimary, motion } from './theme'
+import { colors, buttonPrimary, transitionOf } from './theme'
 import { subscribe, getNotices, dismissNotice } from './importNoticesStore'
 import { T } from '../texts'
 
@@ -28,7 +28,7 @@ export default function ImportNoticesBar({ sidebarWidth, onViewLibrary }: { side
         overflowY: 'auto',
         borderBottom: `1px solid ${colors.cardBorder}`,
         background: colors.bg,
-        transition: T.app.importNoticesBar.left(motion.base, motion.ease),
+        transition: transitionOf('left'),
       }}
     >
       {notices.map((n) => {

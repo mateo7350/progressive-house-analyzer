@@ -4,7 +4,7 @@
 // straight from the server (GET /api/pha-analysis/queue), not from a per-tab localStorage store. A real page
 // refresh loses nothing: the queue lives in data/analysis_queue.json, independent of any particular tab.
 import { useEffect, useRef, useState } from 'react'
-import { colors, motion } from './theme'
+import { colors, transitionOf } from './theme'
 import { apiTry } from '../api/client'
 import { AnalysisQueueSchema, AnalysisQueueStopSchema, type AnalysisQueueStatus } from '../api/phaSchemas'
 import { T } from '../texts'
@@ -130,7 +130,7 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
         borderTop: `1px solid ${colors.cardBorder}`,
         borderLeft: sidebarWidth > 0 ? `1px solid ${colors.cardBorder}` : undefined,
         background: colors.bg,
-        transition: T.app.analysisRunsBar.left(motion.base, motion.ease),
+        transition: transitionOf('left'),
       }}
     >
       <div style={{ padding: '7px 16px' }}>
@@ -172,7 +172,7 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
         </div>
         {running && (
           <div style={{ height: 4, borderRadius: 999, background: colors.card, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${pct}%`, borderRadius: 999, background: colors.limeEdge, transition: T.app.analysisRunsBar.width(motion.slow, motion.ease) }} />
+            <div style={{ height: '100%', width: `${pct}%`, borderRadius: 999, background: colors.limeEdge, transition: transitionOf('width') }} />
           </div>
         )}
         {stopMessage && <Notice kind="error" style={{ fontSize: 10.5, marginTop: 4 }}>{stopMessage}</Notice>}

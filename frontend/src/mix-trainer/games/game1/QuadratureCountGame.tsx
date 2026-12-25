@@ -15,6 +15,8 @@ import { loadBeatGrid } from '../../shared/beatGridData'
 import { DIFFICULTIES } from '../../shared/types'
 import { T } from '../../../texts'
 import { waveMarker, colors } from '../../../app/theme'
+import { Notice } from '../../../app/Notice'
+import { Select } from '../../../app/ui/Select'
 
 const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: T.mixTrainer.game1QuadratureCountGame.facil, medium: T.mixTrainer.game1QuadratureCountGame.media, hard: T.mixTrainer.game1QuadratureCountGame.dificil, extreme: T.mixTrainer.game1QuadratureCountGame.extrema }
 const DIFFICULTY_NEEDS_PSSI: Record<Difficulty, boolean> = { easy: true, medium: true, hard: false, extreme: false }
@@ -194,7 +196,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                 </div>
               )}
               {eligibleTracks !== null && eligibleTracks.length > 0 && (
-                <select
+                <Select
                   value={trackId}
                   onChange={(e) => setTrackId(e.target.value)}
                   style={{ background: colors.raised, border: `1px solid ${colors.buttonBorder}`, color: colors.text, fontSize: 13, padding: '8px 10px', borderRadius: 6, width: '100%' }}
@@ -204,7 +206,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                       {t.name} — {artistLabel(t.artist)}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
             </div>
 
@@ -221,7 +223,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
                       borderRadius: 4,
                       border: '1px solid ' + (difficulty === d ? colors.limeEdge : colors.buttonBorder),
                       background: difficulty === d ? colors.lime : colors.raised,
-                      color: difficulty === d ? colors.text : colors.textDim,
+                      color: difficulty === d ? colors.onLime : colors.textDim,
                       fontWeight: 700,
                       fontSize: 12,
                       letterSpacing: 0.5,
@@ -237,7 +239,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
               </div>
             </div>
 
-            {menuError && <div style={{ color: colors.text, fontSize: 12, marginBottom: 12 }}>{menuError}</div>}
+            {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
 
             <button
               onClick={startGame}
@@ -261,7 +263,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
               <div style={{ fontSize: 12, color: colors.textDim }}>
                 {T.mixTrainer.game1QuadratureCountGame.puntos2}<strong style={{ color: colors.text, fontSize: 16 }}>{score}</strong>
               </div>
-              <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? colors.text : colors.text }}>
+              <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: colors.text }}>
                 {T.mixTrainer.game1QuadratureCountGame.s(timeLeft.toFixed(1))}
               </div>
             </div>

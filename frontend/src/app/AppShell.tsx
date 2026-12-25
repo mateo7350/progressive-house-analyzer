@@ -16,7 +16,7 @@ import SettingsView from '../settings/SettingsView'
 import MixTrainerApp from '../mix-trainer/MixTrainerApp'
 import { useReviewState, useDudasState } from '../prepare/reviewState'
 import { prefetchRecommendations } from '../discover/recommendationsCache'
-import { colors, pageStyle, FONT_UI, motion } from './theme'
+import { colors, pageStyle, FONT_UI, transitionOf } from './theme'
 import AnalysisRunsBar, { type QueueStatus } from './AnalysisRunsBar'
 import SendToRekordboxBar from './SendToRekordboxBar'
 import ImportNoticesBar from './ImportNoticesBar'
@@ -80,7 +80,7 @@ function NavButton({
         fontSize: muted ? 12 : 13,
         fontWeight: muted ? 600 : 700,
         whiteSpace: 'nowrap',
-        transition: T.app.appShell.backgroundColor(motion.base, motion.ease, motion.base, motion.ease),
+        transition: transitionOf('background', 'color'),
       }}
     >
       <Icon size={16} strokeWidth={2} color={active ? colors.text : colors.textFaint} style={{ flex: 'none' }} />
@@ -271,7 +271,7 @@ export default function AppShell() {
           own position:fixed/bottom:0 element, which overlapped instead of stacking the moment both had something
           to show (an import mid-send while an analysis also runs). SendToRekordboxBar first, AnalysisRunsBar last,
           so Analyze keeps sitting at the very bottom edge exactly where it always did when alone. */}
-      <div style={{ position: 'fixed', left: sidebarWidth, right: 0, bottom: 0, zIndex: 900, display: 'flex', flexDirection: 'column', transition: T.app.appShell.left(motion.base, motion.ease) }}>
+      <div style={{ position: 'fixed', left: sidebarWidth, right: 0, bottom: 0, zIndex: 900, display: 'flex', flexDirection: 'column', transition: transitionOf('left') }}>
         <SendToRekordboxBar sidebarWidth={sidebarWidth} />
         <AnalysisRunsBar sidebarWidth={sidebarWidth} onQueueChanged={handleQueueChanged} />
       </div>

@@ -14,6 +14,8 @@ import {
 } from './removeTrackLogic'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Checkbox, Radio } from '../app/ui/Checkbox'
+import { Dialog } from '../app/ui/Dialog'
 
 /** A selected track as the screens know it: `path` finds its registry entry when the screen does not have the id. */
 export type RemoveSelection = RemoveTarget & { path?: string }
@@ -117,15 +119,15 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
 
   const radio = (value: boolean, text: string) => (
     <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }}>
-      <input type="radio" name="also-rekordbox" checked={state.alsoRekordbox === value} disabled={removing}
-        onChange={() => setState({ alsoRekordbox: value, acknowledged: false, typed: '' })} style={{ marginTop: 2 }} />
+      <Radio name="also-rekordbox" checked={state.alsoRekordbox === value} disabled={removing}
+        onChange={() => setState({ alsoRekordbox: value, acknowledged: false, typed: '' })} />
       <span>{text}</span>
     </label>
   )
 
   return (
-    <div onClick={() => !removing && onClose()} style={{ position: 'fixed', inset: 0, background: colors.scrim, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div role="dialog" aria-label={T.prepare.removeTrackDialog.sacarTema} onClick={(e) => e.stopPropagation()} style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 20, maxWidth: 520, width: '90%', maxHeight: '85vh', overflowY: 'auto', fontSize: 12, lineHeight: 1.6 }}>
+    <Dialog label={T.prepare.removeTrackDialog.sacarTema} locked={removing} onClose={onClose}>
+      <div style={{ fontSize: 12, lineHeight: 1.6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <AlertTriangle size={16} color={colors.text} />
           <div style={{ fontWeight: 700, fontSize: 14 }}>{targets.length === 1 ? T.prepare.removeTrackDialog.sacarTema : T.prepare.removeTrackDialog.sacarTemas(targets.length)}</div>
@@ -171,7 +173,7 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
               </div>
             )}
             <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, margin: '12px 0', cursor: 'pointer' }}>
-              <input type="checkbox" checked={state.acknowledged} disabled={removing} onChange={(e) => setState({ ...state, acknowledged: e.target.checked })} style={{ marginTop: 2 }} />
+              <Checkbox checked={state.acknowledged} disabled={removing} onChange={(e) => setState({ ...state, acknowledged: e.target.checked })} />
               <span>{T.prepare.removeTrackDialog.entiendoLoQueVaA}</span>
             </label>
             {deletions > 1 && (
@@ -190,6 +192,6 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
           </>
         )}
       </div>
-    </div>
+    </Dialog>
   )
 }

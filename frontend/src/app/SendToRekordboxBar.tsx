@@ -5,7 +5,7 @@
 // stays scoped to the queue it was actually about). Polled from the server queue (GET /api/tracks/send-queue) -
 // same "a real page refresh loses nothing" property the analyze queue already has.
 import { useEffect, useState } from 'react'
-import { colors, motion } from './theme'
+import { colors, transitionOf } from './theme'
 import { apiTry } from '../api/client'
 import { SendQueueSchema, SendQueueStopSchema, type SendQueueStatus } from '../api/phaSchemas'
 import { T } from '../texts'
@@ -89,7 +89,7 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
         borderTop: `1px solid ${colors.cardBorder}`,
         borderLeft: sidebarWidth > 0 ? `1px solid ${colors.cardBorder}` : undefined,
         background: colors.bg,
-        transition: T.app.sendToRekordboxBar.left(motion.base, motion.ease),
+        transition: transitionOf('left'),
       }}
     >
       <div style={{ padding: '7px 16px' }}>

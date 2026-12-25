@@ -8,6 +8,7 @@ import { addable, playlistTargets } from './addToPlaylistLogic'
 import TrackPicker from './TrackPicker'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Select } from '../app/ui/Select'
 
 type Phase = 'editing' | 'confirming' | 'saving' | 'saved'
 
@@ -61,9 +62,9 @@ export default function AddToPlaylistPanel({ view, initialPlaylistId, onClose, o
         <>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: colors.textDim, maxWidth: 420, marginBottom: 12 }}>
             {t.aQuePlaylist}
-            <select data-add-target style={inputStyle} value={targetId} disabled={!editing} onChange={(e) => { setTargetId(e.target.value); setPicked([]) }}>
+            <Select data-add-target style={inputStyle} value={targetId} disabled={!editing} onChange={(e) => { setTargetId(e.target.value); setPicked([]) }}>
               {targets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-            </select>
+            </Select>
           </label>
           <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 4 }}>{t.tracks}</div>
           <TrackPicker tracks={view.tracks} picked={picked} onChange={setPicked} disabled={!editing} alreadyIn={alreadyIn} countText={t.elegidos(toAdd.length)} />

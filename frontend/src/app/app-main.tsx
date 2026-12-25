@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import AppShell from './AppShell'
+import MotionRoot from './MotionRoot'
 // Mix Trainer's CDJWaveform/CDJOverview canvases (src/dj-ui/) rely on
 // .cdj-waveform-canvas/.cdj-overview-canvas { display:block; width:100%;
 // height:100% } from this stylesheet to size themselves against their
@@ -17,6 +18,8 @@ import './motion.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <AppShell />
+    <MotionRoot>
+      <AppShell />
+    </MotionRoot>
   </React.StrictMode>,
 )

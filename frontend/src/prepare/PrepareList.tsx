@@ -13,6 +13,8 @@ import { Button, faint, Segments } from './ui'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { CircleAlert, Trash2 } from 'lucide-react'
+import { Select } from '../app/ui/Select'
+import { Checkbox } from '../app/ui/Checkbox'
 
 export type ListTab = 'falta' | 'completos'
 
@@ -81,7 +83,7 @@ export default function PrepareList(p: Props) {
     const name = splitArtistTitle(entry.name)
     return (
       <li key={entry.key} data-row={entry.key} data-step-kind={progress.step} style={{ borderTop: `1px solid ${colors.divider}`, marginTop: -1, padding: '14px 18px', display: 'flex', gap: '10px 20px', alignItems: 'center', flexWrap: 'wrap' }}>
-        {selecting && <input type="checkbox" data-row-check aria-label={entry.name} checked={chosen.has(entry.key)} onChange={() => toggle(entry.key)} />}
+        {selecting && <Checkbox data-row-check aria-label={entry.name} checked={chosen.has(entry.key)} onChange={() => toggle(entry.key)} />}
         <div style={{ flex: 1, minWidth: 260 }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{name.title} <span style={{ ...faint, fontWeight: 400 }}>{name.artist}</span></div>
           {progress.group === 'error' ? <div style={faint}>{errorWhy(entry)}</div> : <div data-row-missing style={faint}>{missingText(progress)}</div>}
@@ -114,11 +116,11 @@ export default function PrepareList(p: Props) {
         <input data-search value={p.query} onChange={(e) => p.onQuery(e.target.value)} placeholder={t.buscar} aria-label={t.buscar}
           style={{ flex: '1 1 220px', minHeight: 36, padding: '0 12px', borderRadius: 8, border: `1px solid ${colors.buttonBorder}`, background: colors.card, color: colors.text, fontFamily: 'inherit', fontSize: 13, boxSizing: 'border-box' }} />
         {p.groups.length > 0 && (
-          <select data-playlist value={p.playlist} onChange={(e) => p.onPlaylist(e.target.value)} aria-label={t.todasLasPlaylists}
+          <Select data-playlist value={p.playlist} onChange={(e) => p.onPlaylist(e.target.value)} aria-label={t.todasLasPlaylists}
             style={{ minHeight: 36, padding: '0 10px', borderRadius: 8, border: `1px solid ${colors.buttonBorder}`, background: colors.card, color: colors.text, fontFamily: 'inherit', fontSize: 13, maxWidth: 260 }}>
             <option value={ALL_GROUP}>{t.todasLasPlaylists}</option>
             {p.groups.map((g) => <option key={g.id} value={g.id}>{groupLabel(g)}</option>)}
-          </select>
+          </Select>
         )}
         <Button data-refresh onClick={p.onRefresh} disabled={p.refreshing}><RefreshCw size={13} />{p.refreshing ? t.actualizando : t.actualizar}</Button>
         <Button data-select-mode onClick={() => { setSelecting((v) => !v); setChosen(new Set()) }}>{selecting ? t.cancelar : t.sacarTracks}</Button>

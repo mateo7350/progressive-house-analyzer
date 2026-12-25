@@ -44,6 +44,9 @@ import CDJScreen from '../../../dj-ui/CDJScreen'
 import { realDeck } from '../../shared/deckState'
 import { T } from '../../../texts'
 import { waveMarker, colors } from '../../../app/theme'
+import Verdict from '../../shared/Verdict'
+import { Notice } from '../../../app/Notice'
+import { Select } from '../../../app/ui/Select'
 
 type Screen = 'menu' | 'loading' | 'pivot-a' | 'pivot-b' | 'select-launch' | 'reveal'
 
@@ -256,7 +259,6 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
   const lastResultValid = result ? isWithinValidWindow(result.errorBeats, validWindowBeats) : null
 
   const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: T.mixTrainer.game3FreePivotEnergyGame.t1Beat, oneBar: T.mixTrainer.game3FreePivotEnergyGame.t1Bar, wrong: 'WRONG' }
-  const BUCKET_COLOR: Record<string, string> = { exact: colors.text, oneBeat: colors.text, oneBar: colors.text, wrong: colors.text }
   const DIRECTION_COLOR: Record<string, string> = { RISE: colors.text, DROP: colors.text, NEUTRAL: colors.textDim, UNAVAILABLE: colors.textFaint }
 
   const phaseLabel: Record<Screen, string> = {
@@ -286,7 +288,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
               <>
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game3FreePivotEnergyGame.temaA}</div>
-                  <select
+                  <Select
                     value={trackAId}
                     onChange={(e) => setTrackAId(e.target.value)}
                     style={{ background: colors.raised, border: `1px solid ${colors.buttonBorder}`, color: colors.text, fontSize: 13, padding: '8px 10px', borderRadius: 6, width: '100%' }}
@@ -296,12 +298,12 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                         {t.name} — {artistLabel(t.artist)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game3FreePivotEnergyGame.temaB}</div>
-                  <select
+                  <Select
                     value={trackBId}
                     onChange={(e) => setTrackBId(e.target.value)}
                     style={{ background: colors.raised, border: `1px solid ${colors.buttonBorder}`, color: colors.text, fontSize: 13, padding: '8px 10px', borderRadius: 6, width: '100%' }}
@@ -311,7 +313,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                         {t.name} — {artistLabel(t.artist)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </>
             )}
@@ -329,7 +331,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                       borderRadius: 4,
                       border: '1px solid ' + (timerSeconds === secs ? colors.limeEdge : colors.buttonBorder),
                       background: timerSeconds === secs ? colors.lime : colors.raised,
-                      color: timerSeconds === secs ? colors.text : colors.textDim,
+                      color: timerSeconds === secs ? colors.onLime : colors.textDim,
                       fontWeight: 700,
                       fontSize: 12,
                       cursor: 'pointer',
@@ -354,7 +356,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                       borderRadius: 4,
                       border: '1px solid ' + (validWindowBeats === beats ? colors.limeEdge : colors.buttonBorder),
                       background: validWindowBeats === beats ? colors.lime : colors.raised,
-                      color: validWindowBeats === beats ? colors.text : colors.textDim,
+                      color: validWindowBeats === beats ? colors.onLime : colors.textDim,
                       fontWeight: 700,
                       fontSize: 12,
                       cursor: 'pointer',
@@ -366,7 +368,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
               </div>
             </div>
 
-            {menuError && <div style={{ color: colors.text, fontSize: 12, marginBottom: 12 }}>{menuError}</div>}
+            {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
             <button
               onClick={startGame}
               disabled={!trackAId || !trackBId}
@@ -388,7 +390,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div style={{ fontSize: 13, color: colors.textDim, fontWeight: 700 }}>{phaseLabel[screen]}</div>
               {screen === 'select-launch' && (
-                <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? colors.text : colors.text }}>
+                <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: colors.text }}>
                   {T.mixTrainer.game3FreePivotEnergyGame.s(timeLeft.toFixed(1))}
                 </div>
               )}
@@ -448,7 +450,7 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                   style={{
                     background: selectedLaunchBeatTimeSeconds == null ? colors.raised : colors.lime,
                     border: 'none',
-                    color: selectedLaunchBeatTimeSeconds == null ? colors.textFaint : colors.text,
+                    color: selectedLaunchBeatTimeSeconds == null ? colors.textFaint : colors.onLime,
                     fontWeight: 700,
                     fontSize: 13,
                     padding: '10px 24px',
@@ -479,9 +481,9 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
                         <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 8 }}>
                           {T.mixTrainer.game3FreePivotEnergyGame.error}<strong>{T.mixTrainer.game3FreePivotEnergyGame.beats(result.errorBeats >= 0 ? '+' : '', result.errorBeats.toFixed(2))}</strong>
                         </div>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: BUCKET_COLOR[result.bucket] }}>{BUCKET_LABEL[result.bucket]}</div>
-                        <div style={{ fontSize: 12, marginTop: 4, color: lastResultValid ? colors.text : colors.text }}>
-                          {lastResultValid ? T.mixTrainer.game3FreePivotEnergyGame.validoBeat(validWindowBeats) : T.mixTrainer.game3FreePivotEnergyGame.fueraDeToleranciaBeat(validWindowBeats)}
+                        <div style={{ fontSize: 14, fontWeight: 700, }}>{BUCKET_LABEL[result.bucket]}</div>
+                        <div style={{ fontSize: 12, marginTop: 4 }}>
+                          <Verdict ok={!!lastResultValid}>{lastResultValid ? T.mixTrainer.game3FreePivotEnergyGame.validoBeat(validWindowBeats) : T.mixTrainer.game3FreePivotEnergyGame.fueraDeToleranciaBeat(validWindowBeats)}</Verdict>
                         </div>
                       </>
                     )}

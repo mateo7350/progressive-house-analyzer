@@ -9,6 +9,7 @@ import { formatAdded, formatDuration, junction, type Sort, type SortColumn, type
 import { Dot, HarmonicStrip, Stars } from './trackBits'
 import { T } from '../texts'
 import { Check, CircleAlert, TriangleAlert } from 'lucide-react'
+import { Checkbox } from '../app/ui/Checkbox'
 
 const th: CSSProperties = { padding: '9px 6px', fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }
 const td: CSSProperties = { padding: '7px 6px', verticalAlign: 'middle', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }
@@ -91,7 +92,7 @@ export default function PlaylistTable({ rows, numbered, junctions, sort, onSort,
               >
                 {selectMode && (
                   <td style={td} onClick={(ev) => ev.stopPropagation()}>
-                    <input type="checkbox" disabled={!can} checked={!!r.entry && selected.has(r.entry.key)} onChange={() => onToggle(r)} title={can ? undefined : T.library.playlistTable.phaNoConoceEsteTema} />
+                    <Checkbox disabled={!can} checked={!!r.entry && selected.has(r.entry.key)} onChange={() => onToggle(r)} title={can ? undefined : T.library.playlistTable.phaNoConoceEsteTema} />
                   </td>
                 )}
                 {numbered && <td style={{ ...td, color: colors.textFaint, fontSize: 11 }}>{r.position}</td>}

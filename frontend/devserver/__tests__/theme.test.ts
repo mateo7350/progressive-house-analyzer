@@ -55,4 +55,26 @@ const walk = (dir: string): void => {
 walk(SRC)
 assert.deepEqual(found, [], `colours written outside theme.ts:\n${found.join('\n')}`)
 
+// What is filled with lime is written in onLime (light text on lime cannot be read in the dark mode), and no choice
+// between two colours has the same one on both sides (that is how right and wrong once looked the same).
+const bad: string[] = []
+const check = (dir: string): void => {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, e.name)
+    if (e.isDirectory()) { check(full); continue }
+    if (!/\.tsx$/.test(e.name)) continue
+    const lines = readFileSync(full, 'utf8').split(/\r?\n/)
+    lines.forEach((line, i) => {
+      if (/\?\s*(colors\.\w+)\s*:\s*\1(?![\w.])/.test(line)) bad.push(`${e.name}:${i + 1}: same colour on both sides`)
+      if (!/\b(background|bg)\b[^,}]*colors\.lime(Hover)?\b/.test(line) || line.includes('height:')) return
+      // the colour of the same style: on this line, else just below, else the line above
+      const around = [line, lines.slice(i + 1, i + 4).join(' '), lines[i - 1] ?? '']
+      const text = around.map((part) => /(?<![\w-])color:\s*([^,}]+)/.exec(part)).find(Boolean)
+      if (text && !text[1]!.includes('onLime')) bad.push(`${e.name}:${i + 1}: text on lime is ${text[1]!.trim()}`)
+    })
+  }
+}
+check(SRC)
+assert.deepEqual(bad, [], bad.join('\n'))
+
 console.log('theme: OK')

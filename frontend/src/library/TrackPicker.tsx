@@ -5,6 +5,7 @@ import { colors, inputStyle, buttonSmall } from '../app/theme'
 import type { PlaylistView } from '../api/reviewSchemas'
 import { pickable, toggleTrack } from './newPlaylistLogic'
 import { T } from '../texts'
+import { Checkbox } from '../app/ui/Checkbox'
 
 const MAX_LISTED = 120
 
@@ -33,7 +34,7 @@ export default function TrackPicker({ tracks, picked, onChange, countText, disab
           const there = alreadyIn?.has(m.id) ?? false
           return (
             <label key={m.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '5px 10px', fontSize: 12, borderBottom: `1px solid ${colors.divider}`, cursor: disabled || there ? 'default' : 'pointer', opacity: there ? 0.5 : 1 }}>
-              <input type="checkbox" checked={picked.includes(m.id)} disabled={disabled || there} onChange={() => onChange(toggleTrack(picked, m.id))} />
+              <Checkbox checked={picked.includes(m.id)} disabled={disabled || there} onChange={() => onChange(toggleTrack(picked, m.id))} />
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><b>{m.title || T.library.libraryView.sinTitulo}</b> <span style={{ color: colors.textDim }}>{m.artist}</span></span>
               {there && <span style={{ color: colors.textFaint }}>{t.yaEsta}</span>}
               {!there && picked.includes(m.id) && <span style={{ color: colors.textFaint }}>{picked.indexOf(m.id) + 1}</span>}

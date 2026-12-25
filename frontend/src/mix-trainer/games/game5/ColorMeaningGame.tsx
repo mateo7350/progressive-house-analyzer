@@ -15,6 +15,7 @@ import { TIMER_OPTIONS, getTimerPreference, setTimerPreference, timerLabel } fro
 import { LIVES_OPTIONS, getLivesPreference, livesLabel, setLivesPreference } from '../../shared/livesPreference'
 import { T } from '../../../texts'
 import { colors } from '../../../app/theme'
+import Verdict from '../../shared/Verdict'
 
 const TIMER_STORAGE_KEY = 'mixtrainer.colorMeaning.timerSeconds'
 const LIVES_STORAGE_KEY = 'mixtrainer.colorMeaning.lives'
@@ -135,7 +136,7 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
                     borderRadius: 4,
                     border: '1px solid ' + (timerSeconds === opt ? colors.limeEdge : colors.buttonBorder),
                     background: timerSeconds === opt ? colors.lime : colors.raised,
-                    color: timerSeconds === opt ? colors.text : colors.textDim,
+                    color: timerSeconds === opt ? colors.onLime : colors.textDim,
                     fontWeight: 700,
                     fontSize: 12,
                     letterSpacing: 0.5,
@@ -159,7 +160,7 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
                     borderRadius: 4,
                     border: '1px solid ' + (lives === opt ? colors.limeEdge : colors.buttonBorder),
                     background: lives === opt ? colors.lime : colors.raised,
-                    color: lives === opt ? colors.text : colors.textDim,
+                    color: lives === opt ? colors.onLime : colors.textDim,
                     fontWeight: 700,
                     fontSize: 12,
                     letterSpacing: 0.5,
@@ -234,7 +235,7 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
             {T.mixTrainer.game5ColorMeaningGame.racha}<strong data-streak style={{ color: colors.text, fontSize: 16 }}>{streak}</strong>
           </div>
           {timerSeconds !== null && (
-            <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 18, fontWeight: 700, color: timeLeft <= timerSeconds * 0.3 ? colors.text : colors.text }}>
+            <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 18, fontWeight: 700, color: colors.text }}>
               {T.mixTrainer.game5ColorMeaningGame.s(timeLeft.toFixed(1))}
             </div>
           )}
@@ -268,7 +269,8 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
               const isRight = option.name === question.color.name
               let border = isMarked ? colors.limeEdge : colors.buttonBorder
               let bg = isMarked ? colors.selected : colors.raised
-              if (feedback && (isRight || isMarked)) border = bg = isRight ? colors.selected : colors.selected
+              const verdict = feedback && (isRight || isMarked) ? isRight : null
+              if (verdict !== null) border = bg = colors.selected
               return (
                 <button
                   key={option.name}
@@ -286,9 +288,11 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
                     fontSize: 13,
                     cursor: feedback ? 'default' : 'pointer',
                     opacity: 1, // the answer is what the game teaches: never dimmed like a disabled control
+                    outline: verdict === null ? 'none' : `2px ${verdict ? 'solid' : 'dashed'} ${colors.text}`,
                   }}
                 >
                   {meaningLabel(option)}
+                  {verdict !== null && <div><Verdict ok={verdict}>{verdict ? T.mixTrainer.game5ColorMeaningGame.correcta : T.mixTrainer.game5ColorMeaningGame.incorrecta}</Verdict></div>}
                   {option.camelot && <div style={{ fontSize: 10.5, fontWeight: 600, opacity: 0.7 }}>{T.mixTrainer.game5ColorMeaningGame.camelot(option.camelot)}</div>}
                 </button>
               )
@@ -302,7 +306,7 @@ export default function ColorMeaningGame({ active = true }: ColorMeaningGameProp
               style={{
                 background: feedback ? colors.off : colors.lime,
                 border: 'none',
-                color: colors.text,
+                color: feedback ? colors.textFaint : colors.onLime,
                 fontWeight: 700,
                 fontSize: 13,
                 padding: '12px 28px',

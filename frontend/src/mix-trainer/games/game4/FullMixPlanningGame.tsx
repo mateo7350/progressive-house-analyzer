@@ -63,6 +63,10 @@ import CueLegend, { cueHex } from '../../shared/CueLegend'
 import BoothMixer, { type BoothSection, type BoothConnection } from './BoothMixer'
 import { waveMarker, colors, FONT_UI, FONT_MONO } from '../../../app/theme'
 import { T } from '../../../texts'
+import Verdict from '../../shared/Verdict'
+import { Notice } from '../../../app/Notice'
+import { Select } from '../../../app/ui/Select'
+import { Checkbox } from '../../../app/ui/Checkbox'
 
 // 'matching' is no longer a separate screen - it is merged into 'sections'
 // (per this turn's request: matching controls live inline, without leaving
@@ -618,26 +622,26 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         <div style={{ display: 'flex', gap: 16, marginBottom: 16 }}>
           <label>
             {T.mixTrainer.game4FullMixPlanningGame.temaA}
-            <select value={trackAId} onChange={(e) => setTrackAId(e.target.value)} style={{ display: 'block', marginTop: 4 }}>
+            <Select value={trackAId} onChange={(e) => setTrackAId(e.target.value)} style={{ display: 'block', marginTop: 4 }}>
               {eligibleTracks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             {T.mixTrainer.game4FullMixPlanningGame.temaB}
-            <select value={trackBId} onChange={(e) => setTrackBId(e.target.value)} style={{ display: 'block', marginTop: 4 }}>
+            <Select value={trackBId} onChange={(e) => setTrackBId(e.target.value)} style={{ display: 'block', marginTop: 4 }}>
               {eligibleTracks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
-        {menuError && <div style={{ color: colors.text, marginBottom: 12 }}>{menuError}</div>}
+        {menuError && <Notice kind="error" style={{ marginBottom: 12 }}>{menuError}</Notice>}
         <button onClick={goToGuidanceSetup} style={{ padding: '10px 18px', background: colors.lime, color: colors.onLime, border: 'none', borderRadius: 6, cursor: 'pointer' }}>
           {T.mixTrainer.game4FullMixPlanningGame.empezar}
         </button>
@@ -662,19 +666,19 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         </p>
         <div style={{ fontSize: 13, fontWeight: 700, margin: '16px 0 8px' }}>{T.mixTrainer.game4FullMixPlanningGame.ayudasVisuales}</div>
         <label style={{ display: 'block', marginBottom: 8 }}>
-          <input type="checkbox" checked={guidance.showPivotMarkers} onChange={() => toggle('showPivotMarkers')} />{T.mixTrainer.game4FullMixPlanningGame.dejarALaVistaLas}
+          <Checkbox checked={guidance.showPivotMarkers} onChange={() => toggle('showPivotMarkers')} />{T.mixTrainer.game4FullMixPlanningGame.dejarALaVistaLas}
         </label>
         <label style={{ display: 'block', marginBottom: 8 }}>
-          <input type="checkbox" checked={guidance.showPlayMarker} onChange={() => toggle('showPlayMarker')} />{T.mixTrainer.game4FullMixPlanningGame.dejarALaVistaLa2}
+          <Checkbox checked={guidance.showPlayMarker} onChange={() => toggle('showPlayMarker')} />{T.mixTrainer.game4FullMixPlanningGame.dejarALaVistaLa2}
         </label>
         <label style={{ display: 'block', marginBottom: 8 }}>
-          <input type="checkbox" checked={guidance.showCloseMarker} onChange={() => toggle('showCloseMarker')} />{T.mixTrainer.game4FullMixPlanningGame.dejarALaVistaLa}
+          <Checkbox checked={guidance.showCloseMarker} onChange={() => toggle('showCloseMarker')} />{T.mixTrainer.game4FullMixPlanningGame.dejarALaVistaLa}
         </label>
         <label style={{ display: 'block', marginBottom: 8 }}>
-          <input type="checkbox" checked={guidance.showMemoryCues} onChange={() => toggle('showMemoryCues')} />{T.mixTrainer.game4FullMixPlanningGame.mostrarMemoryCues}
+          <Checkbox checked={guidance.showMemoryCues} onChange={() => toggle('showMemoryCues')} />{T.mixTrainer.game4FullMixPlanningGame.mostrarMemoryCues}
         </label>
         <label style={{ display: 'block', marginBottom: 8 }}>
-          <input type="checkbox" checked={guidance.showQuadratureGuides} onChange={() => toggle('showQuadratureGuides')} />{T.mixTrainer.game4FullMixPlanningGame.mostrarGuiasDeCuadratura}
+          <Checkbox checked={guidance.showQuadratureGuides} onChange={() => toggle('showQuadratureGuides')} />{T.mixTrainer.game4FullMixPlanningGame.mostrarGuiasDeCuadratura}
         </label>
         <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
           <button onClick={() => setScreen('menu')} style={{ padding: '9px 16px' }}>
@@ -942,7 +946,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
             draft. All that data already lives in `plan`/`activePlan`/
             `mixSteps`, untouched by a screen change alone. */}
         {screen === 'pivot' && (
-          <button onClick={confirmPivot} disabled={!pendingPivotA || !pendingPivotB} style={{ marginTop: 14, padding: '9px 16px', background: colors.lime, color: colors.text, border: 'none', fontWeight: 700 }}>
+          <button onClick={confirmPivot} disabled={!pendingPivotA || !pendingPivotB} style={{ marginTop: 14, padding: '9px 16px', background: colors.lime, color: colors.onLime, border: 'none', fontWeight: 700 }}>
             {T.mixTrainer.game4FullMixPlanningGame.confirmarPivot}
           </button>
         )}
@@ -978,7 +982,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         {screen === 'close' && (
           <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
             <button onClick={() => setScreen('play')}>{T.mixTrainer.game4FullMixPlanningGame.volver}</button>
-            <button onClick={confirmClose} disabled={!pendingClose} style={{ padding: '9px 16px', background: colors.lime, color: colors.text, border: 'none', fontWeight: 700 }}>
+            <button onClick={confirmClose} disabled={!pendingClose} style={{ padding: '9px 16px', background: colors.lime, color: colors.onLime, border: 'none', fontWeight: 700 }}>
               {T.mixTrainer.game4FullMixPlanningGame.confirmarElCierreDeA(guidance.showQuadratureGuides && pendingClose ? ` (${halfQuadratureIndexToLabel(pendingClose.beatIndex / 16)})` : '')}
             </button>
           </div>
@@ -1010,7 +1014,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           <button onClick={() => (memory ? setScreen('mix-map') : startMemoryTest())} style={{ padding: '10px 18px' }}>
             {memory ? T.mixTrainer.game4FullMixPlanningGame.seguirLaPruebaDeMemoria : T.mixTrainer.game4FullMixPlanningGame.empezarLaPruebaDeMemoria}
           </button>
-          <button onClick={goToFinalValidation} style={{ padding: '10px 18px', background: colors.lime, color: colors.text, border: 'none', fontWeight: 700 }}>
+          <button onClick={goToFinalValidation} style={{ padding: '10px 18px', background: colors.lime, color: colors.onLime, border: 'none', fontWeight: 700 }}>
             {T.mixTrainer.game4FullMixPlanningGame.irALaValidacionFinal}
           </button>
         </div>
@@ -1208,21 +1212,21 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <label style={{ fontSize: 12 }}>
               {T.mixTrainer.game4FullMixPlanningGame.tema2}
-              <select value={side} onChange={(e) => updateLoop(step.id, 'side', e.target.value)} style={{ marginLeft: 6 }}>
+              <Select value={side} onChange={(e) => updateLoop(step.id, 'side', e.target.value)} style={{ marginLeft: 6 }}>
                 <option value="A">{T.mixTrainer.game4FullMixPlanningGame.a}</option>
                 <option value="B">{T.mixTrainer.game4FullMixPlanningGame.b}</option>
-              </select>
+              </Select>
             </label>
             <label style={{ fontSize: 12 }}>
               {T.mixTrainer.game4FullMixPlanningGame.seccion2}
-              <select value={sectionOrderText} onChange={(e) => updateLoop(step.id, 'sectionOrderText', e.target.value)} style={{ marginLeft: 6 }}>
+              <Select value={sectionOrderText} onChange={(e) => updateLoop(step.id, 'sectionOrderText', e.target.value)} style={{ marginLeft: 6 }}>
                 <option value="">—</option>
                 {refsOnSide.map((r) => (
                   <option key={r.id} value={r.orderText}>
                     {r.orderText || '?'}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label style={{ fontSize: 12 }}>
               {T.mixTrainer.game4FullMixPlanningGame.largo}<input type="text" inputMode="decimal" value={lengthText} onChange={(e) => updateLoop(step.id, 'lengthText', e.target.value)} style={{ width: 40, marginLeft: 6 }} />{T.mixTrainer.game4FullMixPlanningGame.q}
@@ -1290,7 +1294,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         {renderPhaseChain('pre-pivot', T.mixTrainer.game4FullMixPlanningGame.prePivot)}
         {renderPhaseChain('post-pivot', T.mixTrainer.game4FullMixPlanningGame.postPivot)}
 
-        {mixMapError && <div style={{ color: colors.text, marginTop: 16, fontSize: 12.5 }}>{mixMapError}</div>}
+        {mixMapError && <Notice kind="error" style={{ marginTop: 16, fontSize: 12.5 }}>{mixMapError}</Notice>}
 
         {/* §2 (this revision): Back never resets the draft - `mixSteps` is
             untouched by a screen change alone, so returning here via
@@ -1300,7 +1304,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           <button onClick={() => setScreen('plan-complete')} style={{ padding: '10px 18px' }}>
             {T.mixTrainer.game4FullMixPlanningGame.volver}
           </button>
-          <button onClick={finishMemoryTest} style={{ padding: '10px 18px', background: colors.lime, color: colors.text, border: 'none', fontWeight: 700 }}>
+          <button onClick={finishMemoryTest} style={{ padding: '10px 18px', background: colors.lime, color: colors.onLime, border: 'none', fontWeight: 700 }}>
             {T.mixTrainer.game4FullMixPlanningGame.terminarLaPruebaDeMemoria}
           </button>
         </div>
@@ -1411,7 +1415,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           <br />
           {playResultForPlan ? (
             <>
-              <strong style={{ color: classifyPlayTolerance(playResultForPlan.errorBeats) === 'ACCEPTABLE' ? colors.text : colors.text }}>{classifyPlayTolerance(playResultForPlan.errorBeats) === 'ACCEPTABLE' ? T.mixTrainer.game4FullMixPlanningGame.aceptable : T.mixTrainer.game4FullMixPlanningGame.mal}</strong>
+              <strong><Verdict ok={classifyPlayTolerance(playResultForPlan.errorBeats) === 'ACCEPTABLE'}>{classifyPlayTolerance(playResultForPlan.errorBeats) === 'ACCEPTABLE' ? T.mixTrainer.game4FullMixPlanningGame.aceptable : T.mixTrainer.game4FullMixPlanningGame.mal}</Verdict></strong>
               <br />
               {formatPlayError(playResultForPlan.errorBeats)}
             </>
@@ -1424,7 +1428,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           <br />
           {statedResultForPlan ? (
             <>
-              <strong style={{ color: statedResultForPlan.correct ? colors.text : colors.text }}>{statedResultForPlan.correct ? T.mixTrainer.game4FullMixPlanningGame.correcto : T.mixTrainer.game4FullMixPlanningGame.incorrecto}</strong>
+              <strong><Verdict ok={statedResultForPlan.correct}>{statedResultForPlan.correct ? T.mixTrainer.game4FullMixPlanningGame.correcto : T.mixTrainer.game4FullMixPlanningGame.incorrecto}</Verdict></strong>
               <br />
               {plan.statedPlayToPivotQuadratures ?? '—'}{T.mixTrainer.game4FullMixPlanningGame.q}
             </>
@@ -1461,9 +1465,9 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
             </div>
             <div style={{ marginBottom: 2 }}>{T.mixTrainer.game4FullMixPlanningGame.temaAEfectivoQ(structural.aEffectiveQuadratures)}</div>
             <div style={{ marginBottom: 2 }}>{T.mixTrainer.game4FullMixPlanningGame.temaBEfectivoQ(structural.bEffectiveQuadratures)}</div>
-            <strong style={{ color: structural.consistent ? colors.text : colors.text }}>
+            <strong><Verdict ok={structural.consistent}>
               {structural.consistent ? T.mixTrainer.game4FullMixPlanningGame.coinciden : T.mixTrainer.game4FullMixPlanningGame.diferenciaQ(Math.abs(structural.deltaQuadratures))}
-            </strong>
+            </Verdict></strong>
             <div style={{ marginTop: 6, fontSize: 12.5, color: colors.textDim }}>{plan.sections.filter((sec) => sec.phase === phase).map(renderSectionLine)}</div>
           </div>
         ))}
@@ -1510,7 +1514,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
                 <div>
                   {T.mixTrainer.game4FullMixPlanningGame.qQ(v.aQuadratures, v.bQuadratures)}
                 </div>
-                <strong style={{ color: v.consistent ? colors.text : colors.text }}>{v.consistent ? T.mixTrainer.game4FullMixPlanningGame.coinciden : T.mixTrainer.game4FullMixPlanningGame.noCoinciden}</strong>
+                <strong><Verdict ok={v.consistent}>{v.consistent ? T.mixTrainer.game4FullMixPlanningGame.coinciden : T.mixTrainer.game4FullMixPlanningGame.noCoinciden}</Verdict></strong>
               </div>
             )
           })}

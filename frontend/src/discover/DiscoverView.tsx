@@ -39,6 +39,7 @@ import DestinationPicker, { useDestinations } from '../library/DestinationPicker
 import { destinationValue, NO_DESTINATION, type DestinationDraft } from '../library/destinationLogic'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Select } from '../app/ui/Select'
 
 const provider = new BandcampDiscoveryProvider()
 const collectionProvider = new BandcampSubsonicCollectionProvider()
@@ -829,13 +830,13 @@ export default function DiscoverView({ onImported }: { onImported?: (result: Imp
       <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         {showSearch && (
           <>
-            <select value={genre} onChange={(e) => setGenre(e.target.value)} style={{ ...inputStyle, maxWidth: 200, width: 'auto' }}>
+            <Select value={genre} onChange={(e) => setGenre(e.target.value)} style={{ ...inputStyle, maxWidth: 200, width: 'auto' }}>
               {GENRE_OPTIONS.map((g) => (
                 <option key={g.value} value={g.value}>
                   {g.label}
                 </option>
               ))}
-            </select>
+            </Select>
             <input
               placeholder={T.discover.discoverView.palabraClavePEjProgressive}
               value={query}

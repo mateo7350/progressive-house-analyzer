@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { PALETTES, applyTheme, cardStyle, colors, readTheme, waveMarker, type ThemeMode } from '../app/theme'
 import { T } from '../texts'
+import { Radio } from '../app/ui/Checkbox'
 
 const MODES: ThemeMode[] = ['dark', 'light']
 const WAVE = 'M0 10h8l4-7 4 13 4-9h9l4-7 4 14 4-10h9l4-7 4 13 4-9h9l4-7 4 14 4-10h37'
@@ -40,7 +41,7 @@ export default function AppearanceSetting() {
             <label key={m} data-theme-option={m} style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 180, padding: 10, borderRadius: 10, cursor: 'pointer', border: `2px solid ${on ? colors.limeEdge : colors.buttonBorder}` }}>
               <Preview mode={m} />
               <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
-                <input type="radio" name="theme" value={m} checked={on} onChange={() => choose(m)} style={{ margin: 0, accentColor: colors.limeEdge }} />
+                <Radio name="theme" value={m} checked={on} onChange={() => choose(m)} />
                 {t[m]}
               </span>
             </label>

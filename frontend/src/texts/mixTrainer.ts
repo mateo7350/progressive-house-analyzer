@@ -269,6 +269,8 @@ export const mixTrainerTexts = {
     enviar: 'ENVIAR',
   },
   game5ColorMeaningGame: {
+    correcta: 'Correcta',
+    incorrecta: 'Incorrecta',
     camelot: (camelot: string) => `Camelot ${camelot}`,
     elegiQueSignifica: 'Elegí qué significa',
     seAcaboElTiempo: '¡Se acabó el tiempo!',
@@ -297,6 +299,8 @@ export const mixTrainerTexts = {
     aPasos: (steps: number) => `a ${steps} pasos`,
   },
   game6ColorCompatibilityGame: {
+    bien: 'Bien',
+    mal: 'Mal',
     noCompatible: 'No compatible',
     compatible: 'Compatible',
     seAcaboElTiempo: '¡Se acabó el tiempo!',

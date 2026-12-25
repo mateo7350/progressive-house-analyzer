@@ -38,6 +38,8 @@ import CDJScreen from '../../../dj-ui/CDJScreen'
 import { realDeck } from '../../shared/deckState'
 import { T } from '../../../texts'
 import { waveMarker, colors } from '../../../app/theme'
+import Verdict from '../../shared/Verdict'
+import { Notice } from '../../../app/Notice'
 
 type Screen = 'menu' | 'loading' | 'playing' | 'reveal' | 'gameover'
 
@@ -248,7 +250,6 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
   const markersB: Marker[] = question ? [{ timeSeconds: question.pivotB.timeSeconds, label: '', color: PIVOT_COLOR }] : []
 
   const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: T.mixTrainer.game2PivotMatchGame.t1Beat, oneBar: T.mixTrainer.game2PivotMatchGame.t1Bar, wrong: 'WRONG' }
-  const BUCKET_COLOR: Record<string, string> = { exact: colors.text, oneBeat: colors.text, oneBar: colors.text, wrong: colors.text }
 
   return (
     <div style={{ minHeight: '100vh', background: colors.bg, fontFamily: 'Manrope,Helvetica,Arial,sans-serif', color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
@@ -277,7 +278,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                       borderRadius: 4,
                       border: '1px solid ' + (timerSeconds === secs ? colors.limeEdge : colors.buttonBorder),
                       background: timerSeconds === secs ? colors.lime : colors.raised,
-                      color: timerSeconds === secs ? colors.text : colors.textDim,
+                      color: timerSeconds === secs ? colors.onLime : colors.textDim,
                       fontWeight: 700,
                       fontSize: 12,
                       letterSpacing: 0.5,
@@ -303,7 +304,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                       borderRadius: 4,
                       border: '1px solid ' + (validWindowBeats === beats ? colors.limeEdge : colors.buttonBorder),
                       background: validWindowBeats === beats ? colors.lime : colors.raised,
-                      color: validWindowBeats === beats ? colors.text : colors.textDim,
+                      color: validWindowBeats === beats ? colors.onLime : colors.textDim,
                       fontWeight: 700,
                       fontSize: 12,
                       letterSpacing: 0.5,
@@ -317,7 +318,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
               <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 8 }}>{T.mixTrainer.game2PivotMatchGame.respuestaValidaSiErrorBeat(validWindowBeats)}</div>
             </div>
 
-            {menuError && <div style={{ color: colors.text, fontSize: 12, marginBottom: 12 }}>{menuError}</div>}
+            {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
             <button
               onClick={startGame}
               style={{ background: colors.lime, border: 'none', color: colors.onLime, fontWeight: 700, fontSize: 13, padding: '12px 24px', borderRadius: 6, cursor: 'pointer', letterSpacing: 0.5 }}
@@ -336,16 +337,16 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                 {T.mixTrainer.game2PivotMatchGame.puntos2}<strong style={{ color: colors.text, fontSize: 16 }}>{score}</strong>
               </div>
               {screen === 'playing' && (
-                <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: timeLeft <= 3 ? colors.text : colors.text }}>
+                <div style={{ fontFamily: '"JetBrains Mono",ui-monospace,Consolas,monospace', fontSize: 22, fontWeight: 700, color: colors.text }}>
                   {T.mixTrainer.game2PivotMatchGame.s(timeLeft.toFixed(1))}
                 </div>
               )}
               {screen === 'reveal' && result && (
-                <div style={{ fontSize: 16, fontWeight: 700, color: BUCKET_COLOR[result.bucket] }}>
+                <div style={{ fontSize: 16, fontWeight: 700, }}>
                   {BUCKET_LABEL[result.bucket]} ({result.errorBeats >= 0 ? '+' : ''}
                   {result.errorBeats.toFixed(2)}{T.mixTrainer.game2PivotMatchGame.beats}{result.points}
-                  <span style={{ marginLeft: 10, fontSize: 12, color: lastResultValid ? colors.text : colors.text }}>
-                    {lastResultValid ? T.mixTrainer.game2PivotMatchGame.validoBeat(validWindowBeats) : T.mixTrainer.game2PivotMatchGame.fueraDeToleranciaBeat(validWindowBeats)}
+                  <span style={{ marginLeft: 10, fontSize: 12 }}>
+                    <Verdict ok={!!lastResultValid}>{lastResultValid ? T.mixTrainer.game2PivotMatchGame.validoBeat(validWindowBeats) : T.mixTrainer.game2PivotMatchGame.fueraDeToleranciaBeat(validWindowBeats)}</Verdict>
                   </span>
                 </div>
               )}
@@ -376,7 +377,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
                   style={{
                     background: selectedBeatTimeSeconds == null ? colors.raised : colors.lime,
                     border: 'none',
-                    color: selectedBeatTimeSeconds == null ? colors.textFaint : colors.text,
+                    color: selectedBeatTimeSeconds == null ? colors.textFaint : colors.onLime,
                     fontWeight: 700,
                     fontSize: 13,
                     padding: '10px 24px',

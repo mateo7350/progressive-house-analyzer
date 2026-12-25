@@ -18,6 +18,7 @@ import { Bar, Busy, Button, card, dim, faint, Headline, Kbd, StepBar } from './u
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { CircleAlert, Trash2 } from 'lucide-react'
+import { Menu, type MenuItem } from '../app/ui/Menu'
 
 interface Props {
   entry: ReviewEntry
@@ -85,7 +86,6 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
   const t = T.prepare.preparar
   const preview = review.previews[entry.key] ?? null
   const previewError = review.previewErrors[entry.key] ?? null
-  const [menu, setMenu] = useState(false)
   const [panel, setPanel] = useState<PanelKind | null>(null)
   const [removing, setRemoving] = useState(false)
   const [editSections, setEditSections] = useState(false)
@@ -246,10 +246,13 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
     )
   }
 
-  const item = (id: string, label: string, onClick: () => void, Icon?: typeof Trash2) => (
-    <button type="button" role="menuitem" data-menu={id} onClick={() => { setMenu(false); onClick() }}
-      style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', padding: '9px 14px', background: 'transparent', border: 'none', color: colors.text, fontFamily: 'inherit', fontSize: 13, cursor: 'pointer' }}>{Icon && <Icon size={14} aria-hidden />}{label}</button>
-  )
+  const menuItems: MenuItem[] = [
+    ...(!waiting && !working && (preview?.after.length ?? 0) > 0 ? [{ id: 'cue', label: t.menuQuitarCue, onSelect: () => setPanel('cues') }] : []),
+    ...(preview && !waiting ? [{ id: 'decidido', label: t.menuQueDecidio, onSelect: () => setPanel('decidido') }] : []),
+    ...(!waiting && !working && step !== 'secciones' && entry.status === 'vigente' ? [{ id: 'secciones', label: t.menuSecciones, onSelect: () => setEditSections(true) }] : []),
+    ...(editSections ? [{ id: 'volver-paso', label: t.cerrar, onSelect: () => { if (confirmLeaveMarks()) setEditSections(false) } }] : []),
+    { id: 'sacar', label: t.menuSacar, icon: Trash2, onSelect: () => setRemoving(true) },
+  ]
 
   return (
     <div data-track-screen data-step-kind={step} style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1040, width: '100%', margin: '0 auto' }}>
@@ -257,21 +260,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
         <Button data-back style={{ border: 'none', padding: 0, color: colors.textDim }} onClick={onBack}>{t.volver}</Button>
         <h1 data-track-name style={{ flex: '1 1 360px', margin: 0, fontSize: 22, fontWeight: 800, letterSpacing: '-0.01em' }}>{entry.name}</h1>
         {position && <span data-track-position style={faint}>{t.trackDe(position.k, position.n)}</span>}
-        <div style={{ position: 'relative' }}>
-          <Button data-more aria-haspopup="menu" aria-expanded={menu} aria-label={t.masOpciones} title={t.masOpciones} style={{ padding: '0 10px' }} onClick={() => setMenu((v) => !v)}><MoreHorizontal size={18} /></Button>
-          {menu && (
-            <>
-              <div onClick={() => setMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 20 }} />
-              <div role="menu" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 21, minWidth: 220, background: colors.raised, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '6px 0' }}>
-                {!waiting && !working && (preview?.after.length ?? 0) > 0 && item('cue', t.menuQuitarCue, () => setPanel('cues'))}
-                {preview && !waiting && item('decidido', t.menuQueDecidio, () => setPanel('decidido'))}
-                {!waiting && !working && step !== 'secciones' && entry.status === 'vigente' && item('secciones', t.menuSecciones, () => setEditSections(true))}
-                {editSections && item('volver-paso', t.cerrar, () => { if (confirmLeaveMarks()) setEditSections(false) })}
-                {item('sacar', t.menuSacar, () => setRemoving(true), Trash2)}
-              </div>
-            </>
-          )}
-        </div>
+        <Menu data-more label={t.masOpciones} style={{ padding: '0 10px' }} trigger={<MoreHorizontal size={18} />} items={menuItems} />
       </div>
 
       {/* while the plan is brought up to date the step under way is the first one */}

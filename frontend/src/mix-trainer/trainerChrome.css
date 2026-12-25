@@ -2,7 +2,6 @@
    system (design-export-v1 "Visual System.dc.html"). Scoped to .pha-trainer
    so it never touches the frozen CDJ/waveform components; anything with its
    own inline style still wins over these defaults. */
-.pha-trainer select,
 .pha-trainer input:not([type='checkbox']):not([type='radio']):not([type='range']) {
   background: var(--pha-card);
   border: 1px solid var(--pha-checkBorder);
@@ -13,23 +12,13 @@
   border-radius: 6px;
   box-sizing: border-box;
 }
-.pha-trainer input:not([type='checkbox']):not([type='radio']):not([type='range']) {
-  font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace;
-}
-.pha-trainer select:focus,
 .pha-trainer input:focus {
   outline: none;
   border-color: var(--pha-text);
 }
-.pha-trainer input[type='checkbox'],
-.pha-trainer input[type='radio'],
-.pha-trainer input[type='range'] {
-  accent-color: var(--pha-limeEdge);
-}
-.pha-trainer input[type='checkbox'] { width: 15px; height: 15px; vertical-align: -3px; }
 /* Buttons with no inline background of their own (e.g. "Remove Section",
    "Back"): secondary style. Primary actions set their own accent inline. */
-.pha-trainer button:not([style*='background']) {
+.pha-trainer button:not([style*='background']):not([class*='pha-']) {
   padding: 8px 14px;
   border-radius: 6px;
   border: 1px solid var(--pha-buttonBorder);
@@ -40,7 +29,9 @@
   font-weight: 600;
   cursor: pointer;
 }
-.pha-trainer button:not([style*='background']):hover:not(:disabled) { border-color: var(--pha-text); }
-.pha-trainer button:not([style*='background']):disabled { color: var(--pha-textFaint); border-color: var(--pha-cardBorder); cursor: not-allowed; }
+.pha-trainer button:not([style*='background']):not([class*='pha-']):hover:not(:disabled) { border-color: var(--pha-text); }
+.pha-trainer button:not([style*='background']):not([class*='pha-']):disabled { color: var(--pha-textFaint); border-color: var(--pha-cardBorder); cursor: not-allowed; }
 
 .pha-trainer button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.pha-trainer .pha-check { margin-right: 8px; }

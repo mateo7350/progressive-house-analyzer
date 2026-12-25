@@ -15,6 +15,7 @@ import { apiFetchJson, apiGet, apiTry } from '../api/client'
 import { AnalyzedPollSchema, QueueAddResultSchema, UnanalyzedSchema, type UnanalyzedTrackData } from '../api/settingsSchemas'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Checkbox } from '../app/ui/Checkbox'
 
 const smallBtn = buttonSmall
 
@@ -157,7 +158,7 @@ export default function UnanalyzedTracksSection() {
           {tracks.map((t) => (
             <li key={t.content_id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="checkbox" checked={selected.has(t.content_id)} onChange={() => toggleSelected(t.content_id)} />
+                <Checkbox checked={selected.has(t.content_id)} onChange={() => toggleSelected(t.content_id)} />
                 {trackLabel(t)}
               </label>
             </li>

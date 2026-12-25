@@ -11,15 +11,20 @@
    tabs) is a real <button>, most with the actual `disabled` attribute set alongside a
    "disabled-looking" style - so this single global rule gives hover/press feedback to
    the whole app without touching each component. */
+/* Buttons that are not the common one (tabs, rows, cards) still answer to the pointer. */
 button {
-  transition: filter 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: filter var(--pha-tap) var(--pha-ease), transform var(--pha-tap) var(--pha-ease);
 }
-button:not(:disabled):hover {
+button:not(.pha-btn):not(:disabled):hover {
   filter: brightness(1.08);
 }
 button:not(:disabled):active {
-  filter: brightness(0.92);
   transform: scale(0.98);
+}
+
+/* One typeface: controls do not fall back to the system's. */
+button, input, select, textarea {
+  font-family: inherit;
 }
 
 a {
@@ -29,7 +34,7 @@ a {
 
 /* Library's table rows are <tr>, not buttons. */
 tbody tr {
-  transition: background 150ms ease;
+  transition: background var(--pha-tap) var(--pha-ease);
 }
 tbody tr:hover {
   background: var(--pha-hover);
@@ -53,7 +58,7 @@ tbody tr:hover {
   }
 }
 .pha-enter {
-  animation: pha-enter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: pha-enter var(--pha-base) var(--pha-ease);
 }
 
 /* Loading skeleton shimmer (LoadingSkeleton.tsx), replacing plain "Cargando..." text -
@@ -113,3 +118,74 @@ tbody tr:hover {
 .pha-seek:disabled { cursor: default; opacity: 0.5; }
 .pha-seek::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--pha-limeEdge) var(--pha-fill), var(--pha-rail) var(--pha-fill)); }
 .pha-seek::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -4px; border-radius: 50%; border: 0; background: var(--pha-limeEdge); }
+
+/* ---- Common controls (app/ui/) ---- */
+.pha-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 36px; padding: 0 16px;
+  border: 1px solid var(--pha-buttonBorder); border-radius: 8px; background: transparent; color: var(--pha-text);
+  font-size: 13px; font-weight: 700; cursor: pointer;
+  transition: background-color var(--pha-tap) var(--pha-ease), border-color var(--pha-tap) var(--pha-ease), color var(--pha-tap) var(--pha-ease), transform var(--pha-tap) var(--pha-ease);
+}
+.pha-btn-secondary:not(:disabled):hover, .pha-btn-text:not(:disabled):hover { background: var(--pha-hover); }
+.pha-btn-primary { background: var(--pha-lime); border-color: var(--pha-limeEdge); color: var(--pha-onLime); }
+.pha-btn-primary:not(:disabled):hover { background: var(--pha-limeHover); }
+.pha-btn-text { border-color: transparent; }
+.pha-btn-small { min-height: 28px; padding: 0 10px; border-radius: 6px; font-size: 11px; font-weight: 600; gap: 6px; }
+.pha-btn:disabled { background: var(--pha-off); border-color: var(--pha-cardBorder); color: var(--pha-textFaint); cursor: not-allowed; }
+.pha-btn-text:disabled { background: transparent; border-color: transparent; }
+
+.pha-check, .pha-radio {
+  appearance: none; box-sizing: border-box; flex: none; display: inline-grid; place-content: center; width: 18px; height: 18px; margin: 0;
+  border: 2px solid var(--pha-checkBorder); border-radius: 5px; background: transparent; vertical-align: middle; cursor: pointer;
+  transition: background-color var(--pha-tap) var(--pha-ease), border-color var(--pha-tap) var(--pha-ease);
+}
+.pha-radio { border-radius: 50%; }
+.pha-check:not(:disabled):hover, .pha-radio:not(:disabled):hover { border-color: var(--pha-text); }
+.pha-check:checked, .pha-radio:checked { background: var(--pha-lime); border-color: var(--pha-limeEdge); }
+.pha-check:disabled, .pha-radio:disabled { opacity: 0.5; cursor: default; }
+.pha-check::after {
+  content: ""; width: 9px; height: 5px; margin-top: -3px; border: solid var(--pha-onLime); border-width: 0 0 2.5px 2.5px;
+  transform: rotate(-45deg) scale(0); transition: transform var(--pha-tap) var(--pha-ease);
+}
+.pha-check:checked::after { transform: rotate(-45deg) scale(1); }
+.pha-radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pha-onLime); transform: scale(0); transition: transform var(--pha-tap) var(--pha-ease); }
+.pha-radio:checked::after { transform: scale(1); }
+
+.pha-select, .pha-select::picker(select) { appearance: base-select; }
+.pha-select {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; min-height: 36px; padding: 0 10px 0 12px;
+  border: 1px solid var(--pha-checkBorder); border-radius: 8px; background: var(--pha-card); color: var(--pha-text); font-size: 13px; cursor: pointer;
+}
+.pha-select:disabled { background: var(--pha-off); color: var(--pha-textFaint); cursor: not-allowed; }
+.pha-select::picker(select) {
+  padding: 6px; margin-top: 6px; border: 1px solid var(--pha-buttonBorder); border-radius: 12px; background: var(--pha-overlay); color: var(--pha-text);
+  box-shadow: 0 14px 36px var(--pha-shadow); opacity: 0;
+  transition: opacity var(--pha-base) var(--pha-ease), display var(--pha-base) allow-discrete, overlay var(--pha-base) allow-discrete;
+}
+.pha-select::picker(select):popover-open { opacity: 1; }
+@starting-style { .pha-select::picker(select):popover-open { opacity: 0; } }
+.pha-select option { min-height: 0; padding: 8px 10px; border-radius: 8px; color: var(--pha-text); background: transparent; }
+.pha-select option:hover, .pha-select option:focus-visible { background: var(--pha-hover); }
+.pha-select option:checked { background: var(--pha-selected); }
+
+.pha-menu-outside { position: fixed; inset: 0; z-index: 20; }
+.pha-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 21; min-width: 240px; box-sizing: border-box; padding: 6px;
+  border: 1px solid var(--pha-buttonBorder); border-radius: 12px; background: var(--pha-overlay); box-shadow: 0 14px 36px var(--pha-shadow);
+  animation: pha-enter var(--pha-base) var(--pha-ease);
+}
+.pha-menu-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--pha-text); font-size: 13px; text-align: left; cursor: pointer;
+}
+.pha-menu-item:hover, .pha-menu-item:focus-visible { background: var(--pha-hover); }
+
+.pha-dialog {
+  box-sizing: border-box; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; overflow: auto;
+  border: 1px solid var(--pha-cardBorder); border-radius: 12px; background: var(--pha-card); color: var(--pha-text); opacity: 0; transform: translateY(8px);
+  transition: opacity var(--pha-base) var(--pha-ease), transform var(--pha-base) var(--pha-ease), display var(--pha-base) allow-discrete, overlay var(--pha-base) allow-discrete;
+}
+.pha-dialog[open] { opacity: 1; transform: none; }
+@starting-style { .pha-dialog[open] { opacity: 0; transform: translateY(8px); } }
+.pha-dialog::backdrop { background: var(--pha-scrim); }
+.pha-dialog-body { padding: 20px; }

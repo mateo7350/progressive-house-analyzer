@@ -14,6 +14,7 @@ import { replacedCuesWarning, type ReviewEntry } from './reviewLogic'
 import { Busy, Button, dim, faint, Headline } from './ui'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import { Checkbox } from '../app/ui/Checkbox'
 
 interface Props {
   /** The tracks ready to be written. */
@@ -180,7 +181,7 @@ export default function WriteScreen({ tracks, staged, review, loops, onBack, onO
         </div>
         {something && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32, fontSize: 14, cursor: 'pointer' }}>
-            <input data-write-backup type="checkbox" checked={backupOk} onChange={(e) => setBackupOk(e.target.checked)} style={{ width: 18, height: 18, margin: 0, accentColor: colors.lime }} />
+            <Checkbox data-write-backup checked={backupOk} onChange={(e) => setBackupOk(e.target.checked)} />
             {t.hiceElBackup}
           </label>
         )}

@@ -5,6 +5,7 @@ import { apiTry } from '../api/client'
 import { PlaylistDestinationsSchema, type PlaylistDestinations } from '../api/phaSchemas'
 import { LATER, NEW_PLAYLIST, PLAYLIST_CHOICE, splitDestinations, type DestinationDraft } from './destinationLogic'
 import { Notice } from '../app/Notice'
+import { Select } from '../app/ui/Select'
 
 export interface Destinations extends Pick<PlaylistDestinations, 'playlists' | 'folders'> {
   failed: boolean
@@ -34,20 +35,20 @@ export default function DestinationPicker({ value, onChange, destinations }: {
   )
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <select aria-label={T.library.destinationPicker.label} value={value.choice} onChange={(e) => onChange({ ...value, choice: e.target.value })} style={style}>
+      <Select aria-label={T.library.destinationPicker.label} value={value.choice} onChange={(e) => onChange({ ...value, choice: e.target.value })} style={style}>
         <option value="" disabled>{T.library.destinationPicker.placeholder}</option>
         {phases.length > 0 && <optgroup label={T.library.destinationPicker.phases}>{phases.map(option)}</optgroup>}
         {others.length > 0 && <optgroup label={T.library.destinationPicker.others}>{others.map(option)}</optgroup>}
         <option value={NEW_PLAYLIST}>{T.library.destinationPicker.createNew}</option>
         <option value={LATER}>{T.library.destinationPicker.later}</option>
-      </select>
+      </Select>
       {value.choice === NEW_PLAYLIST && (
         <>
           <input aria-label={T.library.destinationPicker.newName} placeholder={T.library.destinationPicker.newName} value={value.newName} onChange={(e) => onChange({ ...value, newName: e.target.value })} style={style} />
-          <select aria-label={T.library.destinationPicker.newFolder} value={value.newFolder} onChange={(e) => onChange({ ...value, newFolder: e.target.value })} style={style}>
+          <Select aria-label={T.library.destinationPicker.newFolder} value={value.newFolder} onChange={(e) => onChange({ ...value, newFolder: e.target.value })} style={style}>
             <option value="">{T.library.destinationPicker.root}</option>
             {destinations.folders.map((f) => <option key={f.id} value={f.path}>{f.path}</option>)}
-          </select>
+          </Select>
           {value.newName.includes('>') && <Notice kind="warn" style={{ fontSize: 10.5 }}>{T.library.destinationPicker.badName}</Notice>}
         </>
       )}
