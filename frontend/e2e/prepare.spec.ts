@@ -473,7 +473,7 @@ test('menu ⋯: remove a cue and put it back, what PHA decided, change the secti
 
 test('too many cues: the only step is choosing which to remove', async ({ page }) => {
   await home(page)
-  const t = await freshTrack(page)
+  const t = await freshTrack(page, (x) => x.proposedCues > 1) // the first cue cannot be removed: it needs another
   await markSections(page, t.contentId)
   await alter<{ tracks: Row[] }>(page, 'review-list', (body) => {
     const mine = body.tracks.find((x) => x.contentId === t.contentId)!
