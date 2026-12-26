@@ -35,6 +35,7 @@ from texts_v1 import TXT  # noqa: E402
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import perf_counters_v1 as perf  # noqa: E402
 
 ALLOWED_COMMANDS = frozenset({
     "health",
@@ -70,7 +71,7 @@ def handle(api, message: dict) -> dict:
     if refused is not None:
         return refused
     try:
-        with api.perf.command(command):
+        with perf.command(command):
             return api.COMMANDS[command](dict(payload))
     except api.ApiError as exc:  # same shape review_api.main() prints
         return {"ok": False, "error": exc.code, "message": exc.message}
