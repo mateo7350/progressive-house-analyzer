@@ -41,6 +41,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 
 import harm_plan_store_v1 as hps  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
+import perf_counters_v1 as perf  # noqa: E402
 import unified_phase_v1 as up  # noqa: E402
 import vocal_conflict_policy_v1 as vcp  # noqa: E402
 import bar_positions as bp  # noqa: E402
@@ -64,6 +65,7 @@ def recompute_one_track(content_id: str, python_exe: Path | None = None, script:
     pattern this file already uses for ffmpeg. Returns {"ok": bool, "returncode": int, "stdout": str,
     "stderr": str, "timed_out": bool} - never raises for a subprocess failure, the caller decides what to
     tell the user (this function's own job ends at "did the subprocess run and exit cleanly")."""
+    perf.count("track_recalculated")
     cmd = [str(python_exe or DEFAULT_VENV_PYTHON), str(script or DEFAULT_BATCH_SCRIPT),
           "--content-id", str(content_id), "--json"]
     if store_dir is not None:

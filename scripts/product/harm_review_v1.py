@@ -25,6 +25,7 @@ import decision_visibility_v1 as dvz  # noqa: E402
 import harm_plan_store_v1 as hps  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
+import perf_counters_v1 as perf  # noqa: E402
 import recalc_baseline_v1 as rcb  # noqa: E402
 import rekordbox_adapter_v1 as ra  # noqa: E402
 from text_names_v1 import display_name  # noqa: E402
@@ -145,6 +146,7 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     cmd_decision's "cue" kind) for decision/stale, and harm_write_v1.dry_run() (the exact same real check
     cmd_write itself uses, never a second estimate) for dbMatchesDecision - no new comparison logic
     invented, both already existed and were already tested, just never wired into this one entry point."""
+    perf.count("row_built")
     fp = _fingerprints_for(content_id, audio_path, grid, decisions_dir)
     st = hps.status(content_id, fp, store_dir)
     entry = {"contentId": content_id, "trackId": content_id, "name": track_name, "path": audio_path,

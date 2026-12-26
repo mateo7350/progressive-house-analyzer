@@ -32,6 +32,7 @@ from datetime import datetime
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rekordbox_sync as sync  # noqa: E402
 import review_decisions as rd  # noqa: E402
+import perf_counters_v1 as perf  # noqa: E402
 import playlists_readonly as pl  # noqa: E402
 import unanalyzed_tracks as ut  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
@@ -261,6 +262,7 @@ def cmd_review_list(req: dict) -> dict:
     via harm_review_v1, never from inspect_track()/decide_track() (old path, deleted in Paso b). A track
     with no vigente HARM plan shows its status (pendiente_de_reanalisis/desactualizado/fallo), never a
     crash and never a guess from an old scheme."""
+    perf.count("list_built")
     sha_before = sync.sha256(DB)
     db, tables, pid = _open_db()
     out = []
@@ -1451,7 +1453,8 @@ def main(argv=None) -> int:
         return 2
     try:
         raw = sys.stdin.buffer.read().decode("utf-8").strip() if not sys.stdin.isatty() else ""
-        result = cmd(json.loads(raw) if raw else {})
+        with perf.command(argv[0]):
+            result = cmd(json.loads(raw) if raw else {})
     except ApiError as exc:
         result = {"ok": False, "error": exc.code, "message": exc.message}
         if argv[0] == "write":  # a refusal always comes before anything is written

@@ -70,7 +70,8 @@ def handle(api, message: dict) -> dict:
     if refused is not None:
         return refused
     try:
-        return api.COMMANDS[command](dict(payload))
+        with api.perf.command(command):
+            return api.COMMANDS[command](dict(payload))
     except api.ApiError as exc:  # same shape review_api.main() prints
         return {"ok": False, "error": exc.code, "message": exc.message}
     except Exception as exc:  # noqa: BLE001 - same shape review_api.main() prints

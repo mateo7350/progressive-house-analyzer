@@ -37,6 +37,7 @@ from src.rekordbox_pqtz import analysis_data_file, parse_pqtz
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import review_decisions as rd  # noqa: E402
+import perf_counters_v1 as perf  # noqa: E402
 
 DB = Path(os.environ.get("APPDATA", ".")) / "Pioneer" / "rekordbox" / "master.db"
 SHARE_ROOT = DB.parent / "share"
@@ -155,7 +156,12 @@ def frame_from_ms(ms: int) -> int:
 
 
 # ---------------------------------------------------------------- DB layer
+AUDIO_SUFFIXES = {".wav", ".mp3", ".flac", ".m4a", ".aiff", ".aif", ".ogg"}
+
+
 def sha256(path: Path) -> str:
+    if Path(path).suffix.lower() in AUDIO_SUFFIXES:
+        perf.count("audio_read")
     h = hashlib.sha256()
     with Path(path).open("rb") as f:
         for b in iter(lambda: f.read(1 << 20), b""):
@@ -204,7 +210,12 @@ def db_path_or_default(db_path: Path | str | None = None) -> Path:
 def _db_modules():
     from pyrekordbox import Rekordbox6Database
     from pyrekordbox.db6 import tables
-    return Rekordbox6Database, tables, rekordbox_pid
+
+    def open_database(*args, **kwargs):
+        perf.count("rekordbox_open")
+        return Rekordbox6Database(*args, **kwargs)
+
+    return open_database, tables, rekordbox_pid
 
 
 def _find_track(session, tables, plan):

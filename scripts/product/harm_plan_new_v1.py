@@ -143,4 +143,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import perf_counters_v1 as perf  # sys.path already points at rekordbox_writers
+    with perf.command("plan-new"):
+        code = main()
+    raise SystemExit(code)
