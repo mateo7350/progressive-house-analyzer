@@ -5,6 +5,7 @@ computed correctly - tests/test_harm_write_v1.py and test_harm_write_real_run_v1
 plan/primitive in isolation; this is the one level up, through review_api.cmd_write() itself, with its own
 confirm/safeguard gates for real)."""
 import hashlib
+import os
 import sys
 import tempfile
 import types
@@ -195,6 +196,40 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
             result = api.cmd_write({"keys": [self.content_id], "confirm": True, "planFingerprints": {self.content_id: "the-shown-plan"}})
         self.assertEqual(result["writtenCount"], 1)
         self.assertNotEqual(_sha256(self.db_path), before)
+
+    def test_audio_swapped_without_changing_size_or_date_is_noticed_before_writing(self):
+        """The list trusts size and date; the write does not: it reads each chosen track's audio whole. Real
+        fingerprints and real track_entry here, on a temp audio file and a copy of master.db."""
+        self.assertNotEqual(hps.DEFAULT_STORE_DIR, ROOT / "data" / "harm_plans")
+        audio = self.store_dir / "track.wav"
+        audio.write_bytes(b"A" * 4096)
+        grid = [{"time_ms": i * 500, "beat_in_bar": i % 4 + 1} for i in range(40)]
+        plan = {**VALID_PLAN, "unified_phase": {"production_delta": 0, "origin": 0, "severity": "ninguna"},
+                "projected_cues": [{"start_seconds": 1.0, "state_bits": "100", "state_scheme": "HARM"}]}
+        fingerprints = api.hrv.tf.compute_fingerprints(self.content_id, audio, grid)
+        for folder in (self.store_dir, hps.DEFAULT_STORE_DIR):
+            hps.save_plan(self.content_id, plan, fingerprints, folder)
+        self.addCleanup((hps.DEFAULT_STORE_DIR / f"{self.content_id}.json").unlink, missing_ok=True)
+        api.cmd_confirm_write_reviewed({})
+        track = {"content_id": self.content_id, "path": str(audio), "track": "Temp"}
+        with mock.patch.object(api, "_resolve", return_value=track), \
+             mock.patch.object(api, "DB", self.db_path), \
+             mock.patch.object(api, "_open_db", lambda: (types.SimpleNamespace(session=object()), None, (lambda: 0))), \
+             mock.patch.object(api.sync, "_find_track", return_value=(object(), None)), \
+             mock.patch.object(api.sync, "load_grid", return_value=(grid, None)):
+            entry = api.hrv.track_entry(self.content_id, "Temp", str(audio), grid, api.radapt.RealRekordboxAdapter(self.db_path))
+            self.assertEqual(entry["status"], hps.VIGENTE)
+            shown = {self.content_id: entry["stateHash"]}
+            date = audio.stat()
+            audio.write_bytes(b"B" * 4096)
+            os.utime(audio, ns=(date.st_atime_ns, date.st_mtime_ns))
+            before = _sha256(self.db_path)
+            preview = api.cmd_write({"keys": [self.content_id], "planFingerprints": shown})
+            self.assertTrue(preview["confirmRequired"])  # size and date are the same: nothing read, nothing noticed
+            with self.assertRaises(api.ApiError) as cm:
+                api.cmd_write({"keys": [self.content_id], "confirm": True, "planFingerprints": shown})
+            self.assertEqual(cm.exception.code, "PLAN_CHANGED")
+            self.assertEqual(_sha256(self.db_path), before)
 
     def test_after_confirm_write_reviewed_the_limits_are_lifted(self):
         self._bypass_fingerprints()
