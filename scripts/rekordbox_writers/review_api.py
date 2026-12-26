@@ -49,6 +49,7 @@ import code_provenance_v1 as cpv  # noqa: E402
 import harm_review_v1 as hrv  # noqa: E402
 import review_rows_v1 as rrw  # noqa: E402
 import harm_plan_store_v1 as hps  # noqa: E402
+import track_fingerprint_v1 as tf  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
 import review_questions_v1 as rqv  # noqa: E402
 import rekordbox_adapter_v1 as radapt  # noqa: E402
@@ -520,6 +521,11 @@ def status_words(status) -> str:
     return STATUS_WORDS.get(str(status), "actualizado")
 
 
+def _plan_is_current_code(content_id: str) -> bool:
+    stored = hps.load(content_id) or {}
+    return (stored.get("fingerprints") or {}).get("code_fingerprint") == tf.code_fingerprint()
+
+
 def _with_recompute(req: dict, content_id: str, response: dict) -> dict:
     if not req.get("recompute"):
         return response
@@ -682,6 +688,10 @@ def _cmd_decision(req: dict) -> dict:
             doc = hps.load(content_id)
             return ((((doc or {}).get("plan") or {}).get("unified_phase") or {}).get("phrase_status")) == "conflicto"
         had_phrase_question = _phrase_open()
+        if not _plan_is_current_code(content_id):
+            # no plan yet, or one from other code: calculating it here would keep the person waiting for the whole audio.
+            # The queue calculates it (the marks are saved and part of what makes it out of date).
+            return {"ok": True, "decisionIds": ids, "deferred": True, "message": TXT.review_api.guardado_se_calcula_solo}
         out = _with_recompute(req, content_id, {"ok": True, "decisionIds": ids,
                "message": TXT.review_api.guardado_se_recalcula_con_tu})
         if had_phrase_question and out.get("recompute", {}).get("ok") and not _phrase_open():

@@ -194,14 +194,25 @@ def acquire_lock(lock_path: Path | None = None) -> dict:
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     stale_cleared = False
     if lock_path.is_file():
-        existing = json.loads(lock_path.read_text(encoding="utf-8"))
+        try:
+            existing = json.loads(lock_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):  # just created by another run, not written yet (or cut short while writing)
+            existing = {"pid": None, "started_at": 0}
+            if time.time() - lock_path.stat().st_mtime < 10:
+                raise AnotherRunInProgress("another run is starting - refusing to start a second one")
         age = time.time() - existing.get("started_at", 0)
         if age < LOCK_STALE_SECONDS and _process_alive(existing.get("pid")):
             raise AnotherRunInProgress(f"another run started {age:.0f}s ago (pid {existing.get('pid')}) - "
                                        "refusing to start a second one")
         stale_cleared = True
     lock = {"pid": os.getpid(), "started_at": time.time()}
-    lock_path.write_text(json.dumps(lock), encoding="utf-8")
+    if stale_cleared:
+        lock_path.unlink(missing_ok=True)
+    try:
+        with lock_path.open("x", encoding="utf-8") as taken:  # fails if another run took it just now
+            taken.write(json.dumps(lock))
+    except FileExistsError:
+        raise AnotherRunInProgress("another run started a moment ago - refusing to start a second one") from None
     return {"acquired": True, "stale_cleared": stale_cleared}
 
 

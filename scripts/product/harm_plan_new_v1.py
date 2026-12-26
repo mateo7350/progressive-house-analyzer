@@ -21,8 +21,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path
+import plan_stages_v1 as stages  # noqa: E402
 from texts_v1 import TXT  # noqa: E402
 
 os.environ.setdefault("PHA_REAL_DATA_ACCESS", "1")  # a real entry point, like review_api - before anything reads it
@@ -32,8 +36,33 @@ sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 sys.path.insert(0, str(ROOT / "scripts" / "product"))
 
 
+@contextmanager
+def _index_turn(cache_dir: Path):
+    """Waits for its turn to change the grid index: several tracks are calculated at once."""
+    import harm_write_v1 as hw
+    lock = cache_dir / "index.lock"
+    deadline = time.monotonic() + 60
+    while True:
+        try:
+            hw.acquire_lock(lock)
+            break
+        except hw.AnotherRunInProgress:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.1)
+    try:
+        yield
+    finally:
+        hw.release_lock(lock)
+
+
 def upsert_index(entry: dict, cache_dir: Path) -> None:
     """Adds (or replaces) one track in the grid index the batch reads its universe from."""
+    with _index_turn(cache_dir):
+        _upsert_index(entry, cache_dir)
+
+
+def _upsert_index(entry: dict, cache_dir: Path) -> None:
     path = cache_dir / "index.json"
     doc = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"tracks": []}
     doc["tracks"] = [t for t in doc["tracks"] if str(t.get("content_id")) != str(entry["content_id"])] + [entry]
@@ -62,8 +91,17 @@ def stale_ids(known: list[dict], baseline: set[str], has_record, is_stale) -> li
     return out
 
 
+def warm_audio(content_id: str) -> None:
+    """The heavy half, without the batch lock, so several tracks run it at once (harm_library_batch_v1 --warm, .venv).
+    Its stage lines go straight to our stderr. A failure here is not reported: the plan step computes what is missing
+    and says what is wrong."""
+    import review_questions_v1 as rqv
+    subprocess.run([str(rqv.DEFAULT_VENV_PYTHON), str(rqv.DEFAULT_BATCH_SCRIPT), "--warm", "--content-id", content_id],
+                   stdout=subprocess.DEVNULL, check=False)
+
+
 def compute(content_ids: list[str], known: list[dict], has_record, has_voice, export, recompute, cache_dir: Path,
-            refresh: bool = False) -> dict:
+            refresh: bool = False, warm=None) -> dict:
     """Pure orchestration (every external thing is passed in, so it is testable without Rekordbox or audio)."""
     by_id = {str(t["content_id"]): t for t in known if t.get("content_id")}
     out = {"ok": True, "computed": [], "failed": [], "waiting": [], "skipped": []}
@@ -84,7 +122,10 @@ def compute(content_ids: list[str], known: list[dict], has_record, has_voice, ex
             continue
         upsert_index({"content_id": cid, "track": t["track"], "path": t["path"], "source": t["source"],
                       "hasGrid": True, "reason": None}, cache_dir)
-        done = recompute(cid)
+        if warm:
+            warm(cid)
+        with stages.stage(cid, "cues"):
+            done = recompute(cid)
         if done["ok"] and has_record(cid):
             out["computed"].append(cid)
         else:
@@ -137,7 +178,8 @@ def main() -> int:
         return 0
     result = compute(args.content_id, known, has_record=lambda cid: hps.load(cid) is not None,
                      has_voice=lambda p: vq.new_library_native_file(p) is not None,
-                     export=hgx.export_single, recompute=rqv.recompute_one_track, cache_dir=hgx.CACHE_DIR, refresh=args.refresh)
+                     export=hgx.export_single, recompute=rqv.recompute_one_track, cache_dir=hgx.CACHE_DIR, refresh=args.refresh,
+                     warm=warm_audio)
     print(json.dumps(result, ensure_ascii=False))
     return 0
 

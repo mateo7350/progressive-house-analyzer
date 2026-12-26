@@ -255,7 +255,13 @@ export const AnswerOkSchema = z.looseObject({
 })
 
 /** The recalculation queue (frontend/devserver/harmPlanPoller.ts): POST recalculate and GET recalc-status answer the same. */
-export const RecalcStatusSchema = z.object({ running: strNull, queued: z.array(str), finished: num, failed: z.record(str, str) })
+export const RecalcStatusSchema = z.object({
+  running: z.array(str), queued: z.array(str), finished: num, failed: z.record(str, str),
+  /** what each running calculation has really done */
+  stages: z.record(str, z.array(z.object({ stage: str, seconds: num, running: z.boolean() }))),
+  batch: z.object({ done: num, total: num, secondsLeft: num.nullable() }).nullable(),
+})
+export type RecalcStatus = z.infer<typeof RecalcStatusSchema>
 
 /** POST fix-grid ("Corregí la grilla"): grid re-exported from Rekordbox + plan recomputed. */
 export const FixGridResponseSchema = z.looseObject({

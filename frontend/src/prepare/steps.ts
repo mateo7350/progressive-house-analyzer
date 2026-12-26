@@ -47,13 +47,15 @@ export function trackProgress(e: ProgressEntry, questions: ReadonlyArray<Questio
     case 'fallo': return at('error', 'error')
     case 'pendiente_de_reanalisis':
       if (!e.hasGrid) return at('analizar')
-      return e.planMissing ? at('preparando', 'preparando') : at('sin_analisis')
+      // a new track opens straight on Secciones: marking needs the audio and the grid, not the plan being calculated
+      if (!e.planMissing) return at('sin_analisis')
+      return secciones ? at('preparando', 'preparando') : at('secciones')
     case 'desactualizado':
       if (e.manualEdit) return at('manual')
       // nothing of the old plan is asked or counted: it is recalculated (at once when opened; the new music on its own)
       if (secciones && e.writtenMatches) return at('completo', 'completos')
-      if (e.autoRecalc) return at('preparando', 'preparando')
-      return at(secciones ? 'abrir' : 'secciones')
+      if (!secciones) return at('secciones')
+      return e.autoRecalc ? at('preparando', 'preparando') : at('abrir')
     case 'bloqueado': return at(has('grilla') ? 'grilla' : 'compas')
     case 'vigente': {
       if (e.manualEdit) return at('manual')

@@ -261,10 +261,33 @@ test('list: «Sacar tracks…» - nothing leaves Rekordbox unless asked, and del
 })
 
 // ------------------------------------------------------------------------------------------------- an out-of-date plan
-test('out-of-date plan: opening the track recalculates it on its own; meanwhile only listening and passing on', async ({ page }) => {
-  await home(page)
+/** A track whose sections are marked and whose plan is then out of date: the one case that waits for it. */
+async function markedAndStale(page: Page): Promise<Row> {
   const t = await freshTrack(page, (x) => x.sectionsState !== 'completas')
+  await markSections(page, t.contentId)
   fabricate('stale', t.contentId)
+  return entryOf(page, t.contentId)
+}
+/** What recalc-status answers, for the looks that must not depend on how long the calculation takes. */
+const queueSays = (over: Record<string, unknown>) => ({ ok: true, running: [], queued: [], stages: {}, batch: null, finished: 0, failed: {}, ...over })
+/** The screen hears that this track is still being calculated until `release`; the server gets every request and calculates. */
+async function holdCalculation(page: Page, contentId: string, stages: unknown[] = []): Promise<{ release: () => void }> {
+  let held = true
+  const busy = (): unknown => queueSays({ running: [contentId], stages: { [contentId]: stages } })
+  await page.route('**/api/rekordbox-review/recalc-status', (r) => (held ? reply(r, busy()) : r.continue()))
+  await page.route('**/api/rekordbox-review/recalculate', async (r) => {
+    if (!held) return r.continue()
+    await r.fetch({ timeout: LONG })
+    return reply(r, busy())
+  })
+  return { release: () => { held = false } }
+}
+
+test('out-of-date plan of a marked track: opening it recalculates it on its own; meanwhile only listening and passing on', async ({ page }) => {
+  await home(page)
+  const t = await markedAndStale(page)
+  // held so that the calculation cannot end before the audio arrives: the screen would move on and drop the «Escuchar»
+  const calculation = await holdCalculation(page, t.contentId)
   await openTrack(page, t)
   const preparing = page.locator('[data-preparing]')
   await expect(preparing).toBeVisible()
@@ -274,8 +297,59 @@ test('out-of-date plan: opening the track recalculates it on its own; meanwhile 
   await expect(playing(page)).toHaveAttribute('data-playing', 'true', { timeout: 60_000 })
   await preparing.locator('[data-play]').click()
   await expect(playing(page)).toHaveAttribute('data-playing', 'false')
-  await expect(page.locator('[data-sections-step]'), 'without pressing anything').toBeVisible({ timeout: LONG })
+  calculation.release()
+  await expect(preparing, 'without pressing anything').toHaveCount(0, { timeout: LONG })
   expect((await entryOf(page, t.contentId)).status).toBe('vigente')
+})
+
+test('a track still to mark opens on Secciones while PHA calculates; saving moves on and says when it has finished', async ({ page }) => {
+  await home(page)
+  const t = await freshTrack(page, (x) => x.sectionsState !== 'completas')
+  fabricate('stale', t.contentId)
+  // the calculation is held at its second stage while the marks are taken
+  const calculation = await holdCalculation(page, t.contentId, [{ stage: 'leer', seconds: 2, running: false }, { stage: 'colores', seconds: 3, running: true }])
+  await openTrack(page, t)
+  await expect(page.locator('[data-sections-step]'), 'no waiting before marking').toBeVisible()
+  await expect(page.locator('[data-preparing]')).toHaveCount(0)
+  await expect(page.locator('[data-step="0"]')).toContainText('Calculando, 25 %')
+  await expect(page.locator('[data-still-calculating]')).toHaveText('PHA sigue calculando mientras marcás')
+  await expect(page.locator('[data-sections-step]').getByText(/^0:00 de/)).toBeVisible({ timeout: 120_000 })
+  await nothingFocused(page)
+  for (const key of ['1', '2', '3', '4']) {
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight')
+    await page.keyboard.press(key)
+  }
+  await page.screenshot({ path: test.info().outputPath('e2-marcando.png') })
+  await page.locator('[data-sections-save]').click()
+  const saved = page.locator('[data-sections-saved]')
+  await expect(saved).toContainText('Secciones guardadas. Seguí con otro', { timeout: LONG })
+  await expect(saved.locator('[data-stage="leer"]')).toHaveAttribute('data-state', 'done')
+  await expect(saved.locator('[data-stage="colores"]')).toHaveAttribute('data-state', 'running')
+  await expect(saved.locator('[data-stage="grilla"]')).toHaveAttribute('data-state', 'pending')
+  await page.screenshot({ path: test.info().outputPath('e3-guardadas.png') })
+  calculation.release()
+  await expect(saved.locator('[data-calculated]')).toContainText('PHA terminó', { timeout: LONG })
+  await page.screenshot({ path: test.info().outputPath('e3-termino.png') })
+  expect((await entryOf(page, t.contentId)).status).toBe('vigente')
+  expect((await entryOf(page, t.contentId)).sectionsState).toBe('completas')
+})
+
+test('list: a batch being calculated says how far it is, and each row what it is waiting for', async ({ page }) => {
+  await home(page)
+  const mine = (await tracks(page)).filter((x) => x.inRekordbox && x.hasGrid && !x.audioMissing && !x.manualEdit && x.sectionsState !== 'completas').slice(0, 3)
+  const [running, queued] = mine as [Row, Row]
+  await alter<{ tracks: Array<Row & { planMissing?: boolean }> }>(page, 'review-list', (body) => {
+    for (const x of body.tracks) if (mine.some((m) => m.contentId === x.contentId)) Object.assign(x, { status: 'pendiente_de_reanalisis', planMissing: true, flags: [] })
+  })
+  await page.route('**/api/rekordbox-review/recalc-status', (r) => reply(r, queueSays({ running: [running.contentId], queued: [queued.contentId], batch: { done: 4, total: 12, secondsLeft: 170 } })))
+  await home(page)
+  const batch = page.locator('[data-batch]')
+  await expect(batch).toContainText('PHA está calculando la tanda. Faltan unos 3 minutos. Ya podés marcar')
+  await expect(batch.locator('[data-batch-count]')).toHaveText('4 de 12')
+  await expect(page.locator(`[data-row=${JSON.stringify(running.key)}] [data-row-calculation]`)).toHaveText('Calculando ahora')
+  await expect(page.locator(`[data-row=${JSON.stringify(queued.key)}] [data-row-calculation]`)).toHaveText('Espera su turno')
+  await expect(page.locator(`[data-row=${JSON.stringify(running.key)}] [data-row-action]`)).toContainText('Marcar secciones')
+  await page.screenshot({ path: test.info().outputPath('e1-tanda.png') })
 })
 
 test('out-of-date plan: a recalculation that fails says why and can be retried; «Pasar al siguiente» moves on', async ({ page }) => {
@@ -283,10 +357,11 @@ test('out-of-date plan: a recalculation that fails says why and can be retried; 
   await page.route('**/api/rekordbox-review/recalculate', (r) => {
     const id = (r.request().postDataJSON() as { contentId: string }).contentId
     asked.push(id)
-    return reply(r, { running: null, queued: [], finished: 0, failed: { [id]: 'falla simulada' } })
+    return reply(r, queueSays({ failed: { [id]: 'falla simulada' } }))
   })
   await home(page)
-  const stale = (await tracks(page)).find((x) => x.status === 'desactualizado' && x.inRekordbox && x.sectionsState !== 'completas') as Row
+  const stale = await markedAndStale(page)
+  await home(page)
   // opened from the whole list (a search would leave it as «1 de 1», with nothing to pass on to)
   await page.locator(`[data-row=${JSON.stringify(stale.key)}] [data-row-action]`).click()
   await expect(page.locator('[data-recalc-failed]')).toContainText('falla simulada')
@@ -658,7 +733,8 @@ test('a new track: prepared, sections, questions, written, «Completo» - stays 
     mine.planMissing = true
   })
   await home(page)
-  await expect(page.locator('[data-preparing-line]'), 'waiting for its plan').toBeVisible()
+  await page.locator('[data-search]').fill(t.name)
+  await expect(page.locator(`[data-row=${JSON.stringify(t.key)}] [data-row-action]`), 'waiting for its plan, already to be marked').toContainText('Marcar secciones')
   await expect(page.locator('[data-errors]'), 'is not a system error').toHaveCount(0)
   held = false
   await post(page, 'recalculate', { contentId: t.contentId }) // what the server does on its own when an analysis finishes

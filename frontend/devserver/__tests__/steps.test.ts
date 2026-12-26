@@ -61,12 +61,16 @@ void test('an out-of-date plan asks and counts nothing', () => {
   assert.equal(trackProgress({ ...stale, writtenMatches: false, autoRecalc: true }, [q('voz')]).group, 'preparando')
   assert.equal(trackProgress({ ...stale, writtenMatches: false }, []).step, 'abrir')
   assert.equal(trackProgress({ ...stale, sectionsState: 'sin_marcar' }, []).step, 'secciones')
+  assert.equal(trackProgress({ ...stale, sectionsState: 'sin_marcar', autoRecalc: true }, []).step, 'secciones')
   assert.equal(trackProgress({ ...stale, manualEdit: true }, []).step, 'manual')
 })
 
-void test('a new track waiting for its plan is being prepared, never a system error', () => {
+void test('a new track waiting for its plan opens on Secciones, is being prepared once marked, and is never a system error', () => {
   const p = trackProgress({ ...done, status: 'pendiente_de_reanalisis', planMissing: true, sectionsState: 'sin_marcar' }, [])
-  assert.deepEqual([p.group, p.step], ['preparando', 'preparando'])
+  assert.deepEqual([p.group, p.step, p.done.analizado], ['falta', 'secciones', false])
+  assert.equal(missingText(p), 'Falta: secciones y escribir')
+  const marked = trackProgress({ ...done, status: 'pendiente_de_reanalisis', planMissing: true, sectionsState: 'completas' }, [])
+  assert.deepEqual([marked.group, marked.step], ['preparando', 'preparando'])
   assert.equal(trackProgress({ ...done, status: 'fallo' }, []).group, 'error')
   assert.equal(trackProgress({ ...done, audioMissing: true }, []).group, 'error')
 })

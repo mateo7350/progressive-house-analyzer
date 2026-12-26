@@ -213,14 +213,25 @@ do not self-assign one.
 
 ## Planes de tracks nuevos
 
-`harmPlanPoller` calcula de a uno (~2 min) los planes que faltan, **también de tracks agregados a mano en Rekordbox** (los
-pide con `harm_plan_new_v1.py --list` cada vez que termina un análisis). Uno que espera la grilla o falla la corrida va al
-final de la fila. Un candado de una corrida cortada (proceso muerto) se libera solo (`harm_write_v1.acquire_lock`). Un
-track **olvidado** que sigue en Rekordbox aparece en «Sin analizar» y analizarlo no lo trae de vuelta (sin cambiar).
-Un plan «desactualizado» **se recalcula solo** (decisión de mate, rediseño de Preparar): al abrir el track, ese primero; la
-música nueva, además, de fondo. La biblioteca actual, solo al abrir. Mientras tanto no se muestran sus preguntas ni sus
-conteos, y nunca escribe en Rekordbox por su cuenta: si cambió algo visible respecto de lo escrito, vuelve a «Listos
-para escribir».
+`harmPlanPoller` calcula los planes que faltan, **también de tracks agregados a mano en Rekordbox** (los pide con
+`harm_plan_new_v1.py --list` cada vez que termina un análisis), **varios a la vez** (hasta 4, dejando un núcleo libre y
+según la memoria libre medida; el de fondo en prioridad baja). La mitad que lee el audio (`harm_library_batch_v1.py
+--warm`) corre sin candado y solo llena la caché; el plan se arma después, con candado. El mismo resultado de a uno o de a
+varios. El track que se abre pasa primero; si ya se está calculando no arranca otro. Uno que espera la grilla o falla la
+corrida va al final de la fila. Un candado de una corrida cortada (proceso muerto) se libera solo
+(`harm_write_v1.acquire_lock`). Un track **olvidado** que sigue en Rekordbox aparece en «Sin analizar» y analizarlo no lo
+trae de vuelta (sin cambiar). Un plan «desactualizado» **se recalcula solo** (decisión de mate, rediseño de Preparar): al
+abrir el track, ese primero; la música nueva, además, de fondo. La biblioteca actual, solo al abrir. Mientras tanto no se
+muestran sus preguntas ni sus conteos, y nunca escribe en Rekordbox por su cuenta: si cambió algo visible respecto de lo
+escrito, vuelve a «Listos para escribir».
+
+**Marcar no espera al cálculo:** un track sin marcar abre directo en Secciones (con onda, grilla y audio alcanza). Guardar
+antes de que PHA termine no recalcula en el pedido: el plan se arma cuando termina y ahí aparecen las dudas.
+
+**La grilla se revisa antes de escribir:** el escritor rechaza por su cuenta un plan sin `grid_offset_review` o con la
+grilla corrida (salvo «Dejarla así» para esa grilla); una que no se puede medir sí se escribe. Dónde están los bombos
+depende solo del audio (se busca una vez y se guarda); compararlos con la grilla es inmediato. Al corregir la grilla, las
+marcas quedan en su compás; si alguna cambiaría de compás, se pide marcarla de nuevo.
 
 ## Preparar (rediseño aprobado por mate)
 

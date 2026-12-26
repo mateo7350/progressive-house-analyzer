@@ -41,7 +41,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   }, [rows, review.entries, playlist])
   const needle = query.trim().toLowerCase()
   const matches = (r: Row) => !needle || r.entry.name.toLowerCase().includes(needle)
-  const falta = scoped.filter((r) => r.progress.group === 'falta' && matches(r))
+  const faltaByStep = scoped.filter((r) => r.progress.group === 'falta' && matches(r))
     .sort((a, b) => rank(a.progress.step) - rank(b.progress.step) || a.entry.name.localeCompare(b.entry.name))
   const completos = scoped.filter((r) => r.progress.group === 'completos' && matches(r))
   const errors = scoped.filter((r) => r.progress.group === 'error' && matches(r))
@@ -49,8 +49,15 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   const preparingCount = rows.filter((r) => r.progress.group === 'preparando').length
   const loading = !review.loaded || !dudas.loaded
 
-  // what «Te falta» showed last: a track that has finished since then is seen leaving when the list comes back
+  // While the list is on screen nothing moves under the mouse: a row stays where it was (a calculation that finishes would
+  // change its step, and so its place) and a new one goes to the end. Coming back to the list orders it again.
   const onList = !review.selectedKey && !writeView && !loading
+  const shown = useRef<string[]>([])
+  const place = new Map(shown.current.map((key, i) => [key, i]))
+  const falta = [...faltaByStep].sort((a, b) => (place.get(a.entry.key) ?? place.size) - (place.get(b.entry.key) ?? place.size))
+  useEffect(() => { shown.current = onList ? falta.map((r) => r.entry.key) : [] })
+
+  // what «Te falta» showed last: a track that has finished since then is seen leaving when the list comes back
   const lastFalta = useRef<Row[]>([])
   useEffect(() => { if (onList) lastFalta.current = falta })
   const finished = new Set(scoped.filter((r) => r.progress.group === 'listos' || r.progress.group === 'completos').map((r) => r.entry.key))
@@ -65,9 +72,10 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   // ---- plans being recalculated --------------------------------------------------------------------------------
   const { refresh: refreshList, loadPreview, select } = review
   const openKey = open?.inRekordbox ? open.key : null
-  const recalc = useRecalc(!!open && (!!open.planMissing || (open.status === 'desactualizado' && !open.manualEdit)), preparingCount, () => {
-    void refreshList()
-    void dudas.refresh()
+  const calculating = preparingCount + rows.filter((r) => r.progress.group === 'falta' && (r.entry.planMissing || r.entry.status === 'desactualizado')).length
+  const recalc = useRecalc(!!open && (!!open.planMissing || (open.status === 'desactualizado' && !open.manualEdit)), calculating, () => {
+    // the questions first: once the list says the track is done, they are already there
+    void dudas.refresh().then(() => refreshList())
     if (openKey) void loadPreview(openKey)
   })
 
@@ -160,7 +168,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
         <>
           <SectionHeader title={T.prepare.preparar.titulo} />
           <PrepareList loading={loading} loadError={review.error ?? dudas.error} tab={tab} onTab={setTab} before={lastFalta.current} finished={finished}
-            falta={falta} completos={completos} errors={errors} readyCount={ready.length} preparingCount={preparingCount}
+            falta={falta} completos={completos} errors={errors} readyCount={ready.length} preparingCount={preparingCount} calculation={recalc}
             onOpen={openTrack} onReady={toReady} query={query} onQuery={setQuery}
             groups={review.playlistsAvailable ? review.groups : []} playlist={playlist} onPlaylist={choosePlaylist}
             onRefresh={() => { void refreshList(); void dudas.refresh(); void runScan() }} refreshing={review.loading}

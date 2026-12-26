@@ -148,6 +148,7 @@ _GROUPS = {
         "falta_confirmacion_explicita_no_se": "Falta confirmación explícita: no se quitó nada.",
     },
     "review_api": {
+        "guardado_se_calcula_solo": "Guardado. PHA termina de calcular este track solo.",
         "bloqueado_falta_resolver_el_compas": "bloqueado: falta resolver el compás",
         "con_un_error": "con un error",
         "no_esta_disponible_todavia_se": lambda route: f"'{route}' no está disponible todavía - se reconstruye en el Bloque C sobre human_decisions_v1, nunca sobre el camino viejo.",

@@ -2,6 +2,7 @@
 // the writes, the questions with their answers, and the recalculation of out-of-date plans.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listGate } from './listGate'
+import type { RecalcStatus } from '../api/reviewSchemas'
 import { reviewApi, type ApiResult, type WriteResponse } from './reviewApi'
 import type { DudaQuestion, PlaylistGroup, ReviewEntry, ReviewPreview, SectionTipo } from './reviewLogic'
 import { T } from '../texts'
@@ -333,8 +334,12 @@ export function useDudasState(onChanged?: () => void, holdList?: Hold): DudasSta
 
 // ------------------------------------------------------------------ out-of-date plans
 export interface RecalcState {
-  /** Puts this track first in line. Nothing is written to Rekordbox. */
-  request: (contentId: string) => Promise<void>
+  /** Puts this track first in line. ``again``: something the plan reads has just changed. Nothing is written to Rekordbox. */
+  request: (contentId: string, again?: boolean) => Promise<void>
+  running: string[]
+  queued: string[]
+  stages: RecalcStatus['stages']
+  batch: RecalcStatus['batch']
   /** contentId -> why it did not get a plan */
   failed: Record<string, string>
 }
@@ -345,26 +350,28 @@ const POLL_BACKGROUND_MS = 15000
 /** `waiting`: the open track is waiting for its plan. `preparing`: how many tracks of the list are being prepared. */
 export function useRecalc(waiting: boolean, preparing: number, onFinished: () => void): RecalcState {
   const [failed, setFailed] = useState<Record<string, string>>({})
+  const [queue, setQueue] = useState<Omit<RecalcStatus, 'finished' | 'failed'>>({ running: [], queued: [], stages: {}, batch: null })
   const seen = useRef<number | null>(null)
   const done = useRef(onFinished)
   done.current = onFinished
-  const take = useCallback((s: { finished: number; failed: Record<string, string> }) => {
+  const take = useCallback((s: RecalcStatus) => {
     if (seen.current !== null && s.finished !== seen.current) done.current()
     seen.current = s.finished
     setFailed(s.failed)
+    setQueue({ running: s.running, queued: s.queued, stages: s.stages, batch: s.batch })
   }, [])
-  const request = useCallback(async (contentId: string) => {
-    const res = await reviewApi.recalculate(contentId)
+  const request = useCallback(async (contentId: string, again = false) => {
+    const res = await reviewApi.recalculate(contentId, again)
     if (res.ok) take(res.data)
     else setFailed((f) => ({ ...f, [contentId]: res.message }))
   }, [take])
   // the count of finished runs as of when the screen opened: what finishes after this is news
   useEffect(() => { void reviewApi.recalcStatus().then((r) => { if (r.ok) take(r.data) }) }, [take])
-  const every = waiting ? POLL_WAITING_MS : preparing > 0 ? POLL_BACKGROUND_MS : null
+  const every = waiting ? POLL_WAITING_MS : preparing > 0 || queue.batch ? POLL_BACKGROUND_MS : null
   useEffect(() => {
     if (every === null) return
     const id = setInterval(() => { void reviewApi.recalcStatus().then((r) => { if (r.ok) take(r.data) }) }, every)
     return () => clearInterval(id)
   }, [every, take])
-  return { request, failed }
+  return { request, failed, ...queue }
 }

@@ -40,6 +40,8 @@ interface Props {
   errors: Row[]
   readyCount: number
   preparingCount: number
+  /** the plans being calculated: what each row is waiting for, and the whole batch */
+  calculation: { running: string[]; queued: string[]; batch: { done: number; total: number; secondsLeft: number | null } | null }
   onOpen: (key: string) => void
   onReady: () => void
   query: string
@@ -102,6 +104,13 @@ export default function PrepareList(p: Props) {
     )
   }
 
+  // only a row whose plan is missing or out of date is waiting for a calculation
+  const waitingWord = (e: ReviewEntry) => {
+    if (!e.contentId || !(e.planMissing || e.status === 'desactualizado')) return null
+    return p.calculation.running.includes(e.contentId) ? t.calculandoAhora : p.calculation.queued.includes(e.contentId) ? t.esperaSuTurno : null
+  }
+  const batch = p.calculation.batch && p.calculation.batch.total > 1 && p.falta.some((r) => waitingWord(r.entry)) ? p.calculation.batch : null
+
   const row = (r: Row, action: ReactNode) => {
     const { entry, progress } = r
     const name = splitArtistTitle(entry.name)
@@ -112,6 +121,7 @@ export default function PrepareList(p: Props) {
           <div style={{ fontSize: 14, fontWeight: 700 }}>{name.title} <span style={{ ...faint, fontWeight: 400 }}>{name.artist}</span></div>
           {progress.group === 'error' ? <div style={faint}>{errorWhy(entry)}</div> : <div data-row-missing style={faint}>{missingText(progress)}</div>}
         </div>
+        {waitingWord(entry) && <span data-row-calculation style={faint}>{waitingWord(entry)}</span>}
         <Segments progress={progress} />
         {action}
       </ListRow>
@@ -158,8 +168,17 @@ export default function PrepareList(p: Props) {
       ) : (
         <>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px 24px' }}>
-            <div>
-              {p.preparingCount > 0 && (
+            <div style={{ flex: '1 1 320px' }}>
+              {batch && (
+                <div data-batch role="status" style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, color: colors.textDim }}>
+                  <div style={{ display: 'flex', gap: 12, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                    <span>{t.calculandoLaTanda(batch.secondsLeft === null ? null : Math.max(1, Math.round(batch.secondsLeft / 60)))}</span>
+                    <span data-batch-count style={{ fontWeight: 800, color: colors.text }}>{t.posicionDe(String(batch.done), String(batch.total))}</span>
+                  </div>
+                  <progress aria-label={t.avance} value={batch.done} max={batch.total} style={{ width: '100%', height: 6, accentColor: colors.limeEdge }} />
+                </div>
+              )}
+              {!batch && p.preparingCount > 0 && (
                 <div data-preparing-line role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: colors.textDim }}>
                   <span aria-hidden="true" style={{ flex: 'none', width: 8, height: 8, borderRadius: '50%', background: colors.text }} />
                   {t.preparandoMas(p.preparingCount)}

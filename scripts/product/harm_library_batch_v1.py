@@ -67,7 +67,9 @@ import vocal_conflict_policy_v1 as vcp  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
 import build_harm_plan_v1 as bhp  # noqa: E402
 import vocal_questions as vq  # noqa: E402
+import audio_load_v1 as audio  # noqa: E402
 import audio_probe as ap  # noqa: E402
+import plan_stages_v1 as stages  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
 import review_decisions as rd  # noqa: E402
 import harm_feature_cache_v1 as hfc  # noqa: E402
@@ -347,6 +349,35 @@ def _cue_consumption(content_id: str, plan: dict, hd_directory: Path | None = No
     return {"n": len(applied), "respetada": len(applied), "conflicts": conflicts, "replaced": replaced, "kept": kept}
 
 
+def warm_features(entry: dict, old_rows: dict[str, dict]) -> bool:
+    """The audio half of a track's calculation on its own: each result is stored in the feature cache as soon as it is
+    ready, so nothing done is lost and the plan that follows reads it back. Writes nothing else and takes no batch lock,
+    so several tracks can run this at once. The keys and functions are process_track()'s own. False = nothing to do."""
+    content_id, path = entry.get("content_id"), entry.get("path")
+    cached = _load_cached_grid(content_id) if content_id else None
+    grid = (cached or {}).get("grid")
+    if not grid or not path or not Path(path).is_file() or _n_quadratures_upper_bound(grid) <= 0:
+        return False
+    old_row = old_rows.get(content_id)
+    if _native_vocal(old_row, path) is None:
+        return False
+    fp = tf.compute_fingerprints(content_id, path, grid)
+    sha, cue0_ms = fp["audio_sha256"], _cue0_ms(cached, old_row, grid)
+    first_audible_ms = ap.first_audible_ms(path)
+    track_key, kicks_key = hfc.track_key(sha), hfc.kicks_key(sha)
+    anchors_key = hfc.anchors_key(sha, fp["grid_fingerprint"], cue0_ms, first_audible_ms)
+    with stages.stage(content_id, "leer"):
+        if not (hfc.has("track", track_key) and hfc.has("kicks", kicks_key) and hfc.has("anchors", anchors_key)):
+            audio.load(path)
+    with stages.stage(content_id, "colores"):
+        hfc.get_or_compute("track", track_key, lambda: hc.analyze_track(path))
+    with stages.stage(content_id, "grilla"):
+        kicks, _ = hfc.get_or_compute("kicks", kicks_key, lambda: bhp.kick_onsets(path))
+        hfc.get_or_compute("anchors", anchors_key,
+                           lambda: bhp.compute_anchors(path, grid, cue0_ms, first_audible_ms, kicks=kicks))
+    return True
+
+
 def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None = None,
                   decisions_dir: Path | None = None) -> dict:
     """One track, fully isolated (D11): returns {"content_id", "track", "result", "detail"}. ``result`` is
@@ -611,11 +642,20 @@ def main() -> int:
                         help="harm_plan_store_v1 override (testing/sandbox only)")
     parser.add_argument("--decisions-dir", type=Path, default=None,
                         help="human_decisions_v1 override (testing/sandbox only)")
+    parser.add_argument("--warm", action="store_true",
+                        help="only the audio half, into the feature cache (no plan, no batch lock): see warm_features()")
     parser.add_argument("--json", action="store_true",
                         help="also print the final result as one JSON line, for a caller to parse "
                              "(review_questions_v1.recompute_one_track's own subprocess bridge)")
     args = parser.parse_args()
 
+    if args.warm:
+        old_rows = _old_library_rows()
+        wanted = set(args.content_id or [])
+        for entry in _load_grid_index():
+            if entry.get("content_id") in wanted:
+                warm_features(entry, old_rows)
+        return 0
     result = run_batch(limit=args.limit, only_content_ids=args.content_id,
                        store_dir=args.store_dir, decisions_dir=args.decisions_dir)
     if args.json:

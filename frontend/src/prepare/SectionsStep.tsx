@@ -22,8 +22,10 @@ import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { TriangleAlert } from 'lucide-react'
 
-export default function SectionsStep({ entry, preview, holdList, locked, onSaved }: {
+export default function SectionsStep({ entry, preview, holdList, locked, onSaved, calculating = false }: {
   entry: ReviewEntry; preview: ReviewPreview | null; holdList: Hold
+  /** the plan is still being calculated: said next to the button, marking goes on */
+  calculating?: boolean
   /** what was marked is being saved or read back: nothing here can be pressed */
   locked: boolean
   onSaved: () => void
@@ -202,6 +204,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
         <Button kind="primary" data-sections-save disabled={!canSave} onClick={() => void save()}>{t.guardarYSeguir}</Button>
         <span style={{ ...faint, color: orderBad ? colors.text : colors.textFaint, fontWeight: orderBad ? 700 : 400 }}>{orderBad ? t.marcaRompeElOrden : t.faltanMarcas(missing)}</span>
+        {calculating && <span data-still-calculating style={{ ...faint, marginLeft: 'auto' }}>{t.sigueCalculando}</span>}
       </div>
       {error && <Notice kind="error" data-sections-result role="status" style={{ fontSize: 13 }}>{error}</Notice>}
     </div>

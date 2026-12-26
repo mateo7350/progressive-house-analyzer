@@ -49,7 +49,7 @@ export function Answer({ label, keyName, effect, dot, busy, onClick, answer }: {
   )
 }
 
-function StepIcon({ done, now }: { done: boolean; now: boolean }) {
+export function StepIcon({ done, now }: { done: boolean; now: boolean }) {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}>
       {done ? (
@@ -67,7 +67,8 @@ function StepIcon({ done, now }: { done: boolean; now: boolean }) {
 
 /** Analizado (or Grilla) · Secciones · Dudas · Escrito, with the current one marked. `fill`: how much of the current step
  *  is behind (0 to 1), from facts only - the questions already answered. */
-export function StepBar({ progress, fill = 1 }: { progress: Progress; fill?: number }) {
+/** ``calculating``: how much of the plan's real stages is done (0-100), or 'turno' while it waits for its turn. */
+export function StepBar({ progress, fill = 1, calculating = null }: { progress: Progress; fill?: number; calculating?: number | 'turno' | null }) {
   const t = T.prepare.preparar
   const grid = progress.step === 'grilla'
   const current: Record<Progress['step'], number> = {
@@ -77,7 +78,7 @@ export function StepBar({ progress, fill = 1 }: { progress: Progress; fill?: num
   const at = current[progress.step]
   const d = progress.done
   const steps = [
-    { label: grid ? t.pasoGrilla : t.pasoAnalizado, done: d.analizado && !grid },
+    { label: calculating === null ? (grid ? t.pasoGrilla : t.pasoAnalizado) : calculating === 'turno' ? t.esperaSuTurno : t.pasoCalculando(calculating), done: calculating === null && d.analizado && !grid },
     { label: t.pasoSecciones, done: d.secciones },
     { label: t.pasoDudas, done: d.dudas && d.secciones },
     { label: t.pasoEscrito, done: d.escrito && d.secciones },
@@ -86,11 +87,12 @@ export function StepBar({ progress, fill = 1 }: { progress: Progress; fill?: num
     <ol data-step-bar aria-label={t.pasosDeEsteTrack} style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
       {steps.map((s, i) => {
         const now = i === at
+        const busy = i === 0 && typeof calculating === 'number' // the calculation moves on its own, whatever step the person is on
         return (
-          <li key={s.label} data-step={i} data-state={now ? 'current' : s.done ? 'done' : 'pending'} aria-current={now ? 'step' : undefined}
+          <li key={i} data-step={i} data-state={now ? 'current' : s.done ? 'done' : 'pending'} aria-current={now ? 'step' : undefined}
             style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, fontWeight: now ? 800 : 600, color: now || s.done ? colors.text : colors.textFaint }}>
             <span style={{ height: 4, borderRadius: 2, background: colors.rail, overflow: 'hidden' }}>
-              <span data-step-fill style={{ display: 'block', height: 4, borderRadius: 2, width: now ? `${Math.round(fill * 100)}%` : s.done ? '100%' : '0%', background: now ? colors.text : colors.stepDone, transition: transitionOf('width') }} />
+              <span data-step-fill style={{ display: 'block', height: 4, borderRadius: 2, width: busy ? `${calculating}%` : now ? `${Math.round(fill * 100)}%` : s.done ? '100%' : '0%', background: busy ? colors.limeEdge : now ? colors.text : colors.stepDone, transition: transitionOf('width') }} />
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><StepIcon done={s.done && !now} now={now} />{s.label}</span>
           </li>

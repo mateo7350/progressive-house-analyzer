@@ -20,6 +20,7 @@ under data/."""
 from __future__ import annotations
 
 import hashlib
+import os
 import pickle
 import sys
 from pathlib import Path
@@ -52,6 +53,10 @@ def cache_dir(override: Path | None = None) -> Path:
     return d
 
 
+def has(cache_name: str, key_parts: tuple, directory: Path | None = None) -> bool:
+    return (cache_dir(directory) / f"{cache_name}_{_key(key_parts)}.pkl").is_file()
+
+
 def get_or_compute(cache_name: str, key_parts: tuple, compute: Callable[[], object],
                    directory: Path | None = None) -> tuple[object, bool]:
     """Returns (result, was_cached). A corrupt/unreadable cache entry is treated as a miss - recomputed
@@ -64,9 +69,12 @@ def get_or_compute(cache_name: str, key_parts: tuple, compute: Callable[[], obje
         except Exception:  # noqa: BLE001 - corrupt/incompatible cache entry, never fatal
             pass
     result = compute()
-    tmp = path.with_suffix(".pkl.tmp")
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
     tmp.write_bytes(pickle.dumps(result))
-    tmp.replace(path)
+    try:
+        tmp.replace(path)
+    except PermissionError:  # Windows, while another process reads the same entry: it holds the same result
+        tmp.unlink(missing_ok=True)
     return result, False
 
 

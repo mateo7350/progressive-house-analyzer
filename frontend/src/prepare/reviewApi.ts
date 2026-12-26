@@ -28,6 +28,19 @@ const ErrorEnvelope = z.looseObject({ ok: z.boolean().optional(), error: z.strin
 const BURST_MS = 100
 const reads = new Map<string, { at: number; answer: Promise<unknown> }>()
 
+// The waveform only depends on the audio: the last few are kept, so the next track's is ready before it is opened.
+const WAVEFORMS_KEPT = 8
+const waveforms = new Map<string, Promise<ApiResult<z.infer<typeof ThreeBandWaveformSchema>>>>()
+function waveformOf(key: string): Promise<ApiResult<z.infer<typeof ThreeBandWaveformSchema>>> {
+  const known = waveforms.get(key)
+  if (known) return known
+  const asked = call('GET', `waveform-3band?key=${encodeURIComponent(key)}`, ThreeBandWaveformSchema)
+  waveforms.set(key, asked)
+  if (waveforms.size > WAVEFORMS_KEPT) waveforms.delete(waveforms.keys().next().value!)
+  void asked.then((res) => { if (!res.ok) waveforms.delete(key) }) // a failed read is asked again
+  return asked
+}
+
 function call<S extends z.ZodType>(method: 'GET' | 'POST', path: string, schema: S, body?: unknown): Promise<ApiResult<z.infer<S>>> {
   if (method !== 'GET') return send(method, path, schema, body)
   const asked = reads.get(path)
@@ -109,7 +122,7 @@ export const reviewApi = {
   moveSectionMark: (contentId: string, tipo: string, seconds: number) =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'seccion', contentId, tipo, answer: 'marcado', seconds, fromQuestion: true }),
   /** An opened track's out-of-date (or missing) plan goes first in line. Writes nothing to Rekordbox. */
-  recalculate: (contentId: string) => call('POST', 'recalculate', RecalcStatusSchema, { contentId }),
+  recalculate: (contentId: string, again = false) => call('POST', 'recalculate', RecalcStatusSchema, { contentId, again }),
   recalcStatus: () => call('GET', 'recalc-status', RecalcStatusSchema),
   /** The 4 transitions of one track, saved together; the track is recalculated once, in the same call. */
   saveSections: (contentId: string, items: Array<{ tipo: string; answer: 'marcado' | 'no_existe'; seconds?: number }>) =>
@@ -126,7 +139,7 @@ export const reviewApi = {
     call('POST', 'decision', AnswerOkSchema, { kind: 'voz', contentId, startSeconds, endSeconds, answer }),
   /** Real Rekordbox 3-band waveform (PWV6/PWV7 from ANLZ, via pyrekordbox) - the one "Para revisar" actually draws.
    * `available: false` responses omit resolutionHz/durationSeconds/detail/preview entirely (nothing to send). */
-  waveform3Band: (key: string) => call('GET', `waveform-3band?key=${encodeURIComponent(key)}`, ThreeBandWaveformSchema),
+  waveform3Band: (key: string) => waveformOf(key),
   // ---- batch delete/forget (point 2: multi-select) - same underlying per-track operations, one call for many keys.
   deletePreviewBatch: (keys: string[]) => call('POST', 'delete-preview-batch', BatchDeletePreviewSchema, { keys }),
   /** Deletes from Rekordbox - NEVER call without the user having confirmed in RemoveTrackDialog. */

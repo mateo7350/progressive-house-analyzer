@@ -10,6 +10,7 @@ never flagged).
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import wave
@@ -96,5 +97,10 @@ def first_audible_ms(path: str | Path, use_cache: bool = True) -> float | None:
     if use_cache:
         cache[key] = value
         CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(json.dumps(cache), encoding="utf-8")
+        tmp = CACHE.with_name(f"{CACHE.name}.{os.getpid()}.tmp")  # several calculations run at once
+        tmp.write_text(json.dumps(cache), encoding="utf-8")
+        try:
+            tmp.replace(CACHE)
+        except PermissionError:  # read by another process right now: losing the entry only costs one read
+            tmp.unlink(missing_ok=True)
     return value

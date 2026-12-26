@@ -16,7 +16,7 @@ import { reviewApi } from './reviewApi'
 import { holding, type DudasState, type RecalcState, type ReviewState, type Work } from './reviewState'
 import type { Progress } from './steps'
 import { mmSs, oldCuesStayWarning, replacedCuesWarning, splitArtistTitle, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type DudaQuestion } from './reviewLogic'
-import { Bar, Busy, card, dim, faint, Headline, Kbd, StepBar } from './ui'
+import { Bar, Busy, card, dim, faint, Headline, Kbd, StepBar, StepIcon } from './ui'
 import { Button } from '../app/ui/Button'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
@@ -85,6 +85,55 @@ function TakeHotCue({ entry, review }: { entry: ReviewEntry; review: ReviewState
   )
 }
 
+/** The real stages of a calculation, in the order they run (scripts/product/plan_stages_v1.py). */
+const STAGES = ['leer', 'colores', 'grilla', 'cues']
+
+/** Sections saved while PHA was still calculating: nothing to wait for. Says when it finishes and what was left to answer. */
+function SectionsSaved({ calculating, stages, doubts, failure, next, onNext, onBack, onAnswer, onRetry }: {
+  calculating: boolean
+  stages: Array<{ stage: string; seconds: number; running: boolean }>
+  doubts: number
+  failure: string | undefined
+  next: ReviewEntry | null
+  onNext: () => void
+  onBack: () => void
+  onAnswer: () => void
+  onRetry: () => void
+}) {
+  const t = T.prepare.preparar
+  return (
+    <div style={card} data-sections-saved data-calculating={calculating}>
+      <Headline title={t.seguiConOtro}>{calculating ? t.terminaSolo : doubts ? t.dudasTeEsperan : t.terminado}</Headline>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        {next && <Button kind="primary" data-next-track onClick={onNext}>{t.siguienteTrack(splitArtistTitle(next.name).title)}</Button>}
+        <Button data-back-to-list onClick={onBack}>{t.volverAPreparar}</Button>
+      </div>
+      <div style={{ borderTop: `1px solid ${colors.divider}`, paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {failure !== undefined ? (
+          <div data-recalc-failed style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+            <CircleAlert size={15} aria-hidden />
+            <span>{t.preparandoFallo(failure)}</span>
+            <Button data-recalc-retry onClick={onRetry}>{t.reintentar}</Button>
+          </div>
+        ) : calculating ? STAGES.map((name) => {
+          const s = stages.find((x) => x.stage === name)
+          return (
+            <div key={name} data-stage={name} data-state={!s ? 'pending' : s.running ? 'running' : 'done'} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, fontWeight: s?.running ? 800 : 600, color: s ? colors.text : colors.textFaint }}>
+              <StepIcon done={!!s && !s.running} now={!!s?.running} />{t.etapas[name]}
+              {s?.running && <span style={faint}>{t.segundos(Math.round(s.seconds))}</span>}
+            </div>
+          )
+        }) : (
+          <div data-calculated style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', fontSize: 14, fontWeight: 700 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><StepIcon done now={false} />{t.termino(doubts)}</span>
+            {doubts > 0 && <Button data-answer-now onClick={onAnswer}>{t.contestarlasAhora(doubts)}</Button>}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function TrackScreen({ entry, progress, questions, review, dudas, recalc, position, next, readyCount, loopNames, onBack, onNext, onReady }: Props) {
   const t = T.prepare.preparar
   const preview = review.previews[entry.key] ?? null
@@ -108,9 +157,22 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
   useEffect(() => {
     if (waiting && entry.contentId) void request(entry.contentId)
   }, [waiting, entry.contentId, request])
+  // the next track's waveform is read while the person is on this one
+  useEffect(() => {
+    if (next?.inRekordbox && !next.audioMissing) void reviewApi.waveform3Band(next.key)
+  }, [next?.key, next?.inRekordbox, next?.audioMissing])
   const failure = entry.contentId ? recalc.failed[entry.contentId] : undefined
+  // the real stages of this track's calculation: how much of it is done, or that it waits for its turn
+  const stages = (entry.contentId ? recalc.stages[entry.contentId] : undefined) ?? []
+  const calculating = !waiting || failure !== undefined ? null
+    : entry.contentId && recalc.running.includes(entry.contentId) ? (100 / STAGES.length) * stages.filter((s) => !s.running).length : 'turno' as const
 
   const step = progress.step
+  // sections saved while it was still calculating: the person goes on with another track
+  const [savedHere, setSavedHere] = useState(false)
+  // marks being taken are never interrupted: a calculation that finds the grid shifted says so after they are saved
+  const marking = useRef(false)
+  const interrupted = marking.current && entry.sectionsState !== 'completas' && (step === 'grilla' || step === 'compas')
   const items = useMemo(() => {
     if (step !== 'grilla' && step !== 'compas' && step !== 'frase' && step !== 'voz') return []
     const mine = questions.filter((q) => q.kind === step)
@@ -152,7 +214,10 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
   const sectionsLine = entry.sectionsState === 'completas' ? t.cuesYSecciones(entry.proposedCues, entry.sectionCount ?? 0) : null
 
   let body: ReactNode
-  if (step === 'error') {
+  if (savedHere && step !== 'error') {
+    body = <SectionsSaved calculating={waiting} stages={stages} doubts={buildQueue(questions).length} failure={failure} next={next}
+      onNext={onNext} onBack={onBack} onAnswer={() => setSavedHere(false)} onRetry={() => entry.contentId && void request(entry.contentId)} />
+  } else if (step === 'error') {
     body = <Message title={t.errorTitulo} extra={entry.audioMissing ? null : player}>{entry.audioMissing ? t.faltaElAudio(entry.path) : blocker ?? t.fallaAlCalcular}</Message>
   } else if (step === 'importar') {
     body = <Message title={t.importarTitulo} extra={player}>{t.importarTexto}</Message>
@@ -162,7 +227,8 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
     body = <Message title={t.sinAnalisisTitulo} extra={player}>{t.sinAnalisisTexto}</Message>
   } else if (step === 'manual') {
     body = <Message title={t.manualTitulo} extra={<>{padNotes}<TakeHotCue entry={entry} review={review} />{player}</>}>{entry.eligibilityReason ?? t.manualTexto}</Message>
-  } else if (waiting) {
+  } else if (waiting && step !== 'secciones' && work?.what !== 'secciones' && !interrupted) {
+    // only a track that is already marked waits here
     body = (
       <div style={card} data-preparing>
         <Headline title={t.preparandoTitulo}>{t.preparandoTexto}</Headline>
@@ -180,15 +246,26 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
           beside={next && <Button data-next-track onClick={onNext}>{t.pasarAlSiguiente}</Button>} />}
       </div>
     )
-  } else if (editSections || step === 'secciones' || work?.what === 'secciones') {
+  } else if (editSections || step === 'secciones' || work?.what === 'secciones' || interrupted) {
+    marking.current = true
     body = (
       <>
+        {waiting && failure !== undefined && (
+          <Notice kind="error" data-recalc-failed style={{ fontSize: 13 }}>
+            {t.preparandoFallo(failure)} <Button data-recalc-retry onClick={() => entry.contentId && void request(entry.contentId)}>{t.reintentar}</Button>
+          </Notice>
+        )}
         {working && workingCard}
         {/* kept (with its marks) while it is saved, in case that fails; hidden without losing its width, which the waveform
             is measured by */}
         <div style={working ? { height: 0, overflow: 'hidden', visibility: 'hidden' } : undefined}>
-          <SectionsStep entry={entry} preview={preview} holdList={review.holdList} locked={!!work} onSaved={() => {
+          <SectionsStep entry={entry} preview={preview} holdList={review.holdList} locked={!!work} calculating={waiting && failure === undefined} onSaved={() => {
             setEditSections(false)
+            marking.current = false
+            if (waiting && entry.contentId) {
+              setSavedHere(true)
+              void request(entry.contentId, true) // the plan reads the marks: calculated again if it was already under way
+            }
             void review.refresh()
             void dudas.refresh()
             void loadPreview(entry.key)
@@ -283,9 +360,9 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
       </div>
 
       {/* while the plan is brought up to date the step under way is the first one */}
-      <StepBar progress={waiting && step !== 'manual' && step !== 'error' ? { ...progress, step: 'preparando', done: { ...progress.done, analizado: false } }
-        : work?.what === 'secciones' && work.saved ? { ...progress, step: 'voz', done: { ...progress.done, secciones: true, dudas: false } } : progress}
-        fill={waiting ? 1 : work?.what === 'secciones' && work.saved ? 0.1 : stepFill} />
+      <StepBar progress={savedHere && waiting ? { ...progress, step: 'completo', done: { ...progress.done, analizado: false, secciones: true, dudas: false, escrito: false } }
+        : work?.what === 'secciones' && work.saved && !waiting ? { ...progress, step: 'voz', done: { ...progress.done, secciones: true, dudas: false } } : progress}
+        fill={work?.what === 'secciones' && work.saved ? 0.1 : stepFill} calculating={step === 'manual' || step === 'error' ? null : calculating} />
       {notice && (
         <div data-testid="dudas-result" role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: colors.textDim, background: colors.selected, borderRadius: 8, padding: '8px 12px' }}>
           <span>{notice}</span>
