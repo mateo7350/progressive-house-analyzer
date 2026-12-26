@@ -53,6 +53,7 @@ class RealRekordboxAdapter:
         # THIS adapter instance (one per command), so nothing can go stale across a write: prefetch is explicit
         # (only review-list calls it) and the identity of a library does not change within one command.
         self._cues_prefetched: dict[str, list[dict]] = {}
+        self._hot_prefetched: dict[str, list[dict]] = {}
         self._db_identity_cache: dict | None = None
 
     def is_rekordbox_open(self) -> bool:
@@ -76,6 +77,23 @@ class RealRekordboxAdapter:
         finally:
             self._rs._release_db(db)
 
+    def prefetch_hot_cues(self, content_ids) -> None:
+        """ONE query for many tracks' hot cues, for read-only listings; ids with none are stored as []."""
+        ids = [str(c) for c in content_ids if c]
+        if not ids:
+            return
+        Rekordbox6Database, tables, _ = self._rs._db_modules()
+        db = Rekordbox6Database(path=self._db_path, db_dir=self._db_path.parent, unlock=self._unlock)
+        try:
+            found: dict[str, list[dict]] = {i: [] for i in ids}
+            rows = (db.session.query(tables.DjmdCue).filter(tables.DjmdCue.ContentID.in_(ids), tables.DjmdCue.Kind != 0)
+                    .order_by(tables.DjmdCue.ContentID, tables.DjmdCue.Kind).all())
+            for c in rows:
+                found.setdefault(str(c.ContentID), []).append(_hot_entry(c))
+            self._hot_prefetched.update(found)
+        finally:
+            self._rs._release_db(db)
+
     def get_memory_cues(self, content_id: str) -> list[dict]:
         cached = self._cues_prefetched.get(str(content_id))
         if cached is not None:
@@ -92,15 +110,16 @@ class RealRekordboxAdapter:
     def get_hot_cues(self, content_id: str) -> list[dict]:
         """Every hot cue (Kind != 0) of the track, with the row ID and UUID that ownership is decided by
         (section_hotcues_v1.classify_pads)."""
+        cached = self._hot_prefetched.get(str(content_id))
+        if cached is not None:
+            return [dict(c) for c in cached]
         Rekordbox6Database, tables, _ = self._rs._db_modules()
         db = Rekordbox6Database(path=self._db_path, db_dir=self._db_path.parent, unlock=self._unlock)
         try:
             rows = (db.session.query(tables.DjmdCue)
                     .filter(tables.DjmdCue.ContentID == str(content_id), tables.DjmdCue.Kind != 0)
                     .order_by(tables.DjmdCue.Kind).all())
-            return [{"id": str(c.ID), "uuid": c.UUID, "kind": int(c.Kind), "in_ms": int(c.InMsec),
-                     "color_table_index": None if c.ColorTableIndex is None else int(c.ColorTableIndex),
-                     "comment": c.Comment or ""} for c in rows]
+            return [_hot_entry(c) for c in rows]
         finally:
             self._rs._release_db(db)
 
@@ -129,6 +148,12 @@ class RealRekordboxAdapter:
             internal_id = None
         self._db_identity_cache = {"path": resolved_path, "internal_id": internal_id}
         return dict(self._db_identity_cache)
+
+
+def _hot_entry(c) -> dict:
+    return {"id": str(c.ID), "uuid": c.UUID, "kind": int(c.Kind), "in_ms": int(c.InMsec),
+            "color_table_index": None if c.ColorTableIndex is None else int(c.ColorTableIndex),
+            "comment": c.Comment or ""}
 
 
 class FakeRekordboxAdapter:

@@ -47,6 +47,7 @@ from review_flags import compute_flags  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
 import code_provenance_v1 as cpv  # noqa: E402
 import harm_review_v1 as hrv  # noqa: E402
+import review_rows_v1 as rrw  # noqa: E402
 import harm_plan_store_v1 as hps  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
 import review_questions_v1 as rqv  # noqa: E402
@@ -272,6 +273,8 @@ def cmd_review_list(req: dict) -> dict:
                                   names=hrv.names_by_content_id(db.session, tables))
         adapter = radapt.RealRekordboxAdapter(DB)
         adapter.prefetch_memory_cues(t.get("content_id") for t in tracks)  # one query, not one connection per track
+        adapter.prefetch_hot_cues(t.get("content_id") for t in tracks)
+        rows = rrw.Rows(adapter)  # a row nothing has touched is not built again
         for t in tracks:
             content_id = t.get("content_id")
             grid = None
@@ -282,7 +285,7 @@ def cmd_review_list(req: dict) -> dict:
                 if tr is not None:
                     grid, _gerr = sync.load_grid(tr)
             if content_id:
-                e = hrv.track_entry(str(content_id), t.get("track"), t.get("path"), grid, adapter)
+                e = rows.get(str(content_id), t.get("track"), t.get("path"), grid)
             else:
                 # 2026-11-04 (Bloque D point 1b): NOT pendiente_de_reanalisis - there is nothing to
                 # (re)analyze yet, the track has never been imported into Rekordbox. A distinct status so
@@ -309,6 +312,7 @@ def cmd_review_list(req: dict) -> dict:
             e["source"] = t.get("source")
             e["inRekordbox"] = in_rekordbox
             out.append(e)
+        rows.save()
         groups, membership, available = _read_groups(db, tables, pid, _group_tracks(out))
     finally:
         _close(db)
