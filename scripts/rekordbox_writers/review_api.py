@@ -822,6 +822,10 @@ def cmd_write(req: dict) -> dict:
             t = _resolve(db, tables, k)
             if t.get("content_id"):
                 content_ids.append(str(t["content_id"]))
+                if req.get("confirm") and t.get("path") and Path(t["path"]).is_file():
+                    # the list trusts size and date; before writing, the audio of each chosen track is read whole, so a
+                    # file swapped without changing either is noticed (its plan turns stale and the check below refuses)
+                    sync.aid.identity(t["path"], reread=True)
                 if fingerprints.get(k):
                     _check_plan_fingerprint(db, tables, adapter, k, t, fingerprints[k])
     finally:

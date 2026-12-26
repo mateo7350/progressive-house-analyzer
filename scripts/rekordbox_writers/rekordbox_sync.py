@@ -38,6 +38,7 @@ from src.rekordbox_pqtz import analysis_data_file, parse_pqtz
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import review_decisions as rd  # noqa: E402
 import perf_counters_v1 as perf  # noqa: E402
+import audio_identity_v1 as aid  # noqa: E402
 
 DB = Path(os.environ.get("APPDATA", ".")) / "Pioneer" / "rekordbox" / "master.db"
 SHARE_ROOT = DB.parent / "share"
@@ -160,8 +161,10 @@ AUDIO_SUFFIXES = {".wav", ".mp3", ".flac", ".m4a", ".aiff", ".aif", ".ogg"}
 
 
 def sha256(path: Path) -> str:
+    """The SHA-256 of a file. For an audio file: its identity (audio_identity_v1), which is that hash remembered while
+    the file's size and date stay the same, and kept when only its tags change."""
     if Path(path).suffix.lower() in AUDIO_SUFFIXES:
-        perf.count("audio_read")
+        return aid.identity(path)
     h = hashlib.sha256()
     with Path(path).open("rb") as f:
         for b in iter(lambda: f.read(1 << 20), b""):
