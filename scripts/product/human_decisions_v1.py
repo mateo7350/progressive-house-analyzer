@@ -259,6 +259,37 @@ def section_decisions(content_id: str, directory: Path | None = None) -> dict:
     return out
 
 
+def flag_marks_moved_by_grid(content_id: str, grid: list[dict], grid_changed_since_plan: bool,
+                             directory: Path | None = None) -> list[str]:
+    """A section mark is placed on the bar 1 nearest to where it was made. After the grid is corrected, a mark whose
+    nearest bar 1 is now more than one beat away could land on another bar: it is not moved, it is asked again (every
+    answer of that transition stops counting and the screen says why). Returns the transitions asked again.
+    ``grid_changed_since_plan`` covers marks saved without the grid they were made on."""
+    times = sorted(int(b["time_ms"]) for b in grid)
+    bars = sorted(int(b["time_ms"]) for b in grid if int(b["beat_in_bar"]) == 1)
+    if len(times) < 2 or not bars:
+        return []
+    gaps = sorted(b - a for a, b in zip(times, times[1:]))
+    limit_ms = gaps[len(gaps) // 2] + 50
+    now = grid_fingerprint(grid)
+    moved = []
+    for tipo, d in section_decisions(content_id, directory).items():
+        if d is None or d.get("answer") != "marcado":
+            continue
+        made_on = d.get("grid_fingerprint")
+        changed = made_on != now if made_on else grid_changed_since_plan
+        if changed and min(abs(b - float(d["seconds"]) * 1000.0) for b in bars) > limit_ms:
+            moved.append(tipo)
+    if moved:
+        decisions = load(content_id, directory, include_revoked=True)
+        for d in decisions:
+            if d["kind"] == "seccion" and d["tipo"] in moved and d["closes"]:
+                d["closes"] = False
+                d["needs_remark"] = PTXT.human_decisions_v1.la_grilla_cambio_marcala_de_nuevo
+        _write(content_id, decisions, directory)
+    return moved
+
+
 def sections_to_remark(content_id: str, directory: Path | None = None) -> str | None:
     """The reason, while some transition flagged for re-marking has no newer answer."""
     answered = section_decisions(content_id, directory)

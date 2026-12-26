@@ -51,6 +51,7 @@ from post_vocal_v2 import post_vocal_v2  # noqa: E402
 from src.memory_cue_projection import project_state_runs  # noqa: E402
 import cue_plan_adapter_v1 as cpa  # noqa: E402
 import section_marks_v1 as sm  # noqa: E402
+import audio_load_v1 as audio  # noqa: E402
 import grid_offset_review_v1 as gor  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
 import vocal_conflict_policy_v1 as vcp  # noqa: E402 - the final policy for old-era voice answers
@@ -78,7 +79,7 @@ def _o_cur(cue0_ms: float, grid: list[dict], loc: "Locator", first_audible_ms: f
     return anchor.beat if anchor is not None else loc.nearest_downbeat_index(cue0_ms)
 
 
-def compute_anchors(path: str, grid: list[dict], cue0_ms: float, first_audible_ms: float | None):
+def compute_anchors(path: str, grid: list[dict], cue0_ms: float, first_audible_ms: float | None, kicks=None):
     """2026-11-04 (Bloque D point 1d): the genuinely expensive, PURELY AUDIO-DEPENDENT half of what used
     to be resolve_phase()'s single body - kick onset detection, the HPSS-based corroborator, inicio/kick
     anchor finding. Depends only on the audio file, the grid and first_audible_ms - NEVER on any human
@@ -88,13 +89,14 @@ def compute_anchors(path: str, grid: list[dict], cue0_ms: float, first_audible_m
     (audio content, grid, cue0_ms, first_audible_ms) and skip real audio work entirely when none of those
     changed - this module still never writes to disk itself (see NoWriteTests); caching is the caller's
     job (harm_library_batch_v1.py), this function stays a pure computation either way.
-    Returns (anchors, o_cur, rb_bar_residue, grid_sorted)."""
+    Returns (anchors, o_cur, rb_bar_residue, grid_sorted). ``kicks``: kick_onsets(path) if the caller already has them
+    (they depend on the audio alone, so a corrected grid never searches for them again)."""
     grid_sorted = sorted(grid, key=lambda r: r["time_ms"])
     loc = Locator(grid_sorted)
     beats = np.array(loc.times) / 1000.0
-    sr = librosa.get_samplerate(path)
-    kicks = _kick_onsets(path, sr)
-    y, sr2 = librosa.load(path, sr=None, mono=True)
+    if kicks is None:
+        kicks = kick_onsets(path)
+    y, sr2 = audio.load(path)
     corroborate = lm.make_corroborator(y, sr2, beats)
     kick_anchors = find_kick_anchors(beats, kicks, corroborate=corroborate)
     inicio = inicio_anchor(beats, grid_sorted, first_audible_ms)

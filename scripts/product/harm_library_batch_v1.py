@@ -390,6 +390,9 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
         cue0_ms = _cue0_ms(cached, old_row, grid)
         first_audible_ms = ap.first_audible_ms(path)
         residues = human_residues(content_id, grid, decisions_dir)
+        previous = (hps.load(content_id, store_dir) or {}).get("fingerprints") or {}
+        hd.flag_marks_moved_by_grid(content_id, grid, previous.get("grid_fingerprint") not in (None, fp["grid_fingerprint"]),
+                                    decisions_dir)
         section_decisions = hd.section_decisions(content_id, decisions_dir)
         if residues["frase"]["residue"] is None and residues["frase"]["decision"] is None:
             # 2026-11-11 (Secciones de energía, point 4 - "resolver frase gratis"): only ever a FALLBACK,
@@ -405,13 +408,14 @@ def process_track(entry: dict, old_rows: dict[str, dict], store_dir: Path | None
         # the audio itself (+ grid/cue0/first_audible_ms for anchors) - caching them here is what lets a
         # new Review answer or an unrelated code change skip the real audio work entirely, not just a
         # fully-unchanged track (that case was already covered by the VIGENTE check above).
-        anchors_result, anchors_cached = hfc.get_or_compute(
-            "anchors", hfc.anchors_key(fp["audio_sha256"], fp["grid_fingerprint"], cue0_ms, first_audible_ms),
-            lambda: bhp.compute_anchors(path, grid, cue0_ms, first_audible_ms))
-        track_result, track_cached = hfc.get_or_compute(
-            "track", hfc.track_key(fp["audio_sha256"]), lambda: hc.analyze_track(path))
+        # where the kicks are depends on the audio alone: found once, then compared with whatever grid the track has
         kicks_result, kicks_cached = hfc.get_or_compute(
             "kicks", hfc.kicks_key(fp["audio_sha256"]), lambda: bhp.kick_onsets(path))
+        anchors_result, anchors_cached = hfc.get_or_compute(
+            "anchors", hfc.anchors_key(fp["audio_sha256"], fp["grid_fingerprint"], cue0_ms, first_audible_ms),
+            lambda: bhp.compute_anchors(path, grid, cue0_ms, first_audible_ms, kicks=kicks_result))
+        track_result, track_cached = hfc.get_or_compute(
+            "track", hfc.track_key(fp["audio_sha256"]), lambda: hc.analyze_track(path))
         # point 3 (2026-11-10): never trust a frase residue that disagrees with today's real compás -
         # checked BEFORE build_harm_plan() bakes a possibly-wrong origin into the plan.
         residues = reconcile_frase_with_bar(residues, anchors_result)

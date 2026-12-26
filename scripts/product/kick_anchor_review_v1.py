@@ -25,9 +25,7 @@ def _inicio_anchor(beats: np.ndarray, grid: list[dict], first_audible_ms: float 
 
 
 def _kick_onsets(audio_path: str, sr: int) -> np.ndarray:
-    power, freqs, t = kf._percussive_spectrum(audio_path)
-    sel = freqs < kf.KICK_BAND_HZ
-    band_energy = power[sel].sum(axis=0)
+    band_energy, t, _sr = kf.kick_band_energy(audio_path)
     onset_frames = librosa.onset.onset_detect(onset_envelope=band_energy, sr=sr, hop_length=kf.HOP, units="frames")
     return t[onset_frames]
 

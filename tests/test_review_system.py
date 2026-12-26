@@ -459,8 +459,7 @@ class RekordboxProcessGuardTests(unittest.TestCase):
         self.assertEqual(sync.rekordbox_pid(), 0)
 
     def test_the_guard_is_the_one_the_db_helpers_hand_out(self):
-        text = (WRITERS / "rekordbox_sync.py").read_text(encoding="utf-8")
-        self.assertIn("return Rekordbox6Database, tables, rekordbox_pid", text)  # write path + status checks share it
+        self.assertIs(sync._db_modules()[2], sync.rekordbox_pid)  # write path + status checks share it
 
     def test_write_is_refused_when_only_the_agent_runs(self):
         # 2026-11-02 (Paso b): run_write() itself is gone (the old writer) - the guard it used to check is

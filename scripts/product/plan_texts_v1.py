@@ -41,6 +41,7 @@ _GROUPS = {
         "sin_grilla_o_audio_legible": "sin grilla o audio legible para calcular huellas",
     },
     "human_decisions_v1": {
+        "la_grilla_cambio_marcala_de_nuevo": "La grilla cambió y una marca de sección caería en otro compás: marcala de nuevo.",
         "un_cue_que_moviste_o": "Un cue que moviste o fijaste a mano se reemplazó: HARM no admite cues fijados a mano, calcula cada cue desde la estructura del track.",
         "habias_borrado_el_primer_cue": "Habías borrado el primer cue del track: PHA no lo quita, es el punto de partida (sin él el track no tendría dónde empezar).",
         "un_corrimiento_de_fase_manual": "Un corrimiento de fase manual de la versión vieja no se usa: HARM no admite correcciones fijadas a mano, la fase la decide con los puntos de apoyo del audio.",

@@ -55,6 +55,8 @@ _GROUPS = {
         "edicion_manual_detectada_en_rekordbox": "Edición manual detectada en Rekordbox desde la última escritura - revisá antes de escribir.",
     },
     "harm_write_v1": {
+        "la_grilla_sin_revisar": "La grilla de este track todavía no está revisada: abrilo para que PHA la mida antes de escribir.",
+        "la_grilla_esta_corrida": "La grilla de este track está corrida: corregila en Rekordbox, o dejala así desde el track, antes de escribir.",
         "no_hay_ningun_hot_cue": "No hay ningún hot cue de sección cambiado para tomar.",
         "falta_la_grilla_o_el": "Falta la grilla o el análisis de este track: recalculalo y probá de nuevo.",
         "donde_quedo_ese_hot_cue": "Donde quedó ese hot cue, las secciones quedan fuera de orden. Movelo en Rekordbox o corregí las marcas en Secciones.",

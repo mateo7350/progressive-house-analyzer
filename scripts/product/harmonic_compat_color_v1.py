@@ -42,6 +42,9 @@ from dataclasses import dataclass, field
 import numpy as np
 import librosa
 
+import audio_load_v1 as audio
+import rhythm_kick_floor as kf
+
 N_FFT, HOP = 2048, 512  # same as rhythm_kick_floor.py's shared HPSS
 LOW_BAND_HZ = (50.0, 200.0)
 MIDHIGH_BAND_HZ = (200.0, 2000.0)
@@ -153,9 +156,13 @@ class HarmonicColorTrack:
 
 
 def analyze_track(audio_path: str) -> HarmonicColorTrack:
-    y, sr = librosa.load(audio_path, sr=None, mono=True)
+    y, sr = audio.load(audio_path)
     stft = librosa.stft(y, n_fft=N_FFT, hop_length=HOP)
-    harm, _perc = librosa.decompose.hpss(stft)
+    # only the rows the bands below read are separated (same values as separating everything, a fraction of the time)
+    wanted, needed = kf.rows_to_separate(librosa.fft_frequencies(sr=sr, n_fft=N_FFT), max(LOW_BAND_HZ[1], MIDHIGH_BAND_HZ[1]))
+    low_harm, _perc = librosa.decompose.hpss(stft[:needed])
+    harm = np.zeros_like(stft)
+    harm[:wanted] = low_harm[:wanted]
     band_chroma = {}
     for band_name, (lo, hi) in (("low", LOW_BAND_HZ), ("midhigh", MIDHIGH_BAND_HZ)):
         y_band = _band_filtered_waveform(harm, sr, lo, hi)

@@ -43,7 +43,9 @@ def tearDownModule():
         shutil.rmtree(d, ignore_errors=True)
 
 
-VALID_PLAN = {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+# the grid was measured against the kicks and sits on them (without it the writer refuses the track)
+VALID_PLAN = {"blocked": False, "grid_offset_review": {"unmeasurable": False, "flagged": False, "calibrated_ms": 0.0},
+             "unified_phase": {"production_delta": 0}, "windows": [],
              "projected_cues": [{"start_seconds": 1.0, "state_bits": "100"},
                                 {"start_seconds": 33.0, "state_bits": "200"}],
              "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}

@@ -482,6 +482,8 @@ def answer_section_question(content_id: str, tipo: str, answer: str, seconds: fl
         raise ValueError(TXT.review_questions_v1.falta_seconds_para_una_marca)
     real_seconds = float(seconds) if answer == "marcado" else 0.0
     grid_beat_index, fp = 0, None
+    if answer == "marcado" and grid is None:
+        grid = _load_grid(content_id)  # the grid the mark is made on: a later correction is noticed against it
     if answer == "marcado" and grid:
         times = [r["time_ms"] / 1000.0 for r in sorted(grid, key=lambda r: r["time_ms"])]
         grid_beat_index = min(range(len(times)), key=lambda i: abs(times[i] - real_seconds))

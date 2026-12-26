@@ -52,7 +52,11 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-VALID_PLAN = {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+# the grid was measured against the kicks and sits on them (without it the writer refuses)
+ON_GRID = {"unmeasurable": False, "flagged": False, "calibrated_ms": 0.0}
+
+
+VALID_PLAN = {"blocked": False, "grid_offset_review": ON_GRID, "unified_phase": {"production_delta": 0}, "windows": [],
              "projected_cues": [{"start_seconds": 1.0, "state_bits": "100"}],
              "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
 

@@ -66,6 +66,29 @@ def _percussive_spectrum(audio_path: str | Path):
     return power, freqs, t
 
 
+# How many rows above the last one wanted the percussive separation reads: its median filter across frequency is 31 rows
+# wide (librosa's default), 15 to each side.
+HPSS_REACH = 16
+
+
+def rows_to_separate(freqs: np.ndarray, below_hz: float) -> tuple[int, int]:
+    """(rows wanted, rows the separation needs) for everything under ``below_hz``. Separating only those rows gives the
+    wanted ones bit for bit as separating the whole spectrum, at a small fraction of the time."""
+    wanted = int((freqs < below_hz).sum())
+    return wanted, wanted + HPSS_REACH
+
+
+def kick_band_energy(audio_path: str | Path):
+    """(energy per frame of the percussive part under KICK_BAND_HZ, frame_times, sample rate)."""
+    import librosa
+    import audio_load_v1 as audio
+    y, sr = audio.load(audio_path)
+    wanted, needed = rows_to_separate(librosa.fft_frequencies(sr=sr, n_fft=N_FFT), KICK_BAND_HZ)
+    _, perc = librosa.decompose.hpss(librosa.stft(y, n_fft=N_FFT, hop_length=HOP)[:needed])
+    energy = (np.abs(perc) ** 2)[np.arange(perc.shape[0]) < wanted].sum(axis=0)  # a copy: rows add up in the same order
+    return energy, librosa.frames_to_time(np.arange(energy.shape[0]), sr=sr, hop_length=HOP), sr
+
+
 def kick_bar_db(audio_path: str | Path, quadratures: list[dict]) -> list[list[float]]:
     """Per quadrature, the 8 per-bar kick energies (dB, absolute) of ``audio_path``."""
     power, freqs, t = _percussive_spectrum(audio_path)

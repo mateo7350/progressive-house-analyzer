@@ -1033,6 +1033,10 @@ def _plan_real_write(content_ids: list[str], store_dir: Path | None, snapshot_di
             results[content_id] = {"status": "PENDIENTE_DE_ANALISIS",
                                    "reasons": ["plan blocked (unified_phase bar_status insuficiente/conflicto)"]}
             continue
+        grid_problem = grid_not_writable(content_id, st, decisions_dir)
+        if grid_problem:
+            results[content_id] = {"status": grid_problem[0], "reasons": [grid_problem[1]]}
+            continue
         classified = ra.classify_live_cues(content_id, adapter, directory=snapshot_dir)
         wp = build_write_plan(content_id, plan, classified["recognized"])
         kept = classified["kept_unrecognized"]
@@ -1067,6 +1071,20 @@ def _plan_real_write(content_ids: list[str], store_dir: Path | None, snapshot_di
         results[content_id] = {"status": "WOULD_WRITE", "reasons": notes, "write_plan": wp, "kept_unrecognized": kept}
         write_plans.append(wp)
     return results, write_plans
+
+
+def grid_not_writable(content_id: str, stored: dict, decisions_dir: Path | None = None) -> tuple[str, str] | None:
+    """(status, reason) while the grid of a stored plan does not allow writing on it: never measured against the kicks, or
+    measured as shifted and not "left as it is" by the person. The writer asks this itself, whatever the screen showed."""
+    import grid_offset_words_v1 as gow
+    import human_decisions_v1 as hd
+    review = (stored.get("plan") or {}).get("grid_offset_review")
+    if review is None:
+        return "PENDIENTE_DE_ANALISIS", TXT.harm_write_v1.la_grilla_sin_revisar
+    fingerprint = (stored.get("fingerprints") or {}).get("grid_fingerprint")
+    if gow.message(review) and not hd.grid_left_as_is(str(content_id), fingerprint, decisions_dir):
+        return "REVIEW_GRID_OFFSET", TXT.harm_write_v1.la_grilla_esta_corrida
+    return None
 
 
 def preview_real_write(content_ids: list[str], store_dir: Path | None = None,

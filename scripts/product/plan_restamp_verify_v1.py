@@ -224,6 +224,21 @@ def install_old_code(rev: str) -> list[str]:
     return replaced
 
 
+def load_old_code(rev: str, cache: Path, probe: Path):
+    """The whole plan code as it was at `rev`, pointed at the sandbox's caches. Returns (replaced, batch, cache, probe)
+    modules. Everything is dropped first and installed twice, so no module keeps a reference to the code of today: until
+    2026-12-26 the batch was read again from disk after installing, ran new against old and failed on 213 plans."""
+    import importlib
+    import track_fingerprint_v1 as tf
+    for rel in tf.HARM_CODE_FILES:
+        sys.modules.pop(Path(rel).stem, None)
+    replaced = install_old_code(rev)
+    install_old_code(rev)
+    hlb, hfc, ap = (importlib.import_module(n) for n in ("harm_library_batch_v1", "harm_feature_cache_v1", "audio_probe"))
+    hfc.DEFAULT_CACHE_DIR, ap.CACHE = cache, probe
+    return replaced, hlb, hfc, ap
+
+
 # ------------------------------------------------------------------------------------------------------ the sandbox
 def _tree_state(path: Path) -> dict[str, tuple[int, int]]:
     return {str(p.relative_to(path)): (p.stat().st_size, p.stat().st_mtime_ns) for p in sorted(path.rglob("*")) if p.is_file()}
@@ -283,12 +298,8 @@ def run_check(old_rev: str, only: list[str] | None = None, baseline: bool = Fals
     results = compare_stores(real_plans, new_store, in_batch)
     base_results, base_info = None, None
     if baseline:
-        replaced = install_old_code(old_rev)
-        import importlib
-        for mod in ("build_harm_plan_v1", "harm_library_batch_v1"):   # they hold references to the code that was just replaced
-            sys.modules.pop(mod, None)
-        hlb_old = importlib.import_module("harm_library_batch_v1")
-        base_store, base_batch = _sandbox_batch(hlb_old, hfc, ap, pdp, sbx, only, "old_code")
+        replaced, hlb_old, hfc_old, ap_old = load_old_code(old_rev, cache, probe)
+        base_store, base_batch = _sandbox_batch(hlb_old, hfc_old, ap_old, pdp, sbx, only, "old_code")
         base_results = compare_stores(base_store, new_store)             # old-code recompute vs new-code recompute
         vs_real = [r for r in compare_stores(real_plans, base_store, in_batch) if not only or r["content_id"] in set(only)]
         base_info = {"modules_loaded_as_they_were": replaced, "batch": {k: base_batch[k] for k in ("total", "counts", "n_errors")},

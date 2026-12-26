@@ -17,6 +17,47 @@ import harm_plan_store_v1 as hps  # noqa: E402
 import rekordbox_adapter_v1 as ra  # noqa: E402
 
 
+# the grid was measured against the kicks and sits on them (without it the writer refuses)
+ON_GRID = {"unmeasurable": False, "flagged": False, "calibrated_ms": 0.0}
+
+
+class GridMustBeReviewedTests(unittest.TestCase):
+    """The writer asks about the grid itself: a track whose grid was never measured, or is shifted, is never written."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.decisions = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _stored(self, review):
+        plan = {"blocked": False}
+        if review is not None:
+            plan["grid_offset_review"] = review
+        return {"plan": plan, "fingerprints": {"grid_fingerprint": "g1"}}
+
+    def test_a_grid_on_the_kicks_or_impossible_to_measure_can_be_written(self):
+        for review in (ON_GRID, {"unmeasurable": True, "why": "sin_kicks_regulares"}):
+            self.assertIsNone(hw.grid_not_writable("1", self._stored(review), self.decisions))
+
+    def test_a_grid_never_measured_is_not_written(self):
+        status, reason = hw.grid_not_writable("1", self._stored(None), self.decisions)
+        self.assertEqual(status, "PENDIENTE_DE_ANALISIS")
+        self.assertTrue(reason)
+
+    def test_a_shifted_grid_is_not_written_until_it_is_left_as_it_is_for_that_grid(self):
+        shifted = {"unmeasurable": False, "flagged": True, "kind": "ambiguo", "calibrated_ms": 200.0}
+        self.assertEqual(hw.grid_not_writable("1", self._stored(shifted), self.decisions)[0], "REVIEW_GRID_OFFSET")
+        import human_decisions_v1 as hd
+        hd.record("1", "grilla", grid_beat_index=0, seconds=0.0, plan_origin=0, question="¿?", answer=hd.GRID_LEAVE,
+                  grid_fingerprint_value="g1", directory=self.decisions)
+        self.assertIsNone(hw.grid_not_writable("1", self._stored(shifted), self.decisions))
+        other = self._stored(shifted)
+        other["fingerprints"]["grid_fingerprint"] = "g2"
+        self.assertEqual(hw.grid_not_writable("1", other, self.decisions)[0], "REVIEW_GRID_OFFSET")
+
+
 class LatestBackupTests(unittest.TestCase):
     """2026-11-11: a real bug found right before the first real undo - latest_backup() used to glob only
     the OLD writer's naming and pick the alphabetically-last match, which is not chronological order
@@ -119,7 +160,7 @@ class HarmColorIntStaysInSyncTests(unittest.TestCase):
             self.skipTest(f"build_harm_plan_v1 not importable here: {exc}")
         self.assertEqual(hw.HARM_COLOR_INT, bhp.HARM_COLOR_INT)
 
-VALID_PLAN_SHAPE = {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+VALID_PLAN_SHAPE = {"blocked": False, "grid_offset_review": ON_GRID, "unified_phase": {"production_delta": 0}, "windows": [],
                     "projected_cues": [{"start_seconds": 1.0, "state_bits": "100"}],
                     "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [],
                     "human_vocal_conflicts": []}
@@ -257,7 +298,7 @@ class TooManyCuesRealLimitTests(unittest.TestCase):
         self.snapshot_dir = Path(self._tmp.name) / "snap"
 
     def _plan_with_n_cues(self, n):
-        return {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+        return {"blocked": False, "grid_offset_review": ON_GRID, "unified_phase": {"production_delta": 0}, "windows": [],
                "projected_cues": [{"start_seconds": float(i), "state_bits": "100"} for i in range(n)],
                "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
 
@@ -309,17 +350,17 @@ def _plan_from_rows(rows):
     projected_cues = [{"start_seconds": c["start_seconds"], "quadrature": c["quadrature"], "state_bits": c["state_bits"]}
                       for c in cues]
     if len(projected_cues) <= hw.MAX_REKORDBOX_MEMORY_CUES:
-        return {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+        return {"blocked": False, "grid_offset_review": ON_GRID, "unified_phase": {"production_delta": 0}, "windows": [],
                "projected_cues": projected_cues, "harm_review_flags": {}, "harm_compressed": False,
                "vocal_meta": [], "human_vocal_conflicts": [], "rows": rows, "cue_plan_status": None,
                "cue_plan_detail": None}
     plan = cpa.compress_harm_quadratures(rows, cap=hw.MAX_REKORDBOX_MEMORY_CUES)
     if plan["status"] == "irresoluble":
-        return {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+        return {"blocked": False, "grid_offset_review": ON_GRID, "unified_phase": {"production_delta": 0}, "windows": [],
                "projected_cues": projected_cues, "harm_review_flags": {}, "harm_compressed": False,
                "vocal_meta": [], "human_vocal_conflicts": [], "rows": rows, "cue_plan_status": "irresoluble",
                "cue_plan_detail": plan["plan"]}
-    return {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+    return {"blocked": False, "grid_offset_review": ON_GRID, "unified_phase": {"production_delta": 0}, "windows": [],
            "projected_cues": plan["cues"], "harm_review_flags": {}, "harm_compressed": False,
            "vocal_meta": [], "human_vocal_conflicts": [], "rows": rows, "cue_plan_status": "comprimido",
            "cue_plan_detail": None}
@@ -379,7 +420,7 @@ class DynamicKRecompressionTests(unittest.TestCase):
 
     def test_a_plan_with_no_rows_falls_back_with_its_own_reason_code(self):
         # The exact fixture TooManyCuesRealLimitTests already uses - predates "rows" being persisted.
-        plan = {"blocked": False, "unified_phase": {"production_delta": 0}, "windows": [],
+        plan = {"blocked": False, "grid_offset_review": ON_GRID, "unified_phase": {"production_delta": 0}, "windows": [],
                "projected_cues": [{"start_seconds": float(i), "state_bits": "100"} for i in range(5)],
                "harm_review_flags": {}, "harm_compressed": False, "vocal_meta": [], "human_vocal_conflicts": []}
         hps.save_plan("1", plan, {"audio_sha256": "x"}, self.store_dir)
