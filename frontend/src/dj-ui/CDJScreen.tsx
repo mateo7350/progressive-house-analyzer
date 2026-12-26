@@ -36,7 +36,8 @@ const PLAYHEAD_RATIO = 0.27
 export default function CDJScreen({ deck, mode, isMaster, markers, minimal, onOverviewPointer }: CDJScreenProps) {
   return (
     <div style={{ background: '#1c1e22', border: '1px solid #2a2d33', borderRadius: 6, padding: 10 }}>
-      <div style={{ background: '#000', borderRadius: 3, padding: '8px 10px 0 10px' }}>
+      {/* black in both modes, so its text has its own light colour: the app's is dark in light mode */}
+      <div style={{ background: '#000', color: '#e8e8ea', borderRadius: 3, padding: '8px 10px 0 10px' }}>
         <div
           style={{
             display: 'flex',
