@@ -361,6 +361,11 @@ test('sections: listen, jump, mark, «No tiene», «Cambiar», marks too close, 
   await page.keyboard.press('ArrowRight')
   await expect(at).not.toHaveText(where)
   await page.keyboard.press('ArrowLeft')
+  // the reload put the player back at the start: the next marks have to come after the first one
+  const again = (await page.locator('[data-rail="overview"]').boundingBox())!
+  await page.mouse.click(again.x + again.width * 0.5, again.y + again.height / 2)
+  await expect(at).not.toHaveText(/^0:0\d de/)
+  await nothingFocused(page)
   for (const key of ['3', '4']) {
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight')
     await page.keyboard.press(key)
