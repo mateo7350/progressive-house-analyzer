@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
 import { colors, REKORDBOX_COLOR_HEX } from '../app/theme'
+import { isScreenCovered } from '../app/coveredScreen'
 import TrackPlayer, { type Stretch, type TrackPlayerHandle } from './TrackPlayer'
 import type { DudasState } from './reviewState'
 import type { QueueItem } from './questionQueue'
@@ -86,6 +87,7 @@ export default function QuestionStep({ entry, preview, item, index, total, dudas
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isScreenCovered()) return
       const el = e.target as HTMLElement | null
       if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
       if (e.ctrlKey || e.metaKey || e.altKey) return

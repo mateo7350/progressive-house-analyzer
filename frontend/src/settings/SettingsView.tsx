@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { CheckCircle2, TriangleAlert } from 'lucide-react'
 import { colors, inputStyle, cardStyle, pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
+import { FOLDER_SAVED } from '../app/coveredScreen'
 import HealthCheckPanel from '../prepare/HealthCheckPanel'
 import { Notice } from '../app/Notice'
 import AppearanceSetting from './AppearanceSetting'
@@ -50,6 +51,7 @@ export default function SettingsView() {
   async function handleSave() {
     await apiTry('/api/bandcamp-proxy/config', ConfigSaveSchema, { method: 'POST', body: { newOfficialLibraryPath: folder } })
     setSaved(true)
+    window.dispatchEvent(new Event(FOLDER_SAVED))
   }
 
   return (

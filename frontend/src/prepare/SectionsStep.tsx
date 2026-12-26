@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as m from 'motion/react-m'
 import { colors, transitionOf } from '../app/theme'
+import { isScreenCovered } from '../app/coveredScreen'
 import TrackPlayer, { type TrackPlayerHandle } from './TrackPlayer'
 import { reviewApi } from './reviewApi'
 import { holding, type Hold } from './reviewState'
@@ -118,6 +119,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isScreenCovered()) return
       const el = e.target as HTMLElement | null
       if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
       if (locked || e.ctrlKey || e.metaKey || e.altKey) return

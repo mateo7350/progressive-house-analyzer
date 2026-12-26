@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { pageContentStyle } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
+import { FOLDER_SAVED, isScreenCovered } from '../app/coveredScreen'
 import PrepareList, { type ListTab, type Row } from './PrepareList'
 import TrackScreen from './TrackScreen'
 import WriteScreen from './WriteScreen'
@@ -103,6 +104,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   // ---- Ctrl+Z = «Deshacer»: the last answer of this session, and back to its track. Not while typing. -------------
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isScreenCovered()) return
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return
       const el = e.target as HTMLElement | null
       if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return
@@ -129,6 +131,12 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
     }
   }, [])
   useEffect(() => { void runScan() }, [runScan])
+  // this screen stays mounted under Ajustes, so a folder saved there is announced instead
+  useEffect(() => {
+    const again = () => { void runScan() }
+    window.addEventListener(FOLDER_SAVED, again)
+    return () => window.removeEventListener(FOLDER_SAVED, again)
+  }, [runScan])
 
   if (review.selectedKey) {
     return (

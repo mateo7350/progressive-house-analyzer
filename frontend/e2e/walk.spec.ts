@@ -71,6 +71,23 @@ test('the five sections open without a single error', async ({ page }) => {
   flush()
 })
 
+test('Ajustes opens on top of the screen: what was there stays as it was, out of reach', async ({ page }) => {
+  const w = watch(page)
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await nav(page, 'Preparar').click()
+  const search = page.locator('[data-search]')
+  await search.fill('zz sin resultados')
+  await nav(page, 'Ajustes').click()
+  await expect(page.locator('[data-settings-layer]')).toBeVisible()
+  await expect(search, 'the screen under it is still there').toHaveValue('zz sin resultados')
+  expect(await search.evaluate((e) => !!e.closest('[inert]')), 'and cannot be used').toBe(true)
+  await nav(page, 'Preparar').click()
+  await expect(page.locator('[data-settings-layer]')).toHaveCount(0)
+  await expect(search).toHaveValue('zz sin resultados')
+  expect(await search.evaluate((e) => !!e.closest('[inert]'))).toBe(false)
+  expect(await w.check()).toEqual([])
+})
+
 test('Biblioteca: a Rekordbox playlist in its own order, its detail with waveform, the legend and the four phases', async ({ page }) => {
   const w = watch(page)
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })

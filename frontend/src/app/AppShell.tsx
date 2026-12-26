@@ -24,6 +24,7 @@ import { addImportSuccessNotice, addImportErrorNotice } from './importNoticesSto
 import { apiTry } from '../api/client'
 import { QueueAddSchema } from '../api/phaSchemas'
 import SectionErrorBoundary from './SectionErrorBoundary'
+import { setScreenCovered } from './coveredScreen'
 import { T } from '../texts'
 
 const SECTION_LABEL: Record<string, string> = { library: T.app.appShell.biblioteca, discover: T.app.appShell.descubrir, prepare: T.app.appShell.preparar, trainer: T.app.appShell.entrenamiento, settings: T.app.appShell.ajustes }
@@ -92,6 +93,11 @@ function NavButton({
 export default function AppShell() {
   const initial = (new URLSearchParams(window.location.search).get('section') as Section) || 'library'
   const [section, setSection] = useState<Section>(initial)
+  // the screen that is mounted: Ajustes covers it instead of replacing it (coveredScreen.ts)
+  const [behind, setBehind] = useState<Section | null>(initial === 'settings' ? null : initial)
+  const screen = section === 'settings' ? behind : section
+  const covered = section === 'settings'
+  useEffect(() => { setScreenCovered(covered) }, [covered])
   const [collapsed, setCollapsed] = useState(false)
   // Active Mix Trainer game: full-bleed, no sidebar (design 09).
   const [inTrainerSession, setInTrainerSession] = useState(false)
@@ -155,12 +161,15 @@ export default function AppShell() {
   // unmounts/remounts, see the comment above `review`) with its own `prepTab` defaulting to 'review', so this
   // never needs to also force that tab - it's already where a fresh PrepareView lands.
   function goSection(next: typeof section) {
-    if (next !== section && !confirmLeaveMarks()) return // leaving Preparar unmounts the open track
+    // Ajustes leaves the screen mounted; only going to another one unmounts Preparar and its open track
+    if (next !== 'settings' && screen && next !== screen && !confirmLeaveMarks()) return
+    if (next !== 'settings') setBehind(next)
     setSection(next)
   }
 
   function openTrackInPrepare(key: string) {
     review.select(key)
+    setBehind('prepare')
     setSection('prepare')
   }
 
@@ -234,18 +243,18 @@ export default function AppShell() {
           other sections which share a centered CONTENT_MAX_WIDTH (see
           theme.ts). */}
       <main style={{ flex: 1, minWidth: 0, overflow: 'auto' }}>
-        {/* key={section} forces a fresh mount per switch (each section already fully unmounts/remounts - see the
+        {/* key={screen} forces a fresh mount per switch (each section already fully unmounts/remounts - see the
             comment above), which replays the pha-enter fade-in (motion.css) every time. A plain wrapper div, not
             constrained, so it doesn't fight Trainer's own unconstrained-width requirement. */}
-        <div key={section} className="pha-enter" style={{ width: '100%', height: '100%' }}>
+        {screen && <div key={screen} className="pha-enter" inert={covered} style={{ width: '100%', height: '100%' }}>
           <SectionErrorBoundary
-            section={SECTION_LABEL[section] ?? section}
+            section={SECTION_LABEL[screen] ?? screen}
             getContext={() => ({
               selectedTrackKey: review.selectedKey,
               selectedTrackName: review.entries.find((e) => e.key === review.selectedKey)?.name ?? null,
             })}
           >
-          {section === 'library' && (
+          {screen === 'library' && (
             <LibraryView
               review={review}
               dudas={dudas}
@@ -260,13 +269,22 @@ export default function AppShell() {
               setMode={setLibraryMode}
             />
           )}
-          {section === 'discover' && <DiscoverView onImported={handleImported} />}
-          {section === 'prepare' && <PrepareView review={review} dudas={dudas} />}
-          {section === 'settings' && <SettingsView />}
-          {section === 'trainer' && <MixTrainerApp onSessionChange={setInTrainerSession} />}
+          {screen === 'discover' && <DiscoverView onImported={handleImported} />}
+          {screen === 'prepare' && <PrepareView review={review} dudas={dudas} />}
+          {screen === 'trainer' && <MixTrainerApp onSessionChange={setInTrainerSession} />}
           </SectionErrorBoundary>
-        </div>
+        </div>}
       </main>
+      {covered && (
+        // opaque from the first frame, so only its content fades in; below the status bars (900)
+        <div data-settings-layer style={{ position: 'fixed', top: 0, bottom: 0, left: sidebarWidth, right: 0, overflow: 'auto', overscrollBehavior: 'contain', background: colors.bg, zIndex: 890 }}>
+          <div className="pha-enter">
+            <SectionErrorBoundary section={SECTION_LABEL.settings!} getContext={() => ({ selectedTrackKey: null, selectedTrackName: null })}>
+              <SettingsView />
+            </SectionErrorBoundary>
+          </div>
+        </div>
+      )}
       {/* Both bars stack in normal flow inside ONE fixed-position wrapper (2026-10-14) - each bar used to be its
           own position:fixed/bottom:0 element, which overlapped instead of stacking the moment both had something
           to show (an import mid-send while an analysis also runs). SendToRekordboxBar first, AnalysisRunsBar last,
