@@ -100,6 +100,7 @@ export function useReviewState(): ReviewState {
       setPlaylistsAvailable(res.data.playlistsAvailable)
       setRekordboxOpen(res.data.rekordboxOpen)
       setLoaded(true)
+      gate.shown()
       setWork((w) => Object.fromEntries(Object.entries(w).filter(([, x]) => !x.saved))) // this list already has them
     } else setError(res.message)
     setLoading(false)
@@ -247,7 +248,7 @@ export function useDudasState(onChanged?: () => void, holdList?: Hold): DudasSta
     const current = reads.latest()
     const res = await reviewApi.dudasList()
     if (!current()) return
-    if (res.ok) { setQuestions(res.data.questions); setOptionsByKind(res.data.optionsByKind); setLoaded(true) }
+    if (res.ok) { setQuestions(res.data.questions); setOptionsByKind(res.data.optionsByKind); setLoaded(true); reads.shown() }
     else setError(res.message)
     setLoading(false)
   }, [])

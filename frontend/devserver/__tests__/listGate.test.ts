@@ -27,9 +27,20 @@ void test('a list is shown unless a save ran at any moment between asking for it
 
 void test('when two reads overlap only the last one asked counts, whichever arrives first', () => {
   const gate = listGate()
+  gate.shown()
   const older = gate.latest()
   assert.ok(older(), 'nothing newer yet')
   const newer = gate.latest()
   assert.ok(!older(), 'the older read is ignored even if it arrives last')
   assert.ok(newer())
+})
+
+void test('with nothing on screen yet, the first read to arrive is shown without waiting for a newer one', () => {
+  const gate = listGate()
+  const first = gate.latest()
+  const second = gate.latest()
+  assert.ok(first(), 'opening the app asks twice: the first answer is not thrown away')
+  gate.shown()
+  assert.ok(second(), 'and the newer one still counts')
+  assert.ok(!first(), 'once something is shown, an older read no longer does')
 })

@@ -713,7 +713,8 @@ test('a new track: prepared, sections, questions, written, «Completo» - stays 
 
   await openTrack(page, t)
   await expect(page.locator('[data-complete]')).toBeVisible()
-  await expect(page.locator('[data-summary="En Rekordbox"]')).toContainText('escrito hoy a las')
+  // the time of the write is asked for apart and costs a Python start (~5 s on its own)
+  await expect(page.locator('[data-summary="En Rekordbox"]')).toContainText('escrito hoy a las', { timeout: LONG })
   await page.locator('[data-back-bottom]').click()
   await expect(page.locator('[data-prepare-list]')).toBeVisible()
 
@@ -872,6 +873,7 @@ test('Preparar · «Sin analizar»: search again, select, analyse the selected a
 
   // «Actualizar» also scans the library folder again
   const scanned = page.waitForResponse((r) => r.url().includes('/library-scan'), { timeout: 120_000 })
+  await expect(page.locator('[data-refresh]'), 'the list has to have arrived').toBeEnabled({ timeout: LONG })
   await page.locator('[data-refresh]').click()
   expect((await scanned).ok()).toBe(true)
 })
