@@ -23,9 +23,23 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; m
 
 const ErrorEnvelope = z.looseObject({ ok: z.boolean().optional(), error: z.string().nullish(), message: z.string().nullish() })
 
+// While developing, React runs every mount effect twice: the same read asked twice in one burst is sent once. The
+// window is far too short for anything to have changed in between.
+const BURST_MS = 100
+const reads = new Map<string, { at: number; answer: Promise<unknown> }>()
+
+function call<S extends z.ZodType>(method: 'GET' | 'POST', path: string, schema: S, body?: unknown): Promise<ApiResult<z.infer<S>>> {
+  if (method !== 'GET') return send(method, path, schema, body)
+  const asked = reads.get(path)
+  if (asked && Date.now() - asked.at < BURST_MS) return asked.answer as Promise<ApiResult<z.infer<S>>>
+  const answer = send(method, path, schema)
+  reads.set(path, { at: Date.now(), answer })
+  return answer
+}
+
 /** Every call is validated against `schema` (src/api/reviewSchemas.ts); a body that does not match is reported as
  * a CONTRACT error naming the exact field, never handed to the UI half-shaped. */
-async function call<S extends z.ZodType>(method: 'GET' | 'POST', path: string, schema: S, body?: unknown): Promise<ApiResult<z.infer<S>>> {
+async function send<S extends z.ZodType>(method: 'GET' | 'POST', path: string, schema: S, body?: unknown): Promise<ApiResult<z.infer<S>>> {
   const url = `${BASE}/${path}`
   let status = 0
   let json: unknown

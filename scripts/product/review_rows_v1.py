@@ -104,7 +104,7 @@ class Rows:
 
     def get(self, content_id: str, name: str, audio_path: str, grid) -> dict:
         cid = str(content_id)
-        if not self.on or hps.load(cid) is None:
+        if not self.on or not hps._path(cid).is_file():  # no need to open every plan to know whether there is one
             return hrv.track_entry(cid, name, audio_path, grid, self.adapter)
         signature = track_signature(cid, name, audio_path, grid, self.adapter)
         kept = self.kept.get(cid)
