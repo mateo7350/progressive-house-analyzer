@@ -456,7 +456,4 @@ export const prepareTexts = {
     losCuesYHotCues: ', los cues y hot cues de PHA vuelven a como estaban antes de escribir. Los tuyos no se tocan.',
     en: 'En ',
   },
-  unsavedMarks: {
-    leaveWithUnsavedMarks: 'Tenés marcas de secciones sin guardar. Si seguís se pierden. ¿Seguir igual?',
-  },
 }

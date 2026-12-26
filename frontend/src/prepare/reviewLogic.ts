@@ -678,6 +678,17 @@ export function sectionLandedMessage(tipoLabel: string, ms: number, bar: number 
 }
 
 /** The saved state the backend reports (preview.sections.slots) turned into a draft, each mark where it was saved. */
+/** A kept draft on the grid Rekordbox holds now: each mark goes to its nearest bar, like any mark. */
+export function draftOnGrid(draft: SectionDraft, grid: Array<[number, number]>): SectionDraft {
+  const out = emptySectionDraft()
+  for (const { tipo } of SECTION_TRANSITIONS) {
+    const s = draft[tipo]
+    const snapped = s.status === 'marcado' ? snapMark(s.ms, grid) : null
+    out[tipo] = s.status === 'marcado' ? (snapped ? { status: 'marcado', ms: snapped.ms } : { status: 'sin_marcar' }) : s
+  }
+  return out
+}
+
 export function sectionDraftFromSaved(slots: SectionSavedSlot[], grid: Array<[number, number]>): SectionDraft {
   const d = emptySectionDraft()
   for (const s of slots) {

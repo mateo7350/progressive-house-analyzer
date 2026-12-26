@@ -8,9 +8,9 @@ import {
   AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, PlaylistAddSchema, LoopPlaylistsStateSchema, LoopDecisionSchema, LoopWriteSchema, BatchPreviewSchema, 
   DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
   ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema, RecalcStatusSchema,
-  WriteScreenSchema, RekordboxOpenSchema, WriteProgressSchema,
+  WriteScreenSchema, RekordboxOpenSchema, WriteProgressSchema, SectionDraftResponseSchema,
 } from '../api/reviewSchemas'
-import type { DecisionData } from './reviewLogic'
+import type { DecisionData, SectionDraft } from './reviewLogic'
 import { T } from '../texts'
 
 export type { HealthReport, LastWrite, WriteResponse } from '../api/reviewSchemas'
@@ -62,6 +62,9 @@ export const reviewApi = {
     return res.ok ? { ...res, data: { ...res.data, tracks: res.data.tracks.map((t) => ({ ...t, name: normalizeTrackName(t.name) })) } } : res
   },
   playlistView: () => call('GET', 'playlist-view', PlaylistViewSchema),
+  /** The section marks not saved yet: what comes back if the tab is closed or dies half way. */
+  sectionDraft: (contentId: string) => call('GET', `section-draft?contentId=${encodeURIComponent(contentId)}`, SectionDraftResponseSchema),
+  keepSectionDraft: (contentId: string, draft: SectionDraft | null) => call('POST', 'section-draft', SectionDraftResponseSchema, { contentId, draft }),
   preview: (key: string, decision?: DecisionPayload) => call('POST', 'preview', ReviewPreviewSchema, { key, decision }),
   previewBatch: (keys: string[]) => call('POST', 'preview', BatchPreviewSchema, { keys }),
   /** "Quitar": the cue's position in seconds (never its number in a list). The track is recalculated at once. */

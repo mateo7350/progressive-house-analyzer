@@ -14,6 +14,7 @@ import { MESSAGES_ES, REVIEW_BASE, createReviewHandler, parseCueAudioQuery, pars
 import { PythonWorkerManager, createReviewPythonRunner, type ReviewPythonRunner } from './pythonWorker'
 import { REPO_ROOT } from './paths'
 import { createWriteProgress } from './writeProgress'
+import { createSectionDrafts } from './sectionDrafts'
 import { T } from '../src/texts'
 
 const ROOT = REPO_ROOT
@@ -217,7 +218,8 @@ export interface ReviewApi {
 /** The review API independent of Vite (devserver/phaApi.ts chains it with the others). One per server: creating a
  * new one shuts the previous runner down - on a Vite restart the new server is configured before the old one closes. */
 export function createReviewApi(options: ReviewApiOptions = {}): ReviewApi {
-  const handler = createReviewHandler({ runPython: (command, payload) => reviewRunner.runPython(command, payload), progress: writeProgress.read })
+  const handler = createReviewHandler({ runPython: (command, payload) => reviewRunner.runPython(command, payload), progress: writeProgress.read,
+    drafts: createSectionDrafts(join(ROOT, 'data', 'section_drafts')) })
   void reviewRunner.close()
   const switchEnv = options.pythonWorkers !== undefined ? { PHA_PYTHON_WORKERS: options.pythonWorkers } : process.env
   const runner = (options.createRunner ?? createReviewRunner)(switchEnv)

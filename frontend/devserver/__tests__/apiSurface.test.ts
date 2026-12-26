@@ -99,7 +99,7 @@ function nodeCalledCommands(): Set<string> {
 }
 
 /** rekordbox-review routes the Node plugin serves itself (not forwarded to Python). */
-const NODE_NATIVE_REVIEW_ROUTES = ['cue-audio', 'recalculate', 'recalc-status', 'write-progress']
+const NODE_NATIVE_REVIEW_ROUTES = ['cue-audio', 'recalculate', 'recalc-status', 'write-progress', 'section-draft']
 
 // ---------------------------------------------------------------------------------------------------- allowlists
 // Each exception has to say WHY it is fine for the other side to be silent - an unexplained leftover fails the test.

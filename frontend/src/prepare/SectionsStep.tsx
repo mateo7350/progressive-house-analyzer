@@ -12,10 +12,9 @@ import { isScreenCovered } from '../app/coveredScreen'
 import TrackPlayer, { type TrackPlayerHandle } from './TrackPlayer'
 import { reviewApi } from './reviewApi'
 import { holding, type Hold } from './reviewState'
-import { setUnsavedMarks } from './unsavedMarks'
 import {
   SECTION_TRANSITIONS, barAtMs, closeMarkWarning, emptySectionDraft, mmSs, sectionBands, sectionDraftFromSaved, sectionLandedMessage,
-  sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, type ReviewEntry, type ReviewPreview, type SectionDraft,
+  sectionOrderErrors, sectionsComplete, sectionsHaveOrderError, snapMark, draftOnGrid, type ReviewEntry, type ReviewPreview, type SectionDraft,
 } from './reviewLogic'
 import { Bar, faint, Headline, Kbd } from './ui'
 import { Button } from '../app/ui/Button'
@@ -43,23 +42,32 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
   const baseline = useRef<string | null>(null)
   const grid = preview?.grid ?? []
 
-  // the saved marks become the draft ONCE (never overwriting marks being taken)
+  // Every mark is kept on the server the moment it is made (sectionDrafts.ts): leaving, closing or a crash lose nothing.
+  // `kept` = what was left unsaved last time (undefined while it is being read).
+  const [kept, setKept] = useState<SectionDraft | null | undefined>(undefined)
+  const writing = useRef<Promise<unknown>>(Promise.resolve()) // one after another: the last mark wins
+  const keep = (next: SectionDraft | null) => {
+    const id = entry.contentId
+    if (id) writing.current = writing.current.then(() => reviewApi.keepSectionDraft(id, next))
+  }
   useEffect(() => {
-    if (baseline.current !== null || !preview?.sections || preview.grid.length === 0) return
+    let alive = true
+    const id = entry.contentId
+    if (!id) return
+    void reviewApi.sectionDraft(id).then((res) => { if (alive) setKept(res.ok ? res.data.draft : null) })
+    return () => { alive = false }
+  }, [entry.contentId])
+
+  // the saved marks (or the ones left unsaved) become the draft ONCE (never overwriting marks being taken)
+  useEffect(() => {
+    if (baseline.current !== null || kept === undefined || !preview?.sections || preview.grid.length === 0) return
     const saved = sectionDraftFromSaved(preview.sections.slots, preview.grid)
     baseline.current = JSON.stringify(saved)
-    setDraft(saved)
-  }, [preview])
-
-  const dirty = baseline.current !== null && JSON.stringify(draft) !== baseline.current
-  useEffect(() => { setUnsavedMarks(dirty) }, [dirty])
-  useEffect(() => () => setUnsavedMarks(false), [])
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+    const shown = kept ? draftOnGrid(kept, preview.grid) : saved
+    setDraft(shown)
+    const open = SECTION_TRANSITIONS.findIndex((tr) => shown[tr.tipo].status === 'sin_marcar')
+    if (open >= 0) setSelected(open)
+  }, [preview, kept])
 
   const unavailable = !preview ? t.cargandoElTrack : grid.length === 0 ? t.sinGrillaParaMarcar : null
   const errors = sectionOrderErrors(draft)
@@ -77,6 +85,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
     setError(null)
     setDraft(next)
     selectNext(next)
+    keep(next)
   }
   const place = (i: number, ms: number) => {
     set(i, { status: 'marcado', ms })
@@ -110,10 +119,10 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
       const s = draft[tr.tipo]
       return s.status === 'marcado' ? { tipo: tr.tipo, answer: 'marcado' as const, seconds: s.ms / 1000 } : { tipo: tr.tipo, answer: 'no_existe' as const }
     })
+    await writing.current // a draft still on its way must not arrive after the save that clears it
     const res = await holding(holdList(contentId, 'secciones'), () => reviewApi.saveSections(contentId, items))
     if (!res.ok) { setError(t.noSePudoGuardar(res.message)); return }
     baseline.current = JSON.stringify(draft)
-    setUnsavedMarks(false)
     onSaved()
   }
 

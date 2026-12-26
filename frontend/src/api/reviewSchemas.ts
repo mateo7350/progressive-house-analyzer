@@ -379,3 +379,13 @@ export const PlaylistViewSchema = z.object({
   pads: z.array(z.object({ pad: str, name: str })),
 })
 export type PlaylistView = z.infer<typeof PlaylistViewSchema>
+
+const DraftSlotSchema = z.union([
+  z.object({ status: z.enum(['sin_marcar', 'no_existe']) }),
+  z.object({ status: z.literal('marcado'), ms: z.number() }),
+])
+/** The section marks of a track that are not saved yet (devserver/sectionDrafts.ts). */
+export const SectionDraftResponseSchema = z.looseObject({
+  ok: z.boolean(),
+  draft: z.object({ intro_buildup: DraftSlotSchema, buildup_main: DraftSlotSchema, main_builddown: DraftSlotSchema, builddown_outro: DraftSlotSchema }).nullable(),
+})

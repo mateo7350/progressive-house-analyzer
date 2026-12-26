@@ -62,7 +62,7 @@ export async function holding<R extends { ok: boolean }>(done: ((ok: boolean) =>
   }
 }
 
-export function useReviewState(): ReviewState {
+export function useReviewState(openAtStart: string | null = null): ReviewState {
   const [entries, setEntries] = useState<ReviewEntry[]>([])
   const [groups, setGroups] = useState<PlaylistGroup[]>([])
   const [playlistsAvailable, setPlaylistsAvailable] = useState(true)
@@ -72,7 +72,7 @@ export function useReviewState(): ReviewState {
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [selectedKey, setSelectedKey] = useState<string | null>(openAtStart)
   const [previews, setPreviews] = useState<Record<string, ReviewPreview>>({})
   const [previewErrors, setPreviewErrors] = useState<Record<string, string>>({})
   const [writing, setWriting] = useState(false)

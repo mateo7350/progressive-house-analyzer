@@ -13,7 +13,6 @@ import { Strip } from './WriteRow'
 import { isNewCue, previewStrip, segments } from './writeScreenLogic'
 import { buildQueue } from './questionQueue'
 import { reviewApi } from './reviewApi'
-import { confirmLeaveMarks } from './unsavedMarks'
 import { holding, type DudasState, type RecalcState, type ReviewState, type Work } from './reviewState'
 import type { Progress } from './steps'
 import { mmSs, oldCuesStayWarning, replacedCuesWarning, splitArtistTitle, type PlaylistGroup, type ReviewEntry, type ReviewPreview, type DudaQuestion } from './reviewLogic'
@@ -270,7 +269,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
     ...(!waiting && !working && (preview?.after.length ?? 0) > 0 ? [{ id: 'cue', label: t.menuQuitarCue, onSelect: () => setPanel('cues') }] : []),
     ...(preview && !waiting ? [{ id: 'decidido', label: t.menuQueDecidio, onSelect: () => setPanel('decidido') }] : []),
     ...(!waiting && !working && step !== 'secciones' && entry.status === 'vigente' ? [{ id: 'secciones', label: t.menuSecciones, onSelect: () => setEditSections(true) }] : []),
-    ...(editSections ? [{ id: 'volver-paso', label: t.cerrar, onSelect: () => { if (confirmLeaveMarks()) setEditSections(false) } }] : []),
+    ...(editSections ? [{ id: 'volver-paso', label: t.cerrar, onSelect: () => setEditSections(false) }] : []),
     { id: 'sacar', label: t.menuSacar, icon: Trash2, onSelect: () => setRemoving(true) },
   ]
 

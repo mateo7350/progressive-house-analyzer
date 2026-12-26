@@ -1,3 +1,4 @@
+import { parseDraft, type SectionDrafts } from './sectionDrafts'
 import { T } from '../src/texts'
 // Pure logic for the Rekordbox review endpoints (no fs, no child processes, no vite):
 // input validation, the "preview must be recent and match the current state"
@@ -305,7 +306,7 @@ function relay(result: Record<string, unknown>): ReviewResponse {
   return { status: 200, body: result }
 }
 
-export function createReviewHandler(deps: { runPython: RunPython; registry?: PreviewRegistry; progress?: () => object }) {
+export function createReviewHandler(deps: { runPython: RunPython; registry?: PreviewRegistry; progress?: () => object; drafts?: SectionDrafts }) {
   const registry = deps.registry ?? new PreviewRegistry()
   const safe = async (command: string, payload: Record<string, unknown>): Promise<ReviewResponse> => {
     try {
@@ -344,6 +345,16 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         const payload: Record<string, unknown> = { playlist: query.get('playlist') ?? '' }
         if (rawKind) payload.kind = rawKind
         return safe('question-list', payload)
+      }
+      // the section marks not saved yet (sectionDrafts.ts): no Python, kept the moment each mark is made
+      if (route === 'section-draft' && deps.drafts) {
+        const contentId = method === 'GET' ? (query.get('contentId') ?? '') : String(body?.contentId ?? '')
+        if (!SAFE_KEY.test(contentId)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
+        if (method === 'GET') return { status: 200, body: { ok: true, draft: deps.drafts.read(contentId) } }
+        const draft = body?.draft === null ? null : parseDraft(body?.draft)
+        if (method !== 'POST' || (draft === null && body?.draft !== null)) return { status: 400, body: { ok: false, error: 'BAD_REQUEST', message: MESSAGES_ES.invalidJson } }
+        deps.drafts.write(contentId, draft)
+        return { status: 200, body: { ok: true, draft } }
       }
       if (route === 'waveform-3band' && method === 'GET') {
         // Real Rekordbox 3-band waveform (PWV6/PWV7 from the track's own ANLZ .2EX, via pyrekordbox) - read-only,
@@ -384,7 +395,10 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         const d = validateDecisionRequest(body)
         if (!d.ok) return { status: 400, body: { ok: false, error: d.error, message: d.message } }
         // an automated browser (a test driving the screen) is told apart so its answers never reach the real store
-        return safe('decision', body.automated === true ? { ...d.payload, automated: true } : d.payload)
+        const res = await safe('decision', body.automated === true ? { ...d.payload, automated: true } : d.payload)
+        // saved sections are the truth from now on: their draft goes
+        if (res.status === 200 && d.payload.kind === 'secciones') deps.drafts?.write(String(d.payload.contentId), null)
+        return res
       }
       if (route === 'write-screen') {
         const keys = validateKeyList(body.keys)

@@ -299,7 +299,7 @@ test('out-of-date plan: a recalculation that fails says why and can be retried; 
 })
 
 // -------------------------------------------------------------------------------------------- the track and its menu
-test('sections: listen, jump, mark, «No tiene», «Cambiar», marks too close, the keys, and unsaved marks are not lost by accident', async ({ page }) => {
+test('sections: listen, jump, mark, «No tiene», «Cambiar», marks too close, the keys, and marks not saved yet survive leaving and reloading', async ({ page }) => {
   const saved: Array<{ items: Array<{ answer: string }> }> = []
   await page.route('**/api/rekordbox-review/decision', (r) => { saved.push(r.request().postDataJSON() as (typeof saved)[number]); return reply(r, { ok: true, message: 'Guardado (simulado).' }) })
   await home(page)
@@ -340,10 +340,17 @@ test('sections: listen, jump, mark, «No tiene», «Cambiar», marks too close, 
   await slot(1).locator('[data-section-none]').click()
   await expect(slot(1)).toHaveAttribute('data-status', 'no_existe')
 
-  // leaving with marks that were not saved asks first; refusing stays
-  page.once('dialog', (d) => void d.dismiss())
+  // every mark is kept the moment it is made: leaving and coming back, or reloading the page, shows the same ones
+  const statuses = () => page.locator('[data-section-slot]').evaluateAll((all) => all.map((x) => x.getAttribute('data-status')))
+  const marked = await statuses()
   await page.locator('[data-back]').click()
-  await expect(page.locator('[data-sections-step]')).toBeVisible()
+  await expect(page.locator('[data-sections-step]')).toHaveCount(0)
+  await openTrack(page, t)
+  await expect.poll(statuses).toEqual(marked)
+  await page.reload()
+  await expect(page.locator('[data-sections-step]'), 'back on the same track and step').toBeVisible({ timeout: LONG })
+  await expect.poll(statuses).toEqual(marked)
+  await expect(at).toHaveText(/^0:00 de/, { timeout: 120_000 })
 
   await nothingFocused(page)
   await page.keyboard.press(' ')
@@ -366,6 +373,8 @@ test('sections: listen, jump, mark, «No tiene», «Cambiar», marks too close, 
   await page.keyboard.press('Enter')
   await expect.poll(() => saved.length).toBe(1)
   expect(saved[0]!.items.map((i) => i.answer)).toEqual(['marcado', 'no_existe', 'marcado', 'marcado'])
+  // the save above never reached the server, so its draft is still there: the next test starts clean
+  await post(page, 'section-draft', { contentId: t.contentId, draft: null })
 })
 
 test('sections: saving says so at once, nothing can be pressed twice, it moves on alone, and a failure keeps the marks', async ({ page }) => {

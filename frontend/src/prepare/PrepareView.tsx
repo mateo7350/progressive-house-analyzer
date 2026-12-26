@@ -13,7 +13,6 @@ import { scanNewOfficialLibrary, type LibraryScanResult } from './newLibraryScan
 import { ALL_GROUP, filterByGroup, loadPersistedPlaylistFilter, resolveInitialGroup, savePersistedPlaylistFilter } from './playlistLogic'
 import { useRecalc, type DudasState, type ReviewState } from './reviewState'
 import { questionsByTrack, trackProgress, type StepKind } from './steps'
-import { confirmLeaveMarks } from './unsavedMarks'
 import { faint } from './ui'
 import { T } from '../texts'
 
@@ -59,6 +58,10 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   const open = review.entries.find((e) => e.key === review.selectedKey) ?? null
   const openRow = rows.find((r) => r.entry.key === review.selectedKey) ?? null
 
+  // a remembered track that is no longer there: the list, never a screen that waits for it
+  const gone = review.loaded && !!review.selectedKey && !open
+  useEffect(() => { if (gone) review.select(null) }, [gone, review])
+
   // ---- plans being recalculated --------------------------------------------------------------------------------
   const { refresh: refreshList, loadPreview, select } = review
   const openKey = open?.inRekordbox ? open.key : null
@@ -79,18 +82,15 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   const next = review.entries.find((e) => e.key === nextKey) ?? null
 
   const openTrack = useCallback((key: string) => {
-    if (!confirmLeaveMarks()) return
     setQueue((q) => (q.includes(key) ? q : faltaKeys))
     select(key)
   }, [faltaKeys, select])
   const toList = () => {
-    if (!confirmLeaveMarks()) return
     setQueue([])
     setWriteView(false)
     select(null)
   }
   const toReady = () => {
-    if (!confirmLeaveMarks()) return
     select(null)
     setWriteView(true)
   }

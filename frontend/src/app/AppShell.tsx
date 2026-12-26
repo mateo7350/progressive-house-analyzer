@@ -11,7 +11,6 @@ import type { PlaylistSelection } from '../library/libraryPlaylists'
 import type { SectionsState } from '../library/librarySections'
 import DiscoverView from '../discover/DiscoverView'
 import PrepareView from '../prepare/PrepareView'
-import { confirmLeaveMarks } from '../prepare/unsavedMarks'
 import SettingsView from '../settings/SettingsView'
 import MixTrainerApp from '../mix-trainer/MixTrainerApp'
 import { useReviewState, useDudasState } from '../prepare/reviewState'
@@ -25,6 +24,7 @@ import { apiTry } from '../api/client'
 import { QueueAddSchema } from '../api/phaSchemas'
 import SectionErrorBoundary from './SectionErrorBoundary'
 import { setScreenCovered } from './coveredScreen'
+import { recallOpenTrack, rememberOpenTrack } from './openTrackMemory'
 import { T } from '../texts'
 
 const SECTION_LABEL: Record<string, string> = { library: T.app.appShell.biblioteca, discover: T.app.appShell.descubrir, prepare: T.app.appShell.preparar, trainer: T.app.appShell.entrenamiento, settings: T.app.appShell.ajustes }
@@ -91,7 +91,9 @@ function NavButton({
 }
 
 export default function AppShell() {
-  const initial = (new URLSearchParams(window.location.search).get('section') as Section) || 'library'
+  // a reload or a crashed tab comes back to the track that was open (openTrackMemory.ts)
+  const [reopen] = useState(recallOpenTrack)
+  const initial = (new URLSearchParams(window.location.search).get('section') as Section) || (reopen ? 'prepare' : 'library')
   const [section, setSection] = useState<Section>(initial)
   // the screen that is mounted: Ajustes covers it instead of replacing it (coveredScreen.ts)
   const [behind, setBehind] = useState<Section | null>(initial === 'settings' ? null : initial)
@@ -108,7 +110,8 @@ export default function AppShell() {
   // Library also reads `review` now, sharing the same data instead of a separate fetch. Deliberately NOT the
   // display:none keep-alive pattern removed from Mix Trainer above (that caused a real canvas-measured-while-
   // hidden bug) - PrepareView still fully unmounts/remounts, only the data itself survives, one level up.
-  const review = useReviewState()
+  const review = useReviewState(reopen)
+  useEffect(() => { rememberOpenTrack(screen === 'prepare' ? review.selectedKey : null) }, [screen, review.selectedKey])
   // 2026-10-14 (Library row-click redesign, bug found in this round's own Edge verification): lifted here for the
   // same reason `review`/`vocal` are - LibraryView fully unmounts/remounts on every section switch, so its own
   // local useState for these reset to everything/"" every time the user opened a track in Prepare and came back. Only
@@ -162,7 +165,6 @@ export default function AppShell() {
   // never needs to also force that tab - it's already where a fresh PrepareView lands.
   function goSection(next: typeof section) {
     // Ajustes leaves the screen mounted; only going to another one unmounts Preparar and its open track
-    if (next !== 'settings' && screen && next !== screen && !confirmLeaveMarks()) return
     if (next !== 'settings') setBehind(next)
     setSection(next)
   }
