@@ -5,14 +5,18 @@ copia de prueba. Reemplaza al actual recién con el OK de mate. Nada se escribi�
 
 ## Tiempos (sobre una copia, antes → después)
 
+Cada rango va de la PC libre a la PC en uso (Chrome, Spotify).
+
 | Qué | Antes | Después | Meta |
 |---|---|---|---|
 | «Listos»: aparece la lista | con la comparación | 0,1 s | 1 s |
-| «Listos»: botón listo, 9 / 50 / 152 tracks | 8 / 31 / 86 s | unos 4 s | 5 s |
-| «Escribir», 9 tracks | 37 s | 5 s | 20 s |
-| «Escribir», 50 tracks | 155 s | 14 s | 60 s |
-| «Deshacer», 9 / 50 tracks | 9 / 30 s | 3 / 5 s | 5 s |
+| «Listos»: botón listo, hasta 50 tracks | 8 a 31 s | 3 a 8 s | 5 s |
+| «Escribir», 9 tracks | 37 a 44 s | 5 a 10 s | 20 s |
+| «Escribir», 50 tracks | 155 a 297 s | 13 a 27 s | 60 s |
+| «Deshacer», 9 tracks | 9 a 13 s | 3 a 7 s | 5 s |
+| «Deshacer», 50 tracks | 30 a 65 s | 5 a 10 s | 5 s |
 
+«Escribir» cumple la meta siempre. «Listos» y «Deshacer» la cumplen con la PC libre y **no** con la PC en uso.
 La mejora de «Listos» no depende del escritor nuevo; la de «Escribir» y «Deshacer», sí.
 
 **Por qué tardaba:** la app abría y leía Rekordbox varias veces por cada track, y antes de escribir hacía dos repasos
@@ -64,14 +68,20 @@ a mano y las alteraciones de la base se provocaron de verdad sobre la copia.
 
 ## Mismo resultado
 
-48 tracks (con hot cues) escritos con cada escritor en dos copias iguales: mismo contenido en toda la base salvo fechas e
+50 tracks (con 65 hot cues) escritos con cada escritor en dos copias iguales: mismo contenido en toda la base salvo fechas e
 identificadores, mismos registros guardados, y al deshacer las dos vuelven a lo que había.
+
+## Pruebas
+
+- Pantallas de Preparar y Biblioteca: las 33 pasan con el escritor actual. Con el nuevo se corrieron los 4 recorridos de
+  escritura (un track nuevo escrito y deshecho, la lista de «Listos», y las dos de playlists de loops) y pasan.
+- Python: 1107, sin fallas; 6 errores que ya estaban (entorno y archivos que faltan en la copia de trabajo).
+- Frontend: 64 de 64, y tipos, estilo y código sin usar, limpios.
 
 ## Lo que no está verificado
 
 - Abrir en Rekordbox, o en el XDJ-AZ, una copia escrita por el escritor nuevo.
 - El tiempo de las playlists de loops cuando además hay que escribirlas (ese código no cambió).
-- «Deshacer» de 50 tracks queda en el borde de la meta (5 s).
 
 ## Con el OK
 

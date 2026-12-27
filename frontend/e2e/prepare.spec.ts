@@ -923,6 +923,11 @@ async function loopsUpToDate(page: Page): Promise<Loops> {
 
 test('the write screen lists the saved plans at once and can write only once Rekordbox has been read', async ({ page }) => {
   await home(page)
+  // one ready track of its own: run alone, the copy may hold none
+  const t = await freshTrack(page, (x, qs) => x.sectionsState !== 'completas' && !qs.length)
+  await markSections(page, t.contentId)
+  await home(page)
+  await expect(value(page, 'listos'), 'there is something to write').not.toHaveText('0')
   let answer = (): void => {}
   const held = new Promise<void>((go) => { answer = go })
   await page.route('**/api/rekordbox-review/write-screen', async (r) => { await held; await r.continue() })
