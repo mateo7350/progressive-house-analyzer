@@ -25,7 +25,7 @@ import {
   classifyClick,
   DEFAULT_TIMER_SECONDS,
   DEFAULT_VALID_WINDOW_BEATS,
-  generateQuestion,
+  drawPlayableQuestion,
   isWithinValidWindow,
   snapToNearestBeat,
   TIMER_OPTIONS_SECONDS,
@@ -33,6 +33,7 @@ import {
 } from './pivotMatchEngine'
 import { getHighScore, reportScore } from './pivotMatchHighScoreStorage'
 import type { PivotMatchQuestion, PivotMatchResult, TrackTrainerData } from '../../shared/pivotMatchTypes'
+import type { DrawnQuestion } from './pivotMatchEngine'
 import type { Marker } from '../../../dj-ui/markers'
 import CDJScreen from '../../../dj-ui/CDJScreen'
 import { realDeck } from '../../shared/deckState'
@@ -92,6 +93,10 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
   const [timerSeconds, setTimerSeconds] = useState<number>(DEFAULT_TIMER_SECONDS)
   const [validWindowBeats, setValidWindowBeats] = useState<number>(DEFAULT_VALID_WINDOW_BEATS)
 
+  // the question after this one, asked for while its answer is on screen
+  const upcoming = useRef<Promise<DrawnQuestion<RealTrackWaveform> | null> | null>(null)
+  const drawing = useRef(false)
+
   const stateRef = useRef({ question, tracksData, score, timerSeconds, validWindowBeats, selectedBeatTimeSeconds })
   stateRef.current = { question, tracksData, score, timerSeconds, validWindowBeats, selectedBeatTimeSeconds }
 
@@ -134,24 +139,18 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
       return
     }
 
+    // the light data of every track chooses the question; the waveforms, megabytes each, only for the two drawn
     const perTrack = await Promise.all(
       eligibleTracks.map(async (t) => {
-        const [real, grid, pssi, beatGrid] = await Promise.all([
-          loadRealTrackWaveform(t.id),
-          loadQuadratureGrid(t.id),
-          loadPssiBoundaries(t.id),
-          loadBeatGrid(t.id),
-        ])
-        return { id: t.id, real, grid, pssi, beatGrid }
+        const [grid, pssi, beatGrid] = await Promise.all([loadQuadratureGrid(t.id), loadPssiBoundaries(t.id), loadBeatGrid(t.id)])
+        return { id: t.id, bpm: t.bpm, grid, pssi, beatGrid }
       }),
     )
 
-    const realMap = new Map<string, RealTrackWaveform>()
     const dataMap = new Map<string, TrackTrainerData>()
     for (const t of perTrack) {
-      if (!t.real || !t.grid || !t.pssi || !t.beatGrid) continue
-      realMap.set(t.id, t.real)
-      dataMap.set(t.id, { trackId: t.id, grid: t.grid, pssi: t.pssi.boundaries, beatGrid: t.beatGrid, bpm: t.real.meta.bpm })
+      if (!t.grid || !t.pssi || !t.beatGrid) continue
+      dataMap.set(t.id, { trackId: t.id, grid: t.grid, pssi: t.pssi.boundaries, beatGrid: t.beatGrid, bpm: t.bpm })
     }
 
     if (dataMap.size < 2) {
@@ -167,17 +166,17 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
       return
     }
 
-    const firstQuestion = generateQuestion(validQuestions, null)
-    if (!firstQuestion) {
+    const first = await drawPlayableQuestion(validQuestions, null, loadRealTrackWaveform)
+    if (!first) {
       setMenuError(T.mixTrainer.game2PivotMatchGame.noSePudoGenerarUna)
       setScreen('menu')
       return
     }
 
-    setRealByTrack(realMap)
+    upcoming.current = null
+    setRealByTrack(new Map())
     setTracksData(dataMap)
-    setQuestions(validQuestions)
-    setQuestion(firstQuestion)
+    show(first)
     setResult(null)
     setSelectedBeatTimeSeconds(null)
     setScore(0)
@@ -185,15 +184,34 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
     setScreen('playing')
   }
 
-  function nextQuestion() {
+  function show(drawn: DrawnQuestion<RealTrackWaveform>) {
+    const [a, b] = drawn.waveforms
+    setRealByTrack((before) => new Map(before).set(drawn.question.trackAId, a).set(drawn.question.trackBId, b))
+    setTracksData((before) => {
+      if (!before) return before
+      const next = new Map(before)
+      for (const [id, real] of [[drawn.question.trackAId, a], [drawn.question.trackBId, b]] as const) {
+        const data = next.get(id)
+        if (data) next.set(id, { ...data, bpm: real.meta.bpm }) // the BPM the answer is judged with: the waveform's
+      }
+      return next
+    })
+    setQuestions(drawn.questions)
+    setQuestion(drawn.question)
+  }
+
+  async function nextQuestion() {
     const s = stateRef.current
-    if (!questions || !s.question) return
-    const next = generateQuestion(questions, s.question)
+    if (!questions || !s.question || drawing.current) return
+    drawing.current = true
+    const next = await (upcoming.current ?? drawPlayableQuestion(questions, s.question, loadRealTrackWaveform))
+    drawing.current = false
+    upcoming.current = null
     if (!next) {
       endGame()
       return
     }
-    setQuestion(next)
+    show(next)
     setResult(null)
     setSelectedBeatTimeSeconds(null)
     setTimeLeft(s.timerSeconds)
@@ -225,6 +243,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
     // beat, never a raw pointer position.
     const r = classifyClick(s.selectedBeatTimeSeconds, s.question.idealLaunch.timeSeconds, trackA.beatGrid, trackA.bpm)
     setResult(r)
+    if (questions) upcoming.current = drawPlayableQuestion(questions, s.question, loadRealTrackWaveform)
     // GAME LOOP: pass/fail (continue vs GAME OVER) is decided by the
     // configurable tolerance window, NOT by the exact/±1 beat/±1 bar/wrong
     // feedback bucket - those stay purely for display.

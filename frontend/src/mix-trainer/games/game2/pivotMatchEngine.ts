@@ -157,7 +157,7 @@ function questionKey(q: PivotMatchQuestion): string {
 /** Picks a random valid question, avoiding an exact repeat of the previous
  * one. Returns null if no valid question exists at all (no track pair
  * produced a qualifying Pivot A / Pivot B combination). */
-export function generateQuestion(questions: PivotMatchQuestion[], previous: PivotMatchQuestion | null): PivotMatchQuestion | null {
+function generateQuestion(questions: PivotMatchQuestion[], previous: PivotMatchQuestion | null): PivotMatchQuestion | null {
   if (questions.length === 0) return null
   let candidates = questions
   if (previous) {
@@ -166,6 +166,30 @@ export function generateQuestion(questions: PivotMatchQuestion[], previous: Pivo
     if (filtered.length > 0) candidates = filtered
   }
   return candidates[Math.floor(Math.random() * candidates.length)] ?? null
+}
+
+export interface DrawnQuestion<W> {
+  question: PivotMatchQuestion
+  /** the waveforms of Track A and Track B */
+  waveforms: [W, W]
+  /** what is left to draw from: a track that turned out to have no waveform is out, and its questions with it */
+  questions: PivotMatchQuestion[]
+}
+
+/** generateQuestion() for a pool built without the waveforms: only the two tracks of the drawn question are asked for
+ * theirs. One without a waveform leaves the pool and another question is drawn, so what can come up is what could when
+ * every waveform was downloaded first. Returns null when no question is left. */
+export async function drawPlayableQuestion<W>(questions: PivotMatchQuestion[], previous: PivotMatchQuestion | null,
+  waveformOf: (trackId: string) => Promise<W | null>): Promise<DrawnQuestion<W> | null> {
+  let pool = questions
+  for (;;) {
+    const question = generateQuestion(pool, previous)
+    if (!question) return null
+    const [a, b] = await Promise.all([waveformOf(question.trackAId), waveformOf(question.trackBId)])
+    if (a && b) return { question, waveforms: [a, b], questions: pool }
+    const gone = new Set([...(a ? [] : [question.trackAId]), ...(b ? [] : [question.trackBId])])
+    pool = pool.filter((q) => !gone.has(q.trackAId) && !gone.has(q.trackBId))
+  }
 }
 
 /** Finds the nearest real beat timestamp in `beatGrid` to `timeSeconds`.
