@@ -268,7 +268,7 @@ _GROUPS = {
         "arco_1": "Amarillo",
         "arco_2": "Celeste",
         "arco_3": "Azul",
-        "arco_4": "Morado",
+        "arco_4": "Violeta",
         "arco_5": "Rojo",
         "color_lejano": lambda color, mmss: f"Tiene {color} en {mmss}.",
         "excluido_empate": lambda mmss, arcos: f"En {mmss} el color no se define (empate entre {arcos}) y alguno de esos colores cae fuera de la familia del loop.",

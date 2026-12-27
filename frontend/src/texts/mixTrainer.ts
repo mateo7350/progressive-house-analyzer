@@ -353,7 +353,7 @@ export const mixTrainerTexts = {
     arcoDeRebYLab: 'Arco de Reb y Lab.',
     azul: 'Azul',
     arcoDeSiYFa: 'Arco de Si y Fa#.',
-    aqua: 'Aqua',
+    aqua: 'Celeste',
     arcoDeLaYMi: 'Arco de La y Mi.',
     amarillo: 'Amarillo',
     arcoDeSolYRe: 'Arco de Sol y Re.',

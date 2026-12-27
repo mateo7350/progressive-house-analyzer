@@ -127,7 +127,7 @@ export const prepareTexts = {
     soloPlaylist: 'Solo cambia de playlist',
     escribir: (name: string) => `Escribir ${name}`,
     tira: (colores: string) => `Colores de principio a fin: ${colores}`,
-    colores: { pink: 'rosa', red: 'rojo', orange: 'naranja', yellow: 'amarillo', green: 'verde', aqua: 'celeste', blue: 'azul', purple: 'morado' } as Record<string, string>,
+    colores: { pink: 'rosa', red: 'rojo', orange: 'naranja', yellow: 'amarillo', green: 'verde', aqua: 'celeste', blue: 'azul', purple: 'violeta' } as Record<string, string>,
     sinColor: 'sin color',
     entraA: 'Entra a',
     saleDe: 'Sale de',

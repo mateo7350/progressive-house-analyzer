@@ -364,7 +364,7 @@ def answer_frase_question(content_id: str, chosen_phrase_residue: int, candidate
 
 
 # a memory cue colour (Rekordbox's own number) as the person calls it
-_COLOR_ES = ("rosa", "rojo", "naranja", "amarillo", "verde", "aguamarina", "azul", "violeta")
+_COLOR_ES = ("rosa", "rojo", "naranja", "amarillo", "verde", "celeste", "azul", "violeta")
 
 
 def voice_effects(plan: dict, quadrature: int) -> dict | None:

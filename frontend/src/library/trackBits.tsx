@@ -3,12 +3,13 @@ import type { PlaylistView } from '../api/reviewSchemas'
 import { colors, REKORDBOX_COLOR_HEX } from '../app/theme'
 import type { Segment } from './playlistView'
 import { T } from '../texts'
+import { colourWord } from '../prepare/writeScreenLogic'
 
 export const hexOf = (name: string | null) => (name ? REKORDBOX_COLOR_HEX[name] : undefined) ?? colors.textFaint
 
 export function Dot({ color, title }: { color: string | null; title?: string }) {
   if (!color) return <span style={{ color: colors.textFaint }}>—</span>
-  return <span title={title ?? color} style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: hexOf(color), verticalAlign: 'middle' }} />
+  return <span title={title ?? colourWord(color)} style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: hexOf(color), verticalAlign: 'middle' }} />
 }
 
 export function Stars({ rating }: { rating: number | null }) {

@@ -193,7 +193,7 @@ do not self-assign one.
 
 ## Playlists de loops y Grilla corrida — estado real (2026-12-23)
 
-- **Playlists de loops (carpeta «Loops» en Rekordbox, 6 playlists por color: Naranja, Amarillo, Celeste, Azul, Morado,
+- **Playlists de loops (carpeta «Loops» en Rekordbox, 6 playlists por color: Naranja, Amarillo, Celeste, Azul, Violeta,
   Rojo):** marcar las secciones es **obligatorio**. Un track con secciones incompletas queda **afuera** de las playlists
   (la pantalla lo cuenta como «le faltan secciones por marcar»). Hoy casi toda la biblioteca queda afuera por esto (solo
   un track tiene las secciones completas).

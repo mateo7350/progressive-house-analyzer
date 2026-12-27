@@ -30,7 +30,7 @@ function Asked({ ref, children }: { ref?: Ref<HTMLDivElement>; children: (here: 
 /** The colour words the backend uses (review_questions_v1._COLOR_ES). */
 const COLOR_HEX: Record<string, string | undefined> = {
   rosa: REKORDBOX_COLOR_HEX.pink, rojo: REKORDBOX_COLOR_HEX.red, naranja: REKORDBOX_COLOR_HEX.orange, amarillo: REKORDBOX_COLOR_HEX.yellow,
-  verde: REKORDBOX_COLOR_HEX.green, aguamarina: REKORDBOX_COLOR_HEX.aqua, azul: REKORDBOX_COLOR_HEX.blue, violeta: REKORDBOX_COLOR_HEX.purple,
+  verde: REKORDBOX_COLOR_HEX.green, celeste: REKORDBOX_COLOR_HEX.aqua, azul: REKORDBOX_COLOR_HEX.blue, violeta: REKORDBOX_COLOR_HEX.purple,
 }
 
 /** The stretch a question is about: a voice stretch is its own span; a compás / phrase point gets a short window; the grid none. */
