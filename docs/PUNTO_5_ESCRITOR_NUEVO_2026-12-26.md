@@ -1,7 +1,8 @@
 # Punto 5: «Listos para escribir» y el escritor nuevo
 
-**Estado:** construido y probado sobre copias. El escritor nuevo **no está en uso**: la app lo usa solo dentro de una
-copia de prueba. Reemplaza al actual recién con el OK de mate. Nada se escribió en el Rekordbox real.
+**Estado:** en uso desde el 2026-12-27, con el OK de mate. El escritor anterior **no se borró**: se vuelve a él creando
+`data/usar_escritor_anterior` (un archivo vacío). Se borra cuando mate confirme que un track escrito por el nuevo abre
+bien en Rekordbox. Todo lo de abajo se probó sobre copias.
 
 ## Tiempos (sobre una copia, antes → después)
 
@@ -75,15 +76,25 @@ identificadores, mismos registros guardados, y al deshacer las dos vuelven a lo 
 
 - Pantallas de Preparar y Biblioteca: las 33 pasan con el escritor actual. Con el nuevo se corrieron los 4 recorridos de
   escritura (un track nuevo escrito y deshecho, la lista de «Listos», y las dos de playlists de loops) y pasan.
-- Python: 1107, sin fallas; 6 errores que ya estaban (entorno y archivos que faltan en la copia de trabajo).
+- Python: ver abajo los 6 errores que aparecían; ninguno era de la app.
+- Ida y vuelta: cada escritor reconoce y deshace lo que escribió el otro (sobre copias).
 - Frontend: 64 de 64, y tipos, estilo y código sin usar, limpios.
 
 ## Lo que no está verificado
 
-- Abrir en Rekordbox, o en el XDJ-AZ, una copia escrita por el escritor nuevo.
+- Abrir en Rekordbox algo escrito por el escritor nuevo (la prueba de un track de mate).
 - El tiempo de las playlists de loops cuando además hay que escribirlas (ese código no cambió).
 
-## Con el OK
+## Los 6 errores de Python que aparecían
 
-El escritor nuevo pasa a ser el único: se borra el camino viejo (la escritura, los dos repasos previos y la variable
-`PHA_NEW_WRITER`). Archivo nuevo: `scripts/product/harm_write_v2.py`; pruebas: `tests/test_harm_write_v2.py`.
+| Error | Causa | Hoy |
+|---|---|---|
+| La relectura usa una conexión nueva | lo rompieron los contadores agregados el 26 (la prueba leía la función contadora) | corregida; la de comportamiento nunca falló |
+| Contestar una pregunta recalcula | prueba anterior a la regla del 10/12 (solo se contesta una pregunta abierta) | corregida |
+| Análisis HPSS (1) | necesita `librosa`, que está en el otro entorno | pasa ahí |
+| Modelos de investigación (3) | leen archivos de `output/`, que no está en la copia de trabajo | pasan en la carpeta de mate |
+
+## Cuando la prueba de un track salga bien
+
+Se borran el escritor anterior, los dos repasos previos y el interruptor. Archivo nuevo:
+`scripts/product/harm_write_v2.py`; pruebas: `tests/test_harm_write_v2.py`.

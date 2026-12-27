@@ -266,7 +266,7 @@ def cmd_review_list(req: dict) -> dict:
     with no vigente HARM plan shows its status (pendiente_de_reanalisis/desactualizado/fallo), never a
     crash and never a guess from an old scheme."""
     perf.count("list_built")
-    if _new_writer():
+    if hw2.in_use():
         hw2.finish_interrupted_write(DB)
     sha_before = sync.sha256(DB)
     db, tables, pid = _open_db()
@@ -842,7 +842,7 @@ def cmd_write(req: dict) -> dict:
     # as the preview showed it. Both phases refuse when the plan changed since (a recompute, a new decision, a grid
     # change), and the real write (confirm) refuses outright without them.
     fingerprints = {str(k): v for k, v in (req.get("planFingerprints") or {}).items()}
-    if req.get("confirm") and _new_writer():
+    if req.get("confirm") and hw2.in_use():
         return _write_with_one_read(req, keys, fingerprints)
     db, tables, pid = _open_db()
     try:
@@ -905,11 +905,6 @@ def cmd_write(req: dict) -> dict:
     return _write_answer(results)
 
 
-def _new_writer() -> bool:
-    """harm_write_v2 instead of harm_write_v1's own reads and transaction: only in a test copy, until mate OKs it."""
-    return os.environ.get("PHA_NEW_WRITER") == "1" and bool(os.environ.get("PHA_SANDBOX_DIR"))
-
-
 def _write_with_one_read(req: dict, keys: list[str], fingerprints: dict) -> dict:
     """cmd_write's confirmed write through harm_write_v2: the same refusals in the same words, Rekordbox read once. What
     was shown is checked on the locked database, so nothing can change between the check and the write."""
@@ -940,7 +935,7 @@ def _write_with_one_read(req: dict, keys: list[str], fingerprints: dict) -> dict
             grid = sync.load_grid(tr)[0] if tr is not None else None
             entry = (hrv.track_entry(ids[k], t.get("track"), t.get("path"), grid, adapter) if k in ids
                      else {"eligible": False, "eligibilityReason": TXT.review_api.no_esta_en_rekordbox})
-            if k in ids and entry.get("stateHash") != fingerprints[k]:
+            if k in ids and fingerprints.get(k) and entry.get("stateHash") != fingerprints[k]:
                 raise ApiError("PLAN_CHANGED", TXT.review_api.el_plan_de_cambio_desde(t.get("track") or k))
             if not entry["eligible"]:
                 raise ApiError("PLAN_CHANGED", f"{t.get('track') or k}: {entry['eligibilityReason']}")
@@ -983,7 +978,7 @@ def cmd_write_screen(req: dict) -> dict:
     """What "Listos para escribir" draws, read-only: for each track, its cues today, how they will be after the write
     and what changes. All of it comes out of ONE harm_write_v1 planning, the same one the write runs."""
     keys = [str(k) for k in req.get("keys") or []]
-    if _new_writer():
+    if hw2.in_use():
         hw2.finish_interrupted_write(DB)
     db, tables, pid = _open_db()
     try:
@@ -994,7 +989,7 @@ def cmd_write_screen(req: dict) -> dict:
                 chosen[cid] = (k, t.get("track"))
                 tr, _err = sync._find_track(db.session, tables, t)
                 lengths[cid] = int(getattr(tr, "Length", 0) or 0) * 1000
-                if _new_writer() and tr is not None:  # the value the write is checked against: of what is shown now
+                if hw2.in_use() and tr is not None:  # the value the write is checked against: of what is shown now
                     plan = (hps.load(cid) or {}).get("plan")
                     if plan and not plan.get("blocked"):
                         hashes[cid] = hrv.plan_state(cid, plan, sync.load_grid(tr)[0])[1]
@@ -1016,7 +1011,7 @@ def cmd_write_screen(req: dict) -> dict:
                     "reasons": result.get("reasons", []), "durationMs": lengths.get(cid, 0),
                     "shown": hw2.shown_signature(result), **({"stateHash": hashes[cid]} if cid in hashes else {}),
                     **wsv.track_view(memory, hot, plan, written_before, _colour_name, snapshot.get("hot_cues") or [])})
-    return {"ok": True, "tracks": out, "rekordboxOpen": bool(pid()), **({"oneRead": True} if _new_writer() else {})}
+    return {"ok": True, "tracks": out, "rekordboxOpen": bool(pid()), **({"oneRead": True} if hw2.in_use() else {})}
 
 
 def cmd_rekordbox_open(req: dict) -> dict:
@@ -1070,7 +1065,7 @@ def cmd_undo_write(req: dict) -> dict:
         _need_closed_for_write(pid)
     finally:
         _close(db)
-    result = (hw2.undo if _new_writer() else hw.undo_recorded_write)(DB, str(req.get("writtenAt") or ""))
+    result = (hw2.undo if hw2.in_use() else hw.undo_recorded_write)(DB, str(req.get("writtenAt") or ""))
     if result.get("reason") == "BLOCKED_REKORDBOX_OPEN":
         raise ApiError("REKORDBOX_OPEN", TXT.review_api.cerra_rekordbox_para_deshacer)
     if result.get("reason") == "NOTHING_TO_UNDO":

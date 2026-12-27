@@ -99,6 +99,7 @@ class AnswerRecalculatesAtOnceTests(unittest.TestCase):
         recompute = {"attempted": True, "ok": True, "seconds": 0.8, "status": "vigente", "proposedCues": 10, "error": None}
         with patch.object(api.hps, "load", return_value={"blocked_info": {"x": 1}, "plan": {"unified_phase": {"phrase_status": "conflicto"}}}), \
              patch.object(api.rqv, "candidates_for_blocked", return_value=[]), \
+             patch.object(api.rqv, "frase_question_state", return_value={"candidates": []}), \
              patch.object(api.rqv, "answer_compas_unknown", return_value={"decision_id": "d1", "answer": "no_se_puede"}), \
              patch.object(api.rqv, "answer_frase_unknown", return_value={"decision_id": "d2", "answer": "no_se_puede"}), \
              patch.object(api.rqv, "answer_vocal_question", return_value={"decision_id": "d3", "answer": "no_se_puede"}), \

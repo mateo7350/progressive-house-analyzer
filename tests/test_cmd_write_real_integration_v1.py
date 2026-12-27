@@ -3,7 +3,8 @@ problem - that cmd_write() never actually called a real writer at all. Proves cm
 against a COPY of the real master.db, genuinely changes the file on disk (not just that a write plan was
 computed correctly - tests/test_harm_write_v1.py and test_harm_write_real_run_v1.py already cover the
 plan/primitive in isolation; this is the one level up, through review_api.cmd_write() itself, with its own
-confirm/safeguard gates for real)."""
+confirm/safeguard gates for real). Every case runs twice: with the writer in use (harm_write_v2) and with
+harm_write_v1, which stays as the way back."""
 import hashlib
 import os
 import sys
@@ -23,6 +24,7 @@ try:
     import psutil  # noqa: F401
     import review_api as api  # noqa: E402
     import harm_write_v1 as hw  # noqa: E402
+    import harm_write_v2 as hw2  # noqa: E402
     import harm_plan_store_v1 as hps  # noqa: E402
     import rekordbox_sync as rs  # noqa: E402
     _MISSING_DEP = None
@@ -62,8 +64,13 @@ VALID_PLAN = {"blocked": False, "grid_offset_review": ON_GRID, "unified_phase": 
 
 
 class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.TestCase):
+    NEW_WRITER = False
+
     def setUp(self):
         super().setUp()
+        switch = mock.patch.dict(os.environ, {"PHA_NEW_WRITER": "1" if self.NEW_WRITER else "0"})
+        switch.start()
+        self.addCleanup(switch.stop)
         self.db_path, cleanup = dbcopy.make_copy()
         self.addCleanup(cleanup)
         self.store_dir = Path(tempfile.mkdtemp(prefix="pha_f17_store_"))
@@ -126,6 +133,26 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
             p.start()
             self.addCleanup(p.stop)
 
+        if self.NEW_WRITER:
+            self._stand_in_for_the_new_writer()
+
+    def _stand_in_for_the_new_writer(self):
+        """The same stubs for harm_write_v2's path: it resolves all the keys at once, writes through hw2.write() and
+        judges each track on the locked database."""
+        real_write = hw2.write
+
+        def write_in_the_sandbox(content_ids, **kwargs):
+            return real_write(content_ids, store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
+                              db_path=self.db_path, **kwargs)
+
+        self.entry_stub = mock.patch.object(api.hrv, "track_entry", return_value={"stateHash": "stub", "eligible": True})
+        for p in [mock.patch.object(api, "_resolve_many",
+                                    side_effect=lambda db, tables, keys: {k: api._resolve(db, tables, k) for k in keys}),
+                  mock.patch.object(api.hw2, "write", side_effect=write_in_the_sandbox),
+                  mock.patch.object(api.sync, "_find_track", return_value=(None, None)), self.entry_stub]:
+            p.start()
+            self.addCleanup(p.stop)
+
     def test_preview_without_confirm_never_changes_the_file(self):
         before = _sha256(self.db_path)
         result = api.cmd_write({"keys": [self.content_id]})
@@ -184,7 +211,7 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
         before = _sha256(self.db_path)
         with mock.patch.object(api, "_open_db", lambda: (types.SimpleNamespace(session=object()), None, (lambda: 0))), \
              mock.patch.object(api.sync, "_find_track", return_value=(None, None)), \
-             mock.patch.object(api.hrv, "track_entry", return_value={"stateHash": "the-current-plan"}):
+             mock.patch.object(api.hrv, "track_entry", return_value={"stateHash": "the-current-plan", "eligible": True}):
             for confirm in (False, True):  # both phases refuse: what you SEE is what gets WRITTEN
                 with self.assertRaises(api.ApiError) as cm:
                     api.cmd_write({"keys": [self.content_id], "confirm": confirm, "planFingerprints": {self.content_id: "the-plan-that-was-shown"}})
@@ -196,7 +223,7 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
         before = _sha256(self.db_path)
         with mock.patch.object(api, "_open_db", lambda: (types.SimpleNamespace(session=object()), None, (lambda: 0))), \
              mock.patch.object(api.sync, "_find_track", return_value=(None, None)), \
-             mock.patch.object(api.hrv, "track_entry", return_value={"stateHash": "the-shown-plan"}):
+             mock.patch.object(api.hrv, "track_entry", return_value={"stateHash": "the-shown-plan", "eligible": True}):
             result = api.cmd_write({"keys": [self.content_id], "confirm": True, "planFingerprints": {self.content_id: "the-shown-plan"}})
         self.assertEqual(result["writtenCount"], 1)
         self.assertNotEqual(_sha256(self.db_path), before)
@@ -205,6 +232,8 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
         """The list trusts size and date; the write does not: it reads each chosen track's audio whole. Real
         fingerprints and real track_entry here, on a temp audio file and a copy of master.db."""
         self.assertNotEqual(hps.DEFAULT_STORE_DIR, ROOT / "data" / "harm_plans")
+        if self.NEW_WRITER:
+            self.entry_stub.stop()  # the real judgement of the track is what this case is about
         audio = self.store_dir / "track.wav"
         audio.write_bytes(b"A" * 4096)
         grid = [{"time_ms": i * 500, "beat_in_bar": i % 4 + 1} for i in range(40)]
@@ -244,6 +273,10 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
         result = api.cmd_write({"keys": [self.content_id], "confirm": True})
         self.assertEqual(result["writtenCount"], 1)
         self.assertNotEqual(_sha256(self.db_path), before)
+
+
+class CmdWriteWithTheNewWriterTests(CmdWriteRealIntegrationTests):
+    NEW_WRITER = True
 
 
 if __name__ == "__main__":

@@ -7,13 +7,14 @@ every row, once for all the tracks.
 
 The planning, the mutation and the in-session check are harm_write_v1's own functions - never a second copy.
 
-NOT used by the app: it replaces harm_write_v1's transaction only with mate's OK. review_api runs it only in a sandbox
-with PHA_NEW_WRITER=1."""
+The app writes and undoes with it (mate's OK, 2026-12-27). harm_write_v1's own transaction stays until mate has checked
+in Rekordbox one track written by this one: in_use() says which of the two review_api runs."""
 from __future__ import annotations
 
 import collections
 import hashlib
 import json
+import os
 import shutil
 import sys
 import uuid
@@ -27,7 +28,16 @@ import harm_write_v1 as hw  # noqa: E402
 import pha_cue_identity_v1 as pci  # noqa: E402
 import rekordbox_adapter_v1 as ra  # noqa: E402
 import rekordbox_sync as rs  # noqa: E402
+from pha_data_paths_v1 import HARM_WRITE_LOCK_PATH  # noqa: E402
 from sqlalchemy import text  # noqa: E402
+
+# this file in data/ (with or without .txt) sends every write and undo back to harm_write_v1; PHA_NEW_WRITER=0 too
+OLD_WRITER_FLAG = HARM_WRITE_LOCK_PATH.with_name("usar_escritor_anterior")
+
+
+def in_use() -> bool:
+    flagged = any(OLD_WRITER_FLAG.with_name(OLD_WRITER_FLAG.name + end).is_file() for end in ("", ".txt"))
+    return not flagged and os.environ.get("PHA_NEW_WRITER") != "0"
 
 
 class ShownCuesChanged(RuntimeError):

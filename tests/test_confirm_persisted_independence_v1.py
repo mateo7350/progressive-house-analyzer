@@ -99,7 +99,9 @@ class VerifierEngineIsRealIndependenceNotAssumedTests(ProductionPathsMustStayUnt
         """Static confirmation (point 1's second ask): read pyrekordbox's own __init__, not just argue
         about SQLAlchemy in general."""
         import inspect
-        source = inspect.getsource(self.Rekordbox6Database.__init__)
+
+        from pyrekordbox import Rekordbox6Database  # the class itself: rs hands out a function that counts opens
+        source = inspect.getsource(Rekordbox6Database.__init__)
         self.assertIn("create_engine(", source)
         # every engine this class ever makes is assigned straight to the new instance's own attribute -
         # never read from, or written to, a module-level dict/cache/singleton.
@@ -108,8 +110,8 @@ class VerifierEngineIsRealIndependenceNotAssumedTests(ProductionPathsMustStayUnt
         cache_like = [name for name, val in module_level_names.items()
                      if isinstance(val, dict) and any("engine" in str(k).lower() for k in val)]
         self.assertEqual(cache_like, [])
-        db1 = self.Rekordbox6Database(path=self.db_path, db_dir=self.db_path.parent)
-        db2 = self.Rekordbox6Database(path=self.db_path, db_dir=self.db_path.parent)
+        db1 = Rekordbox6Database(path=self.db_path, db_dir=self.db_path.parent)
+        db2 = Rekordbox6Database(path=self.db_path, db_dir=self.db_path.parent)
         try:
             self.assertIsNot(db1.engine, db2.engine)
             self.assertIsNot(db1.session, db2.session)

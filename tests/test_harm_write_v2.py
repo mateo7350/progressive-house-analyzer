@@ -1,5 +1,7 @@
 """harm_write_v2 (the writer that reads Rekordbox once): the same result as harm_write_v1, and what it refuses.
 Against throw-away COPIES of the real master.db, like test_harm_write_real_run_v1 - never the original."""
+import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -149,6 +151,50 @@ class CutWriteTests(OneReadWriterTestBase):
         self.assertIsNone(hw._read_intent_log())
         adapter = ra.RealRekordboxAdapter(self.db_path)
         self.assertFalse(ra.detect_manual_edit(self.content_id, adapter, Path(self.snapshot_dir))["manual_edit"])
+
+
+class GoingBackTests(OneReadWriterTestBase):
+    """The old writer stays until mate has checked a write of this one: each must take over what the other left."""
+
+    def _old_write(self):
+        return hw.real_run([self.content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
+                           db_path=self.db_path)
+
+    def _stamp(self):
+        return hw.last_write_info(self.db_path, self.snapshot_dir)["written_at"]
+
+    def test_the_old_writer_leaves_alone_and_undoes_a_write_of_this_one(self):
+        base._set_live_pha_cues(self.db_path, self.content_id, [{"in_ms": 5000, "color": 1, "comment": "PHA 100"}])
+        before = self._live_pha(self.content_id)
+        self._write()
+        self.assertEqual(self._old_write()[self.content_id]["status"], "NOOP_ALREADY_CURRENT")
+        result = hw.undo_recorded_write(self.db_path, self._stamp(), snapshot_dir=self.snapshot_dir)
+        self.assertTrue(result["restored"])
+        self.assertEqual(self._live_pha(self.content_id), before)
+
+    def test_this_writer_undoes_a_write_of_the_old_one(self):
+        base._set_live_pha_cues(self.db_path, self.content_id, [{"in_ms": 5000, "color": 1, "comment": "PHA 100"}])
+        before = self._live_pha(self.content_id)
+        self._old_write()
+        self.assertEqual(self._write()[self.content_id]["status"], "NOOP_ALREADY_CURRENT")
+        self.assertTrue(hw2.undo(self.db_path, self._stamp(), snapshot_dir=self.snapshot_dir)["restored"])
+        self.assertEqual(self._live_pha(self.content_id), before)
+
+
+@unittest.skipIf(base._MISSING_DEP is not None, str(base._MISSING_DEP))
+class SwitchTests(unittest.TestCase):
+    def test_this_writer_is_the_one_in_use_until_the_file_or_the_variable_says_the_old_one(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ), \
+                mock.patch.object(hw2, "OLD_WRITER_FLAG", Path(folder) / "usar_escritor_anterior"):
+            os.environ.pop("PHA_NEW_WRITER", None)
+            self.assertTrue(hw2.in_use())
+            os.environ["PHA_NEW_WRITER"] = "0"
+            self.assertFalse(hw2.in_use())
+            os.environ.pop("PHA_NEW_WRITER")
+            for name in ("usar_escritor_anterior", "usar_escritor_anterior.txt"):
+                (Path(folder) / name).touch()
+                self.assertFalse(hw2.in_use(), name)
+                (Path(folder) / name).unlink()
 
 
 if __name__ == "__main__":
