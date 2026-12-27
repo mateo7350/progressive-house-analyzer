@@ -109,6 +109,9 @@ export interface ReviewEntry {
   autoRecalc?: boolean
   /** Writing this track WOULD change Rekordbox (dry_run's WOULD_WRITE); false = Rekordbox already has these cues; null = unknown. */
   wouldWrite?: boolean | null
+  /** Ready to write: the colours of its saved plan and its length, to draw its row before Rekordbox has been read. */
+  planStrip?: Array<{ ms: number; color: string | null }> | null
+  durationMs?: number | null
   key: string
   contentId: string | null
   trackId: string | null

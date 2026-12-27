@@ -162,7 +162,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   return (
     <div key={writeView ? 'write' : 'list'} className="pha-enter" style={pageContentStyle}>
       {writeView ? (
-        <WriteScreen tracks={ready} nothingNewWritten={!rows.some((r) => r.progress.group === 'completos' && r.entry.source === 'new')} review={review} onBack={toList} onOpen={(key) => { setWriteView(false); openTrack(key) }}
+        <WriteScreen tracks={ready} preparing={scoped.filter((r) => r.progress.group === 'preparando').length} nothingNewWritten={!rows.some((r) => r.progress.group === 'completos' && r.entry.source === 'new')} review={review} onBack={toList} onOpen={(key) => { setWriteView(false); openTrack(key) }}
           onUndone={() => void dudas.refresh()} onMissing={() => { toList(); setTab('falta') }} />
       ) : (
         <>

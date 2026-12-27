@@ -128,6 +128,13 @@ def _fingerprints_for(content_id: str, audio_path: str, grid: list[dict] | None,
     return tf.compute_fingerprints(content_id, audio_path, grid, decisions_dir, code_root)
 
 
+def plan_state(content_id, plan: dict, grid, store_dir: Path | None = None) -> tuple[dict, str]:
+    """(what a decision is taken on, its stateHash): the one value that says whether a plan is still the one shown."""
+    mini_plan = {"content_id": content_id, "cues": plan["projected_cues"],
+                 "hot_pads": hw.section_pads_signature(str(content_id), store_dir=store_dir)}
+    return mini_plan, rd.fingerprint(mini_plan, grid)
+
+
 def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[dict] | None,
                 adapter, store_dir: Path | None = None, decisions_dir: Path | None = None,
                 snapshot_dir: Path | None = None) -> dict:
@@ -170,6 +177,8 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
              # why there is no plan when it is not a matter of waiting: the audio file is gone, or PHA finished
              # analysing the track (it has voice scores) and Rekordbox has its grid, yet no plan was ever stored.
              "audioMissing": not (audio_path and Path(audio_path).is_file()), "planMissing": False,
+             # filled by the list for a track ready to write: its row can be drawn before Rekordbox is read again
+             "planStrip": None, "durationMs": None,
              "decision": rd.empty_decision(str(content_id), {"content_id": content_id}, None),
              # 2026-11-13 (second real crash found running the app for real, same pattern: entry.summary.
              # auto_eligible read unconditionally in TrackReviewActions - ReviewSection.tsx - with no
@@ -208,9 +217,7 @@ def track_entry(content_id: str, track_name: str, audio_path: str, grid: list[di
     written_grid = (ra.load_write_snapshot(str(content_id), snapshot_dir) or {}).get("grid_fingerprint")
     if written_grid and written_grid != (fp or {}).get("grid_fingerprint"):
         entry["padNotes"] = entry["padNotes"] + [TXT.harm_review_v1.la_grilla_cambio]    # why it is ready to write again
-    mini_plan = {"content_id": content_id, "cues": plan["projected_cues"],
-                 "hot_pads": hw.section_pads_signature(str(content_id), store_dir=store_dir)}
-    state_hash = rd.fingerprint(mini_plan, grid)
+    mini_plan, state_hash = plan_state(content_id, plan, grid, store_dir)
     decision = rd.load_decision(str(content_id), decisions_dir) or rd.empty_decision(str(content_id), mini_plan, state_hash)
     cue_plan = {"cues": plan["projected_cues"], "unified_phase": plan.get("unified_phase"),
                "harm_review_flags": plan.get("harm_review_flags"), "harm_compressed": plan.get("harm_compressed"),

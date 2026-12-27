@@ -46,6 +46,22 @@ export function labelPlaces(sections: Array<{ name: string; ms: number }>, durat
   return sections.map((s, i) => ({ name: s.name, left: left[i]! }))
 }
 
+/** A track's row before Rekordbox has been read: its name and the colours of its saved plan. */
+export function pendingRow(e: { key: string; contentId: string | null; name: string; durationMs?: number | null; planStrip?: Array<{ ms: number; color: string | null }> | null }): WriteTrack {
+  const none = { strip: [], sections: [] }
+  return { key: e.key, contentId: e.contentId ?? e.key, name: e.name, status: 'WOULD_WRITE', reasons: [], durationMs: e.durationMs ?? 0,
+    kind: 'new', today: none, after: { strip: e.planStrip ?? [], sections: [] }, changes: [], sectionChanges: [], cueCount: 0, sectionCount: 0 }
+}
+
+/** The rows in the order they first appeared: a track that arrives with the screen open goes at the end. `order` is
+ *  extended with the new ones, which are returned. */
+export function arrivals(order: string[], keys: string[]): string[] {
+  const known = new Set(order)
+  const fresh = keys.filter((k) => !known.has(k))
+  order.push(...fresh)
+  return fresh
+}
+
 /** Only a track the writer would change can be marked. */
 export const isWritable = (x: Pick<WriteTrack, 'status'>): boolean => x.status === 'WOULD_WRITE'
 

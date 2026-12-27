@@ -887,14 +887,14 @@ class RealUndoAdapter:
             write_plan["hot"] = hot
         return write_plan
 
-    def _hot_reversal(self, content_id: str, backup: Path) -> dict | None:
+    def _hot_reversal(self, content_id: str, backup: Path, live_adapter=None) -> dict | None:
         """The section hot cue part of undoing the latest write: only if that write touched them (its snapshot
         names the same backup). A hot cue mate changed since stays; a pad mate filled since is not overwritten."""
         import rekordbox_adapter_v1 as ra
         undo = (ra.load_write_snapshot(content_id, self._snapshot_dir) or {}).get("undo_hot")
         if not undo or undo["backup"] != backup.name:
             return None
-        live = ra.RealRekordboxAdapter(self._live_db_path).get_hot_cues(content_id)
+        live = (live_adapter or ra.RealRekordboxAdapter(self._live_db_path)).get_hot_cues(content_id)
         delete = [c for c in live if c in undo["inserted"]]
         taken = {c["kind"] for c in live if c not in delete}
         replaced = {d["id"] for d in undo["deleted"]}

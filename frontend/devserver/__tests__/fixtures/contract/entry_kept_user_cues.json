@@ -34,7 +34,7 @@
   "writtenMatches": null,
   "autoRecalc": false,
   "audioMissing": false,
-  "planMissing": false,
+  "planMissing": false, "planStrip": null, "durationMs": null,
   "decision": {
    "schema": "pha_review_decision_v1",
    "key": "113002289",

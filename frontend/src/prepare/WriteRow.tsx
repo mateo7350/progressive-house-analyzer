@@ -105,6 +105,8 @@ interface RowProps {
   x: WriteTrack
   marked: boolean
   open: boolean
+  /** Rekordbox not read yet: the row shows the saved plan, and nothing can be chosen or opened. */
+  comparing?: boolean
   /** null: not writing. */
   writing: null | 'waiting' | 'verified'
   ownCues: number
@@ -115,21 +117,22 @@ interface RowProps {
   onOpen: () => void
 }
 
-export function WriteRow({ x, marked, open, writing, ownCues, notes, playlists, onMark, onToggle, onOpen }: RowProps) {
+export function WriteRow({ x, comparing = false, marked, open, writing, ownCues, notes, playlists, onMark, onToggle, onOpen }: RowProps) {
   const writable = x.status === 'WOULD_WRITE'
   return (
     <m.li data-write-row={x.key} data-write-kind={x.kind} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden', borderBottom: `1px solid ${colors.divider}` }}>
       <div className="pha-write-row" style={{ display: 'flex', alignItems: 'flex-start' }}>
         <span style={{ flex: 'none', width: 24, padding: '15px 0 0 18px', display: 'flex', justifyContent: 'center' }}>
-          {writing === null ? <Checkbox data-write-mark aria-label={t.escribir(x.name)} checked={writable && marked} disabled={!writable} onChange={(e) => onMark(e.target.checked)} />
+          {writing === null ? <Checkbox data-write-mark aria-label={t.escribir(x.name)} checked={writable && marked} disabled={!writable || comparing} onChange={(e) => onMark(e.target.checked)} />
             : writing === 'verified' ? <Tick />
               : marked && <span role="img" aria-label={t.escribiendoFila} style={{ width: 8, height: 8, marginTop: 6, borderRadius: '50%', background: colors.lime }} />}
         </span>
-        <button type="button" data-write-toggle aria-expanded={open} disabled={writing !== null} onClick={onToggle}
-          style={{ flex: 1, minWidth: 0, padding: '14px 18px 15px 14px', border: 0, background: 'transparent', color: colors.text, fontFamily: 'inherit', textAlign: 'left', cursor: writing === null ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 10, opacity: writable && !marked ? 0.7 : 1 }}>
+        <button type="button" data-write-toggle aria-expanded={open} disabled={writing !== null || comparing} onClick={onToggle}
+          style={{ flex: 1, minWidth: 0, padding: '14px 18px 15px 14px', border: 0, background: 'transparent', color: colors.text, fontFamily: 'inherit', textAlign: 'left', cursor: writing === null && !comparing ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 10, opacity: writable && !marked ? 0.7 : 1 }}>
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
             <span data-write-name style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700 }}>{x.name}</span>
-            <span style={{ flex: 'none', fontSize: 14, fontWeight: x.kind === 'change' ? 800 : 500, color: x.kind === 'change' ? colors.text : colors.textFaint }}>{x.kind === 'change' ? t.cambia : t.nuevo}</span>
+            {/* «Nuevo» or «Cambia» is only known once compared: its place is kept, so nothing moves when it arrives */}
+            <span style={{ flex: 'none', visibility: comparing ? 'hidden' : 'visible', fontSize: 14, fontWeight: x.kind === 'change' ? 800 : 500, color: x.kind === 'change' ? colors.text : colors.textFaint }}>{x.kind === 'change' ? t.cambia : t.nuevo}</span>
             <ChevronDown size={16} aria-hidden style={{ flex: 'none', alignSelf: 'center', transform: open ? 'rotate(180deg)' : 'none', transition: transitionOf('transform') }} />
           </span>
           <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 24px' }}>

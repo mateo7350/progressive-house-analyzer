@@ -241,6 +241,13 @@ solo aparece después de las secciones y solo si las marcas no coinciden. «Voz 
 **no aplicar**. No hay pregunta de conflicto de cue (el borrado de mate gana y queda en «Qué decidió PHA») ni «Revisar
 escuchando». Las waveforms (`CDJWaveform`, `CDJOverview`) no se tocan.
 
+## Escritor nuevo (punto 5): construido, sin uso hasta el OK de mate
+
+`scripts/product/harm_write_v2.py` escribe y deshace con una sola lectura de Rekordbox, bloqueado para otros hasta
+confirmar, y relee la base entera. La app lo usa **solo** con `PHA_NEW_WRITER=1` y `PHA_SANDBOX_DIR` (una copia de
+prueba); en la data real sigue `harm_write_v1`. **No prender en la data real ni borrar el viejo sin el OK de mate.**
+Resultados de las fallas provocadas y qué revisión cubre cada una: `docs/PUNTO_5_ESCRITOR_NUEVO_2026-12-26.md`.
+
 ## Reglas activas
 
 <!-- REGLAS-ACTIVAS:BEGIN (generated from scripts/product/active_rules_v1.py by scripts/dev/rules_claude_md_v1.py; do not edit by hand) -->

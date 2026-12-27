@@ -101,7 +101,7 @@ export const reviewApi = {
    * fingerprints (stateHash) of the previews the user saw; the backend refuses if any plan changed since. */
   writePlan: (keys: string[], previewHashes: Record<string, string>) => call('POST', 'write', WritePlanSchema, { keys, previewHashes }),
   /** Phase 2: the real write (harm_write_v1.real_run) - same fingerprints, plus confirm. */
-  write: (keys: string[], previewHashes: Record<string, string>) => call('POST', 'write', WriteResponseSchema, { keys, previewHashes, confirm: true }),
+  write: (keys: string[], previewHashes: Record<string, string>, shownCues?: Record<string, string>) => call('POST', 'write', WriteResponseSchema, { keys, previewHashes, confirm: true, ...(shownCues ? { shownCues } : {}) }),
   /** What "Deshacer la última escritura" would undo (read-only). */
   lastWrite: () => call('GET', 'last-write', LastWriteSchema),
   /** Writes Rekordbox: puts back what the last write replaced. `writtenAt` = the one the person was shown. */

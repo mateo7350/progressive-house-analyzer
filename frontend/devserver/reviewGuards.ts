@@ -12,6 +12,7 @@ import { T } from '../src/texts'
 export const REVIEW_BASE = '/api/rekordbox-review'
 const SAFE_KEY = /^[A-Za-z0-9_.-]{1,80}$/
 const PREVIEW_TTL_MS = 10 * 60 * 1000
+const SHOWN_TTL_MS = 24 * 60 * 60 * 1000
 const MAX_WRITE_KEYS = 300
 
 export interface ReviewResponse {
@@ -60,16 +61,16 @@ const ERROR_STATUS: Record<string, number> = {
 
 /** Remembers which state hash each track's preview showed, and when. */
 export class PreviewRegistry {
-  private map = new Map<string, { hash: string; at: number }>()
+  private map = new Map<string, { hash: string; at: number; ttlMs: number }>()
   constructor(private ttlMs = PREVIEW_TTL_MS, private now: () => number = () => Date.now()) {}
-  record(key: string, hash: string | null | undefined) {
-    if (hash) this.map.set(key, { hash, at: this.now() })
+  record(key: string, hash: string | null | undefined, ttlMs = this.ttlMs) {
+    if (hash) this.map.set(key, { hash, at: this.now(), ttlMs })
   }
   /** 'fresh' | 'missing' | 'stale' (too old or a different state than the one previewed). */
   check(key: string, hash: string | undefined): 'fresh' | 'missing' | 'stale' {
     const hit = this.map.get(key)
     if (!hit || !hash) return 'missing'
-    if (hit.hash !== hash || this.now() - hit.at > this.ttlMs) return 'stale'
+    if (hit.hash !== hash || this.now() - hit.at > hit.ttlMs) return 'stale'
     return 'fresh'
   }
 }
@@ -403,7 +404,10 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'write-screen') {
         const keys = validateKeyList(body.keys)
         if (!keys.ok) return { status: 400, body: { ok: false, error: keys.error, message: keys.message } }
-        return safe('write-screen', { keys: keys.keys })
+        const res = await safe('write-screen', { keys: keys.keys })
+        // only the writer that compares the shown cues themselves (under its lock) answers these: they do not expire
+        if (res.status === 200 && res.body.oneRead === true) for (const t of res.body.tracks as Array<{ key: string; stateHash?: string }>) registry.record(t.key, t.stateHash, SHOWN_TTL_MS)
+        return res
       }
       if (route === 'write') {
         const check = checkWriteRequest(body as WriteBody, registry)
@@ -411,6 +415,11 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         // previewHashes -> planFingerprints: Python re-computes each plan's stateHash and refuses on a mismatch
         const payload: Record<string, unknown> = { keys: check.keys, planFingerprints: check.hashes }
         if (body.confirm === true) payload.confirm = true
+        const shown = body.shownCues
+        if (shown !== undefined) {
+          if (shown === null || typeof shown !== 'object' || !Object.entries(shown as Record<string, unknown>).every(([k, v]) => SAFE_KEY.test(k) && typeof v === 'string' && SAFE_KEY.test(v))) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
+          payload.shownCues = shown
+        }
         if (typeof body.literalConfirmation === 'string') payload.literalConfirmation = body.literalConfirmation
         if (body.confirmedRekordboxBackup === true) payload.confirmedRekordboxBackup = true
         return safe('write', payload)

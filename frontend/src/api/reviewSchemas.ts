@@ -80,6 +80,8 @@ const ReviewEntryObject = z.object({
   /** true = its plan is brought up to date on its own (new music); false = when opened */
   autoRecalc: z.boolean().optional(),
   wouldWrite: z.boolean().nullable().optional(),
+  planStrip: z.array(z.object({ ms: num, color: strNull })).nullable().optional(),
+  durationMs: numNull.optional(),
 })
 
 export const ReviewEntrySchema: z.ZodType<ReviewEntry> = ReviewEntryObject
@@ -181,8 +183,12 @@ export const WriteScreenSchema = z.object({
     changes: z.array(z.object({ kind: z.enum(['moved', 'colour', 'added', 'removed', 'comment']), ms: num, toMs: num.optional(), from: strNull.optional(), to: strNull.optional() })),
     sectionChanges: z.array(z.object({ kind: z.enum(['moved', 'colour', 'added', 'removed']), section: str, ms: num, toMs: num.optional() })),
     cueCount: num, sectionCount: num,
+    /** what this row shows, as a value, and the plan it comes from: the write refuses if either has changed */
+    shown: str.optional(), stateHash: str.optional(),
   })),
   rekordboxOpen: z.boolean(),
+  /** the writer that reads Rekordbox once takes what was shown from here, with no read in between */
+  oneRead: z.boolean().optional(),
 })
 
 export type WriteTrack = z.infer<typeof WriteScreenSchema>['tracks'][number]

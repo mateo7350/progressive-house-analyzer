@@ -88,6 +88,11 @@ const card = (page: Page): Locator => page.locator('[data-question-card]')
 const screen = (page: Page): Locator => page.locator('[data-track-screen]')
 const playing = (page: Page): Locator => page.locator('[data-track-player]')
 const nothingFocused = (page: Page): Promise<void> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+/** «Listos para escribir» has read Rekordbox: before that its rows are the saved plans and nothing can be chosen. */
+async function compared(page: Page): Promise<void> {
+  await expect(page.locator('[data-write-comparing]')).toHaveCount(0, { timeout: LONG })
+}
+
 async function home(page: Page): Promise<void> {
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await nav(page, 'Preparar').click()
@@ -778,7 +783,7 @@ test('shifted grid: it goes first; «Dejarla así» leaves it and «Ya la correg
 test('a new track: prepared, sections, questions, written, «Completo» - stays so when recalculated, and a write can be undone', async ({ page }) => {
   await home(page)
   // «new music» is a track of the new folder: its plan is the one PHA computes on its own
-  const t = (await tracks(page)).find((x) => x.source === 'new' && (x.status === 'vigente' || x.status === 'desactualizado') && x.inRekordbox && x.hasGrid && x.sectionsState !== 'completas' && !x.manualEdit && !x.audioMissing && !used.has(x.contentId)) as Row
+  const t = (await tracks(page)).find((x) => x.source === 'new' && (x.status === 'vigente' || x.status === 'desactualizado') && x.inRekordbox && x.hasGrid && x.sectionsState !== 'completas' && !x.manualEdit && !x.audioMissing && !x.flags.some((f) => f.code === 'GRID_OFFSET') && !used.has(x.contentId)) as Row
   expect(t, 'the sandbox has a track from the new folder').toBeTruthy()
   used.add(t.contentId)
   fabricate('unplan', t.contentId)
@@ -822,7 +827,8 @@ test('a new track: prepared, sections, questions, written, «Completo» - stays 
 
   await expect(page.locator('[data-write-screen]')).toBeVisible()
   const confirm = page.locator('[data-write-confirm]')
-  await expect(confirm, 'what will be written has been read').toBeVisible({ timeout: LONG })
+  await expect(confirm).toBeVisible({ timeout: LONG })
+  await compared(page)
   await expect(confirm, 'not without the backup').toBeDisabled()
   // the first time it comes with one track marked, and the rest is one click away
   const all = page.locator('[data-write-all]')
@@ -838,6 +844,7 @@ test('a new track: prepared, sections, questions, written, «Completo» - stays 
   await expect(screen(page)).toBeVisible()
   await page.locator('[data-see-ready]').click()
   await expect(row).toBeVisible({ timeout: LONG })
+  await compared(page)
   // some yes and some no: only this one is written
   if (await all.count()) await all.click()
   const marks = page.locator('[data-write-mark]:checked')
@@ -913,6 +920,28 @@ async function loopsUpToDate(page: Page): Promise<Loops> {
   }
   return state
 }
+
+test('the write screen lists the saved plans at once and can write only once Rekordbox has been read', async ({ page }) => {
+  await home(page)
+  let answer = (): void => {}
+  const held = new Promise<void>((go) => { answer = go })
+  await page.route('**/api/rekordbox-review/write-screen', async (r) => { await held; await r.continue() })
+  await page.locator('[data-count="listos"]').click()
+  const rows = page.locator('[data-write-row]')
+  await expect(rows.first()).toBeVisible()
+  await expect(page.locator('[data-write-comparing]')).toContainText('Comparando con lo que ya tiene Rekordbox')
+  await expect(page.locator('[data-write-confirm]')).toBeDisabled()
+  await expect(page.locator('[data-write-confirm]')).toHaveText('Comparando…')
+  await expect(rows.first().locator('[data-write-mark]')).toBeDisabled()
+  await expect(rows.first().locator('[data-write-strip]')).toHaveAttribute('aria-label', /Colores de principio a fin: \S/)
+  const places = async (): Promise<Array<[string | null, number]>> => Promise.all((await rows.all()).slice(0, 4).map(async (r): Promise<[string | null, number]> => [await r.getAttribute('data-write-row'), Math.round((await r.boundingBox())!.y)]))
+  await page.waitForTimeout(1500) // the screen's own entrance has finished
+  const before = await places()
+  answer()
+  await compared(page)
+  await expect(page.locator('[data-rekordbox-state]')).toContainText('Rekordbox está cerrado')
+  if (!(await page.locator('[data-write-first]').count())) expect(await places(), 'nothing moved when the comparison arrived').toEqual(before)
+})
 
 test('only the loop playlists behind: who enters and who leaves is on screen before the button, and that is what gets written', async ({ page }) => {
   // a track the rule can judge (all its sections marked) is what can be put into a playlist by hand

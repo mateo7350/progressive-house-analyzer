@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import type { LoopWriteReport, WriteTrack } from '../../src/api/reviewSchemas'
 import {
+  arrivals, pendingRow,
   changeLines, frozenIds, initialMarked, labelPlaces, loopColour, onlyPlaylistRows, playlistLine, playlistsDue, segments, slidingSegments, whenWords, isNewCue, previewStrip } from '../../src/prepare/writeScreenLogic'
 
 let passed = 0
@@ -14,6 +15,16 @@ function test(name: string, fn: () => void): void {
 const track = (contentId: string, over: Partial<WriteTrack> = {}): WriteTrack => ({
   key: `k${contentId}`, contentId, name: contentId, status: 'WOULD_WRITE', reasons: [], durationMs: 100_000, kind: 'new',
   today: { strip: [], sections: [] }, after: { strip: [{ ms: 0, color: 'green' }], sections: [] }, changes: [], sectionChanges: [], cueCount: 1, sectionCount: 0, ...over,
+})
+
+test('before Rekordbox is read a row is the saved plan; a track that arrives later goes at the end', () => {
+  const row = pendingRow({ key: '7', contentId: '7', name: 'A', durationMs: 1000, planStrip: [{ ms: 0, color: 'blue' }] })
+  assert.deepEqual([row.status, row.after.strip.length, row.durationMs], ['WOULD_WRITE', 1, 1000])
+  assert.deepEqual(pendingRow({ key: '8', contentId: null, name: 'B', planStrip: null }).after.strip, [])
+  const order: string[] = []
+  assert.deepEqual(arrivals(order, ['b', 'a']), ['b', 'a'])
+  assert.deepEqual(arrivals(order, ['a', 'c', 'b']), ['c'])
+  assert.deepEqual(order, ['b', 'a', 'c'])
 })
 
 test('each cue paints until the next one, and the last one to the end of the track', () => {

@@ -71,6 +71,20 @@ async function main() {
     assert.equal(ok.ok, true)
   })
 
+  await test('what the write screen showed stands for a preview only when Python says it compares the cues itself', async () => {
+    const screen = (oneRead: boolean) => ({ ok: true, tracks: [{ key: '1', stateHash: 'h1' }], ...(oneRead ? { oneRead: true } : {}) })
+    const send = { keys: ['1'], previewHashes: { '1': 'h1' }, confirm: true, shownCues: { '1': 'abc123' } }
+    const old = makeHandler({ 'write-screen': screen(false) })
+    await old.handler.handle('POST', '/api/rekordbox-review/write-screen', q(), { keys: ['1'] })
+    assert.equal((await old.handler.handle('POST', '/api/rekordbox-review/write', q(), send))!.status, 409)
+    const one = makeHandler({ 'write-screen': screen(true) })
+    await one.handler.handle('POST', '/api/rekordbox-review/write-screen', q(), { keys: ['1'] })
+    one.tick(60 * 60_000) // the screen left open for an hour: the cues are compared at write time, so it still counts
+    await one.handler.handle('POST', '/api/rekordbox-review/write', q(), send)
+    assert.deepEqual(one.calls.at(-1), { command: 'write', payload: { keys: ['1'], planFingerprints: { '1': 'h1' }, confirm: true, shownCues: { '1': 'abc123' } } })
+    assert.equal((await one.handler.handle('POST', '/api/rekordbox-review/write', q(), { ...send, shownCues: { '1': 7 } }))!.status, 400)
+  })
+
   await test('write is refused (and Python never called) without a preview', async () => {
     const { handler, calls } = makeHandler()
     const res = await handler.handle('POST', '/api/rekordbox-review/write', q(), { keys: ['165172491'] })

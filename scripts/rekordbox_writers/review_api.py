@@ -51,6 +51,7 @@ import review_rows_v1 as rrw  # noqa: E402
 import harm_plan_store_v1 as hps  # noqa: E402
 import track_fingerprint_v1 as tf  # noqa: E402
 import harm_write_v1 as hw  # noqa: E402
+import harm_write_v2 as hw2  # noqa: E402
 import review_questions_v1 as rqv  # noqa: E402
 import rekordbox_adapter_v1 as radapt  # noqa: E402
 import harm_grid_export_v1 as hgx  # noqa: E402
@@ -265,6 +266,8 @@ def cmd_review_list(req: dict) -> dict:
     with no vigente HARM plan shows its status (pendiente_de_reanalisis/desactualizado/fallo), never a
     crash and never a guess from an old scheme."""
     perf.count("list_built")
+    if _new_writer():
+        hw2.finish_interrupted_write(DB)
     sha_before = sync.sha256(DB)
     db, tables, pid = _open_db()
     out = []
@@ -312,6 +315,9 @@ def cmd_review_list(req: dict) -> dict:
             e["key"] = _harm_key(content_id, t.get("path"))
             e["source"] = t.get("source")
             e["inRekordbox"] = in_rekordbox
+            # «Listos para escribir» draws a ready track's row from its saved plan, before Rekordbox is read again
+            e["planStrip"] = _planned_cues(str(content_id)) if in_rekordbox and e.get("wouldWrite") else None
+            e["durationMs"] = None if e["planStrip"] is None else int(getattr(tr, "Length", 0) or 0) * 1000
             out.append(e)
         rows.save()
         groups, membership, available = _read_groups(db, tables, pid, _group_tracks(out))
@@ -377,20 +383,29 @@ def cmd_unanalyzed_tracks(req: dict) -> dict:
     return {"ok": True, "rekordboxOpen": bool(pid()), "available": True, "tracks": tracks}
 
 
-def _resolve(db, tables, key: str):
-    """2026-11-02 (Paso b): HARM-only track lookup via harm_review_v1.known_tracks() - never all_plans()
-    (deleted with the old H/V/R/M/V/R reconstruction machinery)."""
+def _resolve_many(db, tables, keys: list[str]) -> dict[str, dict]:
+    """{key: track} for every key, reading the known tracks once (harm_review_v1.known_tracks()). A track that lives in
+    Rekordbox is addressed by ContentID. UNKNOWN_TRACK as soon as one key is not known."""
     tracks = hrv.known_tracks(sync, ft.forgotten_keys(), _dedupe_by_path, content_id_by_path=hrv.content_ids_by_path(db.session, tables),
                               names=hrv.names_by_content_id(db.session, tables))
+    by_id: dict[str, dict] = {}
     for t in tracks:
-        if t.get("content_id") and str(t["content_id"]) == key:
-            return t
-    for t in tracks:  # new/dev tracks that already live in Rekordbox are addressed by ContentID
-        if not t.get("content_id"):
-            tr, err = sync._find_track(db.session, tables, t)
-            if tr is not None and str(tr.ID) == key:
-                return t
-    raise ApiError("UNKNOWN_TRACK", "No conozco ese track.")
+        if t.get("content_id"):
+            by_id.setdefault(str(t["content_id"]), t)
+    found = {k: by_id[k] for k in keys if k in by_id}
+    if any(k not in found for k in keys):
+        for t in tracks:  # new/dev tracks that already live in Rekordbox
+            if not t.get("content_id"):
+                tr, err = sync._find_track(db.session, tables, t)
+                if tr is not None and str(tr.ID) in keys:
+                    found.setdefault(str(tr.ID), t)
+    if any(k not in found for k in keys):
+        raise ApiError("UNKNOWN_TRACK", "No conozco ese track.")
+    return found
+
+
+def _resolve(db, tables, key: str):
+    return _resolve_many(db, tables, [key])[key]
 
 
 def cmd_preview(req: dict) -> dict:
@@ -827,6 +842,8 @@ def cmd_write(req: dict) -> dict:
     # as the preview showed it. Both phases refuse when the plan changed since (a recompute, a new decision, a grid
     # change), and the real write (confirm) refuses outright without them.
     fingerprints = {str(k): v for k, v in (req.get("planFingerprints") or {}).items()}
+    if req.get("confirm") and _new_writer():
+        return _write_with_one_read(req, keys, fingerprints)
     db, tables, pid = _open_db()
     try:
         _need_closed_for_write(pid)
@@ -885,6 +902,70 @@ def cmd_write(req: dict) -> dict:
         # "unchanged" only when checked by the writer, or when it never got as far as writing
         return {"ok": False, "error": "WRITE_FAILED", "message": str(exc)[:400],
                 "unchanged": getattr(exc, "pha_unchanged", "write" not in reached)}
+    return _write_answer(results)
+
+
+def _new_writer() -> bool:
+    """harm_write_v2 instead of harm_write_v1's own reads and transaction: only in a test copy, until mate OKs it."""
+    return os.environ.get("PHA_NEW_WRITER") == "1" and bool(os.environ.get("PHA_SANDBOX_DIR"))
+
+
+def _write_with_one_read(req: dict, keys: list[str], fingerprints: dict) -> dict:
+    """cmd_write's confirmed write through harm_write_v2: the same refusals in the same words, Rekordbox read once. What
+    was shown is checked on the locked database, so nothing can change between the check and the write."""
+    db, tables, pid = _open_db()
+    try:
+        _need_closed_for_write(pid)
+        tracks = _resolve_many(db, tables, keys)
+    finally:
+        _close(db)
+    ids = {k: str(t["content_id"]) for k, t in tracks.items() if t.get("content_id")}
+    content_ids = [ids[k] for k in keys if k in ids]
+    if not _first_real_write_reviewed():
+        if str(req.get("literalConfirmation") or "").strip().lower() != "escribir":
+            raise ApiError("LITERAL_CONFIRMATION_REQUIRED", TXT.review_api.para_la_primera_escritura_real)
+        if not req.get("confirmedRekordboxBackup"):
+            raise ApiError("REKORDBOX_BACKUP_REQUIRED", TXT.review_api.confirma_que_hiciste_un_backup)
+        if len(content_ids) > 1:
+            raise ApiError("SINGLE_TRACK_LIMIT", TXT.review_api.hasta_confirmar_que_revisaste_el)
+    _require_fingerprints(keys, fingerprints)
+    for t in tracks.values():  # as before: the audio of each chosen track is read whole before writing
+        if t.get("content_id") and t.get("path") and Path(t["path"]).is_file():
+            sync.aid.identity(t["path"], reread=True)
+
+    def check(db, tables, adapter) -> None:
+        for k in keys:
+            t = tracks[k]
+            tr = sync._find_track(db.session, tables, t)[0] if k in ids else None
+            grid = sync.load_grid(tr)[0] if tr is not None else None
+            entry = (hrv.track_entry(ids[k], t.get("track"), t.get("path"), grid, adapter) if k in ids
+                     else {"eligible": False, "eligibilityReason": TXT.review_api.no_esta_en_rekordbox})
+            if k in ids and entry.get("stateHash") != fingerprints[k]:
+                raise ApiError("PLAN_CHANGED", TXT.review_api.el_plan_de_cambio_desde(t.get("track") or k))
+            if not entry["eligible"]:
+                raise ApiError("PLAN_CHANGED", f"{t.get('track') or k}: {entry['eligibilityReason']}")
+
+    reached: list[str] = []
+
+    def progress(phase: str, content_id: str | None = None) -> None:
+        reached.append(phase)
+        _report_progress(phase, content_id)
+
+    shown = {ids[k]: v for k, v in (req.get("shownCues") or {}).items() if k in ids}
+    try:
+        results = hw2.write(content_ids, shown=shown, check=check, progress=progress)
+    except ApiError:
+        raise
+    except hw2.ShownCuesChanged as exc:
+        changed = next((tracks[k].get("track") or k for k, cid in ids.items() if cid in exc.content_ids), "")
+        raise ApiError("PLAN_CHANGED", TXT.review_api.el_plan_de_cambio_desde(changed)) from None
+    except Exception as exc:
+        return {"ok": False, "error": "WRITE_FAILED", "message": str(exc)[:400],
+                "unchanged": getattr(exc, "pha_unchanged", "write" not in reached)}
+    return _write_answer(results)
+
+
+def _write_answer(results: dict) -> dict:
     written = {k: v for k, v in results.items() if v["status"] == "WRITTEN"}
     pendientes = {k: v for k, v in results.items() if v["status"] != "WRITTEN"}
     return {"ok": True, "dryRun": False, "results": results, "writtenCount": len(written),
@@ -902,20 +983,26 @@ def cmd_write_screen(req: dict) -> dict:
     """What "Listos para escribir" draws, read-only: for each track, its cues today, how they will be after the write
     and what changes. All of it comes out of ONE harm_write_v1 planning, the same one the write runs."""
     keys = [str(k) for k in req.get("keys") or []]
+    if _new_writer():
+        hw2.finish_interrupted_write(DB)
     db, tables, pid = _open_db()
     try:
-        chosen, lengths = {}, {}
-        for k in keys:
-            t = _resolve(db, tables, k)
+        chosen, lengths, hashes = {}, {}, {}
+        for k, t in _resolve_many(db, tables, keys).items():
             if t.get("content_id"):
                 cid = str(t["content_id"])
                 chosen[cid] = (k, t.get("track"))
                 tr, _err = sync._find_track(db.session, tables, t)
                 lengths[cid] = int(getattr(tr, "Length", 0) or 0) * 1000
+                if _new_writer() and tr is not None:  # the value the write is checked against: of what is shown now
+                    plan = (hps.load(cid) or {}).get("plan")
+                    if plan and not plan.get("blocked"):
+                        hashes[cid] = hrv.plan_state(cid, plan, sync.load_grid(tr)[0])[1]
     finally:
         _close(db)
     adapter = radapt.RealRekordboxAdapter(DB)
-    adapter.prefetch_memory_cues(chosen)
+    adapter.prefetch_memory_cues(chosen)  # one query each for all the tracks, never one connection per track
+    adapter.prefetch_hot_cues(chosen)
     results = hw.preview_real_write(list(chosen), adapter=adapter, db_path=DB)
     out = []
     for cid, (key, name) in chosen.items():
@@ -927,8 +1014,9 @@ def cmd_write_screen(req: dict) -> dict:
                               or snapshot.get("cues") or snapshot.get("hot_cues"))
         out.append({"key": key, "contentId": cid, "name": name, "status": result["status"],
                     "reasons": result.get("reasons", []), "durationMs": lengths.get(cid, 0),
+                    "shown": hw2.shown_signature(result), **({"stateHash": hashes[cid]} if cid in hashes else {}),
                     **wsv.track_view(memory, hot, plan, written_before, _colour_name, snapshot.get("hot_cues") or [])})
-    return {"ok": True, "tracks": out, "rekordboxOpen": bool(pid())}
+    return {"ok": True, "tracks": out, "rekordboxOpen": bool(pid()), **({"oneRead": True} if _new_writer() else {})}
 
 
 def cmd_rekordbox_open(req: dict) -> dict:
@@ -982,7 +1070,7 @@ def cmd_undo_write(req: dict) -> dict:
         _need_closed_for_write(pid)
     finally:
         _close(db)
-    result = hw.undo_recorded_write(DB, str(req.get("writtenAt") or ""))
+    result = (hw2.undo if _new_writer() else hw.undo_recorded_write)(DB, str(req.get("writtenAt") or ""))
     if result.get("reason") == "BLOCKED_REKORDBOX_OPEN":
         raise ApiError("REKORDBOX_OPEN", TXT.review_api.cerra_rekordbox_para_deshacer)
     if result.get("reason") == "NOTHING_TO_UNDO":

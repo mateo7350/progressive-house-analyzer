@@ -18,7 +18,7 @@ import type { ReviewState } from './reviewState'
 import type { ReviewEntry } from './reviewLogic'
 import { UndoDialog, useLastWrite } from './UndoLastWrite'
 import { Playlists, Strip, Tick, WriteRow } from './WriteRow'
-import { frozenIds, initialMarked, isWritable, onlyPlaylistRows, playlistLine, playlistsDue, segments, whenWords } from './writeScreenLogic'
+import { arrivals, frozenIds, initialMarked, isWritable, onlyPlaylistRows, pendingRow, playlistLine, playlistsDue, segments, whenWords } from './writeScreenLogic'
 
 const t = T.prepare.writeScreen
 const POLL_MS = 150
@@ -38,6 +38,8 @@ interface Props {
   onUndone: () => void
   /** «Ver qué me falta». */
   onMissing: () => void
+  /** tracks PHA is still preparing: they appear here, unmarked, when done */
+  preparing: number
 }
 
 type Run =
@@ -72,8 +74,14 @@ function RekordboxState({ open }: { open: boolean }) {
   )
 }
 
-export default function WriteScreen({ tracks, nothingNewWritten, review, onBack, onOpen, onUndone, onMissing }: Props) {
+export default function WriteScreen({ tracks, preparing, nothingNewWritten, review, onBack, onOpen, onUndone, onMissing }: Props) {
   const [data, setData] = useState<WriteTrack[] | null>(null)
+  /** the writer takes what was shown from this screen, with no read in between */
+  const [oneRead, setOneRead] = useState(false)
+  /** keys in the order they appeared here */
+  const order = useRef<string[]>([])
+  /** the list has been shown (even empty): what comes after is an arrival */
+  const opened = useRef(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   /** What the person unmarked. null = not chosen yet: the default applies. */
   const [unmarked, setUnmarked] = useState<Set<string> | null>(null)
@@ -101,15 +109,23 @@ export default function WriteScreen({ tracks, nothingNewWritten, review, onBack,
     if (writing) return
     let live = true
     const wanted = latest.current.tracks.map((e) => e.key)
-    if (!wanted.length) { setData([]); setLoadError(null); return }
+    if (!wanted.length) {
+      setData([]); setLoadError(null)
+      if (review.loaded) { opened.current = true; setUnmarked((chosen) => chosen ?? new Set()) }
+      return
+    }
     void reviewApi.writeScreen(wanted).then((res) => {
       if (!live) return
       if (!res.ok) { setLoadError(res.message); return }
       setLoadError(null)
+      const listedBefore = opened.current
+      opened.current = true
+      const arrived = arrivals(order.current, res.data.tracks.map((x) => x.key))
       setData(res.data.tracks)
+      setOneRead(res.data.oneRead === true)
       setRekordboxOpen(res.data.rekordboxOpen)
       setUnmarked((chosen) => {
-        if (chosen) return chosen
+        if (chosen) return listedBefore && arrived.length ? new Set([...chosen, ...arrived]) : chosen  // arrives unmarked
         const fromNewMusic = (key: string) => latest.current.tracks.find((e) => e.key === key)?.source === 'new'
         const marked = initialMarked(res.data.tracks, latest.current.nothingNewWritten, fromNewMusic, latest.current.ownCues)
         setFirstTime(marked.size < res.data.tracks.filter(isWritable).length)
@@ -120,25 +136,31 @@ export default function WriteScreen({ tracks, nothingNewWritten, review, onBack,
   }, [keys, reads, writing])
 
   const written = run.at === 'done' ? run.keys : []
+  const comparing = data === null && !loadError
   const rows = useMemo(() => {
     const listed = new Set(tracks.map((e) => e.key))
-    return (data ?? []).filter((x) => (writing || listed.has(x.key)) && !written.includes(x.key))
-  }, [data, tracks, writing, written.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+    // until Rekordbox has been read, the list is the saved plans
+    const all = data ?? (loadError ? [] : tracks.map(pendingRow))
+    const at = (key: string) => { const i = order.current.indexOf(key); return i < 0 ? order.current.length : i }
+    return all.filter((x) => (writing || listed.has(x.key)) && !written.includes(x.key)).sort((a, b) => at(a.key) - at(b.key))
+  }, [data, loadError, tracks, writing, written.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   const marked = useMemo(() => new Set(rows.filter((x) => isWritable(x) && !unmarked?.has(x.key)).map((x) => x.key)), [rows, unmarked])
 
   // ---- the loop playlists, with the marked tracks ----
   const frozen = frozenIds(rows, marked)
   const listed = rows.map((x) => x.contentId)
   const loopsOf = JSON.stringify([frozen, listed, reads])
+  // asked at the same time as the comparison, with the listed tracks: the button does not wait for one and then the other
+  const nothingListed = data === null && listed.length === 0
   useEffect(() => {
-    if (data === null || writing) return
+    if (nothingListed || writing) return
     let live = true
     const [f, l] = JSON.parse(loopsOf) as [string[], string[]]
     void reviewApi.loopPlaylistsWrite(null, true, { frozen: f, listed: l }).then((r) => {
       if (live) setLoops(r.ok ? { of: loopsOf, report: r.data } : { of: loopsOf, failed: r.message })
     })
     return () => { live = false }
-  }, [loopsOf, data === null, writing]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loopsOf, nothingListed, writing]) // eslint-disable-line react-hooks/exhaustive-deps
   const loopsNow = loops?.of === loopsOf ? loops : null
   // while writing, and after a write that failed, the playlists shown stay the ones that were on screen
   const keepShowing = writing || run.at === 'failed'
@@ -168,6 +190,9 @@ export default function WriteScreen({ tracks, nothingNewWritten, review, onBack,
   const write = async (): Promise<void> => {
     const chosen = rows.filter((x) => marked.has(x.key))
     const chosenKeys = chosen.map((x) => x.key)
+    const shown = oneRead && chosen.every((x) => x.stateHash && x.shown)
+      ? { hashes: Object.fromEntries(chosen.map((x) => [x.key, x.stateHash!])), cues: Object.fromEntries(chosen.map((x) => [x.key, x.shown!])) }
+      : undefined
     const plan = due ? report : null
     const kept = frozen
     setBackupOk(false) // the next write asks again
@@ -179,7 +204,7 @@ export default function WriteScreen({ tracks, nothingNewWritten, review, onBack,
     let skipped: string[] = []
     if (chosen.length) {
       const stop = await followWrite((phase, verified) => setRun((r) => (r.at === 'writing' ? { ...r, phase, verified } : r)))
-      const res = await review.writeKeys(chosenKeys)
+      const res = await review.writeKeys(chosenKeys, shown)
       await stop()
       if (!res.ok) { setRun({ at: 'failed', message: res.message, unchanged: res.unchanged }); setReads((n) => n + 1); return }
       count = res.response.writtenCount
@@ -195,6 +220,7 @@ export default function WriteScreen({ tracks, nothingNewWritten, review, onBack,
       playlists = res.ok ? { ok: true, message: '' } : { ok: false, message: res.message }
       if (!res.ok && !chosen.length) { setRun({ at: 'failed', message: res.message, unchanged: PLAYLISTS_UNTOUCHED.has(res.error) }); setReads((n) => n + 1); return }
     }
+    order.current = order.current.filter((k) => !chosenKeys.includes(k)) // one that comes back is an arrival
     setUnmarked(new Set())
     setRun({ at: 'done', written: count, keys: chosenKeys, skipped, playlists })
     setReads((n) => n + 1)
@@ -217,10 +243,11 @@ export default function WriteScreen({ tracks, nothingNewWritten, review, onBack,
   // while the track list is being read again (after a write or an undo it takes up to a minute) an empty screen is not
   // known to be empty: it says it is looking, never that there is nothing to write
   const rereading = review.loading && rows.length === 0 && others.length === 0 && run.at !== 'done'
-  const loading = !loadError && (data === null || rereading)
+  // with the saved plans already listed, the foot says what is going on; a line above would only move them
+  const loading = !loadError && ((data === null && rows.length === 0) || rereading)
   const nothing = !loading && !loadError && rows.length === 0 && others.length === 0 && !due && !!loopsNow && !loopsNow.failed
-  const canWrite = backupOk && !rekordboxOpen && !review.writing && !review.cueBusy && !!loopsNow && (marked.size > 0 || due)
-  const label = marked.size > 0 ? t.botonEscribir(marked.size) : due ? t.actualizarPlaylists : t.elegiUno
+  const canWrite = !comparing && backupOk && !rekordboxOpen && !review.writing && !review.cueBusy && !!loopsNow && (marked.size > 0 || due)
+  const label = comparing ? t.botonComparando : marked.size > 0 ? t.botonEscribir(marked.size) : due ? t.actualizarPlaylists : t.elegiUno
   const handNotes = (report?.playlists ?? []).filter((p) => p.status === 'edited_by_hand' || p.status === 'deleted_by_hand')
   const writable = rows.filter(isWritable)
 
@@ -286,7 +313,7 @@ export default function WriteScreen({ tracks, nothingNewWritten, review, onBack,
           <ul data-write-list style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             <AnimatePresence initial={false}>
               {rows.map((x) => (
-                <WriteRow key={x.key} x={x} marked={marked.has(x.key)} open={openRow === x.key}
+                <WriteRow key={x.key} x={x} comparing={comparing} marked={marked.has(x.key)} open={openRow === x.key}
                   writing={run.at === 'writing' ? (run.verified.includes(x.contentId) ? 'verified' : 'waiting') : null}
                   ownCues={ownCues(x.key)} notes={notesOf(x)}
                   playlists={<Playlists line={report ? playlistLine(report, x.contentId) : null} pending={!loopsNow && !keepShowing} nameOf={nameOf} />}
@@ -335,7 +362,9 @@ export default function WriteScreen({ tracks, nothingNewWritten, review, onBack,
             ) : (
               <>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <RekordboxState open={rekordboxOpen} />
+                  {comparing
+                    ? <span data-write-comparing role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: colors.textDim }}><span aria-hidden="true" style={{ flex: 'none', width: 20, height: 20, borderRadius: '50%', background: colors.rail }} />{t.comparando}</span>
+                    : <RekordboxState open={rekordboxOpen} />}
                   <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
                     <Checkbox data-write-backup checked={backupOk} onChange={(e) => setBackupOk(e.target.checked)} />
                     {t.hiceElBackup}
@@ -350,6 +379,8 @@ export default function WriteScreen({ tracks, nothingNewWritten, review, onBack,
           </footer>
         </section>
       )}
+
+      {preparing > 0 && run.at === 'idle' && <p data-write-preparing style={{ margin: 0, fontSize: 14, color: colors.textFaint }}>{t.preparandoMas(preparing)}</p>}
 
       <AnimatePresence>{asking && last && <UndoDialog key="undo" last={last} rekordboxOpen={rekordboxOpen} onClose={() => setAsking(false)} onDone={undoDone} />}</AnimatePresence>
     </div>
