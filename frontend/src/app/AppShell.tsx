@@ -5,6 +5,7 @@
 // Visual language: design-export-v1 "Visual System.dc.html".
 import { trackLabel } from './trackLabel'
 import { useEffect, useRef, useState } from 'react'
+import { noteSection } from './tabCrashLog'
 import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import LibraryView, { type LibraryMode } from '../library/LibraryView'
 import type { PlaylistSelection } from '../library/libraryPlaylists'
@@ -100,6 +101,7 @@ export default function AppShell() {
   const screen = section === 'settings' ? behind : section
   const covered = section === 'settings'
   useEffect(() => { setScreenCovered(covered) }, [covered])
+  useEffect(() => { noteSection(section) }, [section])
   const [collapsed, setCollapsed] = useState(false)
   // Active Mix Trainer game: full-bleed, no sidebar (design 09).
   const [inTrainerSession, setInTrainerSession] = useState(false)

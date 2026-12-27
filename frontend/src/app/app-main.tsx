@@ -2,6 +2,8 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import AppShell from './AppShell'
 import MotionRoot from './MotionRoot'
+import { openTrackNow } from './openTrackMemory'
+import { startTabCrashLog } from './tabCrashLog'
 // Mix Trainer's CDJWaveform/CDJOverview canvases (src/dj-ui/) rely on
 // .cdj-waveform-canvas/.cdj-overview-canvas { display:block; width:100%;
 // height:100% } from this stylesheet to size themselves against their
@@ -16,6 +18,8 @@ import MotionRoot from './MotionRoot'
 import '../dj-ui/poc.css'
 import './fonts/manrope.css'
 import './motion.css'
+
+startTabCrashLog(openTrackNow)
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -12,6 +12,9 @@ const attempt = <T>(read: () => T): T | null => {
   }
 }
 
+/** The track open right now, or null. */
+export const openTrackNow = (): string | null => current
+
 export function rememberOpenTrack(key: string | null): void {
   current = key
   for (const store of [() => sessionStorage, () => localStorage]) {

@@ -46,7 +46,7 @@
     "src/prepare/playlistLogic.ts",
     "src/prepare/removeTrackLogic.ts",
     "src/prepare/audioPlayerLogic.ts",
-    "src/prepare/wholeAudio.ts", "src/mix-trainer/games/game2/pivotMatchEngine.ts", "src/mix-trainer/shared/pivotMatchTypes.ts", "src/mix-trainer/shared/types.ts",
+    "src/prepare/wholeAudio.ts", "src/app/tabCrashLog.ts", "src/mix-trainer/games/game2/pivotMatchEngine.ts", "src/mix-trainer/shared/pivotMatchTypes.ts", "src/mix-trainer/shared/types.ts",
     "src/dj-ui/waveformSource.ts",
     "src/api/*.ts",
     "src/prepare/sectionGroundTruth.ts",

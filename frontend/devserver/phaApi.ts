@@ -11,6 +11,7 @@ import { createLocalFileImportApi } from './localFileImportPlugin'
 import { createLibraryWaveformPreviewApi } from './localAudioPreview'
 import { createReviewApi, type ReviewApiOptions } from './rekordboxReviewPlugin'
 import { createRequestGuard } from './requestGuard'
+import { createTabCrashApi } from './tabCrashApi'
 import type { SubsonicCredentials } from './subsonicClient'
 import { createTrackRegistryProxyApi } from './trackRegistryProxyPlugin'
 import { SendToRekordboxQueueWorker } from './sendToRekordboxQueueWorker'
@@ -94,6 +95,7 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
       res.end(JSON.stringify({ app: 'pha', mode: options.mode ?? 'vite', pid: process.pid }))
     },
+    createTabCrashApi(),
     createBandcampProxyApi(options.subsonicCreds),
     createLocalFileImportApi(),
     createLibraryWaveformPreviewApi(),
