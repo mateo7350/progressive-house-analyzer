@@ -187,8 +187,9 @@ export default function InlineAudioPlayer({
           if (audio && duration > 0) audio.currentTime = (Number(e.target.value) / 1000) * duration
         }}
       />
-      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', flex: 'none' }}>
-        {loading ? '…' : `${fmt(current)} / ${fmt(duration)}`}
+      {/* «…» only before there is anything to show: moving inside the preview changes nothing here */}
+      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', flex: 'none', minWidth: 64, textAlign: 'right' }}>
+        {loading && duration <= 0 ? '…' : `${fmt(current)} / ${fmt(duration)}`}
       </span>
       <button
         onClick={() => cyclePlaybackRate()}

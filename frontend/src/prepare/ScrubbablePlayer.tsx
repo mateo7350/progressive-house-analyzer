@@ -5,6 +5,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { Pause, Play } from 'lucide-react'
 import { colors } from '../app/theme'
 import { formatTime, isValidDuration, seekBarToTime, seekBarValue, SEEK_BAR_MAX } from './audioPlayerLogic'
+import { useWholeAudio } from './wholeAudio'
 import { applyPlaybackRate, cyclePlaybackRate, playbackRateLabel } from '../app/playbackRate'
 import { usePlaybackRate } from '../app/usePlaybackRate'
 import LoadingIndicator from '../app/LoadingIndicator'
@@ -42,6 +43,8 @@ interface Props {
   bare?: boolean
 }
 
+const NOTICE_AFTER_MS = 400
+
 const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function ScrubbablePlayer({ src, duration: knownDuration, startAt = 0, onPlayingChange, onTimeUpdate, bare = false }, handleRef) {
   const ref = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -55,6 +58,15 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   const playPromiseRef = useRef<Promise<void> | null>(null)
   const wantsPlayRef = useRef(false)
   const soughtRef = useRef(false) // someone already placed the playhead in this source: startAt must not move it
+  const pendingSeekRef = useRef<number | null>(null) // placed before the audio arrived: applied when it does
+  const file = useWholeAudio(src)
+  // said only when a play was asked for and the audio is still not there a moment later
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (!preparing) return
+    const id = setTimeout(() => setLate(true), NOTICE_AFTER_MS)
+    return () => { clearTimeout(id); setLate(false) }
+  }, [preparing])
 
   // Playback speed (x1 / x1.5 / x2): shared by every player and kept outside this component, so a new question or cue
   // (a remount, or a new `src`) keeps the speed that was chosen. Re-applied on every source load, since the browser
@@ -70,6 +82,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
     if (lastSrcRef.current === src) return
     lastSrcRef.current = src
     soughtRef.current = false
+    pendingSeekRef.current = null
     setPlaying(false)
     setCurrent(0)
     setBrowserDuration(0)
@@ -103,36 +116,38 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   }
   /** play(), but deferred to `canplay` (see the <audio onCanPlay> below) if the element isn't there yet. */
   const requestPlay = (a: HTMLAudioElement) => {
+    if (!a.paused) return // already playing: a jump goes on from the new place by itself
     if (a.readyState >= 3) safePlay(a)
     else {
       wantsPlayRef.current = true
-      setPreparing(true)
+      // right after a jump the element is briefly "not ready" with the audio already here: nothing to announce
+      setPreparing(a.readyState === 0)
     }
+  }
+  const place = (a: HTMLAudioElement, seconds: number) => {
+    const target = Math.max(0, seconds)
+    soughtRef.current = true
+    pendingSeekRef.current = a.readyState === 0 ? target : null
+    a.currentTime = target
+    setCurrent(target) // instant feedback; the next `timeupdate` will confirm it
   }
 
   useImperativeHandle(handleRef, () => ({
     seekTo: (seconds: number) => {
       const a = ref.current
       if (!a) return
-      const target = Math.max(0, seconds)
-      soughtRef.current = true
-      a.currentTime = target
-      setCurrent(target) // instant feedback; the next `timeupdate` will confirm it
+      place(a, seconds)
       requestPlay(a)
     },
     seekToSilent: (seconds: number) => {
       const a = ref.current
-      if (!a) return
-      const target = Math.max(0, seconds)
-      soughtRef.current = true
-      a.currentTime = target
-      setCurrent(target)
+      if (a) place(a, seconds)
     },
     pause: () => {
       const a = ref.current
       if (a) safePause(a)
     },
-    getCurrentTime: () => ref.current?.currentTime ?? 0,
+    getCurrentTime: () => pendingSeekRef.current ?? ref.current?.currentTime ?? 0,
   }), [])
 
   const toggle = () => {
@@ -149,7 +164,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
   }
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative' }}>
       {!bare && <>
       <Button
         onClick={toggle}
@@ -171,7 +186,12 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
         {formatTime(current)} / {formatTime(duration)}
       </span>
       </>}
-      {preparing && <LoadingIndicator label={T.prepare.scrubbablePlayer.preparandoAudio} />}
+      {/* out of the flow: it never pushes the screen */}
+      {preparing && late && (
+        <span data-audio-loading style={{ position: 'absolute', left: 0, pointerEvents: 'none', whiteSpace: 'nowrap', ...(bare ? { bottom: '100%' } : { top: '100%' }) }}>
+          <LoadingIndicator label={T.prepare.scrubbablePlayer.preparandoAudio} />
+        </span>
+      )}
       {!bare && <button
         onClick={() => cyclePlaybackRate()}
         aria-label={T.prepare.scrubbablePlayer.velocidadDeReproduccion(playbackRateLabel(rate))}
@@ -184,7 +204,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       </button>}
       <audio
         ref={ref}
-        src={src}
+        src={file}
         preload="metadata"
         onPlay={() => {
           setPlaying(true)
@@ -202,7 +222,9 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
         onLoadedMetadata={(e) => {
           applyPlaybackRate(e.currentTarget, rate)
           setBrowserDuration(e.currentTarget.duration)
-          if (startAt > 0 && !soughtRef.current) e.currentTarget.currentTime = startAt
+          if (pendingSeekRef.current !== null) e.currentTarget.currentTime = pendingSeekRef.current
+          else if (startAt > 0 && !soughtRef.current) e.currentTarget.currentTime = startAt
+          pendingSeekRef.current = null
         }}
         onCanPlay={(e) => { if (wantsPlayRef.current) safePlay(e.currentTarget) }}
         // audio that cannot be loaded must not leave a play request (and its "Preparando audio…") waiting forever

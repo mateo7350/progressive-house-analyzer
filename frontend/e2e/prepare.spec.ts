@@ -145,6 +145,8 @@ test.afterEach(async ({ page }) => {
 test.beforeAll(() => {
   if (!existsSync(join(SANDBOX, '.gate_sandbox'))) throw new Error('the sandbox marker is missing: this is not the quality-gate sandbox')
   rmSync(DECISIONS, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
+  // marks taken and not saved by an earlier run would show on the track a test picks
+  rmSync(join(SANDBOX, 'data', 'section_drafts'), { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
   mkdirSync(DECISIONS, { recursive: true })
   for (const f of readdirSync(DECISIONS_SOURCE)) cpSync(join(DECISIONS_SOURCE, f), join(DECISIONS, f), { recursive: true })
 })
@@ -373,6 +375,64 @@ test('out-of-date plan: a recalculation that fails says why and can be retried; 
   await expect(page.locator('[data-track-name]')).not.toHaveText(name)
 })
 
+// -------------------------------------------------------------------------------------------- moving inside a track
+test('moving inside a track: its audio is asked for once, nothing is announced and nothing moves', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (r) => { if (r.url().includes('/cue-audio')) asked.push(r.url()) })
+  // the audio is held back first: the notice is then the only thing that may appear, and it takes no room
+  let release!: () => void
+  const held = new Promise<void>((done) => { release = done })
+  await page.route('**/api/rekordbox-review/cue-audio**', async (route) => { await held; await route.continue() })
+  await home(page)
+  const t = await freshTrack(page, (x) => x.sectionsState !== 'completas')
+  await openTrack(page, t)
+  const step = page.locator('[data-sections-step]')
+  await expect(step.getByText(/^0:00 de/)).toBeVisible({ timeout: 120_000 })
+  const player = step.locator('[data-track-player]')
+  await expect(player.locator('[data-rail="overview"]')).toBeVisible({ timeout: 120_000 })
+  const place = async (): Promise<string> => JSON.stringify([await player.boundingBox(), await player.locator('[data-rail="overview"]').boundingBox()])
+  const still = await place()
+  await step.locator('[data-play]').click()
+  await expect(page.locator('[data-audio-loading]'), 'a slow first load is said').toBeVisible()
+  expect(await place(), 'without pushing anything').toBe(still)
+  release()
+  await expect(playing(page)).toHaveAttribute('data-playing', 'true', { timeout: 120_000 })
+  await expect(page.locator('[data-audio-loading]')).toHaveCount(0)
+
+  await page.evaluate(() => {
+    const w = window as unknown as { announced: number }
+    w.announced = 0
+    new MutationObserver(() => { if (document.querySelector('[data-audio-loading]')) w.announced++ }).observe(document.body, { childList: true, subtree: true })
+  })
+  const move = async (): Promise<void> => {
+    await nothingFocused(page)
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press(i < 8 ? 'ArrowRight' : 'ArrowLeft')
+      await page.waitForTimeout(i % 3 === 0 ? 500 : 40) // some of them one right after the other
+    }
+    const b = (await player.locator('[data-rail="overview"]').boundingBox())!
+    await page.mouse.click(b.x + b.width * 0.85, b.y + b.height / 2) // far from what has been heard
+    await page.mouse.move(b.x + b.width * 0.6, b.y + b.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width * 0.15, b.y + b.height / 2, { steps: 12 })
+    await page.mouse.up()
+    await page.waitForTimeout(1000)
+  }
+  await move()
+  await expect(playing(page), 'it goes on playing').toHaveAttribute('data-playing', 'true')
+  await nothingFocused(page)
+  await page.keyboard.press('Space')
+  await expect(playing(page)).toHaveAttribute('data-playing', 'false')
+  await move()
+  await expect(playing(page), 'moving while paused does not start it').toHaveAttribute('data-playing', 'false')
+  await nothingFocused(page)
+  await page.keyboard.press('Space')
+  await expect(playing(page)).toHaveAttribute('data-playing', 'true')
+  expect(await page.evaluate(() => (window as unknown as { announced: number }).announced), 'no notice while moving').toBe(0)
+  expect(await place()).toBe(still)
+  expect(asked, 'the audio of the track was asked for once').toHaveLength(1)
+})
+
 // -------------------------------------------------------------------------------------------- the track and its menu
 test('sections: listen, jump, mark, «No tiene», «Cambiar», marks too close, the keys, and marks not saved yet survive leaving and reloading', async ({ page }) => {
   const saved: Array<{ items: Array<{ answer: string }> }> = []
@@ -421,10 +481,10 @@ test('sections: listen, jump, mark, «No tiene», «Cambiar», marks too close, 
   await page.locator('[data-back]').click()
   await expect(page.locator('[data-sections-step]')).toHaveCount(0)
   await openTrack(page, t)
-  await expect.poll(statuses).toEqual(marked)
+  await expect.poll(statuses, { timeout: 60_000 }).toEqual(marked)
   await page.reload()
   await expect(page.locator('[data-sections-step]'), 'back on the same track and step').toBeVisible({ timeout: LONG })
-  await expect.poll(statuses).toEqual(marked)
+  await expect.poll(statuses, { timeout: 60_000 }).toEqual(marked) // they show once the track's plan has been read again
   await expect(at).toHaveText(/^0:00 de/, { timeout: 120_000 })
 
   await nothingFocused(page)

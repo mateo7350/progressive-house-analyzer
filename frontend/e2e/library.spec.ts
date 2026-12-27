@@ -100,6 +100,9 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
   }
   // the rail seeks the audio element: until it is ready (the full track is transcoded first) a press cannot move anything
   await expect.poll(() => page.evaluate(() => (document.querySelector('[data-track-detail] audio') as HTMLAudioElement | null)?.readyState ?? 0), { message: 'the audio of the track is ready', timeout: 120_000 }).toBeGreaterThanOrEqual(3)
+  // the track's audio is here: moving inside it asks the server for nothing more
+  const askedAgain: string[] = []
+  page.on('request', (r) => { if (r.url().includes('/cue-audio')) askedAgain.push(r.url()) })
   const before = await position()
   await rail.scrollIntoViewIfNeeded()
   const b = (await rail.boundingBox())!
@@ -117,6 +120,9 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
   // the player: its own seek bar, play/pause and speed
   await seekBar.fill('800')
   await expect.poll(async () => Math.abs((await position()) - duration * 0.8), 'the seek bar moves the position').toBeLessThan(duration * 0.05)
+  await page.waitForTimeout(500)
+  expect(askedAgain, 'no audio asked for while moving').toEqual([])
+  await expect(detail.locator('[data-audio-loading]')).toHaveCount(0)
   await detail.getByRole('button', { name: 'Pausar' }).click().catch(() => undefined)
   const play = detail.getByRole('button', { name: /^(Reproducir|Pausar)$/ })
   const label0 = await play.getAttribute('aria-label')
