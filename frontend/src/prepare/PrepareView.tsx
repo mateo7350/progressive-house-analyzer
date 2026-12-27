@@ -50,12 +50,14 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   const loading = !review.loaded || !dudas.loaded
 
   // While the list is on screen nothing moves under the mouse: a row stays where it was (a calculation that finishes would
-  // change its step, and so its place) and a new one goes to the end. Coming back to the list orders it again.
+  // change its step, and so its place) and a new one goes to the end. Coming back to the list orders it again, and so
+  // does another playlist or search: the order kept of the few rows of one filter is not the order of all of them.
   const onList = !review.selectedKey && !writeView && !loading
-  const shown = useRef<string[]>([])
-  const place = new Map(shown.current.map((key, i) => [key, i]))
+  const filter = `${playlist}\n${needle}`
+  const shown = useRef<{ filter: string; keys: string[] }>({ filter, keys: [] })
+  const place = new Map((shown.current.filter === filter ? shown.current.keys : []).map((key, i) => [key, i]))
   const falta = [...faltaByStep].sort((a, b) => (place.get(a.entry.key) ?? place.size) - (place.get(b.entry.key) ?? place.size))
-  useEffect(() => { shown.current = onList ? falta.map((r) => r.entry.key) : [] })
+  useEffect(() => { shown.current = { filter, keys: onList ? falta.map((r) => r.entry.key) : [] } })
 
   // what «Te falta» showed last: a track that has finished since then is seen leaving when the list comes back
   const lastFalta = useRef<Row[]>([])

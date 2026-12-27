@@ -188,6 +188,7 @@ test('list: loading is said, counts, search, playlists, «Actualizar», «Archiv
   expect(await rows.count(), 'a playlist never shows more than everything').toBeLessThanOrEqual(all)
   await page.locator('[data-playlist]').selectOption({ index: 0 })
   await expect(rows).toHaveCount(all)
+  await expect(rows.first(), 'and a filter taken off leaves the order it had').toHaveAttribute('data-row', firstKey!)
 
   const listed = page.waitForResponse((r) => r.url().includes('/review-list'), { timeout: LONG })
   await page.locator('[data-refresh]').click()
