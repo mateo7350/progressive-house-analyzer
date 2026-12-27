@@ -94,7 +94,10 @@ test('Biblioteca: a Rekordbox playlist in its own order, its detail with wavefor
   await nav(page, 'Biblioteca').click()
   await page.locator('[data-playlist-rail] button', { hasText: 'Warm' }).click({ timeout: 90_000 })
   await expect(rows(page).first()).toBeVisible({ timeout: 120_000 })
+  await page.getByRole('button', { name: 'Más opciones', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Qué significa cada color' }).click()
   await expect(page.locator('[data-color-legend]')).toBeInViewport()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
   await expect(page.locator('[data-junction]')).toHaveCount((await rows(page).count()) - 1)
   await page.locator('[data-playlist-table] th button', { hasText: 'BPM' }).click()
   await expect(page.locator('[data-junction]'), 'a sorted table has no "next track"').toHaveCount(0)
@@ -369,8 +372,16 @@ test('Biblioteca · section editor of «Planificar una mezcla»: real waveform, 
     await nav(page, 'Biblioteca').click()
     await page.locator('[data-playlist-rail] button', { hasText: 'Warm' }).click({ timeout: 90_000 })
     await rows(page).first().click({ timeout: 120_000 })
-    const open = button(page, 'Secciones para «Planificar una mezcla»')
-    await open.click({ timeout: 120_000 }) // the button waits for the track list, which takes a while to be read
+    // the option is in the open track's «⋯», once the track list has been read
+    const openPlanning = async (): Promise<void> => {
+      const item = page.getByRole('menuitem', { name: 'Secciones para «Planificar una mezcla»' })
+      await expect(async () => {
+        await page.keyboard.press('Escape')
+        await page.getByRole('button', { name: 'Más opciones del track' }).click()
+        await item.click({ timeout: 3000 })
+      }).toPass({ timeout: 120_000 })
+    }
+    await openPlanning()
     const canvas = page.locator('[data-section-waveform] canvas').last()
     await expect(canvas).toBeVisible({ timeout: 120_000 })
     const limits = page.getByText(/^Límites \(\d+\)$/i)
@@ -403,7 +414,7 @@ test('Biblioteca · section editor of «Planificar una mezcla»: real waveform, 
     await expect(page.getByText(/Guardado \(versión 1\)/)).toBeVisible({ timeout: 60_000 })
     await button(page, '← Volver a Biblioteca').click()
     await rows(page).first().click()
-    await open.click()
+    await openPlanning()
     await expect(limits, 'saved on disk').toContainText('(2)', { timeout: 120_000 })
     expect(await w.check()).toEqual([])
   } finally {

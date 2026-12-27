@@ -1,190 +1,243 @@
-// «Playlists de loops»: the seven colour playlists as the rule gives them, who stays out of each and why, the person's own pins and
-// exclusions, and one confirmed write into Rekordbox (reviewApi.loopPlaylistsWrite: all-or-nothing, with a backup, in Python).
+// «Loops por color», a screen of its own: the colour playlists as the rule gives them, what enters and leaves each, who
+// stays out and why, the person's own pins and exclusions, and one press that writes into Rekordbox
+// (reviewApi.loopPlaylistsWrite: all-or-nothing, with a backup and read back, in Python).
 // The rule and the write live in Python; this screen only shows them and sends back what the person decided.
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Folding } from '../app/ui/Folding'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { colors } from '../app/theme'
+import { ChevronDown, ChevronLeft, ChevronUp } from 'lucide-react'
+import { colors, dotEdge, REKORDBOX_COLOR_HEX } from '../app/theme'
+import { artistLabel } from '../app/trackLabel'
 import { reviewApi } from '../prepare/reviewApi'
 import type { LoopKey, LoopPlaylistsState, LoopWriteReport, PlaylistView } from '../api/reviewSchemas'
-import { expectedLists, hasChanges, loopId, rowKind, trackLabel, writeLine } from './loopPlaylistsLogic'
+import { expectedLists, hasChanges, loopId, rowKind, trackLabel } from './loopPlaylistsLogic'
+import { segmentsOf } from './playlistView'
+import { writeFailure, type WriteFailure } from './writeFailure'
+import { HarmonicStrip } from './trackBits'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
+import LoadingIndicator from '../app/LoadingIndicator'
 import { Button } from '../app/ui/Button'
+import { ActionBar } from '../app/ui/ActionBar'
+import { ErrorBox } from '../app/ui/ErrorBox'
+import { Folding } from '../app/ui/Folding'
 
-type Phase = 'idle' | 'looking' | 'confirming' | 'writing' | 'done'
+/** The colour of each loop, by its key (the dot beside its name). */
+const LOOP_COLOR: Record<string, string> = { 0: 'orange', 1: 'yellow', 2: 'aqua', 3: 'blue', 4: 'purple', 5: 'red', sin_armonia: 'green' }
 
-export default function LoopPlaylistsPanel({ view, onClose, onWritten }: {
+type Planned = LoopWriteReport['playlists'][number]
+
+export default function LoopPlaylistsPanel({ view, onClose, onWritten, onMarkSections }: {
   view: PlaylistView
   onClose: () => void
   /** Rekordbox was written: the screen reads it again */
   onWritten: () => void
+  /** to Preparar, where the sections are marked */
+  onMarkSections: () => void
 }) {
   const t = T.library.loopPlaylistsPanel
+  const b = T.library.biblio
   const [state, setState] = useState<LoopPlaylistsState | null>(null)
-  const [loop, setLoop] = useState<LoopKey>(0)
-  const [showOut, setShowOut] = useState(false)
-  const [phase, setPhase] = useState<Phase>('idle')
   const [plan, setPlan] = useState<LoopWriteReport | null>(null)
-  const [error, setError] = useState('')
-  const [loadError, setLoadError] = useState('')
+  const [open, setOpen] = useState<LoopKey | null>(null)
+  const [showOut, setShowOut] = useState(false)
+  const [busy, setBusy] = useState<'loading' | 'writing' | null>('loading')
+  const [done, setDone] = useState(false)
+  const [failure, setFailure] = useState<(WriteFailure & { retry: () => void }) | null>(null)
 
+  // the state, and what writing it would change (a look, nothing written)
   const load = useCallback(async () => {
+    const fail = (res: { error: string; message: string }, title: string) =>
+      setFailure({ ...writeFailure(res, title, b.loopsSinCambios), retry: () => void load() })
+    setBusy('loading')
+    setFailure(null)
     const res = await reviewApi.loopPlaylistsState()
-    if (!res.ok) { setLoadError(res.message || t.noSePudoLeer); return }
-    setLoadError('')
+    if (!res.ok) { fail(res, b.noSeLeyeronLoops); setBusy(null); return }
     setState(res.data)
-  }, [t.noSePudoLeer])
+    if (!res.data.outdated) { setPlan(null); setBusy(null); return }
+    const dry = await reviewApi.loopPlaylistsWrite(expectedLists(res.data), true)
+    if (dry.ok) setPlan(dry.data)
+    else { setPlan(null); fail(dry, b.noSeMiro) }
+    setBusy(null)
+  }, [b.loopsSinCambios, b.noSeLeyeronLoops, b.noSeMiro])
   useEffect(() => { void load() }, [load])
 
-  const current = useMemo(() => state?.playlists.find((p) => p.loop === loop) ?? null, [state, loop])
-  const busy = phase === 'looking' || phase === 'writing'
-
-  const decide = async (contentId: string, action: 'pin' | 'exclude' | 'clear') => {
-    setError('')
+  const decide = async (loop: LoopKey, contentId: string, action: 'pin' | 'exclude' | 'clear') => {
+    setFailure(null)
     const res = await reviewApi.loopPlaylistsDecide(loop, contentId, action)
-    if (!res.ok) { setError(res.message || t.noSePudoGuardar); return }
-    if (phase === 'done') setPhase('idle') // a new change after a finished write: the update button is needed again
+    if (!res.ok) { setFailure({ ...writeFailure(res, t.noSePudoGuardar, b.loopsSinCambios), retry: () => void decide(loop, contentId, action) }); return }
+    setDone(false)
     await load()
-  }
-
-  const look = async () => {
-    if (!state) return
-    setPhase('looking')
-    setError('')
-    const res = await reviewApi.loopPlaylistsWrite(expectedLists(state), true)
-    if (!res.ok) { setError(res.message || t.noSePudoEscribir); setPhase('idle'); return }
-    setPlan(res.data)
-    setPhase('confirming')
   }
 
   const write = async () => {
     if (!state) return
-    setPhase('writing')
-    setError('')
+    setBusy('writing')
+    setFailure(null)
     const res = await reviewApi.loopPlaylistsWrite(expectedLists(state), false)
-    if (!res.ok) { setError(res.message || t.noSePudoEscribir); setPhase('confirming'); return }
-    await load() // first the new state: «Listo» never shows next to «desactualizado»
-    setPhase('done')
-    setPlan(null)
+    if (!res.ok) {
+      setFailure({ ...writeFailure(res, b.noSeEscribieronLoops, b.loopsSinCambios), retry: () => void write() })
+      setBusy(null)
+      return
+    }
+    await load() // first the new state: «Listo» never shows next to what is left to write
+    setDone(true)
     onWritten()
   }
 
-  const label = (id: string) => trackLabel(id, view.tracks)
+  const plannedFor = (loop: LoopKey): Planned | undefined => plan?.playlists.find((p) => loopId(p.loop) === loopId(loop))
   const blocked = state?.notJudged.filter((x) => x.reason === 'bloqueado') ?? []
   const unread = state?.notJudged.filter((x) => x.reason !== 'bloqueado') ?? []
+  const pendingSections = Math.max(0, ...(state?.playlists.map((p) => p.pendingSections) ?? []))
+  const added = plan?.playlists.reduce((n, p) => n + p.added, 0) ?? 0
+  const removed = plan?.playlists.reduce((n, p) => n + p.removed, 0) ?? 0
+
+  const line = (contentId: string, tag: string, note: ReactNode, action: ReactNode, attrs: Record<string, string>) => {
+    const track = view.tracks[contentId]
+    // the strip is what the rule judged: PHA's plan; dashed while Rekordbox has something else
+    const planned = track?.planned ?? []
+    const cues = planned.length ? planned : track?.cues ?? []
+    const painted = (list: typeof cues) => list.map((c) => `${c.ms} ${c.color}`).join()
+    const unwritten = planned.length > 0 && painted(planned) !== painted(track?.cues ?? [])
+    return (
+      <div key={`${tag}:${contentId}`} {...attrs} style={{ display: 'grid', gridTemplateColumns: '52px minmax(0,1fr) minmax(90px, 26%) 190px', gap: 12, alignItems: 'center', padding: '8px 0', borderTop: `1px solid ${colors.divider}`, fontSize: 13 }}>
+        <span style={{ color: colors.textFaint, fontSize: 12 }}>{tag}</span>
+        <span style={{ minWidth: 0 }}>
+          <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={trackLabel(contentId, view.tracks)}>
+            <b>{track?.title || trackLabel(contentId, view.tracks)}</b> <span style={{ color: colors.textFaint }}>{track ? artistLabel(track.artist) : ''}</span>
+          </div>
+          {note}
+        </span>
+        <span>{track && <HarmonicStrip segments={segmentsOf(cues, track.durationSeconds)} durationSeconds={track.durationSeconds} pending={unwritten} />}</span>
+        <span style={{ textAlign: 'right' }}>{action}</span>
+      </div>
+    )
+  }
+
+  const changeText = (p: Planned | undefined): string => {
+    if (!p) return ''
+    if (p.status === 'edited_by_hand') return b.editadaAMano
+    if (p.status === 'deleted_by_hand') return b.borradaAMano
+    return [p.added > 0 ? b.entran(p.added) : '', p.removed > 0 ? b.salen(p.removed) : ''].filter(Boolean).join(', ')
+  }
+
+  const barNotes = plan ? [
+    plan.folder === 'create' ? b.seCreaCarpeta : '',
+    plan.playlists.some((p) => p.status === 'create') ? b.seCreanPlaylists(plan.playlists.filter((p) => p.status === 'create').map((p) => p.name).join(', ')) : '',
+    ...plan.playlists.filter((p) => p.renamedFrom).map((p) => t.estadoRenombrar(p.renamedFrom ?? '', p.name)),
+  ].filter(Boolean) : []
 
   return (
-    <div data-loop-playlists style={{ flex: 1, minWidth: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 14, background: colors.bg, padding: '14px 16px' }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 4 }}>
-        <div style={{ fontSize: 15, fontWeight: 700, flex: 1 }}>{t.titulo}</div>
-        <Button onClick={onClose} disabled={busy}>{t.cerrar}</Button>
-      </div>
-      <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 12 }}>{t.explicacion}</div>
-      {loadError && <Notice kind="error" role="alert" data-loop-error style={{ fontSize: 12, marginBottom: 8 }}>{loadError}</Notice>}
-      {error && <Notice kind="error" role="alert" data-loop-error style={{ fontSize: 12, marginBottom: 8 }}>{error}</Notice>}
-      {!state && !loadError && <div style={{ fontSize: 12, color: colors.textDim }}>{t.cargando}</div>}
+    <div data-loop-playlists style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '28px 32px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
+          <Button kind="text" onClick={onClose} disabled={busy === 'writing'}><ChevronLeft size={16} aria-hidden />{b.titulo}</Button>
+          <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>{b.loops}</h1>
+          {busy === 'loading' && <LoadingIndicator label={state ? b.actualizando : b.loopsCargando} />}
+        </div>
+        <p style={{ maxWidth: 620, margin: '0 0 14px', fontSize: 13, lineHeight: 1.6, color: colors.textDim }}>{b.loopsExplicacion}</p>
 
-      {state && (
-        <>
-          <div data-loop-status style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10, fontSize: 12 }}>
-            <Notice kind={state.outdated ? 'warn' : 'ok'}>{state.outdated ? t.desactualizadas : t.alDia}</Notice>
-            {!state.folderWritten && <span style={{ color: colors.textDim }}>{t.nuncaEscritas}</span>}
-            {state.writtenAt && <span style={{ color: colors.textDim }}>{t.ultimaEscritura(state.writtenAt.replace('T', ' '))}</span>}
-            {state.outdated && phase === 'idle' && <Button kind="primary" onClick={() => void look()}>{t.actualizar}</Button>}
-            {phase === 'looking' && <span style={{ color: colors.textDim }}>{t.mirando}</span>}
-            {phase === 'done' && <Notice kind="ok" role="status" data-loop-done>{t.listo}</Notice>}
-          </div>
-          {state.buildError && <Notice kind="error" role="alert" data-loop-error style={{ fontSize: 12, marginBottom: 8 }}>{t.falloElCalculo} {state.buildError}</Notice>}
-          {blocked.length > 0 && <Notice kind="warn" data-loop-blocked style={{ fontSize: 12, marginBottom: 8 }}>{t.noEvaluadosBloqueados(blocked.length)}</Notice>}
-          {unread.length > 0 && <Notice kind="warn" data-loop-unread style={{ fontSize: 12, marginBottom: 8 }}>{t.noEvaluados(unread.length)} {unread.map((x) => label(x.contentId)).join(' · ')}</Notice>}
-
-          <AnimatePresence initial={false}>{(phase === 'confirming' || phase === 'writing') && plan && (
-            <Folding key="confirm">
-              <div role="dialog" aria-label={t.confirmarTitulo} data-loop-confirm style={{ marginBottom: 12, border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 14px', background: colors.card }}>
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>{t.confirmarTitulo}</div>
-                <div style={{ fontSize: 12, marginBottom: 6 }}>{plan.folder === 'create' ? t.carpetaNueva : t.carpetaExistente}</div>
-                {plan.playlists.map((p) => (
-                  <div key={loopId(p.loop)} style={{ fontSize: 12, marginBottom: 4 }}>
-                    {writeLine(p)}
-                    {p.removedTitles.length > 0 && (
-                      <div style={{ marginLeft: 12 }}>{t.salen} {p.removedTitles.join(' · ')}</div>
-                    )}
-                  </div>
-                ))}
-                <div style={{ fontSize: 12, color: colors.textDim, margin: '8px 0 10px' }}>{hasChanges(plan) ? t.confirmarAviso : t.nada}</div>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  {hasChanges(plan) && (
-                    <Button kind="primary" disabled={phase === 'writing'} onClick={() => void write()}>{phase === 'writing' ? t.escribiendo : t.siActualizar}</Button>
-                  )}
-                  <Button disabled={phase === 'writing'} onClick={() => { setPhase('idle'); setPlan(null) }}>{t.volver}</Button>
-                </div>
-              </div>
-            </Folding>
-          )}</AnimatePresence>
-
-          <div role="tablist" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-            {state.playlists.map((p) => (
-              <Button key={loopId(p.loop)} role="tab" aria-selected={p.loop === loop} data-loop-tab={loopId(p.loop)}
-                kind="primary" small
-                onClick={() => { setLoop(p.loop); setShowOut(false) }}>
-                {p.name} · {p.entries.length}{p.outdated ? ' •' : ''}
-              </Button>
-            ))}
-          </div>
-
-          {current && (
-            <div data-loop-current>
-              <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 6 }}>
-                {t.entran(current.entries.length)}
-                {current.pendingSections > 0 && <> {t.sinSecciones(current.pendingSections)}</>}
-              </div>
-              <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 8, maxHeight: 320, overflowY: 'auto' }}>
-                {current.entries.map((e) => (
-                  <div key={e.contentId} data-loop-entry={e.contentId} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 10px', fontSize: 12, borderBottom: `1px solid ${colors.divider}` }}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(e.contentId)}</div>
-                      {e.held
-                        ? <Notice kind="warn" data-loop-held={e.held} style={{ fontSize: 11 }}>{e.held === 'secciones' ? t.seQuedaSinSecciones : t.seQuedaSinDatos}</Notice>
-                        : (
-                          <div style={{ color: colors.textFaint, fontSize: 11 }}>
-                            {t.cuadraturas(e.ownQuadratures, e.totalQuadratures)}
-                            {e.pinned && <span style={{ fontWeight: 700 }}> · {t.fijado}</span>}
-                          </div>
-                        )}
-                      {e.warning && <Notice kind="warn" style={{ fontSize: 11 }}>{t.avisoFijado}: {e.warning.text}</Notice>}
-                    </div>
-                    {rowKind(e, null) === 'pinned'
-                      ? <Button small onClick={() => void decide(e.contentId, 'clear')}>{t.soltarFijado}</Button>
-                      : <Button small onClick={() => void decide(e.contentId, 'exclude')}>{t.sacar}</Button>}
-                  </div>
-                ))}
-              </div>
-
-              <div style={{ marginTop: 10 }}>
-                <Button small onClick={() => setShowOut(!showOut)}>
-                  {showOut ? t.ocultarAfuera : `${t.mostrarAfuera} (${current.excluded.length})`}
-                </Button>
-                {showOut && (
-                  <div data-loop-excluded style={{ marginTop: 6, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, maxHeight: 320, overflowY: 'auto' }}>
-                    {current.excluded.map((x) => (
-                      <div key={x.contentId} data-loop-out={x.contentId} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 10px', fontSize: 12, borderBottom: `1px solid ${colors.divider}` }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(x.contentId)}</div>
-                          <div style={{ color: colors.textFaint, fontSize: 11 }}>{x.text}</div>
-                        </div>
-                        {rowKind(null, x) === 'excluded-by-hand'
-                          ? <Button small onClick={() => void decide(x.contentId, 'clear')}>{t.volverALaRegla}</Button>
-                          : <Button small onClick={() => void decide(x.contentId, 'pin')}>{t.agregarIgual}</Button>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+        {failure && !state && <ErrorBox {...failure} data-loop-error onRetry={failure.retry} />}
+        {state && (
+          <>
+            <div data-loop-status style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 10, fontSize: 12, color: colors.textFaint }}>
+              <span>{state.outdated ? t.desactualizadas : b.loopsAlDia}</span>
+              {!state.folderWritten && <span>{t.nuncaEscritas}</span>}
+              {state.writtenAt && <span>{t.ultimaEscritura(state.writtenAt.replace('T', ' '))}</span>}
             </div>
+            {state.buildError && <ErrorBox what={t.falloElCalculo} detail={state.buildError} onRetry={() => void load()} data-loop-error style={{ marginBottom: 10 }} />}
+            {blocked.length > 0 && <Notice kind="warn" data-loop-blocked style={{ fontSize: 13, marginBottom: 8 }}>{t.noEvaluadosBloqueados(blocked.length)}</Notice>}
+            {unread.length > 0 && <Notice kind="warn" data-loop-unread style={{ fontSize: 13, marginBottom: 8 }}>{t.noEvaluados(unread.length)} {unread.map((x) => trackLabel(x.contentId, view.tracks)).join(' · ')}</Notice>}
+
+            <div style={{ border: `1px solid ${colors.cardBorder}`, borderRadius: 14, background: colors.card }}>
+              {state.playlists.filter((p) => p.loop !== 'sin_armonia' || p.entries.length > 0 || p.excluded.length > 0 || p.written).map((p, i) => {
+                const isOpen = open !== null && loopId(open) === loopId(p.loop)
+                const planned = plannedFor(p.loop)
+                return (
+                  <section key={loopId(p.loop)} style={{ borderTop: i ? `1px solid ${colors.divider}` : undefined }}>
+                    <button type="button" data-loop-tab={loopId(p.loop)} aria-expanded={isOpen} onClick={() => { setOpen(isOpen ? null : p.loop); setShowOut(false) }}
+                      style={{ display: 'grid', gridTemplateColumns: '14px 140px 90px minmax(0,1fr) 18px', gap: 14, alignItems: 'center', width: '100%', padding: '16px 18px', border: 0, background: 'transparent', color: colors.text, cursor: 'pointer', textAlign: 'left', fontSize: 13 }}>
+                      <span aria-hidden style={{ width: 12, height: 12, borderRadius: '50%', boxShadow: dotEdge, background: REKORDBOX_COLOR_HEX[LOOP_COLOR[loopId(p.loop)] ?? ''] ?? colors.textFaint }} />
+                      <b style={{ fontSize: 14 }}>{p.name}</b>
+                      <span style={{ color: colors.textDim }}>{b.tracks(p.entries.length)}</span>
+                      <b>{changeText(planned)}</b>
+                      {isOpen ? <ChevronUp size={15} aria-hidden /> : <ChevronDown size={15} aria-hidden />}
+                    </button>
+                    <AnimatePresence initial={false}>{isOpen && (
+                      <Folding key="rows">
+                        <div data-loop-current={loopId(p.loop)} style={{ padding: '0 18px 14px 58px' }}>
+                          {p.entries.map((e) => line(
+                            e.contentId,
+                            planned?.addedIds.includes(e.contentId) ? b.entra : '',
+                            <>
+                              {e.held
+                                ? <Notice kind="warn" data-loop-held={e.held} style={{ fontSize: 12 }}>{e.held === 'secciones' ? t.seQuedaSinSecciones : t.seQuedaSinDatos}</Notice>
+                                : <div style={{ color: colors.textFaint, fontSize: 12 }}>{t.cuadraturas(e.ownQuadratures, e.totalQuadratures)}{e.pinned && <b> · {t.fijado}</b>}</div>}
+                              {e.warning && <Notice kind="warn" style={{ fontSize: 12 }}>{t.avisoFijado}: {e.warning.text}</Notice>}
+                            </>,
+                            rowKind(e, null) === 'pinned'
+                              ? <Button kind="text" small onClick={() => void decide(p.loop, e.contentId, 'clear')}>{t.soltarFijado}</Button>
+                              : <Button kind="text" small onClick={() => void decide(p.loop, e.contentId, 'exclude')}>{b.sacarlo}</Button>,
+                            { 'data-loop-entry': e.contentId },
+                          ))}
+                          {planned?.removedIds.map((id) => line(id, b.sale, null, null, { 'data-loop-leaves': id }))}
+                          {p.excluded.length > 0 && (
+                            <div style={{ borderTop: `1px solid ${colors.divider}`, paddingTop: 8 }}>
+                              <Button small onClick={() => setShowOut(!showOut)}>{showOut ? t.ocultarAfuera : `${t.mostrarAfuera} (${p.excluded.length})`}</Button>
+                              {showOut && (
+                                <div data-loop-excluded style={{ marginTop: 6, maxHeight: 340, overflowY: 'auto' }}>
+                                  {p.excluded.map((x) => line(
+                                    x.contentId, '', <div style={{ color: colors.textFaint, fontSize: 12 }}>{x.text}</div>,
+                                    rowKind(null, x) === 'excluded-by-hand'
+                                      ? <Button kind="text" small onClick={() => void decide(p.loop, x.contentId, 'clear')}>{t.volverALaRegla}</Button>
+                                      : <Button kind="text" small onClick={() => void decide(p.loop, x.contentId, 'pin')}>{t.agregarIgual}</Button>,
+                                    { 'data-loop-out': x.contentId },
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </Folding>
+                    )}</AnimatePresence>
+                  </section>
+                )
+              })}
+            </div>
+            {pendingSections > 0 && (
+              <p style={{ fontSize: 13, color: colors.textDim }}>
+                {t.sinSecciones(pendingSections)}{' '}
+                <Button kind="text" small onClick={onMarkSections} style={{ textDecoration: 'underline' }}>{b.marcarlas}</Button>
+              </p>
+            )}
+          </>
+        )}
+      </div>
+
+      <div style={{ padding: '0 32px 18px' }}>
+        <AnimatePresence>
+          {state && (state.outdated || done || failure) && (
+            <ActionBar data-loop-bar key="bar">
+              {failure && <ErrorBox {...failure} data-loop-error style={{ flex: '1 0 100%' }} onRetry={failure.retry} />}
+              {state.outdated ? (
+                <>
+                  <div className="pha-bar-text" data-loop-confirm>
+                    <div className="pha-bar-title">{!plan ? b.mirando : !hasChanges(plan) ? t.nada : added + removed > 0 ? b.resumenLoops(added, removed) : b.loopsSinEntradas}</div>
+                    <div className="pha-bar-note">{[...barNotes, b.avisoEscritura].join(' ')}</div>
+                  </div>
+                  <Button kind="primary" disabled={busy !== null || !plan || !hasChanges(plan)} onClick={() => void write()}>
+                    {busy === 'writing' ? b.actualizandoRekordbox : b.actualizarEnRekordbox}
+                  </Button>
+                </>
+              ) : done ? (
+                <>
+                  <Notice kind="ok" role="status" data-loop-done className="pha-bar-text">{b.loopsListo}</Notice>
+                  <Button onClick={() => setDone(false)}>{b.cerrar}</Button>
+                </>
+              ) : null}
+            </ActionBar>
           )}
-        </>
-      )}
+        </AnimatePresence>
+      </div>
     </div>
   )
 }

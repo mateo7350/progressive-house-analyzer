@@ -53,16 +53,31 @@ export function tracksOf<T extends { key: string; groups?: string[] }>(entries: 
 export interface LibraryStatus {
   label: string
   tone: 'danger' | 'warn' | 'good' | 'neutral'
+  /** what «Filtrar» asks about; null for a track PHA does not know or has no word on yet */
+  group: ReturnType<typeof trackProgress>['group'] | null
+  /** the plan was made with older code or data: said apart from what is missing */
+  stale: boolean
 }
 
-/** One word on where the track stands - the same answer Preparar gives (prepare/steps.ts). */
+/** Where the track stands, in words - the same answer Preparar gives (prepare/steps.ts). */
 export function libraryStatus(e: ReviewEntry, questions: QuestionsByTrack): LibraryStatus {
   const t = T.library.libraryPlaylists
-  switch (trackProgress(e, e.contentId ? questions[e.contentId] ?? [] : []).group) {
-    case 'falta': return { label: t.teFaltaAVos, tone: 'warn' }
-    case 'listos': return { label: t.listoParaEscribir, tone: 'good' }
-    case 'completos': return { label: t.completo, tone: 'neutral' }
-    case 'preparando': return { label: t.preparando, tone: 'neutral' }
-    case 'error': return { label: t.errorDelSistema, tone: 'danger' }
+  const progress = trackProgress(e, e.contentId ? questions[e.contentId] ?? [] : [])
+  const at = (label: string, tone: LibraryStatus['tone']): LibraryStatus => ({ label, tone, group: progress.group, stale: e.status === 'desactualizado' })
+  switch (progress.step) {
+    case 'secciones': return at(t.faltanSecciones, 'warn')
+    case 'compas': case 'frase': case 'voz': return at(t.faltanDudas, 'warn')
+    case 'grilla': return at(t.grillaCorrida, 'warn')
+    case 'sin_analisis': return at(t.faltaAnalizarlo, 'warn')
+    case 'analizar': return at(t.faltaLaGrilla, 'warn')
+    case 'importar': return at(t.faltaImportarlo, 'warn')
+    case 'cues': return at(t.sobranCues, 'warn')
+    case 'abrir': return at(t.desactualizado, 'warn')
+    case 'manual': return at(t.loCambiasteAMano, 'warn')
+    case 'revisar': return at(t.paraRevisar, 'warn')
+    case 'escribir': return at(t.listoParaEscribir, 'good')
+    case 'completo': return at(t.completo, 'neutral')
+    case 'preparando': return at(t.preparando, 'neutral')
+    case 'error': return at(t.errorDelSistema, 'danger')
   }
 }

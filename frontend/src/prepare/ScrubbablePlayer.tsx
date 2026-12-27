@@ -41,11 +41,13 @@ interface Props {
   onTimeUpdate?: (seconds: number) => void
   /** Only the audio (and "Preparando audio…"): for a screen that draws its own button and reads the position on its waveform. */
   bare?: boolean
+  /** Biblioteca's open track: a bigger play button and the time said as «0:00 de 5:59». */
+  large?: boolean
 }
 
 const NOTICE_AFTER_MS = 400
 
-const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function ScrubbablePlayer({ src, duration: knownDuration, startAt = 0, onPlayingChange, onTimeUpdate, bare = false }, handleRef) {
+const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function ScrubbablePlayer({ src, duration: knownDuration, startAt = 0, onPlayingChange, onTimeUpdate, bare = false, large = false }, handleRef) {
   const ref = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState(0)
@@ -169,7 +171,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
       <Button
         onClick={toggle}
         aria-label={playing ? T.prepare.scrubbablePlayer.pausar : T.prepare.scrubbablePlayer.reproducir}
-        kind="primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 30, padding: 0, flex: 'none' }}
+        kind="primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: large ? 44 : 34, height: large ? 40 : 30, padding: 0, flex: 'none' }}
       >
         {playing ? <Pause size={14} /> : <Play size={14} />}
       </Button>
@@ -182,8 +184,8 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
           if (a && isValidDuration(duration)) a.currentTime = seekBarToTime(Number(e.target.value), duration)
         }}
       />
-      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', flex: 'none' }}>
-        {formatTime(current)} / {formatTime(duration)}
+      <span data-audio-time style={{ fontSize: large ? 13 : 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', flex: 'none' }}>
+        {large ? T.prepare.scrubbablePlayer.tiempoDe(formatTime(current), formatTime(duration)) : `${formatTime(current)} / ${formatTime(duration)}`}
       </span>
       </>}
       {/* out of the flow: it never pushes the screen */}
@@ -198,7 +200,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
         title={T.prepare.scrubbablePlayer.velocidadDeReproduccionX1X1}
         data-playback-rate={rate}
         style={{ flex: 'none', minWidth: 38, height: 24, padding: '0 6px', borderRadius: 6, cursor: 'pointer', fontSize: 10.5, fontWeight: 700,
-          background: rate === 1 ? 'transparent' : colors.lime, color: rate === 1 ? colors.textDim : colors.onLime, border: `1px solid ${rate === 1 ? colors.buttonBorder : colors.limeEdge}` }}
+          background: rate === 1 ? 'transparent' : colors.selected, color: rate === 1 ? colors.textDim : colors.text, border: `1px solid ${rate === 1 ? colors.buttonBorder : colors.text}` }}
       >
         {playbackRateLabel(rate)}
       </button>}

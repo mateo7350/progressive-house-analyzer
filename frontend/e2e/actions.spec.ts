@@ -39,6 +39,12 @@ const open = async (page: Page, label: string): Promise<void> => {
 }
 const virtualRow = (page: Page, title: string) => page.locator('tr', { hasText: title }).first()
 
+const tick = async (page: Page, title: string): Promise<void> => {
+  const row = virtualRow(page, title)
+  await row.hover({ timeout: 300_000 })
+  await row.locator('input[type="checkbox"]').check({ timeout: 300_000 })
+}
+
 /** The track must be one this file made: inside the sandbox library. */
 const ownFile = (title: string): string => {
   const path = (entry(title) as Entry).path.current_audio_path
@@ -93,7 +99,7 @@ test('Biblioteca: «Agregar archivos» copies the file, registers it and it ends
   await page.getByPlaceholder('Título', { exact: true }).fill(UNO)
   await page.getByPlaceholder('Artista', { exact: true }).fill('PHA')
   await page.getByRole('button', { name: '★' }).nth(3).click()
-  await page.getByTitle('pink', { exact: true }).click()
+  await page.getByRole('button', { name: 'rosa', exact: true }).click()
   const confirm = page.getByRole('button', { name: 'Confirmar', exact: true })
   await expect(confirm, 'no playlist is chosen on its own').toBeDisabled()
   const picker = page.getByRole('combobox', { name: 'Playlist de destino' })
@@ -119,7 +125,7 @@ test('Biblioteca: «Crear nueva…» creates the playlist in the chosen folder w
   await page.getByPlaceholder('Título', { exact: true }).fill(title)
   await page.getByPlaceholder('Artista', { exact: true }).fill('PHA')
   await page.getByRole('button', { name: '★' }).nth(3).click()
-  await page.getByTitle('pink', { exact: true }).click()
+  await page.getByRole('button', { name: 'rosa', exact: true }).click()
   const confirm = page.getByRole('button', { name: 'Confirmar', exact: true })
   await page.getByRole('combobox', { name: 'Playlist de destino' }).selectOption({ label: 'Crear nueva…' })
   await expect(confirm, 'a new playlist needs a name').toBeDisabled()
@@ -143,14 +149,14 @@ test('Biblioteca: «Enviar a Rekordbox» shows the preview first and then sends'
   })
   expect(added.ok(), await added.text()).toBe(true)
   await open(page, 'Biblioteca')
-  await page.getByRole('button', { name: 'Seleccionar tracks' }).click({ timeout: 300_000 })
-  await virtualRow(page, DOS).locator('input[type="checkbox"]').check({ timeout: 300_000 })
-  await page.getByRole('button', { name: /^Enviar a Rekordbox 1$/ }).click()
-  await expect(page.getByText('Vista previa - nada se escribió todavía:')).toBeVisible({ timeout: 120_000 })
+  await tick(page, DOS)
+  const bar = page.locator('[data-selection-bar]')
+  await bar.getByRole('button', { name: 'Enviar a Rekordbox (1)' }).click()
+  await expect(bar.getByText('Se envía 1 track a Rekordbox')).toBeVisible({ timeout: 120_000 })
   expect(entry(DOS)?.discover_classification?.rekordbox_status, 'the preview sends nothing').toBe('imported')
   await expect(page.getByText(/sin playlist/).first()).toBeVisible()
-  await page.getByRole('button', { name: 'Confirmar y aplicar' }).click()
-  await expect(page.getByText(/^Enviado\./)).toBeVisible({ timeout: 300_000 })
+  await bar.getByRole('button', { name: 'Enviar en Rekordbox' }).click()
+  await expect(page.locator('[data-send-done]')).toBeVisible({ timeout: 300_000 })
   expect(entry(DOS)?.discover_classification?.rekordbox_status).toBe('sent_pending_analysis')
   const contentId = entry(DOS)?.rekordbox.content_id as string
   expect(contentId).toBeTruthy()
@@ -196,9 +202,8 @@ test('Biblioteca: «Sacar» (selection) of a track that is not in Rekordbox move
   const file = ownFile(TRES)
   expect(entry(TRES)?.rekordbox.content_id, 'not sent').toBeFalsy()
   await open(page, 'Biblioteca')
-  await page.getByRole('button', { name: 'Seleccionar tracks' }).click({ timeout: 300_000 })
-  await virtualRow(page, TRES).locator('input[type="checkbox"]').check({ timeout: 300_000 })
-  await page.getByRole('button', { name: /^Sacar 1$/ }).click()
+  await tick(page, TRES)
+  await page.locator('[data-selection-bar]').getByRole('button', { name: 'Sacar', exact: true }).click()
   await confirmDialog(page)
   expect(entry(TRES), 'gone from the registry').toBeUndefined()
   expect(existsSync(file), 'gone from the library').toBe(false)
@@ -214,31 +219,28 @@ test('Biblioteca: «Agregar archivos» cancelled, a row of an unanalyzed import 
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
   await expect(page.getByText('Agregar archivo 1 de 1')).toHaveCount(0)
 
-  // the imported track waits unanalyzed: in selection mode a click on its row selects it, the checkbox cell does not select it twice
-  await page.getByRole('button', { name: 'Seleccionar tracks' }).click({ timeout: 300_000 })
+  // the imported track waits unanalyzed: once something is chosen a click on its row chooses it too
   const row = virtualRow(page, CUATRO)
   await expect(row).toBeVisible({ timeout: 300_000 })
+  const bar = page.locator('[data-selection-bar]')
+  await tick(page, CUATRO)
+  await expect(bar.getByText('1 elegido')).toBeVisible()
   await row.locator('td').nth(1).click()
-  await expect(page.getByText('1 seleccionados')).toBeVisible()
-  await row.locator('td').nth(1).click()
-  await expect(page.getByText('0 seleccionados')).toBeVisible()
-  await row.locator('td').first().click({ position: { x: 1, y: 1 } }) // beside the box, in its own cell: nothing happens
-  await expect(page.getByText('0 seleccionados')).toBeVisible()
-  await row.locator('input[type="checkbox"]').check()
-  await expect(page.getByText('1 seleccionados')).toBeVisible()
+  await expect(bar).toHaveCount(0)
+  await tick(page, CUATRO)
 
-  // the preview, cancelled: nothing was sent
-  await page.getByRole('button', { name: /^Enviar a Rekordbox 1$/ }).click()
-  await expect(page.getByText('Vista previa - nada se escribió todavía:')).toBeVisible({ timeout: 120_000 })
-  await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
-  await expect(page.getByText('Vista previa - nada se escribió todavía:')).toHaveCount(0)
-  expect(entry(CUATRO)?.discover_classification?.rekordbox_status, 'cancelled: not sent').toBe('imported')
+  // the preview, gone back from: nothing was sent
+  await bar.getByRole('button', { name: 'Enviar a Rekordbox (1)' }).click()
+  await expect(bar.getByRole('button', { name: 'Enviar en Rekordbox' })).toBeVisible({ timeout: 120_000 })
+  await bar.getByRole('button', { name: 'Volver' }).click()
+  await expect(bar.getByRole('button', { name: 'Enviar en Rekordbox' })).toHaveCount(0)
+  expect(entry(CUATRO)?.discover_classification?.rekordbox_status, 'gone back: not sent').toBe('imported')
 
   // and sent, then the report is closed
-  await page.getByRole('button', { name: /^Enviar a Rekordbox 1$/ }).click()
-  await page.getByRole('button', { name: 'Confirmar y aplicar' }).click({ timeout: 120_000 })
-  await expect(page.getByText(/^Enviado\./)).toBeVisible({ timeout: 300_000 })
-  await page.getByRole('main').getByRole('button', { name: 'Cerrar', exact: true }).click() // the report's, not the bar's
-  await expect(page.getByText(/^Enviado\./)).toHaveCount(0)
+  await bar.getByRole('button', { name: 'Enviar a Rekordbox (1)' }).click()
+  await bar.getByRole('button', { name: 'Enviar en Rekordbox' }).click({ timeout: 120_000 })
+  await expect(page.locator('[data-send-done]')).toBeVisible({ timeout: 300_000 })
+  await bar.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await expect(bar).toHaveCount(0)
   expect(entry(CUATRO)?.discover_classification?.rekordbox_status).toBe('sent_pending_analysis')
 })

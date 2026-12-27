@@ -238,7 +238,7 @@ test('list: «Sacar tracks…» - nothing leaves Rekordbox unless asked, and del
     await page.locator('[data-row-check]').nth(1).check()
     await expect(page.locator('[data-remove-chosen]')).toHaveText('Sacar 2 tracks')
     await page.locator('[data-remove-chosen]').click()
-    await expect(dialog.getByRole('radio', { name: 'No, solo de PHA' })).toBeChecked({ timeout: LONG })
+    await expect(dialog.getByRole('radio', { name: 'Solo de PHA' })).toBeChecked({ timeout: LONG })
   }
   await choose()
   await dialog.getByRole('button', { name: 'Cancelar' }).click()
@@ -253,7 +253,7 @@ test('list: «Sacar tracks…» - nothing leaves Rekordbox unless asked, and del
 
   sent.length = 0
   await choose()
-  await dialog.getByRole('radio', { name: 'Sí, también de Rekordbox' }).check()
+  await dialog.getByRole('radio', { name: 'También de Rekordbox' }).check()
   await dialog.getByText('Entiendo lo que va a pasar').click()
   await expect(go, 'the box alone is not enough').toBeDisabled()
   await dialog.getByPlaceholder('BORRAR 2').fill('BORRAR 2')

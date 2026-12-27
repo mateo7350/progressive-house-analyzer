@@ -1,11 +1,12 @@
 // «Sacar tema», from Preparar and Biblioteca. It shows what will happen to each track, asks whether it also leaves
 // Rekordbox (default no) and needs a checkbox before doing anything. The decisions are in removeTrackLogic.ts.
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { colors } from '../app/theme'
 import { apiFetchJson, apiGet } from '../api/client'
 import { RemovePreviewResponseSchema, RemoveResultSchema, TrackListSchema } from '../api/phaSchemas'
-import { SkeletonLine } from '../app/LoadingSkeleton'
+import LoadingIndicator from '../app/LoadingIndicator'
+import { ErrorBox } from '../app/ui/ErrorBox'
 import { reviewApi } from './reviewApi'
 import { deleteConsequences, normalizePath } from './reviewLogic'
 import {
@@ -89,6 +90,7 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
   const [failures, setFailures] = useState<string[] | null>(null)
   // the selection is what was chosen when the dialog opened
   const [targets] = useState(selection)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -96,7 +98,7 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
       .then((r) => { if (!cancelled) { setRows(r.rows); setRekordboxOpen(r.rekordboxOpen) } })
       .catch((err: unknown) => { if (!cancelled) setError(err instanceof Error ? err.message : String(err)) })
     return () => { cancelled = true }
-  }, [targets])
+  }, [targets, attempt])
 
   const canConfirm = !!rows && canConfirmRemove(rows, rekordboxOpen, state)
   const deletions = rows ? rekordboxDeletions(rows, state) : 0
@@ -128,18 +130,14 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
 
   return (
     <Dialog label={T.prepare.removeTrackDialog.sacarTema} locked={removing} onClose={onClose}>
-      <div style={{ fontSize: 12, lineHeight: 1.6 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <AlertTriangle size={16} color={colors.text} />
-          <div style={{ fontWeight: 700, fontSize: 14 }}>{targets.length === 1 ? T.prepare.removeTrackDialog.sacarTema : T.prepare.removeTrackDialog.sacarTemas(targets.length)}</div>
-        </div>
+      <div style={{ fontSize: 13, lineHeight: 1.6 }}>
+        <h2 style={{ fontWeight: 800, fontSize: 17, margin: '0 0 14px' }}>{targets.length === 1 ? T.prepare.removeTrackDialog.sacarUno(rows?.[0]?.preview?.title ?? targets[0]!.label) : T.prepare.removeTrackDialog.sacarTemas(targets.length)}</h2>
 
-        {!rows && !error && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: colors.textFaint }}>
-            <SkeletonLine width={140} height={12} />{T.prepare.removeTrackDialog.revisandoQueSeVaA}
-          </div>
+        {!rows && !error && <LoadingIndicator label={T.prepare.removeTrackDialog.revisandoQueSeVaA.trim()} />}
+        {error && (
+          <ErrorBox what={rows ? T.prepare.removeTrackDialog.noSePudoSacar : T.prepare.removeTrackDialog.noSePudoRevisar} still={rows ? undefined : T.prepare.removeTrackDialog.nadaCambio}
+            detail={error} onRetry={() => { setError(null); if (rows) void confirm(); else setAttempt((n) => n + 1) }} style={{ marginBottom: 10 }} />
         )}
-        {error && <Notice kind="error" style={{ marginBottom: 10 }}>{error}</Notice>}
 
         {failures && (
           <>

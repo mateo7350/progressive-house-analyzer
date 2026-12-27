@@ -42,6 +42,9 @@ export interface TrackRow {
 
 export const PLAYLIST_PREFIX = 'rb:'
 
+/** «Filtrar» by where the tracks stand; null = all of them. */
+export type StatusFilter = 'falta' | 'listos' | 'completos' | null
+
 export function segmentsOf(cues: StripCue[], durationSeconds: number | null): Segment[] {
   const sorted = [...cues].sort((a, b) => a.ms - b.ms)
   return sorted.map((c, i) => {
@@ -64,7 +67,7 @@ function makeRow(rowKey: string, contentId: string | null, entry: ReviewEntry | 
     cues, pending, segments: segmentsOf(cues, durationSeconds),
     voice: cues.length ? cues.some((c) => c.color === 'pink') : null,
     sections: entry ? sectionsOf(entry) : null,
-    status: entry ? libraryStatus(entry, questions) : { label: T.library.playlistView.noEstaEnPha, tone: 'neutral' },
+    status: entry ? libraryStatus(entry, questions) : { label: T.library.playlistView.noEstaEnPha, tone: 'neutral', group: null, stale: false },
     position,
   }
 }
@@ -82,7 +85,7 @@ export function rowsFor(selection: PlaylistSelection, view: PlaylistView | null,
     return node.contentIds.map((id, i) => {
       const row = makeRow(`${id}#${i}`, id, byContent.get(id), view.tracks[id], questions, i + 1)
       // PHA's list has not arrived yet: no saying what it knows
-      return loading && !row.entry ? { ...row, status: { label: '…', tone: 'neutral' as const } } : row
+      return loading && !row.entry ? { ...row, status: { label: '', tone: 'neutral' as const, group: null, stale: false } } : row
     })
   }
   return tracksOf(entries, groups, selection).map((e) => makeRow(e.key, e.contentId, e, e.contentId ? view?.tracks[e.contentId] : undefined, questions, null))

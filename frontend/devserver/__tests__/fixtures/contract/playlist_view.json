@@ -8,6 +8,10 @@
  "httpStatus": 200,
  "body": {
   "ok": true,
+  "loopsFolderId": "88932948",
+  "loopPlaylistIds": [
+   "27494034"
+  ],
   "tree": [
    {
     "id": "2507341152",

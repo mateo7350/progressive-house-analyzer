@@ -1,5 +1,6 @@
-// «Biblioteca» (read-only parts): search, filters, check, selection, detail, phases and the «Sacar track» dialog closed
-// every way, clicked for real in the sandbox (:5199). Nothing here removes anything: the dialog is only ever cancelled.
+// «Biblioteca»: search, the «Filtrar» menu, the chosen rows and their bar, the open track, phases, order, new playlist,
+// loops and the «Sacar track» dialog closed every way, clicked for real in the sandbox (:5199). Nothing here removes
+// anything: the dialog is only ever cancelled.
 import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
@@ -14,70 +15,78 @@ async function openWarm(page: Page): Promise<void> {
   await expect(rows(page).first()).toBeVisible({ timeout: 120_000 })
 }
 
-test('Biblioteca: search and its clear button, the «Secciones» filter, «Actualizar estados»', async ({ page }) => {
+const bar = (page: Page) => page.locator('[data-selection-bar]')
+const titles = (page: Page) => page.locator('[data-track-row] .pha-title-button > div:first-child').allInnerTexts()
+async function tick(page: Page, n: number): Promise<void> {
+  await rows(page).nth(n).hover()
+  await rows(page).nth(n).locator('input[type="checkbox"]').check()
+}
+async function menu(page: Page, button: string, item: string): Promise<void> {
+  await page.getByRole('button', { name: button, exact: true }).click()
+  await page.getByRole('menuitem', { name: item }).click()
+}
+const filter = async (page: Page, item: string): Promise<void> => {
+  await page.locator('[data-filter]').click()
+  await page.getByRole('menuitemradio', { name: item, exact: true }).click()
+}
+test('Biblioteca: search, the «Filtrar» menu and «Releer Rekordbox»', async ({ page }) => {
   await openWarm(page)
   const all = await rows(page).count()
   expect(all).toBeGreaterThan(1)
-  const firstTitle = ((await rows(page).first().innerText()).split('\n')[0] ?? '').trim()
-  const search = page.getByPlaceholder('Buscar título o artista')
+  const firstTitle = (await titles(page))[0]!
+  const search = page.getByRole('searchbox', { name: 'Buscar título o artista' })
   await search.fill(firstTitle.slice(0, 6))
-  await expect(page.getByText(`Filtro activo: "${firstTitle.slice(0, 6)}"`)).toBeVisible()
   expect(await rows(page).count(), 'the search narrows the list').toBeLessThanOrEqual(all)
+  await expect(page.locator('[data-junction]'), 'a narrowed list has no «next track»').toHaveCount(0)
   await search.fill('zzzz-no-existe')
   await expect(rows(page)).toHaveCount(0)
-  await page.getByText(/^Filtro activo/).locator('button').click()
-  await expect(search).toHaveValue('')
+  await expect(page.getByText('Ningún track coincide con este filtro.')).toBeVisible()
+  await search.fill('')
   await expect(rows(page), 'clearing brings every track back').toHaveCount(all)
 
-  // «Secciones» filter: choosing a state keeps only those tracks (the count in its own button), choosing it again lifts it
-  const buttons = page.locator('[data-sections-filter] button')
-  const n = await buttons.count()
-  expect(n).toBeGreaterThan(1)
-  let tried = 0
-  for (let i = 0; i < n; i++) {
-    const b = buttons.nth(i)
-    const count = Number(((await b.innerText()).match(/\((\d+)\)/) ?? ['', '0'])[1])
-    await b.click()
-    await expect(rows(page), `«${(await b.innerText()).trim()}» shows exactly its tracks`).toHaveCount(count)
-    await b.click()
-    await expect(rows(page)).toHaveCount(all)
-    tried++
+  // by where they stand: each choice shows only tracks that say so, and together they never show more than all
+  let shown = 0
+  for (const [item, status] of [['Te falta a vos', /^(?!Listo|Completo|No está)/], ['Listos para escribir', /^Listo para escribir/], ['Completos', /^Completo/]] as const) {
+    await filter(page, item)
+    await expect(page.locator('[data-filter]')).toContainText('Filtrar · 1')
+    const states = await page.locator('[data-track-row] [data-status]').allInnerTexts()
+    for (const s of states) expect(s).toMatch(status)
+    shown += states.length
   }
-  expect(tried).toBe(n)
+  expect(shown).toBeLessThanOrEqual(all)
+  await filter(page, 'Todos')
+  await expect(rows(page)).toHaveCount(all)
 
-  const refresh = page.getByRole('button', { name: 'Actualizar estados' })
-  await refresh.click()
-  await expect(refresh, 'it is busy while it checks').toBeDisabled()
-  await expect(refresh, 'the check finishes').toBeEnabled({ timeout: 300_000 })
+  await menu(page, 'Más opciones', 'Releer Rekordbox')
+  await expect(page.getByText('Releyendo Rekordbox…')).toBeVisible()
+  await expect(page.getByText('Releyendo Rekordbox…'), 'the check finishes').toHaveCount(0, { timeout: 300_000 })
 })
 
-test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (cues, rails) and «Sacar track» closed every way', async ({ page }) => {
+test('Biblioteca: choosing rows and their bar, the open track (cues, rails) and «Sacar track» closed every way', async ({ page }) => {
   await openWarm(page)
-  // selection: the checkbox cell does not also open/toggle twice; the row click toggles
-  await page.getByRole('button', { name: 'Seleccionar tracks' }).click()
-  const box = rows(page).first().locator('input[type="checkbox"]')
-  await expect(box, 'the review list has arrived: until then no row can be chosen').toBeEnabled({ timeout: 120_000 })
-  await box.check()
-  await expect(page.getByText('1 seleccionados')).toBeVisible()
-  await box.uncheck()
-  await expect(page.getByText('0 seleccionados')).toBeVisible()
+  await expect(bar(page), 'nothing chosen: no bar').toHaveCount(0)
+  await expect(rows(page).first().locator('input[type="checkbox"]'), 'the box is there for the keyboard').toBeEnabled({ timeout: 120_000 })
+  await tick(page, 0)
+  await expect(bar(page).getByText('1 elegido')).toBeVisible()
+  // once something is chosen, a click on a row chooses it too and opens nothing
   await rows(page).nth(1).locator('td').nth(2).click()
-  await expect(page.getByText('1 seleccionados'), 'clicking the row selects it').toBeVisible()
-  await rows(page).nth(1).locator('td').first().click({ position: { x: 1, y: 1 } }) // the checkbox's own cell: a click beside the box does nothing
-  await expect(page.getByText('1 seleccionados')).toBeVisible()
-  await rows(page).nth(1).locator('td').nth(2).click()
-  await expect(page.getByText('0 seleccionados')).toBeVisible()
-  await rows(page).nth(1).locator('td').nth(2).click()
-  await expect(page.locator('[data-track-detail]'), 'in selection mode no detail opens').toHaveCount(0)
-  await page.getByRole('button', { name: 'Cancelar selección' }).click()
-  await expect(page.getByRole('button', { name: 'Seleccionar tracks' })).toBeVisible()
+  await expect(bar(page).getByText('2 elegidos')).toBeVisible()
+  await expect(page.locator('[data-track-detail]')).toHaveCount(0)
+  await bar(page).getByRole('button', { name: 'Cancelar' }).click()
+  await expect(bar(page)).toHaveCount(0)
+  // and with the keyboard alone
+  await rows(page).first().locator('input[type="checkbox"]').focus()
+  await page.keyboard.press('Space')
+  await expect(bar(page).getByText('1 elegido')).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(bar(page)).toHaveCount(0)
 
-  // the detail. A track the earlier tests added is a one-second stand-in file: the waveform checks need a real track
+  // the open track. A track the earlier tests added is a one-second stand-in file: the waveform checks need a real one
   const detail = page.locator('[data-track-detail]')
   const seekBar = detail.locator('input[type="range"]') // the position is the player's seek bar (0..1000 of the track)
-  const timeText = detail.getByText(/^\d+:\d{2} \/ \d+:\d{2}$/)
+  const timeText = detail.locator('[data-audio-time]')
   const lengthOf = async (): Promise<number> => {
-    const [m, sec] = ((await timeText.innerText()).match(/\/ (\d+):(\d{2})/) ?? ['', '0', '0']).slice(1).map(Number)
+    const [m, sec] = ((await timeText.innerText()).match(/de (\d+):(\d{2})/) ?? ['', '0', '0']).slice(1).map(Number)
     return m! * 60 + sec!
   }
   let duration = 0
@@ -90,9 +99,9 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
   }
   expect(duration, 'a real track to press on').toBeGreaterThanOrEqual(60)
   const rail = detail.locator('[data-rail="detail"]')
-  await expect(rail).toBeVisible({ timeout: 60_000 })
+  await expect(rail.locator('canvas').first()).toBeVisible({ timeout: 60_000 })
   const position = async (): Promise<number> => (Number(await seekBar.inputValue()) / 1000) * duration
-  const cue = detail.locator('button', { has: page.locator('span', { hasText: /^\d+:\d{2}$/ }) }).first()
+  const cue = detail.locator('[data-cue]').first()
   if (await cue.count()) {
     const [m, sec] = ((await cue.innerText()).match(/(\d+):(\d{2})/) ?? ['', '0', '0']).slice(1).map(Number)
     await cue.click()
@@ -135,17 +144,24 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
   await expect(speed, 'the speed changes').not.toHaveAttribute('data-playback-rate', rate0 ?? '')
   await speed.click(); await speed.click()
 
-  // «Sacar track»: the dialog closes with Cancelar, with the backdrop, and the choice radios change what it says
+  // «⋯»: it opens inside the panel (not cut off by it), and the file of the track is said when asked
+  await detail.getByRole('button', { name: 'Más opciones del track' }).click()
+  for (const item of await page.getByRole('menuitem').all()) await expect(item).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
+  await menu(page, 'Más opciones del track', 'Mostrar el archivo')
+  await expect(detail.locator('[data-track-file]')).toContainText(/\.(wav|aiff?|mp3|flac)/i)
+
+  // «Sacar el track»: the dialog closes with Cancelar, with the backdrop, and the choice radios change what it says
   const dialog = page.getByRole('dialog', { name: 'Sacar track' })
   for (const how of ['Cancelar', 'backdrop'] as const) {
-    await detail.getByRole('button', { name: 'Sacar track' }).click()
+    await menu(page, 'Más opciones del track', 'Sacar el track')
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Sacar', exact: true })).toBeDisabled({ timeout: 120_000 })
-    const rb = dialog.getByLabel('Sí, también de Rekordbox')
+    const rb = dialog.getByLabel('También de Rekordbox')
     if (await rb.count()) {
       await rb.check()
       await expect(dialog.getByRole('button', { name: 'Sacar', exact: true }), 'changing the answer asks for the confirmation again').toBeDisabled()
-      await dialog.getByLabel('No, solo de PHA').check()
+      await dialog.getByLabel('Solo de PHA').check()
     }
     if (how === 'Cancelar') await dialog.getByRole('button', { name: 'Cancelar' }).click()
     else await page.mouse.click(5, 5)
@@ -157,7 +173,7 @@ test('Biblioteca: selection mode (row checkbox, row click, cancel), the detail (
 
 test('Biblioteca · «Fases»: a track in a phase opens its detail', async ({ page }) => {
   await openWarm(page)
-  await page.locator('main button', { hasText: /^Fases$/ }).click()
+  await page.getByRole('button', { name: 'Fases', exact: true }).click()
   const phase = page.locator('[data-phase="Warm"] button').first()
   await expect(phase).toBeVisible({ timeout: 120_000 })
   await phase.click()
@@ -165,7 +181,7 @@ test('Biblioteca · «Fases»: a track in a phase opens its detail', async ({ pa
   await expect(page.locator('[data-track-detail]')).toBeVisible({ timeout: 60_000 })
 })
 
-test('Biblioteca · «Cambiar el orden»: up, down, take out, put back, discard; saving sends the final order (the write itself is a stand-in)', async ({ page }) => {
+test('Biblioteca · «Cambiar el orden»: arrows, dragging, take out, put back, discard; one press saves the final order (the write itself is a stand-in)', async ({ page }) => {
   const sent: Array<Record<string, unknown>> = []
   let answer: 'closed' | 'ok' = 'closed'
   await page.route('**/api/rekordbox-review/playlist-edit', async (route) => {
@@ -183,13 +199,24 @@ test('Biblioteca · «Cambiar el orden»: up, down, take out, put back, discard;
   expect(ids.length).toBeGreaterThan(2)
   const save = editor.getByRole('button', { name: 'Guardar en Rekordbox' })
   await expect(save, 'nothing changed yet: nothing to save').toBeDisabled()
-  await expect(editor.locator('[data-order-summary]')).toHaveText('Todavía no cambiaste nada.')
+  await expect(editor.locator('[data-order-summary]')).toHaveText('Todavía no cambiaste nada')
 
   // down then up: back to the start, nothing to save
   await orderRows.nth(0).getByRole('button', { name: 'Bajar' }).click()
   await expect(orderRows.nth(0)).toHaveAttribute('data-order-row', ids[1] as string)
   await expect(save).toBeEnabled()
+  await expect(editor.locator('[data-order-summary]')).toContainText('queda con')
   await orderRows.nth(1).getByRole('button', { name: 'Subir' }).click()
+  await expect(orderRows.nth(0)).toHaveAttribute('data-order-row', ids[0] as string)
+  await expect(save).toBeDisabled()
+
+  // dragging the first one to the third place, then back (once the rows the arrows moved have stopped sliding)
+  await page.waitForTimeout(500)
+  await orderRows.nth(0).locator('[draggable="true"]').dragTo(orderRows.nth(2))
+  await expect(orderRows.nth(0)).toHaveAttribute('data-order-row', ids[1] as string)
+  await expect(save).toBeEnabled()
+  await page.waitForTimeout(500)
+  await orderRows.nth(2).locator('[draggable="true"]').dragTo(orderRows.nth(0))
   await expect(orderRows.nth(0)).toHaveAttribute('data-order-row', ids[0] as string)
   await expect(save).toBeDisabled()
 
@@ -202,26 +229,19 @@ test('Biblioteca · «Cambiar el orden»: up, down, take out, put back, discard;
 
   // discard: closes without sending anything
   await orderRows.nth(0).getByRole('button', { name: 'Bajar' }).click()
-  await editor.getByRole('button', { name: 'Descartar cambios' }).click()
+  await editor.getByRole('button', { name: 'Descartar' }).click()
   await expect(editor).toHaveCount(0)
   expect(sent).toHaveLength(0)
 
-  // save: confirm, go back, confirm again, Rekordbox open (refused), then it works
+  // save: Rekordbox open (refused, nothing lost), then «Probar otra vez» works
   await page.getByRole('button', { name: 'Cambiar el orden' }).click()
   await orderRows.nth(0).getByRole('button', { name: 'Bajar' }).click()
   await save.click()
-  const confirm = editor.locator('[data-order-confirm]')
-  await expect(confirm).toBeVisible()
-  await confirm.getByRole('button', { name: 'Volver' }).click()
-  await expect(confirm).toHaveCount(0)
-  expect(sent).toHaveLength(0)
-  await save.click()
-  await confirm.getByRole('button', { name: 'Sí, guardar' }).click()
   await expect(editor.locator('[data-order-error]')).toContainText('Cerrá Rekordbox')
+  await expect(orderRows.nth(0), 'what was changed is still there').toHaveAttribute('data-order-row', ids[1] as string)
   expect(sent).toHaveLength(1)
   answer = 'ok'
-  await save.click()
-  await confirm.getByRole('button', { name: 'Sí, guardar' }).click()
+  await editor.locator('[data-order-error]').getByRole('button', { name: 'Probar otra vez' }).click()
   await expect(editor.locator('[data-order-saved]')).toBeVisible()
   const want = [ids[1], ids[0], ...ids.slice(2)]
   expect(sent[1]).toMatchObject({ order: want, expectedBefore: ids, confirm: true })
@@ -230,7 +250,7 @@ test('Biblioteca · «Cambiar el orden»: up, down, take out, put back, discard;
   await expect(editor).toHaveCount(0)
 })
 
-test('Biblioteca · «Nueva playlist»: name rule, folder, picked tracks, confirm; saving sends them (the write itself is a stand-in)', async ({ page }) => {
+test('Biblioteca · «Nueva playlist»: name rule, folder, empty or with the chosen tracks; saving sends them (the write itself is a stand-in)', async ({ page }) => {
   const sent: Array<Record<string, unknown>> = []
   let answer: 'closed' | 'ok' = 'closed'
   await page.route('**/api/rekordbox-review/playlist-create', async (route) => {
@@ -245,7 +265,7 @@ test('Biblioteca · «Nueva playlist»: name rule, folder, picked tracks, confir
   const create = panel.getByRole('button', { name: 'Crear en Rekordbox' })
   await expect(create, 'no name yet').toBeDisabled()
 
-  const name = panel.getByPlaceholder('Nombre de la playlist')
+  const name = panel.getByLabel('Nombre')
   await name.fill('a > b')
   await expect(panel.locator('[data-new-playlist-problem]')).toContainText('no puede llevar el signo >')
   await expect(create).toBeDisabled()
@@ -253,87 +273,62 @@ test('Biblioteca · «Nueva playlist»: name rule, folder, picked tracks, confir
   await expect(panel.locator('[data-new-playlist-problem]'), 'a playlist with that name is already at the start').toContainText('Ya hay una playlist')
   await name.fill('Prueba de PHA')
   await expect(panel.locator('[data-new-playlist-problem]')).toHaveCount(0)
+  await expect(panel.locator('[data-new-playlist-note]')).toContainText('Se crea «Prueba de PHA», vacía.')
   await expect(create).toBeEnabled()
-
-  // folder and tracks: the order is the order they were ticked
   await panel.locator('select').selectOption({ index: 1 })
   const folderId = await panel.locator('select').inputValue()
   expect(folderId).not.toBe('')
-  await expect(panel.locator('[data-track-picker-count]')).toContainText('Ninguno elegido')
-  const boxes = panel.locator('[data-track-picker-list] input[type=checkbox]')
-  await boxes.nth(3).check()
-  await boxes.nth(1).check()
-  await expect(panel.locator('[data-track-picker-count]')).toContainText('2 tracks elegidos')
-  await boxes.nth(3).uncheck()
-  await boxes.nth(3).check()
-  await panel.getByPlaceholder('Buscar título o artista').fill('zzzz-no-existe')
-  await expect(panel.getByText('Ningún track coincide con la búsqueda.')).toBeVisible()
-  await panel.getByPlaceholder('Buscar título o artista').fill('')
-  await panel.getByRole('button', { name: 'Quitar todos' }).click()
-  await expect(panel.locator('[data-track-picker-count]')).toContainText('Ninguno elegido')
-  await boxes.nth(2).check()
-  const pickedId = await boxes.nth(2).evaluate((el) => el.closest('label')?.querySelector('b')?.textContent ?? '')
-  expect(pickedId).not.toBe('')
 
-  // confirm, go back, confirm, refused (Rekordbox open), then it works
+  // refused (Rekordbox open), then «Probar otra vez» works
   await create.click()
-  const confirm = panel.locator('[data-new-playlist-confirm]')
-  await expect(confirm).toContainText('«Prueba de PHA»')
-  await expect(confirm).toContainText('con 1 track')
-  await confirm.getByRole('button', { name: 'Volver' }).click()
-  await expect(confirm).toHaveCount(0)
-  expect(sent).toHaveLength(0)
-  await create.click()
-  await confirm.getByRole('button', { name: 'Sí, crear' }).click()
   await expect(panel.locator('[data-new-playlist-error]')).toContainText('Cerrá Rekordbox')
   expect(sent).toHaveLength(1)
   answer = 'ok'
-  await create.click()
-  await confirm.getByRole('button', { name: 'Sí, crear' }).click()
+  await panel.getByRole('button', { name: 'Probar otra vez' }).click()
   await expect(panel.locator('[data-new-playlist-saved]')).toContainText('Prueba de PHA')
-  expect(sent[1]).toMatchObject({ name: 'Prueba de PHA', parentId: folderId, confirm: true })
-  expect((sent[1]?.order as string[]).length).toBe(1)
+  expect(sent[1]).toMatchObject({ name: 'Prueba de PHA', parentId: folderId, order: [], confirm: true })
   await panel.getByRole('button', { name: 'Cerrar' }).click()
   await expect(panel).toHaveCount(0)
+
+  // with the chosen tracks, in the order they were chosen
+  await tick(page, 3)
+  await tick(page, 1)
+  await bar(page).getByRole('button', { name: 'Nueva playlist con estos' }).click()
+  await panel.getByLabel('Nombre').fill('Con dos')
+  await expect(panel.locator('[data-new-playlist-note]')).toContainText('con 2 tracks')
+  await panel.getByRole('button', { name: 'Crear en Rekordbox' }).click()
+  await expect(panel.locator('[data-new-playlist-saved]')).toContainText('Con dos')
+  expect((sent[2]?.order as string[]).length).toBe(2)
 })
 
-test('Biblioteca · «Agregado»: the column sorts newest first and the filter keeps only what joined in that time', async ({ page }) => {
+test('Biblioteca · «Ordenar por»: the date it was added, newest first, and the filter by that date', async ({ page }) => {
   await openWarm(page)
-  const header = page.locator('[data-playlist-table] thead button', { hasText: /^Agregado/ })
-  await expect(header).toBeVisible()
-  const column = await page.locator('[data-playlist-table] thead th').evaluateAll((ths) => ths.findIndex((th) => /^Agregado/.test(th.textContent ?? '')))
-  expect(column).toBeGreaterThan(0)
-  const dates = async () => (await rows(page).evaluateAll((els, i) => els.map((e) => (e.querySelectorAll('td')[i]?.textContent ?? '').trim()), column))
-  const toIso = (d: string) => (/^\d\d\/\d\d\/\d{4}$/.test(d) ? `${d.slice(6)}-${d.slice(3, 5)}-${d.slice(0, 2)}` : '')
+  type View = { tracks: Record<string, { title: string; addedDate?: string | null }> }
+  const view = (await (await page.request.get(`${BASE}/api/rekordbox-review/playlist-view`, { timeout: 300_000 })).json()) as View
+  const dates = new Map(Object.values(view.tracks).map((t) => [t.title, t.addedDate ?? '']))
+  const shownDates = async () => (await titles(page)).map((t) => dates.get(t) ?? '').filter(Boolean)
   const all = await rows(page).count()
+  const own = await titles(page)
 
-  await header.click() // first click: the newest first
-  await expect(header).toContainText('↓')
-  const desc = (await dates()).map(toIso).filter(Boolean)
-  expect(desc.length).toBeGreaterThan(1)
-  expect([...desc].sort().reverse(), 'newest first').toEqual(desc)
-  await header.click() // second: the oldest first
-  const asc = (await dates()).map(toIso).filter(Boolean)
-  expect([...asc].sort(), 'oldest first').toEqual(asc)
-  await header.click() // third: back to the playlist's own order
-  await expect(header).not.toContainText('↓')
-  await expect(header).not.toContainText('↑')
+  await filter(page, 'Fecha de agregado')
+  const sorted = await shownDates()
+  expect(sorted.length).toBeGreaterThan(1)
+  expect([...sorted].sort().reverse(), 'newest first').toEqual(sorted)
+  await filter(page, 'El orden de la playlist')
+  expect(await titles(page)).toEqual(own)
 
-  // the filter: a narrower window never shows more, and every shown date is inside it
-  const filter = page.locator('[data-added-filter]')
-  await filter.selectOption('last90')
-  const recent = await rows(page).count()
-  expect(recent).toBeLessThanOrEqual(all)
+  await filter(page, 'Últimos 90 días')
   const limit = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10)
-  for (const d of (await dates()).map(toIso)) expect(d >= limit, `${d} is inside the last 90 days`).toBe(true)
-  await filter.selectOption('older180')
+  expect(await rows(page).count()).toBeLessThanOrEqual(all)
+  for (const d of await shownDates()) expect(d >= limit, `${d} is inside the last 90 days`).toBe(true)
+  await filter(page, 'Hace más de 6 meses')
   const limitOld = new Date(Date.now() - 180 * 86_400_000).toISOString().slice(0, 10)
-  for (const d of (await dates()).map(toIso)) expect(d < limitOld, `${d} is older than 6 months`).toBe(true)
-  await filter.selectOption('any')
+  for (const d of await shownDates()) expect(d < limitOld, `${d} is older than 6 months`).toBe(true)
+  await filter(page, 'En cualquier fecha')
   await expect(rows(page), 'any date brings every track back').toHaveCount(all)
 })
 
-test('Biblioteca · «Agregar a una playlist»: destination, tracks already there cannot be ticked, confirm; saving sends only the new ones (the write itself is a stand-in)', async ({ page }) => {
+test('Biblioteca · «Agregar a una playlist»: the ones already there are said, one press writes the new ones (the write itself is a stand-in)', async ({ page }) => {
   const sent: Array<Record<string, unknown>> = []
   let answer: 'closed' | 'ok' = 'closed'
   await page.route('**/api/rekordbox-review/playlist-add', async (route) => {
@@ -343,51 +338,37 @@ test('Biblioteca · «Agregar a una playlist»: destination, tracks already ther
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, playlistId: body.playlistId, order: [...(body.expectedBefore as string[]), ...(body.add as string[])], added: body.add, backup: 'stand-in' }) })
   })
   await openWarm(page)
-  await page.getByRole('button', { name: 'Agregar a una playlist' }).click()
-  const panel = page.locator('[data-add-to-playlist]')
-  const add = panel.getByRole('button', { name: 'Agregar a la playlist' })
-  await expect(add, 'nothing picked yet').toBeDisabled()
-  await expect(panel.locator('[data-add-target] option:checked'), 'it starts on the playlist being looked at').toContainText('Warm')
-  await expect(panel.locator('[data-track-picker-count]')).toHaveText('Ninguno elegido.')
+  await tick(page, 0)
+  await tick(page, 1)
+  const add = bar(page).getByRole('button', { name: 'Agregar a una playlist' })
 
-  // a track Warm already has cannot be ticked; one it does not have can
-  const boxes = panel.locator('[data-track-picker-list] input[type=checkbox]')
-  await expect(boxes.first()).toBeVisible()
-  const disabled = await boxes.evaluateAll((els) => els.filter((e) => (e as HTMLInputElement).disabled).length)
-  expect(disabled, 'the tracks of Warm that are listed are marked as already in').toBeGreaterThan(0)
-  await expect(panel.getByText('Ya está en la playlist').first()).toBeVisible()
-  const free = panel.locator('[data-track-picker-list] input[type=checkbox]:not([disabled])').first()
-  await free.check()
-  await expect(panel.locator('[data-track-picker-count]')).toContainText('1 track elegido')
-  // changing the destination clears the choice
-  await panel.locator('[data-add-target]').selectOption({ index: 1 })
-  await expect(panel.locator('[data-track-picker-count]')).toHaveText('Ninguno elegido.')
-  await panel.locator('[data-add-target]').selectOption({ label: await panel.locator('[data-add-target] option').filter({ hasText: 'Warm' }).first().innerText() })
-  await panel.locator('[data-track-picker-list] input[type=checkbox]:not([disabled])').first().check()
-
+  // the playlist they are already in: nothing to write
   await add.click()
-  const confirm = panel.locator('[data-add-confirm]')
-  await expect(confirm).toContainText('Se agrega 1 track al final')
-  await confirm.getByRole('button', { name: 'Volver' }).click()
-  await expect(confirm).toHaveCount(0)
+  await page.getByRole('menuitem', { name: /^Todo › Warm/ }).click()
+  await expect(bar(page)).toContainText('Los que elegiste ya están en')
+  await expect(bar(page).getByRole('button', { name: 'Agregar en Rekordbox' })).toBeDisabled()
+  await bar(page).getByRole('button', { name: 'Volver' }).click()
   expect(sent).toHaveLength(0)
+
   await add.click()
-  await confirm.getByRole('button', { name: 'Sí, agregar' }).click()
-  await expect(panel.locator('[data-add-error]')).toContainText('Cerrá Rekordbox')
+  await page.getByRole('menuitem', { name: /^Nuevos/ }).click()
+  await expect(bar(page)).toContainText(/Se agregan? \d tracks? al final de Nuevos/)
+  await bar(page).getByRole('button', { name: 'Agregar en Rekordbox' }).click()
+  await expect(bar(page).locator('[data-selection-error]')).toContainText('Cerrá Rekordbox')
+  await expect(bar(page), 'the choice is still there').toContainText('al final de Nuevos')
   expect(sent).toHaveLength(1)
   answer = 'ok'
-  await add.click()
-  await confirm.getByRole('button', { name: 'Sí, agregar' }).click()
-  await expect(panel.locator('[data-add-saved]')).toContainText('1 track agregado')
+  await bar(page).getByRole('button', { name: 'Probar otra vez' }).click()
+  await expect(bar(page).locator('[data-add-saved]')).toContainText('Agregado a Nuevos y revisado')
   expect(sent[1]).toMatchObject({ confirm: true })
-  expect((sent[1]?.add as string[]).length).toBe(1)
-  expect((sent[1]?.expectedBefore as string[]).length, 'the order the screen saw').toBeGreaterThan(30)
-  expect((sent[1]?.expectedBefore as string[]).includes((sent[1]?.add as string[])[0] as string), 'never a track the playlist already has').toBe(false)
-  await panel.getByRole('button', { name: 'Cerrar' }).click()
-  await expect(panel).toHaveCount(0)
+  const added = sent[1]?.add as string[]
+  expect(added.length).toBeGreaterThan(0)
+  for (const id of added) expect((sent[1]?.expectedBefore as string[]).includes(id), 'never a track the playlist already has').toBe(false)
+  await bar(page).getByRole('button', { name: 'Cerrar' }).click()
+  await expect(bar(page)).toHaveCount(0)
 })
 
-test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / exclude / take back, the dry run before the write (the Python side is a stand-in)', async ({ page }) => {
+test('Biblioteca · «Loops por color»: what enters and leaves, who stays out and why, pin / exclude / take back, one press writes what was seen (the Python side is a stand-in)', async ({ page }) => {
   const entry = (contentId: string, pinned = false) => ({ contentId, ownQuadratures: 2, totalQuadratures: 4, pinned, warning: pinned ? { reason: 'afuera', text: 'Tiene Rojo en 3:10.' } : null, composition: {}, held: null })
   const playlists = [0, 1, 2, 3, 4, 5, 'sin_armonia'].map((loop, i) => ({
     loop, name: loop === 'sin_armonia' ? 'Sin armonía' : `Color ${i}`, entries: loop === 0 ? [entry('111'), entry('222', true)] : loop === 1 ? [{ ...entry('555'), held: 'secciones' }] : [],
@@ -407,55 +388,51 @@ test('Biblioteca · «Playlists de loops»: lists, who stays out and why, pin / 
       lists: { '0': ['111', '222'], '1': ['555'], '2': [], '3': [], '4': [], '5': [] }, others: {} }) })
   })
   await openWarm(page)
-  await page.getByRole('button', { name: 'Playlists de loops' }).click()
+  await page.locator('[data-playlist-rail] button', { hasText: 'Loops por color' }).click()
   const panel = page.locator('[data-loop-playlists]')
+  const loopBar = panel.locator('[data-loop-bar]')
   await expect(panel.locator('[data-loop-status]')).toContainText('desactualizado')
   await expect(panel).toContainText('1 track no se evalúa: tiene una duda sin contestar.')
-  await expect(panel).toContainText('Entran 2 tracks.')
   await expect(panel).toContainText('2 tracks no se evalúan todavía')
+  await expect(loopBar).toContainText('Entran 2 tracks y sale 1')
+  await expect(loopBar).toContainText('Se crea la carpeta «Loops».')
+  await expect(loopBar).toContainText('Se renombra «Color uno viejo» a «Color 1».')
+  await expect(panel.locator('[data-loop-tab="0"]')).toContainText('entran 2')
+  await panel.locator('[data-loop-tab="0"]').click()
+  await expect(panel.locator('[data-loop-entry="111"]')).toContainText('Entra')
   await expect(panel.locator('[data-loop-entry="222"]')).toContainText('Fijado a mano')
   await expect(panel.locator('[data-loop-entry="222"]')).toContainText('No cumple la regla: Tiene Rojo en 3:10.')
 
   // decisions: take out / let the rule decide / add anyway / back to the rule
-  await panel.locator('[data-loop-entry="111"]').getByRole('button', { name: 'Sacar de esta playlist' }).click()
+  await panel.locator('[data-loop-entry="111"]').getByRole('button', { name: 'Sacarlo' }).click()
   await panel.locator('[data-loop-entry="222"]').getByRole('button', { name: 'Dejar que decida la regla' }).click()
   await panel.getByRole('button', { name: /Ver quiénes quedan afuera/ }).click()
   await expect(panel.locator('[data-loop-out="333"]')).toContainText('En 1:23')
   await panel.locator('[data-loop-out="333"]').getByRole('button', { name: 'Agregar igual' }).click()
   await panel.locator('[data-loop-out="444"]').getByRole('button', { name: 'Dejar que decida la regla' }).click()
-  expect(decided).toEqual([{ loop: 0, contentId: '111', action: 'exclude' }, { loop: 0, contentId: '222', action: 'clear' },
+  await expect.poll(() => decided).toEqual([{ loop: 0, contentId: '111', action: 'exclude' }, { loop: 0, contentId: '222', action: 'clear' },
     { loop: 0, contentId: '333', action: 'pin' }, { loop: 0, contentId: '444', action: 'clear' }])
 
-  // a written track PHA cannot judge right now stays in its playlist, and the row says why
+  // a written track PHA cannot judge right now stays in its playlist, and the row says why; one that leaves is listed
   await panel.locator('[data-loop-tab="1"]').click()
   await expect(panel.locator('[data-loop-entry="555"]')).toContainText('Se queda como está: le faltan secciones por marcar')
+  await expect(panel.locator('[data-loop-leaves="777"]')).toContainText('Sale')
 
-  // the update: first what WOULD happen (nothing written), then the confirmed write with the lists that were seen
-  await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
-  const confirm = panel.locator('[data-loop-confirm]')
-  await expect(confirm).toContainText('Se crea la carpeta «Loops».')
-  await expect(confirm).toContainText('Color 0: se crea con 2 tracks.')
-  await expect(confirm).toContainText('Salen de la playlist: Un track que sale')
-  await expect(confirm).toContainText('Se renombra «Color uno viejo» a «Color 1».')
-  expect(written).toHaveLength(1)
-  expect(written[0]).toMatchObject({ dryRun: true })
-  expect(written[0]).not.toHaveProperty('confirm')
-  await confirm.getByRole('button', { name: 'Volver' }).click()
-  await expect(confirm).toHaveCount(0)
-  expect(written).toHaveLength(1)
-  await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
-  await confirm.getByRole('button', { name: 'Sí, actualizar' }).click()
-  await expect(panel.locator('[data-loop-done]')).toBeVisible()
-  expect(written[2]).toMatchObject({ confirm: true, expected: { '0': ['111', '222'], '1': ['555'] } })
-  expect(Object.keys((written[2] as { expected: Record<string, unknown> }).expected)).toEqual(['0', '1', '2', '3', '4', '5'])
-  await panel.getByRole('button', { name: 'Cerrar' }).click()
+  // only looks until the press: then the write goes with the lists that were seen
+  expect(written.every((w) => w.dryRun === true && w.confirm === undefined)).toBe(true)
+  await loopBar.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
+  await expect.poll(() => written.filter((w) => w.confirm === true)).toHaveLength(1)
+  const real = written.find((w) => w.confirm === true) as { expected: Record<string, unknown> }
+  expect(real).toMatchObject({ expected: { '0': ['111', '222'], '1': ['555'] } })
+  expect(Object.keys(real.expected)).toEqual(['0', '1', '2', '3', '4', '5'])
+  await panel.getByRole('button', { name: 'Biblioteca' }).click()
   await expect(panel).toHaveCount(0)
 })
 
-// The same panel with the REAL Python behind it (no stand-in): the sandbox holds the one track with all its sections
-// marked, so it is the one that enters a playlist. The write goes to the sandbox copy of master.db (never the real one),
+// The same screen with the REAL Python behind it (no stand-in): the sandbox holds tracks with all their sections marked,
+// so they are the ones that enter a playlist. The write goes to the sandbox copy of master.db (never the real one),
 // and the test leaves the decisions and the playlists as it found them.
-test('Biblioteca · «Playlists de loops» with the real Python: pin / exclude / take back and the confirmed write on the sandbox copy', async ({ page }) => {
+test('Biblioteca · «Loops por color» with the real Python: pin / exclude / take back and the write on the sandbox copy', async ({ page }) => {
   await openWarm(page)
   // the copy starts as the person's library is today, which may be behind: bring its playlists up to date first
   type Loops = { outdated: boolean; playlists: Array<{ loop: number | string; willBeCreated: boolean; entries: Array<{ contentId: string }> }> }
@@ -465,54 +442,49 @@ test('Biblioteca · «Playlists de loops» with the real Python: pin / exclude /
     const res = await page.request.post(`${BASE}/api/rekordbox-review/loop-playlists-write`, { data: { expected, confirm: true }, timeout: 300_000 })
     expect(res.ok(), await res.text()).toBe(true)
   }
-  await page.getByRole('button', { name: 'Playlists de loops' }).click()
+  await page.locator('[data-playlist-rail] button', { hasText: 'Loops por color' }).click()
   const panel = page.locator('[data-loop-playlists]')
-  await expect(panel.locator('[data-loop-status]')).toContainText('al día', { timeout: 300_000 })
-  const tab = (name: RegExp) => panel.getByRole('tab', { name })
+  const status = panel.locator('[data-loop-status]')
+  const write = panel.locator('[data-loop-bar]').getByRole('button', { name: 'Actualizar en Rekordbox' })
+  await expect(status).toContainText('al día', { timeout: 300_000 })
+  // one colour is open at a time: the one that was open has to finish folding away first
+  const openLoop = async (name: RegExp): Promise<void> => {
+    await panel.locator('[data-loop-tab]', { hasText: name }).click()
+    await expect(panel.locator('[data-loop-current]')).toHaveCount(1)
+  }
 
   // who is in Azul, and why almost everybody is not evaluated
-  await tab(/^Azul/).click()
-  await expect(panel.locator('[data-loop-entry]')).toHaveCount(1)
-  await expect(panel.locator('[data-loop-current]')).toContainText('no se evalúan todavía')
-  const mine = (await panel.locator('[data-loop-entry]').first().getAttribute('data-loop-entry')) as string
+  await openLoop(/Azul/)
+  await expect(panel.locator('[data-loop-entry]').first()).toBeVisible()
+  await expect(panel).toContainText('no se evalúan todavía')
+  const mine = (await panel.locator('[data-loop-entry]').first().getAttribute('data-loop-entry')) as string // any one of them
   expect(mine).toMatch(/^\d+$/)
 
   // «Agregar igual» on a playlist the track is not in, then back to the rule: nothing to write at the end
-  await tab(/^Naranja/).click()
+  await openLoop(/Naranja/)
   await panel.getByRole('button', { name: /Ver quiénes quedan afuera/ }).click()
-  await expect(panel.locator(`[data-loop-out="${mine}"]`)).toBeVisible()
   await panel.locator(`[data-loop-out="${mine}"]`).getByRole('button', { name: 'Agregar igual' }).click()
   await expect(panel.locator(`[data-loop-entry="${mine}"]`)).toContainText('Fijado a mano', { timeout: 120_000 })
-  await expect(panel.locator('[data-loop-status]')).toContainText('desactualizado')
+  await expect(status).toContainText('desactualizado', { timeout: 120_000 })
   await panel.locator(`[data-loop-entry="${mine}"]`).getByRole('button', { name: 'Dejar que decida la regla' }).click()
   await expect(panel.locator(`[data-loop-entry="${mine}"]`)).toHaveCount(0, { timeout: 120_000 })
-  await expect(panel.locator('[data-loop-status]')).toContainText('al día', { timeout: 120_000 })
+  await expect(status).toContainText('al día', { timeout: 120_000 })
 
-  // take it out of Azul: the dry run shows what would change and writes nothing, the confirmed write does it
-  await tab(/^Azul/).click()
-  await panel.locator(`[data-loop-entry="${mine}"]`).getByRole('button', { name: 'Sacar de esta playlist' }).click()
-  await expect(panel.locator('[data-loop-status]')).toContainText('desactualizado', { timeout: 120_000 })
-  await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
-  const confirm = panel.locator('[data-loop-confirm]')
-  await expect(confirm).toContainText('Azul', { timeout: 120_000 })
-  await expect(confirm).toContainText('Salen de la playlist')
-  await confirm.getByRole('button', { name: 'Volver' }).click()
-  await expect(confirm).toHaveCount(0)
-  await expect(panel.locator('[data-loop-status]')).toContainText('desactualizado')
-  await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
-  await confirm.getByRole('button', { name: 'Sí, actualizar' }).click()
+  // take it out of Azul: the screen says what would change before the write, and the press does it
+  await openLoop(/Azul/)
+  await panel.locator(`[data-loop-entry="${mine}"]`).getByRole('button', { name: 'Sacarlo' }).click()
+  await expect(status).toContainText('desactualizado', { timeout: 120_000 })
+  await expect(panel.locator(`[data-loop-leaves="${mine}"]`)).toBeVisible({ timeout: 120_000 })
+  await write.click()
   await expect(panel.locator('[data-loop-done]')).toBeVisible({ timeout: 300_000 })
-  await expect(panel.locator('[data-loop-status]')).toContainText('al día', { timeout: 120_000 })
+  await expect(status).toContainText('al día', { timeout: 120_000 })
 
-  // and back: the rule decides again, a second confirmed write puts the track back in Azul
+  // and back: the rule decides again, a second write puts the track back in Azul
   await panel.getByRole('button', { name: /Ver quiénes quedan afuera/ }).click()
   await panel.locator(`[data-loop-out="${mine}"]`).getByRole('button', { name: 'Dejar que decida la regla' }).click()
-  await expect(panel.locator('[data-loop-status]')).toContainText('desactualizado', { timeout: 120_000 })
-  await panel.getByRole('button', { name: 'Actualizar en Rekordbox' }).click()
-  await panel.locator('[data-loop-confirm]').getByRole('button', { name: 'Sí, actualizar' }).click()
+  await expect(status).toContainText('desactualizado', { timeout: 120_000 })
+  await write.click()
   await expect(panel.locator('[data-loop-done]')).toBeVisible({ timeout: 300_000 })
-  await expect(panel.locator('[data-loop-status]')).toContainText('al día', { timeout: 120_000 })
+  await expect(status).toContainText('al día', { timeout: 120_000 })
   await expect(panel.locator(`[data-loop-entry="${mine}"]`)).toHaveCount(1)
-  await panel.getByRole('button', { name: 'Cerrar' }).click()
-  await expect(panel).toHaveCount(0)
 })

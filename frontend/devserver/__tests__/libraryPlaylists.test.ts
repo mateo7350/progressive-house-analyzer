@@ -22,7 +22,8 @@ void test('libraryStatus: the same answer Preparar gives', () => {
   const entry = { contentId: '1', status: 'vigente', flags: [], hasGrid: true, eligible: true, wouldWrite: true, sectionsState: 'completas' } as unknown as ReviewEntry
   assert.equal(libraryStatus(entry, {}).label, 'Listo para escribir')
   assert.equal(libraryStatus({ ...entry, wouldWrite: false }, {}).label, 'Completo')
-  assert.equal(libraryStatus({ ...entry, sectionsState: 'sin_marcar' }, {}).label, 'Te falta a vos')
+  assert.deepEqual([libraryStatus({ ...entry, sectionsState: 'sin_marcar' }, {}).label, libraryStatus({ ...entry, sectionsState: 'sin_marcar' }, {}).group], ['Faltan secciones', 'falta'])
+  assert.equal(libraryStatus({ ...entry, status: 'desactualizado', sectionsState: 'sin_marcar' }, {}).stale, true, 'an out of date plan stays apart')
   assert.equal(libraryStatus({ ...entry, status: 'pendiente_de_reanalisis', planMissing: true }, {}).label, 'PHA lo está preparando')
   assert.equal(libraryStatus({ ...entry, status: 'fallo' }, {}).tone, 'danger')
 })

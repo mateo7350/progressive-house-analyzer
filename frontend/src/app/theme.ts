@@ -102,6 +102,9 @@ export function applyTheme(mode: ThemeMode): void {
   try { localStorage.setItem(THEME_STORAGE_KEY, mode) } catch { /* private window: the mode lasts until reload */ }
 }
 
+/** The box a waveform is drawn in, while it loads: black in both modes, like the waveform itself. */
+export const waveBox = { background: '#000000', text: '#bdbdbd' }
+
 /** Markers drawn ON the waveforms (always on black, the same in both modes): the canvas needs literal values. */
 export const waveMarker = {
   position: '#ffffff', // where the audio is, and what was clicked
@@ -206,15 +209,6 @@ export const buttonDisabled: CSSProperties = {
   cursor: 'not-allowed',
 }
 
-// Consolidates the six near-identical ad hoc `smallBtn` literals that used to be
-// copy-pasted across BatchAnalyzeDialog/DeleteTrackDialog/BatchDeleteDialog/
-// ReviewSection/VocalSection/UnanalyzedTracksSection.
-export const buttonSmall: CSSProperties = {
-  ...buttonSecondary,
-  padding: '3px 8px',
-  fontSize: 11,
-}
-
 export const inputStyle: CSSProperties = {
   background: colors.card,
   border: `1px solid ${colors.checkBorder}`,
@@ -229,7 +223,8 @@ export const inputStyle: CSSProperties = {
   transition: transitionOf('border-color'),
 }
 
-// Segmented control: the chosen option is a filled Lima pill.
+// Segmented control: the chosen option has a neutral background. Lima is only for the main action, a ticked box, the
+// play button and the bars.
 export const segmentedTrack: CSSProperties = {
   display: 'inline-flex',
   background: colors.card,
@@ -247,8 +242,8 @@ export function segmentedItem(active: boolean): CSSProperties {
     fontFamily: FONT_UI,
     fontSize: 12,
     fontWeight: 700,
-    background: active ? colors.lime : 'transparent',
-    color: active ? colors.onLime : colors.textDim,
+    background: active ? colors.selected : 'transparent',
+    color: active ? colors.text : colors.textDim,
     transition: transitionOf('background', 'color'),
   }
 }

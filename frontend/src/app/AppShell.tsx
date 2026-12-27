@@ -4,12 +4,12 @@
 // mix-trainer/ (visual chrome per the design system; games/CDJ untouched).
 // Visual language: design-export-v1 "Visual System.dc.html".
 import { trackLabel } from './trackLabel'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { noteSection } from './tabCrashLog'
 import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import LibraryView, { type LibraryMode } from '../library/LibraryView'
 import type { PlaylistSelection } from '../library/libraryPlaylists'
-import type { SectionsState } from '../library/librarySections'
+import type { StatusFilter } from '../library/playlistView'
 import DiscoverView from '../discover/DiscoverView'
 import PrepareView from '../prepare/PrepareView'
 import SettingsView from '../settings/SettingsView'
@@ -120,7 +120,7 @@ export default function AppShell() {
   // the filter/search survive the round trip; everything else in LibraryView (selectMode, the send-to-Rekordbox
   // dialog, etc.) stays local and disposable on purpose.
   const [playlist, setPlaylist] = useState<PlaylistSelection>(null)
-  const [sectionsFilter, setSectionsFilter] = useState<SectionsState | null>(null)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(null)
   const [libraryQuery, setLibraryQuery] = useState('')
   const [libraryMode, setLibraryMode] = useState<LibraryMode>('playlist')
   // 2026-11-13 (contrato único): "Preguntas" de Melodía/Ritmo (H/V/R) retirado - el backend ya rechaza
@@ -195,6 +195,14 @@ export default function AppShell() {
     }
   }
 
+  // what the status lines cover at the foot of the window, for the bars of the screens to sit above it
+  const statusBarsRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const observer = new ResizeObserver(() => document.documentElement.style.setProperty('--pha-status-h', `${el.offsetHeight}px`))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
   const sidebarWidth = section === 'trainer' && inTrainerSession ? 0 : collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH
 
   return (
@@ -263,10 +271,11 @@ export default function AppShell() {
               review={review}
               dudas={dudas}
               onOpenTrack={openTrackInPrepare}
+              onOpenPrepare={() => goSection('prepare')}
               playlist={playlist}
               setPlaylist={setPlaylist}
-              sectionsFilter={sectionsFilter}
-              setSectionsFilter={setSectionsFilter}
+              statusFilter={statusFilter}
+              setStatusFilter={setStatusFilter}
               query={libraryQuery}
               setQuery={setLibraryQuery}
               mode={libraryMode}
@@ -293,7 +302,7 @@ export default function AppShell() {
           own position:fixed/bottom:0 element, which overlapped instead of stacking the moment both had something
           to show (an import mid-send while an analysis also runs). SendToRekordboxBar first, AnalysisRunsBar last,
           so Analyze keeps sitting at the very bottom edge exactly where it always did when alone. */}
-      <div className="pha-status-bars" style={{ position: 'fixed', left: sidebarWidth, right: 0, bottom: 0, zIndex: 900, display: 'flex', flexDirection: 'column', transition: transitionOf('left') }}>
+      <div ref={statusBarsRef} className="pha-status-bars" style={{ position: 'fixed', left: sidebarWidth, right: 0, bottom: 0, zIndex: 900, display: 'flex', flexDirection: 'column', transition: transitionOf('left') }}>
         <SendToRekordboxBar sidebarWidth={sidebarWidth} />
         <AnalysisRunsBar sidebarWidth={sidebarWidth} onQueueChanged={handleQueueChanged} />
       </div>

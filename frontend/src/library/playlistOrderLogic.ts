@@ -21,6 +21,15 @@ export function move(draft: OrderDraft, index: number, by: -1 | 1): OrderDraft {
   return { ...draft, order }
 }
 
+/** Dragging: the track at `from` goes to the place `to`; the ones between make room. */
+export function moveTo(draft: OrderDraft, from: number, to: number): OrderDraft {
+  if (from === to || from < 0 || to < 0 || from >= draft.order.length || to >= draft.order.length) return draft
+  const order = [...draft.order]
+  const [taken] = order.splice(from, 1)
+  order.splice(to, 0, taken as string)
+  return { ...draft, order }
+}
+
 export function take(draft: OrderDraft, index: number): OrderDraft {
   if (index < 0 || index >= draft.order.length) return draft
   return { ...draft, order: draft.order.filter((_, i) => i !== index) }

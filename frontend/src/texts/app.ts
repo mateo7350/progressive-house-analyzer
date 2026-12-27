@@ -2,6 +2,11 @@
 // A text is changed HERE; a component never carries its own words. tools/text-scan.cjs and the test «loose texts» enforce it.
 
 export const appTexts = {
+  errorBox: {
+    probarOtraVez: 'Probar otra vez',
+    copiarDetalle: 'Copiar detalle',
+    copiado: 'Copiado',
+  },
   analysisRunsBar: {
     voz: 'voz',
     kicks: 'kicks',

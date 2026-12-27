@@ -15,7 +15,7 @@
 button {
   transition: filter var(--pha-tap) var(--pha-ease), transform var(--pha-tap) var(--pha-ease);
 }
-button:not(.pha-btn):not(:disabled):hover {
+button:not(.pha-btn):not(.pha-title-button):not(:disabled):hover {
   filter: brightness(1.08);
 }
 button:not(:disabled):active {
@@ -184,6 +184,45 @@ tbody tr:hover {
 .pha-menu-item:hover, .pha-menu-item:focus-visible { background: var(--pha-hover); }
 .pha-menu-two { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
 .pha-menu-two small { font-size: 12px; color: var(--pha-textFaint); }
+.pha-menu { max-height: min(640px, calc(100vh - 150px)); overflow-y: auto; overscroll-behavior: contain; }
+.pha-menu-up { top: auto; bottom: calc(100% + 6px); }
+.pha-menu-left { right: auto; left: 0; }
+.pha-menu-heading { padding: 8px 12px 4px; font-size: 11px; font-weight: 700; color: var(--pha-textFaint); }
+.pha-menu-heading:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--pha-divider); padding-top: 10px; }
+.pha-menu-check { width: 14px; flex: none; }
+.pha-menu-count { margin-left: auto; padding-left: 16px; font-size: 12px; color: var(--pha-textFaint); }
+
+/* ---- Biblioteca ---- */
+.pha-rail { width: 232px; }
+@media (max-width: 1100px) { .pha-rail { width: 176px; } }
+.pha-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px; box-sizing: border-box; padding: 14px 18px;
+  border: 1px solid var(--pha-buttonBorder); border-radius: 14px; background: var(--pha-overlay); box-shadow: 0 -6px 30px var(--pha-shadow);
+}
+.pha-bar-text { flex: 1 1 260px; min-width: 0; }
+.pha-bar-title { font-size: 14px; font-weight: 700; }
+.pha-bar-note { font-size: 13px; color: var(--pha-textDim); margin-top: 2px; }
+
+.pha-lib-row { cursor: pointer; transition: background var(--pha-tap) var(--pha-ease); }
+.pha-lib-row:hover { background: var(--pha-hover); }
+.pha-lib-row[aria-selected="true"], .pha-lib-row[data-picked="true"] { background: var(--pha-selected); }
+/* the number of a row gives way to its box under the pointer, with the keyboard, or once something is chosen */
+.pha-pick { position: relative; display: inline-grid; place-items: center; min-width: 22px; min-height: 22px; }
+.pha-pick input { position: absolute; opacity: 0; }
+.pha-pick > span { pointer-events: none; transition: opacity var(--pha-tap) var(--pha-ease); }
+.pha-lib-row:hover .pha-pick input, .pha-pick input:focus-visible, .pha-picking .pha-pick input { opacity: 1; }
+.pha-pick input:disabled { opacity: 0 !important; }
+.pha-lib-row:hover .pha-pick input:not(:disabled) ~ span, .pha-pick input:focus-visible ~ span, .pha-picking .pha-pick input:not(:disabled) ~ span { opacity: 0; }
+.pha-title-button { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pha-title-button:not(:disabled):active { transform: none; }
+
+.pha-rail-item {
+  position: relative; display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 12px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--pha-textDim); font-size: 13px; text-align: left; cursor: pointer;
+}
+.pha-rail-item:not(:disabled):hover { background: var(--pha-hover); filter: none; }
+.pha-rail-item:disabled { color: var(--pha-textFaint); cursor: default; }
+.pha-rail-item[aria-pressed="true"] { color: var(--pha-text); font-weight: 700; }
 
 .pha-write-row { transition: background var(--pha-base) var(--pha-ease); }
 .pha-write-row:hover { background: var(--pha-raised); }

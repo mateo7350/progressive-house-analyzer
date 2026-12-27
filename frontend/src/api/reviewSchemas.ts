@@ -389,6 +389,9 @@ export const PlaylistViewSchema = z.object({
   })),
   legend: z.array(z.object({ color: str, text: str })),
   pads: z.array(z.object({ pad: str, name: str })),
+  // PHA's own «Loops» folder and the playlists in it (none until they are first written)
+  loopsFolderId: strNull.optional(),
+  loopPlaylistIds: z.array(str).optional(),
 })
 export type PlaylistView = z.infer<typeof PlaylistViewSchema>
 

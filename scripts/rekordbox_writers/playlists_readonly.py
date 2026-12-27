@@ -17,6 +17,8 @@ import json
 import re
 from pathlib import Path
 
+from pha_cue_identity_v1 import es_cue_de_pha
+
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL_DIR = ROOT / "frontend" / ".local"
 REGISTRY_PATH = ROOT / "data" / "track_registry.json"
@@ -107,8 +109,10 @@ def read_playlist_view(session, tables, fix_text=lambda s: s) -> dict:
     for c in session.query(tables.DjmdCue).filter(tables.DjmdCue.Kind == 0).order_by(tables.DjmdCue.InMsec).all():
         if _alive(c):
             index = _number(c.Color, 0, 7)
+            comment = str(c.Comment or "")
             cues.setdefault(str(c.ContentID), []).append({"ms": int(c.InMsec), "color": None if index is None else CUE_COLOR_NAMES[index],
-                                                          "comment": str(c.Comment or "")})
+                                                          # PHA's own state code is not for reading on screen
+                                                          "comment": "" if es_cue_de_pha(comment) else comment})
     tracks = {}
     for c in session.query(tables.DjmdContent).all():
         if not _alive(c):

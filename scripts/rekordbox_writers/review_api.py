@@ -367,7 +367,9 @@ def cmd_playlist_view(req: dict) -> dict:
         _close(db)
     for content_id, track in view["tracks"].items():
         track["planned"] = _planned_cues(content_id)
+    loops = lpw.load_state()
     return {"ok": True, **view, "legend": _colour_legend(),
+            "loopsFolderId": loops.get("folder_id"), "loopPlaylistIds": [str(i) for i in (loops.get("playlists") or {}).values()],
             "pads": [{"pad": p, "name": shc.PAD_SECTION[p]} for p in shc.PADS]}
 
 

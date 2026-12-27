@@ -1,156 +1,115 @@
 // LIBRARY - the tracks PHA knows, organised by Rekordbox's own playlists (read-only, also with Rekordbox open), with a
 // detail panel of its own. The same review.entries Preparar uses (one shared useReviewState(), from AppShell.tsx).
 // PHA's old user-made libraries are not shown any more (mate, 2026-12-12); their data and commands stay in the backend.
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { artistLabel, isMissingArtist, trackLabel } from '../app/trackLabel'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { SECTIONS_LABEL, type SectionsState } from './librarySections'
-import { Plus, X } from 'lucide-react'
-import { colors, inputStyle, buttonSmall, cardStyle, dotEdge, pageContentStyle, segmentedItem, segmentedTrack, pillStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
-import SectionHeader from '../app/SectionHeader'
-import { normalizePath } from '../prepare/reviewLogic'
+import { ChevronDown, Ellipsis, Palette, Plus, RefreshCw, X } from 'lucide-react'
+import { colors, dotEdge, inputStyle, segmentedItem, segmentedTrack, REKORDBOX_COLOR_HEX } from '../app/theme'
+import { artistLabel } from '../app/trackLabel'
+import { normalizePath, splitArtistTitle } from '../prepare/reviewLogic'
 import { questionsByTrack } from '../prepare/steps'
 import RemoveTrackDialog, { type RemoveSelection } from '../prepare/RemoveTrackDialog'
 import { reviewApi } from '../prepare/reviewApi'
+import { colourWord } from '../prepare/writeScreenLogic'
+import SectionGroundTruthEditor from '../prepare/SectionGroundTruthEditor'
 import type { PlaylistView } from '../api/reviewSchemas'
 import type { DudasState, ReviewState } from '../prepare/reviewState'
+import { apiFetchJson, apiTry } from '../api/client'
+import { CheckAnalyzedSchema, TrackListSchema, type TrackSummary } from '../api/phaSchemas'
 import { NO_PLAYLIST_GROUP, PENDING_SELECTION, pathsInPlaylists, railItems, railWithLoose, type PlaylistSelection } from './libraryPlaylists'
-import DestinationPicker, { useDestinations } from './DestinationPicker'
-import { destinationValue, NO_DESTINATION, type DestinationDraft } from './destinationLogic'
+import { ADDED_FILTERS, flattenTree, matchesAdded, matchesQuery, nextSort, phasePlaylists, playlistNode, PLAYLIST_PREFIX, rowsFor, sortRows, totalSeconds, type AddedFilter, type Sort, type SortColumn, type StatusFilter, type TrackRow } from './playlistView'
+import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend, withoutPlaylist } from './libraryUnanalyzedLogic'
+import { useLocalFiles } from './AddLocalFiles'
 import PlaylistTree from './PlaylistTree'
-import PlaylistTable from './PlaylistTable'
+import PlaylistTable, { Pick } from './PlaylistTable'
 import PhasesView from './PhasesView'
-import { ColorLegend } from './trackBits'
-import { ADDED_FILTERS, flattenTree, formatDuration, matchesAdded, matchesQuery, nextSort, phasePlaylists, playlistNode, PLAYLIST_PREFIX, rowsFor, sortRows, totalSeconds, type AddedFilter, type Sort, type TrackRow } from './playlistView'
 import TrackDetail from './TrackDetail'
 import PlaylistOrderEditor from './PlaylistOrderEditor'
 import NewPlaylistPanel from './NewPlaylistPanel'
 import LoopPlaylistsPanel from './LoopPlaylistsPanel'
-import AddToPlaylistPanel from './AddToPlaylistPanel'
-import SectionGroundTruthEditor from '../prepare/SectionGroundTruthEditor'
-import { splitArtistTitle } from '../prepare/reviewLogic'
-import { registryKey, unanalyzedImportsWhileReady, resolveEligibleRegistryIds, unanalyzedLegend, withoutPlaylist } from './libraryUnanalyzedLogic'
-import { readLocalAudioTags } from './localWavTags'
-import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
-import { SkeletonRows } from '../app/LoadingSkeleton'
-import PreviewWaveform from '../discover/PreviewWaveform'
-import { apiFetchJson, apiTry } from '../api/client'
-import { AddLocalFilesSchema, CheckAnalyzedSchema, QueueAddSchema, SendPlanSchema, SendReportSchema, TrackListSchema, WaveformEnvelopeSchema, type SendAction, type TrackSummary } from '../api/phaSchemas'
+import SelectionBar from './SelectionBar'
+import { ColorLegend } from './trackBits'
 import { T } from '../texts'
+import LoadingIndicator from '../app/LoadingIndicator'
 import { Notice } from '../app/Notice'
-import { Select } from '../app/ui/Select'
-import { Checkbox } from '../app/ui/Checkbox'
 import { Button } from '../app/ui/Button'
+import { Menu, type MenuItem } from '../app/ui/Menu'
+import { Dialog } from '../app/ui/Dialog'
+import { ErrorBox } from '../app/ui/ErrorBox'
+import { Folding } from '../app/ui/Folding'
 
-const smallBtn = buttonSmall
-/** A toolbar button whose panel is open. */
-const td = { padding: '7px 6px', verticalAlign: 'middle' } as const
-
-// Hover highlight is a global CSS rule (motion.css's `tbody tr:hover`). Rows with nothing to open keep the default
-// cursor and say why in a tooltip.
-function LibraryRow({ children, onClick, clickable, title }: { children: ReactNode; onClick?: () => void; clickable: boolean; title?: string }) {
-  return (
-    <tr onClick={onClick} title={title} style={{ borderBottom: `1px solid ${colors.divider}`, cursor: clickable ? 'pointer' : 'default' }}>
-      {children}
-    </tr>
-  )
-}
-
-// 2026-10-07 (Discover "Fase 1" point 4): where a Discover-imported track stands in the (future, not yet
-// implemented) "Enviar a Rekordbox" flow - null (no chip at all) for any track that never went through Discover's
-// import ("importado" must never be confused with "este track no tiene este dato"). Only 'imported' can occur
-// today; the other two values exist in the Registry schema already for the phases this one doesn't build yet.
+// 2026-10-07 (Discover "Fase 1" point 4): where a Discover-imported track stands in "Enviar a Rekordbox" - no chip for a
+// track that never went through Discover's import ("importado" must never be confused with "no data").
 const REKORDBOX_STATUS_LABEL: Record<string, string> = { imported: T.library.libraryView.importado, sent_pending_analysis: T.library.libraryView.enviado, analyzed: T.library.libraryView.analizado }
 
-function RekordboxStatusChip({ status }: { status: string | null }) {
-  if (!status) return null
-  return <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: colors.card, color: colors.textDim }}>{REKORDBOX_STATUS_LABEL[status] ?? status}</span>
-}
+const STATUS_FILTERS: Array<[StatusFilter, string]> = [[null, T.library.biblio.todos], ['falta', T.library.biblio.teFaltaAVos], ['listos', T.library.biblio.listos], ['completos', T.library.biblio.completos]]
 
-/** rating/color for a "sin analizar todavía" virtual row (req. 1) - these have no StatusPill/WriteMarkPill (no
- * cues/decision exist yet), so this is their only classification shown besides the status chip. */
-function RatingColorBadge({ rating, color }: { rating: number | null; color: string | null }) {
-  if (rating === null && !color) return null
-  return (
-    <span style={{ fontSize: 10.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5, color: colors.textDim }}>
-      {rating !== null && <span>{'★'.repeat(rating)}</span>}
-      {color && <span style={{ width: 8, height: 8, borderRadius: '50%', boxShadow: dotEdge, background: REKORDBOX_COLOR_HEX[color] ?? colors.textFaint, flex: 'none' }} title={color} />}
-    </span>
-  )
-}
+/** Orders the table's headers do not offer. The date starts with the newest. */
+const MENU_SORTS: Array<[SortColumn | null, string]> = [
+  [null, T.library.biblio.ordenPropio], ['artist', T.library.biblio.columnaArtista], ['color', T.library.playlistTable.color],
+  ['added', T.library.biblio.porAgregado], ['voice', T.library.biblio.porVoz], ['sections', T.library.biblio.porSecciones],
+]
 
 export type LibraryMode = 'playlist' | 'phases'
+type Screen = 'list' | 'order' | 'loops'
+type CheckState = 'idle' | 'checking' | 'done' | 'rekordbox_open' | 'error'
 
-export default function LibraryView({
-  review,
-  dudas,
-  onOpenTrack,
-  playlist,
-  setPlaylist,
-  sectionsFilter,
-  setSectionsFilter,
-  query,
-  setQuery,
-  mode,
-  setMode,
-}: {
+export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare, playlist, setPlaylist, statusFilter, setStatusFilter, query, setQuery, mode, setMode }: {
   review: ReviewState
   dudas: DudasState
   onOpenTrack?: (key: string) => void
+  onOpenPrepare: () => void
   // The playlist, filter and search live in AppShell.tsx: this view unmounts on every section switch and what the user
   // was looking at must survive the round trip.
   playlist: PlaylistSelection
   setPlaylist: (p: PlaylistSelection) => void
-  sectionsFilter: SectionsState | null
-  setSectionsFilter: (f: SectionsState | null) => void
+  statusFilter: StatusFilter
+  setStatusFilter: (f: StatusFilter) => void
   query: string
   setQuery: (q: string) => void
   mode: LibraryMode
   setMode: (m: LibraryMode) => void
 }) {
+  const t = T.library.biblio
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [planningEditor, setPlanningEditor] = useState<{ registryTrackId: string; name: string } | null>(null)
   const [sort, setSort] = useState<Sort | null>(null)
   const [view, setView] = useState<PlaylistView | null>(null)
-  // a new order was written to Rekordbox: read the playlists again
+  // something was written to Rekordbox, or the person asked: read the playlists again
   const [viewVersion, setViewVersion] = useState(0)
-  const [editingOrder, setEditingOrder] = useState(false)
-  const [creating, setCreating] = useState(false)
-  const [adding, setAdding] = useState(false)
-  const [loops, setLoops] = useState(false)
+  const [viewError, setViewError] = useState('')
+  const [screenWanted, setScreen] = useState<Screen>('list')
+  const [creating, setCreating] = useState<'rail' | 'selection' | null>(null)
+  const [showColours, setShowColours] = useState(false)
   // when the track joined the collection: to look at what is new, or to leave the old ones aside
   const [addedFilter, setAddedFilter] = useState<AddedFilter>('any')
-  const [viewError, setViewError] = useState('')
+  // the chosen tracks, in the order they were chosen
+  const [picked, setPicked] = useState<string[]>([])
+  const pickedSet = useMemo(() => new Set(picked), [picked])
+  const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]))
+
   useEffect(() => {
     let cancelled = false
     void reviewApi.playlistView().then((res) => {
       if (cancelled) return
       if (res.ok) setView(res.data)
-      setViewError(res.ok ? '' : res.message)
+      setViewError(res.ok ? '' : `${res.error}: ${res.message}`)
     })
     return () => { cancelled = true }
   }, [review.entries, viewVersion])
+  const readViewAgain = () => setViewVersion((v) => v + 1)
   const questions = useMemo(() => questionsByTrack(dudas.questions), [dudas.questions])
-  const [selectMode, setSelectMode] = useState(false)
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
-  // 2026-10-07 (Discover "Fase 1" point 4, Fase 2, and the "sin analizar todavía" fix): every Registry track
-  // summary, fetched once from /api/tracks (same source PrepareView's "Edit Sections" lookup already uses, never
-  // a second source of truth). Two things are derived from this single list below: `discoverInfoByPath` (the
-  // chip on a REAL review.entries row) and `unanalyzedImports` (a Discover import PHA hasn't analyzed yet, so it
-  // has no review.entries row of its own at all - see this file's own header comment on why).
-  type TrackSummaryInfo = TrackSummary
-  const [trackSummaries, setTrackSummaries] = useState<TrackSummaryInfo[]>([])
+
+  // every Registry track summary, from /api/tracks: the chip of a real row, and the imports PHA has not analyzed yet
+  const [trackSummaries, setTrackSummaries] = useState<TrackSummary[]>([])
   const refreshDiscoverInfo = () => {
-    // additive - Library still shows everything else without this chip (the failure is recorded by the client)
+    // additive - Library still shows everything else without this (the failure is recorded by the client)
     void apiTry('/api/tracks', TrackListSchema).then((r) => { if (r.ok) setTrackSummaries(r.data.tracks) })
   }
 
-  // "Actualizar estados" (2026-10-07): read-only on master.db, same safe-read convention every other bulk Rekordbox
-  // send_to_rekordbox_v1.py's check-analyzed uses - if Rekordbox is open,
-  // /api/tracks/check-analyzed reports that back instead of failing (never touches master.db in that case either).
-  // Runs once automatically when Library mounts, and again any time the button below is pressed.
-  type CheckAnalyzedState = 'idle' | 'checking' | 'done' | 'rekordbox_open' | 'error'
-  const [checkState, setCheckState] = useState<CheckAnalyzedState>('idle')
+  // «Releer Rekordbox»: read-only on master.db; with Rekordbox open it says so instead of failing. Also run once when
+  // the screen opens.
+  const [checkState, setCheckState] = useState<CheckState>('idle')
   const [checkMessage, setCheckMessage] = useState('')
   const runCheckAnalyzed = async () => {
     setCheckState('checking')
@@ -178,231 +137,34 @@ export default function LibraryView({
     refreshDiscoverInfo()
     void runCheckAnalyzed()
   }, [])
-  const discoverInfoByPath = new Map<string, TrackSummaryInfo>()
-  for (const t of trackSummaries) if (t.rekordboxStatus) discoverInfoByPath.set(normalizePath(t.audioPath), t)
+  const readAgain = () => { void runCheckAnalyzed(); readViewAgain(); void review.refresh() }
 
-  // A Discover import whose status is 'imported'/'sent_pending_analysis' but whose path has no review.entries
-  // match at all (PHA never ran its own analysis on it - see this file's header comment) - rendered as its own
-  // row below, "sin analizar todavía", with no cues/decision/write-mark columns since none of that exists yet.
-  // Logic lives in libraryUnanalyzedLogic.ts (unit-tested there, without rendering this component).
-  //
-  // 2026-10-07 (real bug, confirmed on screen): while review.loading is true, review.entries is still [] -
-  // analyzedPaths would be empty, so EVERY classified registry entry (209 of 209 here) looked like it had no
-  // review.entries match yet, and showed up as "sin analizar" even for tracks that review-list was about to
-  // report as already analyzed a couple of seconds later (a cold worker's first review-list call measured
-  // 8+ seconds - this was never just a one-frame flash). Gated on review.loading itself now: no virtual rows at
-  // all until review has a real, complete analyzedPaths set to compare against.
+  const discoverInfoByPath = new Map<string, TrackSummary>()
+  for (const s of trackSummaries) if (s.rekordboxStatus) discoverInfoByPath.set(normalizePath(s.audioPath), s)
+  // An import whose path has no review.entries match (PHA never analyzed it) is a row of its own. While review.loading
+  // is true, review.entries is still empty and every registry track would look unanalyzed, so there are none until then.
   const analyzedPaths = new Set(review.entries.map((e) => normalizePath(e.path)))
   const unanalyzedImports = unanalyzedImportsWhileReady(trackSummaries, analyzedPaths, normalizePath, review.loading)
 
-  // ---- "Enviar a Rekordbox" (Discover Fase 2) ----
-  type SendPhase = 'idle' | 'dry_run' | 'applying' | 'done' | 'error'
-  const [sendPhase, setSendPhase] = useState<SendPhase>('idle')
-  const [sendPlan, setSendPlan] = useState<SendAction[]>([])
-  const [sendError, setSendError] = useState('')
-  const [sendReport, setSendReport] = useState<Record<string, unknown> | null>(null)
+  const localFiles = useLocalFiles(() => { void review.refresh(); refreshDiscoverInfo() })
 
-  const eligibleSelectedIds = () =>
-    resolveEligibleRegistryIds(
-      selectedKeys,
-      (key) => {
-        const e = review.entries.find((x) => x.key === key)
-        if (!e) return null
-        const info = discoverInfoByPath.get(normalizePath(e.path))
-        return info && info.rekordboxStatus === 'imported' ? info.registryTrackId : null
-      },
-      unanalyzedImports,
-    )
-
-  const startSendDryRun = async () => {
-    const ids = eligibleSelectedIds()
-    if (ids.length === 0) return
-    setSendPhase('dry_run')
-    setSendError('')
-    setSendReport(null)
-    try {
-      const res = await apiFetchJson('/api/tracks/send-to-rekordbox', { method: 'POST', body: { registryTrackIds: ids } })
-      const body = SendPlanSchema.parse(res.json ?? {})
-      if (!res.ok) {
-        setSendError(body.message || body.error || T.library.libraryView.http(res.status))
-        setSendPhase('error')
-        return
-      }
-      setSendPlan(body.actions)
-    } catch (err) {
-      setSendError(err instanceof Error ? err.message : String(err))
-      setSendPhase('error')
-    }
-  }
-
-  const confirmSend = async () => {
-    const ids = eligibleSelectedIds()
-    setSendPhase('applying')
-    try {
-      const res = await apiFetchJson('/api/tracks/send-to-rekordbox', { method: 'POST', body: { registryTrackIds: ids, apply: true } })
-      const body = SendReportSchema.parse(res.json ?? {})
-      setSendReport(body)
-      if (!res.ok && res.status !== 207) {
-        setSendError(body.message || body.error || T.library.libraryView.http(res.status))
-        setSendPhase('error')
-        return
-      }
-      setSendPhase('done')
-      refreshDiscoverInfo()
-      setSelectedKeys(new Set())
-      setSelectMode(false)
-    } catch (err) {
-      setSendError(err instanceof Error ? err.message : String(err))
-      setSendPhase('error')
-    }
-  }
-
-  const cancelSend = () => {
-    setSendPhase('idle')
-    setSendPlan([])
-    setSendError('')
-    setSendReport(null)
-  }
-
-  // ---- «Sacar tema»: the rows being taken out, shown in RemoveTrackDialog (null = closed). ----
+  // ---- «Sacar»: the rows being taken out, shown in RemoveTrackDialog (null = closed). ----
   const [removing, setRemoving] = useState<RemoveSelection[] | null>(null)
-  const unanalyzedByKey = new Map(unanalyzedImports.map((t) => [registryKey(t.registryTrackId), t]))
+  const unanalyzedByKey = new Map(unanalyzedImports.map((s) => [registryKey(s.registryTrackId), s]))
   const entryByKey = new Map(review.entries.map((e) => [e.key, e]))
   const startRemove = (keys: string[]) => {
     const targets = keys.flatMap((k): RemoveSelection[] => {
       const e = entryByKey.get(k)
       if (e) return [{ id: k, key: k, path: e.path, label: e.name }]
-      const t = unanalyzedByKey.get(k)
-      return t ? [{ id: k, registryTrackId: t.registryTrackId, label: t.title || t.artist || T.library.libraryView.sinTitulo }] : []
+      const s = unanalyzedByKey.get(k)
+      return s ? [{ id: k, registryTrackId: s.registryTrackId, label: s.title || s.artist || T.library.libraryView.sinTitulo }] : []
     })
     if (targets.length > 0) setRemoving(targets)
   }
   const finishRemove = (ids: string[]) => {
     review.removeEntries(ids)
     refreshDiscoverInfo()
-    setSelectedKeys(new Set())
-    setSelectMode(false)
-  }
-
-  // ---- "Agregar archivos" (2026-10-14) - the user's own WAV/AIFF files, without going through Discover/Bandcamp
-  // at all. One form per file, never a shared batch form (point B.2 of the approved design) - title/artist come
-  // pre-filled from the WAV's own RIFF INFO tags when present (readLocalAudioTags, client-side, AIFF always comes
-  // back empty - no reader exists for that format), rating/color are always asked, same as Discover. ----
-  interface PendingLocalFile {
-    file: File
-    title: string
-    artist: string
-  }
-  const [localQueue, setLocalQueue] = useState<PendingLocalFile[]>([])
-  const [localIndex, setLocalIndex] = useState(0)
-  const [localTitle, setLocalTitle] = useState('')
-  const [localArtist, setLocalArtist] = useState('')
-  const [localRating, setLocalRating] = useState<number | null>(null)
-  const [localColor, setLocalColor] = useState<string | null>(null)
-  const [localDestination, setLocalDestination] = useState<DestinationDraft>(NO_DESTINATION)
-  const destinations = useDestinations()
-  const [localPhase, setLocalPhase] = useState<'idle' | 'editing' | 'uploading' | 'error'>('idle')
-  const [localError, setLocalError] = useState('')
-  // Waveform preview (2026-10-15): fetched automatically as soon as the edit form opens, not on a play press like
-  // Discover's own preview - there is no streaming cost to protect here (the file is already local, decode is
-  // under a couple of seconds), so showing it eagerly is strictly more useful before the user commits to
-  // importing/analyzing. Best-effort only: a failed preview never blocks adding the file.
-  const [localWaveform, setLocalWaveform] = useState<{ envelope: number[]; durationMs: number } | null>(null)
-  const [localWaveformLoading, setLocalWaveformLoading] = useState(false)
-
-  const loadLocalWaveformPreview = async (file: File) => {
-    setLocalWaveformLoading(true)
-    try {
-      const res = await apiTry('/api/library/preview-waveform', WaveformEnvelopeSchema, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream', 'X-PHA-Filename': encodeURIComponent(file.name) },
-        rawBody: file,
-      })
-      const data = res.ok ? res.data : null
-      if (data?.ok && data.envelope && typeof data.durationMs === 'number') {
-        setLocalWaveform({ envelope: data.envelope, durationMs: data.durationMs })
-      }
-      // best-effort only - see the comment on localWaveform above (a failure is recorded by the API client)
-    } finally {
-      setLocalWaveformLoading(false)
-    }
-  }
-
-  const openLocalFileAt = (queue: PendingLocalFile[], index: number) => {
-    const target = queue[index]
-    if (!target) return
-    setLocalIndex(index)
-    setLocalTitle(target.title)
-    setLocalArtist(target.artist)
-    setLocalRating(null)
-    setLocalColor(null)
-    setLocalDestination(NO_DESTINATION)
-    setLocalPhase('editing')
-    setLocalError('')
-    setLocalWaveform(null)
-    void loadLocalWaveformPreview(target.file)
-  }
-
-  const pickLocalFiles = async (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return
-    const files = Array.from(fileList)
-    const withTags = await Promise.all(
-      files.map(async (file) => {
-        const tags = await readLocalAudioTags(file)
-        return { file, title: tags.title ?? '', artist: tags.artist ?? '' }
-      }),
-    )
-    setLocalQueue(withTags)
-    openLocalFileAt(withTags, 0)
-  }
-
-  const cancelLocalQueue = () => {
-    setLocalQueue([])
-    setLocalIndex(0)
-    setLocalPhase('idle')
-    setLocalError('')
-    setLocalWaveform(null)
-  }
-
-  const confirmLocalFile = async () => {
-    const destination = destinationValue(localDestination)
-    if (localRating === null || !localColor || !destination) return
-    const current = localQueue[localIndex]
-    if (!current) return
-    setLocalPhase('uploading')
-    setLocalError('')
-    try {
-      const res = await apiFetchJson('/api/library/add-local-files', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/octet-stream',
-          'X-PHA-Filename': encodeURIComponent(current.file.name),
-          'X-PHA-Title': encodeURIComponent(localTitle),
-          'X-PHA-Artist': encodeURIComponent(isMissingArtist(localArtist) ? '' : localArtist),
-          'X-PHA-Rating': encodeURIComponent(String(localRating)),
-          'X-PHA-Color': encodeURIComponent(localColor),
-          'X-PHA-Destination': encodeURIComponent(destination),
-        },
-        rawBody: current.file,
-      })
-      const body = AddLocalFilesSchema.parse(res.json ?? {})
-      if (!res.ok) throw new Error(body.message || body.error || T.library.libraryView.http(res.status))
-      // Same auto-enqueue "Enviar a Rekordbox" a Discover import already gets (AppShell.tsx's handleImported) -
-      // "Agregar archivos" is just another way a track enters PHA, point B.5 of the approved design.
-      const registryTrackId = body.registry?.registryTrackId ?? null
-      if (registryTrackId) {
-        const label = trackLabel(localArtist, localTitle)
-        void apiTry('/api/tracks/send-queue/add', QueueAddSchema, { method: 'POST', body: { items: [{ registryTrackId, label }] } })
-      }
-      void review.refresh()
-      refreshDiscoverInfo()
-      const next = localIndex + 1
-      if (next >= localQueue.length) cancelLocalQueue()
-      else openLocalFileAt(localQueue, next)
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : String(err))
-      setLocalPhase('error')
-    }
+    setPicked((now) => now.filter((x) => !ids.includes(x)))
   }
 
   // A selection that no longer exists (a playlist deleted in Rekordbox, nothing pending any more) falls back to all.
@@ -415,37 +177,45 @@ export default function LibraryView({
   const loose = withoutPlaylist(unanalyzedImports, pathsInPlaylists(view), normalizePath)
   const known = playlist === null || !!node || (playlist === PENDING_SELECTION ? unanalyzedImports.length > 0 : railWithLoose(rail, loose.length).some((r) => r.id === playlist))
   const selection = known || review.loading || (!view && !viewError) ? playlist : null
-  const listed = selection === PENDING_SELECTION ? [] : rowsFor(selection, view, review.entries, review.groups, questions, review.loading && review.entries.length === 0)
+  const firstLoad = review.loading && review.entries.length === 0
+  const waiting = firstLoad || (!!selection?.startsWith(PLAYLIST_PREFIX) && !view && !viewError)
+  const listed = selection === PENDING_SELECTION ? [] : rowsFor(selection, view, review.entries, review.groups, questions, firstLoad)
   const inOrder = !!node
-  const canEditOrder = mode === 'playlist' && node?.kind === 'playlist' && !selectMode
-  const orderEditorOpen = editingOrder && canEditOrder && !!node && !!view && !creating && !adding && !loops
-  const canCreate = mode === 'playlist' && !selectMode && !!view
-  const loopsOpen = loops && canCreate
-  const creatorOpen = creating && canCreate && !adding && !loopsOpen
-  const adderOpen = adding && canCreate && !loopsOpen
+  const screen: Screen = screenWanted === 'order' && !(node?.kind === 'playlist' && view) ? 'list' : screenWanted === 'loops' && !view ? 'list' : screenWanted
   const today = new Date().toISOString().slice(0, 10)
-  const matches = (row: TrackRow) => matchesQuery(row, query) && (!sectionsFilter || row.sections === sectionsFilter) && matchesAdded(row.addedDate, addedFilter, today)
+  const matches = (row: TrackRow) => matchesQuery(row, query) && (!statusFilter || row.status.group === statusFilter) && matchesAdded(row.addedDate, addedFilter, today)
   const rows = sortRows(listed.filter(matches), sort)
-  // Imports PHA has not analyzed have no sections.
+  const filtered = !!query.trim() || !!statusFilter || addedFilter !== 'any'
+  // Imports PHA has not analyzed have no status and no date.
   const unanalyzedListed = selection === null || selection === PENDING_SELECTION ? unanalyzedImports : selection === NO_PLAYLIST_GROUP ? loose : []
-  const filteredUnanalyzedImports = sectionsFilter || addedFilter !== 'any' ? [] : unanalyzedListed.filter((t) => matchesQuery({ title: t.title ?? '', artist: t.artist }, query))
-  const phases = phasePlaylists(view).map(({ phase, node: n }) => ({ phase, rows: n ? rowsFor(PLAYLIST_PREFIX + n.id, view, review.entries, review.groups, questions, review.loading && review.entries.length === 0) : null }))
+  const shownImports = statusFilter || addedFilter !== 'any' ? [] : unanalyzedListed.filter((s) => matchesQuery({ title: s.title ?? '', artist: s.artist }, query))
+  const phases = phasePlaylists(view).map(({ phase, node: n }) => ({ phase, rows: n ? rowsFor(PLAYLIST_PREFIX + n.id, view, review.entries, review.groups, questions, firstLoad) : null }))
   const opened = (mode === 'phases' ? phases.flatMap((p) => p.rows ?? []) : listed).find((r) => r.rowKey === openKey)
   const playlistsOf = (row: TrackRow) => row.contentId && view
     ? view.tree.filter((n) => n.kind === 'playlist' && n.contentIds.includes(row.contentId as string)).map((n) => n.name)
     : rail.filter((r) => row.entry?.groups?.includes(r.id) && r.id !== 'none').map((r) => r.label)
 
-  const toggleSelectMode = () => {
-    setSelectMode((v) => !v)
-    setSelectedKeys(new Set())
-  }
-  const toggleSelected = (key: string) => {
-    setSelectedKeys((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
+  // ---- what the chosen rows are ----
+  const pickId = (row: TrackRow): string | null => row.entry?.key ?? (row.contentId ? `c:${row.contentId}` : null)
+  const rowByPick = new Map(listed.flatMap((r) => { const id = pickId(r); return id ? [[id, r] as const] : [] }))
+  const chosen = picked.filter((id) => rowByPick.has(id) || unanalyzedByKey.has(id))
+  const chosenContent = [...new Set(chosen.flatMap((id) => rowByPick.get(id)?.contentId ?? []))]
+  const chosenRemovable = chosen.filter((id) => entryByKey.has(id) || unanalyzedByKey.has(id))
+  const sendIds = resolveEligibleRegistryIds(
+    new Set(chosen),
+    (key) => {
+      const e = entryByKey.get(key)
+      const info = e ? discoverInfoByPath.get(normalizePath(e.path)) : undefined
+      return info && info.rekordboxStatus === 'imported' ? info.registryTrackId : null
+    },
+    unanalyzedImports,
+  )
+
+  const choose = (id: PlaylistSelection) => {
+    setPlaylist(id)
+    setSort(null)
+    setScreen('list')
+    setPicked([])
   }
 
   if (planningEditor) {
@@ -453,359 +223,228 @@ export default function LibraryView({
     return <SectionGroundTruthEditor registryTrackId={planningEditor.registryTrackId} title={title} artist={artist} onClose={() => setPlanningEditor(null)} />
   }
 
+  // the window's height: a screen scrolls on its own and the bars and the open track stay below it
+  const page = { height: '100vh', display: 'flex', flexDirection: 'column' } as const
+  if (screen === 'order' && node && view) {
+    return (
+      <div style={page}>
+        <PlaylistOrderEditor key={node.id} playlistId={node.id} name={node.name} contentIds={node.contentIds}
+          rows={rowsFor(PLAYLIST_PREFIX + node.id, view, review.entries, review.groups, questions)}
+          onClose={() => setScreen('list')} onSaved={readViewAgain} />
+      </div>
+    )
+  }
+  if (screen === 'loops' && view) {
+    return <div style={page}><LoopPlaylistsPanel view={view} onClose={() => setScreen('list')} onWritten={readViewAgain} onMarkSections={onOpenPrepare} /></div>
+  }
+
+  const filterItems: MenuItem[] = [
+    ...STATUS_FILTERS.map(([value, label], i) => ({ id: `estado-${value ?? 'todos'}`, label, checked: statusFilter === value, heading: i === 0 ? t.estado : undefined, onSelect: () => setStatusFilter(value) })),
+    ...ADDED_FILTERS.map((f, i) => ({ id: `agregado-${f}`, label: T.library.addedFilter[f], checked: addedFilter === f, heading: i === 0 ? t.agregados : undefined, onSelect: () => setAddedFilter(f) })),
+    ...MENU_SORTS.map(([column, label], i) => ({ id: `orden-${column ?? 'propio'}`, label, checked: (sort?.column ?? null) === column, heading: i === 0 ? t.ordenarPor : undefined, onSelect: () => setSort(column ? { column, descending: column === 'added' } : null) })),
+  ]
+  const filtersOn = (statusFilter ? 1 : 0) + (addedFilter !== 'any' ? 1 : 0)
+  const moreItems: MenuItem[] = [
+    { id: 'releer', label: t.releer, icon: RefreshCw, onSelect: readAgain },
+    ...(view ? [{ id: 'colores', label: t.queColores, icon: Palette, onSelect: () => setShowColours(true) }] : []),
+  ]
+  const modes = (
+    <div style={segmentedTrack}>
+      {(['playlist', 'phases'] as const).map((m) => (
+        <button type="button" key={m} aria-pressed={mode === m} onClick={() => { setMode(m); setOpenKey(null); setPicked([]) }} style={segmentedItem(mode === m)}>
+          {m === 'playlist' ? t.lista : t.fases}
+        </button>
+      ))}
+    </div>
+  )
+  const total = firstLoad ? undefined : review.entries.length + unanalyzedImports.length
+  const heading = node?.name ?? (selection === null ? t.todos : selection === PENDING_SELECTION ? T.library.playlistTree.sinAnalizarTodavia : railWithLoose(rail, loose.length).find((r) => r.id === selection)?.label ?? t.todos)
+  const count = waiting ? '' : node
+    ? `${t.tracks(node.contentIds.length)} · ${t.minutos(Math.round(totalSeconds(listed) / 60))}`
+    : filtered && selection === null
+      ? t.algunosDe(rows.length + shownImports.length, total ?? 0)
+      : t.tracks(rows.length + shownImports.length)
+
   return (
-    // the window's height: the content scrolls on its own and the open track and the legend stay below it
-    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
-    <div data-library-scroll style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-    <div style={{ ...pageContentStyle, maxWidth: 1640, paddingBottom: 12 }}>
-      <SectionHeader
-        title={T.library.libraryView.biblioteca}
-        subtitle={
-          review.loading && review.entries.length === 0
-            ? T.library.libraryView.cargandoBiblioteca // first load: no real count exists yet - never show one, not even "0 de 0"
-            : mode === 'phases'
-              ? T.library.libraryView.warmGroovePeakYClosing
-              : node
-                ? `${node.name} · ${node.contentIds.length} tracks · ${formatDuration(totalSeconds(listed))}`
-                : `${rows.length + filteredUnanalyzedImports.length} de ${review.entries.length + unanalyzedImports.length} tracks`
-        }
-        right={review.loading && review.entries.length > 0 ? <LoadingIndicator label={T.library.libraryView.actualizandoBiblioteca} /> : undefined}
-      />
+    <div style={page}>
+      <div data-library-scroll style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+        <div style={{ maxWidth: 1640, margin: '0 auto', padding: '28px 32px 16px', boxSizing: 'border-box' }}>
+          <header style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
+            <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.01em', margin: 0 }}>{t.titulo}</h1>
+            {review.loading && !firstLoad && <LoadingIndicator label={t.actualizando} />}
+            <span style={{ flex: 1 }} />
+            <input type="search" aria-label={t.buscarAyuda} placeholder={t.buscar} value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, flex: '1 1 140px', minWidth: 0, maxWidth: 300 }} />
+            {mode === 'playlist' && (
+              <Menu label={t.filtrar} data-filter trigger={<>{filtersOn ? t.filtrosPuestos(filtersOn) : t.filtrar}<ChevronDown size={14} aria-hidden /></>} items={filterItems} />
+            )}
+            <Button onClick={localFiles.choose}><Plus size={15} aria-hidden />{T.library.libraryView.agregarArchivos}</Button>
+            {localFiles.field}
+            <Menu label={t.mas} trigger={<Ellipsis size={16} aria-hidden />} items={moreItems} />
+            {mode === 'phases' && modes}
+          </header>
 
-      <div style={{ ...segmentedTrack, alignSelf: 'flex-start', marginBottom: 10 }}>
-        {(['playlist', 'phases'] as const).map((m) => (
-          <button key={m} onClick={() => { setMode(m); setOpenKey(null) }} style={segmentedItem(mode === m)}>
-            {m === 'playlist' ? T.library.libraryView.playlist2 : T.library.libraryView.fases}
-          </button>
-        ))}
-      </div>
-      {viewError && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={T.library.libraryView.noSePudieronLeerLas(viewError)} /></div>}
+          {checkState === 'checking' && <div style={{ marginBottom: 10 }}><LoadingIndicator label={t.releyendo} /></div>}
+          {checkState === 'rekordbox_open' && <Notice kind="warn" style={{ fontSize: 13, marginBottom: 10 }}>{t.releidoCerrado}</Notice>}
+          {checkState === 'error' && <ErrorBox what={t.noSeReleyo} still={t.releidoSigue} detail={checkMessage} onRetry={() => void runCheckAnalyzed()} style={{ marginBottom: 10 }} />}
+          {viewError && <ErrorBox what={t.noLeyoPlaylists} still={t.sigueLista} detail={viewError} onRetry={readViewAgain} style={{ marginBottom: 10 }} />}
+          {review.error && <ErrorBox what={t.noLeyoLista} still={t.siguenPlaylists} detail={review.error} onRetry={() => void review.refresh()} style={{ marginBottom: 10 }} />}
 
-      {mode === 'playlist' && <div data-sections-filter style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <span style={{ fontSize: 11, color: colors.textFaint }}>{T.library.libraryView.secciones}</span>
-        {(Object.keys(SECTIONS_LABEL) as SectionsState[]).map((k) => (
-          <button key={k} onClick={() => setSectionsFilter(sectionsFilter === k ? null : k)} style={segmentedItem(sectionsFilter === k)}>
-            {SECTIONS_LABEL[k]} ({listed.filter((r) => r.sections === k).length})
-          </button>
-        ))}
-      </div>}
+          <div style={{ display: 'flex', gap: 28, alignItems: 'flex-start' }}>
+            {mode === 'playlist' && (
+              <PlaylistTree
+                tree={tree}
+                others={railWithLoose(others, loose.length)}
+                total={total}
+                pending={unanalyzedImports.length}
+                selected={selection}
+                onSelect={choose}
+                loops={{ folderId: view?.loopsFolderId ?? null, ids: new Set(view?.loopPlaylistIds ?? []), open: false, count: view?.loopPlaylistIds?.length || 6 }}
+                onLoops={() => { setPicked([]); setOpenKey(null); setScreen('loops') }}
+                onNew={view ? () => setCreating((v) => (v === 'rail' ? null : 'rail')) : null}
+                newPanel={creating === 'rail' && view ? (
+                  <NewPlaylistPanel view={view} contentIds={[]} style={{ left: 0, top: '100%', marginTop: 8 }} onClose={() => setCreating(null)}
+                    onCreated={(id) => { readViewAgain(); setPlaylist(PLAYLIST_PREFIX + id) }} />
+                ) : null}
+              />
+            )}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {mode === 'playlist' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 8, flexWrap: 'wrap' }}>
+                  <h2 data-list-title style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>{heading}</h2>
+                  <span data-list-count style={{ fontSize: 13, color: colors.textDim }}>{count}</span>
+                  <span style={{ flex: 1 }} />
+                  {node?.kind === 'playlist' && view && <Button kind="text" onClick={() => { setPicked([]); setOpenKey(null); setScreen('order') }}>{t.cambiarOrden}</Button>}
+                  {modes}
+                </div>
+              )}
 
-      <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
-        {/* "Agregar archivos" (2026-10-14): the user's own WAV/AIFF files, no Discover/Bandcamp round trip at
-            all - a plain hidden file input, triggered by a styled label (same pattern DiscoverView.tsx's own
-            "Import Downloaded File" input already uses). */}
-        <label style={{ ...smallBtn, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
-          <Plus size={12} style={{ marginRight: 4, verticalAlign: -1 }} />
-          {T.library.libraryView.agregarArchivos}
-          <input
-            type="file"
-            multiple
-            accept=".wav,.aiff,.aif"
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              void pickLocalFiles(e.target.files)
-              e.target.value = ''
-            }}
-          />
-        </label>
-        <input placeholder={T.library.libraryView.buscarTituloOArtista} value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...inputStyle, maxWidth: 260 }} />
-        {mode === 'playlist' && (
-          <Select data-added-filter aria-label={T.library.addedFilter.etiqueta} value={addedFilter} onChange={(e) => setAddedFilter(e.target.value as AddedFilter)} style={{ ...inputStyle, width: 'auto', maxWidth: 220 }}>
-            {ADDED_FILTERS.map((f) => <option key={f} value={f}>{T.library.addedFilter[f]}</option>)}
-          </Select>
-        )}
-        {query.trim() !== '' && (
-          <span style={{ ...pillStyle(colors.selected, colors.text), display: 'flex', alignItems: 'center', gap: 6 }}>
-            {T.library.libraryView.filtroActivo}{query}"
-            <button onClick={() => setQuery('')} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'flex' }}>
-              <X size={11} />
-            </button>
-          </span>
-        )}
-        <Button small disabled={checkState === 'checking'} onClick={() => void runCheckAnalyzed()}>
-          {T.library.libraryView.actualizarEstados}
-        </Button>
-        {checkState === 'checking' && <LoadingIndicator label={T.library.libraryView.actualizandoEstados} />}
-        {checkState === 'rekordbox_open' && (
-          <Notice kind="warn" style={{ fontSize: 11.5 }}>{T.library.libraryView.rekordboxEstaAbiertoCerraloPara}</Notice>
-        )}
-        {checkState === 'error' && <LoadingErrorNotice message={checkMessage} />}
-        {canCreate && <Button small aria-pressed={creatorOpen} onClick={() => { setEditingOrder(false); setAdding(false); setLoops(false); setCreating(!creatorOpen) }}>{T.library.newPlaylistPanel.nuevaPlaylist}</Button>}
-        {canCreate && <Button small aria-pressed={adderOpen} onClick={() => { setEditingOrder(false); setCreating(false); setLoops(false); setAdding(!adderOpen) }}>{T.library.addToPlaylistPanel.agregarAUnaPlaylist}</Button>}
-        {canCreate && <Button small aria-pressed={loopsOpen} onClick={() => { setEditingOrder(false); setCreating(false); setAdding(false); setLoops(!loopsOpen) }}>{T.library.loopPlaylistsPanel.boton}</Button>}
-        {canEditOrder && <Button small aria-pressed={orderEditorOpen} onClick={() => { setCreating(false); setAdding(false); setLoops(false); setEditingOrder(!orderEditorOpen) }}>{T.library.playlistOrderEditor.cambiarElOrden}</Button>}
-        {mode === 'playlist' && <Button small aria-pressed={selectMode} onClick={toggleSelectMode}>
-          {selectMode ? T.library.libraryView.cancelarSeleccion : T.library.libraryView.seleccionarTemas}
-        </Button>}
-        {mode === 'playlist' && selectMode && (
-          <>
-            <span style={{ fontSize: 11.5, color: colors.textFaint }}>{T.library.libraryView.seleccionados(selectedKeys.size)}</span>
-            {(() => {
-              const n = eligibleSelectedIds().length
-              // sendPhase !== 'idle' (2026-10-07): while a dry-run/apply is already showing, a second click here
-              // would race startSendDryRun() against whatever is in flight - disabled the same way every other
-              // trigger button in this file is, not just when there's nothing eligible selected.
-              const busy = sendPhase !== 'idle'
-              const disabled = !n || busy
-              return (
-                <Button
-                  kind="primary"
-                  disabled={disabled}
-                  onClick={() => void startSendDryRun()}
-                  title={!n ? T.library.libraryView.seleccionaAlMenosUnTema : ''}
-                >
-                  {T.library.libraryView.enviarARekordbox2}{n || ''}
-                </Button>
-              )
-            })()}
-            <Button
-              small
-              disabled={selectedKeys.size === 0}
-              onClick={() => startRemove([...selectedKeys])}
-            >
-              {T.library.libraryView.sacar}{selectedKeys.size || ''}
-            </Button>
-          </>
-        )}
-      </div>
+              {localFiles.form}
 
-      {localPhase !== 'idle' && localQueue[localIndex] && (
-        <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, marginBottom: 8 }}>
-            {T.library.libraryView.agregarArchivoDe(localIndex + 1, localQueue.length, localQueue[localIndex].file.name)}
-          </div>
-          {localPhase === 'error' && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={localError} /></div>}
-          {localWaveformLoading && <div style={{ fontSize: 10.5, color: colors.textFaint, marginBottom: 8 }}>{T.library.libraryView.generandoFormaDeOnda}</div>}
-          {localWaveform && (
-            <div style={{ maxWidth: 560, marginBottom: 10 }}>
-              <PreviewWaveform envelope={localWaveform.envelope} durationSeconds={localWaveform.durationMs / 1000} height={32} />
-            </div>
-          )}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 420, fontSize: 12 }}>
-            <input placeholder={T.library.libraryView.titulo} value={localTitle} onChange={(e) => setLocalTitle(e.target.value)} style={inputStyle} />
-            <input placeholder={T.library.libraryView.artista} value={localArtist} onChange={(e) => setLocalArtist(e.target.value)} style={inputStyle} />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ display: 'flex', gap: 1 }}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => setLocalRating(n)}
-                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontSize: 16, color: (localRating ?? 0) >= n ? colors.text : colors.checkBorder }}
-                  >
-                    ★
-                  </button>
+              {mode === 'phases' && (waiting
+                ? <div style={{ padding: 24 }}><LoadingIndicator label={t.cargando} /></div>
+                : <div className="pha-enter"><PhasesView columns={phases} matches={(r) => matchesQuery(r, query)} openKey={openKey} onOpen={(r) => setOpenKey(r.rowKey)} /></div>)}
+
+              {mode === 'playlist' && (waiting
+                ? <div data-library-loading style={{ padding: 24 }}><LoadingIndicator label={t.cargando} /></div>
+                : (
+                  <div key={selection ?? 'all'} className="pha-enter">
+                    <PlaylistTable
+                      rows={rows}
+                      junctions={inOrder && !sort && !filtered}
+                      sort={sort}
+                      onSort={(column) => setSort(nextSort(sort, column))}
+                      picked={pickedSet}
+                      pickId={pickId}
+                      onToggle={toggle}
+                      openKey={openKey}
+                      onOpen={(r) => setOpenKey(r.rowKey)}
+                    >
+                      {(columns) => (
+                        <>
+                          {shownImports.map((s) => {
+                            const key = registryKey(s.registryTrackId)
+                            const name = s.title || s.artist || T.library.libraryView.sinTitulo
+                            // 'analyzed' is already a real Rekordbox track: nothing to send, and it is PHA's own
+                            // pipeline that is missing, which its legend says.
+                            const inRekordbox = s.rekordboxStatus === 'analyzed'
+                            const legend = unanalyzedLegend(s.rekordboxStatus)
+                            const isPicked = pickedSet.has(key)
+                            return (
+                              <tr key={key} data-import-row className="pha-lib-row" data-picked={isPicked} title={T.library.libraryView.todaviaNoAnalizadoPorPha}
+                                onClick={() => { if (picked.length) toggle(key) }} style={{ borderTop: `1px solid ${colors.divider}`, cursor: picked.length ? 'pointer' : 'default' }}>
+                                <td style={{ textAlign: 'center', padding: '9px 8px' }}>
+                                  <Pick number={null} label={t.elegir(name)} checked={isPicked} disabled={false} title={inRekordbox ? T.library.libraryView.yaEstaEnRekordboxNo : undefined} onChange={() => toggle(key)} />
+                                </td>
+                                <td style={{ padding: '9px 8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={name}>
+                                  <div style={{ fontWeight: 700, fontSize: 14 }}>{s.title || '—'}</div>
+                                  <div style={{ color: colors.textDim, fontSize: 12 }}>{artistLabel(s.artist)}</div>
+                                </td>
+                                <td colSpan={columns - 2} style={{ padding: '9px 8px' }}>
+                                  <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: colors.textDim }}>
+                                    <span style={{ color: colors.textFaint }}>{legend}</span>
+                                    {s.rekordboxStatus && <span style={{ fontWeight: 700 }}>{REKORDBOX_STATUS_LABEL[s.rekordboxStatus] ?? s.rekordboxStatus}</span>}
+                                    {s.rating !== null && <span>{'★'.repeat(s.rating)}</span>}
+                                    {s.color && <span title={colourWord(s.color)} style={{ width: 9, height: 9, borderRadius: '50%', boxShadow: dotEdge, background: REKORDBOX_COLOR_HEX[s.color] ?? colors.textFaint }} />}
+                                    <Button kind="text" small title={T.library.libraryView.sacarTema} aria-label={T.library.libraryView.sacarTema} onClick={(e) => { e.stopPropagation(); startRemove([key]) }} style={{ padding: '0 6px' }}>
+                                      <X size={13} aria-hidden />
+                                    </Button>
+                                  </span>
+                                </td>
+                              </tr>
+                            )
+                          })}
+                          {rows.length === 0 && shownImports.length === 0 && (
+                            <tr>
+                              <td colSpan={columns} style={{ padding: 24, textAlign: 'center', color: colors.textFaint }}>
+                                {review.loading ? <LoadingIndicator label={t.cargando} /> : filtered ? t.nada : t.playlistVacia}
+                              </td>
+                            </tr>
+                          )}
+                        </>
+                      )}
+                    </PlaylistTable>
+                  </div>
                 ))}
-              </div>
-              <div style={{ width: 1, height: 14, background: colors.cardBorder, flex: 'none' }} />
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                {Object.keys(REKORDBOX_COLOR_HEX).map((col) => (
-                  <button
-                    key={col}
-                    onClick={() => setLocalColor(localColor === col ? null : col)}
-                    title={col}
-                    style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: '50%',
-                      background: REKORDBOX_COLOR_HEX[col],
-                      border: localColor === col ? `1.5px solid ${colors.text}` : '1.5px solid transparent', boxShadow: dotEdge,
-                      cursor: 'pointer',
-                      padding: 0,
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-            <DestinationPicker value={localDestination} onChange={setLocalDestination} destinations={destinations} />
-            {(localRating === null || !localColor || !destinationValue(localDestination)) && <Notice kind="warn" style={{ fontSize: 10.5 }}>{T.library.destinationPicker.missingInAdd}</Notice>}
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <Button
-                kind="primary"
-                disabled={localRating === null || !localColor || !destinationValue(localDestination) || localPhase === 'uploading'}
-                onClick={() => void confirmLocalFile()}
-              >
-                {localIndex + 1 < localQueue.length ? T.library.libraryView.confirmarYSeguir : T.library.libraryView.confirmar}
-              </Button>
-              <Button small disabled={localPhase === 'uploading'} onClick={cancelLocalQueue}>
-                {T.library.libraryView.cancelar}
-              </Button>
-              {localPhase === 'uploading' && <LoadingIndicator label={T.library.libraryView.agregando} />}
             </div>
           </div>
         </div>
-      )}
+      </div>
+
+      <div style={{ position: 'relative' }}>
+        {creating === 'selection' && view && (
+          <NewPlaylistPanel view={view} contentIds={chosenContent} style={{ right: 32, bottom: '100%', marginBottom: 8 }}
+            onClose={() => setCreating(null)} onCreated={(id) => { readViewAgain(); setPlaylist(PLAYLIST_PREFIX + id) }} />
+        )}
+        <AnimatePresence>
+          {chosen.length > 0 && (
+            <div key="selection" style={{ maxWidth: 1640, margin: '0 auto', padding: '0 32px 14px', boxSizing: 'border-box' }}>
+              <SelectionBar
+                count={chosen.length}
+                contentIds={chosenContent}
+                removableKeys={chosenRemovable}
+                sendIds={sendIds}
+                view={view}
+                onNewWith={() => setCreating('selection')}
+                onRemove={startRemove}
+                onClear={() => { setPicked([]); setCreating(null) }}
+                onWritten={readViewAgain}
+                onSent={() => { refreshDiscoverInfo(); readViewAgain() }}
+              />
+            </div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <AnimatePresence>
+        {opened && (
+          <Folding key="detail">
+            <TrackDetail
+              key={opened.rowKey}
+              row={opened}
+              questions={questions}
+              playlists={playlistsOf(opened)}
+              preview={opened.entry ? review.previews[opened.entry.key] : undefined}
+              previewError={opened.entry ? review.previewErrors[opened.entry.key] : undefined}
+              loadPreview={(k) => void review.loadPreview(k)}
+              onClose={() => setOpenKey(null)}
+              onEditPlanningSections={(registryTrackId) => setPlanningEditor({ registryTrackId, name: opened.entry!.name })}
+              onOpenInPrepare={onOpenTrack && opened.entry ? () => onOpenTrack(opened.entry!.key) : undefined}
+              onRemove={opened.entry ? () => startRemove([opened.entry!.key]) : undefined}
+            />
+          </Folding>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>{removing && <RemoveTrackDialog key="remove" selection={removing} onClose={() => setRemoving(null)} onDone={finishRemove} />}</AnimatePresence>
-
-      {sendPhase !== 'idle' && (
-        <div style={{ ...cardStyle, padding: 16, borderRadius: 12, marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
-            {T.library.libraryView.enviarARekordbox}
-            {sendPhase === 'dry_run' && sendPlan.length === 0 && <LoadingIndicator label={T.library.libraryView.generandoVistaPrevia} />}
-          </div>
-          {sendPhase === 'error' && <div style={{ marginBottom: 8 }}><LoadingErrorNotice message={sendError} /></div>}
-          {(sendPhase === 'dry_run' || sendPhase === 'applying') && sendPlan.length > 0 && (
-            <div style={{ fontSize: 12, lineHeight: 1.7 }}>
-              <div style={{ marginBottom: 6, color: colors.textFaint }}>{T.library.libraryView.vistaPreviaNadaSeEscribio}</div>
-              {sendPlan.map((a) => (
-                <div key={a.registry_track_id} style={{ padding: '6px 0', borderBottom: `1px solid ${colors.divider}` }}>
-                  <div style={{ fontWeight: 600 }}>{a.title}</div>
-                  <div style={{ color: colors.textFaint, fontSize: 11, wordBreak: 'break-all' }}>{a.audio_path}</div>
-                  <div style={{ color: colors.textDim, fontSize: 11 }}>
-                    {T.library.libraryView.ratingColor(a.rating, a.color, a.playlist ? T.library.libraryView.playlist(a.playlist) : T.library.destinationPicker.noPlaylist)}
-                  </div>
-                </div>
-              ))}
-              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                <Button kind="primary" disabled={sendPhase === 'applying'} onClick={() => void confirmSend()}>
-                  {T.library.libraryView.confirmarYAplicar}
-                </Button>
-                <Button small disabled={sendPhase === 'applying'} onClick={cancelSend}>
-                  {T.library.libraryView.cancelar}
-                </Button>
-                {sendPhase === 'applying' && <LoadingIndicator label={T.library.libraryView.escribiendoEnRekordbox} />}
-              </div>
-            </div>
-          )}
-          {sendPhase === 'done' && sendReport && (
-            <div style={{ fontSize: 12 }}>
-              <Notice kind="ok" style={{ marginBottom: 6 }}>{T.library.libraryView.enviado2((sendReport.registry_update_errors as unknown[] | undefined)?.length ? T.library.libraryView.atencionElRegistroNoSe : '')}</Notice>
-              <pre style={{ fontSize: 10.5, color: colors.textFaint, whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: 200, overflowY: 'auto' }}>{JSON.stringify(sendReport, null, 2)}</pre>
-              <Button small onClick={cancelSend}>
-                {T.library.libraryView.cerrar}
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {mode === 'phases' && <div className="pha-enter"><PhasesView columns={phases} matches={(r) => matchesQuery(r, query)} openKey={openKey} onOpen={(r) => setOpenKey(r.rowKey)} /></div>}
-
-      {mode === 'playlist' && <div className="pha-enter" style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-      <PlaylistTree tree={tree} others={railWithLoose(others, loose.length)} total={review.entries.length + unanalyzedImports.length} pending={unanalyzedImports.length} selected={selection} onSelect={(id) => { setPlaylist(id); setSort(null) }} />
-      {/* 2026-10-14: no more maxHeight/overflowY here - the table now grows/shrinks with its real content (a
-          1-row search result is a 1-row-tall box, not an empty 1000px one) and the PAGE's own scroll (AppShell's
-          <main style={{overflow:'auto'}}>) is what moves through a long list - Ctrl+F and normal scroll both work
-          again, same as any other page. */}
-      {loopsOpen && view ? (
-        <LoopPlaylistsPanel view={view} onClose={() => setLoops(false)} onWritten={() => setViewVersion((v) => v + 1)} />
-      ) : adderOpen && view ? (
-        <AddToPlaylistPanel view={view} initialPlaylistId={node?.kind === 'playlist' ? node.id : null} onClose={() => setAdding(false)} onAdded={() => setViewVersion((v) => v + 1)} />
-      ) : creatorOpen && view ? (
-        <NewPlaylistPanel view={view} onClose={() => setCreating(false)} onCreated={(id) => { setViewVersion((v) => v + 1); setPlaylist(PLAYLIST_PREFIX + id) }} />
-      ) : orderEditorOpen && node && view ? (
-        <PlaylistOrderEditor key={node.id} playlistId={node.id} name={node.name} contentIds={node.contentIds} tracks={view.tracks} onClose={() => setEditingOrder(false)} onSaved={() => setViewVersion((v) => v + 1)} />
-      ) : (
-      <div style={{ flex: 1, minWidth: 0, border: `1px solid ${colors.cardBorder}`, borderRadius: 14, background: colors.bg }}>
-        <PlaylistTable
-          rows={rows}
-          numbered={inOrder}
-          junctions={inOrder && !sort && !query.trim() && !sectionsFilter && !selectMode}
-          sort={sort}
-          onSort={(column) => setSort(nextSort(sort, column))}
-          selectMode={selectMode}
-          selected={selectedKeys}
-          selectable={(r) => !!r.entry}
-          onToggle={(r) => { if (r.entry) toggleSelected(r.entry.key) }}
-          openKey={openKey}
-          onOpen={(r) => setOpenKey(r.rowKey)}
-        >
-          {(columns) => (
-            <>
-            {filteredUnanalyzedImports.map((t) => {
-              const key = registryKey(t.registryTrackId)
-              const name = t.title || t.artist || T.library.libraryView.sinTitulo
-              // 'analyzed' (2026-10-07, Joggen's case) is already a real Rekordbox track - never selectable for
-              // "Enviar a Rekordbox" (resolveEligibleRegistryIds already refuses it too; disabling the checkbox
-              // here makes that visible instead of a silent no-op), and its legend says PHA's OWN pipeline is
-              // what's missing, not Rekordbox - the "Sin analizar" wording is reserved for imported/sent rows.
-              const alreadyInRekordbox = t.rekordboxStatus === 'analyzed'
-              const legend = unanalyzedLegend(t.rekordboxStatus)
-              // 2026-10-14 (point 4): a virtual row has no review.entries counterpart at all - nothing in
-              // Prepare/Review to open yet (PHA's own pipeline never ran on it). Never navigable: cursor stays
-              // default and a tooltip explains why, instead of looking clickable and doing nothing.
-              const rowClick = () => (selectMode ? (alreadyInRekordbox ? undefined : toggleSelected(key)) : undefined)
-              return (
-                <LibraryRow key={key} onClick={rowClick} clickable={selectMode && !alreadyInRekordbox} title={selectMode ? undefined : T.library.libraryView.todaviaNoAnalizadoPorPha}>
-                  {selectMode && (
-                    <td style={td} onClick={(ev) => ev.stopPropagation()}>
-                      <Checkbox
-                        checked={selectedKeys.has(key)}
-                        disabled={alreadyInRekordbox}
-                        onChange={() => toggleSelected(key)}
-                        title={alreadyInRekordbox ? T.library.libraryView.yaEstaEnRekordboxNo : undefined}
-                      />
-                    </td>
-                  )}
-                  {node ? <td style={td} /> : null}
-                  <td style={{ ...td, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={name}>
-                    {t.title || '—'}
-                    <div style={{ color: colors.textDim, fontSize: 11, fontWeight: 400 }}>{artistLabel(t.artist)}</div>
-                  </td>
-                  <td style={td} colSpan={columns - 1 - (selectMode ? 1 : 0) - (node ? 1 : 0)}>
-                    <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span style={{ fontStyle: 'italic', color: colors.textFaint }} title={legend}>{legend}</span>
-                      <RekordboxStatusChip status={t.rekordboxStatus} />
-                      <RatingColorBadge rating={t.rating} color={t.color} />
-                      {!selectMode && (
-                        <button title={T.library.libraryView.sacarTema} onClick={() => startRemove([key])} style={{ background: 'transparent', border: 'none', color: colors.textFaint, cursor: 'pointer', padding: 2, display: 'flex' }}>
-                          <X size={12} />
-                        </button>
-                      )}
-                    </span>
-                  </td>
-                </LibraryRow>
-              )
-            })}
-            {rows.length === 0 && filteredUnanalyzedImports.length === 0 && review.loading && (
-              <tr>
-                <td colSpan={columns} style={{ padding: 12 }}>
-                  <SkeletonRows rows={6} height={32} gap={6} />
-                </td>
-              </tr>
-            )}
-            {rows.length === 0 && filteredUnanalyzedImports.length === 0 && !review.loading && (
-              <tr>
-                <td colSpan={columns} style={{ padding: 24, textAlign: 'center', color: colors.textFaint }}>
-                  {T.library.libraryView.ningunTemaCoincideConEste}
-                </td>
-              </tr>
-            )}
-            </>
-          )}
-        </PlaylistTable>
-      </div>
-      )}
-      </div>}
-
-    </div>
-    </div>
-
-      {/* always on screen: the open track, and what every colour and pad means */}
-      <div style={{ width: '100%', maxWidth: 1640, margin: '0 auto', padding: '0 32px', boxSizing: 'border-box', position: 'relative' }}>
-        {/* soft edge: a row cut by the open track's panel reads as the end of a scroll, not as a broken row */}
-        {opened && <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: -24, height: 24, pointerEvents: 'none', background: `linear-gradient(to bottom, transparent, ${colors.bg})` }} />}
-        {opened && (
-          <TrackDetail
-            key={opened.rowKey}
-            row={opened}
-            questions={questions}
-            playlists={playlistsOf(opened)}
-            preview={opened.entry ? review.previews[opened.entry.key] : undefined}
-            previewError={opened.entry ? review.previewErrors[opened.entry.key] : undefined}
-            loadPreview={(k) => void review.loadPreview(k)}
-            onClose={() => setOpenKey(null)}
-            onEditPlanningSections={(registryTrackId) => setPlanningEditor({ registryTrackId, name: opened.entry!.name })}
-            onOpenInPrepare={onOpenTrack && opened.entry ? () => onOpenTrack(opened.entry!.key) : undefined}
-            onRemove={opened.entry ? () => startRemove([opened.entry!.key]) : undefined}
-          />
-        )}
-        {view && (
-          <div style={{ padding: '8px 2px', borderTop: `1px solid ${colors.divider}` }}>
+      <AnimatePresence>
+        {showColours && view && (
+          <Dialog key="colours" label={t.colores} onClose={() => setShowColours(false)}>
+            <h2 style={{ margin: '0 0 14px', fontSize: 16 }}>{t.colores}</h2>
             <ColorLegend legend={view.legend} pads={view.pads} />
-          </div>
+            <Button style={{ marginTop: 16 }} onClick={() => setShowColours(false)}>{t.cerrar}</Button>
+          </Dialog>
         )}
-      </div>
+      </AnimatePresence>
     </div>
   )
 }

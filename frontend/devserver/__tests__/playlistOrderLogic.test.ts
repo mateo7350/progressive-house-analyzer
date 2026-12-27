@@ -1,6 +1,6 @@
 // «Cambiar el orden» of a playlist: the draft and what it says about itself.
 import assert from 'node:assert/strict'
-import { hasRepeats, isDirty, move, movedCount, putBack, removedIds, startDraft, take } from '../../src/library/playlistOrderLogic'
+import { hasRepeats, isDirty, move, moveTo, movedCount, putBack, removedIds, startDraft, take } from '../../src/library/playlistOrderLogic'
 
 let passed = 0
 function test(name: string, fn: () => void): void {
@@ -22,6 +22,14 @@ test('move swaps with the neighbour and stops at both ends', () => {
   assert.deepEqual(move(d, 0, -1).order, ['a', 'b', 'c'])
   assert.deepEqual(move(d, 2, 1).order, ['a', 'b', 'c'])
   assert.equal(d.order.join(), 'a,b,c', 'the draft it was given is never changed')
+})
+
+test('dragging takes a track to another place and the ones between make room', () => {
+  const d = startDraft(['a', 'b', 'c', 'd'])
+  assert.deepEqual(moveTo(d, 0, 2).order, ['b', 'c', 'a', 'd'])
+  assert.deepEqual(moveTo(d, 3, 1).order, ['a', 'd', 'b', 'c'])
+  assert.deepEqual(moveTo(d, 1, 1).order, d.order)
+  assert.deepEqual(moveTo(d, 1, 9).order, d.order)
 })
 
 test('moving a track and moving it back is no change', () => {
