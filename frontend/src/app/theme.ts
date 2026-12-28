@@ -30,6 +30,10 @@ const dark = {
   limeHover: '#d8fa5c',
   limeEdge: '#c8f031', // borders and bars
   onLime: '#141414',
+  // the round icon of a status (up to date, waiting, failed); never a cue, loop or waveform colour
+  statusOk: '#3fd07c',
+  statusWait: '#f2c14e',
+  statusError: '#ef6a5e',
   stripBase: 'transparent', // under a colour strip
   stripEmpty: '#343434', // the part of a strip with no colour
   dotEdge: 'transparent', // around a colour dot
@@ -60,6 +64,9 @@ const light: Record<ColorName, string> = {
   limeHover: '#bbe224',
   limeEdge: '#7b9512',
   onLime: '#141414',
+  statusOk: '#17854a',
+  statusWait: '#8f6200',
+  statusError: '#c0362a',
   stripBase: '#161616', // yellow is not visible on white
   stripEmpty: '#161616',
   dotEdge: '#161616',

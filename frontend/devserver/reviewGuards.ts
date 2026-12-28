@@ -465,6 +465,21 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNoSeCreoPlaylist } }
         return safe('playlist-create', { name: body.name, parentId: body.parentId ?? null, order: body.order, confirm: true })
       }
+      if (route === 'playlist-folders') {
+        // Writes master.db: the explicit flag is REQUIRED here too. Only the fields of one of the four changes are
+        // forwarded, never the raw body.
+        const id = (v: unknown): v is string => typeof v === 'string' && SAFE_KEY.test(v)
+        const name = typeof body.name === 'string' && body.name.length <= 200 ? body.name : null
+        const inside = Array.isArray(body.expected) && body.expected.length <= MAX_PLAYLIST_TRACKS && body.expected.every(id) ? body.expected : null
+        const change = body.op === 'create_folder' ? (name !== null ? { name } : null)
+          : body.op === 'rename' ? (id(body.id) && name !== null ? { id: body.id, name } : null)
+          : body.op === 'move' ? (id(body.id) && (body.parentId === null || id(body.parentId)) ? { id: body.id, parentId: body.parentId } : null)
+          : body.op === 'delete_folder' ? (id(body.id) && inside ? { id: body.id, expected: inside } : null)
+          : null
+        if (!change) return { status: 400, body: { ok: false, error: 'BAD_REQUEST', message: T.server.reviewGuards.pedidoDeCarpetasInvalido } }
+        if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNoSeCambioCarpeta } }
+        return safe('playlist-folders', { op: body.op, ...change, confirm: true })
+      }
       if (route === 'loop-playlists-decide') {
         // Changes PHA's own store of pins / exclusions (never Rekordbox). Only the three fields below are forwarded.
         const loopOk = typeof body.loop === 'number' ? Number.isInteger(body.loop) && body.loop >= 0 && body.loop <= 5 : body.loop === 'sin_armonia'

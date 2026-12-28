@@ -350,6 +350,23 @@ async function main() {
     assert.deepEqual(calls[0], { command: 'playlist-add', payload: { ...good, confirm: true } })
   })
 
+  await test('playlist-folders: one of the four changes AND confirm:true; only the fields of that change reach Python', async () => {
+    const { handler, calls } = makeHandler({ 'playlist-folders': { ok: true } })
+    const url = '/api/rekordbox-review/playlist-folders'
+    for (const bad of [{ op: 'delete' }, { op: 'move', id: '1' }, { op: 'rename', id: '../x', name: 'a' }, { op: 'delete_folder', id: '1' }, { op: 'create_folder' }]) {
+      const res = await handler.handle('POST', url, q(), { ...bad, confirm: true })
+      assert.equal(res!.status, 400, JSON.stringify(bad))
+    }
+    assert.equal((await handler.handle('POST', url, q(), { op: 'create_folder', name: 'Sets' }))!.status, 400)
+    assert.equal(calls.length, 0)
+    await handler.handle('POST', url, q(), { op: 'move', id: '1', parentId: null, name: 'no', extra: 'no', confirm: true })
+    await handler.handle('POST', url, q(), { op: 'delete_folder', id: '1', expected: ['2'], confirm: true })
+    assert.deepEqual(calls, [
+      { command: 'playlist-folders', payload: { op: 'move', id: '1', parentId: null, confirm: true } },
+      { command: 'playlist-folders', payload: { op: 'delete_folder', id: '1', expected: ['2'], confirm: true } },
+    ])
+  })
+
   await test('playlist-create: a name, a folder (or none), the tracks AND confirm:true; only those fields reach Python', async () => {
     const { handler, calls } = makeHandler({ 'playlist-create': { ok: true } })
     const url = '/api/rekordbox-review/playlist-create'

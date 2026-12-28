@@ -47,8 +47,10 @@ export const AnalysisQueueStopSchema = AnalysisQueueSchema.extend({ ok: z.boolea
 export const SendQueueSchema = z.looseObject({
   paused: z.boolean(),
   items: z.array(z.looseObject({
-    id: str, label: str, status: z.enum(['queued', 'running', 'blocked_rekordbox_open', 'done', 'failed']),
+    id: str, registryTrackId: str.optional(), label: str, status: z.enum(['queued', 'running', 'blocked_rekordbox_open', 'done', 'failed']),
     error: str.nullish(), contentId: str.nullish(), registryUpdateWarning: str.nullish(),
+    /** only on the queue read: the playlist it is going to, and whether a failed one's file is gone */
+    playlist: str.nullish(), fileMissing: z.boolean().optional(),
   })),
 })
 export type SendQueueStatus = z.infer<typeof SendQueueSchema>

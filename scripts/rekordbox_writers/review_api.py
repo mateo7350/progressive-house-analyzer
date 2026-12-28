@@ -37,6 +37,7 @@ import playlists_readonly as pl  # noqa: E402
 import unanalyzed_tracks as ut  # noqa: E402
 import delete_track_v1 as dt  # noqa: E402
 import playlist_edit_v1 as ple  # noqa: E402
+import playlist_folders_v1 as pfo  # noqa: E402
 import loop_playlists_api_v1 as lpa  # noqa: E402
 import loop_playlists_decisions_v1 as lpd  # noqa: E402
 import loop_playlists_write_v1 as lpw  # noqa: E402
@@ -61,6 +62,7 @@ import harmonic_comment_v1 as hc  # noqa: E402
 import section_hotcues_v1 as shc  # noqa: E402 - also puts the repo root on sys.path
 import text_names_v1 as text_names  # noqa: E402
 from src.rekordbox_memorycue_colors import state_color  # noqa: E402
+from src.track_registry import TrackRegistry  # noqa: E402
 
 # Real 3-band waveform (PWV6/PWV7 from ANLZ .2EX) - reuses the SAME extraction Mix Trainer's own data export
 # already uses (never reimplemented here), see cmd_waveform_3band below.
@@ -1351,6 +1353,8 @@ def cmd_playlist_create(req: dict) -> dict:
                 "EMPTY_NAME": TXT.review_api.pl_create_nombre_vacio, "INVALID_NAME": TXT.review_api.pl_create_nombre_invalido,
                 "NAME_ALREADY_EXISTS": TXT.review_api.pl_create_nombre_repetido, "PARENT_NOT_A_FOLDER": TXT.review_api.pl_create_carpeta_invalida,
                 "CONTENT_NOT_FOUND": TXT.review_api.pl_edit_tema_no_existe, "DUPLICATE_CONTENT_IN_ORDER": TXT.review_api.pl_create_pedido_invalido}
+    if parent is not None and parent in _loops_ids():
+        raise ApiError("LOOPS_PROTECTED", TXT.review_api.pl_folder_loops)
     try:
         report = ple.edit_playlist(DB, order, create_name=name, parent_id=parent, apply=True)
     except ple.PlaylistEditError as exc:
@@ -1391,10 +1395,72 @@ def cmd_playlist_add(req: dict) -> dict:
             "added": report["plan"]["add"], "backup": report["backup"]}
 
 
-def _loop_playlists_now() -> tuple[dict, dict, set[str], str | None]:
+def _playlist_tree() -> tuple[dict, tuple[dict, dict]]:
+    """(the folder tree, (playlist paths, folder paths) by id) as Rekordbox has them now. Query-only."""
+    Database, tables, _pid = sync._db_modules()
+    db = ple._open(Database, DB)
+    try:
+        return pfo.read_tree(db.session, tables), pl.playlist_paths(db.session, tables)
+    finally:
+        _close(db)
+
+
+def _loops_ids() -> set[str]:
+    return pfo.loops_ids(_playlist_tree()[0], lpw.load_state())
+
+
+def _carry_destinations(before: tuple[dict, dict], after: tuple[dict, dict]) -> int:
+    """Tracks imported and still waiting to be sent follow the playlist they were going to. PHA's own registry only."""
+    if not pl.REGISTRY_PATH.is_file():
+        return 0
+
+    def apply(entries: dict) -> int:
+        moved = 0
+        for entry in entries.values():
+            chosen = entry.discover_classification
+            if chosen.playlist_name and chosen.rekordbox_status.value == "imported":
+                now = pfo.carried_destination(chosen.playlist_name, before, after)
+                if now != chosen.playlist_name:
+                    chosen.playlist_name = now
+                    moved += 1
+        return moved
+
+    return TrackRegistry.load(pl.REGISTRY_PATH).mutate(apply)
+
+
+def cmd_playlist_folders(req: dict) -> dict:
+    """Folders: make one, rename a folder or a playlist, move a playlist in or out, delete a folder (what is inside comes
+    out first), through playlist_folders_v1 (backup, one transaction, verified before and after the commit). Needs
+    confirm:true and Rekordbox closed. Never deletes a playlist and never touches "Loops"."""
+    op = {k: req[k] for k in ("op", "id", "name", "parentId", "expected") if req.get(k) is not None}
+    wanted = {"create_folder": {"name"}, "rename": {"id", "name"}, "move": {"id"}, "delete_folder": {"id", "expected"}}.get(str(op.get("op")))
+    strings = all(isinstance(op[k], str) and op[k] for k in ("id", "parentId") if k in op) and isinstance(op.get("name", ""), str)
+    expected = op.get("expected", [])
+    if wanted is None or not wanted <= set(op) or not strings or not (isinstance(expected, list) and all(isinstance(i, str) for i in expected)):
+        raise ApiError("BAD_REQUEST", TXT.review_api.pl_folder_pedido_invalido)
+    if req.get("confirm") is not True:
+        raise ApiError("CONFIRM_REQUIRED", TXT.review_api.pl_folder_falta_confirmacion)
+    t = TXT.review_api
+    refusals = {"REKORDBOX_OPEN": t.pl_folder_cerra_rekordbox, "REKORDBOX_OPEN_BEFORE_COMMIT": t.pl_folder_cerra_rekordbox,
+                "LOOPS_PROTECTED": t.pl_folder_loops, "LOOPS_NAME": t.pl_folder_nombre_loops, "EMPTY_NAME": t.pl_folder_nombre_vacio,
+                "INVALID_NAME": t.pl_create_nombre_invalido, "NAME_ALREADY_EXISTS": t.pl_folder_nombre_repetido,
+                "CHANGED_IN_REKORDBOX": t.pl_folder_cambio, "SMART_LIST_INSIDE": t.pl_folder_lista_inteligente,
+                "PLAYLIST_NOT_FOUND": t.pl_folder_no_existe, "PARENT_NOT_A_FOLDER": t.pl_create_carpeta_invalida}
+    before = _playlist_tree()[1]
+    try:
+        report = pfo.change(DB, op, apply=True, loops_state=lpw.load_state())
+    except pfo.PlaylistEditError as exc:
+        raise ApiError(exc.code, refusals.get(exc.code) or t.pl_folder_no_se_pudo + str(exc)) from exc
+    if not report["passed"]:
+        raise ApiError("READBACK_MISMATCH", t.pl_folder_verificacion_fallo + "; ".join(report["post_problems"][:5]))
+    carried = _carry_destinations(before, _playlist_tree()[1])
+    return {"ok": True, "folderId": report.get("folder_id"), "moved": report["moved"], "carried": carried, "backup": report["backup"]}
+
+
+def _loop_playlists_now(playlist_view: dict | None = None) -> tuple[dict, dict, set[str], str | None]:
     """The loop data (made now if missing or older than its plan) joined with what is live: sections, added date, which
     tracks Rekordbox has. Reads Rekordbox and the plans; writes only the loop data cache."""
-    view = cmd_playlist_view({})["tracks"]
+    view = (playlist_view or cmd_playlist_view({}))["tracks"]
     error = lpa.ensure_inputs()
     tracks, not_judged = lpa.load_tracks({cid: t.get("addedDate") for cid, t in view.items()})
     known = set(view) - ft.forgotten_keys()  # a forgotten track is in no PHA list: not counted, and nothing to answer about it
@@ -1405,8 +1471,11 @@ def _loop_playlists_now() -> tuple[dict, dict, set[str], str | None]:
 def cmd_loop_playlists_state(req: dict) -> dict:
     """The seven loop playlists as the rule gives them now, who stays out of each and why, and whether Rekordbox is out of
     date. Never writes Rekordbox, also works with it open."""
-    tracks, not_judged, in_rekordbox, error = _loop_playlists_now()
-    return {"ok": True, **lpa.state(tracks, not_judged, in_rekordbox), "buildError": error}
+    view = cmd_playlist_view({})
+    tracks, not_judged, in_rekordbox, error = _loop_playlists_now(view)
+    # compared against the same read of Rekordbox the lists come from
+    by_hand = lpa.changed_by_hand({n["id"]: n["contentIds"] for n in view["tree"]})
+    return {"ok": True, **lpa.state(tracks, not_judged, in_rekordbox), "changedByHand": by_hand, "buildError": error}
 
 
 def cmd_loop_playlists_decide(req: dict) -> dict:
@@ -1466,7 +1535,7 @@ COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd
             "write-screen": cmd_write_screen, "rekordbox-open": cmd_rekordbox_open,
             "last-write": cmd_last_write, "undo-write": cmd_undo_write,
             
-            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit, "playlist-create": cmd_playlist_create, "playlist-add": cmd_playlist_add, "loop-playlists-state": cmd_loop_playlists_state, "loop-playlists-decide": cmd_loop_playlists_decide, "loop-playlists-write": cmd_loop_playlists_write,
+            "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit, "playlist-create": cmd_playlist_create, "playlist-add": cmd_playlist_add, "playlist-folders": cmd_playlist_folders, "loop-playlists-state": cmd_loop_playlists_state, "loop-playlists-decide": cmd_loop_playlists_decide, "loop-playlists-write": cmd_loop_playlists_write,
             "waveform-3band": cmd_waveform_3band, "playlist-view": cmd_playlist_view, "unanalyzed-tracks": cmd_unanalyzed_tracks,
             "question-list": cmd_question_list,
             "playlists": cmd_playlists}

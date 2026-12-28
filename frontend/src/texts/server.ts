@@ -43,6 +43,8 @@ export const serverTexts = {
     faltaLaConfirmacionExplicitaNoSeCambioPlaylist: 'Falta la confirmación explícita: no se cambió ninguna playlist.',
     faltaLaConfirmacionExplicitaNoSeCreoPlaylist: 'Falta la confirmación explícita: no se creó ninguna playlist.',
     pedidoParaCrearPlaylistInvalido: 'El pedido para crear la playlist no es válido: no se creó nada.',
+    pedidoDeCarpetasInvalido: 'El pedido para cambiar las carpetas no es válido: no se cambió nada.',
+    faltaLaConfirmacionExplicitaNoSeCambioCarpeta: 'Falta la confirmación explícita: no se cambió ninguna carpeta.',
     faltaLaConfirmacionExplicitaNoSeAgregoTrack: 'Falta la confirmación explícita: no se agregó ningún track.',
     pedidoParaAgregarTracksInvalido: 'El pedido para agregar tracks no es válido: no se agregó nada.',
     pedidoDePlaylistsDeLoopsInvalido: 'El pedido de las playlists de loops no es válido: no se cambió nada.',

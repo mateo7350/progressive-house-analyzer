@@ -26,6 +26,11 @@ import PhasesView from './PhasesView'
 import TrackDetail from './TrackDetail'
 import PlaylistOrderEditor from './PlaylistOrderEditor'
 import NewPlaylistPanel from './NewPlaylistPanel'
+import AddTracksDialog from './AddTracksDialog'
+import FolderDialog, { useFolderWrite, type FolderAction } from './FolderDialogs'
+import PlaylistStatusLine from './PlaylistStatusLine'
+import { playlistPath } from './playlistStatus'
+import { folderOptions } from './newPlaylistLogic'
 import LoopPlaylistsPanel from './LoopPlaylistsPanel'
 import SelectionBar from './SelectionBar'
 import { ColorLegend } from './trackBits'
@@ -80,6 +85,10 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
   const [viewError, setViewError] = useState('')
   const [screenWanted, setScreen] = useState<Screen>('list')
   const [creating, setCreating] = useState<'rail' | 'selection' | null>(null)
+  // the folder «Nueva playlist adentro» was pressed on
+  const [creatingIn, setCreatingIn] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [folderAction, setFolderAction] = useState<FolderAction | null>(null)
   const [showColours, setShowColours] = useState(false)
   // when the track joined the collection: to look at what is new, or to leave the old ones aside
   const [addedFilter, setAddedFilter] = useState<AddedFilter>('any')
@@ -98,13 +107,17 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
     return () => { cancelled = true }
   }, [review.entries, viewVersion])
   const readViewAgain = () => setViewVersion((v) => v + 1)
+  // after a folder change the waiting tracks may go to another path
+  const folderChanged = () => { readViewAgain(); refreshDiscoverInfo() }
+  const moving = useFolderWrite(folderChanged)
   const questions = useMemo(() => questionsByTrack(dudas.questions), [dudas.questions])
 
   // every Registry track summary, from /api/tracks: the chip of a real row, and the imports PHA has not analyzed yet
   const [trackSummaries, setTrackSummaries] = useState<TrackSummary[]>([])
+  const [summariesRead, setSummariesRead] = useState(false)
   const refreshDiscoverInfo = () => {
     // additive - Library still shows everything else without this (the failure is recorded by the client)
-    void apiTry('/api/tracks', TrackListSchema).then((r) => { if (r.ok) setTrackSummaries(r.data.tracks) })
+    void apiTry('/api/tracks', TrackListSchema).then((r) => { if (r.ok) { setTrackSummaries(r.data.tracks); setSummariesRead(true) } })
   }
 
   // «Releer Rekordbox»: read-only on master.db; with Rekordbox open it says so instead of failing. Also run once when
@@ -211,7 +224,35 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
     unanalyzedImports,
   )
 
+  // ---- folders and the open playlist. PHA's «Loops» has none of this. ----
+  const isLoop = !!node && ((view?.loopPlaylistIds ?? []).includes(node.id) || (!!view?.loopsFolderId && node.parentId === view.loopsFolderId))
+  const isLoopsFolder = (id: string) => id === view?.loopsFolderId
+    || !!view?.tree.some((n) => n.id === id && n.parentId === null && n.name.trim().toLowerCase() === t.loops.toLowerCase())
+  const folderItems = (id: string): MenuItem[] => {
+    const folder = view?.tree.find((n) => n.id === id)
+    if (!folder || isLoopsFolder(id)) return []
+    const p = T.library.playlists
+    return [
+      { id: 'nueva-adentro', label: p.nuevaAdentro, onSelect: () => { setCreatingIn(folder.id); setCreating('rail') } },
+      { id: 'renombrar', label: p.cambiarNombre, onSelect: () => setFolderAction({ kind: 'rename', node: folder }) },
+      { id: 'borrar', label: p.borrarCarpeta, separated: true, onSelect: () => setFolderAction({ kind: 'delete', node: folder }) },
+    ]
+  }
+  const playlistItems = (): MenuItem[] => {
+    if (!node || !view) return []
+    const p = T.library.playlists
+    const places = folderOptions(view.tree.filter((n) => !isLoopsFolder(n.id)), p.afuera)
+    return [
+      ...places.map((f, i) => ({
+        id: `mover-${f.id ?? 'afuera'}`, label: f.label, checked: node.parentId === f.id, heading: i === 0 ? p.moverA : undefined,
+        onSelect: () => { if (node.parentId !== f.id) void moving.write({ op: 'move', id: node.id, parentId: f.id }) },
+      })),
+      { id: 'renombrar', label: p.cambiarNombre, separated: true, onSelect: () => setFolderAction({ kind: 'rename', node }) },
+    ]
+  }
+
   const choose = (id: PlaylistSelection) => {
+    moving.clear()
     setPlaylist(id)
     setSort(null)
     setScreen('list')
@@ -268,7 +309,8 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
   return (
     <div style={page}>
       <div data-library-scroll style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-        <div style={{ maxWidth: 1640, margin: '0 auto', padding: '28px 32px 16px', boxSizing: 'border-box' }}>
+        {/* the status lines lie over the foot of the page: what is last can still be scrolled above them */}
+        <div style={{ maxWidth: 1640, margin: '0 auto', padding: '28px 32px calc(16px + var(--pha-status-h, 0px))', boxSizing: 'border-box' }}>
           <header style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
             <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.01em', margin: 0 }}>{t.titulo}</h1>
             {review.loading && !firstLoad && <LoadingIndicator label={t.actualizando} />}
@@ -300,11 +342,13 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
                 onSelect={choose}
                 loops={{ folderId: view?.loopsFolderId ?? null, ids: new Set(view?.loopPlaylistIds ?? []), open: false, count: view?.loopPlaylistIds?.length || 6 }}
                 onLoops={() => { setPicked([]); setOpenKey(null); setScreen('loops') }}
-                onNew={view ? () => setCreating((v) => (v === 'rail' ? null : 'rail')) : null}
+                onNew={view ? () => { setCreatingIn(null); setCreating((v) => (v === 'rail' ? null : 'rail')) } : null}
                 newPanel={creating === 'rail' && view ? (
-                  <NewPlaylistPanel view={view} contentIds={[]} style={{ left: 0, top: '100%', marginTop: 8 }} onClose={() => setCreating(null)}
+                  <NewPlaylistPanel key={creatingIn ?? 'root'} view={view} contentIds={[]} initialParentId={creatingIn} style={{ left: 0, top: '100%', marginTop: 8 }} onClose={() => setCreating(null)}
                     onCreated={(id) => { readViewAgain(); setPlaylist(PLAYLIST_PREFIX + id) }} />
                 ) : null}
+                folderItems={folderItems}
+                onNewFolder={view ? () => { setCreating(null); setFolderAction({ kind: 'new' }) } : null}
               />
             )}
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -313,10 +357,18 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
                   <h2 data-list-title style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>{heading}</h2>
                   <span data-list-count style={{ fontSize: 13, color: colors.textDim }}>{count}</span>
                   <span style={{ flex: 1 }} />
+                  {node?.kind === 'playlist' && view && !isLoop && <Button kind="primary" small onClick={() => setAdding(true)}><Plus size={15} aria-hidden />{T.library.playlists.agregarTracks}</Button>}
                   {node?.kind === 'playlist' && view && <Button kind="text" onClick={() => { setPicked([]); setOpenKey(null); setScreen('order') }}>{t.cambiarOrden}</Button>}
+                  {node?.kind === 'playlist' && view && !isLoop && <Menu label={T.library.playlists.masDeLaPlaylist} data-playlist-menu trigger={<Ellipsis size={16} aria-hidden />} items={playlistItems()} />}
                   {modes}
                 </div>
               )}
+
+              {mode === 'playlist' && node?.kind === 'playlist' && view && !viewError && !isLoop && (
+                <PlaylistStatusLine key={node.id} path={playlistPath(view.tree, node.id)} tracks={summariesRead ? trackSummaries : null} onSent={folderChanged} />
+              )}
+              {moving.saving && <div style={{ marginBottom: 10 }}><LoadingIndicator label={T.library.playlists.cambiando} /></div>}
+              {moving.failure && <ErrorBox {...moving.failure} style={{ marginBottom: 10 }} />}
 
               {localFiles.form}
 
@@ -435,6 +487,16 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
         )}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {adding && view && node && (
+          <AddTracksDialog key="add" view={view} playlist={node} onClose={() => setAdding(false)} onAdded={readViewAgain} />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {folderAction && view && (
+          <FolderDialog key="folder" action={folderAction} tree={view.tree} onClose={() => setFolderAction(null)} onDone={folderChanged} />
+        )}
+      </AnimatePresence>
       <AnimatePresence>{removing && <RemoveTrackDialog key="remove" selection={removing} onClose={() => setRemoving(null)} onDone={finishRemove} />}</AnimatePresence>
       <AnimatePresence>
         {showColours && view && (

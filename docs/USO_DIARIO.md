@@ -29,6 +29,7 @@ El paso del track lo dice: **Importar en Rekordbox**, **Analizar en Rekordbox**,
 
 - Más de 10 cues: si PHA logra comprimir, lo cuenta en *Qué decidió PHA*; si no puede, te pide elegir cuáles quitar.
 - Un cue que quitás queda quitado. Está anotado en *Qué decidió PHA*, con **Volver a poner el cue**.
+- **Playlists y carpetas** (Biblioteca, con Rekordbox cerrado): en una playlist, **Agregar tracks** busca y los pone al final; **⋯** la mueve a una carpeta o le cambia el nombre. **Nueva carpeta** al pie de la lista; el **⋯** de la carpeta la renombra o la borra (solo la carpeta: sus playlists quedan afuera). PHA no borra playlists y «Loops» no se toca. Debajo del nombre dice si la playlist está **Sincronizada**, **Sincronizando**, **Pendiente** o **Con error**, y por qué.
 - **Sacar track** (menú ⋯, en Biblioteca, o **Sacar tracks…** en Preparar para varios) es la única forma de sacar algo. Antes de hacer nada muestra qué le va a pasar a cada track. Si el track está en Rekordbox pregunta si **también** sale de ahí: por defecto **No** (PHA deja de mostrarlo; Rekordbox y el archivo quedan como están). Con **Sí** se borra de Rekordbox (cerrado) y el audio va a la carpeta «Eliminados». Si no está en Rekordbox y PHA tiene su archivo, el audio va a «Eliminados» y se borran sus datos de PHA. No se deshace desde la app; un track sacado solo de PHA puede seguir en *Archivos sin analizar*, y analizarlo no lo trae de vuelta.
 
 ## Voz

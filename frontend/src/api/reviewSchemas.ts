@@ -316,6 +316,9 @@ export const PlaylistCreateSchema = z.object({
   backup: str,
 }) as unknown as z.ZodType<{ playlistId: string; name: string; parentId: string; order: string[]; backup: string }>
 
+// a change to folders (made, renamed, moved, deleted)
+export const PlaylistFoldersSchema = z.looseObject({ folderId: str.nullish(), moved: z.array(str), carried: num, backup: str })
+
 // ------------------------------------------------------------------ the loop playlists («Playlists de loops por color»)
 const LoopKeySchema = z.union([z.number(), z.literal('sin_armonia')])
 export type LoopKey = z.infer<typeof LoopKeySchema>
@@ -339,6 +342,8 @@ export const LoopPlaylistsStateSchema = z.object({
   writtenAt: strNull,
   outdated: z.boolean(),
   /** tracks with a plan that could not be judged, and why */
+  /** a playlist PHA wrote holds something else in Rekordbox now */
+  changedByHand: z.boolean().optional(),
   notJudged: z.array(z.object({ contentId: str, reason: str })),
   buildError: strNull,
 })

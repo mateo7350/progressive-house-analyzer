@@ -5,7 +5,7 @@ import { normalizeTrackName } from '../app/trackLabel'
 import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
-  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, PlaylistAddSchema, LoopPlaylistsStateSchema, LoopDecisionSchema, LoopWriteSchema, DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
+  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, PlaylistAddSchema, PlaylistFoldersSchema, LoopPlaylistsStateSchema, LoopDecisionSchema, LoopWriteSchema, DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
   ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WriteResponseSchema, RecalcStatusSchema,
   WriteScreenSchema, RekordboxOpenSchema, WriteProgressSchema, SectionDraftResponseSchema,
 } from '../api/reviewSchemas'
@@ -39,6 +39,12 @@ function waveformOf(key: string): Promise<ApiResult<z.infer<typeof ThreeBandWave
   void asked.then((res) => { if (!res.ok) waveforms.delete(key) }) // a failed read is asked again
   return asked
 }
+
+export type FolderChange =
+  | { op: 'create_folder'; name: string }
+  | { op: 'rename'; id: string; name: string }
+  | { op: 'move'; id: string; parentId: string | null }
+  | { op: 'delete_folder'; id: string; expected: string[] }
 
 function call<S extends z.ZodType>(method: 'GET' | 'POST', path: string, schema: S, body?: unknown): Promise<ApiResult<z.infer<S>>> {
   if (method !== 'GET') return send(method, path, schema, body)
@@ -150,6 +156,8 @@ export const reviewApi = {
   /** Writes master.db: a NEW playlist (empty or with these tracks, in this order) at the root (`parentId` null) or in a folder.
    * NEVER call without the person having confirmed in the «Nueva playlist» panel. */
   playlistCreate: (name: string, parentId: string | null, order: string[]) => call('POST', 'playlist-create', PlaylistCreateSchema, { name, parentId, order, confirm: true }),
+  /** Writes master.db: one change to folders (never deletes a playlist). NEVER call without the person having pressed it. */
+  playlistFolders: (change: FolderChange) => call('POST', 'playlist-folders', PlaylistFoldersSchema, { ...change, confirm: true }),
   /** The seven loop playlists as the rule gives them now, who stays out of each and why, and whether Rekordbox is behind (read-only). */
   loopPlaylistsState: () => call('GET', 'loop-playlists-state', LoopPlaylistsStateSchema),
   /** Pin / exclude / take back one track in one loop playlist. PHA's own store: Rekordbox is not touched. */

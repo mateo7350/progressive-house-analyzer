@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   emptySendQueue, addSendItems, nextRunnable, markRunning, markDone, markFailed, markBlockedRekordboxOpen,
-  resumeQueue, retryItem, reconcileOnStartup, removeItem,
+  resumeQueue, retryItem, reconcileOnStartup, removeItem, withDestinations,
   loadQueueDoc, saveQueueDocAtomic, readLock, writeLockAtomic, removeLock, isPidAlive,
   type SendQueueDocument,
 } from '../sendToRekordboxQueueStore'
@@ -134,12 +134,20 @@ async function main() {
     assert.equal(doc.items[0]!.error, null)
   })
 
-  await test('reconcileOnStartup: no lock at all -> just pauses', () => {
+  await test('reconcileOnStartup: what was waiting to be sent keeps going after a restart', () => {
+    const doc = addSendItems(emptySendQueue(), [{ id: 'a', registryTrackId: 'r1', label: 'One' }], fixedNow)
+    for (const waiting of [doc, markBlockedRekordboxOpen(doc, 'a', laterNow())]) {
+      const { doc: next, releaseLock } = reconcileOnStartup(waiting, null, () => true)
+      assert.equal(next.paused, false)
+      assert.equal(releaseLock, false)
+    }
+  })
+
+  await test('reconcileOnStartup: nothing waiting (sent or failed) -> starts paused', () => {
     let doc = addSendItems(emptySendQueue(), [{ id: 'a', registryTrackId: 'r1', label: 'One' }], fixedNow)
-    doc = resumeQueue(doc)
-    const { doc: next, releaseLock } = reconcileOnStartup(doc, null, () => true)
-    assert.equal(next.paused, true)
-    assert.equal(releaseLock, false)
+    doc = resumeQueue(markFailed(doc, 'a', 'x'))
+    assert.equal(reconcileOnStartup(doc, null, () => true).doc.paused, true)
+    assert.equal(reconcileOnStartup(emptySendQueue(), null, () => true).doc.paused, true)
   })
 
   await test('reconcileOnStartup: lock held by a still-alive PID -> leaves the running item alone', () => {
@@ -158,6 +166,13 @@ async function main() {
     const { doc: next, releaseLock } = reconcileOnStartup(doc, lock, () => false)
     assert.equal(next.items[0]!.status, 'queued')
     assert.equal(releaseLock, true)
+  })
+
+  await test('withDestinations: each item says where it goes, and a failed one whether its file is gone', () => {
+    let doc = addSendItems(emptySendQueue(), [{ id: 'a', registryTrackId: 'r1', label: 'One' }, { id: 'b', registryTrackId: 'r2', label: 'Two' }], fixedNow)
+    doc = markFailed(doc, 'a', 'x')
+    const view = withDestinations(doc, (id) => (id === 'r1' ? { playlist: 'Todo > Warm', audioPath: 'gone.wav' } : null), () => false)
+    assert.deepEqual(view.items.map((i) => [i.playlist, i.fileMissing]), [['Todo > Warm', true], [null, false]])
   })
 
   // ---------------------------------------------------------------- I/O wrappers (isolated tempdir, never data/)

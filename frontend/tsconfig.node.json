@@ -40,6 +40,7 @@
     "src/library/loopPlaylistsLogic.ts",
     "src/prepare/writeScreenLogic.ts",
     "src/library/addToPlaylistLogic.ts",
+    "src/library/playlistStatus.ts",
     "src/texts/*.ts", "src/prepare/unsavedMarks.ts",
     "src/prepare/reviewWaveformAdapter.ts",
     "src/prepare/vocalLogic.ts",

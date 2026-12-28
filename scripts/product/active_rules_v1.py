@@ -141,6 +141,7 @@ HELPERS: dict[str, str] = {
     "loop_playlists_api_v1:load_tracks": "the loop inputs joined with what is live",
     "loop_playlists_api_v1:ensure_inputs": "makes the loop inputs that are missing or older than their plan",
     "loop_playlists_api_v1:state": "what the screen shows, read-only",
+    "loop_playlists_api_v1:changed_by_hand": "what Rekordbox holds against what was written, read-only",
     "loop_playlists_halves_v1:judge": "the halves rule as a judge, see the halves rule above",
     "loop_playlists_v1:ring_dist": "distance on the circle of fifths",
     "loop_playlists_v1:judge_family": "the family rule for one quadrature",

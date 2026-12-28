@@ -77,9 +77,8 @@ export class SendToRekordboxQueueWorker {
     this.now = options.now ?? (() => new Date().toISOString())
   }
 
-  /** Same point 6 reasoning as the analyze queue: always starts paused regardless of how it was left - an
-   * explicit enqueue() (every Discover import, automatically - that IS the user's one-time approval for this
-   * whole automated feature) resumes it. */
+  /** Importing a track is the approval to send it (enqueue()), so what was still waiting when PHA closed keeps going;
+   * with nothing waiting the queue starts paused. */
   start(): SendQueueDocument {
     const doc = loadQueueDoc(this.queuePath)
     const lock = readLock(this.lockPath)

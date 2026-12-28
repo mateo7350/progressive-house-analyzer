@@ -15,10 +15,12 @@ import { ErrorBox } from '../app/ui/ErrorBox'
 
 type Phase = 'editing' | 'saving' | 'saved'
 
-export default function NewPlaylistPanel({ view, contentIds, onClose, onCreated, style }: {
+export default function NewPlaylistPanel({ view, contentIds, initialParentId = null, onClose, onCreated, style }: {
   view: PlaylistView
   /** the tracks it is created with, in this order; empty = an empty playlist */
   contentIds: string[]
+  /** the folder it was opened from */
+  initialParentId?: string | null
   onClose: () => void
   /** a playlist was written: the screen reads Rekordbox again and shows it */
   onCreated: (playlistId: string) => void
@@ -28,11 +30,12 @@ export default function NewPlaylistPanel({ view, contentIds, onClose, onCreated,
   const t = T.library.biblio
   const n = T.library.newPlaylistPanel
   const [name, setName] = useState('')
-  const [parentId, setParentId] = useState<string | null>(null)
+  const [parentId, setParentId] = useState<string | null>(initialParentId)
   const [phase, setPhase] = useState<Phase>('editing')
   const [failure, setFailure] = useState<WriteFailure | null>(null)
   const [created, setCreated] = useState('')
-  const folders = useMemo(() => folderOptions(view.tree, n.alPrincipio), [view.tree, n.alPrincipio])
+  // PHA's «Loops» holds only what PHA writes there
+  const folders = useMemo(() => folderOptions(view.tree.filter((f) => f.id !== view.loopsFolderId), n.alPrincipio), [view.tree, view.loopsFolderId, n.alPrincipio])
   // closed, the keyboard goes back to the button that opened it
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
   const close = () => { onClose(); opener?.focus() }

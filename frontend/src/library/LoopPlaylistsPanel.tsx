@@ -13,6 +13,7 @@ import { expectedLists, hasChanges, loopId, rowKind, trackLabel } from './loopPl
 import { segmentsOf } from './playlistView'
 import { writeFailure, type WriteFailure } from './writeFailure'
 import { HarmonicStrip } from './trackBits'
+import StatusMark from './StatusMark'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import LoadingIndicator from '../app/LoadingIndicator'
@@ -88,6 +89,7 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten, onMarkSec
   const blocked = state?.notJudged.filter((x) => x.reason === 'bloqueado') ?? []
   const unread = state?.notJudged.filter((x) => x.reason !== 'bloqueado') ?? []
   const pendingSections = Math.max(0, ...(state?.playlists.map((p) => p.pendingSections) ?? []))
+  const byHand = !!state && !state.outdated && !!state.changedByHand
   const added = plan?.playlists.reduce((n, p) => n + p.added, 0) ?? 0
   const removed = plan?.playlists.reduce((n, p) => n + p.removed, 0) ?? 0
 
@@ -139,8 +141,14 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten, onMarkSec
         {failure && !state && <ErrorBox {...failure} data-loop-error onRetry={failure.retry} />}
         {state && (
           <>
-            <div data-loop-status style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 10, fontSize: 12, color: colors.textFaint }}>
-              <span>{state.outdated ? t.desactualizadas : b.loopsAlDia}</span>
+            <div data-loop-status style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10, fontSize: 12, color: colors.textFaint }}>
+              {(state.outdated || state.folderWritten) && (
+                <span data-loop-state={state.outdated || byHand ? 'pending' : 'ok'} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: colors.text }}>
+                  <StatusMark kind={state.outdated || byHand ? 'pending' : 'ok'} word={state.outdated || byHand ? T.library.playlists.pendiente : T.library.playlists.sincronizada}>
+                    {state.outdated ? t.desactualizadas : byHand ? T.library.playlists.loopsCambiadas : null}
+                  </StatusMark>
+                </span>
+              )}
               {!state.folderWritten && <span>{t.nuncaEscritas}</span>}
               {state.writtenAt && <span>{t.ultimaEscritura(state.writtenAt.replace('T', ' '))}</span>}
             </div>

@@ -15,6 +15,8 @@ export type MenuItem = {
   checked?: boolean | undefined
   /** a title over this item and the ones after it */
   heading?: string | undefined
+  /** a line over this item: what follows is another kind of thing */
+  separated?: boolean | undefined
   onSelect: () => void
 }
 
@@ -64,9 +66,10 @@ export function Menu({ label, trigger, items, up, left, kind, ...rest }: { label
       <AnimatePresence>
         {open && (
           <List ref={box} label={label} className={['pha-menu', up && 'pha-menu-up', left && 'pha-menu-left'].filter(Boolean).join(' ')} onKeyDown={onKeyDown}>
-            {items.map(({ id, label: text, detail, count, checked, heading, icon: Icon, onSelect }) => (
+            {items.map(({ id, label: text, detail, count, checked, heading, separated, icon: Icon, onSelect }) => (
               <Fragment key={id}>
                 {heading && <div className="pha-menu-heading" role="presentation">{heading}</div>}
+                {separated && <div className="pha-menu-line" role="separator" />}
                 <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} data-menu={id} className="pha-menu-item" onClick={() => { setOpen(false); onSelect() }}>
                   {checked !== undefined && <span className="pha-menu-check">{checked && <Check size={14} aria-hidden />}</span>}
                   {Icon && <Icon size={14} />}{detail ? <span className="pha-menu-two">{text}<small>{detail}</small></span> : text}

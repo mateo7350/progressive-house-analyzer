@@ -48,3 +48,23 @@ void test('sent, rejected, blocked by an open Rekordbox and failed are recorded 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+void test('a track still waiting when PHA was closed is sent after opening it again, without importing anything else', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pha-send-worker-'))
+  const script = join(dir, 'fake_send.cjs')
+  writeFileSync(script, FAKE)
+  const queuePath = join(dir, 'queue.json')
+  writeFileSync(queuePath, JSON.stringify({ version: 1, paused: false, items: [{ id: 'a', registryTrackId: 'ok', label: 'ok', status: 'blocked_rekordbox_open', error: null, nextRetryAt: '2000-01-01T00:00:00.000Z', contentId: null, finishedAt: null, registryUpdateWarning: null }] }))
+  const worker = new SendToRekordboxQueueWorker({ queuePath, lockPath: join(dir, 'lock.json'), pythonPath: process.execPath, sendScript: script })
+  try {
+    worker.start()
+    const limit = Date.now() + 60_000
+    while (worker.status().items[0]!.status !== 'done') {
+      if (Date.now() > limit) throw new Error('timed out')
+      await new Promise((r) => setTimeout(r, 100))
+    }
+  } finally {
+    worker.stopTicking()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

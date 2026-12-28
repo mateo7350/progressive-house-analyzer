@@ -103,6 +103,15 @@ def _held_entry(content_id: str, why: str) -> dict:
             "warning": None}
 
 
+def changed_by_hand(contents: dict[str, list[str]], state_dir: Path | None = None) -> bool:
+    """Some playlist PHA wrote no longer holds what it wrote. ``contents``: {playlist id: ids} as Rekordbox has them now;
+    one that is gone does not count (the write says it was deleted)."""
+    written = lw.load_state(state_dir)
+    last = written.get("written", {})
+    return any(str(pid) in contents and loop in last and contents[str(pid)] != last[loop]
+               for loop, pid in written.get("playlists", {}).items())
+
+
 def state(tracks: dict, not_judged: dict[str, str], in_rekordbox: set[str], decisions_dir: Path | None = None,
           state_dir: Path | None = None) -> dict:
     """Everything the screen needs about the playlists, read-only."""

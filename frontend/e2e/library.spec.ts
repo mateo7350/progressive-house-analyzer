@@ -446,7 +446,7 @@ test('Biblioteca · «Loops por color» with the real Python: pin / exclude / ta
   const panel = page.locator('[data-loop-playlists]')
   const status = panel.locator('[data-loop-status]')
   const write = panel.locator('[data-loop-bar]').getByRole('button', { name: 'Actualizar en Rekordbox' })
-  await expect(status).toContainText('al día', { timeout: 300_000 })
+  await expect(status).toContainText('Sincronizada', { timeout: 300_000 })
   // one colour is open at a time: the one that was open has to finish folding away first
   const openLoop = async (name: RegExp): Promise<void> => {
     await panel.locator('[data-loop-tab]', { hasText: name }).click()
@@ -469,7 +469,7 @@ test('Biblioteca · «Loops por color» with the real Python: pin / exclude / ta
   await expect(status).toContainText('desactualizado', { timeout: 120_000 })
   await panel.locator(`[data-loop-entry="${mine}"]`).getByRole('button', { name: 'Dejar que decida la regla' }).click()
   await expect(panel.locator(`[data-loop-entry="${mine}"]`)).toHaveCount(0, { timeout: 120_000 })
-  await expect(status).toContainText('al día', { timeout: 120_000 })
+  await expect(status).toContainText('Sincronizada', { timeout: 120_000 })
 
   // take it out of Azul: the screen says what would change before the write, and the press does it
   await openLoop(/Azul/)
@@ -478,7 +478,7 @@ test('Biblioteca · «Loops por color» with the real Python: pin / exclude / ta
   await expect(panel.locator(`[data-loop-leaves="${mine}"]`)).toBeVisible({ timeout: 120_000 })
   await write.click()
   await expect(panel.locator('[data-loop-done]')).toBeVisible({ timeout: 300_000 })
-  await expect(status).toContainText('al día', { timeout: 120_000 })
+  await expect(status).toContainText('Sincronizada', { timeout: 120_000 })
 
   // and back: the rule decides again, a second write puts the track back in Azul
   await panel.getByRole('button', { name: /Ver quiénes quedan afuera/ }).click()
@@ -486,6 +486,67 @@ test('Biblioteca · «Loops por color» with the real Python: pin / exclude / ta
   await expect(status).toContainText('desactualizado', { timeout: 120_000 })
   await write.click()
   await expect(panel.locator('[data-loop-done]')).toBeVisible({ timeout: 300_000 })
-  await expect(status).toContainText('al día', { timeout: 120_000 })
+  await expect(status).toContainText('Sincronizada', { timeout: 120_000 })
   await expect(panel.locator(`[data-loop-entry="${mine}"]`)).toHaveCount(1)
+})
+
+test('Biblioteca · carpetas y «Agregar tracks» with the real Python: a new playlist, two tracks, in and out of a new folder, renamed, deleted', async ({ page }) => {
+  const stamp = String(Date.now()).slice(-6)
+  const [playlist, folder] = [`PHA prueba ${stamp}`, `PHA carpeta ${stamp}`]
+  const rail = page.locator('[data-playlist-rail]')
+  const row = (name: string) => rail.locator('button.pha-rail-item', { hasText: name })
+  const folderMenu = (name: string) => rail.locator(`[data-folder="${name}"] [aria-haspopup=menu]`)
+  const dialogSubmit = page.locator('[data-folder-dialog] button[type=submit]')
+  await openWarm(page)
+
+  await rail.getByRole('button', { name: 'Nueva playlist' }).click()
+  await page.locator('[data-new-playlist] input').fill(playlist)
+  await page.locator('[data-new-playlist] button[type=submit]').click()
+  await expect(page.locator('[data-new-playlist-saved]')).toBeVisible({ timeout: 120_000 })
+  await page.locator('[data-new-playlist]').getByRole('button', { name: 'Cerrar' }).click()
+  await expect(page.locator('[data-list-title]')).toHaveText(playlist)
+
+  await page.getByRole('button', { name: 'Agregar tracks' }).click()
+  const free = page.locator('[data-add-tracks] input[type=checkbox]:not([disabled])')
+  await free.first().check()
+  await free.nth(1).check()
+  await page.locator('[data-add-tracks] button[type=submit]').click()
+  await expect(page.locator('[data-add-saved]')).toContainText(`2 tracks agregados a ${playlist}`, { timeout: 120_000 })
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
+  await expect(rows(page)).toHaveCount(2, { timeout: 120_000 })
+  await expect(page.locator('[data-playlist-status=ok]')).toContainText('Sincronizada', { timeout: 60_000 })
+
+  await rail.getByRole('button', { name: 'Nueva carpeta' }).click()
+  await page.locator('[data-folder-dialog] input').fill(folder)
+  await dialogSubmit.click()
+  await expect(folderMenu(folder)).toBeVisible({ timeout: 120_000 })
+
+  const moveTo = async (place: string): Promise<void> => {
+    await page.locator('[data-playlist-menu]').click()
+    await page.getByRole('menuitemradio', { name: place, exact: true }).click()
+    await expect(async () => {
+      await page.locator('[data-playlist-menu]').click()
+      const checked = await page.getByRole('menuitemradio', { name: place, exact: true }).getAttribute('aria-checked')
+      await page.keyboard.press('Escape')
+      expect(checked).toBe('true')
+    }).toPass({ timeout: 120_000 })
+  }
+  // the menu just closed is still fading out: the folder's own one is named
+  const folderItem = (name: string) => page.getByRole('menu', { name: 'Más opciones de la carpeta' }).getByRole('menuitem', { name })
+  await moveTo(folder)
+  await moveTo('Afuera de las carpetas')
+  await moveTo(folder)
+
+  await folderMenu(folder).click()
+  await folderItem('Cambiar nombre').click()
+  await page.locator('[data-folder-dialog] input').fill(`${folder} b`)
+  await dialogSubmit.click()
+  await expect(folderMenu(`${folder} b`)).toBeVisible({ timeout: 120_000 })
+
+  await folderMenu(`${folder} b`).click()
+  await folderItem('Borrar carpeta…').click()
+  await expect(page.getByRole('dialog')).toContainText(playlist)
+  await dialogSubmit.click()
+  await expect(folderMenu(`${folder} b`)).toHaveCount(0, { timeout: 120_000 })
+  await expect(row(playlist), 'the playlist is still there, with its tracks').toContainText('2')
 })

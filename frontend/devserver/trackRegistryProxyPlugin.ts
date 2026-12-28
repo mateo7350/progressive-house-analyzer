@@ -29,6 +29,7 @@ import {
 import { syncGroundTruth } from './registryWriter'
 import { REPO_ROOT } from './paths'
 import { SendToRekordboxQueueWorker } from './sendToRekordboxQueueWorker'
+import { withDestinations } from './sendToRekordboxQueueStore'
 import { RekordboxAnalyzedPoller } from './rekordboxAnalyzedPoller'
 
 const ROOT = REPO_ROOT
@@ -345,7 +346,16 @@ export function createTrackRegistryProxyApi(
     // working standalone - resolve()'s own "status must be 'imported'" check (send_to_rekordbox_v1.py) is what
     // keeps the two from ever double-sending the same track (see test_send_to_rekordbox_v1.py's own coverage).
     if (reqUrl.pathname === '/api/tracks/send-queue' && req.method === 'GET') {
-      sendJson(200, sendQueueWorker.status())
+      let registry: ReturnType<typeof readRegistry> | null = null
+      try {
+        registry = readRegistry(REGISTRY_PATH)
+      } catch {
+        // the queue is still shown, without the playlist each track goes to
+      }
+      sendJson(200, withDestinations(sendQueueWorker.status(), (id) => {
+        const entry = registry && getTrack(registry, id)
+        return entry ? { playlist: entry.discover_classification?.playlist_name ?? null, audioPath: entry.path.current_audio_path } : null
+      }, existsSync))
       return
     }
     if (reqUrl.pathname === '/api/tracks/send-queue/add' && req.method === 'POST') {

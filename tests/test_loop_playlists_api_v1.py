@@ -118,6 +118,12 @@ class State(unittest.TestCase):
         ld.decide(3, "2", ld.PIN, self.d / "dec")                 # a pin does not bring an unmarked track in either
         self.assertEqual(lpa.desired(tracks, self.HERE, self.d / "dec", self.d / "st", frozen={"2"})[1][3], [])
 
+    def test_changed_by_hand_is_what_rekordbox_holds_against_what_was_written(self):
+        lw.save_state({"folder_id": "f", "playlists": {"0": "p"}, "written": {"0": ["1", "2"]}, "written_at": "T"}, self.d / "st")
+        self.assertFalse(lpa.changed_by_hand({"p": ["1", "2"]}, self.d / "st"))
+        self.assertTrue(lpa.changed_by_hand({"p": ["2", "1"]}, self.d / "st"))
+        self.assertFalse(lpa.changed_by_hand({}, self.d / "st"))
+
 
 class Commands(unittest.TestCase):
     def setUp(self):

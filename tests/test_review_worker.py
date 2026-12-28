@@ -28,7 +28,7 @@ import review_worker as rw  # noqa: E402
 # fix-grid spawns a recompute and writes the plan store (never Rekordbox): never a worker command
 WRITE_COMMANDS = {"write", "delete-batch", "decision", "forget-batch",
                   "confirm-write-reviewed", "fix-grid",
-                  "undo-write", "last-write", "playlist-edit", "playlist-create", "playlist-add",
+                  "undo-write", "last-write", "playlist-edit", "playlist-create", "playlist-folders", "playlist-add",
                   "loop-playlists-decide", "loop-playlists-write"}  # last-write only reads: kept out of the worker, it is asked once per write
 RB_PYTHON = ROOT / ".venv-rekordbox-audit" / "Scripts" / "python.exe"
 try:

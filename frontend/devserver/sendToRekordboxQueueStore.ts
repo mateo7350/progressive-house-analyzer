@@ -134,17 +134,30 @@ export function removeItem(doc: SendQueueDocument, id: string): { doc: SendQueue
 
 /** Runs once when the server starts - identical PID-checked recovery to analysisQueueStore.reconcileOnStartup:
  * an orphaned lock whose owner PID is dead sends the 'running' item back to 'queued' (never 'failed' - the
- * process dying mid-send says nothing about whether the send itself was valid), and the queue always starts
- * paused regardless (an explicit enqueue() resumes it, same as the analyze queue). */
+ * process dying mid-send says nothing about whether the send itself was valid). Whatever was waiting to be sent keeps
+ * going: importing it was the approval, and a track must not stay stuck because PHA was closed while it waited. */
 export function reconcileOnStartup(doc: SendQueueDocument, lock: SendQueueLockDocument | null, isPidAlive: (pid: number) => boolean): { doc: SendQueueDocument; releaseLock: boolean } {
-  let next: SendQueueDocument = { ...doc, paused: true }
-  if (lock === null) return { doc: next, releaseLock: false }
-  if (isPidAlive(lock.pid)) return { doc: next, releaseLock: false }
-  const item = next.items.find((i) => i.id === lock.itemId)
-  if (item && item.status === 'running') {
-    next = withItem(next, lock.itemId, { status: 'queued', error: null })
+  const orphaned = lock !== null && !isPidAlive(lock.pid)
+  const cut = orphaned && doc.items.find((i) => i.id === lock.itemId)?.status === 'running'
+  const next = cut ? withItem(doc, lock.itemId, { status: 'queued', error: null }) : doc
+  const waiting = next.items.some((i) => i.status === 'queued' || i.status === 'blocked_rekordbox_open')
+  return { doc: { ...next, paused: !waiting }, releaseLock: orphaned }
+}
+
+/** What the screen needs about each item besides its state: the playlist it is going to and, when it failed, whether its
+ * file is gone. ``lookup`` reads PHA's registry; nothing here is saved. */
+export function withDestinations(
+  doc: SendQueueDocument,
+  lookup: (registryTrackId: string) => { playlist: string | null; audioPath: string | null } | null,
+  exists: (path: string) => boolean,
+) {
+  return {
+    ...doc,
+    items: doc.items.map((i) => {
+      const found = lookup(i.registryTrackId)
+      return { ...i, playlist: found?.playlist ?? null, fileMissing: i.status === 'failed' && !!found?.audioPath && !exists(found.audioPath) }
+    }),
   }
-  return { doc: next, releaseLock: true }
 }
 
 // ---------------------------------------------------------------------- I/O wrappers (always given an explicit
