@@ -107,7 +107,7 @@ export function validateDecisionBody(d: unknown): string | null {
 export interface WriteBody {
   keys?: unknown
   previewHashes?: unknown
-  /** false/absent = the dry-run summary (nothing written); true = the real write (cmd_write's own confirm phase). */
+  /** the write happens only with true (cmd_write refuses anything else). */
   confirm?: unknown
   literalConfirmation?: unknown
   confirmedRekordboxBackup?: unknown
@@ -371,13 +371,6 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (method !== 'POST') return { status: 405, body: { ok: false, error: 'METHOD', message: MESSAGES_ES.unknownRoute } }
       if (body === null) return { status: 400, body: { ok: false, error: 'BAD_JSON', message: MESSAGES_ES.invalidJson } }
       if (route === 'preview') {
-        const keys = body.keys
-        if (Array.isArray(keys)) {
-          if (!keys.every((k) => typeof k === 'string' && SAFE_KEY.test(k)) || keys.length > MAX_WRITE_KEYS) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
-          const res = await safe('preview', { keys })
-          if (res.status === 200) for (const t of (res.body.tracks as Array<{ key: string; stateHash?: string }>) ?? []) registry.record(t.key, t.stateHash)
-          return res
-        }
         if (typeof body.key !== 'string' || !SAFE_KEY.test(body.key)) return { status: 400, body: { ok: false, error: 'BAD_KEY', message: MESSAGES_ES.badKey } }
         if (body.decision !== undefined) {
           const err = validateDecisionBody(body.decision)
@@ -408,8 +401,8 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         const keys = validateKeyList(body.keys)
         if (!keys.ok) return { status: 400, body: { ok: false, error: keys.error, message: keys.message } }
         const res = await safe('write-screen', { keys: keys.keys })
-        // only the writer that compares the shown cues themselves (under its lock) answers these: they do not expire
-        if (res.status === 200 && res.body.oneRead === true) for (const t of res.body.tracks as Array<{ key: string; stateHash?: string }>) registry.record(t.key, t.stateHash, SHOWN_TTL_MS)
+        // the writer compares the shown cues themselves (under its lock): these do not expire with the preview's time
+        if (res.status === 200) for (const t of (res.body.tracks as Array<{ key: string; stateHash?: string }> | undefined) ?? []) registry.record(t.key, t.stateHash, SHOWN_TTL_MS)
         return res
       }
       if (route === 'write') {

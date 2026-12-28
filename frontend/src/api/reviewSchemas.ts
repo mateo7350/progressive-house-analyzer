@@ -138,31 +138,11 @@ export const ReviewListSchema = z.object({
   masterDbUnchanged: z.boolean(),
 })
 
-const BatchPreviewRowSchema = z.object({
-  key: str, name: str, stateHash: strNull, eligible: z.boolean(), eligibilityReason: strNull, dbMatchesDecision: z.boolean().nullable(), manualCues: num.optional(), sectionPads: num.optional(), padNotes: z.array(str).optional(),
-})
-export const BatchPreviewSchema = z.object({ tracks: z.array(BatchPreviewRowSchema), rekordboxOpen: z.boolean() })
-
 /** "Quitar" / "Devolver" one cue: the server records it, recalculates the track and says how it went. */
 export const CueEditSchema = z.looseObject({ decisionId: str, message: str })
 
-// cmd_write is TWO-PHASE (review_api.cmd_write): without `confirm` it only returns the plan summary (nothing written);
-// with `confirm: true` it runs harm_write_v1.real_run(). Both answers are keyed by Rekordbox ContentID.
+// cmd_write (review_api) only ever writes (`confirm: true`); the answer is keyed by Rekordbox ContentID.
 const WriteResultRow = z.looseObject({ status: str, reasons: z.array(str).nullish() })
-export const WritePlanSchema = z.object({
-  confirmRequired: z.literal(true),
-  dryRun: z.literal(true),
-  results: z.record(str, WriteResultRow),
-  summary: z.array(z.object({
-    key: str, status: str, deleteCount: numNull, insertCount: numNull, keptUnrecognizedCount: numNull, reasons: z.array(str),
-  })),
-  wouldWriteCount: num,
-  skippedCount: num,
-  firstRealWriteEver: z.boolean(),
-  backupFolder: str,
-  backupNamePattern: str,
-  message: str,
-})
 export const WriteResponseSchema = z.object({
   dryRun: z.literal(false),
   results: z.record(str, WriteResultRow),
@@ -188,7 +168,6 @@ export const WriteScreenSchema = z.object({
   })),
   rekordboxOpen: z.boolean(),
   /** the writer that reads Rekordbox once takes what was shown from here, with no read in between */
-  oneRead: z.boolean().optional(),
 })
 
 export type WriteTrack = z.infer<typeof WriteScreenSchema>['tracks'][number]

@@ -1,5 +1,5 @@
 // "Deshacer la última escritura": puts back what PHA's last write replaced, on the tracks it touched. Asks before doing
-// it, since it writes Rekordbox. Everything it decides lives in harm_write_v1.undo_recorded_write().
+// it, since it writes Rekordbox. Everything it decides lives in harm_write_v2.undo().
 import { useEffect, useState } from 'react'
 import { reviewApi, type LastWrite } from './reviewApi'
 import { Dialog } from '../app/ui/Dialog'

@@ -241,13 +241,12 @@ solo aparece después de las secciones y solo si las marcas no coinciden. «Voz 
 **no aplicar**. No hay pregunta de conflicto de cue (el borrado de mate gana y queda en «Qué decidió PHA») ni «Revisar
 escuchando». Las waveforms (`CDJWaveform`, `CDJOverview`) no se tocan.
 
-## Escritor nuevo (punto 5): en uso desde el 2026-12-27 (OK de mate), el anterior todavía no se borra
+## Escritor de Rekordbox: uno solo (mate confirmó la prueba de un track)
 
 `scripts/product/harm_write_v2.py` escribe y deshace con una sola lectura de Rekordbox, bloqueado para otros hasta
-confirmar, y relee la base entera. **Volver al anterior** (`harm_write_v1`): crear `data/usar_escritor_anterior` (con o
-sin `.txt`), o `PHA_NEW_WRITER=0`. **No borrar el anterior hasta que mate confirme que su prueba de un track salió bien
-en Rekordbox**; después se borran su camino, los dos repasos previos y el interruptor. Hasta esa prueba mate no escribe
-más de un track. Fallas provocadas y qué revisión cubre cada una: `docs/PUNTO_5_ESCRITOR_NUEVO_2026-12-26.md`.
+confirmar, y relee la base entera. El anterior (`real_run` de `harm_write_v1`), los dos repasos previos y el interruptor
+se borraron después de que mate probara un track en Rekordbox; `harm_write_v1` queda con la planificación, la mutación
+y sus revisiones. Fallas provocadas y qué revisión cubre cada una: `docs/PUNTO_5_ESCRITOR_NUEVO_2026-12-26.md`.
 
 ## Reglas activas
 

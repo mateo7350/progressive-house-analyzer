@@ -140,7 +140,11 @@ def main(argv: list[str]) -> dict:
             rs._release_db(db)
         return {"ok": True, "op": op, "contentId": cid}
     if op == "undo":
-        result = hw.undo_last_write(rs.db_path_or_default(None), [cid], confirm=True, snapshot_dir=ROOT / "data" / "rekordbox_write_snapshots")
+        import harm_write_v2 as hw2
+        db_path, snapshots = rs.db_path_or_default(None), ROOT / "data" / "rekordbox_write_snapshots"
+        record = hw.last_write_info(db_path, snapshots)  # the whole last write is undone, this track among it
+        result = (hw2.undo(db_path, record["written_at"], snapshots) if record
+                  else {"restored": False, "reason": "NOTHING_TO_UNDO"})
         return {"ok": True, "op": op, "contentId": cid, "result": result}
     return {"ok": False, "error": "BAD_OP", "message": op}
 

@@ -5,9 +5,8 @@ import { normalizeTrackName } from '../app/trackLabel'
 import { z } from 'zod'
 import { apiFetchJson, ApiError, describeZodError, noteApiError } from '../api/client'
 import {
-  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, PlaylistAddSchema, LoopPlaylistsStateSchema, LoopDecisionSchema, LoopWriteSchema, BatchPreviewSchema, 
-  DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
-  ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema, RecalcStatusSchema,
+  AnswerOkSchema, FixGridResponseSchema, BatchDeleteSchema, BatchDeletePreviewSchema, BatchForgetSchema, PlaylistEditSchema, PlaylistCreateSchema, PlaylistAddSchema, LoopPlaylistsStateSchema, LoopDecisionSchema, LoopWriteSchema, DudasListSchema, HealthSchema, PlaylistViewSchema, LastWriteSchema, UndoWriteSchema, ReviewListSchema,
+  ReviewPreviewSchema, CueEditSchema, ThreeBandWaveformSchema, WriteResponseSchema, RecalcStatusSchema,
   WriteScreenSchema, RekordboxOpenSchema, WriteProgressSchema, SectionDraftResponseSchema,
 } from '../api/reviewSchemas'
 import type { DecisionData, SectionDraft } from './reviewLogic'
@@ -94,15 +93,12 @@ export const reviewApi = {
   sectionDraft: (contentId: string) => call('GET', `section-draft?contentId=${encodeURIComponent(contentId)}`, SectionDraftResponseSchema),
   keepSectionDraft: (contentId: string, draft: SectionDraft | null) => call('POST', 'section-draft', SectionDraftResponseSchema, { contentId, draft }),
   preview: (key: string, decision?: DecisionPayload) => call('POST', 'preview', ReviewPreviewSchema, { key, decision }),
-  previewBatch: (keys: string[]) => call('POST', 'preview', BatchPreviewSchema, { keys }),
   /** "Quitar": the cue's position in seconds (never its number in a list). The track is recalculated at once. */
   deleteCue: (key: string, seconds: number) => call('POST', 'decision', CueEditSchema, { kind: 'cue_delete', key, seconds }),
   undeleteCue: (contentId: string, decisionId: string) => call('POST', 'decision', CueEditSchema, { kind: 'cue_undelete', contentId, decisionId }),
-  /** Phase 1 of cmd_write: the summary of what WOULD be written - nothing is written. `previewHashes` are the plan
-   * fingerprints (stateHash) of the previews the user saw; the backend refuses if any plan changed since. */
-  writePlan: (keys: string[], previewHashes: Record<string, string>) => call('POST', 'write', WritePlanSchema, { keys, previewHashes }),
-  /** Phase 2: the real write (harm_write_v1.real_run) - same fingerprints, plus confirm. */
-  write: (keys: string[], previewHashes: Record<string, string>, shownCues?: Record<string, string>) => call('POST', 'write', WriteResponseSchema, { keys, previewHashes, confirm: true, ...(shownCues ? { shownCues } : {}) }),
+  /** The real write. `previewHashes` are the plan fingerprints (stateHash) of what the screen showed and `shownCues`
+   * the cues themselves: the backend refuses if either changed since. */
+  write: (keys: string[], previewHashes: Record<string, string>, shownCues: Record<string, string>) => call('POST', 'write', WriteResponseSchema, { keys, previewHashes, confirm: true, shownCues }),
   /** What "Deshacer la última escritura" would undo (read-only). */
   lastWrite: () => call('GET', 'last-write', LastWriteSchema),
   /** Writes Rekordbox: puts back what the last write replaced. `writtenAt` = the one the person was shown. */

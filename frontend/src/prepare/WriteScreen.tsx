@@ -76,8 +76,6 @@ function RekordboxState({ open }: { open: boolean }) {
 
 export default function WriteScreen({ tracks, preparing, nothingNewWritten, review, onBack, onOpen, onUndone, onMissing }: Props) {
   const [data, setData] = useState<WriteTrack[] | null>(null)
-  /** the writer takes what was shown from this screen, with no read in between */
-  const [oneRead, setOneRead] = useState(false)
   /** keys in the order they appeared here */
   const order = useRef<string[]>([])
   /** the list has been shown (even empty): what comes after is an arrival */
@@ -122,7 +120,6 @@ export default function WriteScreen({ tracks, preparing, nothingNewWritten, revi
       opened.current = true
       const arrived = arrivals(order.current, res.data.tracks.map((x) => x.key))
       setData(res.data.tracks)
-      setOneRead(res.data.oneRead === true)
       setRekordboxOpen(res.data.rekordboxOpen)
       setUnmarked((chosen) => {
         if (chosen) return listedBefore && arrived.length ? new Set([...chosen, ...arrived]) : chosen  // arrives unmarked
@@ -190,9 +187,11 @@ export default function WriteScreen({ tracks, preparing, nothingNewWritten, revi
   const write = async (): Promise<void> => {
     const chosen = rows.filter((x) => marked.has(x.key))
     const chosenKeys = chosen.map((x) => x.key)
-    const shown = oneRead && chosen.every((x) => x.stateHash && x.shown)
-      ? { hashes: Object.fromEntries(chosen.map((x) => [x.key, x.stateHash!])), cues: Object.fromEntries(chosen.map((x) => [x.key, x.shown!])) }
-      : undefined
+    // what is on screen goes with the write: the writer refuses if it changed since
+    const shown = {
+      hashes: Object.fromEntries(chosen.flatMap((x) => (x.stateHash ? [[x.key, x.stateHash]] : []))),
+      cues: Object.fromEntries(chosen.flatMap((x) => (x.shown ? [[x.key, x.shown]] : []))),
+    }
     const plan = due ? report : null
     const kept = frozen
     setBackupOk(false) // the next write asks again

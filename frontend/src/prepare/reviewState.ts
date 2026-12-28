@@ -30,7 +30,7 @@ export interface ReviewState {
   undeleteCue: (key: string, contentId: string, decisionId: string) => Promise<boolean>
   cueBusy: boolean
   /** True only when something was written. */
-  writeKeys: (keys: string[], shown?: ShownWrite) => Promise<WriteOutcome>
+  writeKeys: (keys: string[], shown: ShownWrite) => Promise<WriteOutcome>
   writing: boolean
   /** «Sacar track»: drops the tracks from the local list at once (they are already gone, verified) - no refresh(). */
   removeEntries: (keys: string[]) => void
@@ -146,50 +146,23 @@ export function useReviewState(openAtStart: string | null = null): ReviewState {
   const deleteCue = useCallback((key: string, seconds: number) => cueEdit(key, () => reviewApi.deleteCue(key, seconds)), [cueEdit])
   const undeleteCue = useCallback((key: string, contentId: string, decisionId: string) => cueEdit(key, () => reviewApi.undeleteCue(contentId, decisionId)), [cueEdit])
 
-  const writeKeys = useCallback(async (keys: string[], shown?: ShownWrite): Promise<WriteOutcome> => {
+  const writeKeys = useCallback(async (keys: string[], shown: ShownWrite): Promise<WriteOutcome> => {
     // nothing was sent to the writer yet: Rekordbox is as it was
     const no = (message: string): WriteOutcome => ({ ok: false, message, unchanged: true })
     // Last line of defence, whatever button called this: never write while a cue change is still being saved.
     if (cueBusyRef.current) return no(T.prepare.reviewSection.esperaSeEstaGuardandoUn)
     setWriting(true)
-    const written = (response: WriteResponse): WriteOutcome => {
-      void refresh().then(() => Promise.all(keys.map((k) => loadPreview(k))))
-      return { ok: true, response }
-    }
-    // not told = not checked (the server stopped answering): never claimed
-    const failed = (res: { message: string; unchanged?: boolean }): WriteOutcome => ({ ok: false, message: res.message, unchanged: res.unchanged === true })
     try {
-      if (shown) {
-        // one request: the writer checks what was shown, and everything it used to be asked before, on its own read
-        const res = await reviewApi.write(keys, shown.hashes, shown.cues)
-        return res.ok ? written(res.data) : failed(res)
-      }
-      let hashes: Record<string, string> = {}
-      const onlyKey = keys.length === 1 ? keys[0] : undefined
-      const onlyHash = onlyKey !== undefined ? previews[onlyKey]?.stateHash : undefined
-      if (onlyKey !== undefined && onlyHash) hashes[onlyKey] = onlyHash
-      else {
-        const batch = await reviewApi.previewBatch(keys)
-        if (!batch.ok) return no(batch.message)
-        const bad = batch.data.tracks.find((t) => !t.eligible || !t.stateHash)
-        if (bad) return no(T.prepare.reviewSection.noSeEscribioNada2(bad.name, bad.eligibilityReason || T.prepare.reviewSection.noSePuedeEscribir))
-        hashes = Object.fromEntries(batch.data.tracks.map((t) => [t.key, t.stateHash as string]))
-      }
-      // Phase 1: the plan summary (nothing written). Refuses if a plan changed since the preview the user saw.
-      const plan = await reviewApi.writePlan(keys, hashes)
-      if (!plan.ok) return no(plan.message)
-      if (plan.data.firstRealWriteEver) return no(T.prepare.reviewSection.noSeEscribioNadaEn)
-      if (plan.data.wouldWriteCount === 0) {
-        const why = plan.data.summary.flatMap((r) => r.reasons).filter(Boolean).join('; ')
-        return no(why ? T.prepare.reviewSection.noSeEscribioNada(why) : T.prepare.reviewSection.noSeEscribioNadaNingun)
-      }
-      // Phase 2: the real write (harm_write_v1.real_run), with the same fingerprints.
-      const res = await reviewApi.write(keys, hashes)
-      return res.ok ? written(res.data) : failed(res)
+      // one request: the writer checks what was shown on its own read of Rekordbox
+      const res = await reviewApi.write(keys, shown.hashes, shown.cues)
+      // not told = not checked (the server stopped answering): never claimed
+      if (!res.ok) return { ok: false, message: res.message, unchanged: res.unchanged === true }
+      void refresh().then(() => Promise.all(keys.map((k) => loadPreview(k))))
+      return { ok: true, response: res.data }
     } finally {
       setWriting(false)
     }
-  }, [previews, refresh, loadPreview])
+  }, [refresh, loadPreview])
 
   // «Sacar track»: the tracks are already gone (verified) by the time this runs - just drop them from the local list,
   // like every other mutation here, instead of a full refresh() (spawns Python, re-reads everything).

@@ -1,20 +1,16 @@
-"""harm_write_v2: harm_write_v1's write and undo, reading Rekordbox ONCE for the whole batch.
+"""harm_write_v2: the write of HARM plans to Rekordbox and its undo, reading Rekordbox ONCE for the whole batch.
 
 One connection takes Rekordbox's write lock and holds it from the first read to the commit: the check of what was shown,
 the planning and the write all see the same database, and nobody else can change it in between. Every row of the database
 is read before and after, so "nothing else changed" is checked, and the read from a new connection at the end covers
 every row, once for all the tracks.
 
-The planning, the mutation and the in-session check are harm_write_v1's own functions - never a second copy.
-
-The app writes and undoes with it (mate's OK, 2026-12-27). harm_write_v1's own transaction stays until mate has checked
-in Rekordbox one track written by this one: in_use() says which of the two review_api runs."""
+The planning, the mutation and the in-session check are harm_write_v1's own functions - never a second copy."""
 from __future__ import annotations
 
 import collections
 import hashlib
 import json
-import os
 import shutil
 import sys
 import uuid
@@ -28,17 +24,7 @@ import harm_write_v1 as hw  # noqa: E402
 import pha_cue_identity_v1 as pci  # noqa: E402
 import rekordbox_adapter_v1 as ra  # noqa: E402
 import rekordbox_sync as rs  # noqa: E402
-from pha_data_paths_v1 import HARM_WRITE_LOCK_PATH  # noqa: E402
 from sqlalchemy import text  # noqa: E402
-
-# this file in data/ (with or without .txt) sends every write and undo back to harm_write_v1; PHA_NEW_WRITER=0 too
-OLD_WRITER_FLAG = HARM_WRITE_LOCK_PATH.with_name("usar_escritor_anterior")
-
-
-def in_use() -> bool:
-    flagged = any(OLD_WRITER_FLAG.with_name(OLD_WRITER_FLAG.name + end).is_file() for end in ("", ".txt"))
-    return not flagged and os.environ.get("PHA_NEW_WRITER") != "0"
-
 
 class ShownCuesChanged(RuntimeError):
     """What would be written is no longer what the person was shown: nothing is written, the screen shows it again."""
@@ -294,7 +280,7 @@ def finish_interrupted_write(db_path: Path | None = None, snapshot_dir: Path | N
 def write(content_ids: list[str], shown: dict[str, str] | None = None, check=None, store_dir: Path | None = None,
           decisions_dir: Path | None = None, snapshot_dir: Path | None = None, db_path: Path | None = None,
           grid_cache_dir: Path | None = None, progress=hw._no_progress) -> dict:
-    """harm_write_v1.real_run() with one read. ``check(db, tables, adapter)``: the caller's own check of what was shown,
+    """Writes these tracks' planned cues. ``check(db, tables, adapter)``: the caller's own check of what was shown,
     run on the locked database before planning; it raises to stop. ``shown``: {content_id: shown_signature()} of the
     tracks as the write screen drew them - any difference stops the whole batch."""
     db_path = rs.db_path_or_default(db_path)
@@ -331,7 +317,7 @@ def write(content_ids: list[str], shown: dict[str, str] | None = None, check=Non
 
 
 class _LockedUndo(hw.RealUndoAdapter):
-    """harm_write_v1's undo reading the locked connection's cues instead of opening the database per track."""
+    """harm_write_v1's reversal, reading the locked connection's cues instead of opening the database per track."""
 
     def __init__(self, db_path: Path, snapshot_dir: Path | None, adapter):
         super().__init__(db_path, snapshot_dir)
@@ -349,7 +335,9 @@ class _LockedUndo(hw.RealUndoAdapter):
 
 
 def undo(db_path: Path, written_at: str, snapshot_dir: Path | None = None, progress=hw._no_progress) -> dict:
-    """harm_write_v1.undo_recorded_write() with one read, checked the same way as a write."""
+    """Undoes the recorded last write, from ITS OWN backup, in one transaction, checked the same way as a write.
+    ``written_at`` must be the one the person was shown. A track whose PHA cues or hot cues were changed by hand since
+    that write is left alone and stays recorded as still to be undone."""
     record = hw.last_write_info(db_path, snapshot_dir)
     if record is None:
         return {"restored": False, "reason": "NOTHING_TO_UNDO"}

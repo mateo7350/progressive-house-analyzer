@@ -1,6 +1,6 @@
 """F17 (2026-11-10): contract tests over a throw-away COPY of the real master.db (never the original -
 see _real_master_db_copy.py). These prove invariants that test_harm_write_v1.py already covers against a
-FAKE adapter, but now against the REAL RealUndoAdapter/RealRekordboxAdapter running real pyrekordbox
+FAKE adapter, but now against the REAL writer and RealRekordboxAdapter running real pyrekordbox
 queries on real schema and real data - the one gap neither test_harm_write_v1.py (fake adapter) nor
 test_delete_track_v1.py/test_send_to_rekordbox_v1.py (synthetic, schema-only, EMPTY db) closes.
 
@@ -8,12 +8,8 @@ Skips cleanly (not an error) whenever the real master.db can't be safely copied 
 its Agent) open, or the file missing on this machine; see _real_master_db_copy.make_copy()'s own docstring
 for why that refusal exists.
 
-UPDATE (2026-11-10): "dry-run and the real write produce exactly the same result" is now covered -
-harm_write_v1.real_run() exists and tests/test_harm_write_real_run_v1.py's own
-WriteAndRereadMatchesThePlanTests proves exactly this against a real master.db copy (reread after a real
-write == preview_real_write()'s own predicted write plan). review_api.cmd_write() now calls real_run()
-too (behind the safeguards round's confirm/literal-confirmation/single-track-limit gates) -
-tests/test_cmd_write_real_integration_v1.py covers that integration specifically."""
+That a write rereads equal to its plan is in test_harm_write_real_run_v1; the app's side of a write is in
+test_cmd_write_real_integration_v1."""
 import hashlib
 import shutil
 import sys
@@ -31,6 +27,8 @@ try:
     # DB opens) by every test below even though none of the imports below fail without it at import time
     import psutil  # noqa: F401 - rekordbox_sync.rekordbox_pid()'s primary check, same reason
     import harm_write_v1 as hw  # noqa: E402
+    import harm_write_v2 as hw2  # noqa: E402
+    import harm_plan_store_v1 as hps  # noqa: E402
     import harm_review_v1 as hrv  # noqa: E402
     import rekordbox_adapter_v1 as ra  # noqa: E402
     import rekordbox_sync as rs  # noqa: E402
@@ -42,6 +40,7 @@ except ImportError as e:
 from venv_guard import skip_module_if_missing  # noqa: E402
 import _real_master_db_copy as dbcopy  # noqa: E402
 from _protect_production_paths import ProductionPathsMustStayUntouched  # noqa: E402
+from test_harm_write_real_run_v1 import VALID_PLAN, _set_live_pha_cues  # noqa: E402
 
 
 def setUpModule():
@@ -74,10 +73,10 @@ class RealDbContractTestBase(ProductionPathsMustStayUntouched, unittest.TestCase
     def setUp(self):
         super().setUp()
         # Each test gets its OWN fresh copy of the real master.db (never the original) so a mutating test
-        # (replace_many) can never leak into another test's assertions.
+        # (a write) can never leak into another test's assertions.
         self.db_path, cleanup = dbcopy.make_copy()
         self.addCleanup(cleanup)
-        # 2026-11-10 (real bug found and fixed): RealUndoAdapter writes a post-write
+        # 2026-11-10 (real bug found and fixed): a write saves a post-write
         # snapshot - without an isolated directory here, it landed in the REAL default snapshot store.
         self.snapshot_dir = Path(tempfile.mkdtemp(prefix="pha_f17_snap_"))
         self.addCleanup(lambda: shutil.rmtree(self.snapshot_dir, ignore_errors=True))
@@ -100,40 +99,50 @@ class RealDbContractTestBase(ProductionPathsMustStayUntouched, unittest.TestCase
         return ids
 
 
-class RealAdapterNeverTouchesHotCuesOrForeignMemoryCuesTests(RealDbContractTestBase):
-    """Point b/c of F17: hot cues (Kind!=0) and non-PHA memory cues (any Comment not matching PHA_RE) for
-    the track being touched must be byte-identical before and after a real replace_many() call -
-    tested against test_harm_write_v1.py's FakeUndoAdapter already; this proves the REAL one does the same
-    thing against a real schema."""
+class WriteAndUndoNeverTouchOtherCuesTests(RealDbContractTestBase):
+    """Points b, c and d of F17: hot cues, memory cues that are not PHA's and every cue of other tracks are the same rows
+    before the write, after it and after its undo."""
 
-    def test_hot_and_non_pha_cues_of_the_touched_track_are_untouched(self):
+    def _write_then_undo(self, content_id, look) -> list:
+        store_dir = Path(tempfile.mkdtemp(prefix="pha_f17_store_"))
+        self.addCleanup(lambda: shutil.rmtree(store_dir, ignore_errors=True))
+        self.addCleanup(hw._clear_intent_log)
+        self.db.session.rollback()  # no transaction of this test open while the writer works
+        _set_live_pha_cues(self.db_path, content_id, [])
+        hps.save_plan(content_id, VALID_PLAN, {"audio_sha256": "x"}, store_dir)
+
+        def seen():
+            out = look()
+            self.db.session.rollback()
+            return out
+
+        states = [seen()]
+        written = hw2.write([content_id], store_dir=store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
+        self.assertEqual(written[content_id]["status"], "WRITTEN")
+        states.append(seen())
+        stamp = hw.last_write_info(self.db_path, self.snapshot_dir)["written_at"]
+        self.assertTrue(hw2.undo(self.db_path, stamp, snapshot_dir=self.snapshot_dir)["restored"])
+        states.append(seen())
+        return states
+
+    def test_hot_and_non_pha_cues_of_the_written_track_are_untouched(self):
         [content_id] = self._some_real_content_ids(1)
-        before = [(int(c.ID), int(c.Kind), c.Comment) for c in self._all_cues(content_id)
-                 if c.Kind != 0 or not rs.PHA_RE.fullmatch(c.Comment or "")]
-        adapter = hw.RealUndoAdapter(self.db_path, self.snapshot_dir)
-        # replace with whatever PHA cues already exist for this track - a representative, non-destructive
-        # real call (never invents cues that weren't already there)
-        existing_pha = adapter.read_backup_pha_cues(self.db_path, content_id)
-        adapter.replace_many(self.db_path, {content_id: existing_pha})
-        self.db.session.expire_all()
-        after = [(int(c.ID), int(c.Kind), c.Comment) for c in self._all_cues(content_id)
-                if c.Kind != 0 or not rs.PHA_RE.fullmatch(c.Comment or "")]
-        self.assertEqual(before, after)
 
+        def others():
+            return [(int(c.ID), int(c.Kind), c.Comment) for c in self._all_cues(content_id)
+                    if c.Kind != 0 or not rs.PHA_RE.fullmatch(c.Comment or "")]
 
-class RealAdapterOnlyTouchesTheGivenTrackTests(RealDbContractTestBase):
-    """Point d of F17 (undo scope): touching one real track's PHA cues must never change a cue belonging
-    to a DIFFERENT real track."""
+        before, written, undone = self._write_then_undo(content_id, others)
+        self.assertEqual((written, undone), (before, before))
 
     def test_a_different_real_tracks_cues_are_fully_untouched(self):
         content_id, other_id = self._some_real_content_ids(2)
-        before_other = [(int(c.ID), int(c.Kind), int(c.InMsec), c.Comment) for c in self._all_cues(other_id)]
-        adapter = hw.RealUndoAdapter(self.db_path, self.snapshot_dir)
-        existing_pha = adapter.read_backup_pha_cues(self.db_path, content_id)
-        adapter.replace_many(self.db_path, {content_id: existing_pha})
-        self.db.session.expire_all()
-        after_other = [(int(c.ID), int(c.Kind), int(c.InMsec), c.Comment) for c in self._all_cues(other_id)]
-        self.assertEqual(before_other, after_other)
+
+        def the_other():
+            return [(int(c.ID), int(c.Kind), int(c.InMsec), c.Comment) for c in self._all_cues(other_id)]
+
+        before, written, undone = self._write_then_undo(content_id, the_other)
+        self.assertEqual((written, undone), (before, before))
 
 
 class NoVigentePlanNeverWritesTests(RealDbContractTestBase):

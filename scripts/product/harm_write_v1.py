@@ -1,51 +1,21 @@
-"""harm_write_v1 (2026-11-02, plan B7; real_run() built 2026-11-10): the write command for HARM plans.
+"""harm_write_v1 (2026-11-02, plan B7): what a write of HARM plans is made of. harm_write_v2 is the one that writes and
+undoes; this module holds its planning, its mutation and its in-session check.
 
-HARD RULE: this command only writes plans
-that come from build_harm_plan(). A track with no valid HARM plan is "pendiente de análisis" - left
-alone, its current Rekordbox cues untouched, never guessed at or filled in from an older mechanism.
+HARD RULE: only plans that come from build_harm_plan() are written. A track with no valid HARM plan is "pendiente de
+análisis" - left alone, its current Rekordbox cues untouched, never guessed at or filled in from an older mechanism.
 
-2026-11-10: real_run() is now a real write. The low-level DB mechanics (the DjmdCue delete/insert pair,
-the same-session pre-commit readback, and the post-commit persistence confirmation - forced WAL
-checkpoint + an independent, fresh-connection re-read, PersistenceUnconfirmed if it doesn't check out) are
-recovered from the old pre-HARM writer (rekordbox_sync.py's ``_write_track``/``run_write``/
-``confirm_persisted``, committed at HEAD before "Paso b" deleted them from the working tree, never
-reinvented from scratch) - this module's own audit of everything else "Paso b" deleted found nothing
-else, beyond this writer itself, that was real I/O mechanics rather than now-superseded H/V/R decision
-logic.
+``_apply_and_verify_write()`` is the ONE place that changes rows: it deletes and inserts PHA's cues and section hot cues,
+rebuilds ``ContentCue.Cues`` (the JSON mirror Rekordbox keeps of a track's cues) with ``rb_cue_count``, and reads it all
+back in the same session, checking that nothing else of the track changed.
 
-ContentCue IS now touched by the live write path (2026-11-10, correction round: reversing the earlier
-"deliberately not touched" decision above). Reading the old writer's code straight from git history
-(commit 2c4b406, before "Paso b" deleted it) rather than guessing from its shape settled the open question:
-``_write_track`` rebuilt ``ContentCue.Cues`` (one row per ContentID) as a JSON mirror of every remaining
-memory cue (manual + newly-inserted PHA) via its own ``_cache_item``, and set ``rb_cue_count`` to match, on
-EVERY real write - this is exactly what ``contentcue_consistent: true`` in every one of the 188 tracks'
-real ``write_result.json`` records was verifying (a count/shape sanity check against this same cache row).
-A mechanic proven on 188 real writes outweighs the earlier caution about an unprovable addition - restored
-via ``_update_content_cue_cache()`` (dropped the "_OPTIONAL" suffix), called from inside
-``_apply_and_verify_write()`` itself, and checked by ``_verify_write()`` the same way the old ``_readback``
-did (count match, not full content comparison - the old writer never did more than that either).
-
-One primitive, ``_apply_and_verify_write()``, does the actual mutation + same-session readback (cues AND
-hot/non-PHA cues unchanged); real_run() and RealUndoAdapter.replace_many() (used by undo_last_write())
-both go through ``replace_pha_cues_transactional()`` around it - there is no second, parallel
-implementation of "replace this track's PHA cues with this list" anywhere in this module.
-
-Crash recovery (the one genuinely new design point this round): if the process is cut AFTER the write
-transaction commits but BEFORE the new snapshot is saved, the next run would otherwise see its own write
-as an unexplained manual edit. ``replace_pha_cues_transactional()`` writes an intent-log entry (the exact
-write plans) BEFORE committing, and calls ``recover_pending_write_intent()`` at its own start on every
-call - if Rekordbox's live cues match what the pending intent was ABOUT to write, the write is confirmed
-and only the missing snapshot is completed; if they match what was live BEFORE that write, the write never
-reached the DB and the intent is discarded; if neither, this is a genuine, real system error
-(``WriteIntentUnresolvable``) and nothing guesses - a human needs to look.
-
-Scope kept from B7 (2026-11-02): the build_harm_plan-only gate, idempotency pre-check, dry-run report, and
-the concurrent-run lock (now held for the duration of real_run(), not just advisory)."""
+Crash recovery: a write cut AFTER the commit but BEFORE its snapshot is saved would look like a hand edit next time. The
+writer leaves an intent log BEFORE committing and ``recover_pending_write_intent()`` resolves it: live cues matching what
+was about to be written complete the snapshot; matching what was there before discards it; neither is a real error
+(``WriteIntentUnresolvable``) and nothing is guessed."""
 from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
 import time
 import uuid
@@ -136,9 +106,7 @@ def _cues_from_projected(projected_cues: list[dict], rows: list[dict] | None = N
 def plan_to_cues(plan: dict, grid_sorted_seconds: list[float]) -> list[dict]:
     """build_harm_plan() output -> [{"in_ms", "color", "comment"}] - the same shape
     rekordbox_adapter_v1.get_memory_cues() returns for LIVE cues, so the two compare directly (see
-    is_idempotent_noop()). rekordbox_sync.run_write()'s own internal shape uses "pqtz_ms" for the same
-    value - a future real_run() wiring this module into that guarded writer renames at that one boundary,
-    never anywhere else. Raises NotAHarmPlan via _require_harm_plan() first; raises ValueError if
+    is_idempotent_noop()). Raises NotAHarmPlan via _require_harm_plan() first; raises ValueError if
     plan["blocked"] is True (nothing to write for a blocked plan - the caller must not call this at all in
     that case, this is a defensive double-check)."""
     _require_harm_plan(plan)
@@ -229,9 +197,8 @@ DEFAULT_BACKUP_KEEP = 20  # 2026-11-11 (Opus checkpoint 2, point 5): a real writ
 
 
 def rotate_write_backups(db_path: Path, keep: int = DEFAULT_BACKUP_KEEP) -> dict:
-    """Deletes every ``master.db.PHA-antes-de-escribir-*.bak`` (the NEW writer's own backups, see
-    ``replace_pha_cues_transactional()``) beyond the ``keep`` most recent, by real mtime - never
-    alphabetical order, same lesson latest_backup() already learned. ONLY ever matches that one exact
+    """Deletes every ``master.db.PHA-antes-de-escribir-*.bak`` (harm_write_v2's own backups) beyond the
+    ``keep`` most recent, by real mtime - never alphabetical order. ONLY ever matches that one exact
     pattern - ``master.db.pha_sync*.bak`` (the OLD writer's own backups, the one and only source of
     old_library_history_v1.json) is never even listed here, let alone deleted; there is no code path from
     this function to that pattern at all, by construction, not by a runtime check that could have a gap.
@@ -242,24 +209,6 @@ def rotate_write_backups(db_path: Path, keep: int = DEFAULT_BACKUP_KEEP) -> dict
     for p in to_delete:
         p.unlink()
     return {"kept": [str(p) for p in kept], "deleted": [str(p) for p in to_delete]}
-
-
-def latest_backup(db_path: Path) -> Path | None:
-    """Finds the most recent pre-write backup, from EITHER writer - the file "undo the last write"
-    restores from. Never creates or deletes anything itself - read-only discovery.
-
-    2026-11-11 (real bug found right before the first real undo): this used to glob only
-    ``master.db.pha_sync*.bak`` (the OLD writer's own naming) and pick the alphabetically-last match -
-    missing every backup ``replace_pha_cues_transactional()`` itself creates under the NEW writer's own
-    naming (``master.db.PHA-antes-de-escribir-*.bak``), and even within one pattern, alphabetical order is
-    not chronological order across prefixes ("pha_sync_2..." sorts before "pha_sync_batch_2..." regardless
-    of date). Confirmed empirically: right after a real write of content_id 139291053 (Guy J) today, this
-    would have resolved to a backup from 2026-10-28 instead of today's - the restore would have happened
-    to be correct for that one track only because nothing else touched it in between, never because the
-    mechanism was right. Now globs both patterns and picks the real most-recent one by mtime."""
-    candidates = [p for pattern in ("master.db.pha_sync*.bak", "master.db.PHA-antes-de-escribir-*.bak")
-                 for p in db_path.parent.glob(pattern)]
-    return max(candidates, key=lambda p: p.stat().st_mtime) if candidates else None
 
 
 def _cache_item(c, now) -> dict:
@@ -324,7 +273,7 @@ def _live_pha_cues(db, tables, content_id: str, written: list[dict] | None = Non
 def build_write_plan(content_id: str, plan: dict, live_cues: list[dict],
                      grid_sorted_seconds: list[float] = ()) -> dict:
     """The dry-run mode's own concrete output (point 3): the EXACT cues to delete (today's live PHA cues)
-    and insert (from the plan) for one track - never recomputed by real_run(), which executes this object
+    and insert (from the plan) for one track - never recomputed by the writer, which executes this object
     as given. Raises the same way plan_to_cues() does for a blocked/not-a-harm-plan input."""
     insert = plan_to_cues(plan, list(grid_sorted_seconds))
     delete = [c for c in live_cues]
@@ -497,8 +446,8 @@ def _apply_and_verify_write(db, tables, write_plans: list[dict]) -> list[dict]:
     SAME session, before commit - reads back and verifies every inserted cue sits at its planned
     ms/color/comment with the right InFrame, AND that hot cues / non-PHA memory cues are byte-identical to
     before the mutation (this used to only be checked by tests, never at runtime - recovered here from the
-    old writer's own ``_readback``, which checked this on every real write). real_run() and
-    RealUndoAdapter.replace_many() both call this; neither re-implements it. Caller owns the
+    old writer's own ``_readback``, which checked this on every real write). harm_write_v2's write and undo both
+    call this; neither re-implements it. Caller owns the
     transaction boundary (begin/commit/rollback), the backup, the lock, and the Rekordbox-closed check -
     none of that belongs inside the mutation itself.
 
@@ -609,7 +558,7 @@ def _clear_intent_log() -> None:
 
 def recover_pending_write_intent(db_path: Path | None = None, adapter=None,
                                  snapshot_dir: Path | None = None) -> dict:
-    """Point 5: called at the start of every replace_pha_cues_transactional() - resolves an intent left
+    """Point 5: called at the start of every harm_write_v2.write() and undo() - resolves an intent left
     behind by a process that was cut after commit but before its snapshot was saved. Never guesses: live
     matching "after" completes the snapshot, live matching "before" discards the intent (never written),
     anything else is a real, unanticipated system error."""
@@ -673,35 +622,6 @@ def _no_progress(phase: str, content_id: str | None = None) -> None:
     pass
 
 
-def _confirm_persisted(db_path: Path, audit: list[dict], progress=_no_progress) -> None:
-    """Recovered I/O mechanics (point 1 of this round's audit): the old writer never trusted its own
-    in-session commit - it forced the SQLite WAL to checkpoint into master.db itself, then re-read from a
-    FRESH connection to prove the write is really on disk, not just visible to the session that wrote it.
-    The old code did this from a brand-new OS PROCESS specifically to defeat any ORM-level caching; a
-    fresh engine/session in this same process already defeats that (SQLAlchemy never shares identity-map
-    state across separate engines), so that part is simplified - the actual safety property (independent
-    read-back + forced checkpoint) is unchanged."""
-    import rekordbox_sync as rs
-    Rekordbox6Database, tables, _ = rs._db_modules()
-    db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
-    try:
-        sql = __import__("sqlalchemy").text
-        db.session.execute(sql("PRAGMA wal_checkpoint(TRUNCATE)"))
-        wal = db_path.with_name(db_path.name + "-wal")
-        wal_bytes = wal.stat().st_size if wal.is_file() else 0
-        mismatches = []
-        for a in audit:
-            if not _memory_rows_ok(db, tables, a["content_id"], a) or not _hot_rows_ok(db, tables, a["content_id"], a):
-                mismatches.append(a["content_id"])
-            elif not wal_bytes:  # on disk and read back from a fresh connection
-                progress("verified", a["content_id"])
-    finally:
-        rs._release_db(db)
-    if mismatches or wal_bytes:
-        raise PersistenceUnconfirmed(
-            f"commit did not verifiably persist - mismatches={mismatches}, wal_bytes_remaining={wal_bytes}")
-
-
 LAST_WRITE_FILE = "_last_write.json"  # beside the write snapshots; content ids are numbers, so no clash
 
 
@@ -726,121 +646,8 @@ def _save_last_write(doc: dict | None, snapshot_dir: Path | None) -> None:
     tmp.replace(path)
 
 
-def _cue_fingerprint(db_path: Path, content_ids: list[str]) -> list:
-    """Every cue row and cue cache of these tracks, as a comparable value (read-only)."""
-    import rekordbox_sync as rs
-    Rekordbox6Database, tables, _ = rs._db_modules()
-    db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
-    try:
-        out = []
-        for content_id in content_ids:
-            track = db.session.query(tables.DjmdContent).filter_by(ID=str(content_id)).one()
-            cache = db.session.query(tables.ContentCue).filter_by(ContentID=track.ID).one_or_none()
-            out.append((str(content_id), _cue_rows(db, tables, track), None if cache is None else cache.Cues))
-        return out
-    finally:
-        rs._release_db(db)
-
-
-def _nothing_written(db_path: Path, before_hash: str, content_ids: list[str], before: list) -> bool:
-    """Checked, never assumed: the same file, or at least the same cues on every track the write was going to touch."""
-    import rekordbox_sync as rs
-    try:
-        return rs.sha256(db_path) == before_hash or _cue_fingerprint(db_path, content_ids) == before
-    except Exception:  # could not look: not checked
-        return False
-
-
-def replace_pha_cues_transactional(db_path: Path, write_plans: list[dict],
-                                   snapshot_dir: Path | None = None, record_last_write: bool = False,
-                                   progress=_no_progress) -> dict:
-    """THE shared entry point (point 2): real_run() and RealUndoAdapter.replace_many() both call this,
-    never a parallel implementation. Recovers any pending intent first (point 5), refuses while Rekordbox
-    is open or another run holds the lock, backs up the live DB (hash-verified), writes the intent log,
-    mutates + same-session-verifies via _apply_and_verify_write() (all-or-nothing - any failure rolls back
-    the WHOLE transaction), commits, saves one new snapshot per written track, then clears the intent."""
-    import rekordbox_sync as rs
-    db_path = rs.db_path_or_default(db_path)
-    recovery = recover_pending_write_intent(db_path, snapshot_dir=snapshot_dir)
-    Rekordbox6Database, tables, get_rekordbox_pid = rs._db_modules()
-    if get_rekordbox_pid():
-        raise RuntimeError("BLOCKED_REKORDBOX_OPEN")
-    acquire_lock()
-    try:
-        # Point 3 (safeguards round): a recognizable, self-describing name - never just a timestamp -
-        # shown to the user before they confirm, so it's findable without reading code afterward.
-        backup = db_path.with_name(
-            f"master.db.PHA-antes-de-escribir-{datetime.now():%Y%m%d_%H%M%S}-{len(write_plans)}temas.bak")
-        n = 2
-        while backup.exists():  # never overwrite a backup: an undo may still need it
-            backup = backup.with_name(f"{backup.stem.split('+')[0]}+{n}.bak")
-            n += 1
-        progress("copy")
-        before_hash = rs.sha256(db_path)
-        touched = [str(wp["content_id"]) for wp in write_plans]
-        before_cues = _cue_fingerprint(db_path, touched)
-        try:
-            shutil.copy2(db_path, backup)
-            if rs.sha256(backup) != before_hash:
-                raise RuntimeError("BACKUP_HASH_MISMATCH")
-        except BaseException as exc:
-            _say_unchanged(exc, _nothing_written(db_path, before_hash, touched, before_cues))
-            raise
-        for wp in write_plans:  # known before the intent log, so an interrupted write can be recognised
-            wp["insert"] = [{**x, "row_uuid": str(uuid.uuid4())} for x in wp["insert"]]
-            for h in (wp.get("hot") or {}).get("insert", []):
-                h["uuid"] = h.get("uuid") or str(uuid.uuid4())
-        _write_intent_log(write_plans, db_path)
-        previous_record = load_last_write(snapshot_dir)
-        if record_last_write:  # before the commit: a write cut halfway still has its undo
-            import rekordbox_adapter_v1 as ra
-            _save_last_write({"written_at": datetime.now().isoformat(timespec="microseconds"), "backup": backup.name,
-                              "content_ids": [str(wp["content_id"]) for wp in write_plans],
-                              "db_identity": ra.RealRekordboxAdapter(db_path).get_db_identity(),
-                              "undone_at": None}, snapshot_dir)
-        progress("write")
-        db = Rekordbox6Database(path=db_path, db_dir=db_path.parent)
-        failed: BaseException | None = None
-        try:
-            audit = _apply_and_verify_write(db, tables, write_plans)
-            db.commit()
-        except BaseException as exc:
-            failed = exc
-            db.rollback()
-            _clear_intent_log()
-            if record_last_write:
-                _save_last_write(previous_record, snapshot_dir)
-        finally:
-            rs._release_db(db)
-        if failed is not None:
-            _say_unchanged(failed, _nothing_written(db_path, before_hash, touched, before_cues))
-            raise failed
-        progress("review")
-        try:
-            _confirm_persisted(db_path, audit, progress)
-        except BaseException as exc:  # committed: whatever happened, it cannot be said that nothing was written
-            _say_unchanged(exc, False)
-            raise
-        import rekordbox_adapter_v1 as ra
-        db_identity = ra.RealRekordboxAdapter(db_path).get_db_identity()
-        for wp, a in zip(write_plans, audit):
-            hot = wp.get("hot")
-            ra.save_write_snapshot(
-                wp["content_id"], a["new"], snapshot_dir, db_identity,
-                undo_memory={"backup": backup.name, "deleted": a["deleted"]},
-                hot_cues=hot["keep"] + a["hot_new"] if hot else None,
-                undo_hot={"backup": backup.name, "inserted": a["hot_new"], "deleted": hot["delete"],
-                          "previous_owned": hot["previous_owned"]} if hot and (a["hot_new"] or hot["delete"]) else None)
-        _clear_intent_log()
-        return {"written": [a["content_id"] for a in audit], "backup": str(backup), "recovery": recovery}
-    finally:
-        release_lock()
-
-
 class RealUndoAdapter:
-    """2026-11-02 (point 4), rebuilt 2026-11-10 to go through replace_pha_cues_transactional() - undo and
-    real_run() share the exact same mutation+verification primitive, never two parallel implementations.
-    Restores ONLY the PHA memory cues of the specific tracks THIS write touched, reading their old values from
+    """What an undo puts back (harm_write_v2.undo writes it, with the same primitive as a write). Restores ONLY the PHA memory cues of the specific tracks THIS write touched, reading their old values from
     what that write recorded it replaced (older writes: from the backup) - hot cues and non-PHA memory cues are never read
     from the backup and never touched in the live DB, for ANY track, scoped or not."""
 
@@ -864,12 +671,6 @@ class RealUndoAdapter:
             return _live_pha_cues(db, tables, content_id)
         finally:
             rs._release_db(db)
-
-    def replace_many(self, backup: Path, cues_by_content: dict[str, list[dict]]) -> None:
-        """Every track in ONE transaction: one new backup, all or nothing."""
-        replace_pha_cues_transactional(
-            self._live_db_path, [self.reversal_plan(cid, cues, backup) for cid, cues in cues_by_content.items()],
-            self._snapshot_dir)
 
     def reversal_plan(self, content_id: str, cues: list[dict], backup: Path) -> dict:
         import rekordbox_adapter_v1 as ra
@@ -905,30 +706,6 @@ class RealUndoAdapter:
         return {"insert": insert, "delete": delete, "keep": keep, "previous_owned": []}
 
 
-def undo_last_write(db_path: Path, content_ids: list[str], confirm: bool = False, adapter=None,
-                    snapshot_dir: Path | None = None) -> dict:
-    """Restores ONLY what PHA wrote on ``content_ids`` (the tracks the write being undone actually
-    touched): their PHA memory cues from the most recent backup, and the section hot cues that write added
-    or replaced - never the whole database, never a hot cue of mate's, never another track. ``confirm`` must be explicitly True - this is the one genuinely irreversible-feeling
-    action in this module. ``adapter`` (optional): an object with .pid_open(), .read_backup_pha_cues(),
-    .replace_many() - defaults to RealUndoAdapter when None; tests pass a fake. ``snapshot_dir``
-    (2026-11-10, real bug found while building the first-write candidate list): only used when
-    constructing the default RealUndoAdapter - without it, every undo call wrote its post-undo snapshot
-    to the REAL default snapshot directory regardless of what db_path pointed at, which polluted real
-    production snapshots from a test run against a copy. Pass it explicitly in any test/sandbox context."""
-    adapter = adapter or RealUndoAdapter(db_path, snapshot_dir)
-    backup = latest_backup(db_path)
-    if backup is None:
-        return {"restored": False, "reason": "NO_BACKUP_FOUND"}
-    if not confirm:
-        return {"restored": False, "reason": "CONFIRM_REQUIRED", "would_restore_from": str(backup),
-                "would_restore_tracks": list(content_ids)}
-    if adapter.pid_open():
-        return {"restored": False, "reason": "BLOCKED_REKORDBOX_OPEN"}
-    adapter.replace_many(backup, {cid: adapter.read_backup_pha_cues(backup, cid) for cid in content_ids})
-    return {"restored": True, "restored_from": str(backup), "restored_tracks": list(content_ids)}
-
-
 def last_write_info(db_path: Path, snapshot_dir: Path | None = None) -> dict | None:
     """The write the "Deshacer la última escritura" button would undo, or None: nothing written yet, already undone,
     its backup is gone, or it belongs to another library."""
@@ -940,33 +717,6 @@ def last_write_info(db_path: Path, snapshot_dir: Path | None = None) -> dict | N
     if record.get("db_identity") is not None and identity is not None and record["db_identity"] != identity:
         return None
     return record
-
-
-def undo_recorded_write(db_path: Path, written_at: str, snapshot_dir: Path | None = None) -> dict:
-    """Undoes the recorded last write, from ITS OWN backup (never "the newest file"), in one transaction.
-    ``written_at`` must be the one the person was shown. A track whose PHA cues or hot cues were changed by hand
-    since that write is left alone (the same rule a write follows) and stays recorded as still to be undone."""
-    import rekordbox_adapter_v1 as ra
-    record = last_write_info(db_path, snapshot_dir)
-    if record is None:
-        return {"restored": False, "reason": "NOTHING_TO_UNDO"}
-    if record["written_at"] != written_at:
-        return {"restored": False, "reason": "LAST_WRITE_CHANGED"}
-    undoer = RealUndoAdapter(db_path, snapshot_dir)
-    if undoer.pid_open():
-        return {"restored": False, "reason": "BLOCKED_REKORDBOX_OPEN"}
-    recover_pending_write_intent(db_path, snapshot_dir=snapshot_dir)
-    live = ra.RealRekordboxAdapter(db_path)
-    backup = db_path.parent / record["backup"]
-    skipped = [cid for cid in record["content_ids"]
-               if ra.detect_manual_edit(cid, live, snapshot_dir)["manual_edit"]]
-    todo = [cid for cid in record["content_ids"] if cid not in skipped]
-    if not todo:
-        return {"restored": False, "reason": "ALL_EDITED_BY_HAND", "restored_tracks": [], "skipped": skipped}
-    undoer.replace_many(backup, {cid: undoer.read_backup_pha_cues(backup, cid) for cid in todo})
-    _save_last_write({**record, "content_ids": skipped or record["content_ids"],
-                      "undone_at": None if skipped else datetime.now().isoformat(timespec="seconds")}, snapshot_dir)
-    return {"restored": True, "restored_tracks": todo, "skipped": skipped, "restored_from": str(backup)}
 
 
 MAX_REKORDBOX_MEMORY_CUES = 10
@@ -1002,7 +752,7 @@ def _dynamic_insert_cues(plan: dict, reserved_for_user: int) -> tuple[list[dict]
 def _plan_real_write(content_ids: list[str], store_dir: Path | None, snapshot_dir: Path | None,
                      adapter, db_path: Path, decisions_dir: Path | None = None,
                      grid_cache_dir: Path | None = None) -> tuple[dict, list[dict]]:
-    """Shared by preview_real_write() and real_run() (point 2's "no parallel logic" rule applies to the
+    """Shared by preview_real_write() and harm_write_v2.write() (point 2's "no parallel logic" rule applies to the
     PLANNING step too, not just the DB mutation): per track, no vigente plan -> PENDIENTE_DE_ANALISIS; a
     real manual edit (detect_manual_edit_with_bootstrap, now per-cue - see rekordbox_adapter_v1.
     classify_live_cues()) -> REVIEW_MANUAL_EDIT_DETECTED, frena SOLO ese tema; already matching live cues
@@ -1101,38 +851,14 @@ def grid_not_writable(content_id: str, stored: dict, decisions_dir: Path | None 
 def preview_real_write(content_ids: list[str], store_dir: Path | None = None,
                        snapshot_dir: Path | None = None, adapter=None, db_path: Path | None = None,
                        decisions_dir: Path | None = None, grid_cache_dir: Path | None = None) -> dict:
-    """Read-only: the exact same planning _plan_real_write() does for real_run(), without writing
-    anything. cmd_write's pre-confirm summary (point 3) calls this - never a second, hand-rolled estimate
-    of what would happen."""
+    """Read-only: the exact same planning _plan_real_write() the write does, without writing
+    anything. «Listos para escribir» draws from this - never a second, hand-rolled estimate of what would happen."""
     import rekordbox_adapter_v1 as ra
     import rekordbox_sync as rs
     db_path = rs.db_path_or_default(db_path)
     adapter = adapter or ra.RealRekordboxAdapter(db_path)
     results, _ = _plan_real_write(content_ids, store_dir, snapshot_dir, adapter, db_path, decisions_dir,
                                   grid_cache_dir)
-    return results
-
-
-def real_run(content_ids: list[str], store_dir: Path | None = None, decisions_dir: Path | None = None,
-            snapshot_dir: Path | None = None, adapter=None, db_path: Path | None = None,
-            grid_cache_dir: Path | None = None, progress=_no_progress) -> dict:
-    """The real write (points 1-5 of the design round, point 4 of the safeguards round). Plans exactly
-    like preview_real_write() (never a second calculation), then executes every eligible track's write
-    plan exactly as built, in one all-or-nothing transaction (replace_pha_cues_transactional)."""
-    import rekordbox_adapter_v1 as ra
-    import rekordbox_sync as rs
-    db_path = rs.db_path_or_default(db_path)
-    adapter = adapter or ra.RealRekordboxAdapter(db_path)
-    results, write_plans = _plan_real_write(content_ids, store_dir, snapshot_dir, adapter, db_path,
-                                            decisions_dir, grid_cache_dir)
-    if write_plans:
-        outcome = replace_pha_cues_transactional(db_path, write_plans, snapshot_dir, record_last_write=True,
-                                                 progress=progress)
-        import harm_plan_store_v1 as hps
-        for content_id in outcome["written"]:
-            results[content_id]["status"] = "WRITTEN"
-            ra.stamp_snapshot_grid(content_id, ((hps.load(content_id, store_dir) or {}).get("fingerprints") or {}).get("grid_fingerprint"), snapshot_dir)
-        rotate_write_backups(db_path)
     return results
 
 

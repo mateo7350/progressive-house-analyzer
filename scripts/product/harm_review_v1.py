@@ -331,7 +331,7 @@ def preview(content_id: str, track_name: str, audio_path: str, grid: list[dict] 
 def write(content_ids: list[str], store_dir: Path | None = None, decisions_dir: Path | None = None,
          snapshot_dir: Path | None = None, adapter=None) -> dict:
     """Writes EXCLUSIVELY through harm_write_v1 (B7) - only VIGENTE HARM plans. Still dry-run only this
-    round (real_run() is not called here yet - see harm_write_v1's own module docstring): reports what
+    round (nothing is written from here - harm_write_v2 writes): reports what
     would happen for each content_id, same as preview()'s own "writePreview", so there is nothing a real
     write path computes that the screen hasn't already shown."""
     adapter = adapter or ra.RealRekordboxAdapter()

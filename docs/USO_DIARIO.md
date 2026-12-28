@@ -35,7 +35,7 @@ El paso del track lo dice: **Importar en Rekordbox**, **Analizar en Rekordbox**,
 Cuando el sistema no está seguro de si una cuadratura tiene voz, te lo pregunta en el paso **Dudas** del track. La definición vale siempre: voz = una persona que *canta o habla con palabras*; no cuentan sintetizadores ni fragmentos sin palabras. Tu Sí o No manda siempre.
 
 ## Copias de seguridad y cómo volver atrás
-Antes de cada escritura se guarda `master.db.pha_sync_…bak` en `%APPDATA%\Pioneer\rekordbox\`. Para restaurar: **cerrá Rekordbox** y, en PowerShell, copiá esa copia encima de `master.db` (cada escritura deja un `RESTORE.txt` con el comando exacto en `output\rekordbox_sync_ui_v1\<fecha>\`). Las copias **nunca se borran solas**: podés borrar a mano las más viejas cuando confirmes que todo anda.
+Para volver atrás los cues usá **Deshacer la última escritura**. Además, antes de cada escritura se guarda una copia entera, `master.db.PHA-antes-de-escribir-<fecha>-<cuántos>temas.bak`, en `%APPDATA%\Pioneer\rekordbox\` (de estas quedan las 20 últimas; las copias de playlists y de tracks nuevos nunca se borran solas, podés borrar a mano las más viejas cuando confirmes que todo anda). Para restaurarla a mano: **cerrá Rekordbox** y copiá esa copia encima de `master.db` (todo lo que hayas hecho en Rekordbox después se pierde).
 
 ## Modo rápido de Preparar (PHA_PYTHON_WORKERS)
 La app puede dejar **un proceso de Python siempre abierto** para las consultas de Preparar (listas, vistas previas, formas de onda): no tiene que arrancar Python en cada clic, así que casi todo responde mucho más rápido. Las escrituras (en Rekordbox, decisiones, respuestas de voz, librerías) siguen **exactamente como antes**, una por una.

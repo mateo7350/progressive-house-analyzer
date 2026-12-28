@@ -1,7 +1,6 @@
-"""harm_write_v1.real_run() (2026-11-10, the real B7 write): the 7 contract tests the user explicitly
-asked for, run against a throw-away COPY of the real master.db (_real_master_db_copy.py) with a REAL
-RealRekordboxAdapter/RealUndoAdapter - never a fake, never the original master.db. Each test gets its own
-fresh copy."""
+"""The write of HARM plans (harm_write_v2.write), run against a throw-away COPY of the real master.db
+(_real_master_db_copy.py) with a REAL RealRekordboxAdapter - never a fake, never the original master.db. Each test gets
+its own fresh copy. Its undo and what it refuses are in test_harm_write_v2."""
 import sys
 import tempfile
 import unittest
@@ -17,6 +16,7 @@ try:
     import pyrekordbox  # noqa: F401
     import psutil  # noqa: F401
     import harm_write_v1 as hw  # noqa: E402
+    import harm_write_v2 as hw2  # noqa: E402
     import harm_plan_store_v1 as hps  # noqa: E402
     import rekordbox_adapter_v1 as ra  # noqa: E402
     import rekordbox_sync as rs  # noqa: E402
@@ -79,7 +79,7 @@ class RealRunContractTestBase(ProductionPathsMustStayUntouched, unittest.TestCas
     connection commits a write causes that write's own rows to silently not persist - confirmed by
     reproducing it standalone before writing this comment, not guessed at). Every helper below opens and
     releases (rs._release_db - close() + engine.dispose()) its own short-lived connection instead, the
-    same pattern real_run()/the primitive itself already uses."""
+    same pattern the writer itself uses."""
 
     def setUp(self):
         super().setUp()
@@ -126,13 +126,22 @@ class RealRunContractTestBase(ProductionPathsMustStayUntouched, unittest.TestCas
     def _give_vigente_plan(self, content_id, plan=VALID_PLAN):
         hps.save_plan(content_id, plan, {"audio_sha256": "x"}, self.store_dir)
 
+    def _stopped_mid_transaction(self, content_id):
+        """A write whose plan names a cue that is not there: it stops inside its own transaction."""
+        bad = {"content_id": content_id, "delete": [{"in_ms": 999999, "color": 1, "comment": "PHA 100"}],
+               "insert": [{"in_ms": 777, "color": 2, "comment": "PHA 200"}]}
+        with mock.patch.object(hw, "_plan_real_write", return_value=({content_id: {}}, [bad])):
+            with self.assertRaises(hw.WriteIntentMismatch) as caught:
+                hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
+        return caught.exception
+
 
 class WriteAndRereadMatchesThePlanTests(RealRunContractTestBase):
     def test_reread_is_identical_to_the_write_plan(self):
         content_id = self._a_real_content_id()
         _set_live_pha_cues(self.db_path, content_id, [])
         self._give_vigente_plan(content_id)
-        results = hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
+        results = hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
                               db_path=self.db_path)
         self.assertEqual(results[content_id]["status"], "WRITTEN")
         expected = sorted((int(c["in_ms"]), c["color"], c["comment"])
@@ -146,7 +155,7 @@ class HotAndForeignCuesAreUntouchedTests(RealRunContractTestBase):
         before = self._non_pha_cues(content_id)
         _set_live_pha_cues(self.db_path, content_id, [])
         self._give_vigente_plan(content_id)
-        hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
+        hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
         after = self._non_pha_cues(content_id)
         self.assertEqual(before, after)
 
@@ -204,7 +213,7 @@ class HotCuesStayInTheCueCacheTests(RealRunContractTestBase):
         hot_before = [i for i in self._cache(content_id)[0] if i["Kind"] != 0]
         self.assertIn(item, hot_before)
         self._give_vigente_plan(content_id)
-        results = hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
+        results = hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
                               db_path=self.db_path)
         self.assertEqual(results[content_id]["status"], "WRITTEN")
         items, count = self._cache(content_id)
@@ -240,7 +249,7 @@ class HandEditedPhaComment(RealRunContractTestBase):
         before = self._non_pha_cues(content_id)
         self.assertTrue(any("PHA algo" in str(row) for row in before))  # it IS counted as a foreign cue
         self._give_vigente_plan(content_id)
-        hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
+        hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
         self.assertEqual(before, self._non_pha_cues(content_id))
 
 
@@ -249,31 +258,10 @@ class SecondRunIsIdempotentTests(RealRunContractTestBase):
         content_id = self._a_real_content_id()
         _set_live_pha_cues(self.db_path, content_id, [])
         self._give_vigente_plan(content_id)
-        r1 = hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
+        r1 = hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
         self.assertEqual(r1[content_id]["status"], "WRITTEN")
-        r2 = hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
+        r2 = hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
         self.assertEqual(r2[content_id]["status"], "NOOP_ALREADY_CURRENT")
-
-
-class WriteThenUndoRestoresTheOriginalTests(RealRunContractTestBase):
-    def test_undo_restores_the_exact_original_pha_cues(self):
-        content_id = self._a_real_content_id()
-        original = [{"in_ms": 500, "color": 3, "comment": "PHA 300"}]
-        _set_live_pha_cues(self.db_path, content_id, original)
-        self._give_vigente_plan(content_id)
-        hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
-        self.assertNotEqual(self._live_pha(content_id),
-                            sorted((c["in_ms"], c["color"], c["comment"]) for c in original))
-        backups = sorted(self.db_path.parent.glob("master.db.PHA-antes-de-escribir-*.bak"))
-        self.assertTrue(backups)
-        # undo_last_write() looks for "master.db.pha_sync*.bak" - point this test at the real backup our
-        # own write just made by renaming it into that naming convention (same file, same content).
-        sync_backup = backups[-1].with_name("master.db.pha_sync_" + backups[-1].name.split("-")[4] + ".bak")
-        backups[-1].rename(sync_backup)
-        result = hw.undo_last_write(self.db_path, [content_id], confirm=True, snapshot_dir=self.snapshot_dir)
-        self.assertTrue(result["restored"])
-        self.assertEqual(self._live_pha(content_id),
-                         sorted((c["in_ms"], c["color"], c["comment"]) for c in original))
 
 
 class ForcedMidTransactionFailureRollsBackCompletelyTests(RealRunContractTestBase):
@@ -281,11 +269,7 @@ class ForcedMidTransactionFailureRollsBackCompletelyTests(RealRunContractTestBas
         content_id = self._a_real_content_id()
         original = [{"in_ms": 500, "color": 3, "comment": "PHA 300"}]
         _set_live_pha_cues(self.db_path, content_id, original)
-        # a write plan whose "delete" names a cue that is NOT live - forces WriteIntentMismatch mid-write
-        bad_plan = {"content_id": content_id, "delete": [{"in_ms": 999999, "color": 1, "comment": "PHA 100"}],
-                   "insert": [{"in_ms": 777, "color": 2, "comment": "PHA 200"}]}
-        with self.assertRaises(hw.WriteIntentMismatch):
-            hw.replace_pha_cues_transactional(self.db_path, [bad_plan], self.snapshot_dir)
+        self._stopped_mid_transaction(content_id)
         self.assertEqual(self._live_pha(content_id),
                          sorted((c["in_ms"], c["color"], c["comment"]) for c in original))
         self.assertIsNone(hw._read_intent_log())  # cleared on failure, never left dangling
@@ -299,28 +283,22 @@ class ProgressAndFailureReportTests(RealRunContractTestBase):
         _set_live_pha_cues(self.db_path, content_id, [])
         self._give_vigente_plan(content_id)
         steps = []
-        hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path,
+        hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path,
                     progress=lambda phase, cid=None: steps.append((phase, cid)))
         self.assertEqual(steps, [("copy", None), ("write", None), ("review", None), ("verified", str(content_id))])
 
     def test_a_write_that_rolls_back_says_it_was_checked_and_nothing_changed(self):
         content_id = self._a_real_content_id()
         _set_live_pha_cues(self.db_path, content_id, [])
-        bad_plan = {"content_id": content_id, "delete": [{"in_ms": 999999, "color": 1, "comment": "PHA 100"}],
-                    "insert": [{"in_ms": 777, "color": 2, "comment": "PHA 200"}]}
-        with self.assertRaises(hw.WriteIntentMismatch) as cm:
-            hw.replace_pha_cues_transactional(self.db_path, [bad_plan], self.snapshot_dir)
-        self.assertIs(cm.exception.pha_unchanged, True)
+        self.assertIs(self._stopped_mid_transaction(content_id).pha_unchanged, True)
 
     def test_a_failure_after_the_commit_never_says_nothing_changed(self):
         content_id = self._a_real_content_id()
         _set_live_pha_cues(self.db_path, content_id, [])
         self._give_vigente_plan(content_id)
-        import unittest.mock as mock
-        with mock.patch.object(hw, "_confirm_persisted", side_effect=hw.PersistenceUnconfirmed("x")):
+        with mock.patch.object(hw2, "_confirm_on_disk", side_effect=hw.PersistenceUnconfirmed("x")):
             with self.assertRaises(hw.PersistenceUnconfirmed) as cm:
-                hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
-        hw.release_lock()
+                hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
         self.assertIs(cm.exception.pha_unchanged, False)
 
 
@@ -329,11 +307,9 @@ class RekordboxOpenRefusesToWriteTests(RealRunContractTestBase):
         content_id = self._a_real_content_id()
         _set_live_pha_cues(self.db_path, content_id, [])
         self._give_vigente_plan(content_id)
-        import unittest.mock as mock
         with mock.patch.object(rs, "rekordbox_pid", return_value=99999):
             with self.assertRaises(RuntimeError) as cm:
-                hw.replace_pha_cues_transactional(
-                    self.db_path, [hw.build_write_plan(content_id, VALID_PLAN, [])], self.snapshot_dir)
+                hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir, db_path=self.db_path)
         self.assertEqual(str(cm.exception), "BLOCKED_REKORDBOX_OPEN")
         self.assertEqual(self._live_pha(content_id), [])
 
@@ -390,7 +366,7 @@ class PendingWriteIntentRecoveryTests(RealRunContractTestBase):
 class MemoryCueRowIdsTests(RealRunContractTestBase):
     def _write(self, content_id, plan=VALID_PLAN):
         self._give_vigente_plan(content_id, plan)
-        return hw.real_run([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
+        return hw2.write([content_id], store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
                            db_path=self.db_path)[content_id]
 
     def _rows(self, content_id):
@@ -458,7 +434,7 @@ class MemoryCueRowIdsTests(RealRunContractTestBase):
         first = sorted(map(hw.pci.contenido, self._written_rows(content_id)))
         self._write(content_id, {**VALID_PLAN, "projected_cues": [{"start_seconds": 2.0, "state_bits": "300"}]})
         record = hw.last_write_info(self.db_path, self.snapshot_dir)
-        result = hw.undo_recorded_write(self.db_path, record["written_at"], self.snapshot_dir)
+        result = hw2.undo(self.db_path, record["written_at"], self.snapshot_dir)
         self.assertTrue(result["restored"], result)
         self.assertEqual(sorted(map(hw.pci.contenido, self._rows(content_id))), first)
         self.assertEqual(sorted(c["id"] for c in self._rows(content_id)),
@@ -466,10 +442,9 @@ class MemoryCueRowIdsTests(RealRunContractTestBase):
 
     def test_a_write_cut_before_its_snapshot_is_completed_with_the_row_ids(self):
         content_id = self._fresh_track()
-        with mock.patch.object(hw, "_confirm_persisted", side_effect=KeyboardInterrupt):
+        with mock.patch.object(hw2, "_confirm_on_disk", side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 self._write(content_id)
-        hw.release_lock()
         outcome = hw.recover_pending_write_intent(self.db_path, snapshot_dir=self.snapshot_dir)
         self.assertEqual(outcome["results"][0]["resolution"], "COMPLETED_MISSING_SNAPSHOT")
         self.assertEqual(sorted(c["id"] for c in self._written_rows(content_id)),

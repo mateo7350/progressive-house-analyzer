@@ -196,8 +196,8 @@ def _snapshot_path(content_id: str, directory: Path | None = None) -> Path:
 def save_write_snapshot(content_id: str, written_cues: list[dict], directory: Path | None = None,
                         db_identity: dict | None = None, hot_cues: list[dict] | None = None,
                         undo_hot: dict | None = None, undo_memory: dict | None = None) -> None:
-    """Called right after a real write succeeds (never from this module - the caller, harm_write_v1's
-    real_run(), is responsible for calling this exactly once per successful write). written_cues: the
+    """Called right after a real write succeeds (never from this module - the caller,
+    harm_write_v2, is responsible for calling this exactly once per successful write). written_cues: the
     exact PHA cues just written, as {"id", "uuid", "in_ms", "color", "comment"} - the row ids are how they are
     recognised from then on. ``undo_memory``: the memory cues that write replaced. Atomic write + backup, same pattern
     human_decisions_v1 already uses. ``db_identity`` (from adapter.get_db_identity(), point 1 of the

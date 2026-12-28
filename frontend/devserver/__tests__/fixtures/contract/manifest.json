@@ -75,14 +75,6 @@
    "expectOk": true
   },
   {
-   "file": "preview_batch.json",
-   "name": "preview-batch",
-   "state": "3 vigente tracks",
-   "schema": "BatchPreview",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
    "file": "delete_preview_batch.json",
    "name": "delete-preview-batch",
    "state": "3 vigente tracks (read-only)",
@@ -383,14 +375,6 @@
    "name": "question-list--with-blocked",
    "state": "Dudas after fabricating a blocked plan (adds a compás question)",
    "schema": "DudasList",
-   "httpStatus": 200,
-   "expectOk": true
-  },
-  {
-   "file": "write_plan.json",
-   "name": "write-plan",
-   "state": "dry-run summary before writing (nothing written)",
-   "schema": "WritePlan",
    "httpStatus": 200,
    "expectOk": true
   },

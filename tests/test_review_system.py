@@ -396,7 +396,7 @@ class ConnectionReleaseTests(unittest.TestCase):
         self.assertEqual(events, ["close", "dispose"])
 
     def test_api_reports_unconfirmed_persistence_in_spanish(self):
-        # 2026-11-10: cmd_write now does call harm_write_v1.real_run() for real (the safeguards round) -
+        # 2026-11-10: cmd_write does write for real (the safeguards round) -
         # harm_write_v1.PersistenceUnconfirmed exists again (recovered from the old writer) and DOES
         # propagate through cmd_write -> main()'s generic exception handler, but as {"error": "INTERNAL",
         # "message": "Error interno: <raw English text>"} - main() never gives it (or
@@ -404,7 +404,7 @@ class ConnectionReleaseTests(unittest.TestCase):
         # SINGLE_TRACK_LIMIT/etc. get. Left as a known, real gap rather than silently claimed fixed - not
         # in scope for the safeguards round itself (confirmed with the user: 4 specific points, this isn't
         # one of them).
-        self.skipTest("real_run()'s own exceptions surface as generic INTERNAL errors, not a dedicated "
+        self.skipTest("the writer's own exceptions surface as generic INTERNAL errors, not a dedicated "
                       "Spanish ApiError yet - real gap, out of scope for this round")
 
 

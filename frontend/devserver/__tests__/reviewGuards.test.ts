@@ -71,13 +71,9 @@ async function main() {
     assert.equal(ok.ok, true)
   })
 
-  await test('what the write screen showed stands for a preview only when Python says it compares the cues itself', async () => {
-    const screen = (oneRead: boolean) => ({ ok: true, tracks: [{ key: '1', stateHash: 'h1' }], ...(oneRead ? { oneRead: true } : {}) })
+  await test('what the write screen showed stands for a preview, however long it stays open', async () => {
     const send = { keys: ['1'], previewHashes: { '1': 'h1' }, confirm: true, shownCues: { '1': 'abc123' } }
-    const old = makeHandler({ 'write-screen': screen(false) })
-    await old.handler.handle('POST', '/api/rekordbox-review/write-screen', q(), { keys: ['1'] })
-    assert.equal((await old.handler.handle('POST', '/api/rekordbox-review/write', q(), send))!.status, 409)
-    const one = makeHandler({ 'write-screen': screen(true) })
+    const one = makeHandler({ 'write-screen': { ok: true, tracks: [{ key: '1', stateHash: 'h1' }] } })
     await one.handler.handle('POST', '/api/rekordbox-review/write-screen', q(), { keys: ['1'] })
     one.tick(60 * 60_000) // the screen left open for an hour: the cues are compared at write time, so it still counts
     await one.handler.handle('POST', '/api/rekordbox-review/write', q(), send)
@@ -118,13 +114,6 @@ async function main() {
     tick(61_000)
     const w = await handler.handle('POST', '/api/rekordbox-review/write', q(), { keys: ['7'], previewHashes: { '7': 'abc' } })
     assert.equal(w!.status, 409)
-  })
-
-  await test('batch preview records every track hash', async () => {
-    const { handler, registry } = makeHandler({ preview: { ok: true, tracks: [{ key: '1', stateHash: 'a' }, { key: '2', stateHash: 'b' }] } })
-    await handler.handle('POST', '/api/rekordbox-review/preview', q(), { keys: ['1', '2'] })
-    assert.equal(registry.check('1', 'a'), 'fresh')
-    assert.equal(registry.check('2', 'b'), 'fresh')
   })
 
   await test('Python errors become plain-Spanish messages with the right status', async () => {

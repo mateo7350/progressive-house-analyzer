@@ -1,4 +1,4 @@
-"""F19 safeguards follow-up (2026-11-10, point 1): harm_write_v1._confirm_persisted() claims a FRESH
+"""F19 safeguards follow-up (2026-11-10, point 1): harm_write_v2._confirm_on_disk() relies on a FRESH
 Rekordbox6Database/engine is independent of the writer's own session - never sharing its cache, never
 seeing an uncommitted change. That claim was only argued from how SQLAlchemy/pyrekordbox generally work;
 this file actually proves it with a real mutation test, and separately confirms (by reading pyrekordbox's

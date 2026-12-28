@@ -2,13 +2,13 @@
 
     python review_api.py <status|review-list|preview|decision|write> < request.json > response.json
 
-Everything is read-only against master.db EXCEPT ``write`` (which delegates to harm_write_v1.real_run():
+Everything is read-only against master.db EXCEPT ``write`` (which delegates to harm_write_v2.write():
 backup with a self-describing name, one all-or-nothing transaction, same-session + post-commit readback,
 rest-of-DB untouched proof - see that module's own docstring). Responses are always one JSON object:
 {"ok": true, ...} or {"ok": false, "error": CODE, "message": <Spanish>}.
 
-2026-11-10 (safeguards for the first real write ever): cmd_write() always returns a preview first
-(confirmRequired) unless ``confirm`` is set; the FIRST real write after this round additionally requires
+2026-11-10 (safeguards for the first real write ever): cmd_write() needs ``confirm``; the FIRST real write
+additionally requires
 ``literalConfirmation: "escribir"``, ``confirmedRekordboxBackup: true``, and at most one track per call -
 see cmd_write()'s own docstring and cmd_confirm_write_reviewed()."""
 from __future__ import annotations
@@ -266,8 +266,7 @@ def cmd_review_list(req: dict) -> dict:
     with no vigente HARM plan shows its status (pendiente_de_reanalisis/desactualizado/fallo), never a
     crash and never a guess from an old scheme."""
     perf.count("list_built")
-    if hw2.in_use():
-        hw2.finish_interrupted_write(DB)
+    hw2.finish_interrupted_write(DB)
     sha_before = sync.sha256(DB)
     db, tables, pid = _open_db()
     out = []
@@ -414,31 +413,6 @@ def cmd_preview(req: dict) -> dict:
     """2026-11-02 (Paso a): HARM-only, via harm_review_v1.preview() - the exact same harm_write_v1.dry_run()
     report cmd_write uses, never a parallel simulation. A track with no vigente plan shows
     PENDIENTE_DE_ANALISIS, never a crash."""
-    if req.get("keys") is not None:  # batch: only status + eligibility (no cue tables)
-        db, tables, pid = _open_db()
-        try:
-            adapter = radapt.RealRekordboxAdapter(DB)
-            rows = []
-            for key in [str(k) for k in req["keys"]][:300]:
-                t = _resolve(db, tables, key)
-                content_id = t.get("content_id")
-                grid = None
-                if content_id:
-                    tr, _err = sync._find_track(db.session, tables, t)
-                    grid, _gerr = sync.load_grid(tr) if tr is not None else (None, None)
-                e = (hrv.track_entry(str(content_id), t.get("track"), t.get("path"), grid, adapter) if content_id
-                     else {"status": hps.PENDIENTE, "eligible": False, "eligibilityReason": TXT.review_api.no_esta_en_rekordbox, "manualEdit": False})
-                rows.append({"key": key, "name": t.get("track"), "status": e["status"], "eligible": e["eligible"],
-                            "eligibilityReason": e["eligibilityReason"], "manualEdit": e["manualEdit"],
-                            # 2026-11-13 (contract fix): BatchPreviewRow.stateHash was never actually sent -
-                            # every batch write silently failed its own `!t.stateHash` guard before this.
-                            "stateHash": e.get("stateHash"), "dbMatchesDecision": e.get("dbMatchesDecision"),
-                            "manualCues": e.get("manualCues") or 0,
-                            "sectionPads": e.get("sectionPads") or 0, "padNotes": e.get("padNotes") or [],
-                            "takeableHotCues": e.get("takeableHotCues") or 0})
-            return {"ok": True, "tracks": rows, "rekordboxOpen": bool(pid())}
-        finally:
-            _close(db)
     key = str(req.get("key") or "")
     db, tables, pid = _open_db()
     try:
@@ -852,92 +826,17 @@ def _report_progress(phase: str, content_id: str | None = None) -> None:
 
 
 def cmd_write(req: dict) -> dict:
-    """Writes EXCLUSIVELY through harm_write_v1.real_run() - only VIGENTE HARM plans (B5 fingerprints). A
-    key with no vigente plan is reported PENDIENTE_DE_ANALISIS, never written, never guessed from an old
-    scheme.
-
-    Two-phase, per the safeguards round (point 3): without ``confirm``, ALWAYS returns a preview
-    (confirmRequired: true) - never writes - built from harm_write_v1.preview_real_write() (the exact same
-    planning real_run() itself uses, never a second estimate): how many tracks would actually change, each
-    one's delete/insert cue counts, and every skipped track with its reason. With ``confirm: true``, writes
-    for real via real_run() - UNTIL cmd_confirm_write_reviewed() has been called at least once (mate has
-    watched a real write in actual Rekordbox and confirmed it looks right), this additionally requires
-    ``literalConfirmation`` to be exactly "escribir", ``confirmedRekordboxBackup: true`` (an independent
-    backup made from Rekordbox's own Library menu - never just PHA's own automatic one, which could share
-    whatever bug this very first write might reveal), and refuses more than one track per call."""
+    """Writes the VIGENTE HARM plans of these keys through harm_write_v2, with ``confirm: true``. The refusals come first:
+    Rekordbox open, a plan that is not the one shown (``planFingerprints``), cues other than the ones shown
+    (``shownCues``), and - until mate has checked a real write once (cmd_confirm_write_reviewed) - the literal word
+    "escribir", an independent Rekordbox backup and one track at a time. What was shown is checked on the locked
+    database, so nothing can change between the check and the write."""
     keys = [str(k) for k in req.get("keys") or []]
     if not keys:
         raise ApiError("NOTHING_TO_WRITE", TXT.review_api.no_hay_temas_para_escribir)
-    # Quality gate 2026-11-13 (what you SEE is what gets WRITTEN): ``planFingerprints`` = the stateHash of each plan
-    # as the preview showed it. Both phases refuse when the plan changed since (a recompute, a new decision, a grid
-    # change), and the real write (confirm) refuses outright without them.
+    if req.get("confirm") is not True:
+        raise ApiError("CONFIRM_REQUIRED", TXT.review_api.falta_la_confirmacion_explicita_no)
     fingerprints = {str(k): v for k, v in (req.get("planFingerprints") or {}).items()}
-    if req.get("confirm") and hw2.in_use():
-        return _write_with_one_read(req, keys, fingerprints)
-    db, tables, pid = _open_db()
-    try:
-        _need_closed_for_write(pid)
-        content_ids = []
-        adapter = radapt.RealRekordboxAdapter(DB) if fingerprints else None
-        for k in keys:
-            t = _resolve(db, tables, k)
-            if t.get("content_id"):
-                content_ids.append(str(t["content_id"]))
-                if req.get("confirm") and t.get("path") and Path(t["path"]).is_file():
-                    # the list trusts size and date; before writing, the audio of each chosen track is read whole, so a
-                    # file swapped without changing either is noticed (its plan turns stale and the check below refuses)
-                    sync.aid.identity(t["path"], reread=True)
-                if fingerprints.get(k):
-                    _check_plan_fingerprint(db, tables, adapter, k, t, fingerprints[k])
-    finally:
-        _close(db)
-    first_time = not _first_real_write_reviewed()
-    if not req.get("confirm"):
-        preview = hw.preview_real_write(content_ids)
-        would_write = {k: v for k, v in preview.items() if v["status"] == "WOULD_WRITE"}
-        skipped = {k: v for k, v in preview.items() if v["status"] != "WOULD_WRITE"}
-        # point 5's 3 explicit groups: cues de PHA reemplazados, cues nuevos insertados, cues conservados
-        # porque no se reconocen (never deleted, ever - see rekordbox_adapter_v1.classify_live_cues()).
-        summary = [{"key": k, "status": v["status"],
-                   "deleteCount": len(v["write_plan"]["delete"]) if "write_plan" in v else None,
-                   "insertCount": len(v["write_plan"]["insert"]) if "write_plan" in v else None,
-                   "keptUnrecognizedCount": len(v["kept_unrecognized"]) if "kept_unrecognized" in v else None,
-                   "reasons": v.get("reasons", [])} for k, v in preview.items()]
-        return {"ok": True, "confirmRequired": True, "dryRun": True, "results": preview, "summary": summary,
-                "wouldWriteCount": len(would_write), "skippedCount": len(skipped),
-                "firstRealWriteEver": first_time,
-                "backupFolder": str(DB.parent), "backupNamePattern": "master.db.PHA-antes-de-escribir-<fecha>-<N temas>.bak",
-                "message": (TXT.review_api.repasa_el_resumen_antes_de if first_time else
-                           TXT.review_api.repasa_el_resumen_antes_de_2)}
-    if first_time:
-        if str(req.get("literalConfirmation") or "").strip().lower() != "escribir":
-            raise ApiError("LITERAL_CONFIRMATION_REQUIRED",
-                           TXT.review_api.para_la_primera_escritura_real)
-        if not req.get("confirmedRekordboxBackup"):
-            raise ApiError("REKORDBOX_BACKUP_REQUIRED",
-                           TXT.review_api.confirma_que_hiciste_un_backup)
-        if len(content_ids) > 1:
-            raise ApiError("SINGLE_TRACK_LIMIT",
-                           TXT.review_api.hasta_confirmar_que_revisaste_el)
-    _require_fingerprints(keys, fingerprints)  # the real write only ever runs for plans the user was shown
-    reached = []
-
-    def progress(phase: str, content_id: str | None = None) -> None:
-        reached.append(phase)
-        _report_progress(phase, content_id)
-
-    try:
-        results = hw.real_run(content_ids, progress=progress)
-    except Exception as exc:
-        # "unchanged" only when checked by the writer, or when it never got as far as writing
-        return {"ok": False, "error": "WRITE_FAILED", "message": str(exc)[:400],
-                "unchanged": getattr(exc, "pha_unchanged", "write" not in reached)}
-    return _write_answer(results)
-
-
-def _write_with_one_read(req: dict, keys: list[str], fingerprints: dict) -> dict:
-    """cmd_write's confirmed write through harm_write_v2: the same refusals in the same words, Rekordbox read once. What
-    was shown is checked on the locked database, so nothing can change between the check and the write."""
     db, tables, pid = _open_db()
     try:
         _need_closed_for_write(pid)
@@ -1008,8 +907,7 @@ def cmd_write_screen(req: dict) -> dict:
     """What "Listos para escribir" draws, read-only: for each track, its cues today, how they will be after the write
     and what changes. All of it comes out of ONE harm_write_v1 planning, the same one the write runs."""
     keys = [str(k) for k in req.get("keys") or []]
-    if hw2.in_use():
-        hw2.finish_interrupted_write(DB)
+    hw2.finish_interrupted_write(DB)
     db, tables, pid = _open_db()
     try:
         chosen, lengths, hashes = {}, {}, {}
@@ -1019,7 +917,7 @@ def cmd_write_screen(req: dict) -> dict:
                 chosen[cid] = (k, t.get("track"))
                 tr, _err = sync._find_track(db.session, tables, t)
                 lengths[cid] = int(getattr(tr, "Length", 0) or 0) * 1000
-                if hw2.in_use() and tr is not None:  # the value the write is checked against: of what is shown now
+                if tr is not None:  # the value the write is checked against: of what is shown now
                     plan = (hps.load(cid) or {}).get("plan")
                     if plan and not plan.get("blocked"):
                         hashes[cid] = hrv.plan_state(cid, plan, sync.load_grid(tr)[0])[1]
@@ -1041,7 +939,7 @@ def cmd_write_screen(req: dict) -> dict:
                     "reasons": result.get("reasons", []), "durationMs": lengths.get(cid, 0),
                     "shown": hw2.shown_signature(result), **({"stateHash": hashes[cid]} if cid in hashes else {}),
                     **wsv.track_view(memory, hot, plan, written_before, _colour_name, snapshot.get("hot_cues") or [])})
-    return {"ok": True, "tracks": out, "rekordboxOpen": bool(pid()), **({"oneRead": True} if hw2.in_use() else {})}
+    return {"ok": True, "tracks": out, "rekordboxOpen": bool(pid())}
 
 
 def cmd_rekordbox_open(req: dict) -> dict:
@@ -1086,7 +984,7 @@ def cmd_last_write(req: dict) -> dict:
 
 
 def cmd_undo_write(req: dict) -> dict:
-    """Undoes the last write (harm_write_v1.undo_recorded_write): only PHA's own cues and section hot cues, only on
+    """Undoes the last write (harm_write_v2.undo): only PHA's own cues and section hot cues, only on
     the tracks that write touched. Needs ``confirm: true`` and the ``writtenAt`` the person was shown."""
     if req.get("confirm") is not True:
         raise ApiError("CONFIRM_REQUIRED", TXT.review_api.falta_la_confirmacion_explicita_no)
@@ -1095,7 +993,7 @@ def cmd_undo_write(req: dict) -> dict:
         _need_closed_for_write(pid)
     finally:
         _close(db)
-    result = (hw2.undo if hw2.in_use() else hw.undo_recorded_write)(DB, str(req.get("writtenAt") or ""))
+    result = hw2.undo(DB, str(req.get("writtenAt") or ""))
     if result.get("reason") == "BLOCKED_REKORDBOX_OPEN":
         raise ApiError("REKORDBOX_OPEN", TXT.review_api.cerra_rekordbox_para_deshacer)
     if result.get("reason") == "NOTHING_TO_UNDO":

@@ -1,6 +1,6 @@
 """harm_write_v1 (2026-11-02, plan B7): test-mode default, idempotent, build_harm_plan-only gate,
 concurrent-run lock, undo-from-backup. No real DB write is exercised here (per this round's explicit
-rule) - real_run()/undo_last_write() are tested against a fake adapter only."""
+rule). The write itself and its undo are tested in test_harm_write_real_run_v1 and test_harm_write_v2."""
 import sys
 import json
 import subprocess
@@ -56,50 +56,6 @@ class GridMustBeReviewedTests(unittest.TestCase):
         other = self._stored(shifted)
         other["fingerprints"]["grid_fingerprint"] = "g2"
         self.assertEqual(hw.grid_not_writable("1", other, self.decisions)[0], "REVIEW_GRID_OFFSET")
-
-
-class LatestBackupTests(unittest.TestCase):
-    """2026-11-11: a real bug found right before the first real undo - latest_backup() used to glob only
-    the OLD writer's naming and pick the alphabetically-last match, which is not chronological order
-    across prefixes. It must recognize both writers' backup naming and pick by real mtime."""
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = Path(self._tmp.name)
-        self.db_path = self.dir / "master.db"
-        self.db_path.write_text("x")
-
-    def _touch(self, name: str, mtime: float) -> Path:
-        p = self.dir / name
-        p.write_text("x")
-        import os
-        os.utime(p, (mtime, mtime))
-        return p
-
-    def test_no_backups_returns_none(self):
-        self.assertIsNone(hw.latest_backup(self.db_path))
-
-    def test_picks_the_new_writers_backup_when_it_is_actually_most_recent(self):
-        self._touch("master.db.pha_sync_batch_20261028_185556.bak", mtime=1000)
-        newest = self._touch("master.db.PHA-antes-de-escribir-20261111_093856-1temas.bak", mtime=2000)
-        self.assertEqual(hw.latest_backup(self.db_path), newest)
-
-    def test_picks_the_old_writers_backup_when_it_is_actually_most_recent(self):
-        newest = self._touch("master.db.pha_sync_batch_20261028_185556.bak", mtime=2000)
-        self._touch("master.db.PHA-antes-de-escribir-20261020_093856-1temas.bak", mtime=1000)
-        self.assertEqual(hw.latest_backup(self.db_path), newest)
-
-    def test_alphabetical_order_alone_would_have_picked_the_wrong_one(self):
-        # "pha_sync_2..." sorts before "pha_sync_batch_2..." alphabetically regardless of date - this is
-        # exactly the real case that bit Guy J (139291053): the alphabetically-last pha_sync* match was
-        # NOT the chronologically most recent backup once the new writer's own backups entered the mix.
-        self._touch("master.db.pha_sync_20260921_101302.bak", mtime=500)
-        older_by_name_newer_by_time = self._touch("master.db.pha_sync_batch_20261028_185556.bak", mtime=1500)
-        newest = self._touch("master.db.PHA-antes-de-escribir-20261111_093856-1temas.bak", mtime=3000)
-        result = hw.latest_backup(self.db_path)
-        self.assertEqual(result, newest)
-        self.assertNotEqual(result, older_by_name_newer_by_time)
 
 
 class RotateWriteBackupsTests(unittest.TestCase):
@@ -429,111 +385,6 @@ class DynamicKRecompressionTests(unittest.TestCase):
         results, write_plans = hw._plan_real_write(["1"], self.store_dir, self.snapshot_dir, adapter, None)
         self.assertEqual(results["1"]["status"], "REVIEW_TOO_MANY_CUES")
         self.assertEqual(results["1"]["reason_code"], "no_rows_recompute_pending")
-
-
-class FakeUndoAdapter:
-    """2026-11-02 (point 4): models the live DB as {content_id: {"hot": [...], "memory_pha": [...],
-    "memory_other": [...]}} and the backup as a separate, same-shaped dict - so a test can assert hot
-    cues and non-PHA memory cues are BYTE-IDENTICAL before and after undo, for every track, not just the
-    ones being restored."""
-
-    def __init__(self, backup_cues: dict, pid_open: bool = False):
-        self.backup_cues = backup_cues  # {content_id: [{"in_ms","color","comment"}, ...]} (PHA cues only)
-        self.live = {}  # {content_id: {"hot": [...], "memory_pha": [...], "memory_other": [...]}}
-        self._pid_open = pid_open
-        self.replace_calls = []
-
-    def seed_live(self, content_id, hot=(), memory_pha=(), memory_other=()):
-        self.live[content_id] = {"hot": list(hot), "memory_pha": list(memory_pha), "memory_other": list(memory_other)}
-
-    def pid_open(self):
-        return self._pid_open
-
-    def read_backup_pha_cues(self, backup_path, content_id):
-        return list(self.backup_cues.get(content_id, []))
-
-    def replace_many(self, backup, cues_by_content):
-        for content_id, cues in cues_by_content.items():
-            self.replace_pha_cues(content_id, cues)
-
-    def replace_pha_cues(self, content_id, cues):
-        self.replace_calls.append(content_id)
-        self.live.setdefault(content_id, {"hot": [], "memory_pha": [], "memory_other": []})
-        self.live[content_id]["memory_pha"] = list(cues)
-
-
-class UndoLastWriteTests(unittest.TestCase):
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = Path(self._tmp.name)
-        self.db_path = self.dir / "master.db"
-        self.db_path.write_text("current", encoding="utf-8")
-
-    def test_no_backup_found(self):
-        result = hw.undo_last_write(self.db_path, ["1"], confirm=True, adapter=FakeUndoAdapter({}))
-        self.assertEqual(result, {"restored": False, "reason": "NO_BACKUP_FOUND"})
-
-    def test_without_confirm_reports_what_it_would_do_and_does_nothing(self):
-        (self.dir / "master.db.pha_sync_20261101_000000.bak").write_text("old", encoding="utf-8")
-        adapter = FakeUndoAdapter({})
-        result = hw.undo_last_write(self.db_path, ["1"], confirm=False, adapter=adapter)
-        self.assertEqual(result["reason"], "CONFIRM_REQUIRED")
-        self.assertEqual(result["would_restore_tracks"], ["1"])
-        self.assertEqual(adapter.replace_calls, [])
-
-    def test_picks_the_most_recent_backup(self):
-        # 2026-11-11: latest_backup() now picks by real mtime, not alphabetical order (a real bug found
-        # right before the first real undo - see latest_backup()'s own docstring) - os.utime here makes
-        # this deterministic regardless of how fast the two write_text() calls actually run, instead of
-        # relying on the filesystem's clock resolution between them (intermittently flaky otherwise).
-        import os
-        older = self.dir / "master.db.pha_sync_20261101_000000.bak"
-        newer = self.dir / "master.db.pha_sync_20261102_000000.bak"
-        older.write_text("older", encoding="utf-8")
-        newer.write_text("newer", encoding="utf-8")
-        os.utime(older, (1000, 1000))
-        os.utime(newer, (2000, 2000))
-        adapter = FakeUndoAdapter({"1": [{"in_ms": 1000, "color": 1, "comment": "PHA 100"}]})
-        result = hw.undo_last_write(self.db_path, ["1"], confirm=True, adapter=adapter)
-        self.assertTrue(result["restored"])
-        self.assertIn("20261102_000000", result["restored_from"])
-
-    def test_refuses_to_restore_while_rekordbox_is_open(self):
-        (self.dir / "master.db.pha_sync_20261101_000000.bak").write_text("old", encoding="utf-8")
-        adapter = FakeUndoAdapter({}, pid_open=True)
-        result = hw.undo_last_write(self.db_path, ["1"], confirm=True, adapter=adapter)
-        self.assertEqual(result, {"restored": False, "reason": "BLOCKED_REKORDBOX_OPEN"})
-        self.assertEqual(adapter.replace_calls, [])
-
-    def test_only_restores_the_given_tracks_never_an_untouched_one(self):
-        (self.dir / "master.db.pha_sync_20261101_000000.bak").write_text("x", encoding="utf-8")
-        adapter = FakeUndoAdapter({"1": [{"in_ms": 1, "color": 1, "comment": "PHA 100"}],
-                                   "2": [{"in_ms": 2, "color": 2, "comment": "PHA 200"}]})
-        adapter.seed_live("1", memory_pha=[{"in_ms": 999, "color": 9, "comment": "PHA 600"}])
-        adapter.seed_live("2", memory_pha=[{"in_ms": 999, "color": 9, "comment": "PHA 600"}])
-        result = hw.undo_last_write(self.db_path, ["1"], confirm=True, adapter=adapter)
-        self.assertEqual(result["restored_tracks"], ["1"])
-        self.assertEqual(adapter.replace_calls, ["1"])
-        self.assertEqual(adapter.live["1"]["memory_pha"], [{"in_ms": 1, "color": 1, "comment": "PHA 100"}])
-        self.assertEqual(adapter.live["2"]["memory_pha"], [{"in_ms": 999, "color": 9, "comment": "PHA 600"}])
-
-    def test_hot_cues_are_never_touched(self):
-        # THE permanent test point 4 explicitly asks for.
-        (self.dir / "master.db.pha_sync_20261101_000000.bak").write_text("x", encoding="utf-8")
-        adapter = FakeUndoAdapter({"1": [{"in_ms": 1, "color": 1, "comment": "PHA 100"}]})
-        hot_cues = [{"in_ms": 5000, "name": "Verse"}, {"in_ms": 10000, "name": "Drop"}]
-        adapter.seed_live("1", hot=hot_cues, memory_pha=[{"in_ms": 999, "color": 9, "comment": "PHA 600"}])
-        hw.undo_last_write(self.db_path, ["1"], confirm=True, adapter=adapter)
-        self.assertEqual(adapter.live["1"]["hot"], hot_cues)
-
-    def test_non_pha_memory_cues_user_s_own_are_never_touched(self):
-        (self.dir / "master.db.pha_sync_20261101_000000.bak").write_text("x", encoding="utf-8")
-        adapter = FakeUndoAdapter({"1": [{"in_ms": 1, "color": 1, "comment": "PHA 100"}]})
-        user_cue = [{"in_ms": 7000, "color": 3, "comment": "Drop"}]
-        adapter.seed_live("1", memory_other=user_cue, memory_pha=[{"in_ms": 999, "color": 9, "comment": "PHA 600"}])
-        hw.undo_last_write(self.db_path, ["1"], confirm=True, adapter=adapter)
-        self.assertEqual(adapter.live["1"]["memory_other"], user_cue)
 
 
 if __name__ == "__main__":

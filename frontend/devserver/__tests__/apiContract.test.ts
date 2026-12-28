@@ -13,8 +13,8 @@ import {
   SectionGroundTruthGetSchema, SendQueueSchema, TrackListSchema, PlaylistDestinationsSchema, TrainerEligibleSchema,
 } from '../../src/api/phaSchemas'
 import {
-  BatchDeletePreviewSchema, BatchPreviewSchema, DudasListSchema, HealthSchema, ReviewEntrySchema, ReviewListSchema,
-  ReviewPreviewSchema, ThreeBandWaveformSchema, WritePlanSchema, WriteResponseSchema, LastWriteSchema, PlaylistViewSchema,
+  BatchDeletePreviewSchema, DudasListSchema, HealthSchema, ReviewEntrySchema, ReviewListSchema,
+  ReviewPreviewSchema, ThreeBandWaveformSchema, WriteResponseSchema, LastWriteSchema, PlaylistViewSchema,
 } from '../../src/api/reviewSchemas'
 import { DiscardedListSchema } from '../../src/api/discoverSchemas'
 import {
@@ -25,12 +25,12 @@ const FIXTURES = join(process.cwd(), 'devserver', '__tests__', 'fixtures', 'cont
 
 const SCHEMAS: Record<string, z.ZodType> = {
   ReviewList: ReviewListSchema, ReviewPreview: ReviewPreviewSchema, ThreeBandWaveform: ThreeBandWaveformSchema, 
-  BatchPreview: BatchPreviewSchema, BatchDeletePreview: BatchDeletePreviewSchema, DudasList: DudasListSchema, Health: HealthSchema,
+  BatchDeletePreview: BatchDeletePreviewSchema, DudasList: DudasListSchema, Health: HealthSchema,
   Unanalyzed: UnanalyzedSchema, PlaylistDestinations: PlaylistDestinationsSchema, PlaylistView: PlaylistViewSchema,
   TrackList: TrackListSchema, TrainerEligible: TrainerEligibleSchema, AnalysisQueue: AnalysisQueueSchema, SendQueue: SendQueueSchema,
   AnalyzedPoll: AnalyzedPollSchema, LocalConfig: LocalConfigSchema, SubsonicStatus: SubsonicStatusSchema,
   DiscardedList: DiscardedListSchema, LibraryScan: LibraryScanSchema, PrepareStatus: PrepareStatusSchema,
-  ReviewEntry: ReviewEntrySchema, WritePlan: WritePlanSchema, WriteDone: WriteResponseSchema, LastWrite: LastWriteSchema,
+  ReviewEntry: ReviewEntrySchema, WriteDone: WriteResponseSchema, LastWrite: LastWriteSchema,
   ByPath: ByPathSchema, RemovePreview: RemovePreviewResponseSchema, SectionGroundTruthGet: SectionGroundTruthGetSchema, MemoryCues: MemoryCuesSchema,
 }
 

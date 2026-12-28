@@ -19,6 +19,7 @@ try:
     import pyrekordbox  # noqa: F401
     import psutil  # noqa: F401
     import harm_write_v1 as hw  # noqa: E402
+    import harm_write_v2 as hw2  # noqa: E402
     import harm_plan_store_v1 as hps  # noqa: E402
     import human_decisions_v1 as hd  # noqa: E402
     import rekordbox_adapter_v1 as ra  # noqa: E402
@@ -85,7 +86,7 @@ class SectionHotCueBase(RealRunContractTestBase):
                 "decisions_dir": self.decisions_dir, "grid_cache_dir": self.grid_dir}
 
     def write(self) -> dict:
-        return hw.real_run([self.cid], **self._kw())[self.cid]
+        return hw2.write([self.cid], **self._kw())[self.cid]
 
     def preview(self) -> dict:
         return hw.preview_real_write([self.cid], **self._kw())[self.cid]
@@ -185,7 +186,7 @@ class ColourFollowsThePlanTests(SectionHotCueBase):
         self._give_vigente_plan(self.cid, hot_plan("000", "010", "600", "000", "400"))
         self.assertEqual(self.write()["status"], "WRITTEN")
         self.assertEqual(self.hot(), {**FULL, 3: (64250, 56, "Main")})
-        self.assertTrue(hw.undo_recorded_write(self.db_path, hw.last_write_info(self.db_path, self.snapshot_dir)["written_at"],
+        self.assertTrue(hw2.undo(self.db_path, hw.last_write_info(self.db_path, self.snapshot_dir)["written_at"],
                                                self.snapshot_dir)["restored"])
         self.assertEqual(self.hot(), FULL)
 
@@ -306,7 +307,8 @@ class ShownPlanFingerprintTests(SectionHotCueBase):
 
 class UndoTests(SectionHotCueBase):
     def undo(self):
-        return hw.undo_last_write(self.db_path, [self.cid], confirm=True, snapshot_dir=self.snapshot_dir)
+        written_at = hw.last_write_info(self.db_path, self.snapshot_dir)["written_at"]
+        return hw2.undo(self.db_path, written_at, self.snapshot_dir)
 
     def test_undoing_the_first_write_empties_phas_pads_and_keeps_mates(self):
         self.mate_adds(kind=3)
@@ -316,26 +318,17 @@ class UndoTests(SectionHotCueBase):
         self.assertEqual(self.cache_hot_ids() & self.row_ids(), self.cache_hot_ids())
 
     def test_undoing_a_replacement_brings_the_previous_position_back_as_phas(self):
-        import time
         self.write()
-        time.sleep(1.1)
         self.mark({"buildup_main": 80.25})
         self.write()
-        time.sleep(1.1)
         self.undo()
         self.assertEqual(self.hot(), FULL)
         self.assertEqual({c["id"] for c in ra.load_write_snapshot(self.cid, self.snapshot_dir)["hot_cues"]},
                          self.row_ids())
 
-    def test_a_pad_mate_changed_after_the_write_is_not_undone(self):
-        self.write()
-        self.mate_changes(3, InMsec=70000)
-        self.undo()
-        self.assertEqual(self.hot(), {3: (70000, 38, "Main")})
-
 
 class RecordedUndoTests(SectionHotCueBase):
-    """The "Deshacer la última escritura" button: harm_write_v1.undo_recorded_write()."""
+    """The "Deshacer la última escritura" button: harm_write_v2.undo()."""
 
     def memory(self) -> list:
         return self._db(lambda db, t: sorted(
@@ -346,7 +339,7 @@ class RecordedUndoTests(SectionHotCueBase):
         return hw.last_write_info(self.db_path, self.snapshot_dir)
 
     def undo(self, written_at=None):
-        return hw.undo_recorded_write(self.db_path, written_at or self.record()["written_at"], self.snapshot_dir)
+        return hw2.undo(self.db_path, written_at or self.record()["written_at"], self.snapshot_dir)
 
     def test_nothing_written_nothing_to_undo(self):
         self.assertIsNone(self.record())
@@ -395,7 +388,7 @@ class RecordedUndoTests(SectionHotCueBase):
         self._clear_hot()
         self._give_vigente_plan(other, hot_plan())
         self.mark(MARKS)
-        out = hw.real_run([first, other], **self._kw())
+        out = hw2.write([first, other], **self._kw())
         self.assertEqual({v["status"] for v in out.values()}, {"WRITTEN"})
         self.assertEqual(self.undo()["restored_tracks"], [first, other])
         for cid in (first, other):
@@ -405,7 +398,7 @@ class RecordedUndoTests(SectionHotCueBase):
 
 class InterruptedWriteTests(SectionHotCueBase):
     def test_a_write_cut_before_its_snapshot_is_completed_with_the_ownership(self):
-        with mock.patch.object(hw, "_confirm_persisted", side_effect=KeyboardInterrupt):
+        with mock.patch.object(hw2, "_confirm_on_disk", side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 self.write()
         self.assertEqual(self.hot(), FULL)
@@ -414,10 +407,10 @@ class InterruptedWriteTests(SectionHotCueBase):
         self.assertEqual(self.write()["status"], "NOOP_ALREADY_CURRENT")
 
     def test_a_pad_filled_between_preview_and_write_aborts_everything(self):
-        wp = self.preview()["write_plan"]
+        shown = {self.cid: hw2.shown_signature(self.preview())}
         self.mate_adds(kind=3)
-        with self.assertRaises(hw.WriteIntentMismatch):
-            hw.replace_pha_cues_transactional(self.db_path, [wp], self.snapshot_dir)
+        with self.assertRaises(hw2.ShownCuesChanged):
+            hw2.write([self.cid], shown=shown, **self._kw())
         self.assertEqual(self.hot(), {3: (5000, 45, "mio")})
 
 

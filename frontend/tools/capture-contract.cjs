@@ -80,9 +80,8 @@ async function main() {
     const w = await call('GET', `${API}/waveform-3band?key=${encodeURIComponent(t.key)}`)
     save({ name: 'waveform-3band--not-imported', state: 'not imported into Rekordbox', method: 'GET', url: `${API}/waveform-3band?key=${encodeURIComponent(t.key)}`, schema: 'ThreeBandWaveform', response: w, expectOk: false })
   }
-  // batch preview
+  // batch delete preview
   const keys = tracks.filter((t) => t.status === 'vigente').slice(0, 3).map((t) => t.key)
-  save({ name: 'preview-batch', state: '3 vigente tracks', method: 'POST', url: `${API}/preview`, request: { keys }, schema: 'BatchPreview', response: await call('POST', `${API}/preview`, { keys }) })
   save({ name: 'delete-preview-batch', state: '3 vigente tracks (read-only)', method: 'POST', url: `${API}/delete-preview-batch`, request: { keys }, schema: 'BatchDeletePreview', response: await call('POST', `${API}/delete-preview-batch`, { keys }) })
 
   // ---- the Dudas list: every kind, mixed ----
@@ -222,8 +221,6 @@ async function statesSection(tracks) {
   if (writable) {
     const pv = await call('POST', API + '/preview', { key: writable.key })
     const hashes = { [writable.key]: pv.json.stateHash }
-    const plan = await call('POST', API + '/write', { keys: [writable.key], previewHashes: hashes })
-    save({ name: 'write-plan', state: 'dry-run summary before writing (nothing written)', method: 'POST', url: API + '/write', request: { keys: [writable.key], previewHashes: hashes }, schema: 'WritePlan', response: plan })
     const done = await call('POST', API + '/write', { keys: [writable.key], previewHashes: hashes, confirm: true })
     save({ name: 'write-done', state: 'JUST WRITTEN to the sandbox master.db copy', method: 'POST', url: API + '/write', request: { keys: [writable.key], previewHashes: hashes, confirm: true }, schema: 'WriteDone', response: done, expectOk: !!(done.json && done.json.ok) })
     save({ name: 'last-write', state: 'right after a write: what "Deshacer la última escritura" would undo', method: 'GET', url: API + '/last-write', schema: 'LastWrite', response: await call('GET', API + '/last-write') })

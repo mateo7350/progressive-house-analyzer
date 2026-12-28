@@ -64,13 +64,8 @@ VALID_PLAN = {"blocked": False, "grid_offset_review": ON_GRID, "unified_phase": 
 
 
 class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.TestCase):
-    NEW_WRITER = False
-
     def setUp(self):
         super().setUp()
-        switch = mock.patch.dict(os.environ, {"PHA_NEW_WRITER": "1" if self.NEW_WRITER else "0"})
-        switch.start()
-        self.addCleanup(switch.stop)
         self.db_path, cleanup = dbcopy.make_copy()
         self.addCleanup(cleanup)
         self.store_dir = Path(tempfile.mkdtemp(prefix="pha_f17_store_"))
@@ -117,28 +112,11 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
             p.start()
             self.addCleanup(p.stop)
 
-        real_real_run, real_preview = hw.real_run, hw.preview_real_write  # captured BEFORE patching, so
+        self._stand_in_the_sandbox()
 
-        def fake_real_run(content_ids, **kwargs):          # the fakes never recurse into themselves
-            return real_real_run(content_ids, store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
-                                 db_path=self.db_path)
-
-        def fake_preview(content_ids, **kwargs):
-            return real_preview(content_ids, store_dir=self.store_dir, snapshot_dir=self.snapshot_dir,
-                                db_path=self.db_path)
-
-        self._patches2 = [mock.patch.object(api.hw, "real_run", side_effect=fake_real_run),
-                          mock.patch.object(api.hw, "preview_real_write", side_effect=fake_preview)]
-        for p in self._patches2:
-            p.start()
-            self.addCleanup(p.stop)
-
-        if self.NEW_WRITER:
-            self._stand_in_for_the_new_writer()
-
-    def _stand_in_for_the_new_writer(self):
-        """The same stubs for harm_write_v2's path: it resolves all the keys at once, writes through hw2.write() and
-        judges each track on the locked database."""
+    def _stand_in_the_sandbox(self):
+        """The writer works on the sandbox's copy and folders; the keys are resolved and judged without PHA's own plan
+        sources, which these tests are not about."""
         real_write = hw2.write
 
         def write_in_the_sandbox(content_ids, **kwargs):
@@ -153,10 +131,11 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
             p.start()
             self.addCleanup(p.stop)
 
-    def test_preview_without_confirm_never_changes_the_file(self):
+    def test_without_confirm_nothing_is_written(self):
         before = _sha256(self.db_path)
-        result = api.cmd_write({"keys": [self.content_id]})
-        self.assertTrue(result["confirmRequired"])
+        with self.assertRaises(api.ApiError) as cm:
+            api.cmd_write({"keys": [self.content_id]})
+        self.assertEqual(cm.exception.code, "CONFIRM_REQUIRED")
         self.assertEqual(_sha256(self.db_path), before)
 
     def _bypass_fingerprints(self):
@@ -212,10 +191,9 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
         with mock.patch.object(api, "_open_db", lambda: (types.SimpleNamespace(session=object()), None, (lambda: 0))), \
              mock.patch.object(api.sync, "_find_track", return_value=(None, None)), \
              mock.patch.object(api.hrv, "track_entry", return_value={"stateHash": "the-current-plan", "eligible": True}):
-            for confirm in (False, True):  # both phases refuse: what you SEE is what gets WRITTEN
-                with self.assertRaises(api.ApiError) as cm:
-                    api.cmd_write({"keys": [self.content_id], "confirm": confirm, "planFingerprints": {self.content_id: "the-plan-that-was-shown"}})
-                self.assertEqual(cm.exception.code, "PLAN_CHANGED")
+            with self.assertRaises(api.ApiError) as cm:  # what you SEE is what gets WRITTEN
+                api.cmd_write({"keys": [self.content_id], "confirm": True, "planFingerprints": {self.content_id: "the-plan-that-was-shown"}})
+            self.assertEqual(cm.exception.code, "PLAN_CHANGED")
         self.assertEqual(_sha256(self.db_path), before)
 
     def test_the_shown_plan_fingerprint_lets_the_write_through(self):
@@ -232,8 +210,7 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
         """The list trusts size and date; the write does not: it reads each chosen track's audio whole. Real
         fingerprints and real track_entry here, on a temp audio file and a copy of master.db."""
         self.assertNotEqual(hps.DEFAULT_STORE_DIR, ROOT / "data" / "harm_plans")
-        if self.NEW_WRITER:
-            self.entry_stub.stop()  # the real judgement of the track is what this case is about
+        self.entry_stub.stop()  # the real judgement of the track is what this case is about
         audio = self.store_dir / "track.wav"
         audio.write_bytes(b"A" * 4096)
         grid = [{"time_ms": i * 500, "beat_in_bar": i % 4 + 1} for i in range(40)]
@@ -257,8 +234,6 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
             audio.write_bytes(b"B" * 4096)
             os.utime(audio, ns=(date.st_atime_ns, date.st_mtime_ns))
             before = _sha256(self.db_path)
-            preview = api.cmd_write({"keys": [self.content_id], "planFingerprints": shown})
-            self.assertTrue(preview["confirmRequired"])  # size and date are the same: nothing read, nothing noticed
             with self.assertRaises(api.ApiError) as cm:
                 api.cmd_write({"keys": [self.content_id], "confirm": True, "planFingerprints": shown})
             self.assertEqual(cm.exception.code, "PLAN_CHANGED")
@@ -273,10 +248,6 @@ class CmdWriteRealIntegrationTests(ProductionPathsMustStayUntouched, unittest.Te
         result = api.cmd_write({"keys": [self.content_id], "confirm": True})
         self.assertEqual(result["writtenCount"], 1)
         self.assertNotEqual(_sha256(self.db_path), before)
-
-
-class CmdWriteWithTheNewWriterTests(CmdWriteRealIntegrationTests):
-    NEW_WRITER = True
 
 
 if __name__ == "__main__":
