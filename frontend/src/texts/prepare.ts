@@ -407,7 +407,7 @@ export const prepareTexts = {
     listo: 'Listo.',
     sinNombreFaltaMarcarUna: 'Sin nombre: falta marcar una transición vecina',
     rekordboxTodaviaNoGeneroEl: 'Rekordbox todavía no generó el análisis de forma de onda a color para este track: se ve la grilla y los cues, sin el relleno de la onda.',
-    lineaPunteadaNaranjaPrimerSonido: 'Línea punteada naranja: primer sonido audible. Línea punteada de acento: el primer cue propuesto (tu punto de referencia).',
+    lineaPunteadaNaranjaPrimerSonido: 'Línea punteada naranja: primer sonido audible. Arriba de la onda, un triángulo es un memory cue y un cuadrado con letra es donde empieza una sección.',
     arribaZoomConLaGrilla: 'Arriba: zoom con la grilla de compás y beat (acento = línea brillante y sólida, beat normal = tenue y punteada). Abajo: el track completo. Los cues muestran su color de Rekordbox. Tocá cualquiera de los dos carriles para saltar el reproductor ahí.',
     comoLeerLaFormaDe: 'Cómo leer la forma de onda',
     memoryCuesQueNoSon: 'memory cues que no son',

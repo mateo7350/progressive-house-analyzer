@@ -7,6 +7,7 @@
 // canvas-drawing code.
 import CDJWaveform, { type WaveformMode } from './CDJWaveform'
 import CDJOverview from './CDJOverview'
+import { DetailMarks, OverviewMarks } from './MarkStrip'
 import { fmtClock, fmtElapsed, type DeckState } from './mockData'
 import type { Marker } from './markers'
 import { T } from '../texts'
@@ -19,6 +20,8 @@ interface CDJScreenProps {
    * the zoomed waveform and the overview instead of/alongside the live
    * playhead. Undefined for the normal dual-deck POC (unaffected). */
   markers?: Marker[]
+  /** The screen may show memory cues: keep the strip above both rails, so turning them off moves nothing. */
+  markStrip?: boolean
   /** When true, hides live-playback decorations (playhead, viewport
    * rectangle, played-region dim) on both children. Defaults to false so
    * cdj-poc.html is unaffected. */
@@ -33,7 +36,7 @@ interface CDJScreenProps {
 const PX_PER_SECOND = 55
 const PLAYHEAD_RATIO = 0.27
 
-export default function CDJScreen({ deck, mode, isMaster, markers, minimal, onOverviewPointer }: CDJScreenProps) {
+export default function CDJScreen({ deck, mode, isMaster, markers, markStrip, minimal, onOverviewPointer }: CDJScreenProps) {
   return (
     <div style={{ background: '#1c1e22', border: '1px solid #2a2d33', borderRadius: 6, padding: 10 }}>
       {/* black in both modes, so its text has its own light colour: the app's is dark in light mode */}
@@ -92,7 +95,8 @@ export default function CDJScreen({ deck, mode, isMaster, markers, minimal, onOv
           </div>
         </div>
 
-        <div style={{ height: 85, marginTop: 6 }}>
+        {markStrip && <div style={{ marginTop: 6 }}><DetailMarks markers={markers ?? []} currentTimeSeconds={deck.currentTime} pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} /></div>}
+        <div style={{ height: 85, marginTop: markStrip ? 0 : 6 }}>
           <CDJWaveform
             source={deck.waveform}
             real={deck.real}
@@ -153,8 +157,11 @@ export default function CDJScreen({ deck, mode, isMaster, markers, minimal, onOv
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 8 }}>
           <div style={{ fontSize: 9, background: '#2a2d33', color: '#9a9ea5', padding: '3px 6px', borderRadius: 2, flex: 'none' }}>{T.djUi.cDJScreen.quantize12}</div>
-          <div style={{ flex: 1, height: 55 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {markStrip && <OverviewMarks markers={markers ?? []} durationSeconds={deck.real ? deck.real.meta.durationSeconds : deck.waveform.durationSeconds} onPointer={onOverviewPointer} />}
+            <div style={{ height: 55 }}>
             <CDJOverview source={deck.waveform} real={deck.real} currentTimeSeconds={deck.currentTime} mode={mode} pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} markers={markers} minimal={minimal} onOverviewPointer={onOverviewPointer} />
+            </div>
           </div>
           <div style={{ textAlign: 'right', flex: 'none' }}>
             <div style={{ fontSize: 9, color: '#8b8f97' }}>{T.djUi.cDJScreen.key}</div>

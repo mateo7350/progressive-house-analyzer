@@ -10,6 +10,8 @@ import { Plus, Trash2, Move, Save } from 'lucide-react'
 import { colors, pageContentStyle, waveMarker } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import CDJOverview from '../dj-ui/CDJOverview'
+import { OverviewMarks } from '../dj-ui/MarkStrip'
+import { MARK_STRIP_HEIGHT } from '../dj-ui/markStripHeight'
 import CueLegend, { cueHex } from '../mix-trainer/shared/CueLegend'
 import { loadRealTrackWaveform, type RealTrackWaveform } from '../data/realWaveformData'
 import { loadMemoryCueProjection, type MemoryCueProjection } from '../mix-trainer/games/game4/memoryCues'
@@ -131,14 +133,15 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
   const duration = real.meta.durationSeconds
 
   const markers: Marker[] = [
-    ...(cues?.cues ?? []).map((c): Marker => ({ timeSeconds: c.startSeconds, label: T.prepare.sectionGroundTruthEditor.cueQ(c.quadrature), color: cueHex(c.color), style: 'dashed' })),
+    ...(cues?.cues ?? []).map((c): Marker => ({ timeSeconds: c.startSeconds, label: T.prepare.sectionGroundTruthEditor.cueQ(c.quadrature), color: cueHex(c.color), shape: 'cue' })),
     ...sortedBoundaries.map(
-      (b): Marker => ({
+      (b, i): Marker => ({
         timeSeconds: grid.positions[b.halfQuadratureIndex]?.timeSeconds ?? 0,
         label: halfQuadratureIndexToLabel(b.halfQuadratureIndex),
         color: b.id === selectedId ? waveMarker.ideal : waveMarker.pivot,
-        style: 'dashed',
-        glow: b.id === selectedId ? 10 : 5,
+        shape: 'section',
+        letter: String(i + 1), // these sections have no pad: numbered as in the list below
+        selected: b.id === selectedId,
       }),
     ),
     ...(pendingIndex != null
@@ -238,7 +241,9 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
       </Button>
 
       <div style={{ marginBottom: 16, maxWidth: 900 }}>
-        <div data-section-waveform style={{ background: waveMarker.black, borderRadius: 6, padding: 8, height: 120 }}>
+        <div data-section-waveform style={{ background: waveMarker.black, borderRadius: 6, padding: 8, height: 120 + MARK_STRIP_HEIGHT.withSections }}>
+          <OverviewMarks markers={markers} sections durationSeconds={duration} onPointer={(fracX, phase) => (phase === 'down' || phase === 'move') && handlePointer(fracX)} />
+          <div style={{ height: 120 }}>
           <CDJOverview
             source={{ durationSeconds: duration, resolutionPerSecond: 0, sample: () => 0 }} // never sampled: `real` is drawn
             real={real}
@@ -250,6 +255,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
             markers={markers}
             onOverviewPointer={(fracX, phase) => (phase === 'down' || phase === 'move') && handlePointer(fracX)}
           />
+          </div>
         </div>
         {cues && <CueLegend />}
       </div>

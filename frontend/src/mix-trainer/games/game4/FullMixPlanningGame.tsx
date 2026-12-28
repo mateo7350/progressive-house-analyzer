@@ -230,8 +230,7 @@ function buildCueMarkers(data: FullMixTrackData): Marker[] {
     timeSeconds: cue.startSeconds,
     label: T.mixTrainer.game4FullMixPlanningGame.cueQ(cue.quadrature),
     color: cueHex(cue.color),
-    style: 'dashed',
-    glow: 6,
+    shape: 'cue',
   }))
 }
 
@@ -836,7 +835,7 @@ function FullMixPlanner({ active: _active = true }: Props) {
               <div style={{ fontSize: 10, color: colors.textFaint }}>{data.real.meta.key}</div>
             </div>
           </div>
-          <CDJScreen deck={deck} mode="threeBand" isMaster={side === 'A'} minimal markers={markers} />
+          <CDJScreen deck={deck} mode="threeBand" isMaster={side === 'A'} minimal markers={markers} markStrip />
         </div>
       )
       return (
@@ -909,10 +908,10 @@ function FullMixPlanner({ active: _active = true }: Props) {
 
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 480px' }}>
-            <CDJScreen deck={deckA} mode="threeBand" isMaster minimal markers={markersA} onOverviewPointer={pointerA ? (f, phase) => (phase === 'down' || phase === 'move') && pointerA(f) : undefined} />
+            <CDJScreen deck={deckA} mode="threeBand" isMaster minimal markers={markersA} markStrip onOverviewPointer={pointerA ? (f, phase) => (phase === 'down' || phase === 'move') && pointerA(f) : undefined} />
           </div>
           <div style={{ flex: '1 1 480px' }}>
-            <CDJScreen deck={deckB} mode="threeBand" isMaster={false} minimal markers={markersB} onOverviewPointer={pointerB ? (f, phase) => (phase === 'down' || phase === 'move') && pointerB(f) : undefined} />
+            <CDJScreen deck={deckB} mode="threeBand" isMaster={false} minimal markers={markersB} markStrip onOverviewPointer={pointerB ? (f, phase) => (phase === 'down' || phase === 'move') && pointerB(f) : undefined} />
           </div>
         </div>
         {!reconstructing && guidance.showMemoryCues && <CueLegend />}

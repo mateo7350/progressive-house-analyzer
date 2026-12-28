@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode
 import { colors, REKORDBOX_COLOR_HEX, SECTION_GREY, waveMarker } from '../app/theme'
 import CDJWaveform from '../dj-ui/CDJWaveform'
 import CDJOverview from '../dj-ui/CDJOverview'
+import { DetailMarks, OverviewMarks } from '../dj-ui/MarkStrip'
+import { MARK_STRIP_HEIGHT } from '../dj-ui/markStripHeight'
 import { silentWaveformSource, toRealTrackWaveform } from './reviewWaveformAdapter'
 import { audibleMarker, cdjDetailDragMs, cdjDetailMsAtX, cueMarkers, cueSectionSpans, gridMarkers, overviewMsAtFrac, sectionBands, type ReviewPreview, type ThreeBandWaveform, type WaveformMarker } from './reviewLogic'
 import { T } from '../texts'
@@ -81,9 +83,9 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
   onSeek?: (ms: number) => void
   /** The stretch a question is about: one bright span on both rails, over the plain cue-section display. */
   focusSpans?: RailSpan[]
-  /** While marking: the 5 named bands in neutral greys (instead of the cues' colour blocks - the cue MARKERS stay) and a line at each
-   * marked transition. Undefined = the waveform is exactly what it always was. */
-  sections?: { bands: ReturnType<typeof sectionBands>; marksMs: number[] }
+  /** While marking: the 5 named bands in neutral greys (instead of the cues' colour blocks - the cue MARKERS stay) and a square with
+   * its letter at each marked transition. Undefined = the waveform is exactly what it always was. */
+  sections?: { bands: ReturnType<typeof sectionBands>; marks: Array<{ ms: number; letter: string }> }
 }) {
   const real = useMemo(() => toRealTrackWaveform(entryKey, trackName, threeBand), [entryKey, trackName, threeBand])
   const source = useMemo(() => silentWaveformSource(real.meta.durationSeconds || 1), [real])
@@ -97,7 +99,7 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
   // CDJWaveform draws its own white playhead BEFORE the markers, so a bar accent (or cue) at the same x covered it
   // completely. The same white line again as the LAST marker keeps "where the audio is now" on top of everything.
   const sectionSpans2 = useMemo(() => (sections ? sections.bands.filter((b) => b.grey !== null).map((b) => ({ startSeconds: b.startMs / 1000, endSeconds: b.endMs / 1000, color: b.grey as string, opacity: 0.34 })) : null), [sections])
-  const sectionMks = useMemo((): WaveformMarker[] => (sections ? sections.marksMs.map((ms) => ({ timeSeconds: ms / 1000, label: '', color: waveMarker.section, style: 'solid' as const, glow: 9 })) : []), [sections])
+  const sectionMks = useMemo((): WaveformMarker[] => (sections ? sections.marks.map(({ ms, letter }) => ({ timeSeconds: ms / 1000, label: '', color: waveMarker.section, shape: 'section' as const, letter })) : []), [sections])
   const positionMks = useMemo(() => [{ timeSeconds: currentTimeSeconds, label: '', color: waveMarker.position, style: 'solid' as const, glow: 4 }], [currentTimeSeconds])
 
   // Drag-to-scrub (point 1): a continuous gesture, not just a click. The tap itself (pointerdown) still jumps to
@@ -131,6 +133,8 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
     onSeek(overviewMsAtFrac(frac, durationMs))
   } : undefined
 
+  const stripHeight = sections ? MARK_STRIP_HEIGHT.withSections : MARK_STRIP_HEIGHT.cues
+
   return (
     <div style={{ marginBottom: 12 }}>
       {!overviewOnly && <>
@@ -151,8 +155,10 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
         onPointerDown={handleDetailPointerDown}
         onPointerMove={handleDetailPointerMove}
         onPointerUp={handleDetailPointerUp}
-        style={{ height: 110, cursor: onSeek ? 'grab' : 'default', touchAction: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}
+        style={{ height: 110 + stripHeight, cursor: onSeek ? 'grab' : 'default', touchAction: 'none', border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}
       >
+        <DetailMarks markers={[...cueMks, ...sectionMks]} sections={!!sections} currentTimeSeconds={currentTimeSeconds} pxPerSecond={CDJ_PX_PER_SECOND} playheadRatio={CDJ_PLAYHEAD_RATIO} />
+        <div style={{ height: 110 }}>
         <CDJWaveform
           source={source}
           real={real}
@@ -165,10 +171,13 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
           markers={[...gridMks, ...cueMks, ...sectionMks, ...audibleMks, ...positionMks]}
           spans={sectionSpans2 ?? (focusSpans ? [...sectionSpans, ...focusSpans] : sectionSpans)}
         />
+        </div>
       </div>
       <div style={{ height: 6 }} />
       </>}
-      <div data-rail="overview" data-highlight={focusSpans?.map((s) => s.color).join(' ')} style={{ height: 64, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
+      <div data-rail="overview" data-highlight={focusSpans?.map((s) => s.color).join(' ')} style={{ height: 64 + stripHeight, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, overflow: 'hidden' }}>
+        <OverviewMarks markers={[...cueMks, ...sectionMks]} sections={!!sections} durationSeconds={real.meta.durationSeconds} onPointer={handleOverviewPointer} />
+        <div style={{ height: 64 }}>
         <CDJOverview
           source={source}
           real={real}
@@ -180,6 +189,7 @@ export default function Timeline({ entryKey, trackName, preview, phase, threeBan
           onOverviewPointer={handleOverviewPointer}
           spans={sectionSpans2 ?? focusSpans}
         />
+        </div>
       </div>
       {sections && durationMs > 0 && (
         // the named bands, to the same scale as the full-track rail right above (the canvas draws no text)

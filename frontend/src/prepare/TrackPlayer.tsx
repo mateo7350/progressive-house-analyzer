@@ -28,7 +28,7 @@ interface Props {
   entry: ReviewEntry
   preview: ReviewPreview | null
   stretch?: Stretch | null
-  sections?: { bands: ReturnType<typeof sectionBands>; marksMs: number[] } | undefined
+  sections?: { bands: ReturnType<typeof sectionBands>; marks: Array<{ ms: number; letter: string }> } | undefined
   onPlayingChange?: (playing: boolean) => void
   /** where the white line is, in seconds of the whole track */
   onSeconds?: (seconds: number) => void

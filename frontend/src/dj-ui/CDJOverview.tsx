@@ -285,7 +285,7 @@ export default function CDJOverview({ source, real, currentTimeSeconds, mode, px
     if (markers) {
       for (const marker of markers) {
         const x = Math.max(0, Math.min(w, (marker.timeSeconds / duration) * w))
-        drawMarker(ctx, x, h, marker)
+        if (!marker.shape) drawMarker(ctx, x, h, marker)
       }
     }
   }, [source, real, currentTimeSeconds, mode, pxPerSecond, playheadRatio, markers, minimal, spans])

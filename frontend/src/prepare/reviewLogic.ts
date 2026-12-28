@@ -328,6 +328,8 @@ export interface WaveformMarker {
   color: string
   style?: 'dashed' | 'solid'
   glow?: number
+  shape?: 'cue' | 'section'
+  letter?: string
 }
 
 // A near-white ACCENT_COLOR used to sit right next to CDJWaveform's own opaque-white playhead (#ffffff) - at only
@@ -371,7 +373,7 @@ export function gridMarkers(grid: Array<[number, number]>, phase: number, center
 export function cueMarkers(cues: Array<{ ms: number | null; index: number | null; color_label: string | null }>, colorForCue: (label: string | null) => string, selectedIndex: number | null = null): WaveformMarker[] {
   return cues
     .filter((c) => c.ms !== null)
-    .map((c) => ({ timeSeconds: (c.ms as number) / 1000, label: '', color: colorForCue(c.color_label), style: 'solid' as const, glow: c.index === selectedIndex ? 12 : 6 }))
+    .map((c) => ({ timeSeconds: (c.ms as number) / 1000, label: '', color: colorForCue(c.color_label), style: 'solid' as const, glow: c.index === selectedIndex ? 12 : 6, shape: 'cue' as const }))
 }
 
 /** One translucent block per proposed cue's section - from the cue to the next cue (the last one to the end of the
@@ -586,10 +588,11 @@ export type BatchForgetResultRow = { ok: true; key: string; forgottenAt: string 
 // ---------------------------------------------------------------- "Secciones": the 5 energy sections (Intro → Build Up → Main → Build Down → Outro)
 /** The 4 transitions between the 5 sections, in their FIXED order (the same one the backend validates - human_decisions_v1.SECCION_TIPOS). */
 export const SECTION_TRANSITIONS = [
-  { tipo: 'intro_buildup', label: T.prepare.reviewLogic.introBuildUp },
-  { tipo: 'buildup_main', label: T.prepare.reviewLogic.buildUpMain },
-  { tipo: 'main_builddown', label: T.prepare.reviewLogic.mainBuildDown },
-  { tipo: 'builddown_outro', label: T.prepare.reviewLogic.buildDownOutro },
+  // `pad`: the hot cue pad of the section that starts at this mark (section_hotcues_v1; A, the Intro, is the track's start)
+  { tipo: 'intro_buildup', label: T.prepare.reviewLogic.introBuildUp, pad: 'B' },
+  { tipo: 'buildup_main', label: T.prepare.reviewLogic.buildUpMain, pad: 'C' },
+  { tipo: 'main_builddown', label: T.prepare.reviewLogic.mainBuildDown, pad: 'D' },
+  { tipo: 'builddown_outro', label: T.prepare.reviewLogic.buildDownOutro, pad: 'E' },
 ] as const
 export type SectionTipo = (typeof SECTION_TRANSITIONS)[number]['tipo']
 const SECTION_NAMES = [T.prepare.reviewLogic.intro, T.prepare.reviewLogic.buildUp, T.prepare.reviewLogic.main, T.prepare.reviewLogic.buildDown, T.prepare.reviewLogic.outro] as const

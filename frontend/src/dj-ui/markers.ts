@@ -14,4 +14,9 @@ export interface Marker {
   /** Shadow blur radius in px. Defaults to 5 (matches every pre-existing
    * marker) if omitted. */
   glow?: number
+  /** A Rekordbox mark: drawn by MarkStrip above the waveform ('section' = square with `letter`, 'cue' = triangle),
+   * never as a line across it. Without it the marker is a plain line (playhead, pivots, the grid...). */
+  shape?: 'cue' | 'section'
+  letter?: string
+  selected?: boolean
 }

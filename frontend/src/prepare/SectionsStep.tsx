@@ -150,7 +150,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
   const durationMs = grid.length ? grid[grid.length - 1]![0] : 0
   const layer = useMemo(() => ({
     bands: sectionBands(draft, durationMs),
-    marksMs: SECTION_TRANSITIONS.flatMap((tr) => { const s = draft[tr.tipo]; return s.status === 'marcado' ? [s.ms] : [] }),
+    marks: SECTION_TRANSITIONS.flatMap((tr) => { const s = draft[tr.tipo]; return s.status === 'marcado' ? [{ ms: s.ms, letter: tr.pad }] : [] }),
   }), [draft, durationMs])
 
   return (

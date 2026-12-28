@@ -7,6 +7,8 @@ import { colors, waveBox, waveMarker } from '../app/theme'
 import { artistLabel } from '../app/trackLabel'
 import CDJWaveform from '../dj-ui/CDJWaveform'
 import CDJOverview from '../dj-ui/CDJOverview'
+import { DetailMarks, OverviewMarks } from '../dj-ui/MarkStrip'
+import { MARK_STRIP_HEIGHT } from '../dj-ui/markStripHeight'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from '../prepare/ScrubbablePlayer'
 import { reviewApi } from '../prepare/reviewApi'
 import { silentWaveformSource, toRealTrackWaveform } from '../prepare/reviewWaveformAdapter'
@@ -144,7 +146,9 @@ export default function TrackDetail({ row, questions, playlists, preview, previe
       {waveKey && !waveError && (
         <>
           <div data-rail="detail" onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null }}
-            style={{ ...box(84), marginTop: 10, cursor: 'grab', touchAction: 'none' }}>
+            style={{ ...box(84 + MARK_STRIP_HEIGHT.cues), marginTop: 10, cursor: 'grab', touchAction: 'none' }}>
+            <DetailMarks markers={cueMks} currentTimeSeconds={seconds} pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} />
+            <div style={{ height: 84 }}>
             {threeBand ? (
               <CDJWaveform source={source} real={real} currentTimeSeconds={seconds} beatTimes={beatTimes} phraseSegments={[]} mode="threeBand"
                 pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} spans={spans}
@@ -152,12 +156,16 @@ export default function TrackDetail({ row, questions, playlists, preview, previe
             ) : (
               <div role="status" data-wave-loading style={{ height: '100%', display: 'grid', placeItems: 'center', color: waveBox.text }}>{t.cargandoOnda}</div>
             )}
+            </div>
           </div>
-          <div data-rail="overview" style={{ ...box(40), marginTop: 4 }}>
+          <div data-rail="overview" style={{ ...box(40 + MARK_STRIP_HEIGHT.cues), marginTop: 4 }}>
+            <OverviewMarks markers={cueMks} durationSeconds={real.meta.durationSeconds} onPointer={(frac) => seek(overviewMsAtFrac(frac, duration * 1000))} />
+            <div style={{ height: 40 }}>
             {threeBand && (
               <CDJOverview source={source} real={real} currentTimeSeconds={seconds} mode="threeBand" pxPerSecond={PX_PER_SECOND}
                 playheadRatio={PLAYHEAD_RATIO} markers={cueMks} onOverviewPointer={(frac: number) => seek(overviewMsAtFrac(frac, duration * 1000))} />
             )}
+            </div>
           </div>
           {threeBand && !threeBand.available && <Notice kind="warn" style={{ fontSize: 12 }}>{T.library.trackDetail.rekordboxTodaviaNoGeneroLa}</Notice>}
         </>

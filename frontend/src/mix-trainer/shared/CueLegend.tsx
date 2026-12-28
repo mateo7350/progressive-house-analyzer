@@ -14,7 +14,7 @@ export default function CueLegend() {
       <span>{T.mixTrainer.cueLegend.memoryCues}</span>
       {COLORS.map((c) => (
         <span key={c.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
-          <span style={{ width: 9, height: 9, borderRadius: 2, background: c.hex }} />
+          <span style={{ width: 0, height: 0, borderLeft: '4.5px solid transparent', borderRight: '4.5px solid transparent', borderTop: `7px solid ${c.hex}` }} />
           {c.keys ?? (c.name === 'PINK' ? T.mixTrainer.cueLegend.voz : T.mixTrainer.cueLegend.neutro)}
         </span>
       ))}

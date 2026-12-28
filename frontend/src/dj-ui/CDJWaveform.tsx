@@ -398,7 +398,7 @@ export default function CDJWaveform({
       for (const marker of markers) {
         const x = playheadX + (marker.timeSeconds - currentTimeSeconds) * pxPerSec
         if (x < 0 || x > cssWidth) continue
-        drawMarker(ctx, x, waveHeight, marker)
+        if (!marker.shape) drawMarker(ctx, x, waveHeight, marker)
       }
     }
   }, [source, real, currentTimeSeconds, beatTimes, phraseSegments, mode, pxPerSecond, playheadRatio, markers, minimal, spans])
