@@ -36,7 +36,7 @@ interface Props {
   onBack: () => void
   onOpen: (key: string) => void
   onUndone: () => void
-  /** «Ver qué me falta». */
+  /** «Ver pendientes». */
   onMissing: () => void
   /** tracks PHA is still preparing: they appear here, unmarked, when done */
   preparing: number
@@ -295,7 +295,7 @@ export default function WriteScreen({ tracks, preparing, nothingNewWritten, revi
       {nothing && run.at !== 'done' && (
         <section data-write-empty style={{ border: `1px dashed ${colors.buttonBorder}`, borderRadius: 14, padding: '56px 28px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>{t.vacio}</h2>
-          <Button data-write-missing onClick={onMissing}>{t.verQueFalta}</Button>
+          <Button data-write-missing onClick={onMissing}>{t.verPendientes}</Button>
         </section>
       )}
 

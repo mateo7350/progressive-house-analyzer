@@ -7,9 +7,9 @@
 2. **Importá** (con Rekordbox cerrado): **Biblioteca → + Agregar archivos** (o **Descubrir → Descargar de tu colección**): título, artista, estrellas, color y **Playlist de destino** (o *Decidir después*) → **Confirmar**. PHA lo manda **solo** a Rekordbox; si está abierto queda «Pendiente de que cierres Rekordbox» y reintenta.
 3. **Abrí Rekordbox** y esperá a que analice el track (aparece la onda y el BPM). Después **cerralo**.
 4. **Preparar → Archivos sin analizar → Analizar todos** (o tildá y **Analizar seleccionados**). No escribe en Rekordbox. El plan de cues se arma solo, de a un track (unos 2 minutos cada uno), con la app abierta; mientras tanto el track figura como «PHA está preparando», no como error.
-5. **Preparar** muestra tres números, en tracks:
-   - **Te falta a vos**: cada fila dice qué falta y tiene un botón. Cuatro pasos por track: **Analizado → Secciones → Dudas → Escrito**.
-   - **Listos para escribir**: no te necesitan; esperan el botón de escribir.
+5. **Preparar** muestra tres grupos, con cuántos tracks hay en cada uno:
+   - **Pendientes**: cada fila dice qué falta y tiene un botón. Cuatro pasos por track: **Analizado → Secciones → Dudas → Escrito**.
+   - **Listos para escribir**: sin pendientes; solo falta escribirlos.
    - **Completos**: no falta nada.
    Al abrir un track ves **solo el paso en el que está**. Lo demás está en el menú **⋯** (arriba a la derecha): quitar un cue, **Qué decidió PHA**, cambiar las secciones y sacar el track.
 6. **Secciones: obligatorias antes de escribir.** Escuchá (**Espacio**, **← →** saltan 8 compases) y marcá dónde empieza cada parte con **Marcar acá** (**1–4**); si el track no la tiene, **No tiene** (**N**). **Guardar y seguir** (hasta ahí son borrador). Van a **hot cues**: A Intro, B Build Up, C Main, D Build Down, E Outro. Sin las cuatro, el track no se escribe ni entra en las playlists de loops.

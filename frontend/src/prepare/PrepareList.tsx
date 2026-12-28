@@ -34,7 +34,7 @@ interface Props {
   onTab: (tab: ListTab) => void
   falta: Row[]
   completos: Row[]
-  /** «Te falta» as it was when the list was last on screen, and the tracks that are finished now */
+  /** «Pendientes» as it was when the list was last on screen, and the tracks that are finished now */
   before: Row[]
   finished: ReadonlySet<string>
   errors: Row[]
@@ -141,7 +141,7 @@ export default function PrepareList(p: Props) {
   return (
     <div data-prepare-list style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        {count('falta', t.teFaltaAVos, p.falta.length, () => p.onTab('falta'))}
+        {count('falta', t.pendientes, p.falta.length, () => p.onTab('falta'))}
         {count('listos', t.listosParaEscribir, p.readyCount, p.onReady)}
         {count('completos', t.completos, p.completos.length, () => p.onTab('completos'))}
       </div>
@@ -188,7 +188,7 @@ export default function PrepareList(p: Props) {
             {p.tab === 'falta' && p.falta.length > 0 && <Button kind="primary" data-start-first style={{ minHeight: 44, padding: '0 20px' }} onClick={() => p.onOpen(p.falta[0]!.entry.key)}>{t.empezarPorElPrimero}</Button>}
           </div>
           {rows.length === 0 && !(closing && p.tab === 'falta') ? (
-            <div data-empty style={{ ...faint, padding: '18px 4px' }}>{p.query || p.playlist !== ALL_GROUP ? t.nadaCoincide : p.tab === 'falta' ? t.nadaTeFalta : t.nadaCompleto}</div>
+            <div data-empty style={{ ...faint, padding: '18px 4px' }}>{p.query || p.playlist !== ALL_GROUP ? t.nadaCoincide : p.tab === 'falta' ? t.sinPendientes : t.nadaCompleto}</div>
           ) : (
             table(rows, p.tab)
           )}

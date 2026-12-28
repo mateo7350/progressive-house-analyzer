@@ -46,7 +46,7 @@ test('Biblioteca: search, the «Filtrar» menu and «Releer Rekordbox»', async 
 
   // by where they stand: each choice shows only tracks that say so, and together they never show more than all
   let shown = 0
-  for (const [item, status] of [['Te falta a vos', /^(?!Listo|Completo|No está)/], ['Listos para escribir', /^Listo para escribir/], ['Completos', /^Completo/]] as const) {
+  for (const [item, status] of [['Pendientes', /^(?!Listo|Completo|No está)/], ['Listos para escribir', /^Listo para escribir/], ['Completos', /^Completo/]] as const) {
     await filter(page, item)
     await expect(page.locator('[data-filter]')).toContainText('Filtrar · 1')
     const states = await page.locator('[data-track-row] [data-status]').allInnerTexts()

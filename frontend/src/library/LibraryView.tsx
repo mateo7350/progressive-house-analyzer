@@ -42,7 +42,7 @@ import { Folding } from '../app/ui/Folding'
 // track that never went through Discover's import ("importado" must never be confused with "no data").
 const REKORDBOX_STATUS_LABEL: Record<string, string> = { imported: T.library.libraryView.importado, sent_pending_analysis: T.library.libraryView.enviado, analyzed: T.library.libraryView.analizado }
 
-const STATUS_FILTERS: Array<[StatusFilter, string]> = [[null, T.library.biblio.todos], ['falta', T.library.biblio.teFaltaAVos], ['listos', T.library.biblio.listos], ['completos', T.library.biblio.completos]]
+const STATUS_FILTERS: Array<[StatusFilter, string]> = [[null, T.library.biblio.todos], ['falta', T.library.biblio.pendientes], ['listos', T.library.biblio.listos], ['completos', T.library.biblio.completos]]
 
 /** Orders the table's headers do not offer. The date starts with the newest. */
 const MENU_SORTS: Array<[SortColumn | null, string]> = [

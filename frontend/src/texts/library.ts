@@ -3,7 +3,7 @@
 
 export const libraryTexts = {
   libraryPlaylists: {
-    teFaltaAVos: 'Te falta a vos',
+    pendientes: 'Pendientes',
     faltanSecciones: 'Faltan secciones',
     faltanDudas: 'Faltan dudas',
     grillaCorrida: 'Grilla corrida',
@@ -145,7 +145,7 @@ export const libraryTexts = {
     filtrosPuestos: (n: number) => `Filtrar · ${n}`,
     estado: 'Estado',
     todos: 'Todos',
-    teFaltaAVos: 'Te falta a vos',
+    pendientes: 'Pendientes',
     listos: 'Listos para escribir',
     completos: 'Completos',
     agregados: 'Agregados',

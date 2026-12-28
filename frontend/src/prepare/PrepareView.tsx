@@ -59,7 +59,7 @@ export default function PrepareView({ review, dudas }: { review: ReviewState; du
   const falta = [...faltaByStep].sort((a, b) => (place.get(a.entry.key) ?? place.size) - (place.get(b.entry.key) ?? place.size))
   useEffect(() => { shown.current = { filter, keys: onList ? falta.map((r) => r.entry.key) : [] } })
 
-  // what «Te falta» showed last: a track that has finished since then is seen leaving when the list comes back
+  // what «Pendientes» showed last: a track that has finished since then is seen leaving when the list comes back
   const lastFalta = useRef<Row[]>([])
   useEffect(() => { if (onList) lastFalta.current = falta })
   const finished = new Set(scoped.filter((r) => r.progress.group === 'listos' || r.progress.group === 'completos').map((r) => r.entry.key))

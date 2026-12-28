@@ -129,7 +129,7 @@ export function actionText(p: Progress): string {
   }
 }
 
-/** «Te falta» as it is now, plus - each where it was - the rows that have finished since it was last on screen, so they can
+/** «Pendientes» as it is now, plus - each where it was - the rows that have finished since it was last on screen, so they can
  *  be seen leaving. A row that is gone for any other reason (a filter, taking the track out) is not brought back. */
 export function withDeparted<R>(before: readonly R[], now: readonly R[], keyOf: (row: R) => string, finished: ReadonlySet<string>): R[] {
   const here = new Set(now.map(keyOf))
