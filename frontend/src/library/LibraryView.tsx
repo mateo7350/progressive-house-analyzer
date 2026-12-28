@@ -342,13 +342,15 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
                 onSelect={choose}
                 loops={{ folderId: view?.loopsFolderId ?? null, ids: new Set(view?.loopPlaylistIds ?? []), open: false, count: view?.loopPlaylistIds?.length || 6 }}
                 onLoops={() => { setPicked([]); setOpenKey(null); setScreen('loops') }}
-                onNew={view ? () => { setCreatingIn(null); setCreating((v) => (v === 'rail' ? null : 'rail')) } : null}
+                onNew={view ? {
+                  folder: () => { setCreating(null); setFolderAction({ kind: 'new' }) },
+                  playlist: () => { setCreatingIn(null); setCreating('rail') },
+                } : null}
                 newPanel={creating === 'rail' && view ? (
                   <NewPlaylistPanel key={creatingIn ?? 'root'} view={view} contentIds={[]} initialParentId={creatingIn} style={{ left: 0, top: '100%', marginTop: 8 }} onClose={() => setCreating(null)}
                     onCreated={(id) => { readViewAgain(); setPlaylist(PLAYLIST_PREFIX + id) }} />
                 ) : null}
                 folderItems={folderItems}
-                onNewFolder={view ? () => { setCreating(null); setFolderAction({ kind: 'new' }) } : null}
               />
             )}
             <div style={{ flex: 1, minWidth: 0 }}>

@@ -1,5 +1,5 @@
 // The left column: Rekordbox's own playlist tree (folders and playlists, in its order), then PHA's own groups for
-// what is not in Rekordbox yet, and «Nueva playlist» and «Nueva carpeta» at the foot. A folder folds and has its own
+// what is not in Rekordbox yet, and «Nueva» at the foot (a folder or a playlist). A folder folds and has its own
 // menu; PHA's «Loops» has neither. Without Rekordbox's tree (it could not be read) the
 // playlists PHA knows are listed. PHA's «Loops» folder is one line that opens the loops screen; the mark slides to the
 // chosen line.
@@ -38,7 +38,7 @@ function FolderRow({ name, depth, open, onFold, items }: { name: string; depth: 
   )
 }
 
-export default function PlaylistTree({ tree, others, total, pending, selected, onSelect, loops, onLoops, onNew, newPanel, folderItems, onNewFolder }: {
+export default function PlaylistTree({ tree, others, total, pending, selected, onSelect, loops, onLoops, onNew, newPanel, folderItems }: {
   tree: TreeItem[]
   others: RailItem[]
   /** undefined while there is no number yet */
@@ -50,11 +50,10 @@ export default function PlaylistTree({ tree, others, total, pending, selected, o
   loops: { folderId: string | null; ids: ReadonlySet<string>; open: boolean; count: number }
   onLoops: () => void
   /** null = Rekordbox's playlists could not be read: nothing can be created */
-  onNew: (() => void) | null
+  onNew: { folder: () => void; playlist: () => void } | null
   newPanel: ReactNode
   /** what a folder's menu offers; empty = it has none */
   folderItems: (id: string) => MenuItem[]
-  onNewFolder: (() => void) | null
 }) {
   const t = T.library.biblio
   // PHA's own loop playlists stay folded unless the person is looking at them
@@ -88,14 +87,13 @@ export default function PlaylistTree({ tree, others, total, pending, selected, o
       ))}
       {pending > 0 && <Row label={T.library.playlistTree.sinAnalizarTodavia} count={pending} active={!loops.open && selected === 'pending'} onClick={() => onSelect('pending')} />}
       {onNew && (
-        <button type="button" className="pha-rail-item" onClick={onNew} style={{ marginTop: 8, color: colors.text, fontWeight: 700 }}>
-          <Plus size={16} aria-hidden />{t.nuevaPlaylist}
-        </button>
-      )}
-      {onNewFolder && (
-        <button type="button" className="pha-rail-item" onClick={onNewFolder} style={{ color: colors.text, fontWeight: 700 }}>
-          <Plus size={16} aria-hidden />{T.library.playlists.nuevaCarpeta}
-        </button>
+        // at the foot of a list that can be longer than the window: it opens upwards
+        <Menu up left kind="text" className="pha-rail-item" data-new style={{ marginTop: 8, justifyContent: 'flex-start' }}
+          label={T.library.playlists.nueva} trigger={<><Plus size={16} aria-hidden />{T.library.playlists.nueva}</>}
+          items={[
+            { id: 'carpeta', label: T.library.playlists.nuevaCarpeta, onSelect: onNew.folder },
+            { id: 'playlist', label: t.nuevaPlaylist, onSelect: onNew.playlist },
+          ]} />
       )}
       {newPanel}
     </nav>

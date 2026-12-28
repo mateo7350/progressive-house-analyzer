@@ -40,7 +40,7 @@ function List({ ref, label, className, onKeyDown, children }: { ref: Ref<HTMLDiv
   )
 }
 
-/** The app's menu: a button and what it opens. Arrows move, Escape closes and gives the focus back to the button. */
+/** The app's menu: a button and what it opens. Arrows move; Escape and choosing give the focus back to the button. */
 export function Menu({ label, trigger, items, up, left, kind, ...rest }: { label: string; trigger: ReactNode; items: MenuItem[]; up?: boolean; left?: boolean; kind?: 'primary' | 'secondary' | 'text' } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -70,7 +70,7 @@ export function Menu({ label, trigger, items, up, left, kind, ...rest }: { label
               <Fragment key={id}>
                 {heading && <div className="pha-menu-heading" role="presentation">{heading}</div>}
                 {separated && <div className="pha-menu-line" role="separator" />}
-                <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} data-menu={id} className="pha-menu-item" onClick={() => { setOpen(false); onSelect() }}>
+                <button type="button" role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} data-menu={id} className="pha-menu-item" onClick={() => { setOpen(false); button.current?.focus({ preventScroll: true }); onSelect() }}>
                   {checked !== undefined && <span className="pha-menu-check">{checked && <Check size={14} aria-hidden />}</span>}
                   {Icon && <Icon size={14} />}{detail ? <span className="pha-menu-two">{text}<small>{detail}</small></span> : text}
                   {count !== undefined && <span className="pha-menu-count">{count}</span>}

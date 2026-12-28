@@ -260,9 +260,31 @@ test('Biblioteca · «Nueva playlist»: name rule, folder, empty or with the cho
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, playlistId: '999', name: body.name, parentId: body.parentId ?? 'root', order: body.order, backup: 'stand-in' }) })
   })
   await openWarm(page)
-  await page.getByRole('button', { name: 'Nueva playlist' }).click()
   const panel = page.locator('[data-new-playlist]')
   const create = panel.getByRole('button', { name: 'Crear en Rekordbox' })
+
+  // one button for both: its menu closes with Escape and with a click outside, and works with the keyboard
+  const add = page.locator('[data-playlist-rail] [data-new]')
+  const items = page.getByRole('menu', { name: 'Nueva' }).getByRole('menuitem')
+  await add.click()
+  await expect(items).toHaveText(['Nueva carpeta', 'Nueva playlist'])
+  await page.keyboard.press('Escape')
+  await expect(items).toHaveCount(0)
+  await expect(add).toBeFocused()
+  await add.click()
+  await page.mouse.click(1, 1)
+  await expect(items).toHaveCount(0)
+  await add.press('Enter')
+  await expect(items.first()).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(panel.getByLabel('Nombre')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await expect(add).toBeFocused()
+
+  await add.click()
+  await items.filter({ hasText: 'Nueva playlist' }).click()
   await expect(create, 'no name yet').toBeDisabled()
 
   const name = panel.getByLabel('Nombre')
@@ -499,7 +521,11 @@ test('Biblioteca · carpetas y «Agregar tracks» with the real Python: a new pl
   const dialogSubmit = page.locator('[data-folder-dialog] button[type=submit]')
   await openWarm(page)
 
-  await rail.getByRole('button', { name: 'Nueva playlist' }).click()
+  const addNew = async (what: string): Promise<void> => {
+    await rail.locator('[data-new]').click()
+    await page.getByRole('menu', { name: 'Nueva' }).getByRole('menuitem', { name: what }).click()
+  }
+  await addNew('Nueva playlist')
   await page.locator('[data-new-playlist] input').fill(playlist)
   await page.locator('[data-new-playlist] button[type=submit]').click()
   await expect(page.locator('[data-new-playlist-saved]')).toBeVisible({ timeout: 120_000 })
@@ -516,7 +542,7 @@ test('Biblioteca · carpetas y «Agregar tracks» with the real Python: a new pl
   await expect(rows(page)).toHaveCount(2, { timeout: 120_000 })
   await expect(page.locator('[data-playlist-status=ok]')).toContainText('Sincronizada', { timeout: 60_000 })
 
-  await rail.getByRole('button', { name: 'Nueva carpeta' }).click()
+  await addNew('Nueva carpeta')
   await page.locator('[data-folder-dialog] input').fill(folder)
   await dialogSubmit.click()
   await expect(folderMenu(folder)).toBeVisible({ timeout: 120_000 })

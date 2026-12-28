@@ -314,6 +314,7 @@ export const libraryTexts = {
     nuevaAdentro: 'Nueva playlist adentro',
     borrarCarpeta: 'Borrar carpeta…',
     nuevaCarpeta: 'Nueva carpeta',
+    nueva: 'Nueva',
     nombreDe: (name: string) => `Nombre de «${name}»`,
     notaEscritura: 'Rekordbox tiene que estar cerrado. PHA hace una copia antes.',
     crear: 'Crear en Rekordbox',
