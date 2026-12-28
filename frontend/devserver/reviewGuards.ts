@@ -36,6 +36,9 @@ export const MESSAGES_ES = {
 
 const ERROR_STATUS: Record<string, number> = {
   REKORDBOX_OPEN: 409,
+  BUSY: 409,
+  NO_COPY: 409,
+  COPY_DAMAGED: 409,
   BLOCKED: 409,
   NOT_IN_REKORDBOX: 409,
   UNKNOWN_TRACK: 404,
@@ -330,6 +333,7 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'playlist-view' && method === 'GET') return safe('playlist-view', {})
       if (route === 'health' && method === 'GET') return safe('health', {})
       if (route === 'loop-playlists-state' && method === 'GET') return safe('loop-playlists-state', {})
+      if (route === 'start-over-state' && method === 'GET') return safe('start-over-state', {})
       if (route === 'last-write' && method === 'GET') return safe('last-write', {})
       if (route === 'rekordbox-open' && method === 'GET') return safe('rekordbox-open', {})
       // the steps of the write that is running (no Python: it is busy writing)
@@ -505,6 +509,15 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         if (!expectedOk) return bad
         if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNoSeEscribieronLoops } }
         return safe('loop-playlists-write', { expected: exp, ...extra, confirm: true })
+      }
+      if (route === 'start-over') {
+        // Empties PHA's own data (never Rekordbox). Only the typed word is forwarded; Python compares it.
+        if (typeof body.confirm !== 'string' || body.confirm.length > 20) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionNoSeVacio } }
+        return safe('start-over', { confirm: body.confirm })
+      }
+      if (route === 'start-over-back') {
+        if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionNoSeVacio } }
+        return safe('start-over-back', { confirm: true })
       }
       if (route === 'forget-batch') {
         const keys = validateKeyList(body.keys)

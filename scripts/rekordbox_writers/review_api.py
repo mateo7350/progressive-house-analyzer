@@ -41,6 +41,7 @@ import playlist_folders_v1 as pfo  # noqa: E402
 import loop_playlists_api_v1 as lpa  # noqa: E402
 import loop_playlists_decisions_v1 as lpd  # noqa: E402
 import loop_playlists_write_v1 as lpw  # noqa: E402
+import start_over_v1 as sov  # noqa: E402
 import forgotten_tracks as ft  # noqa: E402
 from bar_positions import Locator  # noqa: E402
 from review_flags import compute_flags  # noqa: E402
@@ -1460,6 +1461,33 @@ def cmd_playlist_folders(req: dict) -> dict:
     return {"ok": True, "folderId": report.get("folder_id"), "moved": report["moved"], "carried": carried, "backup": report["backup"]}
 
 
+def _start_over(run) -> dict:
+    """Runs one of start_over_v1's two changes and words its refusals. Neither one opens Rekordbox."""
+    t = TXT.review_api
+    try:
+        done = run()
+    except sov.StartOverError as exc:
+        plain = {"CONFIRM_REQUIRED": t.ec_falta_confirmacion, "BUSY": t.ec_ocupado, "NO_COPY": t.ec_sin_copia}
+        detailed = {"COPY_FAILED": t.ec_copia_fallo, "COULD_NOT_EMPTY": t.ec_no_se_pudo_vaciar, "COPY_DAMAGED": t.ec_copia_danada}
+        raise ApiError(exc.code, plain.get(exc.code) or detailed[exc.code] + exc.detail) from exc
+    _reset_plans_cache()
+    return {"ok": True, **done}
+
+
+def cmd_start_over_state(req: dict) -> dict:
+    return {"ok": True, **sov.status()}
+
+
+def cmd_start_over(req: dict) -> dict:
+    """«Empezar de cero»: needs `confirm` to be the word the person typed."""
+    return _start_over(lambda: sov.start_over(str(req.get("confirm") or "")))
+
+
+def cmd_start_over_back(req: dict) -> dict:
+    """«Volver a como estaba»: needs confirm:true."""
+    return _start_over(lambda: sov.go_back(req.get("confirm") is True))
+
+
 def _loop_playlists_now(playlist_view: dict | None = None) -> tuple[dict, dict, set[str], str | None]:
     """The loop data (made now if missing or older than its plan) joined with what is live: sections, added date, which
     tracks Rekordbox has. Reads Rekordbox and the plans; writes only the loop data cache."""
@@ -1541,6 +1569,7 @@ COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd
             "delete-preview-batch": cmd_delete_preview_batch, "delete-batch": cmd_delete_batch, "forget-batch": cmd_forget_batch, "playlist-edit": cmd_playlist_edit, "playlist-create": cmd_playlist_create, "playlist-add": cmd_playlist_add, "playlist-folders": cmd_playlist_folders, "loop-playlists-state": cmd_loop_playlists_state, "loop-playlists-decide": cmd_loop_playlists_decide, "loop-playlists-write": cmd_loop_playlists_write,
             "waveform-3band": cmd_waveform_3band, "playlist-view": cmd_playlist_view, "unanalyzed-tracks": cmd_unanalyzed_tracks,
             "question-list": cmd_question_list,
+            "start-over-state": cmd_start_over_state, "start-over": cmd_start_over, "start-over-back": cmd_start_over_back,
             "playlists": cmd_playlists}
 
 

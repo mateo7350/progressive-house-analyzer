@@ -49,6 +49,7 @@ La app puede dejar **un proceso de Python siempre abierto** para las consultas d
 - Decisiones y respuestas de la versión vieja: `data\review_decisions\` y `data\vocal_answers\` (solo historia).
 - Resultados de cada escritura: `output\rekordbox_sync_ui_v1\`.
 - Chequeo del sistema: **Ajustes → Revisar el sistema** (venv, ffmpeg, master.db, Rekordbox cerrado, espacio, copias acumuladas).
+- **Empezar de cero** (para cargar música nueva): **Ajustes → Empezar de cero…** y escribís EMPEZAR. Vacía lo que PHA recuerda de tu música (no toca Rekordbox, tus archivos ni tu configuración; lo que siga en Rekordbox aparece *sin analizar*). Antes guarda una copia en `data\_empezar_de_cero\`; para volver: **Ajustes → Volver a como estaba**. Al escribir los loops, «Loops» se llena (o se crea de nuevo) con la música nueva.
 
 ## Qué NO hacer
 - **No escribas con Rekordbox abierto** (ni con su Agent): la app lo bloquea, pero si lo fuerzan otros medios se puede corromper la biblioteca.

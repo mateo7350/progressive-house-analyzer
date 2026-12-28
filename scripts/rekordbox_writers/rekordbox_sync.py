@@ -46,6 +46,8 @@ OLD_LIBRARY = ROOT / "output" / "memory_cue_library_preparation_v1" / "full_froz
 NEW_LIBRARY = ROOT / "data" / "new_library_analysis"
 DEV_PROJECTION = ROOT / "output" / "memory_cue_projection_v1" / "summary.json"
 DEV_WRITE_PLAN = ROOT / "output" / "mvp_end_to_end_dryrun_v1" / "rekordbox_write_plan.json"
+# exists = mate started over (start_over_v1): the frozen lists of the old library under output/ are no longer part of PHA
+STARTED_OVER = ROOT / "data" / "started_over.json"
 from pha_cue_identity_v1 import PHA_RE  # noqa: E402,F401 - the ONE definition lives in pha_cue_identity_v1; same name kept for callers/tests
 _LABEL_BY_INT = {v: k for k, v in MEMORY_CUE_COLOR_BY_LABEL.items()}
 
@@ -97,6 +99,8 @@ def _old_plan(r: dict) -> dict:
 
 def plans_from_old_library_all(summary_path: Path = OLD_LIBRARY) -> list[dict]:
     """Review view: ALL tracks of the old library, including the ones the frozen prep marked for manual review."""
+    if Path(summary_path) == OLD_LIBRARY and STARTED_OVER.is_file():
+        return []
     rows = json.loads(Path(summary_path).read_text(encoding="utf-8"))["tracks"]
     return [_old_plan(r) for r in rows]
 
@@ -104,6 +108,8 @@ def plans_from_old_library_all(summary_path: Path = OLD_LIBRARY) -> list[dict]:
 def plans_from_dev_projection(summary_path: Path = DEV_PROJECTION, plan_path: Path = DEV_WRITE_PLAN) -> list[dict]:
     """The 5 dev tracks (Rezident, Lane 8, M.O.S., ...): cues from the projection, DB row from the MVP plan."""
     if not Path(summary_path).is_file() or not Path(plan_path).is_file():
+        return []
+    if Path(summary_path) == DEV_PROJECTION and STARTED_OVER.is_file():
         return []
     proj = json.loads(Path(summary_path).read_text(encoding="utf-8"))["tracks"]
     by_id = {t["id"]: t for t in json.loads(Path(plan_path).read_text(encoding="utf-8"))["tracks"]}

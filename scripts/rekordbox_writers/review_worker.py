@@ -41,6 +41,7 @@ ALLOWED_COMMANDS = frozenset({
     "health",
     "preview", "delete-preview-batch", "waveform-3band", "unanalyzed-tracks", "review-list",
     "question-list", "playlists", "playlist-view", "loop-playlists-state", "write-screen", "rekordbox-open",
+    "start-over-state",
 })
 
 

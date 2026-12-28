@@ -206,6 +206,55 @@ class LoopPlaylistsWriteTests(unittest.TestCase):
             self._write({0: ["A", "B"]})
         self.assertEqual(cm.exception.code, "FOLDER_GONE")
 
+    def _start_over(self):
+        """What start_over_v1 leaves of the loops: the ids, nothing written, fresh."""
+        state = lw.load_state(self.state_dir)
+        lw.save_state({"folder_id": state["folder_id"], "playlists": state["playlists"], "names": state.get("names", {}),
+                       "written": {}, "written_at": None, "fresh": True}, self.state_dir)
+
+    def test_after_starting_over_the_playlists_are_filled_again_whatever_they_hold(self):
+        first = self._write({0: ["A", "B"], 1: ["C"]})
+        ids = lw.load_state(self.state_dir)["playlists"]
+        pe.edit_playlist(self.db_path, ["B"], playlist_id=ids["0"], apply=True, out_root=self.out)   # the old music was removed
+        self._start_over()
+        r = self._write({0: ["E"], 1: []})
+        self.assertTrue(r["passed"], r.get("post_problems"))
+        self.assertEqual([i["status"] for i in r["plan"]["items"]], ["update", "update"])
+        _, songs = self._tree()
+        self.assertEqual((songs[ids["0"]], songs.get(ids["1"], [])), (["E"], []))
+        state = lw.load_state(self.state_dir)
+        self.assertEqual((state["folder_id"], state["playlists"], state.get("fresh")), (first["folder_id"], ids, None))
+
+    def test_after_starting_over_a_missing_folder_and_playlists_are_made_again(self):
+        first = self._write({0: ["A"], 1: ["B"]})
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        try:
+            for pid in [*lw.load_state(self.state_dir)["playlists"].values(), first["folder_id"]]:
+                row = db.session.query(tables.DjmdPlaylist).filter_by(ID=pid).one()
+                db.session.query(tables.DjmdSongPlaylist).filter_by(PlaylistID=pid).delete()
+                db.session.delete(row)
+            db.session.commit()
+        finally:
+            sync._release_db(db)
+        self._start_over()
+        r = self._write({0: ["C"], 1: ["D"]})
+        self.assertTrue(r["passed"], r.get("post_problems"))
+        self.assertEqual(r["plan"]["folder"]["action"], "create")
+        self.assertEqual([i["status"] for i in r["plan"]["items"]], ["create", "create"])
+        state = lw.load_state(self.state_dir)
+        self.assertNotEqual(state["folder_id"], first["folder_id"])
+        playlists, songs = self._tree()
+        self.assertEqual([songs[state["playlists"][k]] for k in ("0", "1")], [["C"], ["D"]])
+        self.assertEqual({playlists[i][1] for i in state["playlists"].values()}, {state["folder_id"]})
+
+    def test_after_starting_over_a_folder_pha_did_not_make_is_still_not_adopted(self):
+        self._write({0: ["A"]})
+        state = lw.load_state(self.state_dir)
+        lw.save_state({"folder_id": "nope", "playlists": {}, "written": {}, "fresh": True}, self.state_dir)
+        self.assertTrue(state["folder_id"])                             # the real "Loops" is now someone else's
+        with self.assertRaisesRegex(lw.PlaylistEditError, "FOLDER_NAME_TAKEN"):
+            self._write({0: ["B"]})
+
     def test_rekordbox_open_blocks_before_any_backup(self):
         self._open_rekordbox = True
         with self.assertRaises(pe.PlaylistEditError) as cm:

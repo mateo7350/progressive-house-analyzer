@@ -49,6 +49,7 @@ export const serverTexts = {
     pedidoParaAgregarTracksInvalido: 'El pedido para agregar tracks no es válido: no se agregó nada.',
     pedidoDePlaylistsDeLoopsInvalido: 'El pedido de las playlists de loops no es válido: no se cambió nada.',
     faltaLaConfirmacionExplicitaNoSeEscribieronLoops: 'Falta la confirmación explícita: no se escribió ninguna playlist de loops.',
+    faltaLaConfirmacionNoSeVacio: 'Falta la confirmación explícita: no se cambió nada.',
     pedidoDePlaylistInvalido: 'El pedido para cambiar la playlist no es válido: no se cambió nada.',
     faltaLaConfirmacionExplicitaNo2: 'Falta la confirmación explícita: no se deshizo nada.',
     tipoDeDecisionDesconocido: 'Tipo de decisión desconocido.',

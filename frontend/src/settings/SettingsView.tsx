@@ -6,6 +6,7 @@ import { T } from '../texts'
 import AppearanceSetting from './AppearanceSetting'
 import BandcampAccountCard from './BandcampAccountCard'
 import LibraryFolderCard from './LibraryFolderCard'
+import StartOverCard from './StartOverCard'
 
 export default function SettingsView() {
   return (
@@ -15,6 +16,7 @@ export default function SettingsView() {
       <LibraryFolderCard />
       <BandcampAccountCard />
       <HealthCheckPanel />
+      <StartOverCard />
     </div>
   )
 }

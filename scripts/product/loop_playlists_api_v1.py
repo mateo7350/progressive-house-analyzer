@@ -117,6 +117,7 @@ def state(tracks: dict, not_judged: dict[str, str], in_rekordbox: set[str], deci
     """Everything the screen needs about the playlists, read-only."""
     detail, lists, held, written = desired(tracks, in_rekordbox, decisions_dir, state_dir)
     behind = lw.outdated(lists, written)
+    never = bool(written.get("fresh"))  # started over: the ids are remembered, but nothing counts as written yet
     playlists = []
     for loop in lp.LOOP_KEYS:
         d = detail[loop]
@@ -126,8 +127,10 @@ def state(tracks: dict, not_judged: dict[str, str], in_rekordbox: set[str], deci
                           "entries": [_entry(by_id[c]) if c in by_id else _held_entry(c, held[c]) for c in ids],
                           "excluded": [{"contentId": x["content_id"], "reason": x["reason"],
                                         "text": lp.describe_exclusion(x["reason"], x["at"])} for x in d["excluded"]],
-                          "pendingSections": d["pending_sections"], "written": written.get("playlists", {}).get(str(loop)) is not None,
+                          "pendingSections": d["pending_sections"],
+                          "written": not never and written.get("playlists", {}).get(str(loop)) is not None,
                           "outdated": loop in behind and behind[loop] or None, "willBeCreated": loop in lists})
-    return {"playlists": playlists, "folderWritten": written.get("folder_id") is not None, "writtenAt": written.get("written_at"),
+    return {"playlists": playlists, "folderWritten": not never and written.get("folder_id") is not None,
+            "writtenAt": written.get("written_at"),
             "outdated": bool(behind),
             "notJudged": [{"contentId": c, "reason": why} for c, why in sorted(not_judged.items()) if c in in_rekordbox]}

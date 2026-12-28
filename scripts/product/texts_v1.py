@@ -25,6 +25,16 @@ _GROUPS = {
         "pha_no_tiene_el_analisis": "PHA no tiene el análisis de voz de este track",
         "el_calculo_no_dejo_ningun": "el cálculo no dejó ningún plan",
     },
+    "start_over_v1": {
+        "leeme": lambda root, folder: (
+            "Copia de lo que PHA recordaba antes de «Empezar de cero».\n\n"
+            "Para volver: en PHA, Ajustes > «Volver a como estaba».\n"
+            f"Sin la pantalla, con PHA cerrado, desde {root}:\n"
+            f'  .venv\\Scripts\\python.exe scripts\\product\\start_over_v1.py restore "{folder}"\n'),
+        "uso": "Uso: start_over_v1.py restore <carpeta de la copia>",
+        "no_se_pudo_volver": lambda error: f"No se pudo volver: {error}",
+        "listo": lambda folder: f"Listo. Lo que había recién quedó en: {folder}",
+    },
     "harm_preview_panel_v1": {
         "el_tema_tenia_cambios_de": lambda changes, kept: f"El track tenía {changes} cambios de color y Rekordbox admite 10 cues: se ocultaron los más chicos (quedaron {kept}). ",
         "el_tema_pasaba_de_10": "El track pasaba de 10 cues: se ocultaron cambios de color chicos. ",
@@ -222,6 +232,12 @@ _GROUPS = {
         "lp_carpeta_borrada": "La carpeta «Loops» ya no está en Rekordbox: PHA no la vuelve a crear solo. No se cambió nada.",
         "lp_no_se_pudo": "No se pudieron escribir las playlists de loops y no se cambió nada. Detalle: ",
         "lp_verificacion_fallo": "Las playlists se escribieron pero la relectura no coincide: revisá la carpeta en Rekordbox. Detalle: ",
+        "ec_falta_confirmacion": "Falta escribir la palabra para confirmar: no se vació nada.",
+        "ec_ocupado": "PHA está analizando, calculando o escribiendo algo: esperá a que termine. No se cambió nada.",
+        "ec_copia_fallo": "No se pudo guardar la copia, así que no se vació nada. Detalle: ",
+        "ec_no_se_pudo_vaciar": "No se pudo terminar y quedó todo como estaba. Cerrá PHA, abrilo y probá de nuevo. Detalle: ",
+        "ec_sin_copia": "No hay una copia a la que volver: no se cambió nada.",
+        "ec_copia_danada": "La copia está incompleta o cambiada: no se cambió nada. Archivo: ",
         "lp_decision_invalida": "La decisión sobre la playlist de loops no es válida: no se guardó nada.",
         "lp_ya_decidido": "Esa decisión ya estaba tomada: no se guardó nada.",
         "pl_edit_verificacion_fallo": "El orden se guardó pero la relectura no coincide: revisá la playlist en Rekordbox. Detalle: ",

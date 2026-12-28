@@ -18,6 +18,10 @@ decisions, under data/loop_playlists). Mate's own changes win:
 * a folder called "Loops" that PHA did not make is never adopted: the write refuses (FOLDER_NAME_TAKEN).
 Never deletes a track, never edits one, never touches a smart list or any playlist outside the folder.
 
+After «Empezar de cero» the state says ``fresh`` (the ids are kept, what was written is forgotten) until the next write:
+PHA's playlists are filled again whatever they hold, and a folder or playlist of its own that is gone is made again. A
+folder or playlist PHA did not make is still never adopted.
+
 The report lists, per playlist, what was added and what was TAKEN OUT (with titles), because taking a track out of a
 playlist is the one thing in this write that removes something from Rekordbox. "Deshacer" is the backup: RESTORE.txt.
 """
@@ -141,12 +145,14 @@ def plan_write(session, tables, desired: dict, state: dict) -> dict:
     must not happen at all (the folder is gone or taken by something PHA did not make, an unknown or repeated track)."""
     from texts_v1 import TXT
     folder_name = TXT.loop_playlists_v1.carpeta
+    fresh = bool(state.get("fresh"))
     folder_id = state.get("folder_id")
-    if folder_id:
-        row = session.query(tables.DjmdPlaylist).filter_by(ID=str(folder_id)).one_or_none()
-        if row is None or getattr(row, "rb_local_deleted", 0) or int(row.Attribute) != 1:
-            raise PlaylistEditError("FOLDER_GONE", str(folder_id))
-        folder = {"action": "keep", "id": str(folder_id), "name": row.Name}
+    folder_row = session.query(tables.DjmdPlaylist).filter_by(ID=str(folder_id)).one_or_none() if folder_id else None
+    folder_alive = folder_row is not None and not getattr(folder_row, "rb_local_deleted", 0) and int(folder_row.Attribute) == 1
+    if folder_id and folder_alive:
+        folder = {"action": "keep", "id": str(folder_id), "name": folder_row.Name}
+    elif folder_id and not fresh:
+        raise PlaylistEditError("FOLDER_GONE", str(folder_id))
     else:
         if session.query(tables.DjmdPlaylist).filter_by(ParentID="root", Name=folder_name).count():
             raise PlaylistEditError("FOLDER_NAME_TAKEN", folder_name)
@@ -164,12 +170,14 @@ def plan_write(session, tables, desired: dict, state: dict) -> dict:
                 raise PlaylistEditError("CONTENT_NOT_FOUND", cid)
         item = {"loop": loop, "name": lp.loop_label(loop), "final": final, "playlist_id": None, "added": [], "removed": [], "rename": None}
         pid = state.get("playlists", {}).get(str(loop))
+        row = session.query(tables.DjmdPlaylist).filter_by(ID=str(pid)).one_or_none() if pid is not None else None
+        if pid is not None and fresh and (row is None or getattr(row, "rb_local_deleted", 0)):
+            pid = None  # made again
         if pid is None:
             if folder["action"] == "keep" and session.query(tables.DjmdPlaylist).filter_by(ParentID=folder["id"], Name=item["name"]).count():
                 raise PlaylistEditError("NAME_ALREADY_EXISTS", item["name"])
             items.append({**item, "status": CREATE, "added": final})
             continue
-        row = session.query(tables.DjmdPlaylist).filter_by(ID=str(pid)).one_or_none()
         item["playlist_id"] = str(pid)
         if row is None or getattr(row, "rb_local_deleted", 0) or int(row.Attribute) != 0:
             items.append({**item, "status": DELETED_BY_HAND})
@@ -181,7 +189,7 @@ def plan_write(session, tables, desired: dict, state: dict) -> dict:
             rename = {"from": row.Name, "to": item["name"]}
         item["rename"] = rename
         current = [str(s.ContentID) for s in ple._songs_of(session, tables, str(pid))]
-        if current != state.get("written", {}).get(str(loop)):
+        if current != state.get("written", {}).get(str(loop)) and not fresh:
             items.append({**item, "status": EDITED_BY_HAND, "current": current})
             continue
         if current == final:
@@ -298,7 +306,9 @@ def write(db_path: Path | str | None, desired: dict, *, apply: bool = False, sta
     wal = Path(str(db_path) + "-wal")
     passed = (not post_problems and integrity == "ok" and sha_after != sha_before and (not wal.exists() or wal.stat().st_size == 0))
     if passed:
-        new_state = {"folder_id": folder_id, "playlists": {**state.get("playlists", {}), **written_ids},
+        # after a start over, only the playlists this write found or made are PHA's: an id that no longer exists is dropped
+        before_ids = {} if state.get("fresh") else state.get("playlists", {})
+        new_state = {"folder_id": folder_id, "playlists": {**before_ids, **written_ids},
                      "written": {**state.get("written", {}), **readback},
                      "names": {**state.get("names", {}), **{str(i["loop"]): i["name"] for i in plan["items"]
                                                            if i["status"] in (CREATE, UPDATE, UNCHANGED) or i.get("rename")}},
