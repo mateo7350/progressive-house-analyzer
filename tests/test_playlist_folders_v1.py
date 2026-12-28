@@ -183,6 +183,26 @@ class FolderTests(Library):
     def test_delete_refuses_a_folder_with_a_smart_list(self):
         self._refused("SMART_LIST_INSIDE", {"op": "delete_folder", "id": "50", "expected": ["51"]})
 
+    def test_delete_a_playlist_takes_its_lines_and_no_track(self):
+        r = self._change({"op": "delete_playlist", "id": "11", "expected": ["A", "B"]})
+        self.assertTrue(r["passed"], r)
+        self.assertEqual(self._names("10"), ["Warm"])
+        self.assertEqual(self._songs(), [("12", "C", 3), ("31", "A", 4)])
+        self.assertNotIn("B", pf.read_xml(self.xml_path))
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        try:
+            self.assertEqual(sorted(c.ID for c in db.session.query(tables.DjmdContent).all()), ["A", "B", "C"])
+        finally:
+            sync._release_db(db)
+
+    def test_delete_a_playlist_refuses_what_it_must(self):
+        self._refused("CHANGED_IN_REKORDBOX", {"op": "delete_playlist", "id": "11", "expected": ["A"]})
+        self._refused("LOOPS_PROTECTED", {"op": "delete_playlist", "id": "31", "expected": ["A"]})
+        self._refused("NOT_A_NORMAL_PLAYLIST", {"op": "delete_playlist", "id": "10", "expected": []})
+        self._refused("NOT_A_NORMAL_PLAYLIST", {"op": "delete_playlist", "id": "51", "expected": []})
+        self._open_rekordbox = True
+        self._refused("REKORDBOX_OPEN", {"op": "delete_playlist", "id": "11", "expected": ["A", "B"]})
+
     def test_loops_is_never_touched(self):
         for op in ({"op": "rename", "id": "30", "name": "X"}, {"op": "rename", "id": "31", "name": "X"},
                    {"op": "move", "id": "31", "parentId": None}, {"op": "move", "id": "20", "parentId": "30"},
@@ -303,6 +323,12 @@ class ReviewApiFolderTests(Library):
         self.assertEqual((self._chosen(waiting), self._chosen(sent)), ("Fases > Closing", "Todo > Closing"))
         self.api.cmd_playlist_folders({"op": "delete_folder", "id": "10", "expected": ["11", "12"], "confirm": True})
         self.assertEqual(self._chosen(waiting), "Closing")
+
+    def test_a_track_waiting_for_a_deleted_playlist_is_left_with_none(self):
+        waiting, other = self._waiting("Todo > Closing"), self._waiting("Todo > Warm")
+        r = self.api.cmd_playlist_folders({"op": "delete_playlist", "id": "11", "expected": ["A", "B"], "confirm": True})
+        self.assertEqual(r["carried"], 1)
+        self.assertEqual((self._chosen(waiting), self._chosen(other)), (None, "Todo > Warm"))
 
     def test_no_new_playlist_inside_loops(self):
         with self.assertRaises(self.api.ApiError) as caught:

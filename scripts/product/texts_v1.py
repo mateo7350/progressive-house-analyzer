@@ -211,6 +211,8 @@ _GROUPS = {
         "pl_folder_lista_inteligente": "La carpeta tiene adentro una lista inteligente: sacala en Rekordbox y volvé a intentar. No se cambió nada.",
         "pl_folder_no_existe": "Eso ya no está en Rekordbox: no se cambió nada.",
         "pl_folder_no_se_pudo": "No se pudo y no se cambió nada. Detalle: ",
+        "pl_playlist_cambio": "La playlist cambió en Rekordbox desde que la viste: volvé a mirar. No se borró nada.",
+        "pl_playlist_no_es_normal": "Eso no es una playlist común: no se borró nada.",
         "pl_folder_verificacion_fallo": "Se escribió, pero al releer no coincidió. Mirá las playlists en Rekordbox; hay una copia de antes. Detalle: ",
         "lp_pedido_invalido": "El pedido de las playlists de loops no es válido: no se cambió nada.",
         "lp_falta_confirmacion": "Falta la confirmación explícita: no se escribió ninguna playlist de loops.",

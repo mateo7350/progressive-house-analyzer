@@ -1430,10 +1430,11 @@ def _carry_destinations(before: tuple[dict, dict], after: tuple[dict, dict]) -> 
 
 def cmd_playlist_folders(req: dict) -> dict:
     """Folders: make one, rename a folder or a playlist, move a playlist in or out, delete a folder (what is inside comes
-    out first), through playlist_folders_v1 (backup, one transaction, verified before and after the commit). Needs
-    confirm:true and Rekordbox closed. Never deletes a playlist and never touches "Loops"."""
+    out first), or delete a playlist (never a track), through playlist_folders_v1 (backup, one transaction, verified before and after the commit). Needs
+    confirm:true and Rekordbox closed. Never touches "Loops"."""
     op = {k: req[k] for k in ("op", "id", "name", "parentId", "expected") if req.get(k) is not None}
-    wanted = {"create_folder": {"name"}, "rename": {"id", "name"}, "move": {"id"}, "delete_folder": {"id", "expected"}}.get(str(op.get("op")))
+    wanted = {"create_folder": {"name"}, "rename": {"id", "name"}, "move": {"id"}, "delete_folder": {"id", "expected"},
+              "delete_playlist": {"id", "expected"}}.get(str(op.get("op")))
     strings = all(isinstance(op[k], str) and op[k] for k in ("id", "parentId") if k in op) and isinstance(op.get("name", ""), str)
     expected = op.get("expected", [])
     if wanted is None or not wanted <= set(op) or not strings or not (isinstance(expected, list) and all(isinstance(i, str) for i in expected)):
@@ -1446,6 +1447,8 @@ def cmd_playlist_folders(req: dict) -> dict:
                 "INVALID_NAME": t.pl_create_nombre_invalido, "NAME_ALREADY_EXISTS": t.pl_folder_nombre_repetido,
                 "CHANGED_IN_REKORDBOX": t.pl_folder_cambio, "SMART_LIST_INSIDE": t.pl_folder_lista_inteligente,
                 "PLAYLIST_NOT_FOUND": t.pl_folder_no_existe, "PARENT_NOT_A_FOLDER": t.pl_create_carpeta_invalida}
+    if op["op"] == "delete_playlist":
+        refusals.update(CHANGED_IN_REKORDBOX=t.pl_playlist_cambio, NOT_A_NORMAL_PLAYLIST=t.pl_playlist_no_es_normal)
     before = _playlist_tree()[1]
     try:
         report = pfo.change(DB, op, apply=True, loops_state=lpw.load_state())

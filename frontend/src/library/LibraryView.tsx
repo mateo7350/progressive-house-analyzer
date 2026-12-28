@@ -27,7 +27,7 @@ import TrackDetail from './TrackDetail'
 import PlaylistOrderEditor from './PlaylistOrderEditor'
 import NewPlaylistPanel from './NewPlaylistPanel'
 import AddTracksDialog from './AddTracksDialog'
-import FolderDialog, { useFolderWrite, type FolderAction } from './FolderDialogs'
+import FolderDialog, { DeletePlaylistDialog, useFolderWrite, type FolderAction } from './FolderDialogs'
 import PlaylistStatusLine from './PlaylistStatusLine'
 import { playlistPath } from './playlistStatus'
 import { folderOptions } from './newPlaylistLogic'
@@ -109,9 +109,10 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
   const readViewAgain = () => setViewVersion((v) => v + 1)
   // after a folder change the waiting tracks may go to another path
   const folderChanged = () => { readViewAgain(); refreshDiscoverInfo() }
-  const moving = useFolderWrite(folderChanged)
-  // the last move asked for, to try it again
-  const lastMove = useRef<FolderChange | null>(null)
+  const changing = useFolderWrite(folderChanged)
+  // the last move or delete asked for, to try it again
+  const lastChange = useRef<FolderChange | null>(null)
+  const [deleting, setDeleting] = useState<PlaylistView['tree'][number] | null>(null)
   const questions = useMemo(() => questionsByTrack(dudas.questions), [dudas.questions])
 
   // every Registry track summary, from /api/tracks: the chip of a real row, and the imports PHA has not analyzed yet
@@ -249,20 +250,26 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
         id: `mover-${f.id ?? 'afuera'}`, label: f.label, checked: node.parentId === f.id, heading: i === 0 ? p.moverA : undefined,
         onSelect: () => {
           if (node.parentId === f.id) return
-          lastMove.current = { op: 'move', id: node.id, parentId: f.id }
-          void moving.write(lastMove.current)
+          changePlaylist({ op: 'move', id: node.id, parentId: f.id })
         },
       })),
       { id: 'renombrar', label: p.cambiarNombre, separated: true, onSelect: () => setFolderAction({ kind: 'rename', node }) },
+      { id: 'borrar', label: p.borrarPlaylist, onSelect: () => setDeleting(node) },
     ]
   }
 
   const choose = (id: PlaylistSelection) => {
-    moving.clear()
+    changing.clear()
     setPlaylist(id)
     setSort(null)
     setScreen('list')
     setPicked([])
+  }
+
+  // told by the line under the playlist; one that is deleted is no longer there, and the list goes back to «Todos»
+  const changePlaylist = (change: FolderChange): void => {
+    lastChange.current = change
+    void changing.write(change)
   }
 
   if (planningEditor) {
@@ -372,9 +379,11 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
                 </div>
               )}
 
+              {/* a change that was written and did not read back right, on a playlist that is no longer there */}
+              {changing.failure && !node && <ErrorBox {...changing.failure} style={{ marginBottom: 10 }} />}
               {mode === 'playlist' && node?.kind === 'playlist' && view && !viewError && !isLoop && (
                 <PlaylistStatusLine key={node.id} path={playlistPath(view.tree, node.id)} tracks={summariesRead ? trackSummaries : null} onSent={folderChanged}
-                  failure={moving.failure} onRetryChange={() => { if (lastMove.current) void moving.write(lastMove.current) }} />
+                  failure={changing.failure} onRetryChange={() => { if (lastChange.current) changePlaylist(lastChange.current) }} />
               )}
 
               {localFiles.form}
@@ -496,12 +505,18 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
 
       <AnimatePresence>
         {adding && view && node && (
-          <AddTracksDialog key="add" view={view} playlist={node} onClose={() => setAdding(false)} onAdded={() => { moving.clear(); readViewAgain() }} />
+          <AddTracksDialog key="add" view={view} playlist={node} onClose={() => setAdding(false)} onAdded={() => { changing.clear(); readViewAgain() }} />
         )}
       </AnimatePresence>
       <AnimatePresence>
         {folderAction && view && (
-          <FolderDialog key="folder" action={folderAction} tree={view.tree} onClose={() => setFolderAction(null)} onDone={() => { moving.clear(); folderChanged() }} />
+          <FolderDialog key="folder" action={folderAction} tree={view.tree} onClose={() => setFolderAction(null)} onDone={() => { changing.clear(); folderChanged() }} />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {deleting && view && (
+          <DeletePlaylistDialog key="delete-playlist" node={deleting} path={playlistPath(view.tree, deleting.id)} onClose={() => setDeleting(null)}
+            onConfirm={changePlaylist} />
         )}
       </AnimatePresence>
       <AnimatePresence>{removing && <RemoveTrackDialog key="remove" selection={removing} onClose={() => setRemoving(null)} onDone={finishRemove} />}</AnimatePresence>

@@ -46,6 +46,7 @@ export type FolderChange =
   | { op: 'rename'; id: string; name: string }
   | { op: 'move'; id: string; parentId: string | null }
   | { op: 'delete_folder'; id: string; expected: string[] }
+  | { op: 'delete_playlist'; id: string; expected: string[] }
 
 function call<S extends z.ZodType>(method: 'GET' | 'POST', path: string, schema: S, body?: unknown): Promise<ApiResult<z.infer<S>>> {
   if (method !== 'GET') return send(method, path, schema, body)
@@ -157,7 +158,7 @@ export const reviewApi = {
   /** Writes master.db: a NEW playlist (empty or with these tracks, in this order) at the root (`parentId` null) or in a folder.
    * NEVER call without the person having confirmed in the «Nueva playlist» panel. */
   playlistCreate: (name: string, parentId: string | null, order: string[]) => writingRekordbox(call('POST', 'playlist-create', PlaylistCreateSchema, { name, parentId, order, confirm: true })),
-  /** Writes master.db: one change to folders (never deletes a playlist). NEVER call without the person having pressed it. */
+  /** Writes master.db: one change to folders, or a playlist deleted (never a track). NEVER call without the person having pressed it. */
   playlistFolders: (change: FolderChange) => writingRekordbox(call('POST', 'playlist-folders', PlaylistFoldersSchema, { ...change, confirm: true })),
   /** The seven loop playlists as the rule gives them now, who stays out of each and why, and whether Rekordbox is behind (read-only). */
   loopPlaylistsState: () => call('GET', 'loop-playlists-state', LoopPlaylistsStateSchema),

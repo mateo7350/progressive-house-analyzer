@@ -1,9 +1,13 @@
-// The windows that change folders: a new one, another name (of a folder or a playlist), and deleting a folder, which says
-// first what is inside and that none of it is deleted. One press writes it (reviewApi.playlistFolders).
-import { useState, type ReactNode } from 'react'
+// The windows that change folders and playlists: a new folder, another name, and deleting one, which says first what is
+// inside and what is not deleted. One press writes it (reviewApi.playlistFolders).
+import { useEffect, useState, type ReactNode } from 'react'
 import { colors, inputStyle } from '../app/theme'
 import { reviewApi, type FolderChange } from '../prepare/reviewApi'
 import type { PlaylistView } from '../api/reviewSchemas'
+import { apiTry } from '../api/client'
+import { TrackListSchema, type TrackSummary } from '../api/phaSchemas'
+import { useSendQueue } from '../app/sendQueue'
+import { trackLabel } from '../app/trackLabel'
 import { nameProblem } from './newPlaylistLogic'
 import { writeFailure, type WriteFailure } from './writeFailure'
 import { T } from '../texts'
@@ -25,7 +29,7 @@ export function useFolderWrite(onDone: () => void) {
     const res = await reviewApi.playlistFolders(change)
     setSaving(false)
     if (!res.ok) {
-      setFailure(writeFailure(res, T.library.playlists.noSeCambio, T.library.biblio.noSeCambio))
+      setFailure(writeFailure(res, change.op === 'delete_playlist' ? T.library.playlists.noSeBorro : T.library.playlists.noSeCambio, T.library.biblio.noSeCambio))
       // written and then found different: what is on screen is old either way
       if (res.error === 'READBACK_MISMATCH') onDone()
       return false
@@ -107,6 +111,45 @@ function DeleteDialog({ node, tree, onClose, onDone }: { node: Node; tree: Node[
           ))}
         </ul>
       )}
+    </Shell>
+  )
+}
+
+/** Deleting a playlist: what is said before it. The window only asks; the screen writes it and tells how it went. */
+export function DeletePlaylistDialog({ node, path, onClose, onConfirm }: {
+  node: Node
+  /** «Folder > Playlist», as tracks waiting for it name it */
+  path: string
+  onClose: () => void
+  onConfirm: (change: FolderChange) => void
+}) {
+  const t = T.library.playlists
+  // what it holds when the window opens: Python refuses when it is something else by then
+  const [inside] = useState(() => node.contentIds)
+  const [tracks, setTracks] = useState<TrackSummary[] | null | 'unread'>(null)
+  useEffect(() => {
+    let cancelled = false
+    void apiTry('/api/tracks', TrackListSchema).then((r) => { if (!cancelled) setTracks(r.ok ? r.data.tracks : 'unread') })
+    return () => { cancelled = true }
+  }, [])
+  const queue = useSendQueue()
+  const sending = !!queue?.items.some((i) => i.status === 'running' && i.playlist === path)
+  const waiting = Array.isArray(tracks) ? tracks.filter((s) => s.rekordboxStatus === 'imported' && !s.isForgotten && s.playlistName === path) : []
+  return (
+    <Shell title={t.borrarPlaylistTitulo(node.name)} saving={false} failure={null} onClose={onClose} confirm={t.borrarPlaylistBoton} busy={t.borrando}
+      disabled={!Array.isArray(tracks) || sending} onSubmit={() => { onConfirm({ op: 'delete_playlist', id: node.id, expected: inside }); onClose() }}>
+      <p style={{ margin: 0 }}>{t.borrarPlaylistExplica(inside.length)}</p>
+      {tracks === null && <div style={{ color: colors.textFaint, marginTop: 10 }}>{t.borrarPlaylistMirando}</div>}
+      {tracks === 'unread' && <Notice kind="error" role="alert" style={{ marginTop: 10 }}>{t.borrarPlaylistNoSeSabe}</Notice>}
+      {waiting.length > 0 && (
+        <div data-delete-waiting style={{ marginTop: 10 }}>
+          <Notice kind="warn" role="alert">{t.borrarPlaylistEsperan(waiting.length)}</Notice>
+          <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0, maxHeight: '22vh', overflowY: 'auto' }}>
+            {waiting.map((s) => <li key={s.registryTrackId} style={{ padding: '4px 0', borderTop: `1px solid ${colors.divider}` }}>{trackLabel(s.artist, s.title)}</li>)}
+          </ul>
+        </div>
+      )}
+      {sending && <Notice kind="warn" role="alert" style={{ marginTop: 10 }}>{t.borrarPlaylistMandando}</Notice>}
     </Shell>
   )
 }

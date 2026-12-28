@@ -313,6 +313,19 @@ export const libraryTexts = {
     masDeLaCarpeta: (name: string) => `Más opciones de la carpeta ${name}`,
     nuevaAdentro: 'Nueva playlist adentro',
     borrarCarpeta: 'Borrar carpeta…',
+    borrarPlaylist: 'Borrar playlist…',
+    borrarPlaylistTitulo: (name: string) => `Borrar la playlist «${name}»`,
+    borrarPlaylistExplica: (n: number) => (n === 0
+      ? 'Está vacía. Se borra solo la playlist, en Rekordbox.'
+      : `Tiene ${n === 1 ? '1 track' : `${n} tracks`}. Los tracks no se borran: se borra solo la playlist, en Rekordbox.`),
+    borrarPlaylistEsperan: (n: number) => (n === 1
+      ? '1 track está esperando para entrar a esta playlist. No se pierde: va a entrar a Rekordbox igual, pero sin playlist.'
+      : `${n} tracks están esperando para entrar a esta playlist. No se pierden: van a entrar a Rekordbox igual, pero sin playlist.`),
+    borrarPlaylistMandando: 'Se está mandando un track a esta playlist: esperá que termine.',
+    borrarPlaylistMirando: 'Mirando si hay tracks esperando…',
+    borrarPlaylistNoSeSabe: 'No pude ver si hay tracks esperando para entrar. Cerrá y probá otra vez.',
+    borrarPlaylistBoton: 'Borrar la playlist',
+    noSeBorro: 'No se pudo borrar.',
     nuevaCarpeta: 'Nueva carpeta',
     nueva: 'Nueva',
     nombreDe: (name: string) => `Nombre de «${name}»`,

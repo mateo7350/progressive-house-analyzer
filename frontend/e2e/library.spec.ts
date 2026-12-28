@@ -580,4 +580,38 @@ test('Biblioteca · carpetas y «Agregar tracks» with the real Python: a new pl
   await dialogSubmit.click()
   await expect(folderMenu(`${folder} b`)).toHaveCount(0, { timeout: 120_000 })
   await expect(row(playlist), 'the playlist is still there, with its tracks').toContainText('2')
+
+  // deleting it: first what it says, with a track still waiting to get into it (made up for this look)
+  const openDelete = async (): Promise<void> => {
+    await page.locator('[data-playlist-menu]').click()
+    await page.getByRole('menuitem', { name: 'Borrar playlist…' }).click()
+  }
+  await page.route('**/api/tracks', async (route) => {
+    const real = await (await route.fetch()).json() as { tracks: Array<Record<string, unknown>> }
+    const waiting = { ...real.tracks[0], registryTrackId: 'made-up', artist: 'Alguien', title: 'En espera', rekordboxStatus: 'imported', isForgotten: false, playlistName: playlist }
+    await route.fulfill({ json: { ...real, tracks: [...real.tracks, waiting] } })
+  })
+  await openDelete()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Tiene 2 tracks. Los tracks no se borran: se borra solo la playlist, en Rekordbox.')
+  await expect(dialog.locator('[data-delete-waiting]')).toContainText('va a entrar a Rekordbox igual, pero sin playlist')
+  await expect(dialog.locator('[data-delete-waiting] li')).toHaveText(['Alguien — En espera'])
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.unroute('**/api/tracks')
+
+  // with Rekordbox open nothing is deleted and the line says so, with «Reintentar»
+  await page.route('**/api/rekordbox-review/playlist-folders', (route) => route.fulfill({
+    status: 409, json: { ok: false, error: 'REKORDBOX_OPEN', message: 'Cerrá Rekordbox (y su Agent) para cambiar carpetas o playlists: no se cambió nada.' },
+  }))
+  await openDelete()
+  await dialogSubmit.click()
+  await expect(page.locator('[data-playlist-status=error]')).toContainText('No se pudo borrar. Cerrá Rekordbox')
+  await expect(row(playlist)).toHaveCount(1)
+  await page.unroute('**/api/rekordbox-review/playlist-folders')
+
+  // «Reintentar», with Rekordbox closed, deletes it: the list goes back to «Todos»
+  await page.locator('[data-playlist-status=error]').getByRole('button', { name: 'Reintentar' }).click()
+  await expect(row(playlist)).toHaveCount(0, { timeout: 120_000 })
+  await expect(page.locator('[data-list-title]')).toHaveText('Todos')
 })

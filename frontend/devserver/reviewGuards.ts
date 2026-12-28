@@ -474,7 +474,7 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
         const change = body.op === 'create_folder' ? (name !== null ? { name } : null)
           : body.op === 'rename' ? (id(body.id) && name !== null ? { id: body.id, name } : null)
           : body.op === 'move' ? (id(body.id) && (body.parentId === null || id(body.parentId)) ? { id: body.id, parentId: body.parentId } : null)
-          : body.op === 'delete_folder' ? (id(body.id) && inside ? { id: body.id, expected: inside } : null)
+          : body.op === 'delete_folder' || body.op === 'delete_playlist' ? (id(body.id) && inside ? { id: body.id, expected: inside } : null)
           : null
         if (!change) return { status: 400, body: { ok: false, error: 'BAD_REQUEST', message: T.server.reviewGuards.pedidoDeCarpetasInvalido } }
         if (body.confirm !== true) return { status: 400, body: { ok: false, error: 'CONFIRM_REQUIRED', message: T.server.reviewGuards.faltaLaConfirmacionExplicitaNoSeCambioCarpeta } }

@@ -1,4 +1,4 @@
-"""Folders of Rekordbox playlists: make one, rename a folder or a playlist, move a playlist in or out, delete a folder.
+"""Folders and playlists of Rekordbox: make a folder, rename, move a playlist in or out, delete a folder or a playlist.
 
 Same protocol as every other write to master.db (playlist_edit_v1's pieces):
 * dry-run by default; ``apply=True`` needs Rekordbox AND its Agent closed.
@@ -9,8 +9,9 @@ Same protocol as every other write to master.db (playlist_edit_v1's pieces):
 
 Rekordbox keeps where a playlist is in two places (master.db and masterPlaylists6.xml); both are written and both are read back.
 
-Never deletes a playlist: deleting a folder first moves everything in it out, to the end of the folder that held it, and
-deletes only a folder that is then empty. Never touches the "Loops" folder, anything in it, or a smart list.
+Deleting a folder never deletes a playlist: everything in it is first moved out, to the end of the folder that held it, and
+only a folder that is then empty is deleted. Deleting a playlist removes the list, never a track. Never touches the "Loops"
+folder, anything in it, or a smart list.
 """
 from __future__ import annotations
 
@@ -36,7 +37,7 @@ OUT_ROOT = ROOT / "output" / "playlist_folders_v1"
 ROOT_ID = "root"
 NEW_ID = "new"  # the folder of a plan that does not exist yet
 KINDS = {0: "playlist", 1: "folder", 4: "smart"}
-TREE_TABLE, COUNTER_TABLE = "djmdPlaylist", "agentRegistry"
+TREE_TABLE, COUNTER_TABLE, SONG_TABLE = "djmdPlaylist", "agentRegistry", "djmdSongPlaylist"
 # the columns a row of the tree may change: always (renumbering), and also for the one renamed or moved
 RENUMBERED = {"Seq", "updated_at", "rb_local_usn"}
 TOUCHED = RENUMBERED | {"Name", "ParentID"}
@@ -51,6 +52,21 @@ def read_tree(session, tables) -> dict:
         nodes[str(r.ID)] = (str(r.Name), str(r.ParentID), KINDS.get(int(r.Attribute), "playlist"))
         order.setdefault(str(r.ParentID), []).append(str(r.ID))
     return {"nodes": nodes, "order": order}
+
+
+def songs_of(session, tables, playlist_id: str) -> list[str]:
+    """The tracks a playlist holds, in order, as the screen lists them."""
+    links = session.query(tables.DjmdSongPlaylist).filter_by(PlaylistID=str(playlist_id)).all()
+    ids = [str(s.ContentID) for s in sorted(links, key=lambda s: int(s.TrackNo or 0)) if not getattr(s, "rb_local_deleted", 0)]
+    live = {str(c.ID) for c in session.query(tables.DjmdContent).filter(tables.DjmdContent.ID.in_(ids)).all()
+            if not getattr(c, "rb_local_deleted", 0)}
+    return [i for i in ids if i in live]
+
+
+def _check_songs(session, tables, op: dict) -> None:
+    """A playlist is deleted only while it holds what the screen showed (the person confirmed that number of tracks)."""
+    if op["op"] == "delete_playlist" and songs_of(session, tables, str(op["id"])) != [str(i) for i in op.get("expected") or []]:
+        raise PlaylistEditError("CHANGED_IN_REKORDBOX", str(op["id"]))
 
 
 def loops_ids(tree: dict, state: dict) -> set[str]:
@@ -88,10 +104,10 @@ def _node(tree: dict, node_id, protected: set[str]) -> tuple[str, str, str]:
 def plan(tree: dict, op: dict, protected: set[str]) -> dict:
     """Pure. ``op`` is {"op": "create_folder", "name"} | {"op": "rename", "id", "name"} |
     {"op": "move", "id", "parentId": folder id or None} | {"op": "delete_folder", "id", "expected": [ids the screen showed
-    inside]}. Returns what the tree has to be afterwards, and the steps to get there."""
+    inside]} | {"op": "delete_playlist", "id", "expected": [ContentIDs the screen showed in it]}. Returns what the tree has to be afterwards, and the steps to get there."""
     nodes = dict(tree["nodes"])
     order = {parent: list(ids) for parent, ids in tree["order"].items()}
-    out = {"op": op["op"], "create": None, "rename": None, "moves": [], "delete": None, "touched": set()}
+    out = {"op": op["op"], "create": None, "rename": None, "moves": [], "delete": None, "songs_of": None, "touched": set()}
 
     def move(node_id: str, parent: str) -> None:
         name, old, kind = nodes[node_id]
@@ -149,6 +165,14 @@ def plan(tree: dict, op: dict, protected: set[str]) -> dict:
             move(child, parent)
         order.pop(folder, None)
         out["delete"] = folder
+    elif op["op"] == "delete_playlist":
+        node_id = str(op["id"])
+        _, parent, kind = _node(tree, node_id, protected)
+        if kind != "playlist":
+            raise PlaylistEditError("NOT_A_NORMAL_PLAYLIST", node_id)
+        order[parent].remove(node_id)
+        del nodes[node_id]
+        out["delete"] = out["songs_of"] = node_id
     else:
         raise PlaylistEditError("UNKNOWN_OPERATION", str(op.get("op")))
     out["nodes"] = nodes
@@ -162,15 +186,18 @@ def _check_free(nodes: dict, name: str, parent: str, own_id: str) -> None:
         raise PlaylistEditError("NAME_ALREADY_EXISTS", name)
 
 
-def carried_destination(destination: str, before: tuple[dict, dict], after: tuple[dict, dict]) -> str:
+def carried_destination(destination: str, before: tuple[dict, dict], after: tuple[dict, dict]) -> str | None:
     """Where a track waiting to be sent goes now. ``destination`` is the path ("Folder > Playlist") chosen when it was
     imported; ``before`` / ``after`` are (playlist paths, folder paths) by id around the change. The playlist it named moved
     or was renamed: it goes after it. A playlist that does not exist yet: it goes after its folder, and out to the top when
-    the folder was deleted."""
+    the folder was deleted. None when the playlist was deleted: the track goes in with no playlist (else sending it would make
+    the playlist again)."""
     playlists, folders = before
     found = next((i for i, p in playlists.items() if p == destination), None)
     if found is not None:
-        return after[0].get(found, destination)
+        if found in after[0]:
+            return after[0][found]
+        return destination if destination in after[0].values() else None
     parent, _, name = destination.rpartition(" > ")
     folder = next((i for i, p in folders.items() if p == parent), None) if parent else None
     if folder is None:
@@ -251,6 +278,14 @@ def unexpected_changes(before: dict, after: dict, steps: dict, made: str | None)
             continue
         if table == TREE_TABLE or before[table][1] == after[table][1]:
             continue
+        if table == SONG_TABLE and steps["songs_of"]:
+            # only the lines of the deleted playlist go: all of them, and none appears
+            at = before[table][0].index("PlaylistID")
+            if (after[table][1] - before[table][1]
+                    or any(str(r[at]) != steps["songs_of"] for r in (before[table][1] - after[table][1]).elements())
+                    or any(str(r[at]) == steps["songs_of"] for r in after[table][1])):
+                problems.append(table)
+            continue
         gone = list((before[table][1] - after[table][1]).elements())
         new = list((after[table][1] - before[table][1]).elements())
         column = before[table][0].index("registry_id") if table == COUNTER_TABLE else None
@@ -307,10 +342,11 @@ def change(db_path: Path | str | None, op: dict, *, apply: bool = False, loops_s
     db = ple._open(Rekordbox6Database, db_path)
     try:
         tree = read_tree(db.session, tables)
+        protected = loops_ids(tree, loops_state or {})
+        steps = plan(tree, op, protected)
+        _check_songs(db.session, tables, op)
     finally:
         sync._release_db(db)
-    protected = loops_ids(tree, loops_state or {})
-    steps = plan(tree, op, protected)
     report: dict = {"mode": "apply" if apply else "dry-run", "db_path": str(db_path), "op": op,
                     "moved": [i for i, _ in steps["moves"]]}
     if not apply:
@@ -337,6 +373,7 @@ def change(db_path: Path | str | None, op: dict, *, apply: bool = False, loops_s
             raise PlaylistEditError("XML_MISSING", str(xml))
         # planned again from the database as it is inside this transaction
         steps = plan(read_tree(db.session, tables), op, protected)
+        _check_songs(db.session, tables, op)
         before = hw2.read_everything(db)
         made = _apply_in_session(db, tables, steps)
         db.session.expire_all()
