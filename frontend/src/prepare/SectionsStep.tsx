@@ -28,7 +28,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
   calculating?: boolean
   /** what was marked is being saved or read back: nothing here can be pressed */
   locked: boolean
-  onSaved: () => void
+  onSaved: (unchanged: boolean) => void
 }) {
   const t = T.prepare.preparar
   const names = [t.elBuildUp, t.elMain, t.elBuildDown, t.elOutro]
@@ -122,10 +122,16 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
       return s.status === 'marcado' ? { tipo: tr.tipo, answer: 'marcado' as const, seconds: s.ms / 1000 } : { tipo: tr.tipo, answer: 'no_existe' as const }
     })
     await writing.current // a draft still on its way must not arrive after the save that clears it
+    // saved as they already were: nothing to wait for (the server only clears the draft)
+    if (JSON.stringify(draft) === baseline.current) {
+      void reviewApi.saveSections(contentId, items)
+      onSaved(true)
+      return
+    }
     const res = await holding(holdList(contentId, 'secciones'), () => reviewApi.saveSections(contentId, items))
     if (!res.ok) { setError(t.noSePudoGuardar(res.message)); return }
     baseline.current = JSON.stringify(draft)
-    onSaved()
+    onSaved(false)
   }
 
   useEffect(() => {

@@ -225,7 +225,10 @@ function validateDecisionRequest(body: Record<string, unknown>): { ok: true; pay
     // undo the person's last answer on this track (the server revokes it, recalculates, says what it was)
     const e = needContentId()
     if (e) return e
-    return { ok: true, payload: { kind, contentId, recompute: true } }
+    const ids = body.decisionIds
+    if (ids === undefined) return { ok: true, payload: { kind, contentId, recompute: true } }
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 64 || !ids.every((i) => typeof i === 'string' && SAFE_KEY.test(i))) return bad('BAD_REQUEST', T.server.reviewGuards.faltaDecisionid)
+    return { ok: true, payload: { kind, contentId, decisionIds: ids, recompute: true } }
   }
   if (kind === 'tomar_hotcue') {
     // "Tomar mi cambio como la nueva marca": a section hot cue moved in Rekordbox becomes the mark; recalculated right away

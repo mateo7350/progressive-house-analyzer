@@ -36,7 +36,8 @@ export function Answer({ label, keyName, effect, dot, busy, onClick, answer }: {
   label: string; keyName: string; effect?: string | undefined; dot?: string | undefined; busy: boolean; onClick: () => void; answer: string
 }) {
   return (
-    <button type="button" data-answer={answer} disabled={busy} onClick={onClick}
+    // the second click of a double click would answer the question that came in under the pointer
+    <button type="button" data-answer={answer} disabled={busy} onClick={(e) => { if (e.detail < 2) onClick() }}
       style={{ flex: '1 1 220px', textAlign: 'left', padding: '14px 16px', borderRadius: 10, border: `1px solid ${colors.buttonBorder}`, background: colors.raised, color: busy ? colors.textFaint : colors.text, fontFamily: 'inherit', cursor: busy ? 'default' : 'pointer', display: 'flex', flexDirection: 'column', gap: 6 }}>
       <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 15, fontWeight: 800 }}>{label}<Kbd>{keyName}</Kbd></span>
       {effect && (

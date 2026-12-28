@@ -94,7 +94,7 @@ export default function QuestionStep({ entry, preview, item, index, total, dudas
       const k = e.key.toLowerCase()
       if (e.key === ' ') { if (el?.tagName === 'BUTTON') return; e.preventDefault(); player.current?.toggle(); return }
       if (k === 'r' && stretch) { player.current?.replay(); return }
-      if (busy) return
+      if (busy || e.repeat) return // a key held down answers one question, not the next ones too
       if (item.kind === 'voz') {
         if (k === 's') answerVoz('si')
         else if (k === 'n') answerVoz('no')

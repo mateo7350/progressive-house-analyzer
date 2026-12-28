@@ -555,6 +555,20 @@ def _with_recompute(req: dict, content_id: str, response: dict) -> dict:
     return response
 
 
+def _answered(req: dict, content_id: str, keeps, record) -> dict:
+    """``record()`` writes the person's answer(s) and returns them. ``keeps()`` says whether they only confirm what the plan
+    already applies: then nothing is calculated."""
+    kept = bool(req.get("recompute")) and rqv.plan_is_current(content_id) and keeps((hps.load(content_id) or {})["plan"])
+    entries = record()
+    ids = [e["decision_id"] for e in entries]
+    response = {"ok": True, "decisionId": ids[0], "decisionIds": ids, "answer": entries[0]["answer"],
+                "message": TXT.review_api.guardado_se_recalcula_con_tu}
+    if not kept:
+        return _with_recompute(req, content_id, response)
+    rqv.keep_plan(content_id, entries)
+    return {**response, "kept": True, "message": TXT.review_api.guardado_ya_estaba_asi}
+
+
 def cmd_decision(req: dict) -> dict:
     with dor.screen_request(req.get("automated") is True):
         return _cmd_decision(req)
@@ -595,39 +609,54 @@ def _cmd_decision(req: dict) -> dict:
         state = rqv.frase_question_state(content_id)  # a real phrase conflict OR the section marks' odd-mark question
         if state is None:
             raise ApiError("NOT_BLOCKED", TXT.review_api.este_tema_no_tiene_una_2)
-        if unknown:
-            entry = rqv.answer_frase_unknown(content_id)
-        else:
-            candidates = state["candidates"]
+        candidates = state["candidates"]
+        chosen = None if unknown else next((c for c in candidates if c["phrase_residue"] == int(phrase_residue)), None)
+
+        def record():
+            if unknown:
+                return [rqv.answer_frase_unknown(content_id)]
             try:
-                entry = rqv.answer_frase_question(content_id, int(phrase_residue), candidates)
+                return [rqv.answer_frase_question(content_id, int(phrase_residue), candidates)]
             except ValueError as exc:
                 raise ApiError("BAD_CANDIDATE", str(exc))
-        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": TXT.review_api.guardado_se_recalcula_con_tu})
+        return _answered(req, content_id, lambda plan: (unknown or chosen is not None) and rqv.phrase_keeps(
+            plan, chosen["origin_beat"] if chosen else None), record)
     if kind == "voz":
         content_id = str(req.get("contentId") or "")
         start_seconds, end_seconds, answer = req.get("startSeconds"), req.get("endSeconds"), req.get("answer")
         if not content_id or start_seconds is None or end_seconds is None or answer not in ("si", "no", "no_se_puede"):
             raise ApiError("BAD_REQUEST", "Falta contentId, startSeconds, endSeconds o answer ('si'/'no'/'no_se_puede').")
-        try:
-            entry = rqv.answer_vocal_question(content_id, float(start_seconds), float(end_seconds), answer)
-        except ValueError as exc:
-            raise ApiError("BAD_REQUEST", str(exc))
-        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": TXT.review_api.guardado_se_recalcula_con_tu})
+        def record():
+            try:
+                return [rqv.answer_vocal_question(content_id, float(start_seconds), float(end_seconds), answer)]
+            except ValueError as exc:
+                raise ApiError("BAD_REQUEST", str(exc))
+        return _answered(req, content_id, lambda plan: rqv.voice_keeps(plan, float(start_seconds), float(end_seconds), answer), record)
     if kind == "deshacer":
         # "Deshacer la última respuesta": revokes the person's latest answer on this track (history kept), recalculates, and says
         # what it was so the screen can show that question again.
         content_id = str(req.get("contentId") or "")
         if not content_id:
             raise ApiError("BAD_REQUEST", "Falta contentId.")
-        revoked = rqv.hd.revoke_last(content_id)
+        # the screen says which answers were its last one: answers given in a row are taken back one by one
+        ids = [str(i) for i in req.get("decisionIds") or []]
+        kept = bool(ids) and rqv.plan_is_current(content_id) and rqv.was_kept(content_id, ids)
+        if ids:
+            mine = {d["decision_id"] for d in rqv.hd.load(content_id) if d.get("source") is None}
+            if not set(ids) <= mine:
+                raise ApiError("NOTHING_TO_UNDO", TXT.review_api.no_hay_ninguna_respuesta_tuya)
+            revoked = [rqv.hd.revoke(content_id, i, TXT.review_api.deshiciste_la_respuesta) for i in ids]
+        else:
+            revoked = rqv.hd.revoke_last(content_id)
         if not revoked:
             raise ApiError("NOTHING_TO_UNDO", TXT.review_api.no_hay_ninguna_respuesta_tuya)
-        out = _with_recompute(req, content_id, {"ok": True, "undone": [{"kind": d["kind"], "tipo": d["tipo"], "answer": d["answer"],
+        response = {"ok": True, "undone": [{"kind": d["kind"], "tipo": d["tipo"], "answer": d["answer"],
                "seconds": d.get("seconds"), "endSeconds": d.get("end_seconds")} for d in revoked],
-               "message": TXT.review_api.deshecho_tu_ultima_respuesta_se})
+               "message": TXT.review_api.deshecho_tu_ultima_respuesta_se}
+        if kept:  # they had changed nothing: nothing to calculate
+            rqv.unkeep_plan(content_id, ids)
+            return {**response, "kept": True, "message": TXT.review_api.deshecho}
+        out = _with_recompute(req, content_id, response)
         out["message"] = out["message"].replace("Guardado y recalculado", "Deshecho y recalculado").replace("Guardado, pero", "Deshecho, pero")
         return out
     if kind == "voz_grupo":
@@ -636,25 +665,22 @@ def _cmd_decision(req: dict) -> dict:
         spans, answer = req.get("spans"), req.get("answer")
         if not content_id or not isinstance(spans, list) or not spans or answer not in ("si", "no", "no_se_puede"):
             raise ApiError("BAD_REQUEST", TXT.review_api.falta_contentid_spans_tramos_o)
-        ids = []
         try:
-            for sp in spans:
-                e = rqv.answer_vocal_question(content_id, float(sp["startSeconds"]), float(sp["endSeconds"]), answer)
-                ids.append(e["decision_id"])
+            times = [(float(sp["startSeconds"]), float(sp["endSeconds"])) for sp in spans]
         except (ValueError, TypeError, KeyError) as exc:
             raise ApiError("BAD_REQUEST", str(exc))
-        return _with_recompute(req, content_id, {"ok": True, "decisionIds": ids, "answer": answer,
-               "message": TXT.review_api.guardado_se_recalcula_con_tu})
+        return _answered(req, content_id, lambda plan: all(rqv.voice_keeps(plan, s, e, answer) for s, e in times),
+                         lambda: [rqv.answer_vocal_question(content_id, s, e, answer) for s, e in times])
     if kind == "grilla":
         content_id = str(req.get("contentId") or "")
         if not content_id or req.get("answer") != rqv.hd.GRID_LEAVE:
             raise ApiError("BAD_REQUEST", "Falta contentId o answer ('dejar_asi').")
-        try:
-            entry = rqv.answer_grid_leave(content_id)
-        except ValueError as exc:
-            raise ApiError("BAD_REQUEST", str(exc))
-        return _with_recompute(req, content_id, {"ok": True, "decisionId": entry["decision_id"], "answer": entry["answer"],
-               "message": TXT.review_api.guardado_se_recalcula_con_tu})
+        def record():
+            try:
+                return [rqv.answer_grid_leave(content_id)]
+            except ValueError as exc:
+                raise ApiError("BAD_REQUEST", str(exc))
+        return _answered(req, content_id, lambda _plan: True, record)  # nothing in the plan reads it
     if kind == "cue_delete":
         key, seconds = str(req.get("key") or ""), req.get("seconds")
         if not key or seconds is None:
@@ -693,6 +719,8 @@ def _cmd_decision(req: dict) -> dict:
         items = req.get("items")
         if not content_id or not isinstance(items, list) or len(items) != len(rqv.hd.SECCION_TIPOS):
             raise ApiError("BAD_REQUEST", "Falta contentId o las 4 transiciones.")
+        if req.get("recompute") and all(isinstance(it, dict) for it in items) and rqv.sections_unchanged(content_id, items):
+            return {"ok": True, "decisionIds": [], "kept": True, "message": TXT.review_api.guardado_ya_estaba_asi}
         ids = []
         try:
             for it in items:

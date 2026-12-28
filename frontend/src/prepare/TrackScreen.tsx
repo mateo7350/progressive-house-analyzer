@@ -259,9 +259,10 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
         {/* kept (with its marks) while it is saved, in case that fails; hidden without losing its width, which the waveform
             is measured by */}
         <div style={working ? { height: 0, overflow: 'hidden', visibility: 'hidden' } : undefined}>
-          <SectionsStep entry={entry} preview={preview} holdList={review.holdList} locked={!!work} calculating={waiting && failure === undefined} onSaved={() => {
+          <SectionsStep entry={entry} preview={preview} holdList={review.holdList} locked={!!work} calculating={waiting && failure === undefined} onSaved={(unchanged) => {
             setEditSections(false)
             marking.current = false
+            if (unchanged) return
             if (waiting && entry.contentId) {
               setSavedHere(true)
               void request(entry.contentId, true) // the plan reads the marks: calculated again if it was already under way

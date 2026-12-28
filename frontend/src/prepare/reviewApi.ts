@@ -133,9 +133,9 @@ export const reviewApi = {
   /** Several adjacent voice stretches answered the same way - recorded one by one, the track recalculated once. */
   answerVozGroup: (contentId: string, spans: Array<{ startSeconds: number; endSeconds: number }>, answer: 'si' | 'no' | 'no_se_puede') =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'voz_grupo', contentId, spans, answer }),
-  /** "Deshacer": revokes the person's last answer on this track, recalculates it, and says what it was. */
-  undoAnswer: (contentId: string) =>
-    call('POST', 'decision', AnswerOkSchema, { kind: 'deshacer', contentId }),
+  /** "Deshacer": revokes these answers (the last ones given on this track) and says what they were. */
+  undoAnswer: (contentId: string, decisionIds: string[]) =>
+    call('POST', 'decision', AnswerOkSchema, { kind: 'deshacer', contentId, ...(decisionIds.length ? { decisionIds } : {}) }),
   answerVoz: (contentId: string, startSeconds: number, endSeconds: number, answer: 'si' | 'no' | 'no_se_puede') =>
     call('POST', 'decision', AnswerOkSchema, { kind: 'voz', contentId, startSeconds, endSeconds, answer }),
   /** Real Rekordbox 3-band waveform (PWV6/PWV7 from ANLZ, via pyrekordbox) - the one "Para revisar" actually draws.

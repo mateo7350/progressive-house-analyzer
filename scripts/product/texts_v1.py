@@ -148,6 +148,9 @@ _GROUPS = {
         "falta_confirmacion_explicita_no_se": "Falta confirmación explícita: no se quitó nada.",
     },
     "review_api": {
+        "guardado_ya_estaba_asi": "Guardado. Ya estaba así: no cambia nada.",
+        "deshecho": "Deshecho.",
+        "deshiciste_la_respuesta": "deshiciste la respuesta en la pantalla",
         "guardado_se_calcula_solo": "Guardado. PHA termina de calcular este track solo.",
         "bloqueado_falta_resolver_el_compas": "bloqueado: falta resolver el compás",
         "con_un_error": "con un error",

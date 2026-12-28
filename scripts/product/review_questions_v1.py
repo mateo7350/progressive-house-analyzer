@@ -42,6 +42,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
 import harm_plan_store_v1 as hps  # noqa: E402
 import human_decisions_v1 as hd  # noqa: E402
 import perf_counters_v1 as perf  # noqa: E402
+import track_fingerprint_v1 as tf  # noqa: E402
 import unified_phase_v1 as up  # noqa: E402
 import vocal_conflict_policy_v1 as vcp  # noqa: E402
 import bar_positions as bp  # noqa: E402
@@ -600,6 +601,75 @@ def open_grid_questions(store_dir: Path | None = None, decisions_dir: Path | Non
     return out
 
 
+# ---------------------------------------------------------------------------------------------------------
+# An answer that only confirms what the plan already applies is saved and nothing is calculated (mate, 2026-12-28).
+# What can be confirmed: a voice answer that says what the blocks already are (or «Que decida PHA»), the phrase start the plan
+# already uses (or «Dejá las frases como están»), «Dejarla así» for a grid, and section marks saved as they were. A compás
+# question never: there is no plan until it is answered.
+def voice_keeps(plan: dict, start: float, end: float, answer: str) -> bool:
+    if answer == "no_se_puede":
+        return True
+    bit = {"si": "1", "no": "0"}.get(answer)
+    touched = [r for r in plan.get("rows") or [] if _overlap_times(start, end, r["start_seconds"], r["end_seconds"]) > 0.001]
+    return bool(bit and touched) and all(
+        r["state_bits"][1] == bit and start - 0.05 <= r["start_seconds"] and r["end_seconds"] <= end + 0.05 for r in touched)
+
+
+def phrase_keeps(plan: dict, origin_beat: int | None) -> bool:
+    """``origin_beat``: the chosen candidate's; None = «no se puede saber», which keeps the plan's own origin."""
+    unified = plan.get("unified_phase") or {}
+    origin = unified.get("origin")
+    if origin is None or abs(int(unified.get("offset") or 0)) >= up.PHRASE // 2 - up.BAR:  # far off Rekordbox: calculate
+        return False
+    return origin_beat is None or int(origin_beat) % up.PHRASE == int(origin) % up.PHRASE
+
+
+def sections_unchanged(content_id: str, items: list[dict], decisions_dir: Path | None = None) -> bool:
+    """The four marks being saved are the four already saved: nothing to record."""
+    current = hd.section_decisions(content_id, decisions_dir)
+    for it in items:
+        d = current.get(it.get("tipo"))
+        if d is None or d.get("answer") != it.get("answer"):
+            return False
+        if it.get("answer") == "marcado" and (it.get("seconds") is None or abs(float(it["seconds"]) - d["seconds"]) > 0.001):
+            return False
+    return len({it.get("tipo") for it in items}) == len(hd.SECCION_TIPOS)
+
+
+def plan_is_current(content_id: str, store_dir: Path | None = None, decisions_dir: Path | None = None) -> bool:
+    """The stored plan is today's code's and was calculated with today's answers."""
+    doc = hps.load(content_id, store_dir) or {}
+    stamped = doc.get("fingerprints") or {}
+    return bool(doc.get("plan")) and stamped.get("code_fingerprint") == tf.code_fingerprint() \
+        and stamped.get("decisions_fingerprint") == tf.decisions_fingerprint(content_id, decisions_dir)
+
+
+def _restamp(content_id: str, kept: list[str], store_dir: Path | None, decisions_dir: Path | None) -> None:
+    doc = hps.load(content_id, store_dir)
+    doc["fingerprints"] = {**doc["fingerprints"], "decisions_fingerprint": tf.decisions_fingerprint(content_id, decisions_dir)}
+    doc["kept_by_answer"] = kept  # gone with the next calculation: only these can be taken back without calculating
+    hps._write(content_id, doc, store_dir)
+
+
+def keep_plan(content_id: str, entries: list[dict], store_dir: Path | None = None, decisions_dir: Path | None = None) -> None:
+    """The plan already is what these answers ask for: it stays as it is, marked as calculated with them. The plan itself is
+    not touched. Only call when plan_is_current() was True before they were recorded."""
+    for e in entries:
+        hd.mark_consumption(content_id, e["decision_id"], "respetada", decisions_dir)
+    kept = set((hps.load(content_id, store_dir) or {}).get("kept_by_answer") or [])
+    _restamp(content_id, sorted(kept | {e["decision_id"] for e in entries}), store_dir, decisions_dir)
+
+
+def was_kept(content_id: str, decision_ids: list[str], store_dir: Path | None = None) -> bool:
+    return set(decision_ids) <= set((hps.load(content_id, store_dir) or {}).get("kept_by_answer") or [])
+
+
+def unkeep_plan(content_id: str, decision_ids: list[str], store_dir: Path | None = None, decisions_dir: Path | None = None) -> None:
+    """Answers that changed nothing were taken back: the plan is again the one calculated without them."""
+    kept = set((hps.load(content_id, store_dir) or {}).get("kept_by_answer") or [])
+    _restamp(content_id, sorted(kept - set(decision_ids)), store_dir, decisions_dir)
+
+
 def validate_dudas_question(q: dict) -> None:
     """The ONE contract check - a test (test_review_questions_v1.py) and cmd_question_list itself (every
     real response, before it ever reaches the frontend) both call this, never two separate notions of
@@ -631,15 +701,22 @@ def open_dudas_questions(store_dir: Path | None = None, decisions_dir: Path | No
         candidates = q.get("candidates") or []
         seconds = candidates[0].get("seconds") if candidates else None
         extra = {"context": q["context"]} if q.get("context") else {}  # the odd section mark, said in plain words
+        if plan_is_current(q["content_id"], store_dir, decisions_dir):
+            plan = hps.load(q["content_id"], store_dir)["plan"]
+            extra["keeps"] = [f"candidate-{i}" for i, c in enumerate(candidates) if phrase_keeps(plan, c["origin_beat"])]
+            extra["keeps"] += ["no_se_puede"] if phrase_keeps(plan, None) else []
         if q.get("dissent"):
             extra["dissent"], seconds = q["dissent"], q["dissent"]["seconds"]
         out.append(_envelope("frase", q["content_id"], seconds, q["message"], grid_cache_dir,
                              id=f"frase:{q['content_id']}", candidates=candidates, **extra))
     for q in open_vocal_questions(store_dir, decisions_dir):
         extra = {"context": q["context"]} if q.get("context") else {}
-        effects = voice_effects((hps.load(q["content_id"], store_dir) or {}).get("plan") or {}, q["quadrature"])
+        plan = (hps.load(q["content_id"], store_dir) or {}).get("plan") or {}
+        effects = voice_effects(plan, q["quadrature"])
         if effects:
             extra["effects"] = effects
+        if plan_is_current(q["content_id"], store_dir, decisions_dir):
+            extra["keeps"] = [a for a in ("si", "no", "no_se_puede") if voice_keeps(plan, q["start_seconds"], q["end_seconds"], a)]
         out.append(_envelope("voz", q["content_id"], q["start_seconds"], QUESTION_PROMPT["voz"],
                              grid_cache_dir, id=f"voz:{q['content_id']}:{q['quadrature']}",
                              endSeconds=q["end_seconds"], quadrature=q["quadrature"],

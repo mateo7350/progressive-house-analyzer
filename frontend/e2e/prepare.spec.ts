@@ -128,10 +128,15 @@ async function settled(page: Page): Promise<void> {
   await page.waitForTimeout(1500)
 }
 
+/** Resolves when the server has the next answer: one that changes nothing is saved behind, the screen does not wait for it. */
+const answerSaved = (page: Page): Promise<unknown> => page.waitForResponse((r) => /\/(decision|fix-grid)$/.test(r.url()), { timeout: LONG })
+
 const exercised = new Set<string>()
 async function answer(page: Page, option: string, button: string): Promise<void> {
   const kind = (await card(page).getAttribute('data-kind')) as string
+  const saved = answerSaved(page)
   await card(page).locator(`[data-answer="${button}"]`).click()
+  await saved
   await settled(page)
   await expect(page.locator('[data-answer-error]')).toHaveCount(0)
   exercised.add(`${kind}:${option}`)
@@ -661,7 +666,9 @@ test('voice: listen to the stretch, «Sí», «No», «Que decida PHA», their k
     await askedAgain(page)
     expect(live(t.contentId), '«Deshacer» takes it back').toBe(decided)
     await nothingFocused(page)
+    const saved = answerSaved(page)
     await page.keyboard.press(key)
+    await saved
     await settled(page)
     expect(live(t.contentId), 'the key answers too').toBeGreaterThan(decided)
     await page.keyboard.press('Control+z')
@@ -701,14 +708,17 @@ test('a track list read while an answer is being saved never takes the question 
       await route.fulfill({ response: res, json: body })
     })
   })
+  // the first answer may be either; the second is one that changes its block, the kind the screen waits for
   await answer(page, 'si', 'si')
   await listHeld
+  const shown = (await questionsOf(page, t.contentId)) as Array<Q & { keeps?: string[]; seconds: number }>
+  const changes = [...shown].sort((a, b) => a.seconds - b.seconds)[0]!.keeps?.includes('si') ? 'no' : 'si'
   await page.route('**/api/rekordbox-review/decision', async (route) => {
     if (answers++) return route.fallback()
     await new Promise<void>((r) => { letAnswer = r })
     await route.continue()
   })
-  await card(page).locator('[data-answer="si"]').click()
+  await card(page).locator(`[data-answer="${changes}"]`).click()
   await expect(page.locator('[data-testid="dudas-busy"]')).toBeVisible()
   const arrived = page.waitForResponse('**/api/rekordbox-review/review-list')
   letList()
@@ -719,6 +729,48 @@ test('a track list read while an answer is being saved never takes the question 
   letAnswer()
   await settled(page)
   await expect(page.locator('[data-preparing]')).toHaveCount(0)
+})
+
+test('voice: an answer that confirms what is there moves on at once and calculates nothing', async ({ page }) => {
+  await home(page)
+  type Keeping = Q & { keeps?: string[] }
+  const keeping = (qs: Q[]): boolean => (qs as Keeping[]).some((q) => q.kind === 'voz' && q.keeps?.length)
+  const t = await freshTrack(page, (_, qs) => keeping(qs) && !qs.some((q) => q.kind === 'grilla' || q.kind === 'compas' || q.kind === 'frase'))
+  await markSections(page, t.contentId)
+  await openTrack(page, t)
+  await expect(card(page)).toHaveAttribute('data-kind', 'voz')
+  if (await card(page).locator('[data-answer="split"]').count()) await card(page).locator('[data-answer="split"]').click()
+  const calculated = (): string => readJson(join(SANDBOX, 'data', 'harm_plans', `${t.contentId}.json`)).computed_at
+  const before = { at: calculated(), open: (await questionsOf(page, t.contentId)).length, decided: live(t.contentId) }
+
+  // the server is held back: the screen moves on all the same
+  let letIt = (): void => {}
+  await page.route('**/api/rekordbox-review/decision', async (route) => {
+    await new Promise<void>((r) => { letIt = r })
+    await route.continue()
+  })
+  const stretch = await page.locator('[data-listen]').innerText() // «Escuchar 1:02 a 1:18»: which question is on screen
+  await card(page).locator('[data-answer="no_se_puede"]').click()
+  if (before.open > 1) await expect(page.locator('[data-listen]')).not.toHaveText(stretch)
+  else await expect(card(page)).toHaveCount(0)
+  await expect(page.locator('[data-testid="dudas-busy"], [data-working]')).toHaveCount(0)
+  expect(live(t.contentId), 'not saved yet: the screen did not wait').toBe(before.decided)
+  const saved = answerSaved(page)
+  letIt()
+  await saved
+  await page.unroute('**/api/rekordbox-review/decision')
+  expect(live(t.contentId)).toBeGreaterThan(before.decided)
+  expect((await questionsOf(page, t.contentId)).length).toBe(before.open - 1)
+  expect(calculated(), 'nothing was calculated').toBe(before.at)
+
+  await nothingFocused(page)
+  const undone = answerSaved(page)
+  await page.keyboard.press('Control+z')
+  await undone
+  await askedAgain(page)
+  expect(live(t.contentId)).toBe(before.decided)
+  expect((await questionsOf(page, t.contentId)).length).toBe(before.open)
+  expect(calculated(), 'taking it back calculates nothing either').toBe(before.at)
 })
 
 test('phrase: only after the sections, when the marks disagree - keep it, move it, or close it', async ({ page }) => {

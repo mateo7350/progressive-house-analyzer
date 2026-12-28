@@ -110,6 +110,7 @@ const MAY_BE_ABSENT: Record<string, string> = {
   '.questions[].candidates[].seconds': 'only when the candidate has a real time',
   '.questions[].candidates[].mmss': 'only when the candidate has a real time',
   '.questions[].effects': 'voz questions only',
+  '.questions[].keeps': 'voz and frase questions of an up-to-date plan only',
   '.questions[].dissent': 'frase questions about one section mark only',
   '.questions[].context': 'voz questions about an old-era answer only',
   '.questions[].currentVocal': 'voz questions only',

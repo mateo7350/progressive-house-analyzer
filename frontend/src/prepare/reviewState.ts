@@ -1,6 +1,6 @@
 // The state Preparar and Biblioteca share (one instance, created in AppShell, never unmounted): the track list, the previews,
 // the writes, the questions with their answers, and the recalculation of out-of-date plans.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { listGate } from './listGate'
 import type { RecalcStatus } from '../api/reviewSchemas'
 import { reviewApi, type ApiResult, type WriteResponse } from './reviewApi'
@@ -237,7 +237,10 @@ export interface DudasState {
   undoLast: () => Promise<string | null>
 }
 
-type Answer = Promise<ApiResult<{ message?: string | undefined }>>
+type Answer = Promise<ApiResult<{ message?: string | undefined; decisionId?: string | undefined; decisionIds?: string[] | undefined }>>
+
+/** One thing the person did that «Deshacer» can take back. `kept`: it only confirmed what was already applied. */
+interface Given { contentId: string; ids: string[]; kept: boolean; failed?: boolean }
 
 /** `onChanged`: called after an answer / grid fix recalculated a track, so the list refreshes by itself. `holdList`: the
  *  list's, held while the server is saving. */
@@ -250,7 +253,15 @@ export function useDudasState(onChanged?: () => void, holdList?: Hold): DudasSta
   const [answering, setAnswering] = useState<string | null>(null)
   const [optionsByKind, setOptionsByKind] = useState<Record<string, string[]>>({})
   const [notices, setNotices] = useState<Record<string, string>>({})
-  const [undoStack, setUndoStack] = useState<string[]>([])
+  const [given, setGiven] = useState<Given[]>([])
+  const undoStack = useMemo(() => given.map((g) => g.contentId), [given])
+  // one save at a time: the next one can be given while the last is still on its way
+  const tail = useRef<Promise<unknown>>(Promise.resolve())
+  const inTurn = <T,>(save: () => Promise<T>): Promise<T> => {
+    const next = tail.current.then(save)
+    tail.current = next.catch(() => undefined)
+    return next
+  }
   const busy = useRef(false) // a second key press while one answer is being saved does nothing
   const [reads] = useState(listGate) // a list read before a later answer was saved never brings its question back
 
@@ -258,8 +269,9 @@ export function useDudasState(onChanged?: () => void, holdList?: Hold): DudasSta
     if (!silent) setLoading(true)
     setError(null)
     const current = reads.latest()
+    const usable = reads.asking()
     const res = await reviewApi.dudasList()
-    if (!current()) return
+    if (!current() || !usable()) return // whoever is saving reads again
     if (res.ok) { setQuestions(res.data.questions); setOptionsByKind(res.data.optionsByKind); setLoaded(true); reads.shown() }
     else setError(res.message)
     setLoading(false)
@@ -267,20 +279,44 @@ export function useDudasState(onChanged?: () => void, holdList?: Hold): DudasSta
   const refresh = useCallback(() => read(true), [read])
   useEffect(() => { void read(false) }, [read])
 
-  // Every answer is recorded AND the track is recalculated in the same call (the server does both).
-  const settle = async (q: DudaQuestion | DudaQuestion[], call: () => Answer) => {
+  // An answer is recorded AND the track is recalculated in the same call (the server does both) - except one that only
+  // confirms what is already applied (`answer` is among the question's `keeps`): nothing to wait for, saved behind.
+  const settle = async (q: DudaQuestion | DudaQuestion[], call: () => Answer, answer?: string) => {
     if (busy.current) return
-    busy.current = true
     const closed = Array.isArray(q) ? q : [q]
     const first = closed[0]!
+    const drop = () => setQuestions((qs) => qs.filter((x) => !closed.some((c) => c.id === x.id)))
+    const item: Given = { contentId: first.contentId, ids: [], kept: answer !== undefined && closed.every((c) => c.keeps?.includes(answer)) }
+    const saved = (data: { decisionId?: string | undefined; decisionIds?: string[] | undefined; message?: string | undefined }) => {
+      item.ids = data.decisionIds ?? (data.decisionId ? [data.decisionId] : [])
+      setNotices((n) => ({ ...n, [first.contentId]: data.message ?? T.prepare.reviewSection.guardado }))
+    }
+    if (item.kept) {
+      setAnswerError(null)
+      setGiven((s) => [...s, item])
+      drop()
+      const done = reads.saving()
+      const res = await inTurn(call)
+      done()
+      if (res.ok) saved(res.data)
+      else {
+        item.failed = true
+        setGiven((s) => s.filter((x) => x !== item))
+        setAnswerError(res.message)
+      }
+      await read(true) // a save that failed brings its question back
+      onChanged?.()
+      return
+    }
+    busy.current = true
     setAnswering(first.id)
     setAnswerError(null)
     const release = () => { setAnswering(null); busy.current = false }
-    const res = await holding(holdList?.(first.contentId, 'respuesta'), call)
+    const res = await holding(holdList?.(first.contentId, 'respuesta'), () => inTurn(call))
     if (res.ok) {
-      setNotices((n) => ({ ...n, [first.contentId]: res.data.message ?? T.prepare.reviewSection.guardado }))
-      setUndoStack((s) => [...s, first.contentId])
-      setQuestions((qs) => qs.filter((x) => !closed.some((c) => c.id === x.id)))
+      saved(res.data)
+      setGiven((s) => [...s, item])
+      drop()
       // a voice answer leaves the others as they are: the next one can be answered at once, while the list is read
       // again behind. A compás or a phrase can change what is asked next, so there the list is waited for.
       if (first.kind === 'voz') release()
@@ -295,14 +331,15 @@ export function useDudasState(onChanged?: () => void, holdList?: Hold): DudasSta
 
   const span = (q: DudaQuestion) => ({ startSeconds: q.seconds ?? 0, endSeconds: q.endSeconds ?? (q.seconds ?? 0) + 16 })
   const answerCompas = (q: DudaQuestion, c: { bar_residue: number }) => settle(q, () => reviewApi.answerCompas(q.contentId, c.bar_residue))
-  const answerFrase = (q: DudaQuestion, c: { phrase_residue: number }) => settle(q, () => reviewApi.answerFrase(q.contentId, c.phrase_residue))
+  const answerFrase = (q: DudaQuestion, c: { phrase_residue: number }) =>
+    settle(q, () => reviewApi.answerFrase(q.contentId, c.phrase_residue), `candidate-${(q.candidates ?? []).findIndex((x) => x.phrase_residue === c.phrase_residue)}`)
   const moveMark = (q: DudaQuestion, tipo: SectionTipo, seconds: number) => settle(q, () => reviewApi.moveSectionMark(q.contentId, tipo, seconds))
-  const answerVoz = (q: DudaQuestion, answer: 'si' | 'no') => settle(q, () => reviewApi.answerVoz(q.contentId, span(q).startSeconds, span(q).endSeconds, answer))
-  const answerVozGroup = (qs: DudaQuestion[], answer: 'si' | 'no' | 'no_se_puede') => settle(qs, () => reviewApi.answerVozGroup(qs[0]!.contentId, qs.map(span), answer))
+  const answerVoz = (q: DudaQuestion, answer: 'si' | 'no') => settle(q, () => reviewApi.answerVoz(q.contentId, span(q).startSeconds, span(q).endSeconds, answer), answer)
+  const answerVozGroup = (qs: DudaQuestion[], answer: 'si' | 'no' | 'no_se_puede') => settle(qs, () => reviewApi.answerVozGroup(qs[0]!.contentId, qs.map(span), answer), answer)
   const answerUnknown = async (q: DudaQuestion) => {
     if (q.kind === 'compas') return settle(q, () => reviewApi.answerCompasUnknown(q.contentId))
-    if (q.kind === 'frase') return settle(q, () => reviewApi.answerFraseUnknown(q.contentId))
-    if (q.kind === 'voz') return settle(q, () => reviewApi.answerVoz(q.contentId, span(q).startSeconds, span(q).endSeconds, 'no_se_puede'))
+    if (q.kind === 'frase') return settle(q, () => reviewApi.answerFraseUnknown(q.contentId), 'no_se_puede')
+    if (q.kind === 'voz') return settle(q, () => reviewApi.answerVoz(q.contentId, span(q).startSeconds, span(q).endSeconds, 'no_se_puede'), 'no_se_puede')
   }
   const leaveGrid = (q: DudaQuestion) => settle(q, () => reviewApi.leaveGrid(q.contentId))
 
@@ -321,12 +358,16 @@ export function useDudasState(onChanged?: () => void, holdList?: Hold): DudasSta
   }
 
   const undoLast = async (): Promise<string | null> => {
-    const contentId = undoStack[undoStack.length - 1]
-    if (!contentId || busy.current) return null
+    const item = given[given.length - 1]
+    if (!item || busy.current) return null
+    const { contentId } = item
     busy.current = true
     setAnswering(T.prepare.reviewSection.undo(contentId))
-    const res = await holding(holdList?.(contentId, 'deshacer'), () => reviewApi.undoAnswer(contentId))
-    setUndoStack((s) => s.slice(0, -1))
+    // asked in turn: an answer still on its way has said which it was by then
+    const undo = () => inTurn(async () => (item.failed ? null : reviewApi.undoAnswer(contentId, item.ids)))
+    const res = await (item.kept ? undo() : holding(holdList?.(contentId, 'deshacer'), async () => (await undo())!))
+    setGiven((s) => s.filter((x) => x !== item))
+    if (!res) { setAnswering(null); busy.current = false; return null }
     if (res.ok) {
       setNotices((n) => ({ ...n, [contentId]: res.data.message ?? T.prepare.reviewSection.deshecho }))
       await read(true) // the undone question is asked again

@@ -240,6 +240,8 @@ const DudaQuestionSchema: z.ZodType<DudaQuestion> = z.object({
   currentVocal: numNull.optional(),
   realCoverage: numNull.optional(),
   context: str.optional(),
+  // the answers that only confirm what is already applied: saved without calculating anything
+  keeps: z.array(str).optional(),
   // voz only: what each answer would do on this track
   effects: z.object({ si: VoiceEffectSchema, no: VoiceEffectSchema, no_se_puede: VoiceEffectSchema }).optional(),
   // frase only: the one mark that does not agree with the others, and where it would go
@@ -257,6 +259,8 @@ export const DudasListSchema = z.object({ questions: z.array(DudaQuestionSchema)
 /** Response of POST decision for compás / frase / voz. `recompute` is present when the track was recalculated in the same call. */
 export const AnswerOkSchema = z.looseObject({
   message: str.optional(),
+  decisionId: str.optional(),
+  decisionIds: z.array(str).optional(),
   recompute: z.looseObject({ attempted: z.boolean(), ok: z.boolean(), seconds: num, status: strNull, proposedCues: numNull, error: strNull }).optional(),
 })
 

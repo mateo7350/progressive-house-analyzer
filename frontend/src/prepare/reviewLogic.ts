@@ -66,6 +66,8 @@ export interface DudaQuestion {
   context?: string
   // voz only: what each answer would do on this track
   effects?: Record<'si' | 'no' | 'no_se_puede', { color: string; cue: boolean }>
+  /** The answers that only confirm what is already applied ('si', 'no', 'no_se_puede', 'candidate-0'…). */
+  keeps?: string[]
   // frase only: the one mark that does not agree with the others, and where it would go
   dissent?: { tipo: string; section: string; seconds: number; moveToSeconds: number | null; bars: number } | null
   // grilla only: how the real kicks sit against the Rekordbox grid, and where its first beat should be
