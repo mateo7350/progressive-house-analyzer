@@ -1,51 +1,56 @@
-// The line under a playlist's name: up to date, being sent, waiting (and why) or failed (and what to do). The rules are
-// in playlistStatus.ts.
+// The one line that says how a playlist stands with Rekordbox: up to date, being sent, waiting (and why) or failed (and
+// what to do). It is the only place that says so. The rules are in playlistStatus.ts.
 import { useEffect, useState } from 'react'
 import { apiTry } from '../api/client'
-import { SendQueueSchema, type SendQueueStatus, type TrackSummary } from '../api/phaSchemas'
+import { SendQueueSchema, type TrackSummary } from '../api/phaSchemas'
+import { useRekordboxWriting } from '../app/rekordboxWrites'
+import { setSendQueue, useSendQueue } from '../app/sendQueue'
 import { Button } from '../app/ui/Button'
 import { playlistStatus } from './playlistStatus'
 import StatusMark from './StatusMark'
+import type { WriteFailure } from './writeFailure'
 import { T } from '../texts'
 
-const POLL_MS = 2000
-
-export default function PlaylistStatusLine({ path, tracks, onSent }: {
+export default function PlaylistStatusLine({ path, tracks, failure, onRetryChange, onSent }: {
   path: string
   tracks: TrackSummary[] | null
+  /** the last change asked of this playlist that was not made */
+  failure: WriteFailure | null
+  onRetryChange: () => void
   /** a track reached Rekordbox: the screen reads it again */
   onSent: () => void
 }) {
-  const [queue, setQueue] = useState<SendQueueStatus | null>(null)
+  const queue = useSendQueue()
+  const writing = useRekordboxWriting()
+  const sent = queue ? queue.items.filter((i) => i.status === 'done').map((i) => i.id).join() : ''
+  const [seen, setSeen] = useState('')
   useEffect(() => {
-    let cancelled = false
-    const poll = () => { void apiTry('/api/tracks/send-queue', SendQueueSchema).then((r) => { if (!cancelled && r.ok) setQueue(r.data) }) }
-    poll()
-    const id = setInterval(poll, POLL_MS)
-    return () => { cancelled = true; clearInterval(id) }
-  }, [])
-  // what had already been sent when the line appeared is already on screen
-  const sent = queue ? queue.items.filter((i) => i.status === 'done').map((i) => i.id).join() : null
-  const [seen, setSeen] = useState<string | null>(null)
-  useEffect(() => {
-    if (sent === null || sent === seen) return
+    if (sent === seen) return
     setSeen(sent)
-    if (seen !== null && sent) onSent()
+    if (sent) onSent()
   }, [sent, seen, onSent])
 
-  const status = playlistStatus({ path, queue: queue?.items ?? null, tracks })
+  const failed = failure ? [failure.what, failure.still].filter(Boolean).join(' ') : undefined
+  const status = playlistStatus({ path, queue: queue?.items ?? null, tracks, writing, failed })
+  const [copied, setCopied] = useState(false)
   if (!status) return null
   const retry = async () => {
+    if (failure) { onRetryChange(); return }
     for (const id of status.retryIds) {
       const res = await apiTry('/api/tracks/send-queue/retry', SendQueueSchema, { method: 'POST', body: { id } })
-      // the answer to a retry does not say which playlist each one goes to: the next look does
-      if (res.ok) setQueue((now) => (now ? { ...now, items: now.items.map((i) => (i.id === id ? { ...i, status: 'queued', error: null } : i)) } : now))
+      if (res.ok) setSendQueue(res.data)
     }
   }
+  const failing = status.kind === 'error'
   return (
     <div data-playlist-status={status.kind} role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12, fontSize: 13 }}>
       <StatusMark kind={status.kind} word={status.word}>{status.detail}</StatusMark>
-      {status.retryIds.length > 0 && <Button small onClick={() => void retry()}>{T.library.playlists.reintentar}</Button>}
+      {failing && <Button small onClick={() => void retry()}>{T.library.playlists.reintentar}</Button>}
+      {failing && failure && (
+        <Button small kind="text" onClick={() => { void navigator.clipboard.writeText(failure.detail).then(() => setCopied(true)) }}>
+          {copied ? T.app.errorBox.copiado : T.app.errorBox.copiarDetalle}
+        </Button>
+      )}
     </div>
   )
 }

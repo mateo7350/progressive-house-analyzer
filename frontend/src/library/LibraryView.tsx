@@ -1,7 +1,7 @@
 // LIBRARY - the tracks PHA knows, organised by Rekordbox's own playlists (read-only, also with Rekordbox open), with a
 // detail panel of its own. The same review.entries Preparar uses (one shared useReviewState(), from AppShell.tsx).
 // PHA's old user-made libraries are not shown any more (mate, 2026-12-12); their data and commands stay in the backend.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { ChevronDown, Ellipsis, Palette, Plus, RefreshCw, X } from 'lucide-react'
 import { colors, dotEdge, inputStyle, segmentedItem, segmentedTrack, REKORDBOX_COLOR_HEX } from '../app/theme'
@@ -9,7 +9,7 @@ import { artistLabel } from '../app/trackLabel'
 import { normalizePath, splitArtistTitle } from '../prepare/reviewLogic'
 import { questionsByTrack } from '../prepare/steps'
 import RemoveTrackDialog, { type RemoveSelection } from '../prepare/RemoveTrackDialog'
-import { reviewApi } from '../prepare/reviewApi'
+import { reviewApi, type FolderChange } from '../prepare/reviewApi'
 import { colourWord } from '../prepare/writeScreenLogic'
 import SectionGroundTruthEditor from '../prepare/SectionGroundTruthEditor'
 import type { PlaylistView } from '../api/reviewSchemas'
@@ -110,6 +110,8 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
   // after a folder change the waiting tracks may go to another path
   const folderChanged = () => { readViewAgain(); refreshDiscoverInfo() }
   const moving = useFolderWrite(folderChanged)
+  // the last move asked for, to try it again
+  const lastMove = useRef<FolderChange | null>(null)
   const questions = useMemo(() => questionsByTrack(dudas.questions), [dudas.questions])
 
   // every Registry track summary, from /api/tracks: the chip of a real row, and the imports PHA has not analyzed yet
@@ -245,7 +247,11 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
     return [
       ...places.map((f, i) => ({
         id: `mover-${f.id ?? 'afuera'}`, label: f.label, checked: node.parentId === f.id, heading: i === 0 ? p.moverA : undefined,
-        onSelect: () => { if (node.parentId !== f.id) void moving.write({ op: 'move', id: node.id, parentId: f.id }) },
+        onSelect: () => {
+          if (node.parentId === f.id) return
+          lastMove.current = { op: 'move', id: node.id, parentId: f.id }
+          void moving.write(lastMove.current)
+        },
       })),
       { id: 'renombrar', label: p.cambiarNombre, separated: true, onSelect: () => setFolderAction({ kind: 'rename', node }) },
     ]
@@ -367,10 +373,9 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
               )}
 
               {mode === 'playlist' && node?.kind === 'playlist' && view && !viewError && !isLoop && (
-                <PlaylistStatusLine key={node.id} path={playlistPath(view.tree, node.id)} tracks={summariesRead ? trackSummaries : null} onSent={folderChanged} />
+                <PlaylistStatusLine key={node.id} path={playlistPath(view.tree, node.id)} tracks={summariesRead ? trackSummaries : null} onSent={folderChanged}
+                  failure={moving.failure} onRetryChange={() => { if (lastMove.current) void moving.write(lastMove.current) }} />
               )}
-              {moving.saving && <div style={{ marginBottom: 10 }}><LoadingIndicator label={T.library.playlists.cambiando} /></div>}
-              {moving.failure && <ErrorBox {...moving.failure} style={{ marginBottom: 10 }} />}
 
               {localFiles.form}
 
@@ -491,12 +496,12 @@ export default function LibraryView({ review, dudas, onOpenTrack, onOpenPrepare,
 
       <AnimatePresence>
         {adding && view && node && (
-          <AddTracksDialog key="add" view={view} playlist={node} onClose={() => setAdding(false)} onAdded={readViewAgain} />
+          <AddTracksDialog key="add" view={view} playlist={node} onClose={() => setAdding(false)} onAdded={() => { moving.clear(); readViewAgain() }} />
         )}
       </AnimatePresence>
       <AnimatePresence>
         {folderAction && view && (
-          <FolderDialog key="folder" action={folderAction} tree={view.tree} onClose={() => setFolderAction(null)} onDone={folderChanged} />
+          <FolderDialog key="folder" action={folderAction} tree={view.tree} onClose={() => setFolderAction(null)} onDone={() => { moving.clear(); folderChanged() }} />
         )}
       </AnimatePresence>
       <AnimatePresence>{removing && <RemoveTrackDialog key="remove" selection={removing} onClose={() => setRemoving(null)} onDone={finishRemove} />}</AnimatePresence>

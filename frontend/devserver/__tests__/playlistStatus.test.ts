@@ -59,4 +59,15 @@ test('imported for it and no longer in the queue (cancelled): still waiting, not
   assert.match(s!.detail, /^1 track importado/)
 })
 
+test('while PHA writes into Rekordbox it is never up to date, whatever else is known', () => {
+  for (const queue of [[], null]) {
+    assert.equal(playlistStatus({ path: 'Todo > Warm', queue, tracks: [], writing: true, failed: 'no' })?.kind, 'sync')
+  }
+})
+
+test('a change that was not made is its error, until the next write', () => {
+  const s = playlistStatus({ path: 'Todo > Warm', queue: [], tracks: [], failed: 'No se pudo cambiar. Cerrá Rekordbox.' })
+  assert.deepEqual([s?.kind, s?.detail, s?.retryIds], ['error', 'No se pudo cambiar. Cerrá Rekordbox.', []])
+})
+
 console.log(`\n${passed} passed`)

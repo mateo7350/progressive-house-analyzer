@@ -547,9 +547,14 @@ test('Biblioteca · carpetas y «Agregar tracks» with the real Python: a new pl
   await dialogSubmit.click()
   await expect(folderMenu(folder)).toBeVisible({ timeout: 120_000 })
 
+  // while it is being written there is one line and it does not say «up to date»
+  const line = page.locator('[data-playlist-status]')
   const moveTo = async (place: string): Promise<void> => {
     await page.locator('[data-playlist-menu]').click()
     await page.getByRole('menuitemradio', { name: place, exact: true }).click()
+    await expect(line).toHaveCount(1)
+    await expect(line).toHaveAttribute('data-playlist-status', 'sync')
+    await expect(line).toHaveAttribute('data-playlist-status', 'ok', { timeout: 120_000 })
     await expect(async () => {
       await page.locator('[data-playlist-menu]').click()
       const checked = await page.getByRole('menuitemradio', { name: place, exact: true }).getAttribute('aria-checked')

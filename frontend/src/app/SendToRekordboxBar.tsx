@@ -2,34 +2,23 @@
 // design) - a sibling to AnalysisRunsBar.tsx, not a section inside it: this queue is about a different subprocess
 // (send_to_rekordbox_v1.py --apply, one registryTrackId at a time) with its own states, and keeping it separate
 // means neither bar's logic risks the other (AnalysisRunsBar's own bug history this round - "Cerrar"/stuck states -
-// stays scoped to the queue it was actually about). Polled from the server queue (GET /api/tracks/send-queue) -
+// stays scoped to the queue it was actually about). Read from the server queue (sendQueue.ts) -
 // same "a real page refresh loses nothing" property the analyze queue already has.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { colors, transitionOf } from './theme'
 import { apiTry } from '../api/client'
-import { SendQueueSchema, SendQueueStopSchema, type SendQueueStatus } from '../api/phaSchemas'
+import { SendQueueSchema, SendQueueStopSchema } from '../api/phaSchemas'
+import { setSendQueue, useSendQueue } from './sendQueue'
 import { T } from '../texts'
 import { Notice } from './Notice'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
 import { Button } from './ui/Button'
 
 
-const POLL_MS = 2000
-
 export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: number }) {
-  const [queue, setQueue] = useState<SendQueueStatus | null>(null)
+  const queue = useSendQueue()
   const [clearing, setClearing] = useState(false)
   const [stopMessage, setStopMessage] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    const poll = () => {
-      void apiTry('/api/tracks/send-queue', SendQueueSchema).then((r) => { if (!cancelled && r.ok) setQueue(r.data) })
-    }
-    poll()
-    const id = setInterval(poll, POLL_MS)
-    return () => { cancelled = true; clearInterval(id) }
-  }, [])
 
   if (!queue || queue.items.length === 0) return null
 
@@ -47,13 +36,13 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
   const completed = !pendingExists && done > 0
 
   const retry = (id: string) => {
-    void apiTry('/api/tracks/send-queue/retry', SendQueueSchema, { method: 'POST', body: { id } }).then((r) => { if (r.ok) setQueue(r.data) })
+    void apiTry('/api/tracks/send-queue/retry', SendQueueSchema, { method: 'POST', body: { id } }).then((r) => { if (r.ok) setSendQueue(r.data) })
   }
   // "Cancelar" (point 3): only ever a queued/blocked/finished item - the server refuses (removed:false, queue
   // unchanged) for the one currently 'running', since there is no "stop" for an in-flight Rekordbox write (see
   // sendToRekordboxQueueStore.removeItem's own docstring).
   const cancelItem = (id: string) => {
-    void apiTry('/api/tracks/send-queue/remove', SendQueueSchema, { method: 'POST', body: { id } }).then((r) => { if (r.ok) setQueue(r.data) })
+    void apiTry('/api/tracks/send-queue/remove', SendQueueSchema, { method: 'POST', body: { id } }).then((r) => { if (r.ok) setSendQueue(r.data) })
   }
   // "Detener" (2026-10-14, added after a real incident - see sendToRekordboxQueueWorker.stop()'s own docstring):
   // only shown while something is actually 'running'. A kill this late is a race against send_to_rekordbox_v1.py's
@@ -62,7 +51,7 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
     setStopMessage(null)
     void apiTry('/api/tracks/send-queue/stop', SendQueueStopSchema, { method: 'POST' }).then((r) => {
       if (!r.ok) return
-      setQueue(r.data)
+      setSendQueue(r.data)
       if (!r.data.ok && r.data.message) setStopMessage(r.data.message)
     })
   }
@@ -71,7 +60,7 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
     try {
       for (const item of doneItems) {
         const res = await apiTry('/api/tracks/send-queue/remove', SendQueueSchema, { method: 'POST', body: { id: item.id } })
-        if (res.ok) setQueue(res.data)
+        if (res.ok) setSendQueue(res.data)
       }
     } finally {
       setClearing(false)

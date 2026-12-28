@@ -10,6 +10,7 @@ import {
   WriteScreenSchema, RekordboxOpenSchema, WriteProgressSchema, SectionDraftResponseSchema,
 } from '../api/reviewSchemas'
 import type { DecisionData, SectionDraft } from './reviewLogic'
+import { writingRekordbox } from '../app/rekordboxWrites'
 import { T } from '../texts'
 
 export type { HealthReport, LastWrite, WriteResponse } from '../api/reviewSchemas'
@@ -104,18 +105,18 @@ export const reviewApi = {
   undeleteCue: (contentId: string, decisionId: string) => call('POST', 'decision', CueEditSchema, { kind: 'cue_undelete', contentId, decisionId }),
   /** The real write. `previewHashes` are the plan fingerprints (stateHash) of what the screen showed and `shownCues`
    * the cues themselves: the backend refuses if either changed since. */
-  write: (keys: string[], previewHashes: Record<string, string>, shownCues: Record<string, string>) => call('POST', 'write', WriteResponseSchema, { keys, previewHashes, confirm: true, shownCues }),
+  write: (keys: string[], previewHashes: Record<string, string>, shownCues: Record<string, string>) => writingRekordbox(call('POST', 'write', WriteResponseSchema, { keys, previewHashes, confirm: true, shownCues })),
   /** What "Deshacer la última escritura" would undo (read-only). */
   lastWrite: () => call('GET', 'last-write', LastWriteSchema),
   /** Writes Rekordbox: puts back what the last write replaced. `writtenAt` = the one the person was shown. */
-  undoWrite: (writtenAt: string) => call('POST', 'undo-write', UndoWriteSchema, { confirm: true, writtenAt }),
+  undoWrite: (writtenAt: string) => writingRekordbox(call('POST', 'undo-write', UndoWriteSchema, { confirm: true, writtenAt })),
   /** 2026-11-13 (contrato único): "Dudas" nuevo - compás/frase/voz/conflictos de cues, mezclados por
    * tiempo real. Sin kind: todas; con un kind viejo ('vocal'/'melody'/'rhythm') el backend lo rechaza con
    * un error claro (RETIRED_KIND), nunca en silencio. */
   dudasList: () => call('GET', 'question-list', DudasListSchema),
   /** El escritor ÚNICO para compás/frase/voz - mismo endpoint 'decision', con el kind correspondiente. */
   answerCompas: (contentId: string, barResidue: number) => call('POST', 'decision', AnswerOkSchema, { kind: 'compas', contentId, barResidue }),
-  fixGrid: (contentId: string) => call('POST', 'fix-grid', FixGridResponseSchema, { contentId }),
+  fixGrid: (contentId: string) => writingRekordbox(call('POST', 'fix-grid', FixGridResponseSchema, { contentId })),
   answerCompasUnknown: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'compas', contentId, answer: 'no_se_puede' }),
   answerFraseUnknown: (contentId: string) => call('POST', 'decision', AnswerOkSchema, { kind: 'frase', contentId, answer: 'no_se_puede' }),
   answerFrase: (contentId: string, phraseResidue: number) => call('POST', 'decision', AnswerOkSchema, { kind: 'frase', contentId, phraseResidue }),
@@ -146,18 +147,18 @@ export const reviewApi = {
   // ---- batch delete/forget (point 2: multi-select) - same underlying per-track operations, one call for many keys.
   deletePreviewBatch: (keys: string[]) => call('POST', 'delete-preview-batch', BatchDeletePreviewSchema, { keys }),
   /** Deletes from Rekordbox - NEVER call without the user having confirmed in RemoveTrackDialog. */
-  deleteBatch: (keys: string[]) => call('POST', 'delete-batch', BatchDeleteSchema, { keys, confirm: true }),
+  deleteBatch: (keys: string[]) => writingRekordbox(call('POST', 'delete-batch', BatchDeleteSchema, { keys, confirm: true })),
   /** Writes master.db: new order (and which tracks stay) of ONE Rekordbox playlist. NEVER call without the person having confirmed
    * in the order editor. `expectedBefore` is the order the screen showed: a different playlist now means nothing is written. */
-  playlistEdit: (playlistId: string, order: string[], expectedBefore: string[]) => call('POST', 'playlist-edit', PlaylistEditSchema, { playlistId, order, expectedBefore, confirm: true }),
+  playlistEdit: (playlistId: string, order: string[], expectedBefore: string[]) => writingRekordbox(call('POST', 'playlist-edit', PlaylistEditSchema, { playlistId, order, expectedBefore, confirm: true })),
   /** Writes master.db: these tracks at the END of an existing normal playlist; nothing there moves. `expectedBefore` is the order the
    * screen showed. NEVER call without the person having confirmed in the «Agregar a una playlist» panel. */
-  playlistAdd: (playlistId: string, add: string[], expectedBefore: string[]) => call('POST', 'playlist-add', PlaylistAddSchema, { playlistId, add, expectedBefore, confirm: true }),
+  playlistAdd: (playlistId: string, add: string[], expectedBefore: string[]) => writingRekordbox(call('POST', 'playlist-add', PlaylistAddSchema, { playlistId, add, expectedBefore, confirm: true })),
   /** Writes master.db: a NEW playlist (empty or with these tracks, in this order) at the root (`parentId` null) or in a folder.
    * NEVER call without the person having confirmed in the «Nueva playlist» panel. */
-  playlistCreate: (name: string, parentId: string | null, order: string[]) => call('POST', 'playlist-create', PlaylistCreateSchema, { name, parentId, order, confirm: true }),
+  playlistCreate: (name: string, parentId: string | null, order: string[]) => writingRekordbox(call('POST', 'playlist-create', PlaylistCreateSchema, { name, parentId, order, confirm: true })),
   /** Writes master.db: one change to folders (never deletes a playlist). NEVER call without the person having pressed it. */
-  playlistFolders: (change: FolderChange) => call('POST', 'playlist-folders', PlaylistFoldersSchema, { ...change, confirm: true }),
+  playlistFolders: (change: FolderChange) => writingRekordbox(call('POST', 'playlist-folders', PlaylistFoldersSchema, { ...change, confirm: true })),
   /** The seven loop playlists as the rule gives them now, who stays out of each and why, and whether Rekordbox is behind (read-only). */
   loopPlaylistsState: () => call('GET', 'loop-playlists-state', LoopPlaylistsStateSchema),
   /** Pin / exclude / take back one track in one loop playlist. PHA's own store: Rekordbox is not touched. */
@@ -166,8 +167,10 @@ export const reviewApi = {
   /** `dryRun`: what a write WOULD do (nothing is written, no confirmation needed). Without it: writes master.db - NEVER call without
    * the person having confirmed in the panel. `expected` = the lists the screen showed: different now means nothing is written.
    * `frozen`: ready tracks left unmarked (they stay as they are). `listed`: the rows on screen (dry run). */
-  loopPlaylistsWrite: (expected: Record<string, string[]> | null, dryRun: boolean, more?: { frozen?: string[]; listed?: string[] }) =>
-    call('POST', 'loop-playlists-write', LoopWriteSchema, { ...(expected ? { expected } : {}), ...more, ...(dryRun ? { dryRun: true } : { confirm: true }) }),
+  loopPlaylistsWrite: (expected: Record<string, string[]> | null, dryRun: boolean, more?: { frozen?: string[]; listed?: string[] }) => {
+    const asked = call('POST', 'loop-playlists-write', LoopWriteSchema, { ...(expected ? { expected } : {}), ...more, ...(dryRun ? { dryRun: true } : { confirm: true }) })
+    return dryRun ? asked : writingRekordbox(asked)
+  },
   /** Today and after the write, per track (read-only). */
   writeScreen: (keys: string[]) => call('POST', 'write-screen', WriteScreenSchema, { keys }),
   rekordboxOpen: () => call('GET', 'rekordbox-open', RekordboxOpenSchema),

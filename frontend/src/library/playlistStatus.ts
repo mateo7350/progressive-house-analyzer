@@ -34,10 +34,16 @@ export function playlistStatus(input: {
   /** null while PHA's queue or its list of tracks has not arrived */
   queue: SendItem[] | null
   tracks: TrackSummary[] | null
+  /** PHA is writing into Rekordbox right now */
+  writing?: boolean
+  /** why the last change asked of this playlist was not made */
+  failed?: string | undefined
 }): PlaylistStatus | null {
   const { path, queue, tracks } = input
-  if (!queue || !tracks) return null
   const t = T.library.playlists
+  if (input.writing) return status('sync', t.sincronizando)
+  if (input.failed) return status('error', t.conError, input.failed)
+  if (!queue || !tracks) return null
   const mine = queue.filter((i) => i.playlist === path)
   const failed = mine.filter((i) => i.status === 'failed')
   const first = failed[0]

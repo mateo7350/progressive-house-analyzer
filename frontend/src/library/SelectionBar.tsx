@@ -10,6 +10,7 @@ import { SendPlanSchema, SendReportSchema, type SendAction } from '../api/phaSch
 import type { PlaylistView } from '../api/reviewSchemas'
 import { addable, playlistTargets } from './addToPlaylistLogic'
 import { writeFailure, type WriteFailure } from './writeFailure'
+import { writingRekordbox } from '../app/rekordboxWrites'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { Button } from '../app/ui/Button'
@@ -70,7 +71,8 @@ export default function SelectionBar({ count, contentIds, removableKeys, sendIds
     setStep((s) => ({ at: 'sending', plan: s.at === 'sending' ? s.plan : null, applying: apply }))
     const body = { registryTrackIds: sendIds, ...(apply ? { apply: true } : {}) }
     try {
-      const res = await apiFetchJson('/api/tracks/send-to-rekordbox', { method: 'POST', body })
+      const asked = apiFetchJson('/api/tracks/send-to-rekordbox', { method: 'POST', body })
+      const res = await (apply ? writingRekordbox(asked) : asked)
       if (!apply) {
         const plan = SendPlanSchema.parse(res.json ?? {})
         if (!res.ok) throw new SendRefused(plan.error ?? `HTTP_${res.status}`, plan.message ?? '')

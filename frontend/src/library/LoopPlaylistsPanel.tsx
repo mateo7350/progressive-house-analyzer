@@ -14,6 +14,7 @@ import { segmentsOf } from './playlistView'
 import { writeFailure, type WriteFailure } from './writeFailure'
 import { HarmonicStrip } from './trackBits'
 import StatusMark from './StatusMark'
+import type { StatusKind } from './playlistStatus'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import LoadingIndicator from '../app/LoadingIndicator'
@@ -43,6 +44,8 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten, onMarkSec
   const [showOut, setShowOut] = useState(false)
   const [busy, setBusy] = useState<'loading' | 'writing' | null>('loading')
   const [done, setDone] = useState(false)
+  // from the press that writes until what Rekordbox holds has been read again
+  const [writing, setWriting] = useState(false)
   const [failure, setFailure] = useState<(WriteFailure & { retry: () => void }) | null>(null)
 
   // the state, and what writing it would change (a look, nothing written)
@@ -72,15 +75,18 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten, onMarkSec
 
   const write = async () => {
     if (!state) return
+    setWriting(true)
     setBusy('writing')
     setFailure(null)
     const res = await reviewApi.loopPlaylistsWrite(expectedLists(state), false)
     if (!res.ok) {
       setFailure({ ...writeFailure(res, b.noSeEscribieronLoops, b.loopsSinCambios), retry: () => void write() })
       setBusy(null)
+      setWriting(false)
       return
     }
     await load() // first the new state: «Listo» never shows next to what is left to write
+    setWriting(false)
     setDone(true)
     onWritten()
   }
@@ -90,6 +96,8 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten, onMarkSec
   const unread = state?.notJudged.filter((x) => x.reason !== 'bloqueado') ?? []
   const pendingSections = Math.max(0, ...(state?.playlists.map((p) => p.pendingSections) ?? []))
   const byHand = !!state && !state.outdated && !!state.changedByHand
+  // one word at a time; none while what is on screen is being read again
+  const standing: StatusKind | null = writing ? 'sync' : !state || busy === 'loading' || !(state.outdated || state.folderWritten) ? null : state.outdated || byHand ? 'pending' : 'ok'
   const added = plan?.playlists.reduce((n, p) => n + p.added, 0) ?? 0
   const removed = plan?.playlists.reduce((n, p) => n + p.removed, 0) ?? 0
 
@@ -142,10 +150,10 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten, onMarkSec
         {state && (
           <>
             <div data-loop-status style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10, fontSize: 12, color: colors.textFaint }}>
-              {(state.outdated || state.folderWritten) && (
-                <span data-loop-state={state.outdated || byHand ? 'pending' : 'ok'} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: colors.text }}>
-                  <StatusMark kind={state.outdated || byHand ? 'pending' : 'ok'} word={state.outdated || byHand ? T.library.playlists.pendiente : T.library.playlists.sincronizada}>
-                    {state.outdated ? t.desactualizadas : byHand ? T.library.playlists.loopsCambiadas : null}
+              {standing && (
+                <span data-loop-state={standing} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: colors.text }}>
+                  <StatusMark kind={standing} word={standing === 'sync' ? T.library.playlists.sincronizando : standing === 'ok' ? T.library.playlists.sincronizada : T.library.playlists.pendiente}>
+                    {standing !== 'pending' ? null : state.outdated ? t.desactualizadas : T.library.playlists.loopsCambiadas}
                   </StatusMark>
                 </span>
               )}
