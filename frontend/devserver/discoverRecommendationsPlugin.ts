@@ -22,6 +22,7 @@ import {
   extractDataAttr,
   extractTags,
   extractDiscographyUrls,
+  passRetryAfter,
   getCached,
   setCached,
 } from './bandcampProxyPlugin'
@@ -113,6 +114,21 @@ function accountFromUrl(url: string): string {
 // current build (429 rate limiting, 5xx, ...) - surfaced in diagnostics so a
 // silently-shrunk list is distinguishable from a genuinely small one.
 let upstreamFailures = 0
+let rateLimited = 0
+let retryAfterSeconds = 0
+
+function noteFailure(res: Response): void {
+  upstreamFailures += 1
+  if (res.status !== 429) return
+  rateLimited += 1
+  const probe = { setHeader: (_: string, value: string) => { retryAfterSeconds = Math.max(retryAfterSeconds, Number(value) || 0) } }
+  passRetryAfter(res, probe as unknown as import('node:http').ServerResponse)
+}
+
+// How far the builds under way have got, and whether «Parar» was pressed: a stopped build asks Bandcamp for nothing
+// more and ranks what it already has.
+interface Build { phase: 'pages' | 'releases'; done: number; total: number; stopped: boolean }
+const builds = new Set<Build>()
 
 async function fetchTralbumTagsArtist(url: string): Promise<{ tags: string[]; artist: string | null; tralbum: unknown } | null> {
   const cached = getCached(url)
@@ -122,7 +138,7 @@ async function fetchTralbumTagsArtist(url: string): Promise<{ tags: string[]; ar
   } else {
     const res = await fetchWithOneRetry(url, { headers: { 'User-Agent': USER_AGENT } })
     if (res.status !== 200) {
-      upstreamFailures += 1
+      noteFailure(res)
       return null
     }
     const html = await res.text()
@@ -143,7 +159,7 @@ async function fetchDiscography(accountSlug: string): Promise<string[]> {
   }
   const res = await fetchWithOneRetry(musicUrl, { headers: { 'User-Agent': USER_AGENT } })
   if (res.status !== 200) {
-    upstreamFailures += 1
+    noteFailure(res)
     return []
   }
   const html = await res.text()
@@ -167,7 +183,7 @@ async function fetchBroadPage(genre: string, sort: 'new' | 'top', page: number):
   } else {
     const res = await fetchWithOneRetry(target, { headers: { 'User-Agent': USER_AGENT } })
     if (res.status !== 200) {
-      upstreamFailures += 1
+      noteFailure(res)
       return []
     }
     body = await res.text()
@@ -219,19 +235,26 @@ interface RecommendationResult {
  * React render). Steps mirror docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md §12;
  * scoring/relevance are unchanged, only the pool size and ordering are bounded
  * (see discoverRecommendationLimits.ts). */
-async function buildOnce(excludeShown: boolean): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number> }> {
+async function buildOnce(excludeShown: boolean, build: Build): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number> }> {
   upstreamFailures = 0
+  rateLimited = 0
+  retryAfterSeconds = 0
   // 1-3: load Registry taste entries, enrich/cache
   const doc = readRegistry(TRACK_REGISTRY_PATH)
   const realEntries = listBandcampImportTasteEntries(doc).slice(-MAX_TASTE_TRACKS)
   const cache = loadTasteCache()
   let cacheDirty = false
 
+  const accountsKnown = new Set([...realEntries.map((e) => cache.entries[e.sourceUrl]?.account ?? accountFromUrl(e.sourceUrl)), ...(computeStarterWeight(realEntries.length) > 0 ? STARTER_ACCOUNTS : [])])
+  Object.assign(build, { phase: 'pages', done: 0, total: realEntries.filter((e) => !cache.entries[e.sourceUrl]).length + accountsKnown.size + BROAD_DISCOVERY_PAGES * 2 })
+
   const realTasteTracks: TasteTrack[] = []
   for (const entry of realEntries) {
     let hit = cache.entries[entry.sourceUrl]
     if (!hit) {
+      if (build.stopped) continue // never cached as «no tags»: it was not asked
       const fetched = await fetchTralbumTagsArtist(entry.sourceUrl)
+      build.done += 1
       hit = { tags: fetched?.tags ?? [], account: accountFromUrl(entry.sourceUrl), cachedAt: new Date().toISOString() }
       cache.entries[entry.sourceUrl] = hit
       cacheDirty = true
@@ -267,12 +290,16 @@ async function buildOnce(excludeShown: boolean): Promise<{ recommendations: Reco
   }
 
   for (const account of accountsToFetch) {
+    if (build.stopped) break
     const urls = (await fetchDiscography(account)).slice(0, MAX_RELEASES_PER_ACCOUNT)
     addSource(urls.map((url) => ({ url, account })), `account:${account}`)
+    build.done += 1
   }
   for (let page = 0; page < BROAD_DISCOVERY_PAGES; page++) {
     for (const sort of ['new', 'top'] as const) {
+      if (build.stopped) break
       addSource(await fetchBroadPage('electronic', sort, page), `broad:${sort}:p${page}`)
+      build.done += 1
     }
   }
 
@@ -286,9 +313,12 @@ async function buildOnce(excludeShown: boolean): Promise<{ recommendations: Reco
   const toEnrich = freshPool.slice(0, ENRICH_BUDGET)
 
   // 6: enrich candidate tags/pricing
+  Object.assign(build, { phase: 'releases', done: 0, total: toEnrich.length })
   const enriched = (
     await mapConcurrent(toEnrich, ENRICH_CONCURRENCY, async (c) => {
+      if (build.stopped) return null
       const fetched = await fetchTralbumTagsArtist(c.url)
+      build.done += 1
       if (!fetched) return null
       return {
         url: c.url,
@@ -342,6 +372,8 @@ async function buildOnce(excludeShown: boolean): Promise<{ recommendations: Reco
       relevancePassedCount: passedRelevance.length,
       finalRecommendationCount: recommendations.length,
       upstreamFailures,
+      rateLimited,
+      retryAfterSeconds,
     },
   }
 }
@@ -351,14 +383,20 @@ async function buildOnce(excludeShown: boolean): Promise<{ recommendations: Reco
  * leaves fewer than a full page and Bandcamp answered cleanly, the "already
  * shown" memory is cleared and the page is built again (mostly served from
  * the upstream cache), so Refresh always has something to show. */
-async function buildRecommendationsForCurrentTaste(): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number> }> {
-  let result = await buildOnce(true)
-  if (result.recommendations.length < MAX_RECOMMENDATIONS && recentlyShown.size > 0 && result.diagnostics.upstreamFailures === 0) {
-    recentlyShown.clear()
-    result = await buildOnce(false)
+async function buildRecommendationsForCurrentTaste(): Promise<{ recommendations: RecommendationResult[]; diagnostics: Record<string, number>; stopped: boolean }> {
+  const build: Build = { phase: 'pages', done: 0, total: 0, stopped: false }
+  builds.add(build)
+  try {
+    let result = await buildOnce(true, build)
+    if (!build.stopped && result.recommendations.length < MAX_RECOMMENDATIONS && recentlyShown.size > 0 && result.diagnostics.upstreamFailures === 0) {
+      recentlyShown.clear()
+      result = await buildOnce(false, build)
+    }
+    if (!build.stopped) recentlyShown.add(result.recommendations.map((r) => r.sourceUrl)) // a stopped list may not be shown
+    return { ...result, stopped: build.stopped }
+  } finally {
+    builds.delete(build)
   }
-  recentlyShown.add(result.recommendations.map((r) => r.sourceUrl))
-  return result
 }
 
 /** Resolves the current signed public stream URL for a release page at
@@ -514,6 +552,15 @@ export function createDiscoverRecommendationsApi(): Middleware {
       const url = String(body.url ?? '')
       if (!url) return sendJson(400, { error: 'missing_url' })
       undiscardRelease(url)
+      return sendJson(200, { ok: true })
+    }
+
+    if (reqUrl.pathname === '/api/discover/recommendations/progress' && req.method === 'GET') {
+      const build = [...builds].at(-1)
+      return sendJson(200, build ? { running: true, phase: build.phase, done: build.done, total: build.total } : { running: false })
+    }
+    if (reqUrl.pathname === '/api/discover/recommendations/stop' && req.method === 'POST') {
+      for (const build of builds) build.stopped = true
       return sendJson(200, { ok: true })
     }
 

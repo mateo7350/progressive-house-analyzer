@@ -55,7 +55,7 @@ export interface RequestOptions {
 }
 
 /** Low level: one fetch + JSON parse, no schema. Throws ApiError for network/invalid-JSON only. */
-export async function apiFetchJson(url: string, opts: RequestOptions = {}): Promise<{ status: number; ok: boolean; json: unknown }> {
+export async function apiFetchJson(url: string, opts: RequestOptions = {}): Promise<{ status: number; ok: boolean; json: unknown; retryAfter?: number }> {
   const method = opts.method ?? 'GET'
   let res: Response
   try {
@@ -70,15 +70,35 @@ export async function apiFetchJson(url: string, opts: RequestOptions = {}): Prom
     throw remember(new ApiError('network', url, err instanceof Error ? err.message : String(err)))
   }
   const text = await res.text()
-  if (text === '') return { status: res.status, ok: res.ok, json: null }
+  const wait = Number(res.headers?.get('retry-after')) // seconds, the only form a countdown is shown for
+  const head = { status: res.status, ok: res.ok, ...(wait > 0 ? { retryAfter: wait } : {}) }
+  if (text === '') return { ...head, json: null }
   try {
-    return { status: res.status, ok: res.ok, json: JSON.parse(text) as unknown }
+    return { ...head, json: JSON.parse(text) as unknown }
   } catch {
     // A failing status with a non-JSON body (an HTML error page, plain text) is reported through status/ok with
     // json=null so callers can still classify it (e.g. 429); only a SUCCESS status with a broken body is an error.
-    if (!res.ok) return { status: res.status, ok: false, json: null }
+    if (!res.ok) return { ...head, json: null }
     throw remember(new ApiError('json', url, T.api.client.respuestaNoEsJsonValido(text.slice(0, 120)), { status: res.status }))
   }
+}
+
+/** Sends a file's bytes. `onSent` hears how much of it has left the browser (0 to 1): fetch cannot tell that. */
+export function apiUpload(url: string, file: Blob, headers: Record<string, string>, onSent: (fraction: number) => void): Promise<{ status: number; ok: boolean; json: unknown }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', url)
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value)
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable && e.total > 0) onSent(e.loaded / e.total) }
+    xhr.upload.onload = () => onSent(1)
+    xhr.onerror = () => reject(remember(new ApiError('network', url, T.api.client.noSePudoEnviarElArchivo)))
+    xhr.onload = () => {
+      let json: unknown = null
+      try { json = JSON.parse(xhr.responseText) as unknown } catch { /* the status says what happened */ }
+      resolve({ status: xhr.status, ok: xhr.status >= 200 && xhr.status < 300, json })
+    }
+    xhr.send(file)
+  })
 }
 
 /** Fetch `url`, parse JSON and validate with `schema`. Throws ApiError (never returns unvalidated data). */

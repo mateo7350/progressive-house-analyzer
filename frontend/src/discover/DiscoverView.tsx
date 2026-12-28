@@ -1,986 +1,459 @@
-// DISCOVER V1 - real Bandcamp vertical slice: SEARCH -> RESULTS -> PRELISTEN
-// -> CLASSIFY -> OPEN IN BANDCAMP. Written against DiscoveryProvider
-// (discoveryProvider.ts) only - this component never imports anything
-// Bandcamp-specific; that all lives in bandcampDiscoveryProvider.ts.
+// Descubrir: one field (a genre, words or a Bandcamp link), «Para vos» under it, one release per row. Written against
+// DiscoveryProvider (discoveryProvider.ts); everything Bandcamp-specific lives in bandcampDiscoveryProvider.ts.
 //
-// Confirmed limitation (see docs/BANDCAMP_INTEGRATION_RESEARCH_V1.md §4 and
-// docs/DISCOVER_FUNCTIONAL_AUDIT_V1.md §2, re-verified this turn):
-// Bandcamp's discover endpoint's `g` genre param only accepts its own
-// top-level genre buckets (all ~22 of them confirmed live and offered in
-// GENRE_OPTIONS below - "house"/"progressive-house" specifically silently
-// fall back to the same results as "all", since neither is a real
-// top-level bucket). There is no confirmed way to ask Bandcamp itself for
-// "progressive house" as a genre-param value. So V1 narrows toward that
-// sound with a client-side keyword+tag filter over the already-fetched
-// results (title/artist/tags) plus relevanceEngine.ts's tag rules, instead
-// of pretending a Bandcamp-side sub-genre filter exists.
+// Bandcamp's discover endpoint only filters by its own top-level genres (house and progressive house are not among
+// them), so words narrow the already-fetched releases by title, artist and tags on this side.
 //
-// No checkout/claim/purchase is ever automated: "Open in Bandcamp" just
-// opens the real release URL in a new tab (provider.acquire()) - the user
-// completes name-your-price/email/claim entirely by hand.
-import { artistLabel, isMissingArtist } from '../app/trackLabel'
+// Nothing is bought or claimed: «Abrir en Bandcamp» opens the release page and the user does the rest by hand.
 import { useEffect, useRef, useState } from 'react'
-import { Play, Pause, Square, ExternalLink, Download, RefreshCw, Check, Upload, Search as SearchIcon } from 'lucide-react'
-import { colors, inputStyle, buttonPrimary, buttonSecondary, buttonDisabled, pageContentStyle, segmentedTrack, segmentedItem, pillStyle, tagStyle, dotEdge, REKORDBOX_COLOR_HEX } from '../app/theme'
-import SectionHeader from '../app/SectionHeader'
+import { Ellipsis, CircleAlert } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import * as m from 'motion/react-m'
+import { colors, inputStyle, pageContentStyle } from '../app/theme'
+import { artistLabel } from '../app/trackLabel'
+import { useTiming } from '../app/useTiming'
+import { Button } from '../app/ui/Button'
+import { Menu } from '../app/ui/Menu'
+import { Checkbox } from '../app/ui/Checkbox'
+import { Dialog } from '../app/ui/Dialog'
+import { ErrorBox } from '../app/ui/ErrorBox'
+import { ActionBar } from '../app/ui/ActionBar'
+import { Folding } from '../app/ui/Folding'
+import { Notice } from '../app/Notice'
+import { apiTry } from '../api/client'
+import { DiscardedListSchema, type DiscardedItem } from '../api/discoverSchemas'
+import { useDestinations } from '../library/DestinationPicker'
+import { T } from '../texts'
 import { BandcampDiscoveryProvider } from './bandcampDiscoveryProvider'
 import { BandcampSubsonicCollectionProvider, type CollectionStatus, type OwnedMatch } from './bandcampCollectionProvider'
-import type { DiscoveryResult, InspectError, ReleaseError, PricingStatus, SearchDiagnostics } from './discoveryProvider'
-import type { RekordboxColor } from '../app/types/track'
+import type { DiscoveryResult, ReleaseError, SearchDiagnostics, SearchProgress } from './discoveryProvider'
+import { getCachedRecommendations, loadRecommendations, recommendationsProgress, stopRecommendations, type RecommendationsBatch } from './recommendationsCache'
+import { asBandcampLink, clock, listTime, parseQuery } from './discoverViewLogic'
+import { choose, discardRelease, downloadOwned, importFile, markOpened, undiscardRelease, useDiscoverStore, type ImportOutcome } from './discoverStore'
 import { paginate, PAGE_SIZE } from './pagination'
-import InlineAudioPlayer from './InlineAudioPlayer'
-import { getCachedRecommendations, loadRecommendations as loadRecommendationsCache } from './recommendationsCache'
-import { SkeletonCards } from '../app/LoadingSkeleton'
-import { openInBandcampLabel } from './discoverViewLogic'
-import LoadingIndicator, { LoadingErrorNotice } from '../app/LoadingIndicator'
-import { apiFetchJson, apiTry } from '../api/client'
-import { DiscardedListSchema, DiscardResultSchema, ImportResultSchema, type DiscardedItem } from '../api/discoverSchemas'
-import DestinationPicker, { useDestinations } from '../library/DestinationPicker'
-import { destinationValue, NO_DESTINATION, type DestinationDraft } from '../library/destinationLogic'
-import { T } from '../texts'
-import { Notice } from '../app/Notice'
-import { Select } from '../app/ui/Select'
-import { Button } from '../app/ui/Button'
+import ResultRow from './ResultRow'
 
 const provider = new BandcampDiscoveryProvider()
 const collectionProvider = new BandcampSubsonicCollectionProvider()
 const MAX_CONCURRENT_MATCH_LOOKUPS = 16
+const UNDO_MS = 10_000
 
-const COLOR_OPTIONS: Exclude<RekordboxColor, null>[] = ['pink', 'red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple']
-const COLOR_HEX: Record<string, string> = {
-  ...REKORDBOX_COLOR_HEX,
+const t = T.discover.discoverView
+
+const RELEASE_ERRORS: Record<ReleaseError, string> = {
+  invalid_url: t.noEsUnLinkDe,
+  not_a_release: t.esaPaginaNoTieneLista,
+  rate_limited: t.bandcampFrenoElPedido,
+  network_error: t.noSePudoConectar,
+  schema_error: t.bandcampDevolvioAlgoInesperado,
 }
 
-// Real, live-verified Bandcamp top-level genre buckets for the `g` param
-// on /api/discover/3/get_web (docs/BANDCAMP_INTEGRATION_RESEARCH_V1.md §4).
-// Every value below was queried directly against the real endpoint this
-// turn and confirmed to return genre-specific results (not a silent
-// fallback to "all") - see docs/DISCOVER_FUNCTIONAL_AUDIT_V1.md §2 for the
-// exact verification. "house"/"progressive-house" are deliberately NOT
-// listed: both were tested and confirmed to silently fall back to "all"
-// (they are sub-genre tags, not top-level buckets) - Bandcamp's own
-// top-level genre list simply has no such bucket. Narrowing toward
-// progressive house specifically stays the job of the keyword filter and
-// relevanceEngine.ts's tag rules, never this dropdown.
-const GENRE_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: 'all', label: T.discover.discoverView.todosLosGeneros },
-  { value: 'electronic', label: T.discover.discoverView.electronica },
-  { value: 'alternative', label: T.discover.discoverView.alternativa },
-  { value: 'ambient', label: T.discover.discoverView.ambient },
-  { value: 'blues', label: T.discover.discoverView.blues },
-  { value: 'classical', label: T.discover.discoverView.clasica },
-  { value: 'comedy', label: T.discover.discoverView.comedia },
-  { value: 'country', label: T.discover.discoverView.country },
-  { value: 'devotional', label: T.discover.discoverView.devocional },
-  { value: 'experimental', label: T.discover.discoverView.experimental },
-  { value: 'folk', label: T.discover.discoverView.folk },
-  { value: 'hip-hop-rap', label: 'Hip-Hop/Rap' },
-  { value: 'jazz', label: T.discover.discoverView.jazz },
-  { value: 'kids', label: T.discover.discoverView.infantil },
-  { value: 'metal', label: T.discover.discoverView.metal },
-  { value: 'pop', label: T.discover.discoverView.pop },
-  { value: 'punk', label: T.discover.discoverView.punk },
-  { value: 'r-b-soul', label: T.discover.discoverView.rbSoul },
-  { value: 'reggae', label: T.discover.discoverView.reggae },
-  { value: 'rock', label: T.discover.discoverView.rock },
-  { value: 'soundtrack', label: T.discover.discoverView.bandasSonoras },
-  { value: 'spoken-word', label: T.discover.discoverView.hablado },
-  { value: 'world', label: T.discover.discoverView.musicasDelMundo },
-]
-
-const PRICING_LABEL: Record<PricingStatus, string> = {
-  FREE_NYP: T.discover.discoverView.gratisAVoluntad0,
-  MINIMUM_PRICE: T.discover.discoverView.aVoluntadConMinimo,
-  FIXED_PRICE: T.discover.discoverView.precioFijo,
-  UNKNOWN: T.discover.discoverView.precioDesconocido,
-}
-const PRICING_COLOR: Record<PricingStatus, string> = {
-  FREE_NYP: colors.text,
-  MINIMUM_PRICE: colors.text,
-  FIXED_PRICE: colors.textDim,
-  UNKNOWN: colors.textFaint,
+const COLLECTION_WORDS: Record<CollectionStatus, string> = {
+  connected: t.coleccionMarcada,
+  not_configured: t.coleccionSinConfigurar,
+  auth_failed: t.coleccionRechazada,
+  unavailable: t.coleccionNoDisponible,
 }
 
-const PRICING_WASH: Record<PricingStatus, string> = {
-  FREE_NYP: colors.selected,
-  MINIMUM_PRICE: colors.selected,
-  FIXED_PRICE: colors.selected,
-  UNKNOWN: colors.selected,
+type Mode = 'para' | 'search' | 'link'
+
+interface Search {
+  text: string
+  results: DiscoveryResult[]
+  running: boolean
+  stopped: boolean
+  progress: SearchProgress | null
+  diagnostics: SearchDiagnostics | null
+  /** when the search finished: the countdown of a pause starts here */
+  endedAt: number
 }
 
-const INSPECT_ERROR_MESSAGE: Record<InspectError, string> = {
-  invalid_url: T.discover.discoverView.noEsUnLinkValido,
-  rate_limited: T.discover.discoverView.bandcampFrenoElPedidoPor,
-  network_error: T.discover.discoverView.noSePudoConectarCon2,
-  schema_error: T.discover.discoverView.bandcampDevolvioAlgoInesperadoPara2,
+/** A search that broke down (no connection, an answer that makes no sense): what was asked and the technical words. */
+interface Problem {
+  words: string
+  what: string
+  detail: string
 }
 
-const RELEASE_ERROR_MESSAGE: Record<ReleaseError, string> = {
-  ...INSPECT_ERROR_MESSAGE,
-  invalid_url: T.discover.discoverView.noEsUnLinkDe,
-  not_a_release: T.discover.discoverView.esaPaginaNoTieneLista,
+/** A step counted by real answers: the bar, «12 de 90» and «Parar». With nothing counted yet it shows no number. */
+function Progress({ title, progress, onStop }: { title: string; progress: SearchProgress | null; onStop?: (() => void) | undefined }) {
+  const percent = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0
+  return (
+    <div data-progress style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '6px 0 14px' }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12.5, marginBottom: 6 }}>
+          <b>{title}</b>
+          {progress?.total ? <span data-count style={{ color: colors.textDim, fontVariantNumeric: 'tabular-nums' }}>{t.pedido(progress.done, progress.total)}</span> : null}
+        </div>
+        <div role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} {...(progress?.total ? { 'aria-valuenow': percent } : {})} style={{ height: 4, borderRadius: 2, background: colors.rail, overflow: 'hidden' }}>
+          <div style={{ width: `${percent}%`, height: '100%', background: colors.limeEdge, transition: 'width var(--pha-base) var(--pha-ease)' }} />
+        </div>
+      </div>
+      {onStop && <Button small onClick={onStop}>{t.parar}</Button>}
+    </div>
+  )
 }
 
-function formatPrice(r: DiscoveryResult): string | null {
-  const { pricing } = r
-  if (pricing.status === 'UNKNOWN') return null
-  const currency = pricing.currency ?? 'USD'
-  if (pricing.status === 'FREE_NYP') return T.discover.discoverView.desde0
-  if (pricing.minimumPrice != null) return T.discover.discoverView.min(currency, pricing.minimumPrice.toFixed(2))
-  return null
+/** Bandcamp refused some requests: what there is stays, and «Seguir» asks again for the rest. The countdown only
+ *  exists when Bandcamp said how long to wait. */
+function Pause({ found, until, asked, onGo }: { found: number; until: number; asked: boolean; onGo: () => void }) {
+  const [now, setNow] = useState(() => Date.now())
+  const left = Math.max(0, (until - now) / 1000)
+  useEffect(() => {
+    if (until <= Date.now()) return
+    const timer = window.setInterval(() => setNow(Date.now()), 500)
+    return () => window.clearInterval(timer)
+  }, [until])
+  return (
+    <div data-pause role="status" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 16px', marginBottom: 12 }}>
+      <CircleAlert size={16} aria-hidden />
+      <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+        <b style={{ fontSize: 13.5 }}>{asked ? t.pausaTitulo : t.sinRespuestaTitulo}</b>
+        <div style={{ fontSize: 12.5, color: colors.textDim }}>{found > 0 ? t.pausaConAlgo(found) : t.pausaSinNada}</div>
+      </div>
+      <Button onClick={onGo} disabled={left > 0}>{left > 0 ? t.seguirEn(clock(left)) : t.seguir}</Button>
+    </div>
+  )
 }
 
-interface ClassifyState {
-  rating?: number
-  color?: RekordboxColor
-  comment: string
-  destination?: DestinationDraft
-}
-
-
-interface ImportResult {
-  kind: 'success' | 'error'
-  artist: string
-  title: string
-  message?: string
-  /** 2026-10-14 (import-automation): the Registry entry id for a successful single-file import, so the caller
-   * (AppShell.tsx) can auto-enqueue "Enviar a Rekordbox" without the user clicking anything - bandcampProxyPlugin.ts
-   * already returns this per file (`files[i].registry.registryTrackId`), it just never left this component before.
-   * Left undefined for a multi-file import (a .zip release) or when the Registry write itself failed - the
-   * automatic send only ever applies to the one-file, cleanly-registered case. */
-  registryTrackId?: string
-}
-
-export default function DiscoverView({ onImported }: { onImported?: (result: ImportResult) => void } = {}) {
+export default function DiscoverView({ onImported, onMarkSections }: { onImported?: (result: ImportOutcome) => void; onMarkSections?: (audioPath: string | undefined) => void } = {}) {
   const destinations = useDestinations()
-  const [query, setQuery] = useState('')
-  const [genre, setGenre] = useState('all')
-  // Only Free/NYP $0 is a live, client-side filter over `allResults` -
-  // never a separate fetch/algorithm, and never needs "Search" clicked
-  // again to take effect. Composes with either Search results or
-  // Recommended-for-you results identically (docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md §8).
-  const [nameYourPriceOnly, setNameYourPriceOnly] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // The full pool from the last search() call OR the last recommendations
-  // load - can be much larger than one UI page. `page` indexes into this.
-  const [allResults, setAllResults] = useState<DiscoveryResult[] | null>(null)
+  const store = useDiscoverStore()
+  const { base } = useTiming()
+  const [text, setText] = useState('')
+  const [mode, setMode] = useState<Mode>('para')
+  const [onlyFree, setOnlyFree] = useState(false)
   const [page, setPage] = useState(1)
-  const [diagnostics, setDiagnostics] = useState<SearchDiagnostics | null>(null)
-  // 'recommended' loads automatically on mount from Taste Memory
-  // (docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md); 'search' replaces it only
-  // when the user explicitly searches. The user never has to understand
-  // this distinction technically - it's one Discover surface either way.
-  const [resultMode, setResultMode] = useState<'search' | 'recommended' | 'release'>('recommended')
-  // "Load from link": an album/EP page shown track by track. One request.
-  const [releaseUrlInput, setReleaseUrlInput] = useState('')
-  const [releaseLoading, setReleaseLoading] = useState(false)
-  const [releaseError, setReleaseError] = useState<string | null>(null)
-  const [releaseInfo, setReleaseInfo] = useState<{ title: string; artist: string } | null>(null)
-  const [recommendationsLoading, setRecommendationsLoading] = useState(false)
-  // Design: Recommended / Search segmented control. Pure view state - it only
-  // decides which controls are visible; the data flow is unchanged.
-  const [showSearch, setShowSearch] = useState(false)
-  const [recommendationsPartial, setRecommendationsPartial] = useState(false)
 
-  // "No me interesa" (2026-10-14): exact-URL exclusion only, never fed into the taste-memory scoring itself (see
-  // discoverDiscarded.ts's own header comment). `discardingIds` is just per-button loading state; the actual
-  // source of truth is the server's own data/discover_discarded.json, re-fetched after every discard/undiscard
-  // rather than guessed at client-side.
-  const [discardedList, setDiscardedList] = useState<DiscardedItem[]>([])
+  const [batch, setBatch] = useState<RecommendationsBatch | null>(getCachedRecommendations)
+  const [loadingPara, setLoadingPara] = useState(false)
+  const [paraProgress, setParaProgress] = useState<SearchProgress | null>(null)
+  const [paraFailed, setParaFailed] = useState<string | null>(null)
+
+  const [search, setSearch] = useState<Search | null>(null)
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const running = useRef<AbortController | null>(null)
+
+  const [release, setRelease] = useState<{ title: string; artist: string; tracks: DiscoveryResult[] } | null>(null)
+  const [linkBusy, setLinkBusy] = useState(false)
+  const [linkFailed, setLinkFailed] = useState<string | null>(null)
+
+  const [wanted, setWanted] = useState<string | null>(null)
+  const [audio, setAudio] = useState<{ id: string; playing: boolean } | null>(null)
+  const [embed, setEmbed] = useState<string | null>(null)
+  const toggles = useRef<Record<string, () => void>>({})
+
+  const [collection, setCollection] = useState<'busy' | CollectionStatus | null>(null)
+  const [owned, setOwned] = useState<Record<string, OwnedMatch>>({})
+  const [discarded, setDiscarded] = useState<DiscardedItem[]>([])
   const [discardedOpen, setDiscardedOpen] = useState(false)
-  const [discardingIds, setDiscardingIds] = useState<Set<string>>(new Set())
+  const [undo, setUndo] = useState<DiscoveryResult | null>(null)
 
-  const refreshDiscarded = () => {
-    // additive - the panel just stays at whatever it last had (a failure is recorded by the API client)
-    void apiTry('/api/discover/discarded', DiscardedListSchema).then((r) => { if (r.ok) setDiscardedList(r.data.discarded) })
+  const refreshDiscarded = (): void => {
+    void apiTry('/api/discover/discarded', DiscardedListSchema).then((r) => { if (r.ok) setDiscarded(r.data.discarded) })
   }
-  useEffect(() => {
-    refreshDiscarded()
-  }, [])
 
-  async function handleDiscard(r: DiscoveryResult) {
-    setDiscardingIds((prev) => new Set(prev).add(r.id))
+  /** «Para vos»: the list on screen stays while a new one is put together, and if that one comes to nothing. */
+  async function loadPara(force: boolean): Promise<void> {
+    setLoadingPara(true)
+    setParaFailed(null)
+    setParaProgress(null)
     try {
-      await apiTry('/api/discover/discard', DiscardResultSchema, { method: 'POST', body: { url: r.sourceUrl, title: r.title, artist: r.artist } })
-      // Drops it from the list on screen right away - "no aparece en el próximo refresh" is the server-side
-      // guarantee (buildOnce's own discardedUrls filter), but making the user wait for a refresh to see THIS
-      // card disappear would feel broken even though it worked.
-      setAllResults((prev) => (prev ? prev.filter((x) => x.id !== r.id) : prev))
-      refreshDiscarded()
-    } finally {
-      setDiscardingIds((prev) => {
-        const next = new Set(prev)
-        next.delete(r.id)
-        return next
-      })
-    }
-  }
-
-  async function handleUndiscard(url: string) {
-    await apiTry('/api/discover/undiscard', DiscardResultSchema, { method: 'DELETE', body: { url } })
-    refreshDiscarded()
-  }
-
-  // Classification lives here, outside of `results` - it survives a new
-  // search or opening Bandcamp in another tab, for as long as this page
-  // stays mounted (Shell V1: no persistence beyond that yet).
-  const [classify, setClassify] = useState<Record<string, ClassifyState>>({})
-  const [openedIds, setOpenedIds] = useState<Set<string>>(new Set())
-  const [playingId, setPlayingId] = useState<string | null>(null)
-  // In-app stream previews (recommendation cards): the big artwork Play
-  // button drives the same InlineAudioPlayer as the small control below it.
-  const streamToggles = useRef<Record<string, () => void>>({})
-  const [streamPlayingId, setStreamPlayingId] = useState<string | null>(null)
-
-  // ACQUIRED state (§4/§5): separate from discovery/relevance/pricing on
-  // purpose - BandcampCollectionProvider is a different responsibility
-  // (owned music via Subsonic) from BandcampDiscoveryProvider (not-yet-owned
-  // music). Populated only on explicit "Refresh Collection" clicks, never
-  // polled automatically (§5: "No hacer polling constante").
-  const [collectionStatus, setCollectionStatus] = useState<CollectionStatus | null>(null)
-  const [ownedInfo, setOwnedInfo] = useState<Record<string, OwnedMatch>>({})
-  const [refreshingCollection, setRefreshingCollection] = useState(false)
-  const [downloadState, setDownloadState] = useState<Record<string, 'idle' | 'downloading' | 'done' | 'error'>>({})
-  const [downloadError, setDownloadError] = useState<Record<string, string>>({})
-  const [downloadedPaths, setDownloadedPaths] = useState<Record<string, string[]>>({})
-
-  // Manual import (FREE_NYP $0 path, §"NUEVO FLUJO DUAL" branch A): Subsonic
-  // only sees Bandcamp Collection, and a $0 name-your-price release is never
-  // added to Collection (confirmed - Bandcamp requires typing "0" by hand,
-  // there is no $0 checkout URL). So for these, the user downloads by hand
-  // on Bandcamp and hands PHA the resulting file directly - no fuzzy
-  // matching, the import is always tied to the exact card it was started
-  // from (result.id), same as every other per-card state map here.
-  const [importState, setImportState] = useState<Record<string, 'idle' | 'importing' | 'done' | 'error'>>({})
-  const [importError, setImportError] = useState<Record<string, string>>({})
-  const [importedPaths, setImportedPaths] = useState<Record<string, string[]>>({})
-
-  // ADD / INSPECT BANDCAMP URL - a manual single-URL lookup, reusing the
-  // exact same provider path (fetch/parse/relevance/pricing) as Search.
-  // Inspected results are kept separate from `results` (their own list, own
-  // section) since they can legitimately be REVIEW/NO_MATCH/paid - things
-  // Search's default display policy would normally hide - and are not
-  // subject to Search's relevance/pricing filters.
-  const [bandcampUrlInput, setBandcampUrlInput] = useState('')
-  const [inspecting, setInspecting] = useState(false)
-  const [inspectError, setInspectError] = useState<string | null>(null)
-  const [inspectedResults, setInspectedResults] = useState<DiscoveryResult[]>([])
-
-  async function runSearch() {
-    setLoading(true)
-    setError(null)
-    setDiagnostics(null)
-    setResultMode('search')
-    setShowSearch(true)
-    setPage(1) // any new search resets to page 1
-    try {
-      const { results: r, diagnostics: d } = await provider.search(query, { tag: genre, includeReview: false })
-      setAllResults(r)
-      setDiagnostics(d)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-      setAllResults([])
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Recommended for you (docs/DISCOVER_RECOMMENDATION_MEMORY_V1.md §12) -
-  // loads automatically on mount, and can be explicitly refreshed. The actual fetch/cache lives in
-  // recommendationsCache.ts (module-level, outside this component) so AppShell.tsx can prefetch it the moment the
-  // app opens, before the user ever visits Discover - by the time this component mounts, the batch is usually
-  // already cached (or in flight, and this just joins that same promise instead of starting a second request).
-  async function loadRecommendations(force = false) {
-    setRecommendationsLoading(true)
-    setError(null)
-    setDiagnostics(null)
-    setResultMode('recommended')
-    setShowSearch(false)
-    setPage(1)
-    try {
-      const { results, partial } = await loadRecommendationsCache(force)
-      setAllResults(results)
-      setRecommendationsPartial(partial)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-      setAllResults([])
-    } finally {
-      setRecommendationsLoading(false)
-    }
-  }
-
-  // Loads every track of a pasted Bandcamp album / EP / single link and shows
-  // them as the current list (replacing whatever was shown). A failed load
-  // keeps the current list and only reports the error.
-  async function loadRelease() {
-    const url = releaseUrlInput.trim()
-    if (!url || releaseLoading) return
-    setReleaseLoading(true)
-    setReleaseError(null)
-    try {
-      const outcome = await provider.inspectRelease(url)
-      if (!outcome.ok) {
-        setReleaseError(RELEASE_ERROR_MESSAGE[outcome.error])
-        return
-      }
-      setResultMode('release')
-      setShowSearch(false)
+      const next = await loadRecommendations(force)
+      setBatch((prev) => (prev?.results.length && (next.stopped || next.results.length === 0) ? { ...prev, stopped: next.stopped, partial: next.partial, rateLimited: next.rateLimited, retryAfterSeconds: next.retryAfterSeconds, at: prev.at } : next))
       setPage(1)
-      setError(null)
-      setDiagnostics(null)
-      setRecommendationsPartial(false)
-      setReleaseInfo({ title: outcome.release.title, artist: outcome.release.artist })
-      setAllResults(outcome.tracks)
     } catch (err) {
-      setReleaseError(err instanceof Error ? err.message : String(err))
+      setParaFailed(err instanceof Error ? err.message : String(err))
     } finally {
-      setReleaseLoading(false)
+      setLoadingPara(false)
     }
-  }
-
-  // Shows the batch already cached (no new request - possibly prefetched by AppShell.tsx before this component
-  // even mounted), or awaits whatever fetch is already in flight, or starts the first one.
-  function showRecommendations() {
-    const cached = getCachedRecommendations()
-    if (!cached) {
-      void loadRecommendations()
-      return
-    }
-    setResultMode('recommended')
-    setShowSearch(false)
-    setPage(1)
-    setError(null)
-    setDiagnostics(null)
-    setAllResults(cached.results)
-    setRecommendationsPartial(cached.partial)
   }
 
   useEffect(() => {
-    showRecommendations()
+    refreshDiscarded()
+    if (!getCachedRecommendations()) void loadPara(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Derived, never stored: the raw pool with Only Free/NYP $0 applied
-  // (§9), then paginated into the current 16-card page (§2). Changing
-  // filters/search resets `page` to 1 (done at the call sites above);
-  // this derivation itself doesn't need to reset anything - it just
-  // recomputes from current state on every render, same as any other
-  // derived UI value in this component.
-  const priceFiltered = allResults ? (nameYourPriceOnly ? allResults.filter((r) => r.pricing.status === 'FREE_NYP') : allResults) : null
-  const pageWindow = priceFiltered ? paginate(priceFiltered, page, PAGE_SIZE) : null
-  const totalPages = pageWindow?.totalPages ?? 1
-  const currentPage = pageWindow?.currentPage ?? 1
-  const visibleResults = pageWindow?.visible ?? null
+  useEffect(() => {
+    if (!loadingPara) return
+    const timer = window.setInterval(() => { void recommendationsProgress().then((p) => { if (p) setParaProgress(p) }) }, 400)
+    return () => window.clearInterval(timer)
+  }, [loadingPara])
 
-  function setClassifyField(id: string, patch: Partial<ClassifyState>) {
-    setClassify((prev) => ({ ...prev, [id]: { rating: prev[id]?.rating, color: prev[id]?.color, comment: prev[id]?.comment ?? '', ...patch } }))
-  }
+  useEffect(() => {
+    if (!undo) return
+    const timer = window.setTimeout(() => setUndo(null), UNDO_MS)
+    return () => window.clearTimeout(timer)
+  }, [undo])
 
-  function togglePreview(result: DiscoveryResult) {
-    // Only one embed is ever mounted at a time, so only one can play -
-    // switching results unmounts the previous iframe (which stops its audio).
-    setPlayingId((prev) => (prev === result.id ? null : result.id))
-  }
-
-  function handleOpenInBandcamp(result: DiscoveryResult) {
-    const { checkoutUrl } = provider.acquire(result)
-    window.open(checkoutUrl, '_blank', 'noopener')
-    setOpenedIds((prev) => new Set(prev).add(result.id))
-  }
-
-  async function refreshCollection() {
-    if (!allResults) return
-    setRefreshingCollection(true)
-    const status = await collectionProvider.connect()
-    setCollectionStatus(status)
-    if (status === 'connected') {
-      // Bounded, on-demand lookups (one search3 call per visible result,
-      // capped) - not a background poll, only runs on this explicit click.
-      const targets = allResults.slice(0, MAX_CONCURRENT_MATCH_LOOKUPS)
-      const matches = await Promise.all(targets.map((r) => collectionProvider.findOwnedRelease({ artist: r.artist, title: r.title })))
-      setOwnedInfo((prev) => {
-        const next = { ...prev }
-        targets.forEach((r, i) => {
-          const match = matches[i]
-          if (match) next[r.id] = match
-        })
-        return next
+  /** `keep`: «Seguir» after a pause asks again and only adds to what is already on screen. What Bandcamp did answer is
+   *  kept by the server for ten minutes, so only the rest is asked of it again. */
+  async function runSearch(words: string, keep: boolean): Promise<void> {
+    running.current?.abort()
+    const control = new AbortController()
+    running.current = control
+    const before = keep && search ? search.results : []
+    const merged = (found: DiscoveryResult[]): DiscoveryResult[] => (before.length ? [...before, ...found.filter((r) => !before.some((b) => b.id === r.id))] : found)
+    const live = (patch: Partial<Search>): void => { if (!control.signal.aborted) setSearch((s) => (s ? { ...s, ...patch } : s)) }
+    // what is on screen now, to go back to if this search breaks down with nothing
+    const back = { mode, search: search && { ...search, running: false }, page }
+    setSearch({ text: words, results: before, running: true, stopped: false, progress: null, diagnostics: null, endedAt: 0 })
+    setMode('search')
+    setPage(1)
+    setLinkFailed(null)
+    setProblem(null)
+    const { tag, keyword } = parseQuery(words)
+    const brokeDown = (what: string, detail: string, found: number): void => {
+      if (control.signal.aborted) return
+      setProblem({ words, what, detail })
+      if (found > 0 || before.length > 0) return
+      setMode(back.mode)
+      setSearch(back.search)
+      setPage(back.page)
+    }
+    try {
+      const { results, diagnostics } = await provider.search(keyword, { tag, includeReview: false }, {
+        signal: control.signal,
+        onProgress: (progress) => live({ progress }),
+        onFound: (found) => live({ results: merged(found) }),
       })
-    }
-    setRefreshingCollection(false)
-  }
-
-  async function handleDownloadOfficial(result: DiscoveryResult) {
-    const owned = ownedInfo[result.id]
-    if (!owned || owned.status !== 'YES') return
-    setDownloadState((prev) => ({ ...prev, [result.id]: 'downloading' }))
-    setDownloadError((prev) => ({ ...prev, [result.id]: '' }))
-    try {
-      // Re-resolve the matched album via search3 if we don't have an id
-      // cached (findOwnedRelease may have matched without one in edge
-      // cases) - otherwise go straight to song listing.
-      let albumId = owned.matchedAlbumId
-      if (!albumId) {
-        throw new Error(T.discover.discoverView.noSeQueAlbumDe)
+      live({ results: merged(results), diagnostics, running: false, endedAt: Date.now() })
+      if (!diagnostics.rateLimited && (diagnostics.networkError || diagnostics.schemaError)) {
+        brokeDown(diagnostics.networkError ? t.sinConexion : t.respuestaRara, JSON.stringify({ search: words, ...diagnostics }), results.length)
       }
-      const songs = await collectionProvider.getAlbumSongs(albumId)
-      if (songs.length === 0) throw new Error(T.discover.discoverView.elAlbumNoTieneTemas)
-      const paths: string[] = []
-      for (const song of songs) {
-        const outcome = await collectionProvider.downloadTrack(song)
-        if (!outcome.ok || !outcome.audioPath) throw new Error(outcome.error || T.discover.discoverView.laDescargaFallo)
-        paths.push(outcome.audioPath)
+    } catch (err) {
+      live({ running: false })
+      brokeDown(t.noPudeBuscar, err instanceof Error ? err.message : String(err), 0)
+    }
+  }
+
+  function stopSearch(): void {
+    running.current?.abort()
+    setSearch((s) => (s ? { ...s, running: false, stopped: true } : s))
+  }
+
+  /** A link: every track of the release, from its own page (one request). */
+  async function openLink(url: string): Promise<void> {
+    if (linkBusy) return
+    setLinkBusy(true)
+    setLinkFailed(null)
+    try {
+      const outcome = await provider.inspectRelease(url)
+      let next = outcome.ok ? { title: outcome.release.title, artist: outcome.release.artist, tracks: outcome.tracks } : null
+      if (!outcome.ok && outcome.error === 'not_a_release') {
+        const one = await provider.inspectUrl(url) // a page with no track list still is one release
+        if (one.ok) next = { title: one.result.title, artist: one.result.artist, tracks: [one.result] }
       }
-      setDownloadedPaths((prev) => ({ ...prev, [result.id]: paths }))
-      setDownloadState((prev) => ({ ...prev, [result.id]: 'done' }))
-    } catch (err) {
-      setDownloadError((prev) => ({ ...prev, [result.id]: err instanceof Error ? err.message : String(err) }))
-      setDownloadState((prev) => ({ ...prev, [result.id]: 'error' }))
-    }
-  }
-
-  async function handleImportFile(result: DiscoveryResult, file: File) {
-    setImportState((prev) => ({ ...prev, [result.id]: 'importing' }))
-    setImportError((prev) => ({ ...prev, [result.id]: '' }))
-    try {
-      const c = classify[result.id] ?? { comment: '' }
-      const destination = destinationValue(c.destination ?? NO_DESTINATION)
-      const res = await apiFetchJson('/api/bandcamp-proxy/import', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/octet-stream',
-          'X-PHA-Filename': encodeURIComponent(file.name),
-          'X-PHA-Title': encodeURIComponent(result.title),
-          'X-PHA-Artist': encodeURIComponent(isMissingArtist(result.artist) ? '' : result.artist), // never the text "undefined"
-          'X-PHA-Release': encodeURIComponent(result.release ?? ''),
-          'X-PHA-Source-Url': encodeURIComponent(result.sourceUrl),
-          'X-PHA-Pricing-Status': result.pricing.status,
-          'X-PHA-Rating': encodeURIComponent(String(c.rating ?? '')),
-          'X-PHA-Color': encodeURIComponent(c.color ?? ''),
-          'X-PHA-Comment': encodeURIComponent(c.comment ?? ''),
-          'X-PHA-Destination': encodeURIComponent(destination ?? ''),
-        },
-        rawBody: file,
-      })
-      const body = ImportResultSchema.parse(res.json ?? {})
-      if (!res.ok) throw new Error(body.message || body.error || T.discover.discoverView.laImportacionFallo(res.status))
-      const files = body.files
-      const paths: string[] = files.map((f) => f.audioPath)
-      setImportedPaths((prev) => ({ ...prev, [result.id]: paths }))
-      setImportState((prev) => ({ ...prev, [result.id]: 'done' }))
-      const title = paths.length > 1 ? `${result.title} (${paths.length} archivos)` : result.title
-      // Only a clean single-file import with a real Registry entry is eligible for the automatic "Enviar a
-      // Rekordbox" (AppShell.tsx) - a multi-file release has no one track to send, and a registry error (rare:
-      // see registerOne's own try/except in bandcampProxyPlugin.ts) must never be silently auto-sent anyway.
-      const onlyFileRegistry = files.length === 1 ? files[0]?.registry : undefined
-      const registryTrackId = onlyFileRegistry?.registryTrackId
-      onImported?.({ kind: 'success', artist: result.artist, title, registryTrackId })
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      setImportError((prev) => ({ ...prev, [result.id]: message }))
-      setImportState((prev) => ({ ...prev, [result.id]: 'error' }))
-      onImported?.({ kind: 'error', artist: result.artist, title: result.title, message })
-    }
-  }
-
-  async function handleInspect() {
-    const url = bandcampUrlInput.trim()
-    if (!url) return
-    setInspecting(true)
-    setInspectError(null)
-    try {
-      const outcome = await provider.inspectUrl(url)
-      if (!outcome.ok) {
-        setInspectError(INSPECT_ERROR_MESSAGE[outcome.error])
+      if (!next) {
+        if (!outcome.ok) setLinkFailed(RELEASE_ERRORS[outcome.error])
         return
       }
-      setInspectedResults((prev) => [outcome.result, ...prev.filter((r) => r.id !== outcome.result.id)])
+      running.current?.abort()
+      setProblem(null)
+      setRelease(next)
+      setMode('link')
+      setPage(1)
     } catch (err) {
-      setInspectError(err instanceof Error ? err.message : String(err))
+      setLinkFailed(err instanceof Error ? err.message : String(err))
     } finally {
-      setInspecting(false)
+      setLinkBusy(false)
     }
   }
 
-  // Shared by both the Search/Find-Free-Matches grid and the manually
-  // inspected-URL section below - one card implementation, no parallel UI
-  // logic for the two entry points.
-  function renderCard(r: DiscoveryResult) {
-    const c = classify[r.id] ?? { comment: '' }
-    const isPlaying = playingId === r.id
-    const priceLabel = formatPrice(r)
-    return (
-      <div key={r.id} style={{ background: colors.card, border: `1px solid ${streamPlayingId === r.id ? colors.text : colors.cardBorder}`, borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {isPlaying && r.previewEmbedUrl ? (
-          <iframe title={`preview-${r.id}`} style={{ border: 0, width: '100%', height: 120, borderRadius: 4 }} src={r.previewEmbedUrl} seamless />
-        ) : (
-          <div style={{ display: 'flex', gap: 12 }}>
-            <button
-              onClick={() => (r.streamPath ? streamToggles.current[r.id]?.() : togglePreview(r))}
-              disabled={!r.previewEmbedUrl && !r.streamPath}
-              title={r.streamPath ? T.discover.discoverView.escucharPausar : r.previewEmbedUrl ? T.discover.discoverView.escucharReproductorOficialDeBandca : T.discover.discoverView.sinAudioParaEscuchar}
-              style={{
-                width: 64,
-                height: 64,
-                borderRadius: 6,
-                background: colors.card,
-                border: `1px solid ${colors.buttonBorder}`,
-                flex: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: r.previewEmbedUrl || r.streamPath ? 'pointer' : 'not-allowed',
-                backgroundImage: r.artworkUrl ? `url(${r.artworkUrl})` : undefined,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                position: 'relative',
-              }}
-            >
-              <span style={{ background: colors.artworkScrim, borderRadius: '50%', width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {streamPlayingId === r.id ? <Pause size={14} color={colors.onArtwork} /> : <Play size={14} color={colors.onArtwork} />}
-              </span>
-            </button>
-            <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-              <div style={{ fontWeight: 700, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</div>
-              <div style={{ fontSize: 12, color: colors.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.artist}</div>
-              <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.3 }}>
-                {T.discover.discoverView.bandcamp(r.genreText ? ` · ${r.genreText}` : '', r.locationText ? ` · ${r.locationText}` : '')}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {isPlaying && (
-          <Button onClick={() => togglePreview(r)} style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
-            <Square size={12} />{T.discover.discoverView.cortar}
-          </Button>
-        )}
-
-        {r.streamPath ? (
-          <InlineAudioPlayer
-            key={r.id}
-            src={r.streamPath}
-            waveformSrc={r.waveformPath}
-            registerToggle={(fn) => {
-              if (fn) streamToggles.current[r.id] = fn
-              else delete streamToggles.current[r.id]
-            }}
-            onPlayingChange={(p) => setStreamPlayingId((prev) => (p ? r.id : prev === r.id ? null : prev))}
-          />
-        ) : (
-          !r.previewEmbedUrl && <div style={{ fontSize: 10.5, color: colors.textFaint }}>{T.discover.discoverView.sinAudioPublicoParaEscuchar}</div>
-        )}
-
-        {r.tags.length > 0 && (
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-            {[...new Set(r.tags)].map((tag) => ( /* Bandcamp pages can list a tag twice: one chip each, unique React keys */
-              <span key={tag} style={tagStyle}>
-                {tag}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={pillStyle(PRICING_WASH[r.pricing.status], PRICING_COLOR[r.pricing.status])}>{PRICING_LABEL[r.pricing.status]}</span>
-          {priceLabel && <span style={{ fontSize: 11, color: colors.textFaint }}>{priceLabel}</span>}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: `1px solid ${colors.cardBorder}`, paddingTop: 10 }}>
-          <div style={{ display: 'flex', gap: 1 }}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                onClick={() => setClassifyField(r.id, { rating: n })}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontSize: 13, color: (c.rating ?? 0) >= n ? colors.text : colors.checkBorder }}
-              >
-                ★
-              </button>
-            ))}
-          </div>
-          <div style={{ width: 1, height: 14, background: colors.cardBorder, flex: 'none' }} />
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-            {COLOR_OPTIONS.map((col) => (
-              <button
-                key={col}
-                onClick={() => setClassifyField(r.id, { color: c.color === col ? null : col })}
-                title={col}
-                style={{
-                  width: 13,
-                  height: 13,
-                  borderRadius: '50%',
-                  background: COLOR_HEX[col],
-                  border: c.color === col ? `1.5px solid ${colors.text}` : '1.5px solid transparent', boxShadow: dotEdge,
-                  cursor: 'pointer',
-                  padding: 0,
-                }}
-              />
-            ))}
-          </div>
-        </div>
-
-        <input
-          placeholder={T.discover.discoverView.comentarioOpcional}
-          value={c.comment}
-          onChange={(e) => setClassifyField(r.id, { comment: e.target.value })}
-          style={{ ...inputStyle, fontSize: 12, height: 32 }}
-        />
-
-        {ownedInfo[r.id] && (
-          <div style={{ fontSize: 10, color: ownedInfo[r.id]?.status === 'NO' ? colors.textFaint : colors.text }}>
-            {ownedInfo[r.id]?.status === 'YES' && T.discover.discoverView.yaLoTenesEnTu}
-            {ownedInfo[r.id]?.status === 'NO' && T.discover.discoverView.noLoTenes}
-            {ownedInfo[r.id]?.status === 'UNKNOWN' && T.discover.discoverView.noSeSiLoTenes}
-          </div>
-        )}
-        {(() => {
-          const owned = ownedInfo[r.id]
-          const dlState = downloadState[r.id] ?? 'idle'
-
-          if (owned?.status === 'YES') {
-            if (dlState === 'done') {
-              return (
-                <div>
-                  <div style={{ ...buttonSecondary, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
-                    <Check size={13} />{T.discover.discoverView.descargado}{downloadedPaths[r.id]?.length ?? 0} {T.common.elegir.archivoArchivos((downloadedPaths[r.id]?.length ?? 0) === 1)})
-                  </div>
-                  <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>{T.discover.discoverView.listoParaPreparar}</div>
-                </div>
-              )
-            }
-            return (
-              <div>
-                <Button
-                  onClick={() => handleDownloadOfficial(r)}
-                  disabled={dlState === 'downloading'}
-                  kind="primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}
-                >
-                  <Download size={13} />
-                  {dlState === 'downloading' ? T.discover.discoverView.descargando : T.discover.discoverView.descargarDeTuColeccion}
-                </Button>
-                {dlState === 'error' && <Notice kind="error" style={{ fontSize: 10.5, marginTop: 4 }}>{downloadError[r.id]}</Notice>}
-              </div>
-            )
-          }
-
-          // 2026-10-07: "Import Downloaded File" is offered for EVERY release, not only FREE_NYP $0 - it never
-          // downloads anything itself (always a manual file picker), so there is no extra risk in a paid release:
-          // the user acquires it by hand on Bandcamp (name-your-price with a real minimum, or a fixed price) and
-          // then hands PHA that file, exactly like the $0 case. Only the explanatory text on the "open" button
-          // changes by pricing - FREE_NYP keeps the "(set $0)" hint, everything else just says "Open in Bandcamp".
-          // The taste-memory signal is untouched: it is keyed off a successful import's ingest_method alone
-          // (trackRegistryStore.ts), never off pricing.
-          const impState = importState[r.id] ?? 'idle'
-          if (impState === 'done') {
-            return (
-              <div>
-                <div style={{ ...buttonSecondary, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'default' }}>
-                  <Check size={13} />{T.discover.discoverView.importado}{importedPaths[r.id]?.length ?? 0} {T.common.elegir.archivoArchivos((importedPaths[r.id]?.length ?? 0) === 1)})
-                </div>
-                <div style={{ fontSize: 10, color: colors.textFaint, marginTop: 4 }}>{T.discover.discoverView.descargadoAManoDesdeBandcamp}</div>
-                {importedPaths[r.id]?.map((p) => (
-                  <div key={p} style={{ fontSize: 9.5, color: colors.textFaint, marginTop: 2, wordBreak: 'break-all' }}>{p}</div>
-                ))}
-              </div>
-            )
-          }
-          const openLabel = openInBandcampLabel(r.pricing.status, openedIds.has(r.id))
-          // 2026-10-07 (Discover "Fase 1" point 1): rating AND color are mandatory before importing - the backend
-          // already refuses an import without both (defense in depth), but disabling it here is what actually
-          // stops the user from trying and makes the reason visible instead of a failed request.
-          const missingClassification = !c.rating || !c.color || !destinationValue(c.destination ?? NO_DESTINATION)
-          const importDisabled = impState === 'importing' || missingClassification
-          return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <DestinationPicker
-                value={c.destination ?? NO_DESTINATION}
-                onChange={(destination) => setClassifyField(r.id, { destination })}
-                destinations={destinations}
-              />
-              <Button
-                onClick={() => handleOpenInBandcamp(r)}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-              >
-                <ExternalLink size={13} />
-                {openLabel}
-              </Button>
-              <label
-                style={{
-                  ...(importDisabled ? buttonDisabled : buttonPrimary),
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  cursor: importDisabled ? 'default' : 'pointer',
-                }}
-              >
-                <Upload size={13} />
-                {impState === 'importing' ? T.discover.discoverView.importando : T.discover.discoverView.importarElArchivoDescargado}
-                <input
-                  type="file"
-                  // 2026-10-14: wav/aiff only (same IMPORTABLE_AUDIO_EXTS the server mirrors in
-                  // bandcampProxyPlugin.ts) - a .zip used to be accepted here too (a multi-track-release
-                  // extraction branch that was never actually exercised by a real import, per this round's own
-                  // diagnostic) and so was every other common audio codec; both are gone now, not just narrowed.
-                  accept=".wav,.aiff,.aif"
-                  disabled={importDisabled}
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    e.target.value = ''
-                    if (file) void handleImportFile(r, file)
-                  }}
-                />
-              </label>
-              {missingClassification && impState !== 'importing' && (
-                <Notice kind="warn" style={{ fontSize: 10.5 }}>{T.library.destinationPicker.missingInDiscover}</Notice>
-              )}
-              {impState === 'importing' && <LoadingIndicator label={T.discover.discoverView.importando} />}
-              {impState === 'error' && <LoadingErrorNotice message={importError[r.id] ?? T.discover.discoverView.errorDesconocido} />}
-              {/* "No me interesa" (2026-10-14): muted on purpose, same visual weight as the Bandcamp link - this
-                  is a rare, one-way-feeling action (reversible from "Descartados" below, but the card itself
-                  disappears immediately), never styled like the primary Import button. */}
-              <Button
-                onClick={() => void handleDiscard(r)}
-                disabled={discardingIds.has(r.id)}
-                kind="text" small
-              >
-                {discardingIds.has(r.id) ? T.discover.discoverView.descartando : T.discover.discoverView.noMeInteresa}
-              </Button>
-            </div>
-          )
-        })()}
-      </div>
-    )
+  function submit(): void {
+    if (!text.trim()) return
+    setProblem(null)
+    const link = asBandcampLink(text)
+    if (link) void openLink(link)
+    else void runSearch(text.trim(), false)
   }
+
+  const pool = mode === 'para' ? batch?.results ?? [] : mode === 'search' ? search?.results ?? [] : release?.tracks ?? []
+  const shown = pool.filter((r) => !store.hidden[r.id])
+  const priced = onlyFree ? shown.filter((r) => r.pricing.status === 'FREE_NYP') : shown
+  const { visible, totalPages, currentPage } = paginate(priced, page, PAGE_SIZE)
+
+  async function markOwned(): Promise<void> {
+    setCollection('busy')
+    const status = await collectionProvider.connect()
+    if (status === 'connected') {
+      // one lookup per release on screen, capped: only on this explicit press, never in the background
+      const targets = priced.slice(0, MAX_CONCURRENT_MATCH_LOOKUPS)
+      const matches = await Promise.all(targets.map((r) => collectionProvider.findOwnedRelease({ artist: r.artist, title: r.title })))
+      setOwned((prev) => ({ ...prev, ...Object.fromEntries(targets.flatMap((r, i) => (matches[i] ? [[r.id, matches[i]]] : []))) }))
+    }
+    setCollection(status)
+  }
+
+  function toggleAudio(r: DiscoveryResult): void {
+    if (r.streamPath) {
+      setEmbed(null)
+      setAudio((a) => (a?.id === r.id ? a : { id: r.id, playing: false }))
+      toggles.current[r.id]?.()
+      return
+    }
+    setEmbed((id) => (id === r.id ? null : r.id)) // one official player at a time: taking it away stops its audio
+  }
+
+  function discard(r: DiscoveryResult): void {
+    void discardRelease(r).then(refreshDiscarded)
+    setUndo(r)
+    if (embed === r.id) setEmbed(null)
+    if (wanted === r.id) setWanted(null)
+  }
+
+  const heading = mode === 'para'
+    ? { title: t.paraVos, note: batch ? listTime(batch.at) : '' }
+    : mode === 'search'
+      ? { title: t.busqueda(search?.text ?? ''), note: search && !search.running && priced.length > 0 ? t.encontrados(priced.length) : '' }
+      : { title: t.lanzamiento(release?.title ?? '', release?.artist ?? ''), note: t.tracks(priced.length) }
+
+  const diagnostics = mode === 'search' ? search?.diagnostics : null
+  const paused = mode === 'para' && !loadingPara && batch?.partial && !batch.stopped
+    ? { asked: batch.rateLimited, until: batch.at + (batch.retryAfterSeconds ?? 0) * 1000, go: () => void loadPara(true) }
+    : diagnostics?.rateLimited && search
+      ? { asked: true, until: search.endedAt + (diagnostics.retryAfterSeconds ?? 0) * 1000, go: () => void runSearch(search.text, true) }
+      : null
+  const busy = mode === 'para' ? loadingPara : mode === 'search' && !!search?.running
+
+  const menu = [
+    { id: 'mios', label: t.marcarLosQueTengo, onSelect: () => void markOwned() },
+    { id: 'actualizar', label: t.actualizarParaVos, onSelect: () => { setMode('para'); void loadPara(true) } },
+    { id: 'descartados', label: t.descartados(discarded.length), onSelect: () => setDiscardedOpen(true) },
+  ]
 
   return (
     <div style={pageContentStyle}>
-      <SectionHeader
-        title={T.discover.discoverView.descubrir}
-        subtitle={T.discover.discoverView.buscarEnBandcampEscucharClasificar}
-      />
+      <header style={{ display: 'flex', alignItems: 'baseline', gap: 14, flexWrap: 'wrap', marginBottom: 20 }}>
+        <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.01em', margin: 0 }}>{t.descubrir}</h1>
+        <span style={{ fontSize: 12.5, color: colors.textDim }}>{t.nadaSolo}</span>
+        <span style={{ flex: 1 }} />
+        <Menu label={t.mas} trigger={<Ellipsis size={16} aria-hidden />} items={menu} />
+      </header>
 
-      <div style={{ ...segmentedTrack, marginBottom: 16 }}>
-        <button
-          onClick={() => {
-            if (resultMode !== 'recommended') showRecommendations()
-            else setShowSearch(false)
-          }}
-          style={segmentedItem(!showSearch && resultMode !== 'release')}
-        >
-          {T.discover.discoverView.paraVos}
-        </button>
-        <button onClick={() => setShowSearch(true)} style={segmentedItem(showSearch)}>
-          {T.discover.discoverView.buscar}
-        </button>
+      <form role="search" onSubmit={(e) => { e.preventDefault(); submit() }} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
+        <input aria-label={t.campo} placeholder={t.campo} value={text} onChange={(e) => { setText(e.target.value); setLinkFailed(null) }} aria-invalid={!!linkFailed}
+          style={{ ...inputStyle, flex: '1 1 320px', minWidth: 0, height: 40 }} />
+        <Button type="submit" disabled={!text.trim() || linkBusy}>{t.buscar}</Button>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, cursor: 'pointer' }}>
+          <Checkbox checked={onlyFree} onChange={(e) => { setOnlyFree(e.target.checked); setPage(1) }} />
+          {t.soloGratis}
+        </label>
+      </form>
+      {linkFailed && <Notice kind="error" data-link-error style={{ fontSize: 12.5 }}>{linkFailed}</Notice>}
+      {linkBusy && <Progress title={t.abriendoElLink} progress={null} />}
+
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', margin: '18px 0 10px' }}>
+        <h2 data-heading style={{ fontSize: 17, fontWeight: 800, margin: 0, minWidth: 0 }}>{heading.title}</h2>
+        <span style={{ fontSize: 12.5, color: colors.textDim }}>{heading.note}</span>
+        <span style={{ flex: 1 }} />
+        {mode !== 'para' && <Button kind="text" small onClick={() => { running.current?.abort(); setProblem(null); setMode('para'); setPage(1); if (!batch && !loadingPara) void loadPara(false) }}>{t.volverAParaVos}</Button>}
       </div>
 
-      {/* "Descartados" (2026-10-14): collapsed by default, same reasoning as Library's own "Filtros ▾" - a rarely-
-          used list should never take up permanent space above the thing people actually came here for. */}
-      {discardedList.length > 0 && (
-        <div style={{ marginBottom: 10 }}>
-          <Button
-            onClick={() => setDiscardedOpen((v) => !v)}
-            style={{ fontSize: 11.5, padding: '4px 10px' }}
-          >
-            {T.discover.discoverView.descartados(discardedList.length, discardedOpen ? '▴' : '▾')}
-          </Button>
-          {discardedOpen && (
-            <div style={{ marginTop: 6, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: '6px 10px', maxHeight: 220, overflowY: 'auto' }}>
-              {discardedList.map((d) => (
-                <div key={d.url} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', borderBottom: `1px solid ${colors.divider}`, fontSize: 12 }}>
-                  <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    <span style={{ fontWeight: 600 }}>{d.title}</span>
-                    <span style={{ color: colors.textFaint }}> — {artistLabel(d.artist)}</span>
-                  </div>
-                  <Button onClick={() => void handleUndiscard(d.url)} style={{ fontSize: 11, padding: '3px 8px' }}>
-                    {T.discover.discoverView.deshacer}
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+      {collection === 'busy' && <Progress title={t.revisandoColeccion} progress={null} />}
+      {collection && collection !== 'busy' && <div data-collection style={{ fontSize: 12.5, color: colors.textDim, marginBottom: 10 }}>{COLLECTION_WORDS[collection]}</div>}
+
+      {mode === 'para' && loadingPara && (
+        <Progress title={paraProgress?.phase === 'releases' ? t.mirandoCadaUno : t.armandoParaVos} progress={paraProgress} onStop={stopRecommendations} />
+      )}
+      {mode === 'search' && search?.running && (
+        <Progress title={search.progress?.phase === 'releases' ? t.mirandoCadaUno : t.buscandoEnBandcamp} progress={search.progress} onStop={stopSearch} />
       )}
 
-      <div style={{ display: 'flex', gap: 10, marginBottom: releaseError ? 6 : 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input
-          placeholder={T.discover.discoverView.pegaUnLinkDeAlbum}
-          value={releaseUrlInput}
-          onChange={(e) => setReleaseUrlInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && loadRelease()}
-          style={{ ...inputStyle, maxWidth: 460 }}
-        />
-        <Button onClick={loadRelease} disabled={releaseLoading || !releaseUrlInput.trim()}>
-          {releaseLoading ? T.discover.discoverView.cargando : T.discover.discoverView.cargarTemas}
-        </Button>
-      </div>
-      {releaseError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 10 }}>{releaseError}</Notice>}
+      {mode === 'search' && search?.stopped && <div data-stopped style={{ fontSize: 12.5, color: colors.textDim, marginBottom: 10 }}>{t.paraste(priced.length)}</div>}
+      {paused && <Pause key={paused.until} found={priced.length} until={paused.until} asked={paused.asked} onGo={paused.go} />}
 
-      <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        {showSearch && (
-          <>
-            <Select value={genre} onChange={(e) => setGenre(e.target.value)} style={{ ...inputStyle, maxWidth: 200, width: 'auto' }}>
-              {GENRE_OPTIONS.map((g) => (
-                <option key={g.value} value={g.value}>
-                  {g.label}
-                </option>
-              ))}
-            </Select>
-            <input
-              placeholder={T.discover.discoverView.palabraClavePEjProgressive}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && runSearch()}
-              style={{ ...inputStyle, maxWidth: 340 }}
+      {mode === 'para' && paraFailed && (
+        <ErrorBox what={t.noPudeArmarParaVos} still={t.podesBuscar} detail={paraFailed} onRetry={() => void loadPara(true)} style={{ marginBottom: 12 }} />
+      )}
+      {problem && (
+        <ErrorBox what={problem.what} still={t.loEncontradoSigue} detail={problem.detail} onRetry={() => void runSearch(problem.words, mode === 'search' && search?.text === problem.words)} style={{ marginBottom: 12 }} />
+      )}
+
+      <ul data-results style={{ margin: 0, padding: 0, borderTop: visible.length ? `1px solid ${colors.divider}` : undefined }}>
+        <AnimatePresence initial={false}>
+          {visible.map((r) => (
+            <ResultRow
+              key={r.id}
+              result={r}
+              choice={store.choices[r.id]}
+              fetching={store.fetching[r.id]}
+              owned={owned[r.id]}
+              opened={!!store.opened[r.id]}
+              wanted={wanted === r.id}
+              destinations={destinations}
+              audio={audio?.id === r.id ? (audio.playing ? 'playing' : 'paused') : undefined}
+              embed={embed === r.id}
+              onToggleAudio={() => toggleAudio(r)}
+              registerToggle={(fn) => {
+                if (fn) { toggles.current[r.id] = fn; return }
+                delete toggles.current[r.id]
+                setAudio((a) => (a?.id === r.id ? null : a)) // the row left the screen: its audio stopped with it
+              }}
+              onPlayingChange={(playing) => setAudio((a) => (playing ? { id: r.id, playing: true } : a?.id === r.id ? { id: r.id, playing: false } : a))}
+              onWant={() => setWanted((id) => (id === r.id ? null : r.id))}
+              onDiscard={() => discard(r)}
+              onChoose={(patch) => choose(r.id, patch)}
+              onOpenBandcamp={() => { window.open(provider.acquire(r).checkoutUrl, '_blank', 'noopener'); markOpened(r.id) }}
+              onFile={(file) => void importFile(r, file, (outcome) => onImported?.(outcome))}
+              onDownload={() => void downloadOwned(r, owned[r.id]?.matchedAlbumId, collectionProvider)}
+              onMarkSections={(path) => onMarkSections?.(path)}
             />
-          </>
-        )}
-        <Button
-          onClick={() => {
-            setNameYourPriceOnly((v) => !v)
-            setPage(1) // toggling this filter changes the visible set - back to page 1 (§2)
-          }}
-          title={T.discover.discoverView.filtraAlInstanteLosResultados}
-          aria-pressed={nameYourPriceOnly}
-        >
-          {T.discover.discoverView.soloGratisAVoluntad0}
-        </Button>
-        {showSearch && (
-          <Button onClick={runSearch} disabled={loading} kind="primary">
-            {T.discover.discoverView.buscar}
-          </Button>
-        )}
-        {!showSearch && (
-          <Button
-            onClick={() => void loadRecommendations(true)}
-            disabled={recommendationsLoading}
-            title={T.discover.discoverView.vuelveAArmarLasRecomendaciones}
+          ))}
+        </AnimatePresence>
+      </ul>
 
-          >
-            {T.discover.discoverView.actualizarRecomendaciones}
-          </Button>
-        )}
-        {allResults && (
-          <Button
-            onClick={refreshCollection}
-            disabled={refreshingCollection}
-            title={T.discover.discoverView.revisaCualesDeLosResultados}
-            style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-          >
-            <RefreshCw size={13} />
-            {refreshingCollection ? T.discover.discoverView.revisando : T.discover.discoverView.revisarMiColeccionCualesYa}
-          </Button>
-        )}
-      </div>
-      <details style={{ marginBottom: 16, maxWidth: 720 }}>
-        <summary style={{ fontSize: 11, color: colors.textFaint, cursor: 'pointer' }}>{T.discover.discoverView.avanzadoMirarUnLinkPuntual}</summary>
-        <div style={{ display: 'flex', gap: 8, marginTop: 8, marginBottom: 6, alignItems: 'center' }}>
-          <input
-            placeholder={T.discover.discoverView.linkDeBandcampPEj}
-            value={bandcampUrlInput}
-            onChange={(e) => setBandcampUrlInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleInspect()}
-            style={{ ...inputStyle, flex: 1 }}
-          />
-          <Button
-            onClick={handleInspect}
-            disabled={inspecting || !bandcampUrlInput.trim()}
-            kind="primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-          >
-            <SearchIcon size={13} />
-            {inspecting ? T.discover.discoverView.mirando : T.discover.discoverView.mirar}
-          </Button>
-        </div>
-        {inspectError && <Notice kind="error" style={{ fontSize: 12.5, marginBottom: 12 }}>{inspectError}</Notice>}
-        {inspectedResults.length > 0 && (
-          <div style={{ marginTop: 12 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 12 }}>{inspectedResults.map(renderCard)}</div>
-          </div>
-        )}
-      </details>
-
-      {collectionStatus && (
-        <div style={{ fontSize: 11, marginBottom: 20, color: collectionStatus === 'connected' ? colors.textDim : colors.text }}>
-          {collectionStatus === 'not_configured' && T.discover.discoverView.subsonicSinConfigurarLasInstruccio}
-          {collectionStatus === 'auth_failed' && T.discover.discoverView.subsonicRechazoElAccesoRevisa}
-          {collectionStatus === 'unavailable' && T.discover.discoverView.noSePuedeConectarCon}
-          {collectionStatus === 'connected' && T.discover.discoverView.conectadoATuColeccionDe}
+      {!busy && !linkBusy && !paused && priced.length === 0 && !(mode === 'para' && (paraFailed || !batch)) && !(mode === 'search' && problem) && (
+        <div data-empty style={{ padding: '18px 4px', fontSize: 13, color: colors.textDim }}>
+          {shown.length > 0 ? t.nadaConEsePrecio : mode === 'search' ? (search?.stopped ? '' : t.nadaEncontrado) : t.sinResultados}
         </div>
       )}
 
-      {loading && <SkeletonCards count={6} />}
-      {recommendationsPartial && resultMode === 'recommended' && !recommendationsLoading && (
-        <Notice kind="warn" style={{ fontSize: 12, background: colors.selected, borderRadius: 8, padding: '10px 14px', marginBottom: 12 }}>
-          {T.discover.discoverView.bandcampNoContestoAlgunosPedidos}
-        </Notice>
+      {totalPages > 1 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, justifyContent: 'center' }}>
+          <Button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}>{t.anterior}</Button>
+          <span style={{ fontSize: 12, color: colors.textDim }}>{t.pagina(currentPage, totalPages, priced.length)}</span>
+          <Button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>{t.siguiente}</Button>
+        </div>
       )}
-      {recommendationsLoading && <SkeletonCards count={6} />}
-      {error && <Notice kind="error" style={{ fontSize: 13 }}>{error}</Notice>}
 
-      {diagnostics && !loading && !recommendationsLoading && (
-        <div style={{ marginBottom: 16 }}>
-          {diagnostics.rateLimited && (
-            <Notice kind="warn" style={{ fontSize: 12.5, fontWeight: 600, background: colors.selected, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              {T.discover.discoverView.bandcampFrenoElPedidoPor}
-            </Notice>
-          )}
-          {!diagnostics.rateLimited && diagnostics.networkError && (
-            <Notice kind="error" style={{ fontSize: 12.5, fontWeight: 600, background: colors.selected, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              {T.discover.discoverView.noSePudoConectarCon}
-            </Notice>
-          )}
-          {!diagnostics.rateLimited && !diagnostics.networkError && diagnostics.schemaError && (
-            <Notice kind="error" style={{ fontSize: 12.5, fontWeight: 600, background: colors.selected, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              {T.discover.discoverView.bandcampDevolvioAlgoInesperadoPara}
-            </Notice>
-          )}
-          {!diagnostics.rateLimited && !diagnostics.networkError && !diagnostics.schemaError && allResults?.length === 0 && (
-            <div style={{ fontSize: 12.5, color: colors.textDim, background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 8, padding: '10px 14px', marginBottom: 6 }}>
-              {T.discover.discoverView.estaBusquedaNoEncontroNada}
+      <AnimatePresence>
+        {discardedOpen && (
+          <Dialog label={t.descartadosTitulo} onClose={() => setDiscardedOpen(false)}>
+            <h2 style={{ margin: '0 0 10px', fontSize: 16 }}>{t.descartadosTitulo}</h2>
+            {discarded.length === 0 && <div style={{ fontSize: 13, color: colors.textDim }}>{t.nadaDescartado}</div>}
+            <div style={{ maxHeight: '50vh', overflowY: 'auto' }}>
+              <AnimatePresence initial={false}>
+                {discarded.map((d) => (
+                  <Folding key={d.url}>
+                    <div data-discarded style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: `1px solid ${colors.divider}`, fontSize: 12.5 }}>
+                      <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <b>{d.title}</b> <span style={{ color: colors.textDim }}>· {artistLabel(d.artist)}</span>
+                      </div>
+                      <Button small onClick={() => void undiscardRelease(d.url).then(refreshDiscarded)}>{t.deshacer}</Button>
+                    </div>
+                  </Folding>
+                ))}
+              </AnimatePresence>
             </div>
-          )}
-          <div style={{ fontSize: 10.5, color: colors.textFaint }}>
-            {T.discover.discoverView.temasMirados}{diagnostics.searchedCandidates}{T.discover.discoverView.relevantes}{diagnostics.relevantFound}{T.discover.discoverView.gratisOAVoluntad}{diagnostics.freeNypFound}{T.discover.discoverView.frenadoPorBandcamp}{diagnostics.rateLimited ? T.discover.discoverView.si : 'no'}
-            {diagnostics.stoppedReason && T.discover.discoverView.cortoPor(diagnostics.stoppedReason)}
-          </div>
-        </div>
-      )}
-
-      {visibleResults && !loading && !recommendationsLoading && (
-        <div key={resultMode} className="pha-enter">
-          <div style={{ fontSize: 11, fontWeight: 700, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
-            {resultMode === 'recommended' ? T.discover.discoverView.paraVos : resultMode === 'release' ? T.discover.discoverView.temas(releaseInfo?.title ?? T.discover.discoverView.lanzamiento, releaseInfo?.artist ?? '', allResults?.length ?? 0) : T.discover.discoverView.resultados}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 16 }}>
-            {visibleResults.map(renderCard)}
-            {visibleResults.length === 0 && <div style={{ color: colors.textFaint, fontSize: 13 }}>{T.discover.discoverView.sinResultados}</div>}
-          </div>
-          {priceFiltered && priceFiltered.length > 0 && (resultMode === 'search' || totalPages > 1) && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, justifyContent: 'center' }}>
-              <Button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                kind="primary"
-              >
-                {T.discover.discoverView.anterior}
-              </Button>
-              <span style={{ fontSize: 12, color: colors.textDim }}>
-                {T.discover.discoverView.pagina(currentPage, totalPages, priceFiltered.length, priceFiltered.length === 1 ? 'resultado' : 'resultados')}
-              </span>
-              <Button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                kind="primary"
-              >
-                {T.discover.discoverView.siguiente}
-              </Button>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+              <Button onClick={() => setDiscardedOpen(false)}>{t.cerrar}</Button>
             </div>
-          )}
-        </div>
-      )}
+          </Dialog>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {undo && (
+          <m.div key="undo" exit={{ opacity: 0 }} transition={base} style={{ position: 'fixed', left: '50%', bottom: 16, transform: 'translateX(-50%)', zIndex: 800 }}>
+            <ActionBar role="status" data-undo>
+              <span style={{ fontSize: 13 }}>{t.sacaste(undo.title)}</span>
+              <Button small onClick={() => { void undiscardRelease(undo.sourceUrl).then(refreshDiscarded); setUndo(null) }}>{t.deshacer}</Button>
+            </ActionBar>
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

@@ -86,6 +86,12 @@ export function setCached(key: string, entry: CacheEntry) {
   upstreamCache.set(key, { entry, expiresAt: Date.now() + CACHE_TTL_MS })
 }
 
+/** Bandcamp's own «wait this long», passed on to the screen when it sends one. */
+export function passRetryAfter(from: Response, to: import('node:http').ServerResponse): void {
+  const wait = from.headers?.get('retry-after')
+  if (from.status === 429 && wait) to.setHeader('Retry-After', wait)
+}
+
 export async function fetchWithOneRetry(url: string | URL, init?: RequestInit): Promise<Response> {
   const res = await fetch(url, init)
   if (res.status !== 429) return res
@@ -305,6 +311,7 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
         const upstream = await fetchWithOneRetry(target, { headers: { 'User-Agent': USER_AGENT } })
         const body = await upstream.text()
         setCached(cacheKey, { status: upstream.status, body })
+        passRetryAfter(upstream, res)
         res.statusCode = upstream.status
         res.setHeader('Content-Type', 'application/json')
         res.end(body)
@@ -337,6 +344,7 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
       try {
         const upstream = await fetchWithOneRetry(pageUrl, { headers: { 'User-Agent': USER_AGENT } })
         if (upstream.status === 429) {
+          passRetryAfter(upstream, res)
           res.statusCode = 429
           res.setHeader('Content-Type', 'application/json')
           res.end(JSON.stringify({ error: 'bandcamp_rate_limited' }))
@@ -376,6 +384,7 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
         const origin = new URL(bandUrl).origin
         const upstream = await fetchWithOneRetry(new URL('/music', origin), { headers: { 'User-Agent': USER_AGENT } })
         if (upstream.status === 429) {
+          passRetryAfter(upstream, res)
           res.statusCode = 429
           res.setHeader('Content-Type', 'application/json')
           res.end(JSON.stringify({ error: 'bandcamp_rate_limited' }))

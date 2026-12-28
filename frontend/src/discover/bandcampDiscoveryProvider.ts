@@ -26,7 +26,7 @@
 // The proxy (bandcampProxyPlugin.ts) already does one bounded retry + a
 // short TTL cache per upstream URL - this file does not retry on its own,
 // to avoid doubling up the request budget.
-import type { DiscoveryProvider, DiscoveryResult, DiscoverySearchFilters, InspectOutcome, ReleaseOutcome, PricingInfo, RelevanceStatus, SearchDiagnostics, SearchOutcome, StyleSearchDiagnostics, StyleSearchOutcome } from './discoveryProvider'
+import type { DiscoveryProvider, DiscoveryResult, DiscoverySearchFilters, InspectOutcome, ReleaseOutcome, PricingInfo, RelevanceStatus, SearchDiagnostics, SearchOutcome, SearchWatch, StyleSearchDiagnostics, StyleSearchOutcome } from './discoveryProvider'
 import { computeRelevance, DEFAULT_TRUSTED_SEEDS } from './relevanceEngine'
 import { buildSeedProfile, rankStylePool, type StyleCandidateInput } from './styleSearch'
 import { ApiError, apiFetchJson } from '../api/client'
@@ -167,52 +167,55 @@ export function resolvePricing(tralbum: TralbumBlob | null): PricingInfo {
 
 // ---- Error-classifying fetch layer (new this turn) ----
 
-type FetchOutcome<T> = { ok: true; data: T } | { ok: false; kind: 'rate_limited' | 'network_error' | 'schema_error' | 'http_error' }
+type FetchFailure = { ok: false; kind: 'rate_limited' | 'network_error' | 'schema_error' | 'http_error'; retryAfter?: number }
+type FetchOutcome<T> = { ok: true; data: T } | FetchFailure
 
-async function fetchJson<T>(url: string, validate: (payload: unknown) => T | null): Promise<FetchOutcome<T>> {
-  let res: { status: number; ok: boolean; json: unknown }
+async function fetchJson<T>(url: string, validate: (payload: unknown) => T | null, signal?: AbortSignal): Promise<FetchOutcome<T>> {
+  let res: { status: number; ok: boolean; json: unknown; retryAfter?: number }
   try {
-    res = await apiFetchJson(url)
+    res = await apiFetchJson(url, signal ? { signal } : {})
   } catch (err) {
     return { ok: false, kind: err instanceof ApiError && err.kind === 'json' ? 'schema_error' : 'network_error' }
   }
-  if (res.status === 429) return { ok: false, kind: 'rate_limited' }
+  if (res.status === 429) return { ok: false, kind: 'rate_limited', ...(res.retryAfter ? { retryAfter: res.retryAfter } : {}) }
   if (!res.ok) return { ok: false, kind: 'http_error' }
   const data = validate(res.json)
   if (data === null) return { ok: false, kind: 'schema_error' }
   return { ok: true, data }
 }
 
-function fetchBroadDiscovery(genre: string, sort: 'new' | 'top', page: number): Promise<FetchOutcome<BandcampDiscoverItem[]>> {
+function fetchBroadDiscovery(genre: string, sort: 'new' | 'top', page: number, signal?: AbortSignal): Promise<FetchOutcome<BandcampDiscoverItem[]>> {
   const params = new URLSearchParams({ s: sort, g: genre || 'all', p: String(page), f: 'all', w: '0' })
   return fetchJson(`/api/bandcamp-proxy/discover?${params.toString()}`, (payload) => {
     const items = (payload as { items?: unknown } | null)?.items
     return Array.isArray(items) ? (items.slice(0, MAX_BROAD_RESULTS_PER_PAGE) as BandcampDiscoverItem[]) : null
-  })
+  }, signal)
 }
 
-function fetchDiscography(bandUrl: string): Promise<FetchOutcome<string[]>> {
+function fetchDiscography(bandUrl: string, signal?: AbortSignal): Promise<FetchOutcome<string[]>> {
   return fetchJson(`/api/bandcamp-proxy/discography?bandUrl=${encodeURIComponent(bandUrl)}`, (payload) => {
     const urls = (payload as { releaseUrls?: unknown } | null)?.releaseUrls
     return Array.isArray(urls) ? (urls as string[]) : null
-  })
+  }, signal)
 }
 
-function fetchTralbumAndTags(releaseUrl: string): Promise<FetchOutcome<{ tralbum: TralbumBlob | null; tags: string[] }>> {
+function fetchTralbumAndTags(releaseUrl: string, signal?: AbortSignal): Promise<FetchOutcome<{ tralbum: TralbumBlob | null; tags: string[] }>> {
   return fetchJson(`/api/bandcamp-proxy/tralbum?url=${encodeURIComponent(releaseUrl)}`, (payload) => {
     if (typeof payload !== 'object' || payload === null) return null
     const p = payload as { tralbum?: TralbumBlob | null; tags?: unknown }
     return { tralbum: p.tralbum ?? null, tags: Array.isArray(p.tags) ? (p.tags as string[]) : [] }
-  })
+  }, signal)
 }
 
 interface ErrorFlags {
   rateLimited: boolean
   networkError: boolean
   schemaError: boolean
+  retryAfter?: number
 }
 
-function noteOutcome(flags: ErrorFlags, outcome: { ok: false; kind: 'rate_limited' | 'network_error' | 'schema_error' | 'http_error' }) {
+function noteOutcome(flags: ErrorFlags, outcome: FetchFailure) {
+  if (outcome.retryAfter) flags.retryAfter = Math.max(flags.retryAfter ?? 0, outcome.retryAfter)
   if (outcome.kind === 'rate_limited') flags.rateLimited = true
   else if (outcome.kind === 'network_error') flags.networkError = true
   else if (outcome.kind === 'schema_error') flags.schemaError = true
@@ -221,9 +224,12 @@ function noteOutcome(flags: ErrorFlags, outcome: { ok: false; kind: 'rate_limite
   // enough to fold into "network_error" wording without adding a 5th state.
 }
 
-async function fetchSeedCandidates(releasesPerSeed: number): Promise<{ candidates: Candidate[] } & ErrorFlags> {
+type Tick = <T>(value: T) => T
+const noTick: Tick = (value) => value
+
+async function fetchSeedCandidates(releasesPerSeed: number, signal?: AbortSignal, tick: Tick = noTick): Promise<{ candidates: Candidate[] } & ErrorFlags> {
   const flags: ErrorFlags = { rateLimited: false, networkError: false, schemaError: false }
-  const results = await Promise.all([...ARTIST_SEEDS.map((s) => fetchDiscography(s.bandUrl)), ...LABEL_SEEDS.map((s) => fetchDiscography(s.bandUrl))])
+  const results = await Promise.all([...ARTIST_SEEDS, ...LABEL_SEEDS].map((s) => fetchDiscography(s.bandUrl, signal).then(tick)))
   const candidates: Candidate[] = []
   results.forEach((r, i) => {
     if (!r.ok) {
@@ -236,9 +242,9 @@ async function fetchSeedCandidates(releasesPerSeed: number): Promise<{ candidate
   return { candidates, ...flags }
 }
 
-async function fetchBroadPageCandidates(genre: string, page: number): Promise<{ candidates: Candidate[] } & ErrorFlags> {
+async function fetchBroadPageCandidates(genre: string, page: number, signal?: AbortSignal, tick: Tick = noTick): Promise<{ candidates: Candidate[] } & ErrorFlags> {
   const flags: ErrorFlags = { rateLimited: false, networkError: false, schemaError: false }
-  const [newR, topR] = await Promise.all([fetchBroadDiscovery(genre, 'new', page), fetchBroadDiscovery(genre, 'top', page)])
+  const [newR, topR] = await Promise.all([fetchBroadDiscovery(genre, 'new', page, signal).then(tick), fetchBroadDiscovery(genre, 'top', page, signal).then(tick)])
   const candidates: Candidate[] = []
   for (const [r, sort] of [
     [newR, 'new'],
@@ -330,19 +336,22 @@ export function buildReleaseTracks(releaseUrl: string, tralbum: TralbumBlob | nu
   })
 }
 
-async function resolveAndBuild(candidateList: Candidate[]): Promise<{ built: DiscoveryResult[] } & ErrorFlags> {
+/** `onBuilt` gets, after each answer, everything built so far in the candidates' own order. */
+async function resolveAndBuild(candidateList: Candidate[], signal?: AbortSignal, onBuilt?: (built: DiscoveryResult[], done: number) => void): Promise<{ built: DiscoveryResult[] } & ErrorFlags> {
   const flags: ErrorFlags = { rateLimited: false, networkError: false, schemaError: false }
-  const resolved = await Promise.all(
-    candidateList.map(async (c) => {
-      const outcome = await fetchTralbumAndTags(c.sourceUrl)
-      if (!outcome.ok) {
-        noteOutcome(flags, outcome)
-        return { candidate: c, tralbum: null, tags: [] as string[] }
-      }
-      return { candidate: c, tralbum: outcome.data.tralbum, tags: outcome.data.tags }
+  const slots = new Array<DiscoveryResult | undefined>(candidateList.length)
+  const sofar = (): DiscoveryResult[] => slots.filter((r): r is DiscoveryResult => r !== undefined)
+  let done = 0
+  await Promise.all(
+    candidateList.map(async (c, i) => {
+      const outcome = await fetchTralbumAndTags(c.sourceUrl, signal)
+      if (signal?.aborted) return // stopped: what had not answered yet is not a result
+      if (!outcome.ok) noteOutcome(flags, outcome)
+      slots[i] = buildResult(c, outcome.ok ? outcome.data.tralbum : null, outcome.ok ? outcome.data.tags : [])
+      onBuilt?.(sofar(), ++done)
     }),
   )
-  return { built: resolved.map(({ candidate, tralbum, tags }) => buildResult(candidate, tralbum, tags)), ...flags }
+  return { built: sofar(), ...flags }
 }
 
 function relevanceFilter(results: DiscoveryResult[], includeReview: boolean | undefined): DiscoveryResult[] {
@@ -365,30 +374,42 @@ function matchesKeyword(r: { title: string; artist: string; tags: string[] }, no
 }
 
 export class BandcampDiscoveryProvider implements DiscoveryProvider {
-  async search(query: string, filters: DiscoverySearchFilters): Promise<SearchOutcome> {
+  async search(query: string, filters: DiscoverySearchFilters, watch: SearchWatch = {}): Promise<SearchOutcome> {
     const genre = filters.tag || 'all'
+    const { signal, onProgress, onFound } = watch
+
+    const lists = SEARCH_BROAD_PAGES * 2 + ARTIST_SEEDS.length + LABEL_SEEDS.length
+    let listed = 0
+    const report = (phase: 'pages' | 'releases', done: number, total: number): void => { if (!signal?.aborted) onProgress?.({ phase, done, total }) }
+    const tick: Tick = (value) => { report('pages', ++listed, lists); return value }
+    report('pages', 0, lists)
 
     // 1. Gather candidates from seeds + SEARCH_BROAD_PAGES pages of broad
     // discovery (raised from 1 page this turn - see SEARCH_BROAD_PAGES's
     // own comment for the real measurement behind this).
     const pageResults = await Promise.all(
-      Array.from({ length: SEARCH_BROAD_PAGES }, (_, page) => fetchBroadPageCandidates(genre, page)),
+      Array.from({ length: SEARCH_BROAD_PAGES }, (_, page) => fetchBroadPageCandidates(genre, page, signal, tick)),
     )
-    const seedR = await fetchSeedCandidates(MAX_RELEASES_PER_SEED)
+    const seedR = await fetchSeedCandidates(MAX_RELEASES_PER_SEED, signal, tick)
     const dedup = new Map<string, Candidate>()
     mergeDedup(dedup, seedR.candidates)
     for (const pageR of pageResults) mergeDedup(dedup, pageR.candidates)
     const candidateList = Array.from(dedup.values()).slice(0, MAX_TOTAL_CANDIDATES)
 
     // 2. Resolve tags + pricing for every candidate from ONE fetch each.
-    const { built, ...metaFlags } = await resolveAndBuild(candidateList)
+    const q = query.trim().toLowerCase()
+    const matching = (all: DiscoveryResult[]): DiscoveryResult[] => relevanceFilter(all, filters.includeReview).filter((r) => matchesKeyword(r, q))
+    report('releases', 0, candidateList.length)
+    const { built, ...metaFlags } = await resolveAndBuild(candidateList, signal, (sofar, done) => {
+      report('releases', done, candidateList.length)
+      onFound?.(matching(sofar))
+    })
 
     // 3. Relevance filter FIRST (§10 step 4, unchanged), then free-text
     // query. Free/NYP is NOT applied here (Discover V2, §9) - it is a
     // plain client-side filter DiscoverView applies to whichever pool is
     // currently displayed, so toggling it never needs a re-fetch.
     const relevant = relevanceFilter(built, filters.includeReview)
-    const q = query.trim().toLowerCase()
     const results = relevant.filter((r) => matchesKeyword(r, q))
 
     const pagesRateLimited = pageResults.some((p) => p.rateLimited)
@@ -401,6 +422,7 @@ export class BandcampDiscoveryProvider implements DiscoveryProvider {
       searchedCandidates: candidateList.length,
       relevantFound: relevant.length,
       freeNypFound: relevant.filter((r) => r.pricing.status === 'FREE_NYP').length,
+      retryAfterSeconds: Math.max(seedR.retryAfter ?? 0, metaFlags.retryAfter ?? 0, ...pageResults.map((p) => p.retryAfter ?? 0)) || undefined,
     }
     // Temporary dev-only diagnostic (docs/DISCOVER_FUNCTIONAL_AUDIT_V1.md §8)
     // - console only, no UI element, safe to leave for future debugging.

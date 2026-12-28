@@ -173,41 +173,6 @@ export const timing = { tap: '100ms', base: '220ms', explain: '420ms', ease: 'cu
 
 export const transitionOf = (...properties: string[]): string => properties.map((p) => `${p} ${timing.base} ${timing.ease}`).join()
 
-const buttonBase: CSSProperties = {
-  height: 36,
-  padding: '0 16px',
-  borderRadius: 6,
-  fontFamily: FONT_UI,
-  fontSize: 13,
-  cursor: 'pointer',
-  boxSizing: 'border-box',
-  transition: transitionOf('background', 'border-color', 'color'),
-}
-
-export const buttonPrimary: CSSProperties = {
-  ...buttonBase,
-  background: colors.lime,
-  border: `1px solid ${colors.limeEdge}`,
-  color: colors.onLime,
-  fontWeight: 700,
-}
-
-export const buttonSecondary: CSSProperties = {
-  ...buttonBase,
-  background: 'transparent',
-  border: `1px solid ${colors.buttonBorder}`,
-  color: colors.text,
-  fontWeight: 600,
-}
-
-export const buttonDisabled: CSSProperties = {
-  ...buttonBase,
-  background: colors.off,
-  border: `1px solid ${colors.cardBorder}`,
-  color: colors.textFaint,
-  fontWeight: 600,
-  cursor: 'not-allowed',
-}
 
 export const inputStyle: CSSProperties = {
   background: colors.card,
@@ -246,27 +211,4 @@ export function segmentedItem(active: boolean): CSSProperties {
     color: active ? colors.text : colors.textDim,
     transition: transitionOf('background', 'color'),
   }
-}
-
-// Small pill (status / price).
-export function pillStyle(wash: string, color: string): CSSProperties {
-  return {
-    display: 'inline-flex',
-    padding: '3px 9px',
-    borderRadius: 999,
-    fontSize: 11,
-    fontWeight: 700,
-    background: wash,
-    color,
-    whiteSpace: 'nowrap',
-  }
-}
-
-export const tagStyle: CSSProperties = {
-  padding: '2px 7px',
-  borderRadius: 4,
-  background: colors.selected,
-  color: colors.textDim,
-  fontSize: 10,
-  fontWeight: 600,
 }

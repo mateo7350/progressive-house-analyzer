@@ -41,8 +41,6 @@ export const appTexts = {
   },
   importNoticesBar: {
     cerrar: 'Cerrar',
-    verEnBiblioteca: 'Ver en Biblioteca',
-    importado: 'Importado',
     noSePudoImportar: 'No se pudo importar',
   },
   sectionErrorBoundary: {

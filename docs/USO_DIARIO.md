@@ -4,7 +4,7 @@
 
 ## Flujo de cada día
 1. **Abrí la app** con doble clic en `iniciar_pha.bat` (se abre solo el navegador; cerrar la ventana negra la apaga).
-2. **Importá** (con Rekordbox cerrado): **Biblioteca → + Agregar archivos** (o **Descubrir → Descargar de tu colección**): título, artista, estrellas, color y **Playlist de destino** (o *Decidir después*) → **Confirmar**. PHA lo manda **solo** a Rekordbox; si está abierto queda «Pendiente de que cierres Rekordbox» y reintenta.
+2. **Importá** (con Rekordbox cerrado): **Biblioteca → + Agregar archivos**: título, artista, estrellas, color y **Playlist de destino** (o *Decidir después*) → **Confirmar**. Desde **Descubrir**: **Lo quiero** → estrellas, color y playlist → **Elegir el archivo** (o **Descargar de tu colección**). PHA lo manda **solo** a Rekordbox; si está abierto queda «Pendiente de que cierres Rekordbox» y reintenta.
 3. **Abrí Rekordbox** y esperá a que analice el track (aparece la onda y el BPM). Después **cerralo**.
 4. **Preparar → Archivos sin analizar → Analizar todos** (o tildá y **Analizar seleccionados**). No escribe en Rekordbox. El plan de cues se arma solo, de a un track (unos 2 minutos cada uno), con la app abierta; mientras tanto el track figura como «PHA está preparando», no como error.
 5. **Preparar** muestra tres grupos, con cuántos tracks hay en cada uno:

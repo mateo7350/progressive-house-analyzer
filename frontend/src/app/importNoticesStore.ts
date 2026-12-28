@@ -1,21 +1,13 @@
-// Global, transient feed of Discover import results (success/error) - so a fixed bar at the top of the screen
-// (ImportNoticesBar.tsx, mounted once in AppShell.tsx, which never unmounts) can show them regardless of which
-// section is open, same pattern as analysisRunsStore.ts/AnalysisRunsBar.tsx for ANALYZE runs. Never persisted to
-// localStorage on purpose - these are one-shot UI feedback for an import that already finished (success or
-// failure), not state to resume after a page refresh.
+// Discover imports that failed while another screen was open, for the bar at the top of the app (ImportNoticesBar.tsx,
+// mounted once in AppShell.tsx). A successful import needs none: its row in Discover says «Importado».
 export interface ImportNotice {
   id: string
-  kind: 'success' | 'error'
   artist: string
   title: string
-  /** Only for 'error' - the real message the server (or the fetch itself) returned. */
-  message?: string
+  /** the real message the server (or the fetch itself) returned */
+  message: string
   createdAt: number
 }
-
-// "un tiempo largo" (2026-10-07): a success notice clears itself after this long if never dismissed by hand. An
-// error notice has no timeout at all - it only ever clears when the user closes it (req. 2: "no desaparece solo").
-const SUCCESS_TTL_MS = 20_000
 
 let notices: ImportNotice[] = []
 const listeners = new Set<() => void>()
@@ -38,20 +30,8 @@ export function dismissNotice(id: string) {
   notify()
 }
 
-function addNotice(n: Omit<ImportNotice, 'id' | 'createdAt'>): string {
-  const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  notices = [...notices, { ...n, id, createdAt: Date.now() }]
+/** An import that failed while the user was somewhere else: it stays until closed by hand. */
+export function addImportErrorNotice(artist: string, title: string, message: string): void {
+  notices = [...notices, { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, artist, title, message, createdAt: Date.now() }]
   notify()
-  if (n.kind === 'success') {
-    setTimeout(() => dismissNotice(id), SUCCESS_TTL_MS)
-  }
-  return id
-}
-
-export function addImportSuccessNotice(artist: string, title: string): string {
-  return addNotice({ kind: 'success', artist, title })
-}
-
-export function addImportErrorNotice(artist: string, title: string, message: string): string {
-  return addNotice({ kind: 'error', artist, title, message })
 }

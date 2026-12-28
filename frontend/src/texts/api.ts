@@ -6,6 +6,7 @@ export const apiTexts = {
     raiz: '(raíz)',
     laRespuestaNoTieneEl: (describeZodError: string) => `la respuesta no tiene el formato esperado: ${describeZodError}`,
     respuestaNoEsJsonValido: (valor: string) => `respuesta no es JSON válido: ${valor}`,
+    noSePudoEnviarElArchivo: 'no se pudo enviar el archivo',
     http: (status: number) => `HTTP ${status}`,
     http2: (status: number, valor: string) => `HTTP ${status}${valor}`,
     yMas: (valor: number) => `… y ${valor} más`,

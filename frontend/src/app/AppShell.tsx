@@ -20,7 +20,7 @@ import { colors, pageStyle, FONT_UI, transitionOf } from './theme'
 import AnalysisRunsBar, { type QueueStatus } from './AnalysisRunsBar'
 import SendToRekordboxBar from './SendToRekordboxBar'
 import ImportNoticesBar from './ImportNoticesBar'
-import { addImportSuccessNotice, addImportErrorNotice } from './importNoticesStore'
+import { addImportErrorNotice } from './importNoticesStore'
 import { apiTry } from '../api/client'
 import { QueueAddSchema } from '../api/phaSchemas'
 import SectionErrorBoundary from './SectionErrorBoundary'
@@ -177,9 +177,13 @@ export default function AppShell() {
     setSection('prepare')
   }
 
+  // the section on screen now, for an import that finishes after the user has moved on
+  const sectionRef = useRef(section)
+  sectionRef.current = section
+
   function handleImported(result: { kind: 'success' | 'error'; artist: string; title: string; message?: string; registryTrackId?: string }) {
     if (result.kind === 'success') {
-      addImportSuccessNotice(result.artist, result.title)
+      // no notice: its row in Discover says «Importado»
       void review.refresh() // background: Library/Prepare pick up the new track without a page reload
       // 2026-10-14 (import-automation, point 2): rating+color are already mandatory before Discover even allows
       // "Importar" (DiscoverView.tsx's own missingClassification gate), so there is nothing left for the user to
@@ -190,9 +194,18 @@ export default function AppShell() {
         void apiTry('/api/tracks/send-queue/add', QueueAddSchema, { method: 'POST', body: { items: [{ registryTrackId: result.registryTrackId, label }] } }) // best-effort - a transient fetch failure here just means the user falls back to the
         // existing manual "Enviar a Rekordbox" button in Library, never a silently lost track
       }
-    } else {
+    } else if (sectionRef.current !== 'discover') {
+      // on Discover its row says what happened; elsewhere nothing would
       addImportErrorNotice(result.artist, result.title, result.message ?? T.app.appShell.errorDesconocido)
     }
+  }
+
+  /** «Marcar secciones» on a release just imported: its track in Preparar, or Preparar itself until it is listed. */
+  function markSectionsOf(audioPath: string | undefined) {
+    const plain = (p: string) => p.replace(/\\/g, '/').toLowerCase()
+    const entry = audioPath ? review.entries.find((e) => e.path && plain(e.path) === plain(audioPath)) : undefined
+    if (entry) openTrackInPrepare(entry.key)
+    else goSection('prepare')
   }
 
   // what the status lines cover at the foot of the window, for the bars of the screens to sit above it
@@ -282,7 +295,7 @@ export default function AppShell() {
               setMode={setLibraryMode}
             />
           )}
-          {screen === 'discover' && <DiscoverView onImported={handleImported} />}
+          {screen === 'discover' && <DiscoverView onImported={handleImported} onMarkSections={markSectionsOf} />}
           {screen === 'prepare' && <PrepareView review={review} dudas={dudas} />}
           {screen === 'trainer' && <MixTrainerApp onSessionChange={setInTrainerSession} />}
           </SectionErrorBoundary>
@@ -306,7 +319,7 @@ export default function AppShell() {
         <SendToRekordboxBar sidebarWidth={sidebarWidth} />
         <AnalysisRunsBar sidebarWidth={sidebarWidth} onQueueChanged={handleQueueChanged} />
       </div>
-      <ImportNoticesBar sidebarWidth={sidebarWidth} onViewLibrary={() => goSection('library')} />
+      <ImportNoticesBar sidebarWidth={sidebarWidth} />
     </div>
   )
 }

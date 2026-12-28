@@ -61,25 +61,7 @@ tbody tr:hover {
   animation: pha-enter var(--pha-base) var(--pha-ease);
 }
 
-/* Loading skeleton shimmer (LoadingSkeleton.tsx), replacing plain "Cargando..." text -
-   same shimmer-bar idea as styles.css's .loading-line/@keyframes loading. */
-@keyframes pha-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-.pha-skeleton {
-  background: linear-gradient(90deg, var(--pha-card) 25%, var(--pha-selected) 50%, var(--pha-card) 75%);
-  background-size: 200% 100%;
-  animation: pha-shimmer 1.4s ease-in-out infinite;
-  border-radius: 6px;
-}
-
-/* Status dot pulse (AnalysisRunsBar.tsx) - a plain opacity pulse, not the gradient shimmer above (which needs a
-   linear-gradient background to actually move against). */
+/* Status dot pulse (AnalysisRunsBar.tsx) - a plain opacity pulse. */
 @keyframes pha-pulse {
   0%,
   100% {
@@ -237,3 +219,16 @@ tbody tr:hover {
 @starting-style { .pha-dialog[open] { opacity: 0; transform: translateY(8px); } }
 .pha-dialog::backdrop { background: var(--pha-scrim); }
 .pha-dialog-body { padding: 20px; }
+
+/* Discover: one release per row (ResultRow.tsx) */
+.pha-disc-row { display: grid; grid-template-columns: 40px minmax(0, 1.5fr) minmax(0, 1.5fr) 130px 236px 36px; gap: 12px; align-items: center; min-height: 58px; padding: 6px 4px; }
+.pha-disc-play.pha-btn { width: 40px; min-height: 40px; padding: 0; }
+.pha-disc-middle { min-width: 0; }
+.pha-disc-choose { display: grid; grid-template-columns: auto auto minmax(180px, 260px) minmax(180px, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1100px) {
+  .pha-disc-row { grid-template-columns: 40px minmax(0, 1.4fr) minmax(0, 1.2fr) 118px 128px 36px; }
+  /* narrow: the bar gets its own line, the time and the speed go under it */
+  .pha-disc-row .pha-player-line { flex-wrap: wrap; justify-content: space-between; row-gap: 2px; }
+  .pha-disc-row .pha-player-line > .pha-seek { flex: 1 1 100%; }
+  .pha-disc-choose { grid-template-columns: auto auto; justify-content: start; }
+}

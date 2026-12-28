@@ -19,9 +19,11 @@ export type RecommendationApiResult = z.infer<typeof RecommendationApiResultSche
 
 export const RecommendationsSchema = z.looseObject({
   recommendations: z.array(RecommendationApiResultSchema),
-  diagnostics: z.looseObject({ upstreamFailures: z.number().optional() }).optional(),
+  diagnostics: z.looseObject({ upstreamFailures: z.number().optional(), rateLimited: z.number().optional(), retryAfterSeconds: z.number().optional() }).optional(),
+  stopped: z.boolean().optional(),
   error: str.nullish(),
 })
+export const RecommendationsProgressSchema = z.looseObject({ running: z.boolean(), phase: z.enum(['pages', 'releases']).optional(), done: z.number().optional(), total: z.number().optional() })
 export const RecommendationsErrorSchema = z.looseObject({ error: str.nullish() })
 
 const DiscardedItemSchema = z.object({ url: str, title: str, artist: str, discardedAt: str })

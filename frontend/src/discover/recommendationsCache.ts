@@ -4,9 +4,9 @@
 // DiscoverView itself still fully unmounts/remounts when you navigate away and back (same as every other section,
 // no router - see AppShell.tsx), so anything that needs to survive that has to live outside the component, the
 // same way this file's `cached`/`inFlight` already did before this was pulled out as its own module.
-import type { DiscoveryResult } from './discoveryProvider'
-import { apiFetchJson } from '../api/client'
-import { RecommendationsErrorSchema, RecommendationsSchema, type RecommendationApiResult } from '../api/discoverSchemas'
+import type { DiscoveryResult, SearchProgress } from './discoveryProvider'
+import { apiFetchJson, apiTry } from '../api/client'
+import { DiscardResultSchema, RecommendationsErrorSchema, RecommendationsProgressSchema, RecommendationsSchema, type RecommendationApiResult } from '../api/discoverSchemas'
 import { T } from '../texts'
 
 function toDiscoveryResult(r: RecommendationApiResult): DiscoveryResult {
@@ -29,6 +29,13 @@ function toDiscoveryResult(r: RecommendationApiResult): DiscoveryResult {
 export interface RecommendationsBatch {
   results: DiscoveryResult[]
   partial: boolean
+  /** When this list was put together. */
+  at: number
+  /** Bandcamp asked to slow down (and for how long, when it said so). */
+  rateLimited: boolean
+  retryAfterSeconds?: number | undefined
+  /** «Parar» was pressed: what there is is what had been looked at until then. */
+  stopped: boolean
 }
 
 let cached: RecommendationsBatch | null = null
@@ -40,7 +47,22 @@ async function fetchRecommendations(): Promise<RecommendationsBatch> {
   const body = RecommendationsSchema.parse(res.json)
   const results = body.recommendations.map(toDiscoveryResult)
   const partial = (body.diagnostics?.upstreamFailures ?? 0) > 0
-  return { results, partial }
+  return {
+    results, partial, at: Date.now(), stopped: body.stopped === true,
+    rateLimited: (body.diagnostics?.rateLimited ?? 0) > 0, retryAfterSeconds: body.diagnostics?.retryAfterSeconds || undefined,
+  }
+}
+
+/** How far the server has got putting the list together; null when nothing is under way or it does not answer. */
+export async function recommendationsProgress(): Promise<SearchProgress | null> {
+  const r = await apiTry('/api/discover/recommendations/progress', RecommendationsProgressSchema)
+  if (!r.ok || !r.data.running || !r.data.phase || !r.data.total) return null
+  return { phase: r.data.phase, done: r.data.done ?? 0, total: r.data.total }
+}
+
+/** «Parar»: the server asks Bandcamp for nothing more. */
+export function stopRecommendations(): void {
+  void apiTry('/api/discover/recommendations/stop', DiscardResultSchema, { method: 'POST', body: {} })
 }
 
 /** The last successfully-cached batch, if any - null before the first load finishes (or after a partial/throttled
@@ -58,7 +80,7 @@ export function loadRecommendations(force = false): Promise<RecommendationsBatch
   if (!force && inFlight) return inFlight
   const p = fetchRecommendations()
     .then((batch) => {
-      cached = batch.partial ? null : batch
+      cached = batch.partial || batch.stopped ? null : batch
       return batch
     })
     .finally(() => {

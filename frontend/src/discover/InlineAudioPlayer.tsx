@@ -28,6 +28,7 @@ export default function InlineAudioPlayer({
   waveformSrc,
   registerToggle,
   onPlayingChange,
+  bare = false,
 }: {
   src: string
   /** Stable server path for the mini waveform sparkline (buildWaveformPath) - undefined means no preview waveform
@@ -37,11 +38,12 @@ export default function InlineAudioPlayer({
   /** Lets the card's large artwork Play button drive this same player. */
   registerToggle?: (toggle: (() => void) | null) => void
   onPlayingChange?: (playing: boolean) => void
+  /** without its own play button: the card's button is the one */
+  bare?: boolean
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const stopRef = useRef<() => void>(() => {})
   const [playing, setPlaying] = useState(false)
-  const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
   const [current, setCurrent] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -86,9 +88,7 @@ export default function InlineAudioPlayer({
       onPlayingChange?.(false)
       releasePlayback(stopRef.current)
     })
-    audio.addEventListener('waiting', () => setLoading(true))
     audio.addEventListener('playing', () => {
-      setLoading(false)
       setFailed(false)
     })
     audio.addEventListener('loadedmetadata', () => {
@@ -97,7 +97,6 @@ export default function InlineAudioPlayer({
     })
     audio.addEventListener('timeupdate', () => setCurrent(audio.currentTime))
     audio.addEventListener('error', () => {
-      setLoading(false)
       setPlaying(false)
       setFailed(true)
     })
@@ -115,12 +114,10 @@ export default function InlineAudioPlayer({
       return
     }
     setFailed(false)
-    setLoading(true)
     claimPlayback(stopRef.current)
     try {
       await audio.play()
     } catch {
-      setLoading(false)
       setFailed(true)
       releasePlayback(stopRef.current)
     }
@@ -170,14 +167,14 @@ export default function InlineAudioPlayer({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       {waveformEnvelope && <PreviewWaveform envelope={waveformEnvelope} height={28} durationSeconds={waveformDurationSeconds} />}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <button
+      <div className="pha-player-line" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      {!bare && <button
         onClick={togglePlay}
         aria-label={playing ? T.discover.inlineAudioPlayer.pausar : T.discover.inlineAudioPlayer.escuchar}
         style={{ background: colors.card, border: `1px solid ${colors.buttonBorder}`, color: colors.text, borderRadius: 6, width: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}
       >
         {playing ? <Pause size={13} /> : <Play size={13} />}
-      </button>
+      </button>}
       <SeekBar
         max={1000}
         value={duration > 0 ? Math.round((current / duration) * 1000) : 0}
@@ -187,9 +184,9 @@ export default function InlineAudioPlayer({
           if (audio && duration > 0) audio.currentTime = (Number(e.target.value) / 1000) * duration
         }}
       />
-      {/* «…» only before there is anything to show: moving inside the preview changes nothing here */}
-      <span style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', flex: 'none', minWidth: 64, textAlign: 'right' }}>
-        {loading && duration <= 0 ? '…' : `${fmt(current)} / ${fmt(duration)}`}
+      {/* empty until there is a number to show */}
+      <span className="pha-player-time" style={{ fontSize: 10.5, color: colors.textFaint, fontVariantNumeric: 'tabular-nums', flex: 'none', minWidth: 64, textAlign: 'right' }}>
+        {duration > 0 ? `${fmt(current)} / ${fmt(duration)}` : ''}
       </span>
       <button
         onClick={() => cyclePlaybackRate()}

@@ -94,6 +94,24 @@ export interface SearchDiagnostics {
   freeNypFound: number
   /** styleSearch() only - why it stopped gathering pool batches. */
   stoppedReason?: 'found_enough' | 'budget' | 'rate_limited' | 'exhausted'
+  /** How long Bandcamp asked to wait, when it said so (its Retry-After); never a figure of our own. */
+  retryAfterSeconds?: number
+}
+
+/** Requests answered out of the ones this step makes: first the lists of releases, then each release's own page. */
+export interface SearchProgress {
+  phase: 'pages' | 'releases'
+  done: number
+  total: number
+}
+
+/** What a caller can watch of a search while it runs, and how it stops it: after `signal` aborts no new request is sent
+ *  and nothing more is reported. */
+export interface SearchWatch {
+  signal?: AbortSignal
+  onProgress?: (progress: SearchProgress) => void
+  /** Everything that already matches, in the order the finished list will have. */
+  onFound?: (results: DiscoveryResult[]) => void
 }
 
 export interface SearchOutcome {
@@ -120,7 +138,7 @@ export interface StyleSearchOutcome {
   diagnostics: StyleSearchDiagnostics
 }
 
-export type InspectError = 'invalid_url' | 'rate_limited' | 'network_error' | 'schema_error'
+type InspectError = 'invalid_url' | 'rate_limited' | 'network_error' | 'schema_error'
 
 export type InspectOutcome = { ok: true; result: DiscoveryResult } | { ok: false; error: InspectError }
 
@@ -140,7 +158,7 @@ export interface DiscoveryProvider {
    * always fetches a bounded multi-page pool (not gated behind a separate
    * "deeper search" button) - Free/NYP is applied by the caller, never by
    * this method. */
-  search(query: string, filters: DiscoverySearchFilters): Promise<SearchOutcome>
+  search(query: string, filters: DiscoverySearchFilters, watch?: SearchWatch): Promise<SearchOutcome>
   /** STYLE SEARCH V1 (§5B/§6/§7) - "find music like <seed>". seedUrl is a
    * real Bandcamp artist/label band-page URL (or a specific track/album
    * URL, treated as a single-release seed) - never a free-text artist name,
