@@ -42,6 +42,10 @@ export default function SelectionBar({ count, contentIds, removableKeys, sendIds
   const t = T.library.biblio
   const [step, setStep] = useState<Step>({ at: 'choose' })
   const [failure, setFailure] = useState<WriteFailure | null>(null)
+  // each step replaces the buttons of the one before: the keyboard goes on from the new ones (never from the one that
+  // writes, so that a key pressed twice writes nothing)
+  const [wentBack, setWentBack] = useState(false)
+  const back = () => { setFailure(null); setWentBack(true); setStep({ at: 'choose' }) }
   const targets = useMemo(() => (view ? playlistTargets(view.tree) : []), [view])
   const target = step.at === 'add' ? targets.find((x) => x.id === step.targetId) : undefined
   const toAdd = addable(contentIds, target)
@@ -94,7 +98,7 @@ export default function SelectionBar({ count, contentIds, removableKeys, sendIds
           <b style={{ fontSize: 14 }}>{t.elegidos(count)}</b>
           <span style={{ flex: 1 }} />
           {view && (
-            <Menu label={t.agregarA} trigger={t.agregarA} kind="primary" up disabled={contentIds.length === 0}
+            <Menu label={t.agregarA} trigger={t.agregarA} kind="primary" up autoFocus={wentBack} disabled={contentIds.length === 0}
               items={targets.map((x) => ({ id: x.id, label: x.label, count: x.contentIds.length, onSelect: () => { setFailure(null); setStep({ at: 'add', targetId: x.id, saving: false }) } }))} />
           )}
           {view && <Button onClick={onNewWith} disabled={contentIds.length === 0}>{t.nuevaConEstos}</Button>}
@@ -114,14 +118,14 @@ export default function SelectionBar({ count, contentIds, removableKeys, sendIds
               {toAdd.length > 0 ? t.avisoEscritura : ''}
             </div>
           </div>
-          <Button disabled={step.saving} onClick={() => { setFailure(null); setStep({ at: 'choose' }) }}>{t.volver}</Button>
+          <Button autoFocus disabled={step.saving} onClick={back}>{t.volver}</Button>
           <Button kind="primary" disabled={step.saving || toAdd.length === 0} onClick={() => void add()}>{step.saving ? t.agregando : t.agregarEnRekordbox}</Button>
         </>
       )}
       {step.at === 'added' && (
         <>
           <Notice kind="ok" role="status" data-add-saved className="pha-bar-text">{t.agregadoA(step.playlist)}</Notice>
-          <Button onClick={onClear}>{t.cerrar}</Button>
+          <Button autoFocus onClick={onClear}>{t.cerrar}</Button>
         </>
       )}
       {step.at === 'sending' && (
@@ -142,7 +146,7 @@ export default function SelectionBar({ count, contentIds, removableKeys, sendIds
             )}
             {step.plan && <div className="pha-bar-note">{t.avisoEscritura}</div>}
           </div>
-          <Button disabled={step.applying} onClick={() => { setFailure(null); setStep({ at: 'choose' }) }}>{t.volver}</Button>
+          <Button autoFocus disabled={step.applying} onClick={back}>{t.volver}</Button>
           {step.plan && <Button kind="primary" disabled={step.applying} onClick={() => void send(true)}>{step.applying ? t.enviando : t.enviarEnRekordbox}</Button>}
         </>
       )}
@@ -152,7 +156,7 @@ export default function SelectionBar({ count, contentIds, removableKeys, sendIds
             {hasRegistryErrors(step.report) ? t.enviadoConAvisos : t.enviados}
           </Notice>
           <Button kind="text" onClick={() => { void navigator.clipboard.writeText(JSON.stringify(step.report, null, 2)) }}>{T.app.errorBox.copiarDetalle}</Button>
-          <Button onClick={onClear}>{t.cerrar}</Button>
+          <Button autoFocus onClick={onClear}>{t.cerrar}</Button>
         </>
       )}
     </ActionBar>

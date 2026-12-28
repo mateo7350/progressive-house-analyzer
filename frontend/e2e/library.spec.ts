@@ -457,7 +457,8 @@ test('Biblioteca · «Loops por color» with the real Python: pin / exclude / ta
   await openLoop(/Azul/)
   await expect(panel.locator('[data-loop-entry]').first()).toBeVisible()
   await expect(panel).toContainText('no se evalúan todavía')
-  const mine = (await panel.locator('[data-loop-entry]').first().getAttribute('data-loop-entry')) as string // any one of them
+  // any one of them that can be judged today (one that cannot just stays where it is)
+  const mine = (await panel.locator('[data-loop-entry]').filter({ hasNot: page.locator('[data-loop-held]') }).first().getAttribute('data-loop-entry')) as string
   expect(mine).toMatch(/^\d+$/)
 
   // «Agregar igual» on a playlist the track is not in, then back to the rule: nothing to write at the end

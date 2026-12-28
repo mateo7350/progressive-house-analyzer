@@ -33,6 +33,9 @@ export default function NewPlaylistPanel({ view, contentIds, onClose, onCreated,
   const [failure, setFailure] = useState<WriteFailure | null>(null)
   const [created, setCreated] = useState('')
   const folders = useMemo(() => folderOptions(view.tree, n.alPrincipio), [view.tree, n.alPrincipio])
+  // closed, the keyboard goes back to the button that opened it
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+  const close = () => { onClose(); opener?.focus() }
   const problem = nameProblem(name, parentId, view.tree)
   const canCreate = problem === null
   const problemText = problem === 'invalid' ? n.nombreInvalido : problem === 'repeated' ? n.nombreRepetido : name.trim() === '' && name !== '' ? n.nombreVacio : ''
@@ -60,12 +63,12 @@ export default function NewPlaylistPanel({ view, contentIds, onClose, onCreated,
 
   return (
     <div ref={panel} role="dialog" aria-label={t.nuevaPlaylist} data-new-playlist
-      onKeyDown={(e) => { if (e.key === 'Escape' && phase !== 'saving') onClose() }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && phase !== 'saving') close() }}
       style={{ position: 'absolute', zIndex: 30, width: 320, boxSizing: 'border-box', scrollMarginBottom: 'calc(var(--pha-status-h, 0px) + 16px)', padding: 16, borderRadius: 12, border: `1px solid ${colors.buttonBorder}`, background: colors.overlay, boxShadow: `0 14px 36px ${colors.shadow}`, textAlign: 'left', ...style }}>
       {phase === 'saved' ? (
         <>
           <Notice kind="ok" role="status" data-new-playlist-saved style={{ fontSize: 13, marginBottom: 12 }}>{t.creada(created)}</Notice>
-          <Button onClick={onClose}>{t.cerrar}</Button>
+          <Button autoFocus onClick={close}>{t.cerrar}</Button>
         </>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); void create() }} style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
@@ -84,7 +87,7 @@ export default function NewPlaylistPanel({ view, contentIds, onClose, onCreated,
           {failure && <ErrorBox {...failure} data-new-playlist-error onRetry={() => void create()} />}
           <div style={{ display: 'flex', gap: 8 }}>
             <Button type="submit" kind="primary" disabled={!canCreate || !editing}>{editing ? t.crearEnRekordbox : t.creando}</Button>
-            <Button onClick={onClose} disabled={!editing}>{t.cancelar}</Button>
+            <Button onClick={close} disabled={!editing}>{t.cancelar}</Button>
           </div>
         </form>
       )}
