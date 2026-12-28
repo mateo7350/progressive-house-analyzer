@@ -1,4 +1,5 @@
 """Health check (read-only, never deletes), iniciar_pha.bat and the daily-use guide."""
+import re
 import sys
 import tempfile
 import unittest
@@ -47,6 +48,12 @@ class HealthCheckTests(unittest.TestCase):
         self.assertTrue(r["ready_to_write"])
         self.assertEqual({c["status"] for c in r["checks"]}, {"ok"})
         self.assertIn("Todo listo", r["summary"])
+
+    def test_the_names_shown_while_checking_are_the_checks_own(self):
+        """Ajustes lists what is being looked at before the answer arrives: the same ids and words as here."""
+        texts = (ROOT / "frontend/src/texts/prepare.ts").read_text(encoding="utf-8")
+        listed = dict(re.findall(r"^      (\w+): '([^']*)',$", texts.split("queSeRevisa: {", 1)[1].split("\n    },", 1)[0], re.M))
+        self.assertEqual(listed, {c["id"]: c["label"] for c in hc.run_checks(**self.kw)["checks"]})
 
     def test_missing_rekordbox_venv_fails_with_a_fix(self):
         (self.root / ".venv-rekordbox-audit/Scripts/python.exe").unlink()  # test fixture only
@@ -165,7 +172,7 @@ class PermanenceFilesTests(unittest.TestCase):
         settings = (ROOT / "frontend" / "src" / "settings" / "SettingsView.tsx").read_text(encoding="utf-8")
         self.assertIn("HealthCheckPanel", settings)
         panel = (ROOT / "frontend" / "src" / "prepare" / "HealthCheckPanel.tsx").read_text(encoding="utf-8")
-        self.assertIn("Revisar ahora", (ROOT / "frontend" / "src" / "texts" / "prepare.ts").read_text(encoding="utf-8"))  # the words live in the catalog
+        self.assertIn("revisarElSistema: 'Revisar el sistema'", (ROOT / "frontend" / "src" / "texts" / "prepare.ts").read_text(encoding="utf-8"))  # the words live in the catalog
         self.assertNotIn("DELETE", panel)  # the panel only reads; there is no delete/repair call
         self.assertNotIn("method: 'POST'", panel)
 

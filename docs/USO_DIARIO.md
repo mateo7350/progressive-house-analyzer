@@ -47,7 +47,7 @@ La app puede dejar **un proceso de Python siempre abierto** para las consultas d
 - Tus respuestas (voz, compás, frase, cues, secciones): `data\human_decisions\` (una por track; sobreviven a los re-análisis; *Deshacer* marca la respuesta como revocada, nunca la borra).
 - Decisiones y respuestas de la versión vieja: `data\review_decisions\` y `data\vocal_answers\` (solo historia).
 - Resultados de cada escritura: `output\rekordbox_sync_ui_v1\`.
-- Chequeo del sistema: **Configuración → Revisar el sistema** (venv, ffmpeg, master.db, Rekordbox cerrado, espacio, copias acumuladas).
+- Chequeo del sistema: **Ajustes → Revisar el sistema** (venv, ffmpeg, master.db, Rekordbox cerrado, espacio, copias acumuladas).
 
 ## Qué NO hacer
 - **No escribas con Rekordbox abierto** (ni con su Agent): la app lo bloquea, pero si lo fuerzan otros medios se puede corromper la biblioteca.

@@ -1,9 +1,10 @@
 // Ajustes · «Apariencia»: Oscuro or Claro. The change is immediate (only <html> changes: nothing is re-mounted) and saved
 // on this computer. Each card previews its own mode, so it is painted with that mode's palette, not with the current one.
 import { useState } from 'react'
-import { PALETTES, applyTheme, cardStyle, colors, readTheme, waveMarker, type ThemeMode } from '../app/theme'
+import { PALETTES, applyTheme, colors, readTheme, waveMarker, type ThemeMode } from '../app/theme'
 import { T } from '../texts'
 import { Radio } from '../app/ui/Checkbox'
+import SettingsCard from './SettingsCard'
 
 const MODES: ThemeMode[] = ['dark', 'light']
 const WAVE = 'M0 10h8l4-7 4 13 4-9h9l4-7 4 14 4-10h9l4-7 4 13 4-9h9l4-7 4 14 4-10h37'
@@ -32,13 +33,12 @@ export default function AppearanceSetting() {
     setMode(next)
   }
   return (
-    <div data-appearance style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, padding: '16px 18px', marginBottom: 20 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12 }}>{t.apariencia}</div>
-      <div role="radiogroup" aria-label={t.apariencia} style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+    <SettingsCard data-appearance title={t.apariencia}>
+      <div role="radiogroup" aria-label={t.apariencia} style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
         {MODES.map((m) => {
           const on = mode === m
           return (
-            <label key={m} data-theme-option={m} style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 180, padding: 10, borderRadius: 10, cursor: 'pointer', border: `2px solid ${on ? colors.limeEdge : colors.buttonBorder}` }}>
+            <label key={m} data-theme-option={m} style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 180, padding: 10, borderRadius: 10, cursor: 'pointer', border: `2px solid ${on ? colors.limeEdge : colors.buttonBorder}`, background: on ? colors.selected : 'transparent' }}>
               <Preview mode={m} />
               <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
                 <Radio name="theme" value={m} checked={on} onChange={() => choose(m)} />
@@ -48,6 +48,6 @@ export default function AppearanceSetting() {
           )
         })}
       </div>
-    </div>
+    </SettingsCard>
   )
 }

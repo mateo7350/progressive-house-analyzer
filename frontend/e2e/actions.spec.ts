@@ -62,8 +62,11 @@ test.beforeAll(() => {
 test('Ajustes: the library folder is saved', async ({ page }) => {
   await open(page, 'Ajustes')
   await page.getByPlaceholder('D:\\DJ Library', { exact: true }).fill(LIBRARY)
-  await page.getByRole('button', { name: 'Guardar' }).first().click()
-  await expect.poll(() => config().newOfficialLibraryPath).toBe(LIBRARY)
+  const save = page.getByRole('button', { name: 'Guardar', exact: true })
+  await save.click()
+  await expect(page.getByText('Guardada', { exact: true })).toBeVisible()
+  expect(config().newOfficialLibraryPath).toBe(LIBRARY)
+  await expect(save, 'nothing left to save').toBeDisabled()
 })
 
 test('Ajustes: what is typed before the saved folder arrives is not overwritten by it, and nothing empty can be saved', async ({ page }) => {
@@ -80,11 +83,54 @@ test('Ajustes: what is typed before the saved folder arrives is not overwritten 
   await arrived
   await page.waitForTimeout(500)
   await expect(field).toHaveValue('X:\\lo que escribo')
+  await expect(save, 'what is typed is not the saved folder').toBeEnabled()
+  // a save that fails is said as such, and what is saved stays
+  await page.route('**/api/bandcamp-proxy/config', (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }) : r.continue()))
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText('No se pudo guardar la carpeta.')
+  await expect(page.getByText('Guardada', { exact: true })).toHaveCount(0)
+  expect(config().newOfficialLibraryPath).toBe(LIBRARY)
   // and without typing anything, the saved one is shown
   await page.unroute('**/api/bandcamp-proxy/config')
   await open(page, 'Ajustes')
   await expect(field).toHaveValue(LIBRARY)
-  await expect(save).toBeEnabled()
+  await expect(save, 'it did not change').toBeDisabled()
+})
+
+test('Ajustes · «Cuenta de Bandcamp»: connect, a failed save, and the password is never shown again', async ({ page }) => {
+  // the server's side is tested on a temp folder (subsonicAccount.test.ts): here nothing is written
+  let configured = false
+  let fails = true
+  const sent: unknown[] = []
+  const answer = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route('**/api/bandcamp-proxy/subsonic/status', (r) => r.fulfill(answer(200, { configured })))
+  await page.route('**/api/bandcamp-proxy/subsonic/account', (r) => {
+    sent.push(r.request().postDataJSON())
+    if (fails) return r.fulfill(answer(500, { error: 'write_failed' }))
+    configured = true
+    return r.fulfill(answer(200, { configured: true }))
+  })
+  await open(page, 'Ajustes')
+  const card = page.locator('[data-settings="account"]')
+  await card.getByRole('button', { name: 'Conectar' }).click()
+  const save = card.getByRole('button', { name: 'Guardar' })
+  await expect(save).toBeDisabled()
+  await card.getByLabel('Usuario').fill('fake-user')
+  const password = card.getByLabel('Contraseña')
+  await expect(password).toHaveAttribute('type', 'password')
+  await password.fill('FAKEPASS_q93z')
+  await password.press('Enter')
+  await expect(card.getByRole('alert')).toContainText('No se pudo guardar la cuenta.')
+  await expect(card.getByRole('alert')).toContainText('Quedó como estaba.')
+  await expect(password, 'what was typed is still there to try again').toHaveValue('FAKEPASS_q93z')
+  fails = false
+  await card.getByRole('button', { name: 'Probar otra vez' }).click()
+  await expect(card.getByText('Cuenta guardada en tu compu.')).toBeVisible()
+  expect(sent.at(-1)).toEqual({ username: 'fake-user', password: 'FAKEPASS_q93z' })
+  await card.getByRole('button', { name: 'Cambiar' }).click()
+  await expect(password).toHaveValue('')
+  await card.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(password).toHaveCount(0)
 })
 
 /** Rekordbox's playlists of the sandbox as the app reads them: path of the warm-up one, and who is in each. */

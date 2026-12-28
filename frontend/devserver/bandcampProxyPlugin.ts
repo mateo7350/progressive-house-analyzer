@@ -25,6 +25,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import * as subsonic from './subsonicClient'
 import type { SubsonicCredentials } from './subsonicClient'
+import { saveSubsonicAccount } from './subsonicAccount'
 import { readLocalConfig, writeLocalConfig } from './localConfig'
 import { cleanTag, stripArtistPrefix, tagDownloadedFile, validateRatingAndColor, validateDestination } from './downloadFinalize'
 import { registerImportedTrack, ImportRegistrationConflictError, type RegistryWriterOptions } from './registryWriter'
@@ -283,7 +284,7 @@ function scanNewOfficialLibrary(libraryPath: string): { filesFound: number; trac
 
 /** This plugin's request handler, independent of Vite: devserver/phaApi.ts chains it with the others, for the
  * Vite dev server and for PHA's own server alike. */
-export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { username: '', password: '' }, registryOptions: RegistryWriterOptions = {}): Middleware {
+export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { username: '', password: '' }, registryOptions: RegistryWriterOptions = {}, envDir: string = process.cwd()): Middleware {
   return async (req, res, next) => {
     if (!req.url) return next()
     const reqUrl = new URL(req.url, 'http://localhost')
@@ -412,6 +413,28 @@ export function createBandcampProxyApi(subsonicCreds: SubsonicCredentials = { us
 
     if (reqUrl.pathname === '/api/bandcamp-proxy/subsonic/status') {
       sendJson(200, { configured: subsonic.isConfigured(subsonicCreds) })
+      return
+    }
+
+    // the account typed in Ajustes. The answer never carries it back, and the running app uses it at once.
+    if (reqUrl.pathname === '/api/bandcamp-proxy/subsonic/account' && req.method === 'POST') {
+      let body: Record<string, unknown>
+      try {
+        body = await readJsonBody(req)
+      } catch {
+        sendJson(400, { error: 'invalid_json_body' })
+        return
+      }
+      const username = typeof body.username === 'string' ? body.username.trim() : ''
+      const password = typeof body.password === 'string' ? body.password : ''
+      const saved = saveSubsonicAccount(envDir, username, password)
+      if (saved !== 'ok') {
+        sendJson(saved === 'invalid_value' ? 400 : 500, { error: saved })
+        return
+      }
+      subsonicCreds.username = username
+      subsonicCreds.password = password
+      sendJson(200, { configured: true })
       return
     }
 

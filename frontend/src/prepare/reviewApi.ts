@@ -82,7 +82,8 @@ async function send<S extends z.ZodType>(method: 'GET' | 'POST', path: string, s
 export type DecisionPayload = Omit<DecisionData, 'decided_at'>
 
 export const reviewApi = {
-  health: () => call('GET', 'health', HealthSchema),
+  // never answered from a moment ago: every press of «Revisar» looks again
+  health: () => send('GET', 'health', HealthSchema),
   // a track whose artist is missing (or the text "undefined") is always shown as «Sin artista — Título»
   list: async () => {
     const res = await call('GET', 'review-list', ReviewListSchema)

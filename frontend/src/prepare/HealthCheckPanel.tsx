@@ -1,67 +1,79 @@
 // "Revisar el sistema" (Settings): read-only health check of the PHA <-> Rekordbox setup.
 // It only LISTS problems and what to do; it never deletes backups, repairs or installs anything.
+// Every mark comes from its real check; while the answer is on the way the lines have none. When it ends: one line and
+// «Ver detalle», and whatever is not right stays open under it.
 import { useState } from 'react'
-import { colors, cardStyle } from '../app/theme'
+import { Check, CircleAlert, TriangleAlert } from 'lucide-react'
+import { colors } from '../app/theme'
 import { reviewApi, type HealthReport } from './reviewApi'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
 import { Button } from '../app/ui/Button'
+import { ErrorBox } from '../app/ui/ErrorBox'
+import SettingsCard from '../settings/SettingsCard'
 
-const STATUS_ICON = { ok: '✓', warn: '!', fail: '✗' } as const
+const t = T.prepare.healthCheckPanel
+const MARK = { ok: { Icon: Check, word: t.bien }, warn: { Icon: TriangleAlert, word: t.atencion }, fail: { Icon: CircleAlert, word: t.mal } } as const
+const line = { display: 'flex', gap: 10, padding: '8px 0', borderTop: `1px solid ${colors.divider}`, fontSize: 12.5, lineHeight: 1.5 } as const
 
 export default function HealthCheckPanel() {
   const [report, setReport] = useState<HealthReport | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [detail, setDetail] = useState(false)
   const [showBackups, setShowBackups] = useState(false)
 
   async function run() {
     setLoading(true)
     setError(null)
     const res = await reviewApi.health()
-    if (res.ok) setReport(res.data.health)
-    else setError(res.message)
+    if (res.ok) {
+      setReport(res.data.health)
+      setDetail(false)
+    } else setError(res.message)
     setLoading(false)
   }
 
+  const shown = report && !loading ? report.checks.filter((c) => detail || c.status !== 'ok') : []
+
   return (
-    <div style={{ ...cardStyle, maxWidth: 620, borderRadius: 12, overflow: 'hidden', marginTop: 20 }}>
-      <div style={{ padding: '16px 18px', borderBottom: `1px solid ${colors.cardBorder}` }}>
-        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>{T.prepare.healthCheckPanel.revisarElSistema}</div>
-        <div style={{ fontSize: 11.5, color: colors.textFaint, lineHeight: 1.5, marginBottom: 10 }}>
-          {T.prepare.healthCheckPanel.compruebaQueTodoLoNecesario}
-        </div>
-        <Button onClick={() => void run()} disabled={loading} kind="primary">
-          {loading ? T.prepare.healthCheckPanel.revisando : T.prepare.healthCheckPanel.revisarAhora}
-        </Button>
-        {error && <Notice kind="error" style={{ fontSize: 12, marginTop: 8 }}>{error}</Notice>}
-      </div>
-      {report && (
-        <div style={{ padding: '10px 18px 16px' }}>
-          <Notice kind={report.ready_to_write ? 'ok' : 'warn'} style={{ fontSize: 12.5, fontWeight: 700, margin: '4px 0 8px' }}>{report.summary}</Notice>
-          {report.checks.map((c) => (
-            <div key={c.id} style={{ display: 'flex', gap: 10, padding: '7px 0', borderTop: `1px solid ${colors.divider}`, fontSize: 12, lineHeight: 1.5 }}>
-              <span style={{ width: 16, flex: 'none', fontWeight: 800 }}>{STATUS_ICON[c.status]}</span>
-              <div>
-                <div><b>{c.label}:</b> {c.message}</div>
-                {c.fix && <div style={{ color: colors.textDim }}>{T.prepare.healthCheckPanel.queHacer(c.fix)}</div>}
-                {c.id === 'backups' && report.backups.count > 0 && (
-                  <>
-                    <button onClick={() => setShowBackups((v) => !v)} style={{ background: 'none', border: 'none', color: colors.text, textDecoration: 'underline', cursor: 'pointer', padding: 0, fontSize: 11.5 }}>
-                      {showBackups ? T.prepare.healthCheckPanel.ocultarLaLista : T.prepare.healthCheckPanel.verLaListaDeLa}
-                    </button>
-                    {showBackups && (
-                      <div style={{ marginTop: 4, maxHeight: 180, overflowY: 'auto', fontSize: 11, color: colors.textFaint }}>
-                        {report.backups.files.map((f) => <div key={f.name}>{T.prepare.healthCheckPanel.mb(f.modified, f.mb, f.name)}</div>)}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
+    <SettingsCard data-settings="health" title={t.revisarElSistema} hint={t.miraQueTodo} action={<Button onClick={() => void run()} disabled={loading}>{loading ? t.revisando : t.revisar}</Button>}>
+      {error && <ErrorBox what={t.noSePudoRevisar} still={t.noSeCambioNada} detail={error} onRetry={() => void run()} style={{ marginTop: 12 }} />}
+      {loading && (
+        <div style={{ marginTop: 12 }} aria-hidden>
+          {Object.values(t.queSeRevisa).map((name) => <div key={name} style={line}><span style={{ width: 16, flex: 'none' }} /><span>{name}</span></div>)}
         </div>
       )}
-    </div>
+      {report && !loading && (
+        <div className="pha-enter" style={{ marginTop: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+            <Notice kind={report.ready_to_write ? 'ok' : 'warn'} role="status" style={{ fontSize: 13, fontWeight: 700 }}>{report.summary}</Notice>
+            <Button kind="text" aria-expanded={detail} onClick={() => setDetail((v) => !v)} style={{ flex: 'none' }}>{detail ? t.ocultarDetalle : t.verDetalle}</Button>
+          </div>
+          {shown.map((c) => {
+            const { Icon, word } = MARK[c.status]
+            return (
+              <div key={c.id} data-check={c.id} data-status={c.status} style={line}>
+                <span style={{ width: 16, flex: 'none' }}><Icon size={15} role="img" aria-label={word} style={{ marginTop: 2 }} /></span>
+                <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <div><b>{c.label}:</b> {c.message}</div>
+                  {c.fix && <div style={{ color: colors.textDim }}>{t.queHacer(c.fix)}</div>}
+                  {c.id === 'backups' && report.backups.count > 0 && (
+                    <>
+                      <Button small kind="text" aria-expanded={showBackups} onClick={() => setShowBackups((v) => !v)}>{showBackups ? t.ocultarLaLista : t.verLaListaDeLa}</Button>
+                      {showBackups && (
+                        <div style={{ marginTop: 4, maxHeight: 180, overflowY: 'auto', fontSize: 11.5, color: colors.textFaint }}>
+                          {report.backups.files.map((f) => <div key={f.name}>{t.mb(f.modified, f.mb, f.name)}</div>)}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </SettingsCard>
   )
 }

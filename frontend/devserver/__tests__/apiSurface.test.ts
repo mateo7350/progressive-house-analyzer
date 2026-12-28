@@ -47,11 +47,11 @@ function clientUrls(): Set<string> {
   return urls
 }
 
-/** rekordbox-review commands the client asks for: reviewApi's call(<method>, '<cmd>...') plus literal URLs. */
+/** rekordbox-review commands the client asks for: reviewApi's call(<method>, '<cmd>...') or send(...) plus literal URLs. */
 function clientReviewCommands(urls: Set<string>): Set<string> {
   const cmds = new Set<string>()
   const ra = read(join(FRONTEND, 'src', 'prepare', 'reviewApi.ts'))
-  for (const m of ra.matchAll(/call\([^,]+,\s*(?:'|`)([a-z0-9-]+)/g)) cmds.add(m[1]!)
+  for (const m of ra.matchAll(/(?:call|send)\([^,]+,\s*(?:'|`)([a-z0-9-]+)/g)) cmds.add(m[1]!)
   for (const u of urls) {
     const m = u.match(/^\/api\/rekordbox-review\/([a-z0-9-]+)$/)
     if (m) cmds.add(m[1]!)

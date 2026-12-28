@@ -103,7 +103,7 @@ async function openTrack(page: Page, t: Row): Promise<void> {
   await home(page)
   for (const tab of ['falta', 'completos']) {
     await page.locator(`[data-count="${tab}"]`).click()
-    await page.locator('[data-search]').fill(t.name)
+    await page.locator('[data-search]').fill(t.name.split(' — ').pop()!) // by title: the screen renames a missing artist
     const row = page.locator(`[data-row=${JSON.stringify(t.key)}] [data-row-action]`)
     if (await row.count()) { await row.click(); await expect(screen(page)).toBeVisible(); return }
   }
@@ -1066,16 +1066,40 @@ test('Preparar · «Sin analizar»: search again, select, analyse the selected a
 test('Ajustes · «Revisar el sistema»: run the check and open the list of backups', async ({ page }) => {
   await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
   await nav(page, 'Ajustes').click()
-  const run = page.getByRole('button', { name: 'Revisar ahora' })
+  const card = page.locator('[data-settings="health"]')
+  const run = card.getByRole('button', { name: 'Revisar', exact: true })
   await run.click()
-  await expect(page.getByText(/Qué hacer:|Comprueba|listo|escribir/i).first()).toBeVisible({ timeout: 120_000 })
-  await expect(run, 'the check finishes').toBeEnabled({ timeout: 120_000 })
-  const list = page.getByRole('button', { name: /Ver la lista \(de la más vieja a la más nueva\)/ })
+  await expect(card.getByRole('status'), 'the check finishes with one line').toContainText(/listo|escribir/i, { timeout: 120_000 })
+  await expect(run).toBeEnabled()
+  await expect(card.locator('[data-check][data-status="ok"]'), 'what is right stays folded').toHaveCount(0)
+  await card.getByRole('button', { name: 'Ver detalle' }).click()
+  await expect(card.locator('[data-check]')).toHaveCount(10)
+  const list = card.getByRole('button', { name: /Ver la lista \(de la más vieja a la más nueva\)/ })
   if (await list.count()) {
     await list.click()
-    await expect(page.getByRole('button', { name: 'Ocultar la lista' })).toBeVisible()
-    await page.getByRole('button', { name: 'Ocultar la lista' }).click()
+    await expect(card.getByRole('button', { name: 'Ocultar la lista' })).toBeVisible()
+    await card.getByRole('button', { name: 'Ocultar la lista' }).click()
     await expect(list).toBeVisible()
   } else test.info().annotations.push({ type: 'note', description: 'the sandbox has no backups yet: the list button is not offered' })
+  await card.getByRole('button', { name: 'Ocultar detalle' }).click()
+  await expect(card.locator('[data-check][data-status="ok"]')).toHaveCount(0)
+})
+
+test('Ajustes · «Revisar el sistema»: a failure stays open on its line, and a check that cannot run says so', async ({ page }) => {
+  const check = (id: string, label: string, status: string, fix = '') => ({ id, label, status, message: `${label}: simulado.`, fix })
+  const health = { ok: false, ready_to_write: false, generated_at: '2026-01-01T00:00:00', summary: 'Hay cosas para arreglar antes de escribir.', backups: { count: 0, total_mb: 0, files: [] },
+    checks: [check('master_db', 'Base de datos', 'fail', 'Abrí Rekordbox una vez.'), check('decisions', 'Respuestas guardadas', 'ok')] }
+  let broken = false
+  await page.route('**/api/rekordbox-review/health', (r) => r.fulfill(broken ? { status: 500, contentType: 'application/json', body: '{"ok":false,"message":"simulado"}' } : { contentType: 'application/json', body: JSON.stringify({ ok: true, health }) }))
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await nav(page, 'Ajustes').click()
+  const card = page.locator('[data-settings="health"]')
+  await card.getByRole('button', { name: 'Revisar', exact: true }).click()
+  await expect(card.locator('[data-check="master_db"]')).toContainText('Qué hacer: Abrí Rekordbox una vez.')
+  await expect(card.locator('[data-check="decisions"]')).toHaveCount(0)
+  broken = true
+  await card.getByRole('button', { name: 'Revisar', exact: true }).click()
+  await expect(card.getByRole('alert')).toContainText('No se pudo revisar el sistema.')
+  await expect(card.locator('[data-check="master_db"]'), 'what was on screen is not erased').toBeVisible()
 })
 
