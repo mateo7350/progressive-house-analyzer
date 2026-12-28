@@ -4,9 +4,9 @@
 // screen picks the per-question timer and the lives for this round (both
 // persisted per-game in localStorage). With limited lives, each wrong/
 // timed-out answer costs one life; hitting 0 ends the round with a
-// game-over screen. "Ilimitado" never ends the round - a wrong answer only
+// game-over screen. With no limit of lives the round never ends - a wrong answer only
 // resets the streak, as before.
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { generateQuestion, resolveOutcome, stepsLabel, type CompatibilityQuestion } from './colorCompatibilityEngine'
 import { getHighScore, reportScore } from './highScoreStorage'
 import { WheelGlossary } from './WheelGlossary'
@@ -15,10 +15,16 @@ import { LIVES_OPTIONS, getLivesPreference, livesLabel, setLivesPreference } fro
 import { T } from '../../../texts'
 import { colors } from '../../../app/theme'
 import Verdict from '../../shared/Verdict'
+import ColorGameOver from '../../shared/ColorGameOver'
+import GameFrame, { Choices, Count, Lives, Status } from '../../shared/GameFrame'
+import { useClock } from '../../shared/frameHooks'
 import { Button } from '../../../app/ui/Button'
 
 const TIMER_STORAGE_KEY = 'mixtrainer.colorCompatibility.timerSeconds'
 const LIVES_STORAGE_KEY = 'mixtrainer.colorCompatibility.lives'
+
+const t = T.mixTrainer.game6ColorCompatibilityGame
+const frame = T.mixTrainer.frame
 
 interface ColorCompatibilityGameProps {
   active?: boolean
@@ -42,22 +48,17 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
   const stateRef = useRef({ question, marked, feedback, streak, lives, livesLeft })
   stateRef.current = { question, marked, feedback, streak, lives, livesLeft }
 
-  useEffect(() => {
-    if (screen !== 'playing' || timerSeconds === null || !active) return
-    if (stateRef.current.feedback) return
-    const interval = setInterval(() => {
-      setTimeLeft((t) => {
-        const next = t - 0.1
-        if (next <= 0) {
-          if (!stateRef.current.feedback) resolveAnswer(true)
-          return 0
-        }
-        return next
-      })
-    }, 100)
-    return () => clearInterval(interval)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, question, timerSeconds, active])
+  // the clock stops once the question is answered
+  useClock(screen === 'playing' && timerSeconds !== null && active && !feedback, question, () => {
+    setTimeLeft((left) => {
+      const next = left - 0.1
+      if (next <= 0) {
+        if (!stateRef.current.feedback) resolveAnswer(true)
+        return 0
+      }
+      return next
+    })
+  })
 
   function toggleCandidate(name: string) {
     if (feedback) return
@@ -116,202 +117,75 @@ export default function ColorCompatibilityGame({ active = true }: ColorCompatibi
 
   if (screen === 'setup') {
     return (
-      <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
-        <div style={{ maxWidth: 640, margin: '0 auto' }}>
-          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game6ColorCompatibilityGame.coloresCompatibles}</div>
-          <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 20 }}>
-            {T.mixTrainer.game6ColorCompatibilityGame.marcaLosColoresCompatiblesCon}
-          </div>
-
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 24 }}>
-            <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 10 }}>{T.mixTrainer.game6ColorCompatibilityGame.tiempoPorPregunta}</div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-              {TIMER_OPTIONS.map((opt) => (
-                <button
-                  key={String(opt)}
-                  onClick={() => setTimerSeconds(opt)}
-                  style={{
-                    flex: '1 1 100px',
-                    padding: '10px 8px',
-                    borderRadius: 4,
-                    border: '1px solid ' + (timerSeconds === opt ? colors.limeEdge : colors.buttonBorder),
-                    background: timerSeconds === opt ? colors.lime : colors.raised,
-                    color: timerSeconds === opt ? colors.onLime : colors.textDim,
-                    fontWeight: 700,
-                    fontSize: 12,
-                    letterSpacing: 0.5,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {timerLabel(opt)}
-                </button>
-              ))}
-            </div>
-
-            <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 10 }}>{T.mixTrainer.game6ColorCompatibilityGame.cantidadDeVidas}</div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-              {LIVES_OPTIONS.map((opt) => (
-                <button
-                  key={String(opt)}
-                  onClick={() => setLives(opt)}
-                  style={{
-                    flex: '1 1 100px',
-                    padding: '10px 8px',
-                    borderRadius: 4,
-                    border: '1px solid ' + (lives === opt ? colors.limeEdge : colors.buttonBorder),
-                    background: lives === opt ? colors.lime : colors.raised,
-                    color: lives === opt ? colors.onLime : colors.textDim,
-                    fontWeight: 700,
-                    fontSize: 12,
-                    letterSpacing: 0.5,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {livesLabel(opt)}
-                </button>
-              ))}
-            </div>
-
-            <WheelGlossary />
-
-            <div style={{ fontSize: 11, color: colors.textFaint, marginBottom: 20 }}>
-              {T.mixTrainer.game6ColorCompatibilityGame.mejorRacha}<strong style={{ color: colors.text }}>{highScore}</strong>
-            </div>
-
-            <Button
-              onClick={startGame}
-              kind="primary"
-            >
-              {T.mixTrainer.game6ColorCompatibilityGame.empezar}
-            </Button>
+      <GameFrame title={t.coloresCompatibles} width={620}>
+        <div className="pha-game-card">
+          <Choices label={frame.tiempoPorPregunta} options={TIMER_OPTIONS} value={timerSeconds} onChange={setTimerSeconds} format={timerLabel} />
+          <Choices label={frame.vidas} options={LIVES_OPTIONS} value={lives} onChange={setLives} format={livesLabel} />
+          <WheelGlossary />
+          <div className="pha-game-start">
+            <Button onClick={startGame} kind="primary">{frame.empezar}</Button>
+            {highScore > 0 && <span className="pha-game-record">{frame.tuRecord(highScore)}</span>}
           </div>
         </div>
-      </div>
+      </GameFrame>
     )
   }
 
   if (screen === 'gameover') {
     return (
-      <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
-        <div style={{ maxWidth: 640, margin: '0 auto' }}>
-          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 20 }}>{T.mixTrainer.game6ColorCompatibilityGame.coloresCompatibles}</div>
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 24, textAlign: 'center' }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: colors.text, marginBottom: 16 }}>{T.mixTrainer.game6ColorCompatibilityGame.finDelJuego}</div>
-            <div style={{ fontSize: 13, color: colors.textDim }}>{T.mixTrainer.game6ColorCompatibilityGame.racha2}</div>
-            <div style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>{finalStreak}</div>
-            <div style={{ fontSize: 12, color: colors.textDim }}>
-              {T.mixTrainer.game6ColorCompatibilityGame.mejorRacha}<strong style={{ color: colors.text }}>{highScore}</strong>
-            </div>
-            <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
-              <Button
-                onClick={startGame}
-                kind="primary"
-              >
-                {T.mixTrainer.game6ColorCompatibilityGame.jugarDeNuevo}
-              </Button>
-              <Button
-                onClick={() => setScreen('setup')}
-
-              >
-                {T.mixTrainer.game6ColorCompatibilityGame.configuracion}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <GameFrame title={t.coloresCompatibles} width={560}>
+        <ColorGameOver streak={finalStreak} record={highScore} onAgain={startGame} onOptions={() => setScreen('setup')} />
+      </GameFrame>
     )
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
-      <div style={{ maxWidth: 640, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game6ColorCompatibilityGame.coloresCompatibles}</div>
-        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 20 }}>
-          {T.mixTrainer.game6ColorCompatibilityGame.marcaLosColoresCompatiblesCon}
+    <GameFrame title={t.coloresCompatibles} width={620}>
+      <Status time={timerSeconds === null ? null : timeLeft} total={timerSeconds}>
+        {lives !== null && <Lives left={livesLeft} total={lives} />}
+        <Count label={frame.racha} value={streak} data-streak />
+      </Status>
+
+      <div className="pha-game-card">
+        <div style={{ textAlign: 'center', marginBottom: 20 }}>
+          <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 10 }}>{t.marcaTodosLosQueVanCon}</div>
+          <div data-swatch={question.base.name} style={{ width: 72, height: 72, borderRadius: '50%', background: question.base.hex, margin: '0 auto', border: `2px solid ${colors.dotEdge}` }} />
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <div style={{ fontSize: 12, color: colors.textDim }}>
-            {T.mixTrainer.game6ColorCompatibilityGame.racha}<strong data-streak style={{ color: colors.text, fontSize: 16 }}>{streak}</strong>
-          </div>
-          {timerSeconds !== null && (
-            <div style={{ fontSize: 18, fontWeight: 700, color: colors.text }}>
-              {T.mixTrainer.game6ColorCompatibilityGame.s(timeLeft.toFixed(1))}
-            </div>
-          )}
-          <div style={{ fontSize: 12, color: colors.textDim }}>
-            {T.mixTrainer.game6ColorCompatibilityGame.mejor}<strong style={{ color: colors.text, fontSize: 16 }}>{highScore}</strong>
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 16 }}>
+          {question.candidates.map((c) => {
+            const isMarked = marked.has(c.color.name)
+            const right = isMarked === c.compatible
+            return (
+              <button
+                type="button"
+                key={c.color.name}
+                className="pha-game-option"
+                data-option={c.color.name}
+                aria-pressed={isMarked}
+                data-truth={feedback ? (c.compatible ? 'yes' : 'no') : undefined}
+                data-mine={feedback && !right ? 'wrong' : undefined}
+                onClick={() => toggleCandidate(c.color.name)}
+                disabled={!!feedback}
+                style={{ minHeight: 80 }}
+              >
+                <span aria-hidden style={{ width: 28, height: 28, borderRadius: '50%', background: c.color.hex, border: `2px solid ${colors.dotEdge}` }} />
+                <span className="pha-sr-only">{c.color.title}</span>
+                {feedback && (
+                  <span className="pha-game-reveal" style={{ fontSize: 11.5 }}>
+                    <Verdict ok={right}>{c.compatible ? t.va(stepsLabel(c.steps)) : t.noVa(stepsLabel(c.steps))}</Verdict>
+                  </span>
+                )}
+              </button>
+            )
+          })}
         </div>
-        {lives !== null && (
-          <div data-lives={livesLeft} style={{ textAlign: 'center', fontSize: 14, letterSpacing: 2, marginBottom: 8, color: colors.text }}>
-            {'♥'.repeat(livesLeft)}
-            <span style={{ color: colors.textFaint }}>{'♥'.repeat(Math.max(0, lives - livesLeft))}</span>
-          </div>
-        )}
-        {timerSeconds !== null && (
-          <div style={{ height: 4, background: colors.raised, borderRadius: 2, marginBottom: 16, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${Math.max(0, (timeLeft / timerSeconds) * 100)}%`, background: timeLeft <= timerSeconds * 0.3 ? colors.text : colors.lime, transition: 'width 0.1s linear' }} />
-          </div>
-        )}
 
-        <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 24 }}>
-          <div style={{ textAlign: 'center', marginBottom: 20 }}>
-            <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 8 }}>{T.mixTrainer.game6ColorCompatibilityGame.colorBase}</div>
-            <div data-swatch={question.base.name} style={{ width: 56, height: 56, borderRadius: '50%', background: question.base.hex, margin: '0 auto', border: `3px solid ${colors.dotEdge}`, boxShadow: `0 0 0 1px ${colors.dotEdge}` }} />
-            {feedback?.timedOut && <div style={{ fontSize: 12, color: colors.text, marginTop: 8 }}>{T.mixTrainer.game6ColorCompatibilityGame.seAcaboElTiempo}</div>}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 18 }}>
-            {question.candidates.map((c) => {
-              const isMarked = marked.has(c.color.name)
-              let border = isMarked ? colors.limeEdge : colors.buttonBorder
-              let bg = isMarked ? colors.selected : colors.raised
-              const verdict = feedback ? isMarked === c.compatible : null
-              if (verdict !== null) border = bg = colors.selected
-              return (
-                <button
-                  key={c.color.name}
-                  data-option={c.color.name}
-                  aria-pressed={isMarked}
-                  onClick={() => toggleCandidate(c.color.name)}
-                  disabled={!!feedback}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '12px 6px',
-                    borderRadius: 8,
-                    border: `1px solid ${border}`,
-                    background: bg,
-                    color: colors.text,
-                    cursor: feedback ? 'default' : 'pointer',
-                    opacity: 1, // the answer is what the game teaches: never dimmed like a disabled control
-                    outline: verdict === null ? 'none' : `2px ${verdict ? 'solid' : 'dashed'} ${colors.text}`,
-                  }}
-                >
-                  <div style={{ width: 30, height: 30, borderRadius: '50%', background: c.color.hex, border: `2px solid ${colors.dotEdge}`, boxShadow: `0 0 0 1px ${colors.dotEdge}` }} />
-                  {verdict !== null && <div style={{ fontSize: 11, fontWeight: 700 }}><Verdict ok={verdict}>{verdict ? T.mixTrainer.game6ColorCompatibilityGame.bien : T.mixTrainer.game6ColorCompatibilityGame.mal}</Verdict></div>}
-                  {feedback && (
-                    <div style={{ fontSize: 10, fontWeight: 700, textAlign: 'center' }}>{c.compatible ? T.mixTrainer.game6ColorCompatibilityGame.compatible : T.mixTrainer.game6ColorCompatibilityGame.noCompatible} · {stepsLabel(c.steps)}</div>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-
-          <div style={{ textAlign: 'center' }}>
-            <Button
-              onClick={confirm}
-              disabled={!!feedback}
-              kind="primary"
-            >
-              {T.mixTrainer.game6ColorCompatibilityGame.confirmar}
-            </Button>
-          </div>
+        <div className="pha-game-said">
+          {!feedback && <Button onClick={confirm} kind="primary">{frame.contestar}</Button>}
+          <span role="status">{feedback && <Verdict ok={feedback.correct}>{feedback.timedOut ? frame.seAcaboElTiempo : feedback.correct ? frame.bien : t.malMiraLosQueFallaste}</Verdict>}</span>
         </div>
       </div>
-    </div>
+    </GameFrame>
   )
 }

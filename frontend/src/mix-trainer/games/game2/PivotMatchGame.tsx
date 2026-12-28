@@ -42,8 +42,13 @@ import { waveMarker, colors } from '../../../app/theme'
 import Verdict from '../../shared/Verdict'
 import { Notice } from '../../../app/Notice'
 import { Button } from '../../../app/ui/Button'
+import GameFrame, { Choices, Count, Status } from '../../shared/GameFrame'
+import { useClock, useMarkKeys } from '../../shared/frameHooks'
 
-type Screen = 'menu' | 'loading' | 'playing' | 'reveal' | 'gameover'
+const t = T.mixTrainer.game2PivotMatchGame
+const frame = T.mixTrainer.frame
+
+type Screen = 'menu' | 'loading' | 'playing' | 'reveal' | 'over'
 
 // MARKER SEMANTICS (confirmed): three visually distinct concepts, same
 // style on both pivots.
@@ -82,6 +87,8 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
   const [highScore, setHighScore] = useState(0)
   const [finalScore, setFinalScore] = useState(0)
   const [result, setResult] = useState<PivotMatchResult | null>(null)
+  const [timedOut, setTimedOut] = useState(false)
+  const nextRef = useRef<HTMLButtonElement>(null)
 
   // The in-progress answer: a real beat time on Track A, updated by
   // click+drag, evaluated only when ENVIAR is pressed. null = nothing
@@ -104,28 +111,28 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
     setHighScore(getHighScore())
   }, [])
 
+  useClock(screen === 'playing' && active, question, () => {
+    setTimeLeft((left) => {
+      const next = left - 0.1
+      if (next <= 0) {
+        setTimedOut(true)
+        endGame()
+        return 0
+      }
+      return next
+    })
+  })
+
   useEffect(() => {
-    if (screen !== 'playing' || !active) return
-    const interval = setInterval(() => {
-      setTimeLeft((t) => {
-        const next = t - 0.1
-        if (next <= 0) {
-          endGame()
-          return 0
-        }
-        return next
-      })
-    }, 100)
-    return () => clearInterval(interval)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, question, active])
+    if (screen === 'reveal' || screen === 'over') nextRef.current?.focus()
+  }, [screen])
 
   function endGame() {
     const s = stateRef.current
     const newHigh = reportScore(s.score)
     setFinalScore(s.score)
     setHighScore(newHigh)
-    setScreen('gameover')
+    setScreen('over')
   }
 
   async function startGame() {
@@ -178,6 +185,7 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
     setTracksData(dataMap)
     show(first)
     setResult(null)
+    setTimedOut(false)
     setSelectedBeatTimeSeconds(null)
     setScore(0)
     setTimeLeft(stateRef.current.timerSeconds)
@@ -243,15 +251,35 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
     // beat, never a raw pointer position.
     const r = classifyClick(s.selectedBeatTimeSeconds, s.question.idealLaunch.timeSeconds, trackA.beatGrid, trackA.bpm)
     setResult(r)
-    if (questions) upcoming.current = drawPlayableQuestion(questions, s.question, loadRealTrackWaveform)
-    // GAME LOOP: pass/fail (continue vs GAME OVER) is decided by the
+    // GAME LOOP: pass/fail (continue vs the end) is decided by the
     // configurable tolerance window, NOT by the exact/±1 beat/±1 bar/wrong
-    // feedback bucket - those stay purely for display.
-    if (isWithinValidWindow(r.errorBeats, s.validWindowBeats)) setScore((sc) => sc + r.points)
+    // bucket - that one only gives the points.
+    if (!isWithinValidWindow(r.errorBeats, s.validWindowBeats)) {
+      endGame()
+      return
+    }
+    if (questions) upcoming.current = drawPlayableQuestion(questions, s.question, loadRealTrackWaveform)
+    setScore((sc) => sc + r.points)
     setScreen('reveal')
   }
 
+  /** One beat (or four bars) to the side of the mark; the first press starts from pivot A. */
+  function stepSelection(direction: 1 | -1, big: boolean) {
+    const s = stateRef.current
+    const beats = s.question && s.tracksData?.get(s.question.trackAId)?.beatGrid
+    if (!s.question || !beats) return
+    const times = beats.beatTimesSeconds
+    const from = snapToNearestBeat(beats, s.selectedBeatTimeSeconds ?? s.question.pivotA.timeSeconds)
+    const at = times.indexOf(from)
+    const to = s.selectedBeatTimeSeconds == null ? at : at + direction * (big ? 16 : 1)
+    setSelectedBeatTimeSeconds(times[Math.max(0, Math.min(times.length - 1, to))] ?? from)
+  }
+
+  useMarkKeys(screen === 'playing' && active, stepSelection, submitAnswer)
+
   const lastResultValid = result ? isWithinValidWindow(result.errorBeats, validWindowBeats) : null
+  const missedBy = result ? Math.round(Math.abs(result.errorBeats)) : 0
+  const said = !result ? '' : missedBy > 0 ? t.lanzaste(missedBy, result.errorBeats < 0) : lastResultValid ? t.justoEnElPulso : t.menosDeUnPulso
 
   const trackAReal = question && realByTrack ? realByTrack.get(question.trackAId) : null
   const trackBReal = question && realByTrack ? realByTrack.get(question.trackBId) : null
@@ -263,182 +291,81 @@ export default function PivotMatchGame({ active = true }: PivotMatchGameProps) {
     ? [
         { timeSeconds: question.pivotA.timeSeconds, label: '', color: PIVOT_COLOR },
         ...(selectedBeatTimeSeconds != null ? [{ timeSeconds: selectedBeatTimeSeconds, label: '', color: USER_SELECTION_COLOR, style: 'solid' as const }] : []),
-        ...(result ? [{ timeSeconds: question.idealLaunch.timeSeconds, label: '', color: CORRECT_ANSWER_COLOR, style: 'solid' as const, glow: 10 }] : []),
+        ...(result || timedOut ? [{ timeSeconds: question.idealLaunch.timeSeconds, label: '', color: CORRECT_ANSWER_COLOR, style: 'solid' as const, glow: 10 }] : []),
       ]
     : []
 
   const markersB: Marker[] = question ? [{ timeSeconds: question.pivotB.timeSeconds, label: '', color: PIVOT_COLOR }] : []
 
-  const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: T.mixTrainer.game2PivotMatchGame.t1Beat, oneBar: T.mixTrainer.game2PivotMatchGame.t1Bar, wrong: 'WRONG' }
+  if (screen === 'menu' || screen === 'loading') {
+    return (
+      <GameFrame title={t.calzarElPivot} width={620}>
+        <div className="pha-game-card">
+          {screen === 'loading' && <div style={{ color: colors.textDim, fontSize: 13 }}>{t.cargandoLosDosTemas}</div>}
+          {screen === 'menu' && (
+            <>
+              <div style={{ fontSize: 13, color: colors.textDim, marginBottom: 20, lineHeight: 1.5 }}>{t.enQuePunto}</div>
+              <Choices label={frame.tiempoParaContestar} options={TIMER_OPTIONS_SECONDS} value={timerSeconds} onChange={setTimerSeconds} format={(s) => frame.s(String(s))} />
+              <Choices label={frame.margen} options={VALID_WINDOW_OPTIONS_BEATS} value={validWindowBeats} onChange={setValidWindowBeats} format={(b) => (b === 0 ? frame.exacto : frame.pulsos(b))} />
+              {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
+              <div className="pha-game-start">
+                <Button onClick={startGame} kind="primary">{frame.empezar}</Button>
+                {highScore > 0 && <span className="pha-game-record">{frame.tuRecord(highScore)}</span>}
+              </div>
+            </>
+          )}
+        </div>
+      </GameFrame>
+    )
+  }
 
   return (
-    <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
-      <div style={{ maxWidth: 1500, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game2PivotMatchGame.calzarElPivot}</div>
-        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 20 }}>
-          {T.mixTrainer.game2PivotMatchGame.autosyncActivadoEnQuePunto}
-        </div>
+    <GameFrame title={t.calzarElPivot} width={1500}>
+      {question && deckA && deckB && (
+        <>
+          <Status time={timeLeft} total={timerSeconds} low={3}>
+            <Count label={frame.puntos} value={screen === 'over' ? finalScore : score} data-points />
+          </Status>
 
-        {screen === 'menu' && (
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 24, maxWidth: 640 }}>
-            <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 16 }}>
-              {T.mixTrainer.game2PivotMatchGame.record}<strong style={{ color: colors.text }}>{highScore}</strong>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
+            <div style={{ flex: '1 1 600px', minWidth: 0 }}>
+              <CDJScreen deck={deckA} mode="threeBand" isMaster markers={markersA} minimal onOverviewPointer={screen === 'playing' ? handleOverviewPointer : undefined} />
             </div>
-
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game2PivotMatchGame.tiempoParaResponder}</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {TIMER_OPTIONS_SECONDS.map((secs) => (
-                  <button
-                    key={secs}
-                    onClick={() => setTimerSeconds(secs)}
-                    style={{
-                      flex: '1 1 80px',
-                      padding: '10px 8px',
-                      borderRadius: 4,
-                      border: '1px solid ' + (timerSeconds === secs ? colors.limeEdge : colors.buttonBorder),
-                      background: timerSeconds === secs ? colors.lime : colors.raised,
-                      color: timerSeconds === secs ? colors.onLime : colors.textDim,
-                      fontWeight: 700,
-                      fontSize: 12,
-                      letterSpacing: 0.5,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {T.mixTrainer.game2PivotMatchGame.s2(secs)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game2PivotMatchGame.toleranciaVentanaValida}</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {VALID_WINDOW_OPTIONS_BEATS.map((beats) => (
-                  <button
-                    key={beats}
-                    onClick={() => setValidWindowBeats(beats)}
-                    style={{
-                      flex: '1 1 80px',
-                      padding: '10px 8px',
-                      borderRadius: 4,
-                      border: '1px solid ' + (validWindowBeats === beats ? colors.limeEdge : colors.buttonBorder),
-                      background: validWindowBeats === beats ? colors.lime : colors.raised,
-                      color: validWindowBeats === beats ? colors.onLime : colors.textDim,
-                      fontWeight: 700,
-                      fontSize: 12,
-                      letterSpacing: 0.5,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {T.mixTrainer.game2PivotMatchGame.pulso(beats)}
-                  </button>
-                ))}
-              </div>
-              <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 8 }}>{T.mixTrainer.game2PivotMatchGame.respuestaValidaSiErrorBeat(validWindowBeats)}</div>
-            </div>
-
-            {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
-            <Button
-              onClick={startGame}
-              kind="primary"
-            >
-              {T.mixTrainer.game2PivotMatchGame.empezar}
-            </Button>
-          </div>
-        )}
-
-        {screen === 'loading' && <div style={{ color: colors.textDim }}>{T.mixTrainer.game2PivotMatchGame.cargandoLosDosTemas}</div>}
-
-        {(screen === 'playing' || screen === 'reveal') && question && deckA && deckB && (
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 18 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ fontSize: 12, color: colors.textDim }}>
-                {T.mixTrainer.game2PivotMatchGame.puntos2}<strong style={{ color: colors.text, fontSize: 16 }}>{score}</strong>
-              </div>
-              {screen === 'playing' && (
-                <div style={{ fontSize: 22, fontWeight: 700, color: colors.text }}>
-                  {T.mixTrainer.game2PivotMatchGame.s(timeLeft.toFixed(1))}
-                </div>
-              )}
-              {screen === 'reveal' && result && (
-                <div style={{ fontSize: 16, fontWeight: 700, }}>
-                  {BUCKET_LABEL[result.bucket]} ({result.errorBeats >= 0 ? '+' : ''}
-                  {result.errorBeats.toFixed(2)}{T.mixTrainer.game2PivotMatchGame.beats}{result.points}
-                  <span style={{ marginLeft: 10, fontSize: 12 }}>
-                    <Verdict ok={!!lastResultValid}>{lastResultValid ? T.mixTrainer.game2PivotMatchGame.validoBeat(validWindowBeats) : T.mixTrainer.game2PivotMatchGame.fueraDeToleranciaBeat(validWindowBeats)}</Verdict>
-                  </span>
-                </div>
-              )}
-            </div>
-            {screen === 'playing' && (
-              <div style={{ height: 4, background: colors.raised, borderRadius: 2, marginBottom: 16, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${Math.max(0, (timeLeft / timerSeconds) * 100)}%`, background: timeLeft <= 3 ? colors.text : colors.lime, transition: 'width 0.1s linear' }} />
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
-              <div style={{ flex: '1 1 640px' }}>
-                <CDJScreen deck={deckA} mode="threeBand" isMaster markers={markersA} minimal onOverviewPointer={screen === 'playing' ? handleOverviewPointer : undefined} />
-              </div>
-              <div style={{ flex: '1 1 640px' }}>
-                <CDJScreen deck={deckB} mode="threeBand" isMaster={false} markers={markersB} minimal />
-              </div>
-            </div>
-
-            {screen === 'playing' && (
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 13, color: colors.textDim, marginBottom: 12 }}>
-                  {T.mixTrainer.game2PivotMatchGame.haceClicOArrastraSobre}
-                </div>
-                <Button
-                  onClick={submitAnswer}
-                  disabled={selectedBeatTimeSeconds == null}
-                  kind="primary"
-                >
-                  {T.mixTrainer.game2PivotMatchGame.enviar}
-                </Button>
-              </div>
-            )}
-
-            {screen === 'reveal' && (
-              <div style={{ textAlign: 'center' }}>
-                <Button
-                  onClick={lastResultValid === false ? endGame : nextQuestion}
-                  kind="primary"
-                >
-                  {lastResultValid === false ? T.mixTrainer.game2PivotMatchGame.verResultadoFinal : T.mixTrainer.game2PivotMatchGame.siguiente}
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {screen === 'gameover' && (
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 24, textAlign: 'center' }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: colors.text, marginBottom: 16 }}>{T.mixTrainer.game2PivotMatchGame.finDelJuego}</div>
-            <div style={{ fontSize: 13, color: colors.textDim }}>{T.mixTrainer.game2PivotMatchGame.puntos}</div>
-            <div style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>{finalScore}</div>
-            <div style={{ fontSize: 12, color: colors.textDim }}>
-              {T.mixTrainer.game2PivotMatchGame.record}<strong style={{ color: colors.text }}>{highScore}</strong>
-            </div>
-            <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
-              <Button
-                onClick={startGame}
-                kind="primary"
-              >
-                {T.mixTrainer.game2PivotMatchGame.reintentar}
-              </Button>
-              <Button
-                onClick={() => setScreen('menu')}
-
-              >
-                {T.mixTrainer.game2PivotMatchGame.menu}
-              </Button>
+            <div style={{ flex: '1 1 600px', minWidth: 0 }}>
+              <CDJScreen deck={deckB} mode="threeBand" isMaster={false} markers={markersB} minimal />
             </div>
           </div>
-        )}
-      </div>
-    </div>
+
+          {screen === 'playing' && (
+            <div className="pha-game-result">
+              <span style={{ fontWeight: 600, color: colors.textDim }}>{t.tocaLaVista}</span>
+              <Button onClick={submitAnswer} disabled={selectedBeatTimeSeconds == null} kind="primary">{t.lanzarAca}</Button>
+            </div>
+          )}
+
+          {screen === 'reveal' && result && (
+            <div className="pha-game-result">
+              <span role="status"><Verdict ok>{said} {t.masPuntos(result.points)}</Verdict></span>
+              <Button ref={nextRef} onClick={nextQuestion} onKeyDown={(e) => { if (e.repeat) e.preventDefault() }} kind="primary">{frame.siguiente}</Button>
+            </div>
+          )}
+
+          {screen === 'over' && (
+            <div data-gameover>
+              <div className="pha-game-result">
+                <span role="status">
+                  <Verdict ok={!timedOut && lastResultValid !== false}>
+                    {timedOut ? t.seAcaboElTiempoMarca : result && !lastResultValid ? `${said} ${t.elMargenEra(validWindowBeats)}` : ''} {frame.terminasteCon(finalScore)}
+                  </Verdict>
+                </span>
+                <Button ref={nextRef} onClick={startGame} onKeyDown={(e) => { if (e.repeat) e.preventDefault() }} kind="primary">{frame.otraVez}</Button>
+                <Button onClick={() => setScreen('menu')}>{frame.cambiarOpciones}</Button>
+              </div>
+              {highScore > 0 && <div className="pha-game-record" style={{ textAlign: 'center', marginTop: 10 }}>{frame.tuRecord(highScore)}</div>}
+            </div>
+          )}
+        </>
+      )}
+    </GameFrame>
   )
 }

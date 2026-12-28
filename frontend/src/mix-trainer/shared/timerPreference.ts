@@ -8,7 +8,7 @@ export const TIMER_OPTIONS: (number | null)[] = [5, 10, 15, null]
 const DEFAULT_TIMER_SECONDS = 10
 
 export function timerLabel(seconds: number | null): string {
-  return seconds === null ? T.mixTrainer.timerPreference.sinLimite : `${seconds}s`
+  return seconds === null ? T.mixTrainer.timerPreference.sinLimite : T.mixTrainer.frame.s(String(seconds))
 }
 
 export function getTimerPreference(storageKey: string): number | null {

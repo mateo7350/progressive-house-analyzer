@@ -35,3 +35,92 @@
 .pha-trainer button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .pha-trainer .pha-check { margin-right: 8px; }
+
+/* ---- The frame the six games share (shared/GameFrame.tsx) ---- */
+.pha-game { min-height: 100vh; box-sizing: border-box; padding: 20px 32px 48px; background: var(--pha-bg); color: var(--pha-text); }
+.pha-game-head { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0 0 20px -14px; }
+.pha-game-head h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+.pha-game-clock { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pha-game-bar { height: 5px; border-radius: 3px; overflow: hidden; background: var(--pha-rail); }
+.pha-game-bar > div { height: 100%; background: var(--pha-limeEdge); transition: width 0.1s linear; }
+.pha-game-bar > div[data-low] { background: var(--pha-text); }
+.pha-game-count { font-size: 12.5px; color: var(--pha-textDim); }
+.pha-game-count strong { margin-left: 2px; font-size: 17px; color: var(--pha-text); font-variant-numeric: tabular-nums; }
+.pha-game-life { color: var(--pha-text); transition: color var(--pha-explain) var(--pha-ease); }
+.pha-game-life.is-lost { color: var(--pha-rail); }
+
+.pha-game-card { background: var(--pha-card); border: 1px solid var(--pha-cardBorder); border-radius: 12px; padding: 24px; }
+.pha-game-label { margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--pha-textDim); }
+.pha-game-hint { margin-top: 8px; font-size: 11.5px; color: var(--pha-textFaint); }
+.pha-game-record { font-size: 12px; color: var(--pha-textFaint); }
+.pha-game-start { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.pha-game-choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.pha-trainer button.pha-game-choice, .pha-trainer button.pha-game-option {
+  border: 1px solid var(--pha-buttonBorder); border-radius: 8px; color: var(--pha-text); font-family: inherit; font-weight: 700; cursor: pointer;
+  transition: border-color var(--pha-tap) var(--pha-ease), background-color var(--pha-tap) var(--pha-ease), opacity var(--pha-tap) var(--pha-ease);
+}
+.pha-trainer button.pha-game-choice { flex: 1 1 90px; min-height: 40px; padding: 0 8px; background: transparent; font-size: 12.5px; }
+.pha-trainer button.pha-game-option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 52px; padding: 10px 6px; background: var(--pha-raised); font-size: 13px; }
+/* what the player chose: neutral ground, Lima edge */
+.pha-trainer button.pha-game-choice[aria-pressed="true"], .pha-trainer button.pha-game-option[aria-pressed="true"] {
+  background: var(--pha-selected); border-color: var(--pha-limeEdge); box-shadow: inset 0 0 0 1px var(--pha-limeEdge);
+}
+/* the answer is what the game teaches: an answered option is never dimmed just for being off */
+.pha-trainer button.pha-game-option:disabled { opacity: 1; cursor: default; }
+/* first what was chosen (it is already marked), then the truth arrives */
+.pha-trainer button.pha-game-option[data-truth], .pha-trainer button.pha-game-option[data-mine] { transition-delay: var(--pha-explain); transition-duration: var(--pha-explain); }
+.pha-trainer button.pha-game-option[data-truth="yes"] { background: var(--pha-selected); border-color: var(--pha-limeEdge); box-shadow: inset 0 0 0 1px var(--pha-limeEdge); }
+.pha-trainer button.pha-game-option[data-truth="no"] { border-color: var(--pha-buttonBorder); box-shadow: none; }
+.pha-trainer button.pha-game-option[data-mine="wrong"] { border-style: dashed; border-width: 2px; box-shadow: none; }
+.pha-trainer button.pha-game-option[data-truth="dim"] { opacity: 0.45; box-shadow: none; }
+.pha-game-reveal { animation: pha-game-appear var(--pha-explain) var(--pha-ease) var(--pha-explain) both; }
+@keyframes pha-game-appear { from { opacity: 0; } }
+.pha-game-said { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; font-size: 13.5px; font-weight: 700; }
+
+/* the result of a round, where the question was */
+.pha-game-result { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 14px; font-weight: 700; }
+
+/* ---- The menu of games ---- */
+.pha-trainer button.pha-game-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px; text-align: left; background: var(--pha-card);
+  border: 1px solid var(--pha-cardBorder); border-radius: 12px; color: var(--pha-text); font-family: inherit; cursor: pointer;
+  transition: border-color var(--pha-tap) var(--pha-ease);
+}
+.pha-trainer button.pha-game-tile:hover { border-color: var(--pha-buttonBorder); filter: none; }
+.pha-game-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.pha-game-art { display: block; width: 190px; max-width: 100%; height: 48px; margin-bottom: 6px; fill: var(--pha-rail); }
+.pha-game-art .soft { fill: var(--pha-stepDone); }
+.pha-game-art .mark { fill: var(--pha-text); }
+/* each drawing shows what its game is about, only while the mouse (or the focus) is on it */
+.pha-game-tile:is(:hover, :focus-visible) .step { animation: pha-art-count 1.6s var(--pha-ease) infinite; }
+.pha-game-tile:is(:hover, :focus-visible) .slide { animation: pha-art-slide 1.8s var(--pha-ease) infinite alternate; }
+.pha-game-tile:is(:hover, :focus-visible) .enter { animation: pha-art-enter 2s var(--pha-ease) infinite; }
+.pha-game-tile:is(:hover, :focus-visible) .pick { animation: pha-art-pick 1.6s var(--pha-ease) infinite; }
+@keyframes pha-art-count { 0%, 100% { fill: var(--pha-rail); } 30% { fill: var(--pha-text); } }
+@keyframes pha-art-slide { from { transform: translateX(0); } 35% { transform: translateX(0); } to { transform: translateX(var(--to)); } }
+@keyframes pha-art-enter { from { opacity: 0; transform: translateX(14px); } 40%, 100% { opacity: 1; transform: none; } }
+@keyframes pha-art-pick { 0%, 100% { opacity: 1; } 30% { opacity: 0.25; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pha-game-tile .step, .pha-game-tile .slide, .pha-game-tile .enter, .pha-game-tile .pick { animation: none !important; }
+  .pha-game-reveal { animation-delay: 0s; }
+  .pha-trainer button.pha-game-option[data-truth], .pha-trainer button.pha-game-option[data-mine] { transition-delay: 0s; }
+}
+
+/* said to a screen reader, not drawn */
+.pha-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* «Armá la mezcla»: player, mixer, player. A player cuts its BPM off under about 445px, so under 1400px of window the
+   mixer goes below and the two players share the whole width. */
+.pha-booth { display: grid; grid-template-columns: minmax(0, 1fr) 360px minmax(0, 1fr); gap: 16px; align-items: start; }
+.pha-booth-deck { padding: 8px; }
+@media (max-width: 1399px) {
+  .pha-booth { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+  .pha-booth > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; justify-self: center; width: 100%; max-width: 520px; }
+  .pha-booth > :nth-child(3) { grid-column: 2; grid-row: 1; }
+  .pha-booth-deck { padding: 2px; }
+}
+
+/* a long track name is cut inside its drop-down instead of pushing the arrow out of the box */
+.pha-trainer .pha-select { position: relative; overflow: hidden; white-space: nowrap; min-width: 0; padding-right: 30px; }
+.pha-trainer .pha-select::picker-icon { position: absolute; top: 0; bottom: 0; right: 0; display: grid; place-items: center; padding: 0 10px; background: inherit; }

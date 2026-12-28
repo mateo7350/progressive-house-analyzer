@@ -1,122 +1,150 @@
-// MIX TRAINER - unified entry point wrapping the games.
+// MIX TRAINER - the menu of games, and the one game on screen.
 //
-// FRONT FREEZE: this file NEVER imports from or duplicates the games'
-// internals - it only mounts each <XGame /> exactly as it already is.
-// Their own layout/CSS/waveform/marker/scoring/timing code is untouched.
-//
-// Navigation is a simple 'menu' | 'quadrature-count' | 'pivot-match' |
-// 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility' state. Each game is a REAL
-// conditional mount - leaving a game (back to menu, or the whole Trainer
-// section closing) unmounts it entirely: EXIT SESSION, not hide-and-
-// resume. Entering a game (including re-entering the same one) always
-// creates a fresh component instance, so its in-progress question/score/
-// timer state never survives past that session - only localStorage-backed
-// high scores persist, via getHighScore()/reportScore(), same as before.
-// This also fixes a real bug: the previous "keep every game mounted
-// forever under display:none" approach let a game's CDJWaveform canvas
-// get measured while zero-sized/hidden, leaving it stuck at the wrong
-// size on return. A small floating "Exit Session" button is overlaid on top of
-// each game (not inserted into their own layout) so their internal DOM
-// structure is never touched.
-import { useEffect, useMemo, useState } from 'react'
+// Navigation is one piece of state. Each game is a REAL conditional mount: leaving a game («‹ Entrenamiento», or the
+// whole section closing) unmounts it, so its question, score and clock never survive past that session - only the
+// records and preferences in localStorage do. (Keeping the games mounted but hidden left the CDJ canvases measured at
+// zero size.)
+import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import QuadratureCountGame from './games/game1/QuadratureCountGame'
 import PivotMatchGame from './games/game2/PivotMatchGame'
 import FreePivotEnergyGame from './games/game3/FreePivotEnergyGame'
 import FullMixPlanningGame from './games/game4/FullMixPlanningGame'
 import ColorMeaningGame from './games/game5/ColorMeaningGame'
 import ColorCompatibilityGame from './games/game6/ColorCompatibilityGame'
+import { getHighScore as quadratureRecord } from './games/game1/highScoreStorage'
+import { getHighScore as pivotRecord } from './games/game2/pivotMatchHighScoreStorage'
+import { getHighScore as meaningRecord } from './games/game5/highScoreStorage'
+import { getHighScore as compatibilityRecord } from './games/game6/highScoreStorage'
+import { DIFFICULTIES } from './shared/types'
+import { ARCS, COLORS } from './shared/colorSystem'
+import { TrainerExit } from './shared/frameHooks'
 import { colors, FONT_UI } from '../app/theme'
 import './trainerChrome.css'
 import { T } from '../texts'
-import { Button } from '../app/ui/Button'
 
 type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility'
 
-// Design "Shared Trainer gameplay component rules": Exit Session ends the
-// round immediately (no confirmation modal), same as the old "← MENU".
-function ExitSessionButton({ onClick }: { onClick: () => void }) {
-  return <Button onClick={onClick} style={{ position: 'fixed', top: 14, right: 18, zIndex: 1000, background: colors.bg }}>{T.mixTrainer.mixTrainerApp.salirDelEjercicio}</Button>
+const t = T.mixTrainer.mixTrainerApp
+
+const GAMES: Record<Exclude<Screen, 'menu'>, ComponentType<{ active?: boolean }>> = {
+  'quadrature-count': QuadratureCountGame,
+  'pivot-match': PivotMatchGame,
+  'free-pivot': FreePivotEnergyGame,
+  'full-mix-planning': FullMixPlanningGame,
+  'color-meaning': ColorMeaningGame,
+  'color-compatibility': ColorCompatibilityGame,
 }
 
-interface GameOption {
-  screen: Exclude<Screen, 'menu'>
-  title: string
-  description: string
+const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` })
+const slide = (px: number): CSSProperties => ({ '--to': `${px}px` }) as CSSProperties
+
+/** The drawing of each card: what the game is about. It only moves under the mouse or the focus. */
+function Art({ children }: { children: ReactNode }) {
+  return <svg className="pha-game-art" viewBox="0 0 190 48" aria-hidden>{children}</svg>
 }
 
-const GAME_OPTIONS: GameOption[] = [
-  { screen: 'quadrature-count', title: T.mixTrainer.mixTrainerApp.contarCuadraturas, description: T.mixTrainer.mixTrainerApp.entrenaVelocidadParaContarCuadratu },
-  { screen: 'pivot-match', title: T.mixTrainer.mixTrainerApp.calzarElPivot, description: T.mixTrainer.mixTrainerApp.entrenaDondeLanzarElTema },
-  { screen: 'free-pivot', title: T.mixTrainer.mixTrainerApp.pivotLibreYEnergia, description: T.mixTrainer.mixTrainerApp.elegiTusPropiosPivotsY },
-  { screen: 'full-mix-planning', title: T.mixTrainer.mixTrainerApp.planificarUnaMezcla, description: T.mixTrainer.mixTrainerApp.planificaUnaMezclaCompletaPlay },
-  { screen: 'color-meaning', title: T.mixTrainer.mixTrainerApp.queSignificaElColor, description: T.mixTrainer.mixTrainerApp.practicaElCodigoDeLos },
-  { screen: 'color-compatibility', title: T.mixTrainer.mixTrainerApp.coloresCompatibles, description: T.mixTrainer.mixTrainerApp.practicaQueArcosSeMezclan },
+const quadratureArt = (
+  <Art>
+    <rect className="mark" x="0" y="4" width="3" height="40" />
+    {[0, 1, 2, 3].map((i) => <rect key={i} className="step" x={7 + i * 43} y="16" width="38" height="16" rx="2" style={delay(i * 300)} />)}
+    <rect className="mark" x="180" y="4" width="3" height="40" />
+  </Art>
+)
+
+/** The lower track slides until its pivot falls under the upper one's. */
+const pivotArt = (top: number, bottom: number, width: number) => (
+  <Art>
+    <rect x="0" y="8" width="160" height="14" rx="2" />
+    <rect className="mark" x={top} y="3" width="3" height="24" />
+    <g className="slide" style={slide(top - bottom)}>
+      <rect className="soft" x="0" y="28" width={width} height="14" rx="2" />
+      <rect className="mark" x={bottom} y="24" width="3" height="22" />
+    </g>
+  </Art>
+)
+
+const planArt = (
+  <Art>
+    <rect x="0" y="8" width="50" height="14" rx="2" />
+    <rect className="soft" x="55" y="8" width="62" height="14" rx="2" />
+    <rect className="soft enter" x="40" y="30" width="62" height="14" rx="2" />
+    <rect className="enter" x="107" y="30" width="50" height="14" rx="2" style={delay(400)} />
+  </Art>
+)
+
+const meaningArt = (
+  <Art>
+    <circle className="pick" cx="18" cy="24" r="16" style={{ fill: COLORS.find((c) => c.name === 'PURPLE')!.hex }} />
+  </Art>
+)
+
+const compatibilityArt = (
+  <Art>
+    {[ARCS[0]!, ARCS[1]!, ARCS[2]!, ARCS[4]!].map((c, i) => <circle key={c.name} className="pick" cx={18 + i * 42} cy="24" r="16" style={{ fill: c.hex, ...delay(i * 250) }} />)}
+  </Art>
+)
+
+interface Card { screen: Exclude<Screen, 'menu'>; title: string; description: string; art: ReactNode; record: () => string | null }
+
+const DIFFICULTY_NAMES = { easy: T.mixTrainer.game1QuadratureCountGame.facil, medium: T.mixTrainer.game1QuadratureCountGame.media, hard: T.mixTrainer.game1QuadratureCountGame.dificil, extreme: T.mixTrainer.game1QuadratureCountGame.extrema }
+
+const some = (value: number, words: (v: number) => string): string | null => (value > 0 ? words(value) : null)
+
+const GROUPS: { title: string; cards: Card[] }[] = [
+  {
+    title: t.conTusTracks,
+    cards: [
+      {
+        screen: 'quadrature-count', title: t.contarCuadraturas, description: t.cuantasHayEntreDosPuntos, art: quadratureArt,
+        record: () => {
+          // one record per difficulty: the highest one, saying of which
+          const best = DIFFICULTIES.map((d) => ({ d, value: quadratureRecord(d) })).sort((a, b) => b.value - a.value)[0]!
+          return best.value > 0 ? t.recordEn(best.value, DIFFICULTY_NAMES[best.d]) : null
+        },
+      },
+      { screen: 'pivot-match', title: t.calzarElPivot, description: t.dondeLanzasElTrackB, art: pivotArt(104, 60, 112), record: () => some(pivotRecord(), t.record) },
+      { screen: 'free-pivot', title: t.pivotLibre, description: t.elegisVosLosDosPivots, art: pivotArt(44, 122, 160), record: () => null },
+      { screen: 'full-mix-planning', title: t.planificarUnaMezcla, description: t.dePuntaAPunta, art: planArt, record: () => null },
+    ],
+  },
+  {
+    title: t.losColores,
+    cards: [
+      { screen: 'color-meaning', title: t.queSignificaElColor, description: t.elCodigoDeLosCues, art: meaningArt, record: () => some(meaningRecord(), t.mejorRacha) },
+      { screen: 'color-compatibility', title: t.coloresCompatibles, description: t.queColorVaConCual, art: compatibilityArt, record: () => some(compatibilityRecord(), t.mejorRacha) },
+    ],
+  },
 ]
-
-// Decorative bars on each lobby card (design 08). Deterministic per card so
-// it doesn't reshuffle on every render; carries no data.
-function cardBars(seed: number): number[] {
-  const out: number[] = []
-  let x = seed * 9301 + 49297
-  for (let i = 0; i < 18; i++) {
-    x = (x * 9301 + 49297) % 233280
-    out.push(4 + Math.round((x / 233280) * 20))
-  }
-  return out
-}
-
-function GameCard({ opt, index, onSelect }: { opt: GameOption; index: number; onSelect: (screen: Screen) => void }) {
-  const [hover, setHover] = useState(false)
-  const bars = useMemo(() => cardBars(index + 3), [index])
-  return (
-    <button
-      onClick={() => onSelect(opt.screen)}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        textAlign: 'left',
-        background: colors.card,
-        border: `1px solid ${hover ? colors.buttonBorder : colors.cardBorder}`,
-        borderRadius: 12,
-        padding: 20,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-        cursor: 'pointer',
-        color: colors.text,
-        fontFamily: FONT_UI,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 2, height: 28 }}>
-        {bars.map((h, i) => (
-          <div key={i} style={{ width: 3, height: h, borderRadius: 1, background: colors.textFaint }} />
-        ))}
-      </div>
-      <div style={{ fontSize: 15, fontWeight: 700 }}>{opt.title}</div>
-      <div style={{ fontSize: 12, color: colors.textDim, lineHeight: 1.5 }}>{opt.description}</div>
-    </button>
-  )
-}
 
 function MenuView({ onSelect }: { onSelect: (screen: Screen) => void }) {
   return (
     <div style={{ minHeight: '100vh', background: colors.bg, fontFamily: FONT_UI, color: colors.text, padding: '28px 32px 48px', boxSizing: 'border-box' }}>
       <div style={{ maxWidth: 1360, margin: '0 auto' }}>
-        <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.01em', margin: '0 0 4px' }}>{T.mixTrainer.mixTrainerApp.entrenamiento}</h1>
-        <div style={{ fontSize: 13, color: colors.textFaint, marginBottom: 24 }}>{T.mixTrainer.mixTrainerApp.elegiUnEjercicio}</div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
-          {GAME_OPTIONS.map((opt, i) => (
-            <GameCard key={opt.screen} opt={opt} index={i} onSelect={onSelect} />
-          ))}
-        </div>
+        <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.01em', margin: '0 0 20px' }}>{t.entrenamiento}</h1>
+        {GROUPS.map((group) => (
+          <section key={group.title} aria-label={group.title} style={{ marginBottom: 28 }}>
+            <h2 style={{ fontSize: 13, fontWeight: 700, color: colors.textDim, margin: '0 0 12px' }}>{group.title}</h2>
+            <div className="pha-game-tiles">
+              {group.cards.map((card) => {
+                const record = card.record()
+                return (
+                  <button type="button" key={card.screen} className="pha-game-tile" onClick={() => onSelect(card.screen)}>
+                    {card.art}
+                    <span style={{ fontSize: 15, fontWeight: 700 }}>{card.title}</span>
+                    <span style={{ fontSize: 12.5, color: colors.textDim, lineHeight: 1.5 }}>{card.description}</span>
+                    {record && <span data-record className="pha-game-record">{record}</span>}
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   )
 }
 
-// `onSessionChange(true)` fires while a game is on screen so the app shell
-// can drop its sidebar (design 09: active session is full-bleed, one exit).
+// `onSessionChange(true)` fires while a game is on screen so the app shell drops its sidebar.
 export default function MixTrainerApp({ onSessionChange }: { onSessionChange?: (inSession: boolean) => void } = {}) {
   const [screen, setScreen] = useState<Screen>('menu')
 
@@ -125,52 +153,12 @@ export default function MixTrainerApp({ onSessionChange }: { onSessionChange?: (
     return () => onSessionChange?.(false)
   }, [screen, onSessionChange])
 
+  const Game = screen === 'menu' ? null : GAMES[screen]
   return (
-    // the menu and each game fade in like every other screen (the game itself, its clock and rules, are untouched)
-    <div key={screen} className="pha-trainer pha-enter">
-      {screen === 'menu' && <MenuView onSelect={setScreen} />}
-
-      {screen === 'quadrature-count' && (
-        <div>
-          <ExitSessionButton onClick={() => setScreen('menu')} />
-          <QuadratureCountGame active />
-        </div>
-      )}
-
-      {screen === 'pivot-match' && (
-        <div>
-          <ExitSessionButton onClick={() => setScreen('menu')} />
-          <PivotMatchGame active />
-        </div>
-      )}
-
-      {screen === 'free-pivot' && (
-        <div>
-          <ExitSessionButton onClick={() => setScreen('menu')} />
-          <FreePivotEnergyGame active />
-        </div>
-      )}
-
-      {screen === 'full-mix-planning' && (
-        <div>
-          <ExitSessionButton onClick={() => setScreen('menu')} />
-          <FullMixPlanningGame active />
-        </div>
-      )}
-
-      {screen === 'color-meaning' && (
-        <div>
-          <ExitSessionButton onClick={() => setScreen('menu')} />
-          <ColorMeaningGame active />
-        </div>
-      )}
-
-      {screen === 'color-compatibility' && (
-        <div>
-          <ExitSessionButton onClick={() => setScreen('menu')} />
-          <ColorCompatibilityGame active />
-        </div>
-      )}
-    </div>
+    <TrainerExit.Provider value={() => setScreen('menu')}>
+      <div key={screen} className="pha-trainer pha-enter">
+        {Game ? <Game active /> : <MenuView onSelect={setScreen} />}
+      </div>
+    </TrainerExit.Provider>
   )
 }

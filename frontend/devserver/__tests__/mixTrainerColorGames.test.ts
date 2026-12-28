@@ -101,7 +101,7 @@ test('game6 generateQuestion: never the same base twice in a row', () => {
 })
 
 test('game6 stepsLabel', () => {
-  assert.deepEqual([0, 1, 2, 3].map(stepsLabel), ['mismo arco', 'vecino', 'a 2 pasos', 'a 3 pasos'])
+  assert.deepEqual([0, 1, 2, 3].map(stepsLabel), ['el mismo', 'vecino', 'a 2 pasos', 'a 3 pasos'])
 })
 
 test('game6 isCorrectPick / checkAnswers: every one of the six has to be right', () => {
@@ -127,7 +127,7 @@ test('game6 resolveOutcome: a timeout is always a failure', () => {
 // --- Timer preference (shared by both games, one storage key each) ---
 
 test('timerLabel formats seconds, and null as "Sin límite"', () => {
-  assert.equal(timerLabel(5), '5s')
+  assert.equal(timerLabel(5), '5 s')
   assert.equal(timerLabel(null), 'Sin límite')
 })
 
@@ -163,7 +163,7 @@ test('timer preferences for different games/keys do not leak into each other', (
 
 test('livesLabel formats a number, and null as "Ilimitado"', () => {
   assert.equal(livesLabel(1), '1')
-  assert.equal(livesLabel(null), 'Ilimitado')
+  assert.equal(livesLabel(null), 'Sin límite')
 })
 
 test('LIVES_OPTIONS offers 1/3/5/Ilimitado', () => {

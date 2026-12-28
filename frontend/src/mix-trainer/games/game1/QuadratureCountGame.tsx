@@ -18,11 +18,20 @@ import { waveMarker, colors } from '../../../app/theme'
 import { Notice } from '../../../app/Notice'
 import { Select } from '../../../app/ui/Select'
 import { Button } from '../../../app/ui/Button'
+import GameFrame, { Choices, Count, Status } from '../../shared/GameFrame'
+import Verdict from '../../shared/Verdict'
+import { useClock } from '../../shared/frameHooks'
+
+const t = T.mixTrainer.game1QuadratureCountGame
+const frame = T.mixTrainer.frame
 
 const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: T.mixTrainer.game1QuadratureCountGame.facil, medium: T.mixTrainer.game1QuadratureCountGame.media, hard: T.mixTrainer.game1QuadratureCountGame.dificil, extreme: T.mixTrainer.game1QuadratureCountGame.extrema }
 const DIFFICULTY_NEEDS_PSSI: Record<Difficulty, boolean> = { easy: true, medium: true, hard: false, extreme: false }
 
-type Screen = 'menu' | 'loading' | 'playing' | 'gameover'
+type Screen = 'menu' | 'loading' | 'playing' | 'over'
+
+/** Why the round ended: a wrong number, no time left, or no new question to ask. */
+type Ending = 'wrong' | 'timeout' | 'done'
 
 // Chosen to NOT repeat any color already used elsewhere on the CDJ screen
 // (deck accents, BPM/MASTER orange, 3-band waveform blue/orange/white):
@@ -72,8 +81,11 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
   const [timeLeft, setTimeLeft] = useState(TIMER_SECONDS)
   const [highScore, setHighScore] = useState(0)
   const [finalScore, setFinalScore] = useState(0)
+  const [ending, setEnding] = useState<Ending>('wrong')
+  const [praise, setPraise] = useState(false)
 
   const inputRef = useRef<HTMLInputElement>(null)
+  const againRef = useRef<HTMLButtonElement>(null)
   const stateRef = useRef({ question, real, grid, pssi, trackId, difficulty, score })
   stateRef.current = { question, real, grid, pssi, trackId, difficulty, score }
 
@@ -81,32 +93,29 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
     setHighScore(getHighScore(difficulty))
   }, [difficulty])
 
-  useEffect(() => {
-    if (screen !== 'playing' || !active) return
-    const interval = setInterval(() => {
-      setTimeLeft((t) => {
-        const next = t - 0.1
-        if (next <= 0) {
-          endGame()
-          return 0
-        }
-        return next
-      })
-    }, 100)
-    return () => clearInterval(interval)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, question, active])
+  useClock(screen === 'playing' && active, question, () => {
+    setTimeLeft((left) => {
+      const next = left - 0.1
+      if (next <= 0) {
+        endGame('timeout')
+        return 0
+      }
+      return next
+    })
+  })
 
   useEffect(() => {
     if (screen === 'playing') inputRef.current?.focus()
+    if (screen === 'over') againRef.current?.focus()
   }, [screen, question])
 
-  function endGame() {
-    const s = stateRef.current
-    const newHigh = reportScore(s.difficulty, s.score)
-    setFinalScore(s.score)
+  function endGame(why: Ending, score = stateRef.current.score) {
+    const newHigh = reportScore(stateRef.current.difficulty, score)
+    setFinalScore(score)
     setHighScore(newHigh)
-    setScreen('gameover')
+    setEnding(why)
+    setPraise(false)
+    setScreen('over')
   }
 
   async function startGame() {
@@ -140,6 +149,7 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
     setPssi(pssiData)
     setQuestion(firstQuestion)
     setScore(0)
+    setPraise(false)
     setInput('')
     setTimeLeft(TIMER_SECONDS)
     setScreen('playing')
@@ -153,19 +163,23 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
       setScore(nextScore)
       const next = generateQuestion(s.trackId, s.difficulty, s.grid, s.pssi, s.question)
       if (!next) {
-        endGame()
+        endGame('done', nextScore)
         return
       }
+      setPraise(true)
       setQuestion(next)
       setInput('')
       setTimeLeft(TIMER_SECONDS)
     } else {
-      endGame()
+      endGame('wrong')
     }
   }
 
   function onInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') submitAnswer()
+    if (e.key !== 'Enter') return
+    // the same key press must not reach «Otra vez», which takes the focus as soon as the round ends
+    e.preventDefault()
+    submitAnswer()
   }
 
   const markers: Marker[] =
@@ -178,148 +192,88 @@ export default function QuadratureCountGame({ active = true }: QuadratureCountGa
 
   const deck = real && realDeck(real, beatTimes, question ? question.a.timeSeconds : 0)
 
-  return (
-    <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
-      <div style={{ maxWidth: 900, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game1QuadratureCountGame.contarCuadraturas}</div>
-        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 20 }}>
-          {T.mixTrainer.game1QuadratureCountGame.cuantasCuadraturasHayEntreA}
+  if (screen === 'menu' || screen === 'loading') {
+    return (
+      <GameFrame title={t.contarCuadraturas} width={620}>
+        <div className="pha-game-card">
+          {screen === 'loading' && <div style={{ color: colors.textDim, fontSize: 13 }}>{t.cargandoElTema}</div>}
+          {screen === 'menu' && (
+            <>
+              <div style={{ marginBottom: 20 }}>
+                <div className="pha-game-label">{t.track}</div>
+                {eligibleTracks === null && <div style={{ fontSize: 12, color: colors.textDim }}>{t.cargandoTemas}</div>}
+                {eligibleTracks !== null && eligibleTracks.length === 0 && <div style={{ fontSize: 12.5 }}>{t.noHayTemasQueSirvan}</div>}
+                {eligibleTracks !== null && eligibleTracks.length > 0 && (
+                  <Select aria-label={t.track} value={trackId} onChange={(e) => setTrackId(e.target.value)} style={{ width: '100%' }}>
+                    {eligibleTracks.map((track) => (
+                      <option key={track.id} value={track.id}>
+                        {track.name} — {artistLabel(track.artist)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
+              <Choices label={t.dificultad} options={DIFFICULTIES} value={difficulty} onChange={setDifficulty} format={(d) => DIFFICULTY_LABELS[d]} />
+              {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
+              <div className="pha-game-start">
+                <Button onClick={startGame} disabled={!trackId} kind="primary">{frame.empezar}</Button>
+                {highScore > 0 && <span className="pha-game-record">{t.recordEnEstaDificultad(highScore)}</span>}
+              </div>
+            </>
+          )}
         </div>
+      </GameFrame>
+    )
+  }
 
-        {screen === 'menu' && (
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 24 }}>
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game1QuadratureCountGame.tema}</div>
-              {eligibleTracks === null && <div style={{ fontSize: 12, color: colors.textDim }}>{T.mixTrainer.game1QuadratureCountGame.cargandoTemas}</div>}
-              {eligibleTracks !== null && eligibleTracks.length === 0 && (
-                <div style={{ fontSize: 12, color: colors.text }}>
-                  {T.mixTrainer.game1QuadratureCountGame.noHayTemasQueSirvan}
-                </div>
-              )}
-              {eligibleTracks !== null && eligibleTracks.length > 0 && (
-                <Select
-                  value={trackId}
-                  onChange={(e) => setTrackId(e.target.value)}
-                  style={{ background: colors.raised, border: `1px solid ${colors.buttonBorder}`, color: colors.text, fontSize: 13, padding: '8px 10px', borderRadius: 6, width: '100%' }}
-                >
-                  {eligibleTracks.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} — {artistLabel(t.artist)}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </div>
+  return (
+    <GameFrame title={t.contarCuadraturas} width={900}>
+      {question && deck && (
+        <>
+          <Status time={timeLeft} total={TIMER_SECONDS} low={3}>
+            <Count label={frame.puntos} value={screen === 'over' ? finalScore : score} data-points />
+            {praise && screen === 'playing' && <span key={score} className="pha-game-count"><Verdict ok>{frame.bien}</Verdict></span>}
+          </Status>
 
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game1QuadratureCountGame.dificultad}</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {DIFFICULTIES.map((d) => (
-                  <button
-                    key={d}
-                    onClick={() => setDifficulty(d)}
-                    style={{
-                      flex: '1 1 100px',
-                      padding: '10px 8px',
-                      borderRadius: 4,
-                      border: '1px solid ' + (difficulty === d ? colors.limeEdge : colors.buttonBorder),
-                      background: difficulty === d ? colors.lime : colors.raised,
-                      color: difficulty === d ? colors.onLime : colors.textDim,
-                      fontWeight: 700,
-                      fontSize: 12,
-                      letterSpacing: 0.5,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {DIFFICULTY_LABELS[d]}
-                  </button>
-                ))}
-              </div>
-              <div style={{ fontSize: 11, color: colors.textFaint, marginTop: 8 }}>
-                {T.mixTrainer.game1QuadratureCountGame.record}{DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: colors.text }}>{highScore}</strong>
-              </div>
-            </div>
-
-            {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
-
-            <Button
-              onClick={startGame}
-              disabled={!trackId}
-              kind="primary"
-            >
-              {T.mixTrainer.game1QuadratureCountGame.empezar}
-            </Button>
+          <div style={{ marginBottom: 20 }}>
+            <CDJScreen deck={deck} mode="threeBand" isMaster markers={markers} minimal />
           </div>
-        )}
 
-        {screen === 'loading' && <div style={{ color: colors.textDim }}>{T.mixTrainer.game1QuadratureCountGame.cargandoElTema}</div>}
-
-        {screen === 'playing' && question && real && deck && (
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 18 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ fontSize: 12, color: colors.textDim }}>
-                {T.mixTrainer.game1QuadratureCountGame.puntos2}<strong style={{ color: colors.text, fontSize: 16 }}>{score}</strong>
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 700, color: colors.text }}>
-                {T.mixTrainer.game1QuadratureCountGame.s(timeLeft.toFixed(1))}
-              </div>
-            </div>
-            <div style={{ height: 4, background: colors.raised, borderRadius: 2, marginBottom: 16, overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${Math.max(0, (timeLeft / TIMER_SECONDS) * 100)}%`, background: timeLeft <= 3 ? colors.text : colors.lime, transition: 'width 0.1s linear' }} />
-            </div>
-
-            <div style={{ marginBottom: 16 }}>
-              <CDJScreen deck={deck} mode="threeBand" isMaster markers={markers} minimal />
-            </div>
-
-            <div style={{ textAlign: 'center', fontSize: 15, marginBottom: 14 }}>{T.mixTrainer.game1QuadratureCountGame.cuantasCuadraturasHayEntreA}</div>
-
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
+          {screen === 'playing' && (
+            <div className="pha-game-result">
+              <label htmlFor="pha-count">{t.cuantasCuadraturasHayEntreA}</label>
               <input
+                id="pha-count"
                 ref={inputRef}
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
+                autoComplete="off"
                 value={input}
-                onChange={(e) => setInput(e.target.value.replace(/[^0-9]/g, ''))}
+                onChange={(e) => { setInput(e.target.value.replace(/[^0-9]/g, '')); setPraise(false) }}
                 onKeyDown={onInputKeyDown}
-                style={{ width: 100, fontSize: 22, textAlign: 'center', background: colors.raised, border: `1px solid ${colors.buttonBorder}`, color: colors.text, borderRadius: 6, padding: '8px 0' }}
+                style={{ width: 72, fontSize: 18, textAlign: 'center' }}
               />
-              <Button
-                onClick={submitAnswer}
-                kind="primary"
-              >
-                {T.mixTrainer.game1QuadratureCountGame.enter}
-              </Button>
+              <Button onClick={submitAnswer} kind="primary">{frame.contestar}</Button>
             </div>
-          </div>
-        )}
+          )}
 
-        {screen === 'gameover' && (
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 24, textAlign: 'center' }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: colors.text, marginBottom: 16 }}>{T.mixTrainer.game1QuadratureCountGame.finDelJuego}</div>
-            <div style={{ fontSize: 13, color: colors.textDim }}>{T.mixTrainer.game1QuadratureCountGame.puntos}</div>
-            <div style={{ fontSize: 36, fontWeight: 700, marginBottom: 12 }}>{finalScore}</div>
-            <div style={{ fontSize: 12, color: colors.textDim }}>
-              {T.mixTrainer.game1QuadratureCountGame.record}{DIFFICULTY_LABELS[difficulty]}): <strong style={{ color: colors.text }}>{highScore}</strong>
+          {screen === 'over' && (
+            <div data-gameover>
+              <div className="pha-game-result">
+                <span role="status">
+                  <Verdict ok={ending === 'done'}>
+                    {ending === 'wrong' ? t.eranPusiste(question.correctAnswer, input) : ending === 'timeout' ? t.seAcaboElTiempoEran(question.correctAnswer) : t.noQuedanPreguntas} {frame.terminasteCon(finalScore)}
+                  </Verdict>
+                </span>
+                <Button ref={againRef} onClick={startGame} onKeyDown={(e) => { if (e.repeat) e.preventDefault() }} kind="primary">{frame.otraVez}</Button>
+                <Button onClick={() => setScreen('menu')}>{frame.cambiarOpciones}</Button>
+              </div>
+              {highScore > 0 && <div className="pha-game-record" style={{ textAlign: 'center', marginTop: 10 }}>{t.recordEnEstaDificultad(highScore)}</div>}
             </div>
-            <div style={{ marginTop: 20, display: 'flex', gap: 10, justifyContent: 'center' }}>
-              <Button
-                onClick={startGame}
-                kind="primary"
-              >
-                {T.mixTrainer.game1QuadratureCountGame.reintentar}
-              </Button>
-              <Button
-                onClick={() => setScreen('menu')}
-
-              >
-                {T.mixTrainer.game1QuadratureCountGame.menu}
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+          )}
+        </>
+      )}
+    </GameFrame>
   )
 }

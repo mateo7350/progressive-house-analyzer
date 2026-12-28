@@ -48,6 +48,11 @@ import Verdict from '../../shared/Verdict'
 import { Notice } from '../../../app/Notice'
 import { Select } from '../../../app/ui/Select'
 import { Button } from '../../../app/ui/Button'
+import GameFrame, { Choices, Status } from '../../shared/GameFrame'
+import { useClock, useMarkKeys } from '../../shared/frameHooks'
+
+const t = T.mixTrainer.game3FreePivotEnergyGame
+const frame = T.mixTrainer.frame
 
 type Screen = 'menu' | 'loading' | 'pivot-a' | 'pivot-b' | 'select-launch' | 'reveal'
 
@@ -112,24 +117,18 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
   const stateRef = useRef({ dataA, dataB, pivotA, pivotB, selectedLaunchBeatTimeSeconds, timerSeconds, validWindowBeats })
   stateRef.current = { dataA, dataB, pivotA, pivotB, selectedLaunchBeatTimeSeconds, timerSeconds, validWindowBeats }
 
-  // Answer timer - only ticks during phase 3 ('select-launch'), and only
-  // while this game is the active one (see MixTrainerApp's pause fix).
-  useEffect(() => {
-    if (screen !== 'select-launch' || !active) return
-    const interval = setInterval(() => {
-      setTimeLeft((t) => {
-        const next = t - 0.1
-        if (next <= 0) {
-          setTimedOut(true)
-          finishRound(null)
-          return 0
-        }
-        return next
-      })
-    }, 100)
-    return () => clearInterval(interval)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, active])
+  // Answer timer - only ticks during phase 3 ('select-launch').
+  useClock(screen === 'select-launch' && active, screen, () => {
+    setTimeLeft((left) => {
+      const next = left - 0.1
+      if (next <= 0) {
+        setTimedOut(true)
+        finishRound(null)
+        return 0
+      }
+      return next
+    })
+  })
 
   async function startGame() {
     setMenuError(null)
@@ -240,6 +239,29 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
     finishRound(undefined)
   }
 
+  /** One position to the side of the mark: half a quadrature for a pivot, one beat for the launch (Shift: more). */
+  function stepMark(direction: 1 | -1, big: boolean) {
+    const s = stateRef.current
+    const move = (length: number, at: number, step: number) => Math.max(0, Math.min(length - 1, at < 0 ? 0 : at + direction * step))
+    if (screen === 'pivot-a' || screen === 'pivot-b') {
+      const a = screen === 'pivot-a'
+      const data = a ? s.dataA : s.dataB
+      if (!data) return
+      const list = a ? data.halfGrid.positions.filter(isPivotACandidate) : data.halfGrid.positions
+      const current = a ? s.pivotA : s.pivotB
+      const next = list[move(list.length, current ? list.findIndex((p) => p.beatIndex === current.beatIndex) : -1, big ? 2 : 1)]
+      if (next) (a ? setPivotA : setPivotB)(next)
+      return
+    }
+    if (!s.dataA) return
+    const times = s.dataA.beatGrid.beatTimesSeconds
+    const at = s.selectedLaunchBeatTimeSeconds == null ? -1 : times.indexOf(s.selectedLaunchBeatTimeSeconds)
+    setSelectedLaunchBeatTimeSeconds(times[move(times.length, at, big ? 16 : 1)] ?? null)
+  }
+
+  const marking = screen === 'pivot-a' || screen === 'pivot-b' || screen === 'select-launch'
+  useMarkKeys(marking && active, stepMark, () => (screen === 'pivot-a' ? confirmPivotA() : screen === 'pivot-b' ? confirmPivotB() : submitAnswer()))
+
   const idealLaunch = dataA && pivotA && pivotB ? computeIdealLaunchFromBeatIndex(pivotA, pivotB, dataA.halfGrid) : null
 
   const deckA = dataA ? realDeck(dataA.real, dataA.beatGrid.beatTimesSeconds, pivotA?.timeSeconds ?? 0) : null
@@ -259,262 +281,118 @@ export default function FreePivotEnergyGame({ active = true }: Props) {
 
   const lastResultValid = result ? isWithinValidWindow(result.errorBeats, validWindowBeats) : null
 
-  const BUCKET_LABEL: Record<string, string> = { exact: 'EXACT', oneBeat: T.mixTrainer.game3FreePivotEnergyGame.t1Beat, oneBar: T.mixTrainer.game3FreePivotEnergyGame.t1Bar, wrong: 'WRONG' }
-  const DIRECTION_COLOR: Record<string, string> = { RISE: colors.text, DROP: colors.text, NEUTRAL: colors.textDim, UNAVAILABLE: colors.textFaint }
+  const DIRECTION: Record<string, string> = { RISE: t.sube, DROP: t.baja, NEUTRAL: t.igual }
+  const signed = (value: number) => (value >= 0 ? '+' : '') + value.toFixed(1).replace('.', ',')
+  const plain = (value: number) => value.toFixed(1).replace('.', ',')
 
-  const phaseLabel: Record<Screen, string> = {
-    menu: '',
-    loading: '',
-    'pivot-a': T.mixTrainer.game3FreePivotEnergyGame.fase1ElegiElPivot,
-    'pivot-b': T.mixTrainer.game3FreePivotEnergyGame.fase2ElegiElPivot,
-    'select-launch': T.mixTrainer.game3FreePivotEnergyGame.fase3ElegiDondeLanzar,
-    reveal: T.mixTrainer.game3FreePivotEnergyGame.resultado,
-  }
-
-  return (
-    <div style={{ minHeight: '100vh', background: colors.bg, color: colors.text, padding: '28px 24px 40px', boxSizing: 'border-box' }}>
-      <div style={{ maxWidth: 1500, margin: '0 auto' }}>
-        <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>{T.mixTrainer.game3FreePivotEnergyGame.pivotLibreYEnergia}</div>
-        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 20 }}>{T.mixTrainer.game3FreePivotEnergyGame.autosyncActivadoElegiTusPropios}</div>
-
-        {screen === 'menu' && (
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 24, maxWidth: 640 }}>
-            {eligibleTracks === null && <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 18 }}>{T.mixTrainer.game3FreePivotEnergyGame.cargandoTemas}</div>}
-            {eligibleTracks !== null && eligibleTracks.length < 2 && (
-              <div style={{ fontSize: 12, color: colors.text, marginBottom: 18 }}>
-                {T.mixTrainer.game3FreePivotEnergyGame.noHaySuficientesTemasQue}
-              </div>
-            )}
-            {eligibleTracks !== null && eligibleTracks.length >= 2 && (
-              <>
-                <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game3FreePivotEnergyGame.temaA}</div>
-                  <Select
-                    value={trackAId}
-                    onChange={(e) => setTrackAId(e.target.value)}
-                    style={{ background: colors.raised, border: `1px solid ${colors.buttonBorder}`, color: colors.text, fontSize: 13, padding: '8px 10px', borderRadius: 6, width: '100%' }}
-                  >
-                    {eligibleTracks.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name} — {artistLabel(t.artist)}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game3FreePivotEnergyGame.temaB}</div>
-                  <Select
-                    value={trackBId}
-                    onChange={(e) => setTrackBId(e.target.value)}
-                    style={{ background: colors.raised, border: `1px solid ${colors.buttonBorder}`, color: colors.text, fontSize: 13, padding: '8px 10px', borderRadius: 6, width: '100%' }}
-                  >
-                    {eligibleTracks.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name} — {artistLabel(t.artist)}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </>
-            )}
-
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game3FreePivotEnergyGame.tiempoParaLanzarFase3}</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {TIMER_OPTIONS_SECONDS.map((secs) => (
-                  <button
-                    key={secs}
-                    onClick={() => setTimerSeconds(secs)}
-                    style={{
-                      flex: '1 1 80px',
-                      padding: '10px 8px',
-                      borderRadius: 4,
-                      border: '1px solid ' + (timerSeconds === secs ? colors.limeEdge : colors.buttonBorder),
-                      background: timerSeconds === secs ? colors.lime : colors.raised,
-                      color: timerSeconds === secs ? colors.onLime : colors.textDim,
-                      fontWeight: 700,
-                      fontSize: 12,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {T.mixTrainer.game3FreePivotEnergyGame.s2(secs)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ fontSize: 11, color: colors.textDim, letterSpacing: 1, marginBottom: 6 }}>{T.mixTrainer.game3FreePivotEnergyGame.toleranciaVentanaValida}</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {VALID_WINDOW_OPTIONS_BEATS.map((beats) => (
-                  <button
-                    key={beats}
-                    onClick={() => setValidWindowBeats(beats)}
-                    style={{
-                      flex: '1 1 80px',
-                      padding: '10px 8px',
-                      borderRadius: 4,
-                      border: '1px solid ' + (validWindowBeats === beats ? colors.limeEdge : colors.buttonBorder),
-                      background: validWindowBeats === beats ? colors.lime : colors.raised,
-                      color: validWindowBeats === beats ? colors.onLime : colors.textDim,
-                      fontWeight: 700,
-                      fontSize: 12,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {T.mixTrainer.game3FreePivotEnergyGame.pulso(beats)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
-            <Button
-              onClick={startGame}
-              disabled={!trackAId || !trackBId}
-              kind="primary"
-            >
-              {T.mixTrainer.game3FreePivotEnergyGame.empezar}
-            </Button>
-          </div>
-        )}
-
-        {screen === 'loading' && <div style={{ color: colors.textDim }}>{T.mixTrainer.game3FreePivotEnergyGame.cargandoLosDosTemas}</div>}
-
-        {screen !== 'menu' && screen !== 'loading' && deckA && deckB && (
-          <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 18 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ fontSize: 13, color: colors.textDim, fontWeight: 700 }}>{phaseLabel[screen]}</div>
-              {screen === 'select-launch' && (
-                <div style={{ fontSize: 22, fontWeight: 700, color: colors.text }}>
-                  {T.mixTrainer.game3FreePivotEnergyGame.s(timeLeft.toFixed(1))}
+  if (screen === 'menu' || screen === 'loading') {
+    const picker = (label: string, value: string, onChange: (id: string) => void) => (
+      <div style={{ flex: '1 1 250px', minWidth: 0 }}>
+        <div className="pha-game-label">{label}</div>
+        <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} style={{ width: '100%' }}>
+          {(eligibleTracks ?? []).map((track) => (
+            <option key={track.id} value={track.id}>
+              {track.name} — {artistLabel(track.artist)}
+            </option>
+          ))}
+        </Select>
+      </div>
+    )
+    return (
+      <GameFrame title={t.pivotLibre} width={620}>
+        <div className="pha-game-card">
+          {screen === 'loading' && <div style={{ color: colors.textDim, fontSize: 13 }}>{t.cargandoLosDosTemas}</div>}
+          {screen === 'menu' && (
+            <>
+              <div style={{ fontSize: 13, color: colors.textDim, marginBottom: 20, lineHeight: 1.5 }}>{t.elegiVos}</div>
+              {eligibleTracks === null && <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 20 }}>{t.cargandoTemas}</div>}
+              {eligibleTracks !== null && eligibleTracks.length < 2 && <div style={{ fontSize: 12.5, marginBottom: 20 }}>{t.noHaySuficientesTemasQue}</div>}
+              {eligibleTracks !== null && eligibleTracks.length >= 2 && (
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+                  {picker(t.trackA, trackAId, setTrackAId)}
+                  {picker(t.trackB, trackBId, setTrackBId)}
                 </div>
               )}
+              <Choices label={t.tiempoParaLanzar} options={TIMER_OPTIONS_SECONDS} value={timerSeconds} onChange={setTimerSeconds} format={(s) => frame.s(String(s))} />
+              <Choices label={frame.margen} options={VALID_WINDOW_OPTIONS_BEATS} value={validWindowBeats} onChange={setValidWindowBeats} format={(b) => (b === 0 ? frame.exacto : frame.pulsos(b))} />
+              {menuError && <Notice kind="error" style={{ fontSize: 12, marginBottom: 12 }}>{menuError}</Notice>}
+              <Button onClick={startGame} disabled={!trackAId || !trackBId} kind="primary">{frame.empezar}</Button>
+            </>
+          )}
+        </div>
+      </GameFrame>
+    )
+  }
+
+  const step = screen === 'pivot-a' ? 1 : screen === 'pivot-b' ? 2 : 3
+  const stepName = { 'pivot-a': t.elegiElPivotA, 'pivot-b': t.elegiElPivotB, 'select-launch': t.elLanzamiento, reveal: t.resultado }[screen]
+  const pointerA = screen === 'pivot-a' ? handlePivotAPointer : screen === 'select-launch' ? handleLaunchPointer : undefined
+
+  return (
+    <GameFrame title={t.pivotLibre} width={1500}>
+      {deckA && deckB && (
+        <>
+          <Status time={screen === 'select-launch' ? timeLeft : null} total={timerSeconds} low={3}>
+            {screen !== 'reveal' && <span className="pha-game-count">{t.fase(step)}</span>}
+            <span style={{ fontSize: 14, fontWeight: 700 }}>{stepName}</span>
+          </Status>
+
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
+            <div style={{ flex: '1 1 600px', minWidth: 0 }}>
+              <CDJScreen deck={deckA} mode="threeBand" isMaster markers={markersA} minimal onOverviewPointer={pointerA} />
             </div>
-            {screen === 'select-launch' && (
-              <div style={{ height: 4, background: colors.raised, borderRadius: 2, marginBottom: 16, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${Math.max(0, (timeLeft / timerSeconds) * 100)}%`, background: timeLeft <= 3 ? colors.text : colors.lime, transition: 'width 0.1s linear' }} />
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
-              <div style={{ flex: '1 1 640px' }}>
-                <CDJScreen
-                  deck={deckA}
-                  mode="threeBand"
-                  isMaster
-                  markers={markersA}
-                  minimal
-                  onOverviewPointer={screen === 'pivot-a' ? handlePivotAPointer : screen === 'select-launch' ? handleLaunchPointer : undefined}
-                />
-              </div>
-              <div style={{ flex: '1 1 640px' }}>
-                <CDJScreen deck={deckB} mode="threeBand" isMaster={false} markers={markersB} minimal onOverviewPointer={screen === 'pivot-b' ? handlePivotBPointer : undefined} />
-              </div>
+            <div style={{ flex: '1 1 600px', minWidth: 0 }}>
+              <CDJScreen deck={deckB} mode="threeBand" isMaster={false} markers={markersB} minimal onOverviewPointer={screen === 'pivot-b' ? handlePivotBPointer : undefined} />
             </div>
-
-            {screen === 'pivot-a' && (
-              <div style={{ textAlign: 'center' }}>
-                <Button
-                  onClick={confirmPivotA}
-                  disabled={!pivotA}
-                  kind="primary"
-                >
-                  {T.mixTrainer.game3FreePivotEnergyGame.confirmarPivotA}
-                </Button>
-              </div>
-            )}
-
-            {screen === 'pivot-b' && (
-              <div style={{ textAlign: 'center' }}>
-                <Button
-                  onClick={confirmPivotB}
-                  disabled={!pivotB}
-                  kind="primary"
-                >
-                  {T.mixTrainer.game3FreePivotEnergyGame.confirmarPivotB}
-                </Button>
-              </div>
-            )}
-
-            {screen === 'select-launch' && (
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 13, color: colors.textDim, marginBottom: 12 }}>{T.mixTrainer.game3FreePivotEnergyGame.haceClicOArrastraSobre}</div>
-                <Button
-                  onClick={submitAnswer}
-                  disabled={selectedLaunchBeatTimeSeconds == null}
-                  kind="primary"
-                >
-                  {T.mixTrainer.game3FreePivotEnergyGame.enviar}
-                </Button>
-              </div>
-            )}
-
-            {screen === 'reveal' && (
-              <div>
-                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 18 }}>
-                  <div style={{ flex: '1 1 320px', background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 16 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: colors.textDim, marginBottom: 10 }}>{T.mixTrainer.game3FreePivotEnergyGame.tiempos}</div>
-                    {timedOut || !result ? (
-                      <div style={{ color: colors.text, fontSize: 13 }}>{T.mixTrainer.game3FreePivotEnergyGame.sinTiempoNoLanzasteA}</div>
-                    ) : (
-                      <>
-                        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 4 }}>
-                          {T.mixTrainer.game3FreePivotEnergyGame.lanzamientoIdeal}<strong>{T.mixTrainer.game3FreePivotEnergyGame.s(idealLaunch ? idealLaunch.timeSeconds.toFixed(2) : '—')}</strong>
-                        </div>
-                        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 4 }}>
-                          {T.mixTrainer.game3FreePivotEnergyGame.tuLanzamiento}<strong>{T.mixTrainer.game3FreePivotEnergyGame.s(result.snappedBeatTimeSeconds.toFixed(2))}</strong>
-                        </div>
-                        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 8 }}>
-                          {T.mixTrainer.game3FreePivotEnergyGame.error}<strong>{T.mixTrainer.game3FreePivotEnergyGame.beats(result.errorBeats >= 0 ? '+' : '', result.errorBeats.toFixed(2))}</strong>
-                        </div>
-                        <div style={{ fontSize: 14, fontWeight: 700, }}>{BUCKET_LABEL[result.bucket]}</div>
-                        <div style={{ fontSize: 12, marginTop: 4 }}>
-                          <Verdict ok={!!lastResultValid}>{lastResultValid ? T.mixTrainer.game3FreePivotEnergyGame.validoBeat(validWindowBeats) : T.mixTrainer.game3FreePivotEnergyGame.fueraDeToleranciaBeat(validWindowBeats)}</Verdict>
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  <div style={{ flex: '1 1 320px', background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 10, padding: 16 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: colors.textDim, marginBottom: 10 }}>{T.mixTrainer.game3FreePivotEnergyGame.continuidadDeEnergia}</div>
-                    {!energyResult || energyResult.direction === 'UNAVAILABLE' ? (
-                      <div style={{ color: colors.textFaint, fontSize: 13 }}>{T.mixTrainer.game3FreePivotEnergyGame.sinDatosDeEnergia}</div>
-                    ) : (
-                      <>
-                        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 4 }}>
-                          {T.mixTrainer.game3FreePivotEnergyGame.aAntes}<strong>{T.mixTrainer.game3FreePivotEnergyGame.dbfs(energyResult.beforeDbfs!.toFixed(2))}</strong>
-                        </div>
-                        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 8 }}>
-                          {T.mixTrainer.game3FreePivotEnergyGame.bDespues}<strong>{T.mixTrainer.game3FreePivotEnergyGame.dbfs(energyResult.afterDbfs!.toFixed(2))}</strong>
-                        </div>
-                        <div style={{ fontSize: 12, color: colors.textDim, marginBottom: 4 }}>{T.mixTrainer.game3FreePivotEnergyGame.diferencia}</div>
-                        <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>
-                          {T.mixTrainer.game3FreePivotEnergyGame.db(energyResult.deltaDb! >= 0 ? '+' : '', energyResult.deltaDb!.toFixed(2))}
-                        </div>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: DIRECTION_COLOR[energyResult.direction] }}>{energyResult.direction}</div>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                <div style={{ textAlign: 'center', display: 'flex', gap: 10, justifyContent: 'center' }}>
-                  <Button onClick={newRound} kind="primary">
-                    {T.mixTrainer.game3FreePivotEnergyGame.nuevaRonda}
-                  </Button>
-                  <Button
-                    onClick={() => setScreen('menu')}
-
-                  >
-                    {T.mixTrainer.game3FreePivotEnergyGame.cambiarTemas}
-                  </Button>
-                </div>
-              </div>
-            )}
           </div>
-        )}
-      </div>
-    </div>
+
+          {screen !== 'reveal' && (
+            <div className="pha-game-result">
+              <span style={{ fontWeight: 600, color: colors.textDim }}>{screen === 'pivot-a' ? t.tocaA : screen === 'pivot-b' ? t.tocaB : t.tocaLanzamiento}</span>
+              {screen === 'pivot-a' && <Button onClick={confirmPivotA} disabled={!pivotA} kind="primary">{t.confirmarPivotA}</Button>}
+              {screen === 'pivot-b' && <Button onClick={confirmPivotB} disabled={!pivotB} kind="primary">{t.confirmarPivotB}</Button>}
+              {screen === 'select-launch' && <Button onClick={submitAnswer} disabled={selectedLaunchBeatTimeSeconds == null} kind="primary">{t.lanzarAca}</Button>}
+            </div>
+          )}
+
+          {screen === 'reveal' && (
+            <div data-gameover>
+              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', marginBottom: 16 }}>
+                <div className="pha-game-card" style={{ flex: '1 1 280px', maxWidth: 420, padding: 16, fontSize: 12.5, lineHeight: 1.8 }}>
+                  <div className="pha-game-label">{t.tiempo}</div>
+                  {timedOut || !result ? (
+                    <Verdict ok={false}>{t.sinTiempoNoLanzasteA}</Verdict>
+                  ) : (
+                    <>
+                      <div style={{ fontSize: 14, fontWeight: 700 }}><Verdict ok={!!lastResultValid}>{lastResultValid ? t.validoBeat(validWindowBeats) : t.fueraDeToleranciaBeat(validWindowBeats)}</Verdict></div>
+                      {Math.round(Math.abs(result.errorBeats)) > 0 && <div>{T.mixTrainer.game2PivotMatchGame.lanzaste(Math.round(Math.abs(result.errorBeats)), result.errorBeats < 0)}</div>}
+                      <div style={{ color: colors.textDim }}>{t.lanzamientoIdeal}{idealLaunch && frame.s(plain(idealLaunch.timeSeconds))}</div>
+                      <div style={{ color: colors.textDim }}>{t.tuLanzamiento}{frame.s(plain(result.snappedBeatTimeSeconds))}</div>
+                    </>
+                  )}
+                </div>
+                <div className="pha-game-card" style={{ flex: '1 1 280px', maxWidth: 420, padding: 16, fontSize: 12.5, lineHeight: 1.8 }}>
+                  <div className="pha-game-label">{t.energia}</div>
+                  {!energyResult || energyResult.direction === 'UNAVAILABLE' ? (
+                    <div style={{ color: colors.textFaint }}>{t.sinDatosDeEnergia}</div>
+                  ) : (
+                    <>
+                      <div style={{ fontSize: 14, fontWeight: 700 }}>{DIRECTION[energyResult.direction]}</div>
+                      <div style={{ color: colors.textDim }}>{t.aAntes}{t.dbfs(plain(energyResult.beforeDbfs!))}</div>
+                      <div style={{ color: colors.textDim }}>{t.bDespues}{t.dbfs(plain(energyResult.afterDbfs!))}</div>
+                      <div style={{ color: colors.textDim }}>{t.diferencia}{t.db(signed(energyResult.deltaDb!))}</div>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="pha-game-result">
+                <Button onClick={newRound} kind="primary">{t.otraRonda}</Button>
+                <Button onClick={() => setScreen('menu')}>{t.cambiarTracks}</Button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </GameFrame>
   )
 }

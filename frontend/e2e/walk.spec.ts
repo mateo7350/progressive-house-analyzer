@@ -147,7 +147,13 @@ for (const game of COLOR_GAMES) {
     const swatch = async (): Promise<string> => (await page.locator('[data-swatch]').getAttribute('data-swatch'))!
     const streak = page.locator('[data-streak]')
     const lives = page.locator('[data-lives]')
-    const confirm = button(page, 'CONFIRMAR')
+    const confirm = button(page, 'Contestar')
+    const back = page.getByRole('button', { name: 'Entrenamiento', exact: true }).last()
+    const pick = (group: string, name: string): Promise<void> => page.getByRole('group', { name: group }).getByRole('button', { name, exact: true }).click()
+    const time = (name: string): Promise<void> => pick('Tiempo por pregunta', name)
+    const chances = (name: string): Promise<void> => pick('Vidas', name)
+    const clock = page.locator('[data-clock]')
+    const over = page.locator('[data-gameover]')
     const answer = async (right: boolean): Promise<string> => {
       await expect(confirm).toBeEnabled({ timeout: 5000 })
       const base = await swatch()
@@ -157,15 +163,15 @@ for (const game of COLOR_GAMES) {
     }
 
     // no time limit, 3 lives
-    await button(page, 'Sin límite').click(); await button(page, '3').click(); await button(page, 'EMPEZAR').click()
+    await time('Sin límite'); await chances('3'); await button(page, 'Empezar').click()
     await expect(page.locator('[data-glossary]'), 'the answers are not on screen while playing').toHaveCount(0)
-    await expect(page.getByText(/^\d+\.\ds$/)).toHaveCount(0)
+    await expect(clock).toHaveCount(0)
     await expect(lives).toHaveAttribute('data-lives', '3')
     const first = await answer(true)
     await expect(streak).toHaveText('1')
     if (game.title === 'Colores compatibles') {
-      await expect(page.locator('button[data-option]', { hasText: /Compatible ·/ })).toHaveCount(3)
-      await expect(page.locator('button[data-option]', { hasText: /No compatible ·/ })).toHaveCount(3)
+      await expect(page.locator('button[data-option]', { hasText: /Va: / })).toHaveCount(3)
+      await expect(page.locator('button[data-option]', { hasText: /No va: / })).toHaveCount(3)
     }
     await expect(confirm).toBeEnabled({ timeout: 5000 })
     expect(await swatch(), 'the next question is another colour').not.toBe(first)
@@ -174,38 +180,77 @@ for (const game of COLOR_GAMES) {
     await expect(lives).toHaveAttribute('data-lives', '2')
 
     // leaving and coming back keeps what was chosen and the record; no lives limit = no hearts
-    await button(page, 'Salir del ejercicio').click()
+    await back.click()
+    await expect(page.locator('button', { hasText: game.title })).toContainText('Mejor racha 1')
     await page.locator('button', { hasText: game.title }).click()
-    await expect(page.getByText('Mejor racha: 1')).toBeVisible()
-    await button(page, 'EMPEZAR').click()
+    await expect(page.getByText('Tu récord: 1')).toBeVisible()
+    await button(page, 'Empezar').click()
     await expect(lives).toHaveAttribute('data-lives', '3')
-    await expect(page.getByText(/^\d+\.\ds$/)).toHaveCount(0)
-    await button(page, 'Salir del ejercicio').click()
+    await expect(clock).toHaveCount(0)
+    await back.click()
     await page.locator('button', { hasText: game.title }).click()
-    await button(page, 'Ilimitado').click(); await button(page, 'EMPEZAR').click()
+    await chances('Sin límite'); await button(page, 'Empezar').click()
     await expect(lives).toHaveCount(0)
     await answer(false)
     await expect(confirm).toBeEnabled({ timeout: 5000 })
 
     // 1 life and 5 seconds: not answering ends the game
-    await button(page, 'Salir del ejercicio').click()
+    await back.click()
     await page.locator('button', { hasText: game.title }).click()
-    await button(page, '1').click(); await button(page, '5s').click(); await button(page, 'EMPEZAR').click()
-    await expect(page.getByText(/^\d+\.\ds$/)).toBeVisible()
+    await chances('1'); await time('5 s'); await button(page, 'Empezar').click()
+    await expect(clock).toHaveText(/^\d+,\d s$/)
     await expect(page.getByText('¡Se acabó el tiempo!')).toBeVisible({ timeout: 8000 })
-    await expect(page.getByText('FIN DEL JUEGO')).toBeVisible({ timeout: 5000 })
-    await button(page, 'JUGAR DE NUEVO').click()
+    await expect(over).toBeVisible({ timeout: 5000 })
+    await button(page, 'Otra vez').click()
     await expect(lives).toHaveAttribute('data-lives', '1')
     await answer(false)
-    await expect(page.getByText('FIN DEL JUEGO')).toBeVisible({ timeout: 5000 })
-    await button(page, 'CONFIGURACIÓN').click()
+    await expect(over).toBeVisible({ timeout: 5000 })
+    await button(page, 'Cambiar opciones').click()
     await expect(page.locator('[data-glossary]')).toBeVisible()
 
-    await button(page, 'Salir del ejercicio').click()
+    await back.click()
     await expect(page.getByRole('heading', { name: 'Entrenamiento' })).toBeVisible()
     expect(await w.check()).toEqual([])
   })
 }
+
+// ---- the three games on real tracks, played with the keyboard: one Enter answers once and the result stays on screen ----
+const openGame = async (page: Page, title: string): Promise<void> => {
+  await page.goto(`${BASE}/app.html`, { waitUntil: 'domcontentloaded' })
+  await nav(page, 'Entrenamiento').click()
+  await page.locator('button', { hasText: title }).click()
+}
+
+test('Entrenamiento · «Contar cuadraturas»: a wrong answer with Enter shows the result and waits', async ({ page }) => {
+  const w = watch(page)
+  await openGame(page, 'Contar cuadraturas')
+  await button(page, 'Empezar').click()
+  await page.locator('#pha-count').fill('999')
+  await page.keyboard.press('Enter')
+  const over = page.locator('[data-gameover]')
+  await expect(over).toContainText('pusiste 999')
+  await page.waitForTimeout(800)
+  await expect(over, 'the same Enter did not start another round').toContainText('pusiste 999')
+  await expect(button(page, 'Otra vez')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#pha-count')).toBeFocused()
+  expect(await w.check()).toEqual([])
+})
+
+test('Entrenamiento · «Calzar el pivot»: arrows mark, Enter launches once and the result waits', async ({ page }) => {
+  await openGame(page, 'Calzar el pivot')
+  await button(page, 'Empezar').click()
+  const launch = button(page, 'Lanzar acá')
+  await expect(launch).toBeDisabled({ timeout: 90_000 })
+  await page.keyboard.press('ArrowRight')
+  await expect(launch).toBeEnabled()
+  await page.keyboard.press('Enter')
+  const next = page.getByRole('button', { name: /^(Siguiente|Otra vez)$/ })
+  await expect(next).toBeFocused()
+  await page.waitForTimeout(800)
+  await expect(next, 'the same Enter did not go on by itself').toBeVisible()
+  await expect(launch).toHaveCount(0)
+})
 
 // ---- «Planificar una mezcla» and its section editor: every control has an effect ------------------------------------
 /** Clicks a waveform overview at a fraction of its width. */
@@ -233,24 +278,23 @@ test('Entrenamiento · «Planificar una mezcla»: every step, the booth, the mem
   }
   expect(withCues.length, 'two tracks with a plan').toBe(2)
   await a.selectOption(withCues[0]!); await b.selectOption(withCues[1]!)
-  await button(page, 'Empezar').click()
-  const cuesToggle = page.getByRole('checkbox', { name: 'Mostrar memory cues' })
+  const cuesToggle = page.getByRole('checkbox', { name: 'Cues', exact: true })
   await expect(cuesToggle).toBeChecked()
   await button(page, 'Empezar').click()
 
   const canvas = (i: number): Locator => page.locator('canvas').nth(i)
   const legend = page.locator('[data-cue-legend]')
-  await expect(page.getByRole('heading', { name: 'Marcá los Pivot' })).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByText('Tocá la vista general de cada track para poner su pivot')).toBeVisible({ timeout: 120_000 })
   await expect(legend).toContainText('G/D · Em/Bm')
-  const confirmPivot = button(page, 'Confirmar Pivot')
+  const confirmPivot = button(page, 'Confirmar pivots')
   await expect(confirmPivot).toBeDisabled()
   await clickAt(canvas(1), 0.4); await clickAt(canvas(3), 0.3)
   await confirmPivot.click()
 
   await button(page, '← Volver').click()
-  await expect(page.getByRole('heading', { name: 'Marcá los Pivot' })).toBeVisible()
+  await expect(page.getByText('Tocá la vista general de cada track para poner su pivot')).toBeVisible()
   await confirmPivot.click()
-  const send = button(page, 'ENVIAR')
+  const send = button(page, 'Enviar')
   await expect(send).toBeDisabled()
   await clickAt(canvas(1), 0.2)
   await page.locator('input[type="number"]').fill('4')
@@ -336,10 +380,9 @@ test('Entrenamiento · «Planificar una mezcla»: every step, the booth, the mem
   await expect(a).toBeVisible()
 
   // without the cue guidance there is no cue legend (and no cue on the waveforms)
-  await button(page, 'Empezar').click()
   await cuesToggle.uncheck()
   await button(page, 'Empezar').click()
-  await expect(page.getByRole('heading', { name: 'Marcá los Pivot' })).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByText('Tocá la vista general de cada track para poner su pivot')).toBeVisible({ timeout: 120_000 })
   await expect(legend).toHaveCount(0)
   expect(await w.check()).toEqual([])
 })

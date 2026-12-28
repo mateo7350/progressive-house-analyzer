@@ -60,6 +60,7 @@ import type { HalfQuadraturePosition } from '../../../data/halfQuadratureGridDat
 import type { Section, MatchLink, Phase, TrackSide, FullMixPlan } from './fullMixPlanningTypes'
 import { emptyMixPlan } from './fullMixPlanningTypes'
 import CueLegend, { cueHex } from '../../shared/CueLegend'
+import GameFrame from '../../shared/GameFrame'
 import BoothMixer, { type BoothSection, type BoothConnection } from './BoothMixer'
 import { waveMarker, colors, FONT_UI } from '../../../app/theme'
 import { T } from '../../../texts'
@@ -80,7 +81,7 @@ import { Button } from '../../../app/ui/Button'
 // is the pre-exercise visual-aids setup, shown once after track selection.
 // 'pivot' (this revision) replaces the old separate 'pivot-a'/'pivot-b'
 // screens - both decks are interactive together, one Confirm commits both.
-type Screen = 'menu' | 'guidance' | 'loading' | 'pivot' | 'play' | 'close' | 'sections' | 'plan-complete' | 'mix-map' | 'reveal'
+type Screen = 'menu' | 'loading' | 'pivot' | 'play' | 'close' | 'sections' | 'plan-complete' | 'mix-map' | 'reveal'
 
 /** Visibility-only difficulty/guidance toggles (this revision). These
  * NEVER affect snaps, scoring, ideal Play, tolerances, PRE/POST sums,
@@ -238,7 +239,30 @@ interface Props {
   active?: boolean
 }
 
-export default function FullMixPlanningGame({ active: _active = true }: Props) {
+const STEPS = [T.mixTrainer.game4FullMixPlanningGame.pasoTracks, T.mixTrainer.game4FullMixPlanningGame.pasoPivots, T.mixTrainer.game4FullMixPlanningGame.pasoLaMezcla]
+
+/** Where the exercise is: the two tracks, their pivots, then the mix itself. */
+function Steps({ at }: { at: number }) {
+  return (
+    <ol style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, listStyle: 'none', padding: 0, margin: '0 auto 16px', maxWidth: 620 }}>
+      {STEPS.map((name, i) => (
+        <li key={name} aria-current={i === at ? 'step' : undefined} style={{ borderTop: `3px solid ${i === at ? colors.text : i < at ? colors.stepDone : colors.rail}`, paddingTop: 8, fontSize: 12, fontWeight: 700, color: i === at ? colors.text : colors.textFaint }}>
+          {name}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+export default function FullMixPlanningGame(props: Props) {
+  return (
+    <GameFrame title={T.mixTrainer.game4FullMixPlanningGame.planificarUnaMezcla}>
+      <FullMixPlanner {...props} />
+    </GameFrame>
+  )
+}
+
+function FullMixPlanner({ active: _active = true }: Props) {
   const [screen, setScreen] = useState<Screen>('menu')
   // Eligible = has real Rekordbox ANLZ waveform data (see
   // fullMixPlanningData.ts's ELIGIBILITY note) - checked live on mount, not
@@ -326,20 +350,12 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   const [mixSteps, setMixSteps] = useState<MixStepDraft[]>([])
   const [mixMapError, setMixMapError] = useState<string | null>(null)
 
-  // Menu's "Start" only validates track selection and moves to the new
-  // guidance/visual-aids setup screen - it does not load track data yet
-  // (that still happens in startGame, now triggered from guidance's own
-  // "Start Game" button).
-  function goToGuidanceSetup() {
+  async function startGame() {
     if (trackAId === trackBId) {
       setMenuError(T.mixTrainer.game4FullMixPlanningGame.elTemaAYEl)
       return
     }
     setMenuError(null)
-    setScreen('guidance')
-  }
-
-  async function startGame() {
     setScreen('loading')
     const [a, b] = await Promise.all([loadFullMixTrackData(trackAId), loadFullMixTrackData(trackBId)])
     if (!a || !b) {
@@ -601,100 +617,55 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   }
 
   if (screen === 'menu') {
+    const t = T.mixTrainer.game4FullMixPlanningGame
     if (eligibleTracks === null) {
-      return <div style={{ padding: 24, color: colors.textDim }}>{T.mixTrainer.game4FullMixPlanningGame.revisandoQueTemasSirvenHace}</div>
+      return <div style={{ color: colors.textDim, fontSize: 13, textAlign: 'center' }}>{t.revisandoQueTemasSirvenHace}</div>
     }
     if (eligibleTracks.length < 2) {
-      return (
-        <div style={{ padding: 24, color: colors.text, maxWidth: 640 }}>
-          <h2>{T.mixTrainer.game4FullMixPlanningGame.planificarUnaMezcla}</h2>
-          <p style={{ fontSize: 13, color: colors.text }}>
-            {T.mixTrainer.game4FullMixPlanningGame.noHaySuficientesTemasDe(eligibleTracks.length)}
-          </p>
-        </div>
-      )
+      return <div className="pha-game-card" style={{ maxWidth: 620, margin: '0 auto', fontSize: 13 }}>{t.noHaySuficientesTemasDe(eligibleTracks.length)}</div>
     }
-    return (
-      <div style={{ padding: 24, color: colors.text, maxWidth: 640 }}>
-        <h2>{T.mixTrainer.game4FullMixPlanningGame.planificarUnaMezcla}</h2>
-        <p style={{ fontSize: 12, color: colors.textDim }}>
-          {T.mixTrainer.game4FullMixPlanningGame.temaAElQueSale}
-        </p>
-        <div style={{ display: 'flex', gap: 16, marginBottom: 16 }}>
-          <label>
-            {T.mixTrainer.game4FullMixPlanningGame.temaA}
-            <Select value={trackAId} onChange={(e) => setTrackAId(e.target.value)} style={{ display: 'flex', marginTop: 4 }}>
-              {eligibleTracks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label>
-            {T.mixTrainer.game4FullMixPlanningGame.temaB}
-            <Select value={trackBId} onChange={(e) => setTrackBId(e.target.value)} style={{ display: 'flex', marginTop: 4 }}>
-              {eligibleTracks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-        </div>
-        {menuError && <Notice kind="error" style={{ marginBottom: 12 }}>{menuError}</Notice>}
-        <Button onClick={goToGuidanceSetup} kind="primary">
-          {T.mixTrainer.game4FullMixPlanningGame.empezar}
-        </Button>
+    const picker = (label: string, value: string, onChange: (id: string) => void) => (
+      <div style={{ flex: '1 1 250px', minWidth: 0 }}>
+        <div className="pha-game-label">{label}</div>
+        <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} style={{ width: '100%' }}>
+          {eligibleTracks.map((track) => (
+            <option key={track.id} value={track.id}>
+              {track.name}
+            </option>
+          ))}
+        </Select>
       </div>
     )
-  }
-
-  // Guidance/visual-aids setup (this revision) - visibility-only toggles,
-  // chosen once before the exercise begins. Never affects snaps/scoring/
-  // ideal Play/tolerances/PRE-POST sums/Sections/loops/matching/Ground
-  // Truth (Game4GuidanceSettings' own docstring), and never applies to
-  // Memory Test, which stays 100% abstract regardless (§20.2).
-  if (screen === 'guidance') {
-    function toggle(key: keyof Game4GuidanceSettings) {
-      setGuidance((prev) => ({ ...prev, [key]: !prev[key] }))
-    }
+    const aids: [keyof Game4GuidanceSettings, string][] = [['showPivotMarkers', t.ayudaPivot], ['showPlayMarker', t.ayudaPlay], ['showCloseMarker', t.ayudaClose], ['showMemoryCues', t.ayudaCues], ['showQuadratureGuides', t.ayudaGuias]]
     return (
-      <div style={{ padding: 24, color: colors.text, maxWidth: 640 }}>
-        <h2>{T.mixTrainer.game4FullMixPlanningGame.opcionesDelEjercicio}</h2>
-        <p style={{ fontSize: 12, color: colors.textDim }}>
-          {T.mixTrainer.game4FullMixPlanningGame.lasAyudasVisualesSoloCambian}
-        </p>
-        <div style={{ fontSize: 13, fontWeight: 700, margin: '16px 0 8px' }}>{T.mixTrainer.game4FullMixPlanningGame.ayudasVisuales}</div>
-        <label style={{ display: 'block', marginBottom: 8 }}>
-          <Checkbox checked={guidance.showPivotMarkers} onChange={() => toggle('showPivotMarkers')} />{T.mixTrainer.game4FullMixPlanningGame.dejarALaVistaLas}
-        </label>
-        <label style={{ display: 'block', marginBottom: 8 }}>
-          <Checkbox checked={guidance.showPlayMarker} onChange={() => toggle('showPlayMarker')} />{T.mixTrainer.game4FullMixPlanningGame.dejarALaVistaLa2}
-        </label>
-        <label style={{ display: 'block', marginBottom: 8 }}>
-          <Checkbox checked={guidance.showCloseMarker} onChange={() => toggle('showCloseMarker')} />{T.mixTrainer.game4FullMixPlanningGame.dejarALaVistaLa}
-        </label>
-        <label style={{ display: 'block', marginBottom: 8 }}>
-          <Checkbox checked={guidance.showMemoryCues} onChange={() => toggle('showMemoryCues')} />{T.mixTrainer.game4FullMixPlanningGame.mostrarMemoryCues}
-        </label>
-        <label style={{ display: 'block', marginBottom: 8 }}>
-          <Checkbox checked={guidance.showQuadratureGuides} onChange={() => toggle('showQuadratureGuides')} />{T.mixTrainer.game4FullMixPlanningGame.mostrarGuiasDeCuadratura}
-        </label>
-        <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-          <Button onClick={() => setScreen('menu')}>
-            {T.mixTrainer.game4FullMixPlanningGame.volver}
-          </Button>
-          <Button onClick={startGame} kind="primary">
-            {T.mixTrainer.game4FullMixPlanningGame.empezar}
-          </Button>
+      <>
+        <Steps at={0} />
+        <div className="pha-game-card" style={{ maxWidth: 620, margin: '0 auto' }}>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+            {picker(t.sale, trackAId, setTrackAId)}
+            {picker(t.entra, trackBId, setTrackBId)}
+          </div>
+          <div role="group" aria-label={t.queQueresVer} style={{ marginBottom: 20 }}>
+            <div className="pha-game-label">{t.queQueresVer}</div>
+            <div style={{ display: 'flex', gap: '10px 20px', flexWrap: 'wrap', fontSize: 13 }}>
+              {aids.map(([key, name]) => (
+                <label key={key} style={{ display: 'inline-flex', alignItems: 'center', cursor: 'pointer' }}>
+                  <Checkbox checked={guidance[key]} onChange={() => setGuidance((prev) => ({ ...prev, [key]: !prev[key] }))} />
+                  {name}
+                </label>
+              ))}
+            </div>
+            <div className="pha-game-hint">{t.noCambiaElPuntaje}</div>
+          </div>
+          {menuError && <Notice kind="error" style={{ marginBottom: 12 }}>{menuError}</Notice>}
+          <Button onClick={startGame} kind="primary">{t.empezar}</Button>
         </div>
-      </div>
+      </>
     )
   }
 
   if (screen === 'loading' || !dataA || !dataB) {
-    return <div style={{ padding: 24, color: colors.textDim }}>{T.mixTrainer.game4FullMixPlanningGame.cargandoTemas}</div>
+    return <div style={{ color: colors.textDim, fontSize: 13, textAlign: 'center' }}>{T.mixTrainer.game4FullMixPlanningGame.cargandoTemas}</div>
   }
 
   const deckA = buildDeck(dataA)
@@ -853,7 +824,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
           consistent: validateMatchLink(link, activePlan.sections).consistent,
         }))
       const deckPanel = (side: TrackSide, data: FullMixTrackData, deck: DeckState, markers: Marker[]) => (
-        <div style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+        <div className="pha-booth-deck" style={{ background: colors.card, border: `1px solid ${colors.cardBorder}`, borderRadius: 16, display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
           <div style={{ background: colors.raised, borderRadius: 8, padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: side === 'B' ? colors.text : colors.textDim }}>{side === 'A' ? T.mixTrainer.game4FullMixPlanningGame.deckASale : T.mixTrainer.game4FullMixPlanningGame.deckBEntra}</div>
@@ -869,11 +840,10 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
         </div>
       )
       return (
-        <div style={{ minHeight: '100vh', boxSizing: 'border-box', padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 18, background: colors.bg, color: colors.text, fontFamily: FONT_UI }}>
-          <div style={{ paddingRight: 140, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, color: colors.text, fontFamily: FONT_UI }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', color: colors.textFaint, textTransform: 'uppercase' }}>{T.mixTrainer.game4FullMixPlanningGame.entrenamientoPlanificarUnaMezcla}</div>
-              <div style={{ fontSize: 20, fontWeight: 800, marginTop: 2 }}>{T.mixTrainer.game4FullMixPlanningGame.armaLaMezcla}</div>
+              <div style={{ fontSize: 20, fontWeight: 800 }}>{T.mixTrainer.game4FullMixPlanningGame.armaLaMezcla}</div>
               <div style={{ fontSize: 12, color: colors.textFaint, marginTop: 4 }}>
                 {T.mixTrainer.game4FullMixPlanningGame.describiLaEstructuraDeCada}
               </div>
@@ -889,7 +859,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
               {T.mixTrainer.game4FullMixPlanningGame.cambiarLaMarcaDePlay}
             </Button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 400px minmax(0,1fr)', gap: 36, alignItems: 'start' }}>
+          <div className="pha-booth">
             {deckPanel('A', dataA, deckA, markersA)}
             <BoothMixer
               phaseLabel={sectionsPhase === 'pre-pivot' ? 'Pre-Pivot' : 'Post-Pivot'}
@@ -928,9 +898,14 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
     }
 
     return (
-      <div style={{ padding: 24, color: colors.text }}>
-        <h3>{title}</h3>
-        <p style={{ fontSize: 12, color: colors.textDim }}>{instruction}</p>
+      <div style={{ color: colors.text }}>
+        <Steps at={screen === 'pivot' ? 1 : 2} />
+        {screen !== 'pivot' && (
+          <>
+            <h3>{title}</h3>
+            <p style={{ fontSize: 12, color: colors.textDim }}>{instruction}</p>
+          </>
+        )}
 
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 480px' }}>
@@ -947,9 +922,13 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
             draft. All that data already lives in `plan`/`activePlan`/
             `mixSteps`, untouched by a screen change alone. */}
         {screen === 'pivot' && (
-          <Button onClick={confirmPivot} disabled={!pendingPivotA || !pendingPivotB} kind="primary" style={{ marginTop: 14 }}>
-            {T.mixTrainer.game4FullMixPlanningGame.confirmarPivot}
-          </Button>
+          <div className="pha-game-result" style={{ marginTop: 20 }}>
+            <span style={{ fontWeight: 600, color: colors.textDim }}>{T.mixTrainer.game4FullMixPlanningGame.tocaCadaTrack}</span>
+            <Button onClick={() => setScreen('menu')}>{T.mixTrainer.game4FullMixPlanningGame.atras}</Button>
+            <Button onClick={confirmPivot} disabled={!pendingPivotA || !pendingPivotB} kind="primary">
+              {T.mixTrainer.game4FullMixPlanningGame.confirmarPivot}
+            </Button>
+          </div>
         )}
         {screen === 'play' && (
           <>
@@ -998,7 +977,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   // MemorySession is created unless "Start Memory Test" is chosen.
   if (screen === 'plan-complete') {
     return (
-      <div style={{ padding: 24, color: colors.text, maxWidth: 640 }}>
+      <div style={{ color: colors.text, maxWidth: 640, margin: '0 auto' }}>
         <h2>{T.mixTrainer.game4FullMixPlanningGame.planCompleto}</h2>
         <p style={{ fontSize: 12, color: colors.textDim }}>
           {T.mixTrainer.game4FullMixPlanningGame.opcionalReconstruiTuPlanDe}
@@ -1286,7 +1265,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
     }
 
     return (
-      <div style={{ padding: 24, color: colors.text, maxWidth: 760 }}>
+      <div style={{ color: colors.text, maxWidth: 760, margin: '0 auto' }}>
         <h2>{T.mixTrainer.game4FullMixPlanningGame.reconstruiTuMezclaDeMemoria}</h2>
         <p style={{ fontSize: 12, color: colors.textDim }}>
           {T.mixTrainer.game4FullMixPlanningGame.sinFormasDeOndaMarcas}
@@ -1405,7 +1384,7 @@ export default function FullMixPlanningGame({ active: _active = true }: Props) {
   }
 
   return (
-    <div style={{ padding: 24, color: colors.text, maxWidth: 900, fontSize: 14 }}>
+    <div style={{ color: colors.text, maxWidth: 900, margin: '0 auto', fontSize: 14 }}>
       <h2>{T.mixTrainer.game4FullMixPlanningGame.resultado}</h2>
       <h2 style={{ marginTop: 0 }}>{T.mixTrainer.game4FullMixPlanningGame.validacionDelPlan}</h2>
 
