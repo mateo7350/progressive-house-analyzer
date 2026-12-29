@@ -45,6 +45,7 @@ import {
   Star as StarGlyph,
   Trash2 as Trash2Glyph,
   TriangleAlert as TriangleAlertGlyph,
+  Volume2 as Volume2Glyph,
   Wrench as WrenchGlyph,
   X as XGlyph,
   type LucideIcon,
@@ -106,5 +107,6 @@ export const Settings = icon(SettingsGlyph)
 export const Star = icon(StarGlyph)
 export const Trash2 = icon(Trash2Glyph)
 export const TriangleAlert = icon(TriangleAlertGlyph)
+export const Volume2 = icon(Volume2Glyph)
 export const Wrench = icon(WrenchGlyph)
 export const X = icon(XGlyph)

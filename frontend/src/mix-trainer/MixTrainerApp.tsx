@@ -11,10 +11,13 @@ import FreePivotEnergyGame from './games/game3/FreePivotEnergyGame'
 import FullMixPlanningGame from './games/game4/FullMixPlanningGame'
 import ColorMeaningGame from './games/game5/ColorMeaningGame'
 import ColorCompatibilityGame from './games/game6/ColorCompatibilityGame'
+import WhatSoundsGame from './games/game7/WhatSoundsGame'
+import WhatChangedGame from './games/game8/WhatChangedGame'
 import { getHighScore as quadratureRecord } from './games/game1/highScoreStorage'
 import { getHighScore as pivotRecord } from './games/game2/pivotMatchHighScoreStorage'
 import { getHighScore as meaningRecord } from './games/game5/highScoreStorage'
 import { getHighScore as compatibilityRecord } from './games/game6/highScoreStorage'
+import { CHANGE_KINDS, SOUND_LEVELS, bestRecord, changeRecord, soundRecord, type ChangeKind, type SoundLevel } from './shared/production/storage'
 import { DIFFICULTIES } from './shared/types'
 import { ARCS, COLORS } from './shared/colorSystem'
 import { TrainerExit } from './shared/frameHooks'
@@ -22,7 +25,7 @@ import { colors, FONT_UI } from '../app/theme'
 import './trainerChrome.css'
 import { T } from '../texts'
 
-type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility'
+type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility' | 'what-sounds' | 'what-changed'
 
 const t = T.mixTrainer.mixTrainerApp
 
@@ -33,6 +36,8 @@ const GAMES: Record<Exclude<Screen, 'menu'>, ComponentType<{ active?: boolean }>
   'full-mix-planning': FullMixPlanningGame,
   'color-meaning': ColorMeaningGame,
   'color-compatibility': ColorCompatibilityGame,
+  'what-sounds': WhatSoundsGame,
+  'what-changed': WhatChangedGame,
 }
 
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` })
@@ -84,11 +89,35 @@ const compatibilityArt = (
   </Art>
 )
 
+/** Three bars: the one in the middle goes off. */
+const soundsArt = (
+  <Art>
+    <rect x="0" y="4" width="134" height="10" rx="2" />
+    <rect className="mark off" x="0" y="19" width="134" height="10" rx="2" />
+    <rect x="0" y="34" width="134" height="10" rx="2" />
+  </Art>
+)
+
+/** Two almost equal columns: the middle one of the right one goes off. */
+const changedArt = (
+  <Art>
+    {[0, 74].map((x) => [4, 19, 34].map((y) => <rect key={`${x}-${y}`} className={y !== 19 ? undefined : x ? 'mark off' : 'mark'} x={x} y={y} width="60" height="10" rx="2" />))}
+  </Art>
+)
+
 interface Card { screen: Exclude<Screen, 'menu'>; title: string; description: string; art: ReactNode; record: () => string | null }
 
 const DIFFICULTY_NAMES = { easy: T.mixTrainer.game1QuadratureCountGame.facil, medium: T.mixTrainer.game1QuadratureCountGame.media, hard: T.mixTrainer.game1QuadratureCountGame.dificil, extreme: T.mixTrainer.game1QuadratureCountGame.extrema }
 
 const some = (value: number, words: (v: number) => string): string | null => (value > 0 ? words(value) : null)
+
+const soundLevelName = (level: SoundLevel): string => T.mixTrainer.game7WhatSounds.range(...(level.split('-').map(Number) as [number, number]))
+const CHANGE_NAMES: Record<ChangeKind, string> = { parts: T.mixTrainer.game8WhatChanged.theParts, knobs4: T.mixTrainer.game8WhatChanged.basicFour, knobs8: T.mixTrainer.game8WhatChanged.allEight }
+/** One record per option: the highest one, saying of which. */
+function optionRecord<V>(options: readonly V[], record: (option: V) => number, name: (option: V) => string): string | null {
+  const best = bestRecord(options, record)
+  return best ? t.recordEn(best.value, name(best.option)) : null
+}
 
 const GROUPS: { title: string; cards: Card[] }[] = [
   {
@@ -112,6 +141,13 @@ const GROUPS: { title: string; cards: Card[] }[] = [
     cards: [
       { screen: 'color-meaning', title: t.queSignificaElColor, description: t.elCodigoDeLosCues, art: meaningArt, record: () => some(meaningRecord(), t.mejorRacha) },
       { screen: 'color-compatibility', title: t.coloresCompatibles, description: t.queColorVaConCual, art: compatibilityArt, record: () => some(compatibilityRecord(), t.mejorRacha) },
+    ],
+  },
+  {
+    title: t.produccion,
+    cards: [
+      { screen: 'what-sounds', title: t.queSuena, description: t.escuchaUnLoop, art: soundsArt, record: () => optionRecord(SOUND_LEVELS, soundRecord, soundLevelName) },
+      { screen: 'what-changed', title: t.queCambio, description: t.encontraLaDiferencia, art: changedArt, record: () => optionRecord(CHANGE_KINDS, changeRecord, (kind) => CHANGE_NAMES[kind]) },
     ],
   },
 ]

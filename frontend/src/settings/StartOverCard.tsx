@@ -6,6 +6,7 @@ import { AnimatePresence } from 'motion/react'
 import { z } from 'zod'
 import { apiTry, type ApiError } from '../api/client'
 import { colors, inputStyle } from '../app/theme'
+import { forgetProductionMemory } from '../mix-trainer/shared/production/storage'
 import { Notice } from '../app/Notice'
 import { Button } from '../app/ui/Button'
 import { Dialog } from '../app/ui/Dialog'
@@ -37,8 +38,10 @@ function StartDialog({ waiting, onClose }: { waiting: number; onClose: () => voi
     setError(null)
     const r = await apiTry(`${BASE}/start-over`, StartedSchema, { method: 'POST', body: { confirm: t.palabra } })
     setWorking(false)
-    if (r.ok) setCopy(r.data.copy)
-    else setError(failureWords(r.error))
+    if (r.ok) {
+      forgetProductionMemory() // what the two «Producción» games heard before; their records stay, like the other games'
+      setCopy(r.data.copy)
+    } else setError(failureWords(r.error))
   }
 
   if (copy) {

@@ -3,5 +3,6 @@
   "entry": ["server/phaServer.ts", "devserver/__tests__/*.test.ts", "e2e/*.spec.ts", "tools/*.cjs"],
   "project": ["src/**/*.{ts,tsx}", "devserver/**/*.ts", "server/**/*.{ts,cjs}", "e2e/*.ts"],
   "ignoreDependencies": ["typescript-eslint"],
+  "ignore": ["src/mix-trainer/shared/sound/*.d.ts"],
   "ignoreBinaries": ["tasklist", "netstat"]
 }

@@ -124,3 +124,88 @@
 /* a long track name is cut inside its drop-down instead of pushing the arrow out of the box */
 .pha-trainer .pha-select { position: relative; overflow: hidden; white-space: nowrap; min-width: 0; padding-right: 30px; }
 .pha-trainer .pha-select::picker-icon { position: absolute; top: 0; bottom: 0; right: 0; display: grid; place-items: center; padding: 0 10px; background: inherit; }
+
+/* ---- «Producción»: ¿Qué suena? and ¿Qué cambió? ---- */
+.pha-game-tile:is(:hover, :focus-visible) .off { animation: pha-art-off 1.6s var(--pha-ease) infinite; }
+@keyframes pha-art-off { 0%, 100% { fill: var(--pha-text); } 30%, 70% { fill: var(--pha-rail); } }
+@media (prefers-reduced-motion: reduce) { .pha-game-tile .off { animation: none !important; } }
+
+.pha-prod-faint { font-size: 12px; font-weight: 400; color: var(--pha-textFaint); }
+.pha-prod-dim { font-size: 12px; color: var(--pha-textDim); }
+
+/* hearing each part or knob alone */
+.pha-prod-listen { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 0 -10px 20px; }
+.pha-trainer button.pha-prod-row {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 10px; text-align: left; line-height: 1.45; background: transparent;
+  border: 1px solid transparent; border-radius: 8px; color: var(--pha-text); font-family: inherit; cursor: pointer;
+  transition: background-color var(--pha-tap) var(--pha-ease), border-color var(--pha-tap) var(--pha-ease);
+}
+.pha-trainer button.pha-prod-row:hover { background: var(--pha-hover); }
+.pha-trainer button.pha-prod-row[aria-pressed="true"] { background: var(--pha-selected); border-color: var(--pha-limeEdge); }
+.pha-prod-disc { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border: 1px solid var(--pha-buttonBorder); border-radius: 50%; }
+
+.pha-prod-knob { display: block; flex: none; overflow: visible; }
+.pha-prod-knob .track { fill: none; stroke: var(--pha-rail); stroke-width: 3; stroke-linecap: round; }
+.pha-prod-knob .body { fill: var(--pha-selected); stroke: var(--pha-checkBorder); stroke-width: 1.25; }
+.pha-prod-knob g { transform-origin: 18px 18px; transition: transform var(--pha-base) var(--pha-ease); }
+.pha-prod-knob .hand { stroke: var(--pha-text); stroke-width: 2.5; stroke-linecap: round; }
+/* the knob shows the real position: with less movement it jumps there */
+@media (prefers-reduced-motion: reduce) { .pha-prod-knob g { transition: none; } }
+
+/* where the loop really is (drawn every frame) */
+.pha-prod-bar { position: relative; flex: 1 1 auto; height: 8px; border-radius: 4px; overflow: hidden; background: var(--pha-rail); }
+.pha-prod-bar i, .pha-prod-side i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--pha-limeEdge); transform: scaleX(0); transform-origin: 0 50%; }
+.pha-prod-bar i { top: 0; }
+
+/* A and B */
+.pha-prod-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pha-trainer button.pha-prod-side {
+  position: relative; overflow: hidden; height: 84px; border: 1px solid var(--pha-buttonBorder); border-radius: 10px; background: var(--pha-raised);
+  color: var(--pha-text); font-family: inherit; font-size: 28px; font-weight: 800; cursor: pointer;
+  transition: border-color var(--pha-tap) var(--pha-ease), background-color var(--pha-tap) var(--pha-ease);
+}
+.pha-prod-side i { height: 5px; }
+.pha-trainer button.pha-prod-side:hover:not(:disabled) { border-color: var(--pha-text); }
+.pha-trainer button.pha-prod-side[data-sounding] { background: var(--pha-selected); border-color: var(--pha-limeEdge); box-shadow: inset 0 0 0 1px var(--pha-limeEdge); }
+.pha-trainer button.pha-prod-side:disabled { opacity: 1; color: var(--pha-textFaint); cursor: default; }
+.pha-trainer .pha-btn.pha-prod-chip[aria-pressed="true"] { border-color: var(--pha-limeEdge); }
+
+/* the eight answers */
+.pha-prod-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.pha-trainer button.pha-prod-option {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px; padding: 8px 6px;
+  border: 1px solid var(--pha-buttonBorder); border-radius: 8px; background: var(--pha-raised); color: var(--pha-text); font-family: inherit;
+  font-size: 13.5px; font-weight: 700; line-height: 1.45; cursor: pointer;
+  transition: border-color var(--pha-tap) var(--pha-ease), background-color var(--pha-tap) var(--pha-ease), opacity var(--pha-tap) var(--pha-ease);
+}
+.pha-prod-option small { font-size: 11.5px; font-weight: 500; color: var(--pha-textDim); }
+.pha-prod-option em { position: absolute; left: 9px; top: 6px; font-style: normal; font-size: 11px; font-weight: 600; color: var(--pha-textFaint); }
+.pha-prod-option .speaker { position: absolute; right: 7px; top: 6px; }
+.pha-trainer button.pha-prod-option:hover:not(:disabled) { border-color: var(--pha-text); }
+.pha-trainer button.pha-prod-option:disabled { opacity: 1; cursor: default; }
+.pha-trainer button.pha-prod-option[aria-pressed="true"]:not([data-state]) { background: var(--pha-selected); border-color: var(--pha-limeEdge); box-shadow: inset 0 0 0 1px var(--pha-limeEdge); }
+/* answered: the truth is the Lima edge (dashed if it was missed), what was marked in vain is dashed grey */
+.pha-trainer button.pha-prod-option[data-state] { transition-duration: var(--pha-base); }
+.pha-trainer button.pha-prod-option[data-state="right"] { background: var(--pha-selected); border-color: var(--pha-limeEdge); box-shadow: inset 0 0 0 1px var(--pha-limeEdge); }
+.pha-trainer button.pha-prod-option[data-state="missed"] { padding: 7px 5px; background: var(--pha-selected); border: 2px dashed var(--pha-limeEdge); }
+.pha-trainer button.pha-prod-option[data-state="wrong"] { padding: 7px 5px; border: 2px dashed var(--pha-buttonBorder); }
+.pha-trainer button.pha-prod-option[data-state="off"] { opacity: 0.45; }
+.pha-trainer button.pha-prod-option[data-state="off"]:hover:not(:disabled) { opacity: 0.8; }
+.pha-trainer button.pha-prod-option[data-solo] { opacity: 1; background: var(--pha-selected); outline: 2px solid var(--pha-text); outline-offset: 2px; }
+
+/* the answer goes where the button was: the card does not change its height */
+.pha-prod-result { display: flex; align-items: center; gap: 16px; min-height: 112px; padding-top: 16px; }
+
+.pha-prod-table { margin: 20px auto 0; border-collapse: collapse; font-size: 13px; text-align: left; }
+.pha-prod-table th, .pha-prod-table td { padding: 3px 8px; }
+.pha-prod-table td.is-number { text-align: center; color: var(--pha-textDim); }
+.pha-prod-table td.is-dim { color: var(--pha-textDim); }
+
+/* a screen, or an answer, comes up into its place */
+.pha-prod-rise { animation: pha-prod-rise var(--pha-base) var(--pha-ease) both; }
+@keyframes pha-prod-rise { from { opacity: 0; transform: translateY(8px); } }
+.pha-prod-verdict { font-size: 14px; }
+
+.pha-prod-bump { display: inline-block; animation: pha-prod-bump var(--pha-explain) var(--pha-ease); }
+@keyframes pha-prod-bump { 0%, 100% { transform: none; } 30% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .pha-prod-bump, .pha-prod-rise { animation: none; } }
