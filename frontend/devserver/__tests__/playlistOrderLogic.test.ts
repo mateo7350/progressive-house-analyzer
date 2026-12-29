@@ -61,9 +61,14 @@ test('putBack after the neighbour that is still there, even when that one moved'
   assert.deepEqual(putBack(d, 'b').order, ['c', 'a', 'b'])
 })
 
-test('movedCount counts the tracks that stay but changed place', () => {
-  assert.equal(movedCount(move(startDraft(['a', 'b', 'c']), 0, 1)), 2)
+test('movedCount is the fewest tracks that had to move: not every row that slid', () => {
+  assert.equal(movedCount(move(startDraft(['a', 'b', 'c']), 0, 1)), 1)
+  const five = startDraft(['a', 'b', 'c', 'd', 'e'])
+  assert.equal(movedCount(moveTo(five, 4, 0)), 1)
+  assert.equal(movedCount(moveTo(five, 0, 4)), 1)
+  assert.equal(movedCount(moveTo(moveTo(five, 4, 0), 4, 1)), 2)
   assert.equal(movedCount(take(startDraft(['a', 'b', 'c']), 0)), 0)
+  assert.equal(movedCount(startDraft(['a', 'b'])), 0)
 })
 
 test('hasRepeats: the same track twice cannot be edited', () => {

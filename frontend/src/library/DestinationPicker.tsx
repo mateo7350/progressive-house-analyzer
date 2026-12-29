@@ -37,8 +37,10 @@ export default function DestinationPicker({ value, onChange, destinations }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <Select aria-label={T.library.destinationPicker.label} value={value.choice} onChange={(e) => onChange({ ...value, choice: e.target.value })} style={style}>
         <option value="" disabled>{T.library.destinationPicker.placeholder}</option>
-        {phases.length > 0 && <optgroup label={T.library.destinationPicker.phases}>{phases.map(option)}</optgroup>}
-        {others.length > 0 && <optgroup label={T.library.destinationPicker.others}>{others.map(option)}</optgroup>}
+        {phases.map(option)}
+        {phases.length > 0 && others.length > 0 && <hr />}
+        {others.map(option)}
+        <hr />
         <option value={NEW_PLAYLIST}>{T.library.destinationPicker.createNew}</option>
         <option value={LATER}>{T.library.destinationPicker.later}</option>
       </Select>

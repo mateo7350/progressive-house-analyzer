@@ -1,7 +1,7 @@
 // Fixed bar at the very top of the app, mounted once in AppShell.tsx (never unmounts): a Discover import that failed
 // after the user left that screen. One row per notice; each stays until it is closed.
 import { useSyncExternalStore } from 'react'
-import { X, AlertTriangle } from 'lucide-react'
+import { X, TriangleAlert } from './ui/icons'
 import { colors, transitionOf } from './theme'
 import { subscribe, getNotices, dismissNotice } from './importNoticesStore'
 import { T } from '../texts'
@@ -41,7 +41,7 @@ export default function ImportNoticesBar({ sidebarWidth }: { sidebarWidth: numbe
               background: colors.selected,
             }}
           >
-            <AlertTriangle size={15} color={colors.text} style={{ flex: 'none' }} />
+            <TriangleAlert color={colors.text} style={{ flex: 'none' }} />
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {T.app.importNoticesBar.noSePudoImportar}: {n.artist} – {n.title}
@@ -53,7 +53,7 @@ export default function ImportNoticesBar({ sidebarWidth }: { sidebarWidth: numbe
               title={T.app.importNoticesBar.cerrar}
               style={{ background: 'transparent', border: 'none', color: colors.textFaint, cursor: 'pointer', padding: 4, display: 'flex', flex: 'none' }}
             >
-              <X size={14} />
+              <X />
             </button>
           </div>
       ))}

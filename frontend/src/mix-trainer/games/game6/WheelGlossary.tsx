@@ -2,6 +2,7 @@
 // that go with it.
 import { useState } from 'react'
 import { ARCS } from '../../shared/colorSystem'
+import { ARC_HALF, ARC_STEP, arcSector } from '../../shared/arcSector'
 import { ARC_WHEEL } from './arcWheel.generated'
 import { T } from '../../../texts'
 import { colors } from '../../../app/theme'
@@ -9,17 +10,6 @@ import { colors } from '../../../app/theme'
 const SIZE = 132
 const OUTER = 62
 const INNER = 36
-
-/** One sixth of the ring, the first one centred at the top, with a thin gap between neighbours. */
-function sector(i: number): string {
-  const at = (deg: number, r: number) => {
-    const rad = ((deg - 90) * Math.PI) / 180
-    return `${(SIZE / 2 + r * Math.cos(rad)).toFixed(2)} ${(SIZE / 2 + r * Math.sin(rad)).toFixed(2)}`
-  }
-  const from = i * 60 - 28.5
-  const to = i * 60 + 28.5
-  return `M ${at(from, OUTER)} A ${OUTER} ${OUTER} 0 0 1 ${at(to, OUTER)} L ${at(to, INNER)} A ${INNER} ${INNER} 0 0 0 ${at(from, INNER)} Z`
-}
 
 export function WheelGlossary() {
   const t = T.mixTrainer.game6WheelGlossary
@@ -31,7 +21,7 @@ export function WheelGlossary() {
     <div data-glossary style={{ display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap', marginBottom: 20 }}>
       <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="group" aria-label={t.laRueda}>
         {ARCS.map((c, i) => (
-          <path key={c.name} d={sector(i)} fill={c.hex} data-arc={c.name} data-lit={goes.includes(c.name)} tabIndex={0} role="img" aria-label={c.title}
+          <path key={c.name} d={arcSector(SIZE / 2, OUTER, INNER, i * ARC_STEP - ARC_HALF, i * ARC_STEP + ARC_HALF)} fill={c.hex} data-arc={c.name} data-lit={goes.includes(c.name)} tabIndex={0} role="img" aria-label={c.title}
             onMouseEnter={() => setShown(c.name)} onFocus={() => setShown(c.name)}
             style={{ opacity: goes.includes(c.name) ? 1 : 0.2, stroke: colors.dotEdge, transition: 'opacity var(--pha-tap) var(--pha-ease)' }} />
         ))}

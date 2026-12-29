@@ -43,7 +43,7 @@ export default function PlaylistStatusLine({ path, tracks, failure, onRetryChang
   }
   const failing = status.kind === 'error'
   return (
-    <div data-playlist-status={status.kind} role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12, fontSize: 13 }}>
+    <div data-playlist-status={status.kind} role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13 }}>
       <StatusMark kind={status.kind} word={status.word}>{status.detail}</StatusMark>
       {failing && <Button small onClick={() => void retry()}>{T.library.playlists.reintentar}</Button>}
       {failing && failure && (

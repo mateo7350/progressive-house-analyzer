@@ -53,6 +53,7 @@ import wav_info_tags as wit  # noqa: E402
 from src.track_registry import DEFAULT_REGISTRY_PATH, TrackRegistry, strip_artist_prefix  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "product"))
 from texts_v1 import TXT  # noqa: E402
+import loop_playlists_write_v1 as lpw  # noqa: E402
 
 OUT_ROOT = ROOT / "output" / "send_to_rekordbox_v1"
 # DjmdColor.ID (string) <-> color name - matches the real DjmdColor table (verified 2026-10-07) and the frontend's
@@ -64,13 +65,15 @@ class SendError(RuntimeError):
     pass
 
 
-def _destination_problem(path: str, playlists: dict[str, str], folders: dict[str, str]) -> str | None:
+def _destination_problem(path: str, playlists: dict[str, str], folders: dict[str, str], loops: set[str]) -> str | None:
     """Why ``path`` cannot be used as a destination, or None: it is one playlist, or it can be created."""
+    parent, _, name = path.rpartition(" > ")
+    if any(i in loops for i, p in playlists.items() if p == path) or any(i in loops for i, p in folders.items() if p == parent):
+        return TXT.send_to_rekordbox_v1.loops_no_se_toca(path)
     if list(playlists.values()).count(path) > 1:
         return TXT.send_to_rekordbox_v1.hay_mas_de_una_playlist(path)
     if path in playlists.values():
         return None
-    parent, _, name = path.rpartition(" > ")
     if not name.strip():
         return f"nombre de playlist inválido: {path!r}"
     if parent and list(folders.values()).count(parent) != 1:
@@ -83,6 +86,7 @@ def resolve(session, tables, registry: TrackRegistry, registry_track_ids: list[s
     chosen when it was imported (its path), or to none ("Decidir después"). Raises SendError - nothing written - the
     moment anything doesn't check out."""
     playlists, folders = pl.playlist_paths(session, tables)
+    loops = ple.loops_protected(session, tables, lpw.load_state())
     actions: list[dict] = []
     seen_paths: set[str] = set()
     for rid in registry_track_ids:
@@ -98,7 +102,7 @@ def resolve(session, tables, registry: TrackRegistry, registry_track_ids: list[s
         if color_id is None:
             raise SendError(TXT.send_to_rekordbox_v1.color_invalido_o_ausente_nada(rid, dc.color))
         destination = (dc.playlist_name or "").strip() or None
-        problem = _destination_problem(destination, playlists, folders) if destination else None
+        problem = _destination_problem(destination, playlists, folders, loops) if destination else None
         if problem:
             raise SendError(f"{rid}: {problem} - nada se envía")
         audio_path = Path(entry.path.current_audio_path)

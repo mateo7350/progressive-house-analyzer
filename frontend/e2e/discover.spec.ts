@@ -395,7 +395,7 @@ test('Aviso de una importación que falla (en la fila, y arriba si ya estás en 
   })
   await expect(page.getByTestId('section-error')).toBeVisible()
   await page.getByTestId('copy-error-detail').click()
-  await expect(page.getByTestId('copy-error-detail')).toHaveText('Copiado ✓')
+  await expect(page.getByTestId('copy-error-detail')).toHaveText('Copiado')
   const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as { section: string; error: { message: string } }
   expect(copied.error.message.length, 'the copied detail carries the error').toBeGreaterThan(0)
 })

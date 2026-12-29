@@ -145,6 +145,12 @@ export const REKORDBOX_COLOR_HEX: Record<string, string> = {
   purple: '#b06cf2',
 }
 
+/** The letter on a full colour of the wheel, in both themes. */
+export const WHEEL_INK = '#141414'
+
+/** The six arcs as a ring, for the small mark beside «Qué significa cada color». */
+export const ARC_RING = `conic-gradient(${['red', 'orange', 'yellow', 'aqua', 'blue', 'purple'].map((c, i) => `${REKORDBOX_COLOR_HEX[c]} ${(i * 100) / 6}% ${((i + 1) * 100) / 6}%`).join(', ')})`
+
 // One shared content width for every non-Trainer section (Library,
 // Discover, Prepare, Settings), centered. The Trainer's own wrapper is
 // intentionally left unconstrained - see AppShell.tsx.
@@ -195,27 +201,3 @@ export const inputStyle: CSSProperties = {
   transition: transitionOf('border-color'),
 }
 
-// Segmented control: the chosen option has a neutral background. Lima is only for the main action, a ticked box, the
-// play button and the bars.
-export const segmentedTrack: CSSProperties = {
-  display: 'inline-flex',
-  background: colors.card,
-  borderRadius: 8,
-  padding: 3,
-  gap: 2,
-}
-
-export function segmentedItem(active: boolean): CSSProperties {
-  return {
-    padding: '7px 14px',
-    borderRadius: 6,
-    border: 'none',
-    cursor: 'pointer',
-    fontFamily: FONT_UI,
-    fontSize: 12,
-    fontWeight: 700,
-    background: active ? colors.selected : 'transparent',
-    color: active ? colors.text : colors.textDim,
-    transition: transitionOf('background', 'color'),
-  }
-}

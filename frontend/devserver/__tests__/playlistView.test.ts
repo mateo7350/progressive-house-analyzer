@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  flattenTree, formatAdded, formatDuration, junction, matchesAdded, matchesQuery, nextSort, phasePlaylists, rowsFor, segmentsOf, sortRows, type TrackRow,
+  flattenTree, formatAdded, formatDuration, junction, loopsIds, matchesAdded, matchesQuery, nextSort, rowsFor, segmentsOf, sortRows, type TrackRow,
 } from '../../src/library/playlistView'
 import type { PlaylistView } from '../../src/api/reviewSchemas'
 import type { PlaylistGroup, ReviewEntry } from '../../src/prepare/reviewLogic'
@@ -58,9 +58,19 @@ void test('between two tracks: only the data that meets there', () => {
   assert.equal(junction({ ...dos, bpm: 122 }, uno).bpmDiff, 2)
 })
 
-void test('tree, phases, search and duration', () => {
+void test('«Loops» is its folder, what is inside and the playlists PHA made, by id or by name', () => {
+  const tree = [
+    { id: 'l', name: 'Loops', kind: 'folder' as const, parentId: null, contentIds: [] },
+    { id: 'n', name: 'Naranja', kind: 'playlist' as const, parentId: 'l', contentIds: [] },
+    { id: 'w', name: 'Warm', kind: 'playlist' as const, parentId: null, contentIds: [] },
+  ]
+  assert.deepEqual([...loopsIds({ tree })].sort(), ['l', 'n'])
+  assert.deepEqual([...loopsIds({ tree, loopsFolderId: 'x', loopPlaylistIds: ['w'] })].sort(), ['l', 'n', 'w', 'x'])
+  assert.equal(loopsIds(null).size, 0)
+})
+
+void test('tree, search and duration', () => {
   assert.deepEqual(flattenTree(view.tree).map((t) => [t.node.name, t.depth]), [['Todo', 0], ['Warm', 1], ['Nuevos', 0]])
-  assert.deepEqual(phasePlaylists(view).map((p) => [p.phase, p.node?.id ?? null]), [['Warm', 'w'], ['Groove', null], ['Peak', null], ['Closing', null]])
   assert.equal(matchesQuery({ title: 'Uno', artist: 'Alfa' }, 'alf'), true)
   assert.equal(matchesQuery({ title: 'Uno', artist: null }, 'dos'), false)
   assert.equal(formatDuration(65), '1:05')

@@ -56,6 +56,8 @@ const REKORDBOX_SYNC_TIMEOUT_MS = 2 * 60 * 1000
 const SEND_TO_REKORDBOX_SCRIPT = join(ROOT, 'scripts', 'rekordbox_writers', 'send_to_rekordbox_v1.py')
 const SEND_TO_REKORDBOX_TIMEOUT_MS = 5 * 60 * 1000
 
+// «send-queue» is not a track: without the exception, the queue's own «remove» (the bar's «Cerrar» and «Cancelar»)
+// was taken for «Sacar track» and refused
 const TRACKS_ITEM_RE = /^\/api\/tracks\/([^/]+)\/(prepare|ground-truth-sync|remove-preview|remove)$/
 // 2026-10-14 ("Quitar de PHA"): plain `.venv` is enough - remove_from_pha_v1.py never imports pyrekordbox, never
 // opens master.db (that is the whole point of this being distinct from "Eliminar track"/send-to-rekordbox above,
@@ -237,7 +239,7 @@ export function createTrackRegistryProxyApi(
     }
 
     const match = reqUrl.pathname.match(TRACKS_ITEM_RE)
-    if (match) {
+    if (match && match[1] !== 'send-queue') {
       const registryTrackId = decodeURIComponent(match[1] ?? '')
       const action = match[2]
 

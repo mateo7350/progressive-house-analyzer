@@ -19,6 +19,10 @@ ALLOWED_BULK_DELETERS = {
     ROOT / "scripts" / "rekordbox_writers" / "delete_track_v1.py",
     ROOT / "scripts" / "rekordbox_writers" / "remove_from_pha_v1.py",
 }
+# «Empezar de cero» (mate asked for it) empties the whole stores, answers included. It is allowed because it cannot do
+# that on its own and loses nothing: it asks for the typed word, copies first and removes only what the copy holds
+# (tests/test_start_over_v1.py proves each of those); only the app's own command reaches it (below).
+EMPTIES_AFTER_A_COPY = ROOT / "scripts" / "product" / "start_over_v1.py"
 PROTECTED_STORE_NAMES = ("vocal_answers", "review_decisions")
 BULK_PATTERN = re.compile(r"\.(glob|rglob|iterdir)\s*\(")
 DELETE_PATTERN = re.compile(r"\.(unlink|rmtree)\s*\(")
@@ -42,10 +46,15 @@ class NoUnreviewedBulkDeleterOfHumanDecisionStoresTests(unittest.TestCase):
             if not base.is_dir():
                 continue
             for path in base.rglob("*.py"):
-                if path in ALLOWED_BULK_DELETERS or "tests" in path.parts:
+                if path in ALLOWED_BULK_DELETERS or path == EMPTIES_AFTER_A_COPY or "tests" in path.parts:
                     continue
                 problems.extend(_scan(path))
         self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_only_the_app_reaches_start_over(self):
+        callers = [p.name for base in (ROOT / "scripts", ROOT / "src") if base.is_dir() for p in base.rglob("*.py")
+                   if re.search(r"^\s*(import|from)\s+start_over_v1\b", p.read_text(encoding="utf-8", errors="ignore"), re.M)]
+        self.assertEqual(callers, ["review_api.py"])
 
     def test_the_two_allow_listed_deleters_still_key_every_delete_to_one_track(self):
         # Sanity check on the allow-list itself: both known deleters must still look keyed to a single

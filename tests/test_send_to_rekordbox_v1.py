@@ -254,6 +254,19 @@ class SendToRekordboxTestCase(unittest.TestCase):
         with self.assertRaisesRegex(s2r.SendError, "más de una playlist"):
             self._dry_run(rid)
 
+    def test_rejects_a_destination_in_loops_which_only_pha_fills(self):
+        db = self._db()
+        try:
+            db.add(make_row(tables.DjmdPlaylist, ID="loops", Name="Loops", Attribute=1, ParentID="root", SmartList="0"))
+            db.add(make_row(tables.DjmdPlaylist, ID="naranja", Name="Naranja", Attribute=0, ParentID="loops", SmartList="0"))
+            db.session.commit()
+        finally:
+            sync._release_db(db)
+        for n, destination in enumerate(("Loops > Naranja", "Loops > Nueva")):
+            rid = self._import_entry(self._write_audio(f"l{n}.wav"), playlist_name=destination)
+            with self.assertRaisesRegex(s2r.SendError, "Loops"):
+                self._dry_run(rid)
+
     def test_apply_appends_at_the_end_of_the_chosen_playlist(self):
         db = self._db()
         try:

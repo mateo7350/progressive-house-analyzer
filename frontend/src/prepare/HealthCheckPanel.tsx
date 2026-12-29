@@ -3,7 +3,7 @@
 // Every mark comes from its real check; while the answer is on the way the lines have none. When it ends: one line and
 // «Ver detalle», and whatever is not right stays open under it.
 import { useState } from 'react'
-import { Check, CircleAlert, TriangleAlert } from 'lucide-react'
+import { Check, CircleAlert, TriangleAlert } from '../app/ui/icons'
 import { colors } from '../app/theme'
 import { reviewApi, type HealthReport } from './reviewApi'
 import { T } from '../texts'
@@ -54,7 +54,7 @@ export default function HealthCheckPanel() {
             const { Icon, word } = MARK[c.status]
             return (
               <div key={c.id} data-check={c.id} data-status={c.status} style={line}>
-                <span style={{ width: 16, flex: 'none' }}><Icon size={15} role="img" aria-label={word} style={{ marginTop: 2 }} /></span>
+                <span style={{ width: 16, flex: 'none' }}><Icon role="img" aria-label={word} style={{ marginTop: 2 }} /></span>
                 <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                   <div><b>{c.label}:</b> {c.message}</div>
                   {c.fix && <div style={{ color: colors.textDim }}>{t.queHacer(c.fix)}</div>}

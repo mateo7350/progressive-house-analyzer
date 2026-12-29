@@ -187,7 +187,7 @@ export function totalSeconds(rows: TrackRow[]): number {
   return rows.reduce((sum, r) => sum + (r.durationSeconds ?? 0), 0)
 }
 
-// ------------------------------------------------------------------ the tree and the four phases
+// ------------------------------------------------------------------ the tree and the four phases' names
 export interface TreeItem { node: TreeNode; depth: number }
 
 /** Depth first, siblings in the order they came (Rekordbox's own). */
@@ -204,9 +204,16 @@ export function flattenTree(nodes: TreeNode[]): TreeItem[] {
   return out
 }
 
+/** mate's phase playlists: offered first as the destination of an import. */
 export const PHASES = [T.library.playlistView.warm, T.library.playlistView.groove, T.library.playlistView.peak, T.library.playlistView.closing] as const
 
-/** mate's four phase playlists, found by name; null when Rekordbox has none with that name. */
-export function phasePlaylists(view: PlaylistView | null): Array<{ phase: string; node: TreeNode | null }> {
-  return PHASES.map((phase) => ({ phase, node: view?.tree.find((n) => n.kind === 'playlist' && n.name.trim().toLowerCase() === phase.toLowerCase()) ?? null }))
+// ------------------------------------------------------------------ PHA's «Loops»
+/** Everything only PHA fills: the «Loops» folder (by id, or a folder of that name at the root), what is inside it and the
+ *  playlists PHA made for it. The same rule Python applies before writing (playlist_edit_v1.loops_ids). */
+export function loopsIds(view: Pick<PlaylistView, 'tree'> & { loopsFolderId?: string | null | undefined; loopPlaylistIds?: string[] | undefined } | null): Set<string> {
+  if (!view) return new Set()
+  const folders = new Set(view.tree.filter((n) => n.kind === 'folder' && n.parentId === null && n.name.trim().toLowerCase() === 'loops').map((n) => n.id))
+  if (view.loopsFolderId) folders.add(view.loopsFolderId)
+  const inside = view.tree.filter((n) => n.parentId !== null && folders.has(n.parentId)).map((n) => n.id)
+  return new Set([...folders, ...inside, ...(view.loopPlaylistIds ?? [])])
 }

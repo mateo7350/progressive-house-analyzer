@@ -36,8 +36,8 @@ test('UNKNOWN pricing, not opened yet: plain "Abrir en Bandcamp"', () => {
 })
 
 test('already opened: the "open again" label wins regardless of pricing', () => {
-  assert.equal(openInBandcampLabel('FREE_NYP', true), 'Abierto en Bandcamp ↗ (abrir de nuevo)')
-  assert.equal(openInBandcampLabel('MINIMUM_PRICE', true), 'Abierto en Bandcamp ↗ (abrir de nuevo)')
+  assert.equal(openInBandcampLabel('FREE_NYP', true), 'Abierto en Bandcamp (abrir de nuevo)')
+  assert.equal(openInBandcampLabel('MINIMUM_PRICE', true), 'Abierto en Bandcamp (abrir de nuevo)')
 })
 
 if (failures > 0) {

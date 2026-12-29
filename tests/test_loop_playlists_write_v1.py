@@ -55,6 +55,15 @@ class LoopPlaylistsWriteTests(unittest.TestCase):
         finally:
             sync._release_db(db)
 
+    def _by_hand(self, playlist_id, order):
+        """What a person does in Rekordbox: PHA's own playlist editor refuses to touch "Loops"."""
+        db = pe._open(Rekordbox6Database, self.db_path)
+        try:
+            pe._apply_in_session(db, tables, pe.plan_edit(db.session, tables, order, playlist_id, None, None))
+            db.commit()
+        finally:
+            sync._release_db(db)
+
     def test_dry_run_writes_nothing(self):
         sha = hashlib.sha256(self.db_path.read_bytes()).hexdigest()
         r = self._write({0: ["A", "B"], 1: ["C"]}, apply=False)
@@ -97,7 +106,7 @@ class LoopPlaylistsWriteTests(unittest.TestCase):
     def test_a_playlist_edited_by_hand_is_not_touched_but_the_others_are(self):
         self._write({0: ["A", "B"], 1: ["C", "D"]})
         pid = lw.load_state(self.state_dir)["playlists"]["0"]
-        pe.edit_playlist(self.db_path, ["B", "A"], playlist_id=pid, apply=True, out_root=self.out)   # mate reordered it
+        self._by_hand(pid, ["B", "A"])   # mate reordered it
         r = self._write({0: ["A", "B", "E"], 1: ["C", "D", "E"]})
         status = {i["loop"]: i["status"] for i in r["plan"]["items"]}
         self.assertEqual(status, {0: "edited_by_hand", 1: "update"})
@@ -215,7 +224,7 @@ class LoopPlaylistsWriteTests(unittest.TestCase):
     def test_after_starting_over_the_playlists_are_filled_again_whatever_they_hold(self):
         first = self._write({0: ["A", "B"], 1: ["C"]})
         ids = lw.load_state(self.state_dir)["playlists"]
-        pe.edit_playlist(self.db_path, ["B"], playlist_id=ids["0"], apply=True, out_root=self.out)   # the old music was removed
+        self._by_hand(ids["0"], ["B"])   # the old music was removed
         self._start_over()
         r = self._write({0: ["E"], 1: []})
         self.assertTrue(r["passed"], r.get("post_problems"))

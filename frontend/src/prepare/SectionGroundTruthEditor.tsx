@@ -6,7 +6,7 @@
 // nothing here edits them.
 import { artistLabel } from '../app/trackLabel'
 import { useEffect, useState } from 'react'
-import { Plus, Trash2, Move, Save } from 'lucide-react'
+import { ArrowLeft, Move, Plus, Save, Trash2, TriangleAlert } from '../app/ui/icons'
 import { colors, pageContentStyle, waveMarker } from '../app/theme'
 import SectionHeader from '../app/SectionHeader'
 import CDJOverview from '../dj-ui/CDJOverview'
@@ -237,7 +237,7 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
     <div style={pageContentStyle}>
       <SectionHeader title={T.prepare.sectionGroundTruthEditor.seccionesParaPlanificarUnaMezcla} subtitle={T.prepare.sectionGroundTruthEditor.deAMediaCuadratura0(title, artistLabel(artist))} />
       <Button onClick={onClose} style={{ marginBottom: 16 }}>
-        {T.prepare.sectionGroundTruthEditor.volverABiblioteca}
+        <ArrowLeft style={{ verticalAlign: -3, marginRight: 6 }} />{T.prepare.sectionGroundTruthEditor.volverABiblioteca}
       </Button>
 
       <div style={{ marginBottom: 16, maxWidth: 900 }}>
@@ -269,23 +269,23 @@ export default function SectionGroundTruthEditor({ registryTrackId, title, artis
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
         <Button onClick={handleAdd} disabled={!canAdd} kind="primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Plus size={13} />{T.prepare.sectionGroundTruthEditor.agregarLimite}
+          <Plus />{T.prepare.sectionGroundTruthEditor.agregarLimite}
         </Button>
         <Button onClick={handleDelete} disabled={!selected} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Trash2 size={13} />{T.prepare.sectionGroundTruthEditor.borrarElElegido}
+          <Trash2 />{T.prepare.sectionGroundTruthEditor.borrarElElegido}
         </Button>
         <Button onClick={handleMove} disabled={!canMove} kind="primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Move size={13} />{T.prepare.sectionGroundTruthEditor.moverElElegidoALa}
+          <Move />{T.prepare.sectionGroundTruthEditor.moverElElegidoALa}
         </Button>
         <Button onClick={handleSave} disabled={!canSave} kind="primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Save size={13} /> {saving ? T.prepare.sectionGroundTruthEditor.guardando : T.prepare.sectionGroundTruthEditor.guardar}
+          <Save /> {saving ? T.prepare.sectionGroundTruthEditor.guardando : T.prepare.sectionGroundTruthEditor.guardar}
         </Button>
       </div>
 
       {errors.length > 0 && (
         <div style={{ marginBottom: 14, fontSize: 11.5 }}>
           {errors.map((e, i) => (
-            <div key={i}>⚠ {e.message}</div>
+            <div key={i}><TriangleAlert style={{ verticalAlign: -3, marginRight: 6 }} />{e.message}</div>
           ))}
         </div>
       )}

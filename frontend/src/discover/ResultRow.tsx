@@ -1,7 +1,7 @@
 // One release as a row: listen, what it is, what it costs, «Lo quiero» and the cross. «Lo quiero» opens under the row
 // what is needed to bring its file in.
 import { useRef } from 'react'
-import { Check, ExternalLink, Pause, Play, Star, X } from 'lucide-react'
+import { Check, ExternalLink, Pause, Play, Star, X } from '../app/ui/icons'
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
 import { colors, dotEdge, inputStyle, REKORDBOX_COLOR_HEX } from '../app/theme'
@@ -70,7 +70,7 @@ export default function ResultRow(p: RowProps) {
           aria-label={!playable ? t.sinAudio : playing ? t.pausar(r.title) : t.escuchar(r.title)} title={playable ? undefined : t.sinAudio}
           style={r.artworkUrl && !playing ? { backgroundImage: `url(${r.artworkUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}>
           <span style={r.artworkUrl && !playing ? { background: colors.artworkScrim, color: colors.onArtwork, borderRadius: '50%', display: 'grid', placeItems: 'center', width: 24, height: 24 } : { display: 'grid' }}>
-            {playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
+            {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
           </span>
         </Button>
         <div style={{ minWidth: 0 }}>
@@ -93,7 +93,7 @@ export default function ResultRow(p: RowProps) {
           {got ? (
             <>
               <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', fontSize: 12.5, fontWeight: 700 }} title={got.paths.join('\n')}>
-                <Check size={14} aria-hidden />{got.how === 'imported' ? t.importado : t.descargado}
+                <Check aria-hidden />{got.how === 'imported' ? t.importado : t.descargado}
               </span>
               <Button small onClick={() => p.onMarkSections(got.paths[0])}>{t.marcarSecciones}</Button>
             </>
@@ -101,7 +101,7 @@ export default function ResultRow(p: RowProps) {
             <Button small aria-expanded={p.wanted} onClick={p.onWant}>{t.loQuiero}</Button>
           )}
         </div>
-        <Button kind="text" small onClick={p.onDiscard} aria-label={t.noMeInteresa} title={t.noMeInteresa}><X size={15} aria-hidden /></Button>
+        <Button kind="text" small onClick={p.onDiscard} aria-label={t.noMeInteresa} title={t.noMeInteresa}><X aria-hidden /></Button>
       </div>
 
       <AnimatePresence initial={false}>
@@ -126,7 +126,7 @@ export default function ResultRow(p: RowProps) {
                         {[1, 2, 3, 4, 5].map((n) => (
                           <button key={n} type="button" aria-label={t.nEstrellas(n)} aria-pressed={c.rating === n} onClick={() => p.onChoose({ rating: n })}
                             style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '6px 3px', color: (c.rating ?? 0) >= n ? colors.text : colors.checkBorder }}>
-                            <Star size={17} aria-hidden fill={(c.rating ?? 0) >= n ? 'currentColor' : 'none'} />
+                            <Star aria-hidden fill={(c.rating ?? 0) >= n ? 'currentColor' : 'none'} />
                           </button>
                         ))}
                       </div>
@@ -150,7 +150,7 @@ export default function ResultRow(p: RowProps) {
                     </label>
                   </div>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <Button onClick={p.onOpenBandcamp}><ExternalLink size={14} aria-hidden />{openInBandcampLabel(r.pricing.status, p.opened)}</Button>
+                    <Button onClick={p.onOpenBandcamp}><ExternalLink aria-hidden />{openInBandcampLabel(r.pricing.status, p.opened)}</Button>
                     <Button kind="primary" data-import disabled={importing || missing.length > 0} onClick={() => file.current?.click()} aria-live="polite">{stage ?? t.elegirElArchivo}</Button>
                     <input ref={file} type="file" accept=".wav,.aiff,.aif" hidden disabled={importing || missing.length > 0}
                       onChange={(e) => { const chosen = e.target.files?.[0]; e.target.value = ''; if (chosen) p.onFile(chosen) }} />

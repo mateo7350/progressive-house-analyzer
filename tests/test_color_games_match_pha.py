@@ -21,7 +21,7 @@ from src.rekordbox_memorycue_colors import HARMONIC_COMPAT_STATE_COLOR_BY_BITS, 
 
 TRAINER = ROOT / "frontend" / "src" / "mix-trainer"
 WHEEL_FILE = TRAINER / "games" / "game6" / "arcWheel.generated.ts"
-ENTRY = re.compile(r"\{ name: '([A-Z]+)', hex: '#[0-9a-f]{6}', bits: '([0-6][01][01])', title: [^,]+, "
+ENTRY = re.compile(r"\{ name: '([A-Z]+)', hex: REKORDBOX_COLOR_HEX\.([a-z]+)!, bits: '([0-6][01][01])', title: [^,]+, "
                    r"keys: (null|T\.mixTrainer\.colorSystem\.\w+), camelot: (null|'[^']*')")
 LABEL_BY_INT = {v: k for k, v in MEMORY_CUE_COLOR_BY_LABEL.items()}
 
@@ -62,8 +62,10 @@ class ColorGamesTests(unittest.TestCase):
     def test_the_eight_colours_and_their_keys_are_the_ones_pha_writes(self):
         entries = ENTRY.findall((TRAINER / "shared" / "colorSystem.ts").read_text(encoding="utf-8"))
         self.assertEqual(len(entries), 8)
-        for name, bits, keys, camelot in entries:
+        for name, tone, bits, keys, camelot in entries:
             self.assertEqual(official_label(bits), name, bits)
+            # the tone the app draws that Rekordbox colour with, everywhere
+            self.assertEqual(tone, "aqua" if name == "AQUAMARINE" else name.lower(), name)
             if bits[0] == "0":
                 self.assertEqual((keys, camelot), ("null", "null"), name)
             else:

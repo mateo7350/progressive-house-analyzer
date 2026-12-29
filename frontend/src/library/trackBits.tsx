@@ -1,6 +1,5 @@
-// Small pieces both playlist views draw: the harmonic strip, stars, colour dots and the colour legend.
-import type { PlaylistView } from '../api/reviewSchemas'
-import { colors, REKORDBOX_COLOR_HEX } from '../app/theme'
+// Small pieces the Library draws: the harmonic strip, stars, colour dots and the mark of the colour wheel.
+import { ARC_RING, colors, dotEdge, REKORDBOX_COLOR_HEX } from '../app/theme'
 import type { Segment } from './playlistView'
 import { T } from '../texts'
 import { colourWord } from '../prepare/writeScreenLogic'
@@ -9,7 +8,7 @@ export const hexOf = (name: string | null) => (name ? REKORDBOX_COLOR_HEX[name] 
 
 export function Dot({ color, title }: { color: string | null; title?: string }) {
   if (!color) return <span style={{ color: colors.textFaint }}>—</span>
-  return <span title={title ?? colourWord(color)} style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: hexOf(color), verticalAlign: 'middle' }} />
+  return <span title={title ?? colourWord(color)} style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: hexOf(color), boxShadow: dotEdge, verticalAlign: 'middle' }} />
 }
 
 export function Stars({ rating }: { rating: number | null }) {
@@ -33,23 +32,7 @@ export function HarmonicStrip({ segments, durationSeconds, pending, height = 10 
   )
 }
 
-/** What each colour and pad means. Always on screen in the Library. */
-export function ColorLegend({ legend, pads }: { legend: PlaylistView['legend']; pads: PlaylistView['pads'] }) {
-  return (
-    <div data-color-legend style={{ display: 'flex', flexWrap: 'wrap', gap: '5px 16px', alignItems: 'center', fontSize: 12.5, color: colors.textDim }}>
-      {legend.map((l) => (
-        <span key={l.color} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
-          <span style={{ width: 11, height: 11, borderRadius: 3, background: hexOf(l.color) }} />
-          {l.text}
-        </span>
-      ))}
-      <span style={{ width: 1, height: 12, background: colors.cardBorder }} />
-      <span style={{ color: colors.textFaint }}>{T.library.trackBits.pads}</span>
-      {pads.map((p) => (
-        <span key={p.pad} style={{ whiteSpace: 'nowrap' }}>
-          <b>{p.pad}</b> {p.name}
-        </span>
-      ))}
-    </div>
-  )
+/** A little ring of the six arcs: what opens «Qué significa cada color». */
+export function ColorRingIcon() {
+  return <span aria-hidden className="pha-color-ring" style={{ background: ARC_RING }} />
 }

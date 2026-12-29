@@ -13,6 +13,7 @@ forgotten, with a ``fresh`` mark: the next write fills them again without callin
 folder or a playlist again if it is gone (loop_playlists_write_v1).
 
 All or nothing: the copy is verified before anything is emptied, and a failure while emptying puts everything back.
+Nothing is removed that a copy does not hold as it is: what gets written meanwhile (an answer given in another window) stays.
 """
 from __future__ import annotations
 
@@ -139,27 +140,29 @@ def _copy_everything(root: Path, label: str, now: datetime.datetime, originals: 
     return folder
 
 
-def _empty(root: Path, item: str) -> None:
-    path = root / item
-    if path.is_file():
-        path.unlink()
-    elif path.is_dir():
-        for child in path.iterdir():
-            if child.is_dir():
-                shutil.rmtree(child)
-            else:
-                child.unlink()
+def _empty(root: Path, item: str, copies: tuple[Path, ...], ours: frozenset[str]) -> None:
+    """Removes from ``item`` what one of the ``copies`` holds as it is now, and nothing else. ``ours``: files PHA itself
+    changed after copying them (the paused queues, what a start over rewrites)."""
+    for rel in _files(root, (item,)):
+        path = root / rel
+        if rel in ours or any((copy / rel).is_file() and _sha(copy / rel) == _sha(path) for copy in copies):
+            path.unlink()
+    folder = root / item
+    if folder.is_dir():
+        for sub in sorted((p for p in folder.rglob("*") if p.is_dir()), reverse=True):
+            if not any(sub.iterdir()):
+                sub.rmdir()
 
 
-def _put_back(root: Path, copy: Path, items: tuple[str, ...]) -> None:
-    """Each item exactly as the copy has it: what the copy does not have is removed."""
-    for item in items:
-        _empty(root, item)
-    wanted = _files(copy, items)
-    for rel in wanted:
+def _put_back(root: Path, source: Path, copies: tuple[Path, ...], ours: frozenset[str]) -> None:
+    """What was emptied or rewritten, as ``source`` has it. A file no copy holds is not removed and not written over."""
+    for item in EMPTIED + REWRITTEN:
+        _empty(root, item, copies, ours)
+    for rel in _files(source, EMPTIED + REWRITTEN):
         target = root / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(copy / rel, target)
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / rel, target)
 
 
 class _Still:
@@ -226,16 +229,17 @@ def start_over(confirm: str, root: Path | None = None, now: datetime.datetime | 
     now = now or datetime.datetime.now()
     with _Still(root) as still:
         copy = _copy_everything(root, "", now, still.queues)
+        ours = frozenset(still.queues) | frozenset(REWRITTEN)
         try:
             loops = _read_json(root / LOOP_STATE)
             _write_json(root / "data" / MARKER, {"at": now.isoformat(timespec="seconds"), "copy": str(copy)})
             for item in EMPTIED:
-                _empty(root, item)
+                _empty(root, item, (copy,), ours)
             if loops.get("folder_id") or loops.get("playlists"):
                 _write_json(root / LOOP_STATE, {"folder_id": loops.get("folder_id"), "playlists": loops.get("playlists", {}),
                                                 "names": loops.get("names", {}), "written": {}, "written_at": None, "fresh": True})
         except OSError as exc:
-            _put_back(root, copy, EMPTIED + REWRITTEN)
+            _put_back(root, copy, (copy,), ours)
             still.done = True  # put back from the copy, queues included
             raise StartOverError("COULD_NOT_EMPTY", str(exc)) from exc
         still.done = True
@@ -259,10 +263,11 @@ def go_back(confirm: bool, root: Path | None = None, copy: str | None = None, no
             raise StartOverError("COPY_DAMAGED", f["path"])
     with _Still(root) as still:
         kept = _copy_everything(root, "_antes_de_volver", now or datetime.datetime.now(), still.queues)
+        ours = frozenset(still.queues) | frozenset(REWRITTEN)
         try:
-            _put_back(root, source, EMPTIED + REWRITTEN)
+            _put_back(root, source, (kept,), ours)
         except OSError as exc:
-            _put_back(root, kept, EMPTIED + REWRITTEN)
+            _put_back(root, kept, (source, kept), ours)
             still.done = True
             raise StartOverError("COULD_NOT_EMPTY", str(exc)) from exc
         still.done = True

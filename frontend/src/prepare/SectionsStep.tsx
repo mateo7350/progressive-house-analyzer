@@ -20,7 +20,7 @@ import { Bar, faint, Headline, Kbd } from './ui'
 import { Button } from '../app/ui/Button'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
-import { TriangleAlert } from 'lucide-react'
+import { Pause, Play, TriangleAlert } from '../app/ui/icons'
 
 export default function SectionsStep({ entry, preview, holdList, locked, onSaved, calculating = false }: {
   entry: ReviewEntry; preview: ReviewPreview | null; holdList: Hold
@@ -164,7 +164,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
       <Headline title={t.seccionesTitulo}>{t.seccionesTexto}</Headline>
       <TrackPlayer ref={player} entry={entry} preview={preview} sections={layer} onSeconds={setSeconds} onPlayingChange={setPlaying} />
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-        <Button kind="primary" data-play onClick={() => player.current?.toggle()}>{playing ? t.pausar : t.escuchar} <Kbd>{t.espacio}</Kbd></Button>
+        <Button kind="primary" data-play onClick={() => player.current?.toggle()}>{playing ? <Pause /> : <Play />}{playing ? t.pausar : t.escuchar} <Kbd>{t.espacio}</Kbd></Button>
         <Button data-jump="-1" disabled={!!unavailable} onClick={() => player.current?.jumpBars(-1)}><Kbd>←</Kbd> {t.atras8}</Button>
         <Button data-jump="1" disabled={!!unavailable} onClick={() => player.current?.jumpBars(1)}>{t.adelante8} <Kbd>→</Kbd></Button>
         {durationMs > 0 && <span style={{ ...faint }}>{t.posicionDe(mmSs(seconds), mmSs(durationMs / 1000))}</span>}
@@ -200,7 +200,7 @@ export default function SectionsStep({ entry, preview, holdList, locked, onSaved
       </div>
       {closeMark && (
         <div data-section-confirm role="alertdialog" aria-label={T.prepare.sectionsPanel.marcasMuyJuntas} style={{ fontSize: 13, fontWeight: 600, background: colors.selected, padding: '8px 12px', borderRadius: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <TriangleAlert size={15} aria-hidden />
+          <TriangleAlert aria-hidden />
           <span>{closeMark.text}</span>
           <Button data-section-confirm-yes onClick={() => place(closeMark.i, closeMark.ms)}>{t.siMarcarAhi}</Button>
           <Button data-section-confirm-no onClick={() => setCloseMark(null)}>{t.no} <Kbd>{t.esc}</Kbd></Button>

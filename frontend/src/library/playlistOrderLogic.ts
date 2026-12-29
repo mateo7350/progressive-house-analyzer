@@ -49,8 +49,23 @@ export const removedIds = (draft: OrderDraft): string[] => draft.original.filter
 
 export const isDirty = (draft: OrderDraft): boolean => draft.order.length !== draft.original.length || draft.order.some((id, i) => id !== draft.original[i])
 
-/** How many of the tracks that stay changed place (a track taken out is counted apart). */
+/** How many of the tracks that stay were moved (a track taken out is counted apart): the fewest that have to move to get
+ *  from one order to the other. Moving one track from the end to the start is «1», not every row that slid down. */
 export function movedCount(draft: OrderDraft): number {
-  const staying = draft.original.filter((id) => draft.order.includes(id))
-  return draft.order.filter((id, i) => id !== staying[i]).length
+  const place = new Map(draft.original.map((id, i) => [id, i]))
+  // the longest run of tracks that kept their order among themselves: those did not move
+  const ends: number[] = []
+  for (const id of draft.order) {
+    const at = place.get(id)
+    if (at === undefined) continue
+    let low = 0
+    let high = ends.length
+    while (low < high) {
+      const mid = (low + high) >> 1
+      if ((ends[mid] as number) < at) low = mid + 1
+      else high = mid
+    }
+    ends[low] = at
+  }
+  return draft.order.filter((id) => place.has(id)).length - ends.length
 }

@@ -2,7 +2,7 @@
 // the loop playlists; opened, today against how it will be and only what changes.
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown } from '../app/ui/icons'
 import type { ReactNode } from 'react'
 import { REKORDBOX_COLOR_HEX, colors, dotEdge, transitionOf } from '../app/theme'
 import { useTiming } from '../app/useTiming'
@@ -96,7 +96,7 @@ function Detail({ x, ownCues, onOpen }: { x: WriteTrack; ownCues: number; onOpen
 export function Tick() {
   return (
     <span role="img" aria-label={t.escritoYRevisado} data-write-tick style={{ display: 'grid', placeItems: 'center', width: 22, height: 22, borderRadius: '50%', background: colors.lime, color: colors.onLime }}>
-      <Check size={14} strokeWidth={3} aria-hidden />
+      <Check aria-hidden />
     </span>
   )
 }
@@ -133,7 +133,7 @@ export function WriteRow({ x, comparing = false, marked, open, writing, ownCues,
             <span data-write-name style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700 }}>{x.name}</span>
             {/* «Nuevo» or «Cambia» is only known once compared: its place is kept, so nothing moves when it arrives */}
             <span style={{ flex: 'none', visibility: comparing ? 'hidden' : 'visible', fontSize: 14, fontWeight: x.kind === 'change' ? 800 : 500, color: x.kind === 'change' ? colors.text : colors.textFaint }}>{x.kind === 'change' ? t.cambia : t.nuevo}</span>
-            <ChevronDown size={16} aria-hidden style={{ flex: 'none', alignSelf: 'center', transform: open ? 'rotate(180deg)' : 'none', transition: transitionOf('transform') }} />
+            <ChevronDown aria-hidden style={{ flex: 'none', alignSelf: 'center', transform: open ? 'rotate(180deg)' : 'none', transition: transitionOf('transform') }} />
           </span>
           <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 24px' }}>
             <Strip pieces={segments(x.after.strip, x.durationMs)} />

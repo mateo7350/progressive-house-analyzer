@@ -13,6 +13,7 @@ import type { QueueItem } from './questionQueue'
 import { mmSs, type ReviewEntry, type ReviewPreview, type SectionTipo } from './reviewLogic'
 import { Answer, Busy, card, faint, Headline, Kbd } from './ui'
 import { Button } from '../app/ui/Button'
+import { Pause, Play } from '../app/ui/icons'
 import { T } from '../texts'
 
 /** What says which question this is. The answered one slides out to the left while the next comes in; the one leaving is
@@ -151,7 +152,7 @@ export default function QuestionStep({ entry, preview, item, index, total, dudas
       {stretch && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
           <Button kind="primary" data-listen onClick={() => player.current?.toggle()} style={{ minHeight: 52, fontSize: 17, padding: '0 24px' }}>
-            {playing ? t.frenar : t.escucharTramo(mmSs(stretch.start), mmSs(stretch.end))} <Kbd>{t.espacio}</Kbd>
+            {playing ? <Pause /> : <Play />}{playing ? t.frenar : t.escucharTramo(mmSs(stretch.start), mmSs(stretch.end))} <Kbd>{t.espacio}</Kbd>
           </Button>
           <span style={faint}>{t.frenaSolo}</span>
         </div>

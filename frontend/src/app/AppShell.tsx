@@ -6,8 +6,9 @@
 import { trackLabel } from './trackLabel'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { noteSection } from './tabCrashLog'
-import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import LibraryView, { type LibraryMode } from '../library/LibraryView'
+import { Library, Search, Wrench, Gamepad2, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from './ui/icons'
+import LibraryView from '../library/LibraryView'
+import { useOrderMode } from '../library/useOrderMode'
 import type { PlaylistSelection } from '../library/libraryPlaylists'
 import type { StatusFilter } from '../library/playlistView'
 import DiscoverView from '../discover/DiscoverView'
@@ -85,7 +86,7 @@ function NavButton({
         transition: transitionOf('background', 'color'),
       }}
     >
-      <Icon size={16} strokeWidth={2} color={active ? colors.text : colors.textFaint} style={{ flex: 'none' }} />
+      <Icon color={active ? colors.text : colors.textFaint} style={{ flex: 'none' }} />
       {!collapsed && label}
     </button>
   )
@@ -122,7 +123,7 @@ export default function AppShell() {
   const [playlist, setPlaylist] = useState<PlaylistSelection>(null)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(null)
   const [libraryQuery, setLibraryQuery] = useState('')
-  const [libraryMode, setLibraryMode] = useState<LibraryMode>('playlist')
+  const order = useOrderMode()
   // 2026-11-13 (contrato único): "Preguntas" de Melodía/Ritmo (H/V/R) retirado - el backend ya rechaza
   // esos dos kinds con un error claro (ver cmd_question_list) en vez de devolver una forma equivocada en
   // silencio, así que el frontend tampoco los pide más. "Dudas" ahora es compás/frase/voz/conflictos de
@@ -291,8 +292,7 @@ export default function AppShell() {
               setStatusFilter={setStatusFilter}
               query={libraryQuery}
               setQuery={setLibraryQuery}
-              mode={libraryMode}
-              setMode={setLibraryMode}
+              order={order}
             />
           )}
           {screen === 'discover' && <DiscoverView onImported={handleImported} onMarkSections={markSectionsOf} />}

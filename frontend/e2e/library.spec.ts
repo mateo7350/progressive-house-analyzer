@@ -1,7 +1,7 @@
-// «Biblioteca»: search, the «Filtrar» menu, the chosen rows and their bar, the open track, phases, order, new playlist,
-// loops and the «Sacar track» dialog closed every way, clicked for real in the sandbox (:5199). Nothing here removes
-// anything: the dialog is only ever cancelled.
-import { type Page } from '@playwright/test'
+// «Biblioteca»: the top row and reading again, the left column and its menus, search and «Filtrar y ordenar», the chosen
+// rows and their bar, the open track, changing the order, new playlist, the colour wheel, loops and the «Sacar track»
+// dialog closed every way, clicked for real in the sandbox (:5199). Writes are either stand-ins or go to the sandbox copy.
+import { type Locator, type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
 const BASE = process.env.PHA_E2E_BASE ?? 'http://localhost:5199'
@@ -16,6 +16,37 @@ async function openWarm(page: Page): Promise<void> {
 }
 
 const bar = (page: Page) => page.locator('[data-selection-bar]')
+const rail = (page: Page) => page.locator('[data-playlist-rail]')
+const dots = (page: Page, name: string) => rail(page).locator(`[data-playlist-row="${name}"] [aria-haspopup=menu], [data-folder="${name}"] [aria-haspopup=menu]`)
+const boxes = (page: Page) => page.locator('[data-track-row]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.y), Math.round(r.height)] }))
+const theme = (page: Page, light: boolean) => page.evaluate((on) => { if (on) document.documentElement.dataset.theme = 'light'; else delete document.documentElement.dataset.theme }, light)
+
+/** The drawing inside a status ring, measured on screen at 100 %: how far its middle is from the middle of the ring. */
+async function expectCentred(page: Page, ring: Locator, what: string): Promise<void> {
+  const png = (await ring.screenshot({ animations: 'disabled' })).toString('base64')
+  const found = await page.evaluate(async (data) => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${data}`
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const g = canvas.getContext('2d')!
+    g.drawImage(img, 0, 0)
+    const px = g.getImageData(0, 0, img.width, img.height).data
+    let left = 99, right = -1, top = 99, bottom = -1
+    for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+      if (Math.hypot(x + 0.5 - img.width / 2, y + 0.5 - img.height / 2) > 7.6) continue // the ring itself
+      const i = (y * img.width + x) * 4
+      if (Math.abs(px[i]! - px[0]!) + Math.abs(px[i + 1]! - px[1]!) + Math.abs(px[i + 2]! - px[2]!) < 90) continue
+      left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
+    }
+    return { size: [img.width, img.height], x: (left + right + 1) / 2 - img.width / 2, y: (top + bottom + 1) / 2 - img.height / 2 }
+  }, png)
+  expect(Math.max(...found.size), `${what}: 20 px`).toBeLessThanOrEqual(21)
+  expect(Math.abs(found.x), `${what}: centred across (${JSON.stringify(found)})`).toBeLessThanOrEqual(0.6)
+  expect(Math.abs(found.y), `${what}: centred down (${JSON.stringify(found)})`).toBeLessThanOrEqual(0.6)
+}
 const titles = (page: Page) => page.locator('[data-track-row] .pha-title-button > div:first-child').allInnerTexts()
 async function tick(page: Page, n: number): Promise<void> {
   await rows(page).nth(n).hover()
@@ -29,26 +60,30 @@ const filter = async (page: Page, item: string): Promise<void> => {
   await page.locator('[data-filter]').click()
   await page.getByRole('menuitemradio', { name: item, exact: true }).click()
 }
-test('Biblioteca: search, the «Filtrar» menu and «Releer Rekordbox»', async ({ page }) => {
+test('Biblioteca: search and «Filtrar y ordenar»', async ({ page }) => {
   await openWarm(page)
   const all = await rows(page).count()
   expect(all).toBeGreaterThan(1)
   const firstTitle = (await titles(page))[0]!
   const search = page.getByRole('searchbox', { name: 'Buscar título o artista' })
+  await expect(search).toHaveAttribute('placeholder', 'Buscar en Warm')
+  await expect(page.locator('[data-list-count]')).toContainText(new RegExp(`^${all} tracks · \\d+ h \\d+ min$|^${all} tracks · \\d+ min$`))
   await search.fill(firstTitle.slice(0, 6))
   expect(await rows(page).count(), 'the search narrows the list').toBeLessThanOrEqual(all)
   await expect(page.locator('[data-junction]'), 'a narrowed list has no «next track»').toHaveCount(0)
   await search.fill('zzzz-no-existe')
   await expect(rows(page)).toHaveCount(0)
   await expect(page.getByText('Ningún track coincide con este filtro.')).toBeVisible()
-  await search.fill('')
-  await expect(rows(page), 'clearing brings every track back').toHaveCount(all)
+  await expect(page.locator('[data-list-count]')).toHaveText(`0 de ${all} tracks`)
+  await page.locator('[data-show-all]').click()
+  await expect(search).toHaveValue('')
+  await expect(rows(page), '«Ver todos» brings every track back').toHaveCount(all)
 
   // by where they stand: each choice shows only tracks that say so, and together they never show more than all
   let shown = 0
   for (const [item, status] of [['Pendientes', /^(?!Listo|Completo|No está)/], ['Listos para escribir', /^Listo para escribir/], ['Completos', /^Completo/]] as const) {
     await filter(page, item)
-    await expect(page.locator('[data-filter]')).toContainText('Filtrar · 1')
+    await expect(page.locator('[data-filter]')).toContainText('Filtrar y ordenar · 1')
     const states = await page.locator('[data-track-row] [data-status]').allInnerTexts()
     for (const s of states) expect(s).toMatch(status)
     shown += states.length
@@ -56,10 +91,190 @@ test('Biblioteca: search, the «Filtrar» menu and «Releer Rekordbox»', async 
   expect(shown).toBeLessThanOrEqual(all)
   await filter(page, 'Todos')
   await expect(rows(page)).toHaveCount(all)
+  await page.locator('[data-filter]').click()
+  await expect(page.getByRole('menu').getByText('Ordenar solo la vista por')).toBeVisible()
+  await page.keyboard.press('Escape')
 
-  await menu(page, 'Más opciones', 'Releer Rekordbox')
-  await expect(page.getByText('Releyendo Rekordbox…')).toBeVisible()
-  await expect(page.getByText('Releyendo Rekordbox…'), 'the check finishes').toHaveCount(0, { timeout: 300_000 })
+  // the fixed views: no «Cambiar el orden», no «Agregar tracks»
+  await rail(page).locator('button', { hasText: 'Todos' }).click()
+  await expect(page.locator('[data-list-title]')).toHaveText('Todos')
+  await expect(page.locator('[data-order-start]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Agregar tracks' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Fases' }), 'there is no phases view').toHaveCount(0)
+})
+
+test('Biblioteca: one notice about reading at a time, also on opening; the button says it and keeps its width', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __reading: number }
+    w.__reading = 0
+    new MutationObserver(() => {
+      w.__reading = Math.max(w.__reading, document.body?.innerText.match(/Actualizando…|Releyendo|Cargando tu biblioteca/g)?.length ?? 0)
+    }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+  })
+  const most = () => page.evaluate(() => (window as unknown as { __reading: number }).__reading)
+  await openWarm(page)
+  const button = page.locator('[data-reread]')
+  const at = page.locator('[data-read-at]')
+  await expect(button).toBeEnabled({ timeout: 300_000 })
+  await expect(at).toHaveText(/^Leído a las \d{1,2}:\d{2}/)
+  expect(await most(), 'on opening').toBe(1)
+  const width = (await button.boundingBox())!.width
+
+  await button.click()
+  await expect(button).toBeDisabled()
+  await expect(button).toContainText('Actualizando…', { useInnerText: true })
+  await expect(at, 'no time while it reads').toHaveCount(0)
+  expect((await button.boundingBox())!.width).toBe(width)
+  await expect(button).toBeEnabled({ timeout: 300_000 })
+  await expect(at).toBeVisible()
+  expect(await most(), 'reading again').toBe(1)
+
+  // with «reduce motion» nothing turns
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await button.click()
+  await expect(button.locator('svg')).toHaveCSS('animation-name', 'none')
+  await expect(button).toBeEnabled({ timeout: 300_000 })
+})
+
+test('Biblioteca: the column, the three dots on their own row and their menus, with mouse and keyboard, at 1000 px too', async ({ page }) => {
+  await openWarm(page)
+  const column = rail(page)
+  expect((await column.boundingBox())!.width).toBe(256)
+  await expect(column).toContainText('Vistas de PHA')
+  await expect(column).toContainText('Playlists de Rekordbox')
+  await expect(column.locator('[data-loops]')).toContainText('6 playlists')
+  await expect(column.locator('[data-loops] [aria-haspopup=menu]')).toHaveCount(0)
+
+  // shown always on folders and on the open playlist, on the others under the pointer or with the keyboard
+  const opacity = (name: string) => dots(page, name).evaluate((e) => getComputedStyle(e).opacity)
+  await page.mouse.move(700, 20)
+  expect(await opacity('Todo')).toBe('1')
+  expect(await opacity('Warm')).toBe('1')
+  await expect.poll(() => opacity('Peak')).toBe('0')
+  await column.locator('[data-playlist-row="Peak"]').hover()
+  await expect.poll(() => opacity('Peak')).toBe('1')
+  await page.mouse.move(700, 20)
+  await dots(page, 'Peak').focus()
+  await expect.poll(() => opacity('Peak')).toBe('1')
+
+  // folding the folder of the open playlist: the mark goes to the folder, which says how many it holds
+  const folder = column.locator('[data-folder="Todo"]')
+  await folder.locator('.pha-rail-folder').click()
+  await expect(column.locator('[data-playlist-row="Warm"]')).toHaveCount(0)
+  await expect(folder).toHaveAttribute('data-active', 'true')
+  await expect(folder).toContainText(/\d+ playlists/)
+  await folder.locator('.pha-rail-folder').click()
+  await expect(column.locator('[data-playlist-row="Warm"]')).toHaveAttribute('data-active', 'true')
+
+  const menuOf = (name: RegExp) => page.getByRole('menu', { name })
+  await dots(page, 'Warm').click()
+  const playlist = menuOf(/opciones de la playlist Warm/)
+  await expect(playlist).toContainText('Playlist, en Todo')
+  await expect(playlist.getByRole('menuitem')).toHaveText(['Cambiar nombre', 'Mover a otra carpeta', 'Borrar playlist…'])
+  const row = (await column.locator('[data-playlist-row="Warm"]').boundingBox())!
+  expect((await playlist.boundingBox())!.x, 'to the right of its row').toBeGreaterThanOrEqual(row.x + row.width - 1)
+  await page.keyboard.press('Escape')
+  await dots(page, 'Todo').click()
+  await expect(menuOf(/opciones de la carpeta Todo/).getByRole('menuitem')).toHaveText(['Nueva playlist adentro', 'Cambiar nombre', 'Borrar carpeta…'])
+  await page.keyboard.press('Escape')
+
+  // the keyboard alone: in, down, the second step and back, out
+  await dots(page, 'Warm').focus()
+  await page.keyboard.press('Enter')
+  await expect(playlist.getByRole('menuitem', { name: 'Cambiar nombre' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  const places = page.getByRole('menuitem')
+  await expect(places.filter({ hasText: 'Sin carpeta' })).toBeEnabled()
+  await expect(places.filter({ hasText: 'está acá' })).toBeDisabled()
+  await expect(places.filter({ hasText: 'Loops' }), 'nothing is moved into «Loops»').toHaveCount(0)
+  await page.keyboard.press('ArrowLeft')
+  await expect(playlist.getByRole('menuitem', { name: 'Mover a otra carpeta' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(playlist).toHaveCount(0)
+  await expect(dots(page, 'Warm')).toBeFocused()
+
+  // a narrow and low window: the column is 220, nothing sticks out sideways and the menu of a low row goes up, whole
+  await page.setViewportSize({ width: 1000, height: 520 })
+  expect((await column.boundingBox())!.width).toBe(220)
+  expect(await page.locator('[data-library-scroll]').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+  await column.locator('[data-playlist-row="Warm"]').evaluate((e) => e.scrollIntoView({ block: 'end' }))
+  await dots(page, 'Warm').click()
+  await expect(playlist).toBeInViewport({ ratio: 1 })
+  for (const light of [true, false]) {
+    await theme(page, light)
+    await expect(playlist).toBeVisible()
+  }
+})
+
+test('Biblioteca: no playlist of «Loops» is offered anywhere, and they cannot be ordered or added to', async ({ page }) => {
+  await openWarm(page)
+  await tick(page, 0)
+  await bar(page).getByRole('button', { name: 'Agregar a una playlist' }).click()
+  await expect(page.getByRole('menuitem').first()).toBeVisible()
+  await expect(page.getByRole('menuitem').filter({ hasText: /^Loops/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await bar(page).getByRole('button', { name: 'Nueva playlist con estos' }).click()
+  await expect(page.locator('[data-new-playlist] option').first()).toBeAttached()
+  await expect(page.locator('[data-new-playlist] option', { hasText: 'Loops' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await bar(page).getByRole('button', { name: 'Cancelar' }).click()
+
+  const folder = rail(page).locator('[data-folder="Loops"]')
+  if (await folder.count() === 0) return
+  await expect(folder.locator('[aria-haspopup=menu]')).toHaveCount(0)
+  // a playlist inside that folder that PHA did not make (the copy may hold some): as protected as the folder
+  const view = (await (await page.request.get(`${BASE}/api/rekordbox-review/playlist-view`, { timeout: 300_000 })).json()) as {
+    tree: Array<{ id: string; name: string; kind: string; parentId: string | null }>; loopsFolderId?: string | null; loopPlaylistIds?: string[]
+  }
+  const loops = view.tree.find((n) => n.kind === 'folder' && (n.id === view.loopsFolderId || (n.name === 'Loops' && !n.parentId)))
+  const inside = view.tree.find((n) => n.parentId === loops?.id && n.kind === 'playlist' && !view.loopPlaylistIds?.includes(n.id))
+  if (!inside) return
+  const protectedRow = rail(page).locator(`[data-playlist-row="${inside.name}"]`)
+  await protectedRow.locator('button').first().click()
+  await expect(page.locator('[data-list-title]')).toHaveText(inside.name)
+  await expect(protectedRow.locator('[aria-haspopup=menu]')).toHaveCount(0)
+  await expect(page.locator('[data-order-start]')).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Agregar tracks' })).toHaveCount(0)
+})
+
+test('Biblioteca: «Qué significa cada color», the wheel with mouse and keyboard, closed every way, dark, light and narrow', async ({ page }) => {
+  await openWarm(page)
+  const dialog = page.getByRole('dialog')
+  const centre = dialog.locator('[data-wheel-centre]')
+  const open = async () => { await page.locator('[data-colours]').click(); await expect(dialog.locator('[data-color-wheel]')).toBeVisible() }
+  await open()
+  await expect(dialog.locator('[data-arc]')).toHaveCount(6)
+  await expect(dialog.locator('[data-pad]')).toHaveCount(5)
+  await expect(dialog.locator('[data-plain-colour]')).toHaveCount(2)
+  await expect(centre).toContainText('Cada color')
+  await expect(dialog, 'no compatibility is said here').not.toContainText('va con')
+  for (const light of [false, true]) {
+    await theme(page, light)
+    await dialog.locator('[data-arc="AQUAMARINE"]').hover()
+    await expect(centre).toContainText('Celeste')
+    await expect(centre).toContainText('Camelot')
+    await expect(dialog.locator('[data-arc][data-dim]')).toHaveCount(5)
+    await page.mouse.move(5, 5)
+  }
+  await theme(page, false)
+  expect((await dialog.locator('[data-color-wheel]').boundingBox())!.width).toBeLessThanOrEqual(824)
+  await dialog.locator('[data-arc="PURPLE"]').focus()
+  await expect(centre).toContainText('Violeta')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await open()
+  await page.mouse.click(5, 5)
+  await expect(dialog).toHaveCount(0)
+  await open()
+  await dialog.getByRole('button', { name: 'Cerrar' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await page.setViewportSize({ width: 800, height: 900 })
+  await open()
+  const wheel = (await dialog.locator('svg').last().boundingBox())!
+  const pads = (await dialog.locator('[data-pad]').first().boundingBox())!
+  expect(pads.y, 'one column').toBeGreaterThan(wheel.y)
 })
 
 test('Biblioteca: choosing rows and their bar, the open track (cues, rails) and «Sacar track» closed every way', async ({ page }) => {
@@ -171,17 +386,7 @@ test('Biblioteca: choosing rows and their bar, the open track (cues, rails) and 
   await expect(detail).toHaveCount(0)
 })
 
-test('Biblioteca · «Fases»: a track in a phase opens its detail', async ({ page }) => {
-  await openWarm(page)
-  await page.getByRole('button', { name: 'Fases', exact: true }).click()
-  const phase = page.locator('[data-phase="Warm"] button').first()
-  await expect(phase).toBeVisible({ timeout: 120_000 })
-  await phase.click()
-  await expect(phase).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('[data-track-detail]')).toBeVisible({ timeout: 60_000 })
-})
-
-test('Biblioteca · «Cambiar el orden»: arrows, dragging, take out, put back, discard; one press saves the final order (the write itself is a stand-in)', async ({ page }) => {
+test('Biblioteca · «Cambiar el orden»: the same table, rows that stay put, arrows, dragging, take out, put back, leaving and saving (the write is a stand-in)', async ({ page }) => {
   const sent: Array<Record<string, unknown>> = []
   let answer: 'closed' | 'ok' = 'closed'
   await page.route('**/api/rekordbox-review/playlist-edit', async (route) => {
@@ -191,63 +396,172 @@ test('Biblioteca · «Cambiar el orden»: arrows, dragging, take out, put back, 
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, playlistId: body.playlistId, order: body.order, removed: [], added: [], backup: 'stand-in' }) })
   })
   await openWarm(page)
-  await page.getByRole('button', { name: 'Cambiar el orden' }).click()
-  const editor = page.locator('[data-playlist-order-editor]')
-  const orderRows = editor.locator('[data-order-row]')
-  await expect(orderRows.first()).toBeVisible()
-  const ids = await orderRows.evaluateAll((els) => els.map((e) => e.getAttribute('data-order-row') ?? ''))
-  expect(ids.length).toBeGreaterThan(2)
-  const save = editor.getByRole('button', { name: 'Guardar en Rekordbox' })
+  await expect(page.locator('[data-reread]')).toBeEnabled({ timeout: 300_000 })
+  const total = await rows(page).count()
+
+  // entering cleans the search, the view's order, what was chosen and the open track
+  await page.getByRole('searchbox').fill('a')
+  await page.locator('[data-playlist-table] th button', { hasText: 'BPM' }).click()
+  await tick(page, 0)
+  await page.locator('[data-order-start]').click()
+  const orderRows = page.locator('[data-order-row]')
+  await expect(orderRows).toHaveCount(total)
+  await expect(bar(page)).toHaveCount(0)
+  const orderBar = page.locator('[data-order-bar]')
+  const summary = orderBar.locator('[data-order-summary]')
+  const save = orderBar.getByRole('button', { name: 'Guardar en Rekordbox' })
   await expect(save, 'nothing changed yet: nothing to save').toBeDisabled()
-  await expect(editor.locator('[data-order-summary]')).toHaveText('Todavía no cambiaste nada')
+  await expect(summary).toHaveText('Todavía no cambiaste nada')
+  await orderBar.getByRole('button', { name: 'Salir' }).click()
+  await expect(orderRows).toHaveCount(0)
+  await expect(page.getByRole('searchbox')).toHaveValue('')
+
+  // the rows do not move going in or out, in dark and in light
+  for (const light of [false, true]) {
+    await theme(page, light)
+    await page.waitForTimeout(400)
+    const before = await boxes(page)
+    await page.locator('[data-order-start]').click()
+    await expect(orderRows).toHaveCount(total)
+    await page.waitForTimeout(400)
+    expect(await boxes(page), 'going in').toEqual(before)
+    await orderBar.getByRole('button', { name: 'Salir' }).click()
+    await page.waitForTimeout(400)
+    expect(await boxes(page), 'going out').toEqual(before)
+  }
+  await theme(page, false)
+
+  await page.locator('[data-order-start]').click()
+  const ids = await orderRows.evaluateAll((els) => els.map((e) => e.getAttribute('data-order-row') ?? ''))
+  const first = async (n: number, id: string) => expect(orderRows.nth(n)).toHaveAttribute('data-order-row', id)
+  const lines = async () => (await page.locator('[data-junction]').allInnerTexts()).slice(0, 3).join('|')
+  const lines0 = await lines()
 
   // down then up: back to the start, nothing to save
   await orderRows.nth(0).getByRole('button', { name: 'Bajar' }).click()
-  await expect(orderRows.nth(0)).toHaveAttribute('data-order-row', ids[1] as string)
+  await first(0, ids[1]!)
   await expect(save).toBeEnabled()
-  await expect(editor.locator('[data-order-summary]')).toContainText('queda con')
+  await expect(summary).toHaveText('Moviste 1 track')
+  await expect(orderBar).toContainText(`Warm queda con ${total} tracks`)
+  await expect(page.locator('[data-playlist-status=pending]')).toContainText('Cambios sin guardar')
+  await expectCentred(page, page.locator('[data-playlist-status=pending] svg'), 'waiting')
+  expect(await lines(), 'the line between two tracks follows').not.toBe(lines0)
   await orderRows.nth(1).getByRole('button', { name: 'Subir' }).click()
-  await expect(orderRows.nth(0)).toHaveAttribute('data-order-row', ids[0] as string)
+  await first(0, ids[0]!)
   await expect(save).toBeDisabled()
 
-  // dragging the first one to the third place, then back (once the rows the arrows moved have stopped sliding)
+  // dragging from anywhere in the row, to the third place and back
   await page.waitForTimeout(500)
-  await orderRows.nth(0).locator('[draggable="true"]').dragTo(orderRows.nth(2))
-  await expect(orderRows.nth(0)).toHaveAttribute('data-order-row', ids[1] as string)
-  await expect(save).toBeEnabled()
+  const height = (await orderRows.nth(2).boundingBox())!.height
+  await orderRows.nth(0).dragTo(orderRows.nth(2), { targetPosition: { x: 200, y: height - 4 } })
+  await first(2, ids[0]!)
   await page.waitForTimeout(500)
-  await orderRows.nth(2).locator('[draggable="true"]').dragTo(orderRows.nth(0))
-  await expect(orderRows.nth(0)).toHaveAttribute('data-order-row', ids[0] as string)
+  await orderRows.nth(2).dragTo(orderRows.nth(0), { targetPosition: { x: 200, y: 4 } })
+  await first(0, ids[0]!)
   await expect(save).toBeDisabled()
+
+  // held at the edge, the list scrolls by itself
+  const scroller = page.locator('[data-library-scroll]')
+  await page.waitForTimeout(500)
+  const from = (await orderRows.nth(0).boundingBox())!
+  const view = (await scroller.boundingBox())!
+  await page.mouse.move(from.x + 200, from.y + 10)
+  await page.mouse.down()
+  for (const dy of [20, 19, 18]) await page.mouse.move(from.x + 200, view.y + view.height - dy, { steps: 6 })
+  await expect.poll(() => scroller.evaluate((e) => e.scrollTop)).toBeGreaterThan(100)
+  await page.mouse.up()
+  await orderBar.getByRole('button', { name: 'Descartar' }).click()
+  await expect(orderRows).toHaveCount(0)
+  await scroller.evaluate((e) => { e.scrollTop = 0 })
 
   // take one out and put it back where it was
+  await page.locator('[data-order-start]').click()
   await orderRows.nth(1).getByRole('button', { name: 'Sacar de la playlist' }).click()
-  await expect(orderRows).toHaveCount(ids.length - 1)
-  await editor.locator('[data-order-removed]').getByRole('button', { name: 'Volver a poner' }).click()
-  await expect(orderRows).toHaveCount(ids.length)
-  await expect(orderRows.nth(1)).toHaveAttribute('data-order-row', ids[1] as string)
+  await expect(orderRows).toHaveCount(total - 1)
+  await expect(summary).toHaveText('Sacaste 1 track')
+  await page.locator('[data-order-removed]').getByRole('button', { name: 'Volver a poner' }).click()
+  await expect(orderRows).toHaveCount(total)
+  await first(1, ids[1]!)
+  await expect(save).toBeDisabled()
 
-  // discard: closes without sending anything
+  // with changes: another playlist is not opened, another section keeps the draft, reading again does not step on it
   await orderRows.nth(0).getByRole('button', { name: 'Bajar' }).click()
-  await editor.getByRole('button', { name: 'Descartar' }).click()
-  await expect(editor).toHaveCount(0)
+  await rail(page).locator('[data-playlist-row="Peak"] > button').click()
+  await expect(orderBar).toHaveAttribute('data-blocked', 'true')
+  await expect(summary).toHaveText('Guardá o descartá estos cambios antes de salir')
+  await expect(page.locator('[data-list-title]')).toHaveText('Warm')
+  await page.locator('nav button', { hasText: 'Preparar' }).first().click()
+  await page.locator('nav button', { hasText: 'Biblioteca' }).first().click()
+  await first(0, ids[1]!)
+  await page.locator('[data-reread]').click()
+  await expect(page.locator('[data-reread]')).toBeEnabled({ timeout: 300_000 })
+  await first(0, ids[1]!)
   expect(sent).toHaveLength(0)
 
-  // save: Rekordbox open (refused, nothing lost), then «Probar otra vez» works
-  await page.getByRole('button', { name: 'Cambiar el orden' }).click()
-  await orderRows.nth(0).getByRole('button', { name: 'Bajar' }).click()
+  // save: Rekordbox open (refused, nothing lost), then «Probar otra vez»
   await save.click()
-  await expect(editor.locator('[data-order-error]')).toContainText('Cerrá Rekordbox')
-  await expect(orderRows.nth(0), 'what was changed is still there').toHaveAttribute('data-order-row', ids[1] as string)
+  await expect(orderBar.locator('[data-order-error]')).toContainText('Cerrá Rekordbox')
+  await first(0, ids[1]!)
   expect(sent).toHaveLength(1)
   answer = 'ok'
-  await editor.locator('[data-order-error]').getByRole('button', { name: 'Probar otra vez' }).click()
-  await expect(editor.locator('[data-order-saved]')).toBeVisible()
-  const want = [ids[1], ids[0], ...ids.slice(2)]
-  expect(sent[1]).toMatchObject({ order: want, expectedBefore: ids, confirm: true })
-  expect(sent[1]?.playlistId).toBeTruthy()
-  await editor.getByRole('button', { name: 'Cerrar' }).click()
-  await expect(editor).toHaveCount(0)
+  await orderBar.locator('[data-order-error]').getByRole('button', { name: 'Probar otra vez' }).click()
+  await expect(page.locator('[data-order-saved]')).toContainText(`Warm tiene ${total} tracks`)
+  await expect(orderRows).toHaveCount(0)
+  await expect(rows(page)).toHaveCount(total)
+  expect(sent[1]).toMatchObject({ order: [ids[1], ids[0], ...ids.slice(2)], expectedBefore: ids, confirm: true })
+  await page.locator('[data-order-bar]').getByRole('button', { name: 'Cerrar' }).click()
+  await expect(page.locator('[data-order-bar]')).toHaveCount(0)
+})
+
+test('Biblioteca · «Cambiar el orden»: with the keyboard alone, and with a repeated track it does not start', async ({ page }) => {
+  await openWarm(page)
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.locator('[data-order-start]').focus()
+  await page.keyboard.press('Enter')
+  const orderRows = page.locator('[data-order-row]')
+  const moved = (await orderRows.nth(0).getAttribute('data-order-row'))!
+  await orderRows.nth(0).getByRole('button', { name: 'Bajar' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(orderRows.nth(1)).toHaveAttribute('data-order-row', moved)
+  await page.keyboard.press('Enter')
+  await expect(orderRows.nth(2), 'the focus goes with the track').toHaveAttribute('data-order-row', moved)
+  const discard = page.locator('[data-order-bar]').getByRole('button', { name: 'Descartar' })
+  await discard.focus()
+  await page.keyboard.press('Enter')
+  await expect(orderRows).toHaveCount(0)
+
+  await page.route('**/api/rekordbox-review/playlist-view', async (route) => {
+    const real = await (await route.fetch()).json() as { tree: Array<{ name: string; contentIds: string[] }> }
+    const warm = real.tree.find((n) => n.name === 'Warm')!
+    warm.contentIds = [...warm.contentIds, warm.contentIds[0]!]
+    await route.fulfill({ json: real })
+  })
+  await openWarm(page)
+  await page.locator('[data-order-start]').click()
+  await expect(page.getByRole('alert').filter({ hasText: 'más de una vez' })).toBeVisible()
+  await expect(orderRows).toHaveCount(0)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('Biblioteca · «Cambiar el orden» on Groove (the longest one): every move answers at once', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  await openWarm(page)
+  await rail(page).locator('[data-playlist-row="Groove"] > button').click()
+  await expect.poll(() => rows(page).count()).toBeGreaterThan(90)
+  const clickAndPaint = (selector: string) => page.evaluate((s) => new Promise<number>((done) => {
+    const t0 = performance.now()
+    ;(document.querySelector(s) as HTMLElement).click()
+    requestAnimationFrame(() => requestAnimationFrame(() => done(performance.now() - t0)))
+  }), selector)
+  const entering = await clickAndPaint('[data-order-start]')
+  const moves: number[] = []
+  for (let i = 0; i < 6; i++) moves.push(await clickAndPaint('[data-order-row] .pha-order-btn[aria-label="Bajar"]'))
+  console.log(`Groove: entering ${Math.round(entering)} ms, moves ${moves.map(Math.round).join(' ')} ms`)
+  expect(entering).toBeLessThan(1500)
+  expect(Math.max(...moves)).toBeLessThan(500)
+  await page.locator('[data-order-bar] button', { hasText: /Descartar|Salir/ }).click()
+  expect(errors).toEqual([])
 })
 
 test('Biblioteca · «Nueva playlist»: name rule, folder, empty or with the chosen tracks; saving sends them (the write itself is a stand-in)', async ({ page }) => {
@@ -267,7 +581,7 @@ test('Biblioteca · «Nueva playlist»: name rule, folder, empty or with the cho
   const add = page.locator('[data-playlist-rail] [data-new]')
   const items = page.getByRole('menu', { name: 'Nueva' }).getByRole('menuitem')
   await add.click()
-  await expect(items).toHaveText(['Nueva carpeta', 'Nueva playlist'])
+  await expect(items).toHaveText(['Playlist', 'Carpeta'])
   await page.keyboard.press('Escape')
   await expect(items).toHaveCount(0)
   await expect(add).toBeFocused()
@@ -276,7 +590,6 @@ test('Biblioteca · «Nueva playlist»: name rule, folder, empty or with the cho
   await expect(items).toHaveCount(0)
   await add.press('Enter')
   await expect(items.first()).toBeFocused()
-  await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(panel.getByLabel('Nombre')).toBeFocused()
   await page.keyboard.press('Escape')
@@ -284,7 +597,7 @@ test('Biblioteca · «Nueva playlist»: name rule, folder, empty or with the cho
   await expect(add).toBeFocused()
 
   await add.click()
-  await items.filter({ hasText: 'Nueva playlist' }).click()
+  await items.filter({ hasText: 'Playlist' }).click()
   await expect(create, 'no name yet').toBeDisabled()
 
   const name = panel.getByLabel('Nombre')
@@ -295,7 +608,7 @@ test('Biblioteca · «Nueva playlist»: name rule, folder, empty or with the cho
   await expect(panel.locator('[data-new-playlist-problem]'), 'a playlist with that name is already at the start').toContainText('Ya hay una playlist')
   await name.fill('Prueba de PHA')
   await expect(panel.locator('[data-new-playlist-problem]')).toHaveCount(0)
-  await expect(panel.locator('[data-new-playlist-note]')).toContainText('Se crea «Prueba de PHA», vacía.')
+  await expect(panel.locator('[data-new-playlist-note]')).toHaveText('Rekordbox tiene que estar cerrado. PHA hace una copia antes.')
   await expect(create).toBeEnabled()
   await panel.locator('select').selectOption({ index: 1 })
   const folderId = await panel.locator('select').inputValue()
@@ -317,7 +630,7 @@ test('Biblioteca · «Nueva playlist»: name rule, folder, empty or with the cho
   await tick(page, 1)
   await bar(page).getByRole('button', { name: 'Nueva playlist con estos' }).click()
   await panel.getByLabel('Nombre').fill('Con dos')
-  await expect(panel.locator('[data-new-playlist-note]')).toContainText('con 2 tracks')
+  await expect(panel.locator('[data-new-playlist-note]')).toContainText('Se crea con los 2 tracks que elegiste.')
   await panel.getByRole('button', { name: 'Crear en Rekordbox' }).click()
   await expect(panel.locator('[data-new-playlist-saved]')).toContainText('Con dos')
   expect((sent[2]?.order as string[]).length).toBe(2)
@@ -515,17 +828,16 @@ test('Biblioteca · «Loops por color» with the real Python: pin / exclude / ta
 test('Biblioteca · carpetas y «Agregar tracks» with the real Python: a new playlist, two tracks, in and out of a new folder, renamed, deleted', async ({ page }) => {
   const stamp = String(Date.now()).slice(-6)
   const [playlist, folder] = [`PHA prueba ${stamp}`, `PHA carpeta ${stamp}`]
-  const rail = page.locator('[data-playlist-rail]')
-  const row = (name: string) => rail.locator('button.pha-rail-item', { hasText: name })
-  const folderMenu = (name: string) => rail.locator(`[data-folder="${name}"] [aria-haspopup=menu]`)
+  const row = (name: string) => rail(page).locator('button.pha-rail-item', { hasText: name })
+  const folderMenu = (name: string) => rail(page).locator(`[data-folder="${name}"] [aria-haspopup=menu]`)
   const dialogSubmit = page.locator('[data-folder-dialog] button[type=submit]')
   await openWarm(page)
 
   const addNew = async (what: string): Promise<void> => {
-    await rail.locator('[data-new]').click()
+    await rail(page).locator('[data-new]').click()
     await page.getByRole('menu', { name: 'Nueva' }).getByRole('menuitem', { name: what }).click()
   }
-  await addNew('Nueva playlist')
+  await addNew('Playlist')
   await page.locator('[data-new-playlist] input').fill(playlist)
   await page.locator('[data-new-playlist] button[type=submit]').click()
   await expect(page.locator('[data-new-playlist-saved]')).toBeVisible({ timeout: 120_000 })
@@ -541,31 +853,58 @@ test('Biblioteca · carpetas y «Agregar tracks» with the real Python: a new pl
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
   await expect(rows(page)).toHaveCount(2, { timeout: 120_000 })
   await expect(page.locator('[data-playlist-status=ok]')).toContainText('Sincronizada', { timeout: 60_000 })
+  await expectCentred(page, page.locator('[data-playlist-status=ok] svg'), 'up to date')
 
-  await addNew('Nueva carpeta')
+  // the order, saved for real in the copy: swap, then take one out, read back each time
+  const orderNow = async () => {
+    const view = (await (await page.request.get(`${BASE}/api/rekordbox-review/playlist-view`, { timeout: 300_000 })).json()) as { tree: Array<{ name: string; contentIds: string[] }> }
+    return view.tree.find((n) => n.name === playlist)!.contentIds
+  }
+  const [one, two] = await orderNow()
+  const orderBar = page.locator('[data-order-bar]')
+  await page.locator('[data-order-start]').click()
+  await page.locator('[data-order-row]').first().getByRole('button', { name: 'Bajar' }).click()
+  await orderBar.getByRole('button', { name: 'Guardar en Rekordbox' }).click()
+  await expect(page.locator('[data-order-saved]')).toBeVisible({ timeout: 300_000 })
+  await expect.poll(orderNow, { timeout: 300_000 }).toEqual([two, one])
+  await expect(page.locator('[data-reread]')).toBeEnabled({ timeout: 300_000 })
+  await page.locator('[data-order-start]').click()
+  await page.locator('[data-order-row]').nth(1).getByRole('button', { name: 'Sacar de la playlist' }).click()
+  await orderBar.getByRole('button', { name: 'Guardar en Rekordbox' }).click()
+  await expect(page.locator('[data-order-saved]')).toContainText(`${playlist} tiene 1 track`, { timeout: 300_000 })
+  await expect.poll(orderNow, { timeout: 300_000 }).toEqual([two])
+  await orderBar.getByRole('button', { name: 'Cerrar' }).click()
+  await expect(rows(page)).toHaveCount(1, { timeout: 120_000 })
+
+  await addNew('Carpeta')
   await page.locator('[data-folder-dialog] input').fill(folder)
   await dialogSubmit.click()
   await expect(folderMenu(folder)).toBeVisible({ timeout: 120_000 })
 
   // while it is being written there is one line and it does not say «up to date»
   const line = page.locator('[data-playlist-status]')
+  const openPlaces = async (): Promise<void> => {
+    await dots(page, playlist).click()
+    await page.getByRole('menuitem', { name: 'Mover a otra carpeta' }).click()
+  }
   const moveTo = async (place: string): Promise<void> => {
-    await page.locator('[data-playlist-menu]').click()
-    await page.getByRole('menuitemradio', { name: place, exact: true }).click()
+    await openPlaces()
+    await page.getByRole('menuitem', { name: place, exact: true }).click()
     await expect(line).toHaveCount(1)
     await expect(line).toHaveAttribute('data-playlist-status', 'sync')
+    await expectCentred(page, line.locator('svg'), 'being written')
     await expect(line).toHaveAttribute('data-playlist-status', 'ok', { timeout: 120_000 })
     await expect(async () => {
-      await page.locator('[data-playlist-menu]').click()
-      const checked = await page.getByRole('menuitemradio', { name: place, exact: true }).getAttribute('aria-checked')
+      await openPlaces()
+      const here = page.getByRole('menuitem').filter({ hasText: 'está acá' })
+      await expect(here).toContainText(place, { timeout: 2_000 })
       await page.keyboard.press('Escape')
-      expect(checked).toBe('true')
     }).toPass({ timeout: 120_000 })
   }
   // the menu just closed is still fading out: the folder's own one is named
-  const folderItem = (name: string) => page.getByRole('menu', { name: 'Más opciones de la carpeta' }).getByRole('menuitem', { name })
+  const folderItem = (name: string) => page.getByRole('menu', { name: /opciones de la carpeta/ }).getByRole('menuitem', { name })
   await moveTo(folder)
-  await moveTo('Afuera de las carpetas')
+  await moveTo('Sin carpeta')
   await moveTo(folder)
 
   await folderMenu(folder).click()
@@ -579,11 +918,11 @@ test('Biblioteca · carpetas y «Agregar tracks» with the real Python: a new pl
   await expect(page.getByRole('dialog')).toContainText(playlist)
   await dialogSubmit.click()
   await expect(folderMenu(`${folder} b`)).toHaveCount(0, { timeout: 120_000 })
-  await expect(row(playlist), 'the playlist is still there, with its tracks').toContainText('2')
+  await expect(row(playlist), 'the playlist is still there, with its tracks').toContainText('1')
 
   // deleting it: first what it says, with a track still waiting to get into it (made up for this look)
   const openDelete = async (): Promise<void> => {
-    await page.locator('[data-playlist-menu]').click()
+    await dots(page, playlist).click()
     await page.getByRole('menuitem', { name: 'Borrar playlist…' }).click()
   }
   await page.route('**/api/tracks', async (route) => {
@@ -593,7 +932,7 @@ test('Biblioteca · carpetas y «Agregar tracks» with the real Python: a new pl
   })
   await openDelete()
   const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('Tiene 2 tracks. Los tracks no se borran: se borra solo la playlist, en Rekordbox.')
+  await expect(dialog).toContainText('Tiene 1 track. Los tracks no se borran: se borra solo la playlist, en Rekordbox.')
   await expect(dialog.locator('[data-delete-waiting]')).toContainText('va a entrar a Rekordbox igual, pero sin playlist')
   await expect(dialog.locator('[data-delete-waiting] li')).toHaveText(['Alguien — En espera'])
   await dialog.getByRole('button', { name: 'Cancelar' }).click()
@@ -606,7 +945,8 @@ test('Biblioteca · carpetas y «Agregar tracks» with the real Python: a new pl
   }))
   await openDelete()
   await dialogSubmit.click()
-  await expect(page.locator('[data-playlist-status=error]')).toContainText('No se pudo borrar. Cerrá Rekordbox')
+  await expect(page.locator('[data-playlist-status=error]')).toContainText(/No se pudo borrar «.*»\. Cerrá Rekordbox/)
+  await expectCentred(page, page.locator('[data-playlist-status=error] svg').first(), 'failed')
   await expect(row(playlist)).toHaveCount(1)
   await page.unroute('**/api/rekordbox-review/playlist-folders')
 

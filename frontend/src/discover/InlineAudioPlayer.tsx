@@ -6,7 +6,7 @@
 // the user presses play. Unmounting (page navigation, pagination, a new
 // search) always pauses and releases the audio - no zombie playback.
 import { useEffect, useRef, useState } from 'react'
-import { Play, Pause } from 'lucide-react'
+import { Play, Pause } from '../app/ui/icons'
 import { colors } from '../app/theme'
 import { claimPlayback, releasePlayback } from './audioPlaybackRegistry'
 import { applyPlaybackRate, cyclePlaybackRate, getPlaybackRate, playbackRateLabel } from '../app/playbackRate'
@@ -173,7 +173,7 @@ export default function InlineAudioPlayer({
         aria-label={playing ? T.discover.inlineAudioPlayer.pausar : T.discover.inlineAudioPlayer.escuchar}
         style={{ background: colors.card, border: `1px solid ${colors.buttonBorder}`, color: colors.text, borderRadius: 6, width: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}
       >
-        {playing ? <Pause size={13} /> : <Play size={13} />}
+        {playing ? <Pause /> : <Play />}
       </button>}
       <SeekBar
         max={1000}

@@ -70,13 +70,8 @@ def _check_songs(session, tables, op: dict) -> None:
 
 
 def loops_ids(tree: dict, state: dict) -> set[str]:
-    """Everything that is PHA's "Loops": its folder (by ID, or a root folder with that name), what is inside it and the
-    playlists PHA made for it."""
-    folders = {str(state["folder_id"])} if state.get("folder_id") else set()
-    folders |= {i for i, (name, parent, kind) in tree["nodes"].items()
-                if kind == "folder" and parent == ROOT_ID and name.strip().lower() == TXT.loop_playlists_v1.carpeta.lower()}
-    inside = {i for i, (_, parent, _) in tree["nodes"].items() if parent in folders}
-    return folders | inside | {str(i) for i in (state.get("playlists") or {}).values()}
+    """What is PHA's "Loops" (playlist_edit_v1 holds the rule)."""
+    return ple.loops_ids(tree["nodes"], state)
 
 
 def _check_name(tree: dict, name: str, parent: str, own_id: str | None) -> str:

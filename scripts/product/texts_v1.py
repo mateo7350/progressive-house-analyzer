@@ -281,6 +281,7 @@ _GROUPS = {
     },
     "send_to_rekordbox_v1": {
         "hay_mas_de_una_playlist": lambda path: f"hay más de una playlist {path!r} en Rekordbox y no sé cuál es",
+        "loops_no_se_toca": lambda path: f"{path!r} es de «Loops», que solo arma PHA: elegí otra playlist",
         "la_carpeta_no_existe_en": lambda parent: f"la carpeta {parent!r} no existe en Rekordbox (o hay más de una con ese nombre)",
         "registry_track_ids_o_check": "--registry-track-ids (o --check-analyzed) es requerido",
         "blocked_rekordbox_open_cerra_rekordbox": "BLOCKED_REKORDBOX_OPEN: cerrá Rekordbox (y su Agent) primero - nada se escribió",

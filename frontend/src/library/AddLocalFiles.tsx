@@ -11,6 +11,7 @@ import PreviewWaveform from '../discover/PreviewWaveform'
 import LoadingIndicator from '../app/LoadingIndicator'
 import { Notice } from '../app/Notice'
 import { Button } from '../app/ui/Button'
+import { Star } from '../app/ui/icons'
 import { ErrorBox } from '../app/ui/ErrorBox'
 import DestinationPicker, { useDestinations } from './DestinationPicker'
 import { destinationValue, NO_DESTINATION, type DestinationDraft } from './destinationLogic'
@@ -134,7 +135,7 @@ export function useLocalFiles(onAdded: () => void) {
           <div style={{ display: 'flex', gap: 1 }}>
             {[1, 2, 3, 4, 5].map((n) => (
               <button type="button" key={n} aria-label={'★'.repeat(n)} aria-pressed={draft.rating === n} onClick={() => setDraft({ ...draft, rating: n })}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, fontSize: 18, color: (draft.rating ?? 0) >= n ? colors.text : colors.checkBorder }}>★</button>
+                style={{ width: 28, height: 28, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, color: (draft.rating ?? 0) >= n ? colors.text : colors.checkBorder }}><Star fill="currentColor" /></button>
             ))}
           </div>
           <div style={{ width: 1, height: 14, background: colors.cardBorder, flex: 'none' }} />

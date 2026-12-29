@@ -2,7 +2,7 @@
 // waveform Preparar draws, and where it stands with its cues. Read-only - editing and writing stay in Preparar, one
 // explicit button away. A track PHA does not know still shows its waveform and Rekordbox cues (no audio).
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { Ellipsis, X } from 'lucide-react'
+import { Ellipsis, X } from '../app/ui/icons'
 import { colors, waveBox, waveMarker } from '../app/theme'
 import { artistLabel } from '../app/trackLabel'
 import CDJWaveform from '../dj-ui/CDJWaveform'
@@ -139,8 +139,8 @@ export default function TrackDetail({ row, questions, playlists, preview, previe
           <span style={{ color: colors.textDim }}>{row.bpm !== null ? Math.round(row.bpm * 10) / 10 : '—'}{T.library.trackDetail.bpm}{row.tone ?? '—'}</span>
         </div>
         {onOpenInPrepare && <Button onClick={onOpenInPrepare}>{t.abrirEnPreparar}</Button>}
-        {items.length > 0 && <Menu label={t.masDelTrack} trigger={<Ellipsis size={16} aria-hidden />} items={items} />}
-        <Button aria-label={t.cerrarDetalle} title={t.cerrarDetalle} onClick={onClose}><X size={16} aria-hidden /></Button>
+        {items.length > 0 && <Menu label={t.masDelTrack} trigger={<Ellipsis aria-hidden />} items={items} />}
+        <Button aria-label={t.cerrarDetalle} title={t.cerrarDetalle} onClick={onClose}><X aria-hidden /></Button>
       </div>
 
       {waveKey && !waveError && (

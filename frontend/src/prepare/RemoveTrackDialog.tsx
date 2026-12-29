@@ -1,7 +1,7 @@
 // «Sacar tema», from Preparar and Biblioteca. It shows what will happen to each track, asks whether it also leaves
 // Rekordbox (default no) and needs a checkbox before doing anything. The decisions are in removeTrackLogic.ts.
 import { useEffect, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Trash2 } from '../app/ui/icons'
 import { colors } from '../app/theme'
 import { apiFetchJson, apiGet } from '../api/client'
 import { RemovePreviewResponseSchema, RemoveResultSchema, TrackListSchema } from '../api/phaSchemas'
@@ -184,7 +184,7 @@ export default function RemoveTrackDialog({ selection, onClose, onDone }: {
             )}
             <div style={{ display: 'flex', gap: 8 }}>
               <Button disabled={!canConfirm || removing} kind="primary" onClick={() => void confirm()}>
-                <Trash2 size={14} aria-hidden />{removing ? T.prepare.removeTrackDialog.sacando : T.prepare.removeTrackDialog.sacar}
+                <Trash2 aria-hidden />{removing ? T.prepare.removeTrackDialog.sacando : T.prepare.removeTrackDialog.sacar}
               </Button>
               <Button disabled={removing} small onClick={onClose}>{T.prepare.removeTrackDialog.cancelar}</Button>
             </div>

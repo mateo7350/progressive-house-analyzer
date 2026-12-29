@@ -2,6 +2,7 @@
 // grid - and always plays the whole track; a question's stretch starts exactly where it starts (no lead-in) and stops at its
 // end. What the buttons say comes only from what the <audio> element really does.
 import { waveMarker } from '../app/theme'
+import { Pause, Play } from '../app/ui/icons'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react'
 import ScrubbablePlayer, { type ScrubbablePlayerHandle } from './ScrubbablePlayer'
 import Timeline, { type RailSpan } from './Timeline'
@@ -129,7 +130,7 @@ const TrackPlayer = forwardRef<TrackPlayerHandle, Props>(function TrackPlayer({ 
       )}
       {listen && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: waveless ? 0 : 4 }}>
-          <Button data-play kind={listen.primary ? 'primary' : 'secondary'} onClick={toggle}>{playing ? T.prepare.preparar.pausar : listen.label}</Button>
+          <Button data-play kind={listen.primary ? 'primary' : 'secondary'} onClick={toggle}>{playing ? <Pause /> : <Play />}{playing ? T.prepare.preparar.pausar : listen.label}</Button>
           {beside}
         </div>
       )}

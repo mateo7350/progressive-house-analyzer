@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
-import { RefreshCw } from 'lucide-react'
+import { ChevronRight, CircleAlert, RefreshCw, Trash2, TriangleAlert } from '../app/ui/icons'
 import { colors } from '../app/theme'
 import { useTiming } from '../app/useTiming'
 import UnanalyzedTracksSection from './UnanalyzedTracksSection'
@@ -16,7 +16,6 @@ import { faint, Segments } from './ui'
 import { Button } from '../app/ui/Button'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
-import { CircleAlert, Trash2 } from 'lucide-react'
 import { Select } from '../app/ui/Select'
 import { Checkbox } from '../app/ui/Checkbox'
 
@@ -129,7 +128,7 @@ export default function PrepareList(p: Props) {
   }
   const open = (r: Row) => (
     <Button data-row-action style={{ flex: '0 0 216px', justifyContent: 'space-between', minHeight: 40 }} onClick={() => p.onOpen(r.entry.key)}>
-      {actionText(r.progress)}<span aria-hidden="true" style={{ color: colors.textFaint }}>›</span>
+      {actionText(r.progress)}<span style={{ display: 'flex', color: colors.textFaint }}><ChevronRight /></span>
     </Button>
   )
   const table = (list: Row[], name: string) => (
@@ -156,9 +155,9 @@ export default function PrepareList(p: Props) {
             {p.groups.map((g) => <option key={g.id} value={g.id}>{groupLabel(g)}</option>)}
           </Select>
         )}
-        <Button data-refresh onClick={p.onRefresh} disabled={p.refreshing}><RefreshCw size={13} />{p.refreshing ? t.actualizando : t.actualizar}</Button>
+        <Button data-refresh onClick={p.onRefresh} disabled={p.refreshing}><RefreshCw />{p.refreshing ? t.actualizando : t.actualizar}</Button>
         <Button data-select-mode onClick={() => { setSelecting((v) => !v); setChosen(new Set()) }}>{selecting ? t.cancelar : t.sacarTracks}</Button>
-        {selecting && chosen.size > 0 && <Button data-remove-chosen onClick={() => setRemoving(true)}><Trash2 size={14} aria-hidden />{t.sacarSeleccionados(chosen.size)}</Button>}
+        {selecting && chosen.size > 0 && <Button data-remove-chosen onClick={() => setRemoving(true)}><Trash2 aria-hidden />{t.sacarSeleccionados(chosen.size)}</Button>}
       </div>
 
       {p.loadError && <Notice kind="error" role="alert" data-load-error style={{ fontSize: 13, background: colors.selected, borderRadius: 8, padding: '8px 12px' }}>{p.loadError}</Notice>}
@@ -198,7 +197,7 @@ export default function PrepareList(p: Props) {
       {!p.loading && p.errors.length > 0 && (
         <div data-errors style={{ borderTop: `1px solid ${colors.cardBorder}`, paddingTop: 10 }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
-            <CircleAlert size={15} aria-hidden />
+            <CircleAlert aria-hidden />
             <span>{t.conError(p.errors.length)}</span>
             <Button data-copy-errors onClick={copy}>{copied ? t.copiado : t.copiarDetalle}</Button>
             <Button data-show-errors aria-expanded={showErrors} onClick={() => setShowErrors((v) => !v)}>{showErrors ? t.cerrar : T.prepare.pasos.ver}</Button>
@@ -220,7 +219,7 @@ export default function PrepareList(p: Props) {
             )}
             {p.scan && !p.scan.configured && <Notice kind="warn" style={{ fontSize: 12, marginBottom: 10 }}>{T.prepare.prepareView.faltaElegirLaCarpetaDe}</Notice>}
             <UnanalyzedTracksSection />
-            {(p.scan?.invalid ?? []).map((e) => <div key={e.path} style={faint}>⚠ {e.reason.replace(/_/g, ' ')}: {e.path}</div>)}
+            {(p.scan?.invalid ?? []).map((e) => <div key={e.path} style={faint}><TriangleAlert style={{ verticalAlign: -3, marginRight: 6 }} />{e.reason.replace(/_/g, ' ')}: {e.path}</div>)}
           </div>
         )}
       </div>

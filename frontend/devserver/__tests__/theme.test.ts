@@ -36,7 +36,7 @@ assert.ok(themeBootScript.includes("'light'"), 'the saved mode is applied before
 
 // no interface colour outside theme.ts. Allowed: the waveform drawing code and the cue colours of the games.
 const SRC = resolve(process.cwd(), 'src')
-const ALLOWED = [/^dj-ui\//, /^discover\/PreviewWaveform\.tsx$/, /^mix-trainer\/shared\/colorSystem\.ts$/, /^app\/theme\.ts$/]
+const ALLOWED = [/^dj-ui\//, /^discover\/PreviewWaveform\.tsx$/, /^app\/theme\.ts$/]
 const LITERAL = /['"`(\s]#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b|\brgba?\(\s*\d|\boklch\(\s*[\d.]|\bhsla?\(\s*\d/
 const found: string[] = []
 const walk = (dir: string): void => {

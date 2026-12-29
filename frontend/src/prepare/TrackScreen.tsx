@@ -1,7 +1,7 @@
 // One track: where it stands (4 steps) and ONLY the step it is on. Everything else - removing a cue, what PHA decided on its
 // own, changing the sections, taking the track out - lives in the "⋯" menu.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { MoreHorizontal } from 'lucide-react'
+import { ChevronLeft, CircleAlert, Ellipsis, Trash2 } from '../app/ui/icons'
 import { AnimatePresence } from 'motion/react'
 import { colors } from '../app/theme'
 import CuesPanel, { type PanelKind } from './CuesPanel'
@@ -20,7 +20,6 @@ import { Bar, Busy, card, dim, faint, Headline, Kbd, StepBar, StepIcon } from '.
 import { Button } from '../app/ui/Button'
 import { T } from '../texts'
 import { Notice } from '../app/Notice'
-import { CircleAlert, Trash2 } from 'lucide-react'
 import { Menu, type MenuItem } from '../app/ui/Menu'
 
 interface Props {
@@ -111,7 +110,7 @@ function SectionsSaved({ calculating, stages, doubts, failure, next, onNext, onB
       <div style={{ borderTop: `1px solid ${colors.divider}`, paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {failure !== undefined ? (
           <div data-recalc-failed style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
-            <CircleAlert size={15} aria-hidden />
+            <CircleAlert aria-hidden />
             <span>{t.preparandoFallo(failure)}</span>
             <Button data-recalc-retry onClick={onRetry}>{t.reintentar}</Button>
           </div>
@@ -236,7 +235,7 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
         {failure === undefined && <Bar data-preparing-bar />}
         {failure !== undefined && (
           <div data-recalc-failed style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
-            <CircleAlert size={15} aria-hidden />
+            <CircleAlert aria-hidden />
             <span>{t.preparandoFallo(failure)}</span>
             <Button data-recalc-retry onClick={() => entry.contentId && void request(entry.contentId)}>{t.reintentar}</Button>
           </div>
@@ -354,10 +353,10 @@ export default function TrackScreen({ entry, progress, questions, review, dudas,
   return (
     <div data-track-screen data-step-kind={step} style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1040, width: '100%', margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px 18px', flexWrap: 'wrap' }}>
-        <Button data-back style={{ border: 'none', padding: 0, color: colors.textDim }} onClick={onBack}>{t.volver}</Button>
+        <Button data-back style={{ border: 'none', padding: 0, gap: 2, color: colors.textDim }} onClick={onBack}><ChevronLeft />{t.volver}</Button>
         <h1 data-track-name style={{ flex: '1 1 360px', margin: 0, fontSize: 22, fontWeight: 800, letterSpacing: '-0.01em' }}>{entry.name}</h1>
         {position && <span data-track-position style={faint}>{t.trackDe(position.k, position.n)}</span>}
-        <Menu data-more label={t.masOpciones} style={{ padding: '0 10px' }} trigger={<MoreHorizontal size={18} />} items={menuItems} />
+        <Menu data-more label={t.masOpciones} style={{ padding: '0 10px' }} trigger={<Ellipsis />} items={menuItems} />
       </div>
 
       {/* while the plan is brought up to date the step under way is the first one */}

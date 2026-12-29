@@ -11,7 +11,8 @@ Same protocol as every other write to master.db:
   (DjmdContent) and every cue is byte-identical to what it was before; PRAGMA integrity_check + wal_checkpoint.
 * report.json + RESTORE.txt under output/playlist_edit_v1/<timestamp>/.
 
-Never touches a smart list or a folder, never deletes a track, never edits a track.
+Never touches a smart list or a folder, never deletes a track, never edits a track, and never touches PHA's "Loops" (its
+folder, what is inside and the playlists PHA made for it): only loop_playlists_write_v1 writes there.
 
 Usage (from the repo root):
     .venv-rekordbox-audit/Scripts/python.exe scripts/rekordbox_writers/playlist_edit_v1.py --playlist-id ID --order C1 C2 ... [--apply]
@@ -30,8 +31,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts" / "rekordbox_writers"))
+sys.path.insert(0, str(ROOT / "scripts" / "product"))
 
 import rekordbox_sync as sync  # noqa: E402
+from texts_v1 import TXT  # noqa: E402
 
 OUT_ROOT = ROOT / "output" / "playlist_edit_v1"
 # Tables whose rows must come out of the edit byte-identical (apart from the edited playlist's own rows).
@@ -138,6 +141,23 @@ def _songs_of(session, tables, playlist_id: str) -> list:
                   key=lambda s: (int(s.TrackNo or 0), str(s.ID)))
 
 
+def loops_ids(nodes: dict, state: dict) -> set[str]:
+    """Everything that is PHA's "Loops": its folder (by ID, or a root folder with that name), what is inside it and the
+    playlists PHA made for it. `nodes` is {id: (name, parent id, kind)}."""
+    folders = {str(state["folder_id"])} if state.get("folder_id") else set()
+    folders |= {i for i, (name, parent, kind) in nodes.items()
+                if kind == "folder" and parent == "root" and name.strip().lower() == TXT.loop_playlists_v1.carpeta.lower()}
+    inside = {i for i, (_, parent, _) in nodes.items() if parent in folders}
+    return folders | inside | {str(i) for i in (state.get("playlists") or {}).values()}
+
+
+def loops_protected(session, tables, state: dict | None) -> set[str]:
+    """`loops_ids` of what Rekordbox has now."""
+    rows = [r for r in session.query(tables.DjmdPlaylist).all() if not getattr(r, "rb_local_deleted", 0)]
+    return loops_ids({str(r.ID): (str(r.Name), str(r.ParentID), "folder" if int(r.Attribute) == 1 else "playlist") for r in rows},
+                     state or {})
+
+
 def plan_edit(session, tables, desired: list[str], playlist_id: str | None, create_name: str | None, parent_id: str | None) -> dict:
     if (playlist_id is None) == (create_name is None):
         raise PlaylistEditError("EXACTLY_ONE_OF_PLAYLIST_OR_CREATE")
@@ -204,12 +224,16 @@ def _apply_in_session(db, tables, plan: dict):
 
 
 def edit_playlist(db_path: Path | str | None, desired: list[str], *, playlist_id: str | None = None, create_name: str | None = None,
-                  parent_id: str | None = None, apply: bool = False, out_root: Path | None = None) -> dict:
+                  parent_id: str | None = None, apply: bool = False, out_root: Path | None = None,
+                  loops_state: dict | None = None) -> dict:
     db_path = sync.db_path_or_default(db_path)
     Rekordbox6Database, tables, rekordbox_pid = sync._db_modules()
     db = _open(Rekordbox6Database, db_path)
     try:
         plan = plan_edit(db.session, tables, desired, playlist_id, create_name, parent_id)
+        target = plan["playlist_id"] if plan["kind"] == "edit" else plan["parent_id"]
+        if target in loops_protected(db.session, tables, loops_state):
+            raise PlaylistEditError("LOOPS_PROTECTED", target)
     finally:
         sync._release_db(db)
     report: dict = {"mode": "apply" if apply else "dry-run", "db_path": str(db_path), "plan": plan}

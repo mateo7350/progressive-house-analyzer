@@ -1,7 +1,7 @@
 // The frame of the six games: the title always in the same place with «‹ Entrenamiento» before it, and under it, while
 // playing, the lives or points on the left, the clock on the right and the time bar below.
 import { useContext, type ReactNode } from 'react'
-import { ChevronLeft, Heart } from 'lucide-react'
+import { ChevronLeft, Heart } from '../../app/ui/icons'
 import { Button } from '../../app/ui/Button'
 import { T } from '../../texts'
 import { seconds, TrainerExit } from './frameHooks'
@@ -12,7 +12,7 @@ export default function GameFrame({ title, width, children }: { title: string; w
     <div className="pha-game">
       <header className="pha-game-head">
         <Button kind="text" onClick={exit}>
-          <ChevronLeft size={16} aria-hidden />
+          <ChevronLeft aria-hidden />
           {T.mixTrainer.frame.entrenamiento}
         </Button>
         <h1>{title}</h1>
@@ -53,7 +53,7 @@ export function Lives({ left, total }: { left: number; total: number }) {
   return (
     <span data-lives={left} role="img" aria-label={T.mixTrainer.frame.vidasQueQuedan(left, total)} style={{ display: 'inline-flex', gap: 5 }}>
       {Array.from({ length: total }, (_, i) => (
-        <Heart key={i} size={18} aria-hidden fill="currentColor" className={i < left ? 'pha-game-life' : 'pha-game-life is-lost'} />
+        <Heart key={i} aria-hidden fill="currentColor" className={i < left ? 'pha-game-life' : 'pha-game-life is-lost'} />
       ))}
     </span>
   )

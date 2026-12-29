@@ -1299,14 +1299,15 @@ def cmd_waveform_3band(req: dict) -> dict:
 
 
 def cmd_playlists(req: dict) -> dict:
-    """Where an imported track can go: Rekordbox's playlists and folders, each with its path. Read-only, also with
-    Rekordbox open."""
+    """Where an imported track can go: Rekordbox's playlists and folders, each with its path. «Loops» is not one of them:
+    only PHA fills it. Read-only, also with Rekordbox open."""
     db, tables, pid = _open_db()
     try:
         playlists, folders = pl.playlist_paths(db.session, tables)
+        loops = ple.loops_protected(db.session, tables, lpw.load_state())
     finally:
         _close(db)
-    listed = lambda found: sorted(({"id": i, "path": p} for i, p in found.items()), key=lambda x: x["path"].lower())  # noqa: E731
+    listed = lambda found: sorted(({"id": i, "path": p} for i, p in found.items() if str(i) not in loops), key=lambda x: x["path"].lower())  # noqa: E731
     return {"ok": True, "playlists": listed(playlists), "folders": listed(folders)}
 
 
@@ -1326,12 +1327,13 @@ def cmd_playlist_edit(req: dict) -> dict:
     refusals = {"REKORDBOX_OPEN": TXT.review_api.pl_edit_cerra_rekordbox, "REKORDBOX_OPEN_BEFORE_COMMIT": TXT.review_api.pl_edit_cerra_rekordbox,
                 "PLAYLIST_NOT_FOUND": TXT.review_api.pl_edit_no_existe, "NOT_A_NORMAL_PLAYLIST": TXT.review_api.pl_edit_no_es_normal,
                 "CONTENT_NOT_FOUND": TXT.review_api.pl_edit_tema_no_existe, "DUPLICATE_CONTENT_IN_ORDER": TXT.review_api.pl_edit_pedido_invalido,
-                "PLAYLIST_ALREADY_HAS_DUPLICATES": TXT.review_api.pl_edit_repetidos}
+                "PLAYLIST_ALREADY_HAS_DUPLICATES": TXT.review_api.pl_edit_repetidos, "LOOPS_PROTECTED": TXT.review_api.pl_folder_loops}
+    loops = lpw.load_state()
     try:
-        plan = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=False)["plan"]
+        plan = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=False, loops_state=loops)["plan"]
         if plan["before"] != before:
             raise ApiError("PLAYLIST_CHANGED", TXT.review_api.pl_edit_cambio_en_rekordbox)
-        report = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=True)
+        report = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=True, loops_state=loops)
     except ple.PlaylistEditError as exc:
         raise ApiError(exc.code, refusals.get(exc.code) or TXT.review_api.pl_edit_no_se_pudo + str(exc)) from exc
     if not report["passed"]:
@@ -1353,11 +1355,10 @@ def cmd_playlist_create(req: dict) -> dict:
     refusals = {"REKORDBOX_OPEN": TXT.review_api.pl_edit_cerra_rekordbox, "REKORDBOX_OPEN_BEFORE_COMMIT": TXT.review_api.pl_edit_cerra_rekordbox,
                 "EMPTY_NAME": TXT.review_api.pl_create_nombre_vacio, "INVALID_NAME": TXT.review_api.pl_create_nombre_invalido,
                 "NAME_ALREADY_EXISTS": TXT.review_api.pl_create_nombre_repetido, "PARENT_NOT_A_FOLDER": TXT.review_api.pl_create_carpeta_invalida,
-                "CONTENT_NOT_FOUND": TXT.review_api.pl_edit_tema_no_existe, "DUPLICATE_CONTENT_IN_ORDER": TXT.review_api.pl_create_pedido_invalido}
-    if parent is not None and parent in _loops_ids():
-        raise ApiError("LOOPS_PROTECTED", TXT.review_api.pl_folder_loops)
+                "CONTENT_NOT_FOUND": TXT.review_api.pl_edit_tema_no_existe, "DUPLICATE_CONTENT_IN_ORDER": TXT.review_api.pl_create_pedido_invalido,
+                "LOOPS_PROTECTED": TXT.review_api.pl_folder_loops}
     try:
-        report = ple.edit_playlist(DB, order, create_name=name, parent_id=parent, apply=True)
+        report = ple.edit_playlist(DB, order, create_name=name, parent_id=parent, apply=True, loops_state=lpw.load_state())
     except ple.PlaylistEditError as exc:
         raise ApiError(exc.code, refusals.get(exc.code) or TXT.review_api.pl_create_no_se_pudo + str(exc)) from exc
     if not report["passed"]:
@@ -1379,15 +1380,16 @@ def cmd_playlist_add(req: dict) -> dict:
     refusals = {"REKORDBOX_OPEN": TXT.review_api.pl_edit_cerra_rekordbox, "REKORDBOX_OPEN_BEFORE_COMMIT": TXT.review_api.pl_edit_cerra_rekordbox,
                 "PLAYLIST_NOT_FOUND": TXT.review_api.pl_edit_no_existe, "NOT_A_NORMAL_PLAYLIST": TXT.review_api.pl_edit_no_es_normal,
                 "CONTENT_NOT_FOUND": TXT.review_api.pl_edit_tema_no_existe, "DUPLICATE_CONTENT_IN_ORDER": TXT.review_api.pl_add_ya_estan,
-                "PLAYLIST_ALREADY_HAS_DUPLICATES": TXT.review_api.pl_edit_repetidos}
+                "PLAYLIST_ALREADY_HAS_DUPLICATES": TXT.review_api.pl_edit_repetidos, "LOOPS_PROTECTED": TXT.review_api.pl_folder_loops}
     if set(add) & set(before) or len(set(add)) != len(add):
         raise ApiError("ALREADY_IN_PLAYLIST", TXT.review_api.pl_add_ya_estan)
     order = before + add
+    loops = lpw.load_state()
     try:
-        plan = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=False)["plan"]
+        plan = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=False, loops_state=loops)["plan"]
         if plan["before"] != before:
             raise ApiError("PLAYLIST_CHANGED", TXT.review_api.pl_edit_cambio_en_rekordbox)
-        report = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=True)
+        report = ple.edit_playlist(DB, order, playlist_id=playlist_id, apply=True, loops_state=loops)
     except ple.PlaylistEditError as exc:
         raise ApiError(exc.code, refusals.get(exc.code) or TXT.review_api.pl_edit_no_se_pudo + str(exc)) from exc
     if not report["passed"]:
@@ -1404,10 +1406,6 @@ def _playlist_tree() -> tuple[dict, tuple[dict, dict]]:
         return pfo.read_tree(db.session, tables), pl.playlist_paths(db.session, tables)
     finally:
         _close(db)
-
-
-def _loops_ids() -> set[str]:
-    return pfo.loops_ids(_playlist_tree()[0], lpw.load_state())
 
 
 def _carry_destinations(before: tuple[dict, dict], after: tuple[dict, dict]) -> int:

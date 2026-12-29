@@ -9,6 +9,7 @@ import { apiFetchJson } from '../api/client'
 import { SendPlanSchema, SendReportSchema, type SendAction } from '../api/phaSchemas'
 import type { PlaylistView } from '../api/reviewSchemas'
 import { addable, playlistTargets } from './addToPlaylistLogic'
+import { loopsIds } from './playlistView'
 import { writeFailure, type WriteFailure } from './writeFailure'
 import { writingRekordbox } from '../app/rekordboxWrites'
 import { T } from '../texts'
@@ -47,7 +48,8 @@ export default function SelectionBar({ count, contentIds, removableKeys, sendIds
   // writes, so that a key pressed twice writes nothing)
   const [wentBack, setWentBack] = useState(false)
   const back = () => { setFailure(null); setWentBack(true); setStep({ at: 'choose' }) }
-  const targets = useMemo(() => (view ? playlistTargets(view.tree) : []), [view])
+  // «Loops» is filled by PHA only: not a destination
+  const targets = useMemo(() => (view ? playlistTargets(view.tree, loopsIds(view)) : []), [view])
   const target = step.at === 'add' ? targets.find((x) => x.id === step.targetId) : undefined
   const toAdd = addable(contentIds, target)
   const notInRekordbox = count - contentIds.length

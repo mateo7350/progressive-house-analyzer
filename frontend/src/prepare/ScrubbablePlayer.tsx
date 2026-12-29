@@ -2,7 +2,7 @@
 // Same interaction as Discover's InlineAudioPlayer, rebuilt here (frontend/src/prepare is a separate scope) for
 // every place Prepare plays a fragment - currently the "Vocales" question clip (VocalSection.tsx).
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { Pause, Play } from 'lucide-react'
+import { Pause, Play } from '../app/ui/icons'
 import { colors } from '../app/theme'
 import { formatTime, isValidDuration, seekBarToTime, seekBarValue, SEEK_BAR_MAX } from './audioPlayerLogic'
 import { useWholeAudio } from './wholeAudio'
@@ -173,7 +173,7 @@ const ScrubbablePlayer = forwardRef<ScrubbablePlayerHandle, Props>(function Scru
         aria-label={playing ? T.prepare.scrubbablePlayer.pausar : T.prepare.scrubbablePlayer.reproducir}
         kind="primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: large ? 44 : 34, height: large ? 40 : 30, padding: 0, flex: 'none' }}
       >
-        {playing ? <Pause size={14} /> : <Play size={14} />}
+        {playing ? <Pause /> : <Play />}
       </Button>
       <SeekBar
         max={SEEK_BAR_MAX}

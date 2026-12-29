@@ -9,6 +9,7 @@ import { colors } from './theme'
 import { T } from '../texts'
 import { Notice } from './Notice'
 import { Button } from './ui/Button'
+import { Check } from './ui/icons'
 
 interface ErrorContext {
   selectedTrackKey: string | null
@@ -97,7 +98,7 @@ export default class SectionErrorBoundary extends Component<Props, State> {
         </div>
         <div style={{ fontSize: 13, color: colors.text, marginBottom: 12, wordBreak: 'break-word' }}>{error.name}: {error.message}</div>
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          <Button data-testid="copy-error-detail" onClick={() => void this.copy()} kind="primary">{copied ? T.app.sectionErrorBoundary.copiado : T.app.sectionErrorBoundary.copiarDetalle}</Button>
+          <Button data-testid="copy-error-detail" onClick={() => void this.copy()} kind="primary">{copied && <Check />}{copied ? T.app.sectionErrorBoundary.copiado : T.app.sectionErrorBoundary.copiarDetalle}</Button>
           <Button onClick={this.retry}>{T.app.sectionErrorBoundary.reintentar}</Button>
         </div>
         <pre id={`pha-error-detail-${this.props.section}`} style={{ fontSize: 11, color: colors.textFaint, whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: 260, overflowY: 'auto', margin: 0 }}>{detail}</pre>

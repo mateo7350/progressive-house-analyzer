@@ -9,7 +9,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { colors, transitionOf } from '../../../app/theme'
 import { T } from '../../../texts'
-import { TriangleAlert } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Plus, TriangleAlert, X } from '../../../app/ui/icons'
 import { Button } from '../../../app/ui/Button'
 
 export interface BoothSection {
@@ -80,7 +80,7 @@ function loopLabel(beats: number): string {
   return `${beats}b`
 }
 
-const iconBtn: CSSProperties = { cursor: 'pointer', color: colors.textFaint, fontSize: 13, background: 'none', border: 'none', padding: 0, fontFamily: 'inherit' }
+const iconBtn: CSSProperties = { width: 28, height: 28, display: 'grid', placeItems: 'center', flex: 'none', cursor: 'pointer', color: colors.textFaint, background: 'none', border: 'none', padding: 0 }
 
 function LoopKnob({ seed, active, onTap }: { seed: 4 | 8; active: boolean; onTap: () => void }) {
   return (
@@ -149,9 +149,9 @@ function SectionCard({
             props.onRemove(side, section.id)
           }}
           title={T.mixTrainer.game4BoothMixer.quitarSeccion}
-          style={{ ...iconBtn, color: colors.textFaint, fontSize: 12, fontWeight: 700 }}
+          style={iconBtn}
         >
-          ✕
+          <X />
         </button>
       </div>
 
@@ -161,9 +161,10 @@ function SectionCard({
             e.stopPropagation()
             props.onQStep(side, section.id, -1)
           }}
+          aria-label={T.mixTrainer.game4BoothMixer.menosQ}
           style={iconBtn}
         >
-          ◁
+          <ChevronLeft />
         </button>
         <div style={{ minWidth: 32, height: 32, padding: '0 4px', borderRadius: 6, background: colors.card, border: `1px solid ${colors.buttonBorder}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700 }}>
           {section.q}
@@ -173,9 +174,10 @@ function SectionCard({
             e.stopPropagation()
             props.onQStep(side, section.id, 1)
           }}
+          aria-label={T.mixTrainer.game4BoothMixer.masQ}
           style={iconBtn}
         >
-          ▷
+          <ChevronRight />
         </button>
       </div>
 
@@ -227,9 +229,9 @@ export default function BoothMixer(props: Props) {
       <button
         onClick={() => props.onAdd(side)}
         title={T.mixTrainer.game4BoothMixer.agregarSeccion}
-        style={{ width: 30, height: 30, borderRadius: '50%', border: `1px solid ${HW_BORDER}`, background: 'transparent', color: colors.textDim, fontSize: 14, cursor: 'pointer', alignSelf: 'center', fontFamily: 'inherit' }}
+        style={{ width: 28, height: 28, padding: 0, display: 'grid', placeItems: 'center', borderRadius: '50%', border: `1px solid ${HW_BORDER}`, background: 'transparent', color: colors.textDim, cursor: 'pointer', alignSelf: 'center' }}
       >
-        +
+        <Plus />
       </button>
     </div>
   )
@@ -237,9 +239,9 @@ export default function BoothMixer(props: Props) {
   return (
     <div style={{ background: colors.card, border: `1px solid ${HW_BORDER}`, borderTop: `2px solid ${colors.limeEdge}`, borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-        <button onClick={props.onCyclePhase} style={iconBtn} title={T.mixTrainer.game4BoothMixer.cambiarEntrePreYPost}>◁</button>
+        <button onClick={props.onCyclePhase} style={iconBtn} title={T.mixTrainer.game4BoothMixer.cambiarEntrePreYPost}><ChevronLeft /></button>
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em' }}>{props.phaseLabel}</div>
-        <button onClick={props.onCyclePhase} style={iconBtn} title={T.mixTrainer.game4BoothMixer.cambiarEntrePreYPost}>▷</button>
+        <button onClick={props.onCyclePhase} style={iconBtn} title={T.mixTrainer.game4BoothMixer.cambiarEntrePreYPost}><ChevronRight /></button>
       </div>
       <div style={{ height: 1, background: HW_BORDER }} />
 
@@ -279,7 +281,7 @@ export default function BoothMixer(props: Props) {
               cursor: 'pointer',
             }}
           >
-            {!c.consistent && <TriangleAlert size={11} aria-hidden style={{ marginRight: 4, verticalAlign: -1 }} />}{c.label}
+            {!c.consistent && <TriangleAlert aria-hidden style={{ marginRight: 4, verticalAlign: -1 }} />}{c.label}
           </button>
         ))}
       </div>
@@ -307,14 +309,14 @@ export default function BoothMixer(props: Props) {
         </Button>
         <div style={{ display: 'flex', gap: 8 }}>
           <Button onClick={props.onBack}>
-            {T.mixTrainer.game4BoothMixer.volver}
+            <ArrowLeft />{T.mixTrainer.game4BoothMixer.volver}
           </Button>
           <Button
             onClick={props.onContinue}
             disabled={props.continueDisabled}
             kind="primary" style={{ flex: 1 }}
           >
-            {T.mixTrainer.game4BoothMixer.seguir}
+            {T.mixTrainer.game4BoothMixer.seguir}<ArrowRight />
           </Button>
         </div>
       </div>

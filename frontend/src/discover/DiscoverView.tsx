@@ -6,7 +6,7 @@
 //
 // Nothing is bought or claimed: «Abrir en Bandcamp» opens the release page and the user does the rest by hand.
 import { useEffect, useRef, useState } from 'react'
-import { Ellipsis, CircleAlert } from 'lucide-react'
+import { Ellipsis, CircleAlert } from '../app/ui/icons'
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
 import { colors, inputStyle, pageContentStyle } from '../app/theme'
@@ -106,7 +106,7 @@ function Pause({ found, until, asked, onGo }: { found: number; until: number; as
   }, [until])
   return (
     <div data-pause role="status" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', border: `1px solid ${colors.buttonBorder}`, borderRadius: 10, padding: '12px 16px', marginBottom: 12 }}>
-      <CircleAlert size={16} aria-hidden />
+      <CircleAlert aria-hidden />
       <div style={{ flex: '1 1 260px', minWidth: 0 }}>
         <b style={{ fontSize: 13.5 }}>{asked ? t.pausaTitulo : t.sinRespuestaTitulo}</b>
         <div style={{ fontSize: 12.5, color: colors.textDim }}>{found > 0 ? t.pausaConAlgo(found) : t.pausaSinNada}</div>
@@ -329,7 +329,7 @@ export default function DiscoverView({ onImported, onMarkSections }: { onImporte
         <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.01em', margin: 0 }}>{t.descubrir}</h1>
         <span style={{ fontSize: 12.5, color: colors.textDim }}>{t.nadaSolo}</span>
         <span style={{ flex: 1 }} />
-        <Menu label={t.mas} trigger={<Ellipsis size={16} aria-hidden />} items={menu} />
+        <Menu label={t.mas} trigger={<Ellipsis aria-hidden />} items={menu} />
       </header>
 
       <form role="search" onSubmit={(e) => { e.preventDefault(); submit() }} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>

@@ -69,6 +69,7 @@ import { Notice } from '../../../app/Notice'
 import { Select } from '../../../app/ui/Select'
 import { Checkbox } from '../../../app/ui/Checkbox'
 import { Button } from '../../../app/ui/Button'
+import { ArrowDown, ArrowLeft } from '../../../app/ui/icons'
 
 // 'matching' is no longer a separate screen - it is merged into 'sections'
 // (per this turn's request: matching controls live inline, without leaving
@@ -932,7 +933,7 @@ function FullMixPlanner({ active: _active = true }: Props) {
         {screen === 'play' && (
           <>
             <div style={{ marginTop: 12, display: 'flex', gap: 10, alignItems: 'center' }}>
-              <Button onClick={() => setScreen(playReturnScreen === 'sections' ? 'sections' : 'pivot')}>{T.mixTrainer.game4FullMixPlanningGame.volver}</Button>
+              <Button onClick={() => setScreen(playReturnScreen === 'sections' ? 'sections' : 'pivot')}><ArrowLeft />{T.mixTrainer.game4FullMixPlanningGame.volver}</Button>
               <label>
                 {T.mixTrainer.game4FullMixPlanningGame.playPivot2}
                 <input type="number" step={0.5} value={statedQ} onChange={(e) => setStatedQ(e.target.value)} style={{ width: 70, marginLeft: 6 }} />{T.mixTrainer.game4FullMixPlanningGame.cuadraturas}
@@ -960,7 +961,7 @@ function FullMixPlanner({ active: _active = true }: Props) {
         )}
         {screen === 'close' && (
           <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
-            <Button onClick={() => setScreen('play')}>{T.mixTrainer.game4FullMixPlanningGame.volver}</Button>
+            <Button onClick={() => setScreen('play')}><ArrowLeft />{T.mixTrainer.game4FullMixPlanningGame.volver}</Button>
             <Button onClick={confirmClose} disabled={!pendingClose} kind="primary">
               {T.mixTrainer.game4FullMixPlanningGame.confirmarElCierreDeA(guidance.showQuadratureGuides && pendingClose ? ` (${halfQuadratureIndexToLabel(pendingClose.beatIndex / 16)})` : '')}
             </Button>
@@ -983,7 +984,7 @@ function FullMixPlanner({ active: _active = true }: Props) {
         </p>
         <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
           <Button onClick={() => setScreen('sections')}>
-            {T.mixTrainer.game4FullMixPlanningGame.volver}
+            <ArrowLeft />{T.mixTrainer.game4FullMixPlanningGame.volver}
           </Button>
           {/* §2 (this revision): if a Memory Test draft already exists
               (the user went Mix Map -> Back -> here), resume it in place
@@ -1253,7 +1254,7 @@ function FullMixPlanner({ active: _active = true }: Props) {
           {steps.map((step, i) => (
             <div key={step.id}>
               {renderMixStepCard(step, i)}
-              {i < steps.length - 1 && <div style={{ textAlign: 'center', color: colors.textDim, margin: '2px 0 10px' }}>↓</div>}
+              {i < steps.length - 1 && <div style={{ textAlign: 'center', color: colors.textDim, margin: '2px 0 10px' }}><ArrowDown /></div>}
             </div>
           ))}
           <Button onClick={() => addMixStep(phase)}>
@@ -1281,7 +1282,7 @@ function FullMixPlanner({ active: _active = true }: Props) {
             this left off. */}
         <div style={{ marginTop: 24, display: 'flex', gap: 10 }}>
           <Button onClick={() => setScreen('plan-complete')}>
-            {T.mixTrainer.game4FullMixPlanningGame.volver}
+            <ArrowLeft />{T.mixTrainer.game4FullMixPlanningGame.volver}
           </Button>
           <Button onClick={finishMemoryTest} kind="primary">
             {T.mixTrainer.game4FullMixPlanningGame.terminarLaPruebaDeMemoria}
@@ -1620,7 +1621,7 @@ function FullMixPlanner({ active: _active = true }: Props) {
           continue on to Back to Menu below. Nothing is reset by going
           back here; `plan`/`memory` are untouched. */}
       <Button onClick={() => setScreen('plan-complete')} style={{ marginTop: 20, marginRight: 10 }}>
-        {T.mixTrainer.game4FullMixPlanningGame.volver}
+        <ArrowLeft />{T.mixTrainer.game4FullMixPlanningGame.volver}
       </Button>
       <Button onClick={() => setScreen('menu')} style={{ marginTop: 20 }}>
         {T.mixTrainer.game4FullMixPlanningGame.volverAlMenu}

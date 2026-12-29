@@ -46,7 +46,7 @@ export const appTexts = {
   sectionErrorBoundary: {
     reintentar: 'Reintentar',
     copiarDetalle: 'Copiar detalle',
-    copiado: 'Copiado ✓',
+    copiado: 'Copiado',
     temaSeleccionado: (selectedTrackName: string) => `Track seleccionado: ${selectedTrackName}. `,
     algoSeRompioEn: (section: string) => `Algo se rompió en «${section}»`,
     elRestoDeLaApp: (valor: string | number) => `El resto de la app sigue funcionando. ${valor}Tocá «Copiar detalle» y pegámelo.`,

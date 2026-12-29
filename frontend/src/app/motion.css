@@ -93,6 +93,8 @@ tbody tr:hover {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+  /* nothing turns or beats: a duration this short would still loop */
+  .pha-spin, .pha-pulse { animation: none !important; }
 }
 
 /* The playback bar (app/SeekBar.tsx): played part and thumb in the bar colour, the rest on the rail. */
@@ -171,13 +173,39 @@ tbody tr:hover {
 .pha-menu-left { right: auto; left: 0; }
 .pha-menu-heading { padding: 8px 12px 4px; font-size: 11px; font-weight: 700; color: var(--pha-textFaint); }
 .pha-menu-heading:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--pha-divider); padding-top: 10px; }
-.pha-menu-check { width: 14px; flex: none; }
+.pha-menu-check { width: 16px; flex: none; }
 .pha-menu-line { height: 1px; margin: 5px 0; background: var(--pha-divider); }
-.pha-menu-count { margin-left: auto; padding-left: 16px; font-size: 12px; color: var(--pha-textFaint); }
+.pha-menu-count { display: flex; margin-left: auto; padding-left: 16px; font-size: 12px; color: var(--pha-textFaint); }
+.pha-menu-floating { position: static; width: 292px; text-align: left; font-weight: 400; }
+.pha-menu-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 13px; }
+.pha-menu-note { padding: 6px 12px 8px; font-size: 12px; line-height: 1.5; color: var(--pha-textFaint); white-space: normal; }
+.pha-menu-item:disabled { color: var(--pha-textFaint); cursor: default; }
+.pha-menu-item:disabled:hover { background: transparent; }
+
+/* two things that take turns in one place: the box is as big as the bigger one and the other one cannot be seen */
+.pha-stack, .pha-toolbar { display: grid; }
+.pha-stack > *, .pha-toolbar > * { grid-area: 1 / 1; }
+.pha-stack > [data-off], .pha-toolbar > [data-off] { visibility: hidden; }
+.pha-toolbar { margin-bottom: 10px; align-items: center; }
 
 /* ---- Biblioteca ---- */
-.pha-rail { width: 232px; }
-@media (max-width: 1100px) { .pha-rail { width: 176px; } }
+.pha-color-ring { flex: none; width: 16px; height: 16px; border-radius: 50%; mask: radial-gradient(circle, transparent 3px, black 3.5px); }
+.pha-rail { flex: none; align-self: flex-start; position: relative; display: flex; flex-direction: column; width: 256px; }
+.pha-rail-title { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 0 0 12px; font-size: 12px; font-weight: 700; color: var(--pha-textFaint); white-space: nowrap; }
+@media (max-width: 1100px) { .pha-rail-title { font-size: 11px; } }
+[data-playlist-status] b { font-weight: 500; }
+.pha-rail-new.pha-btn { min-height: 32px; padding: 0 6px; color: var(--pha-text); font-size: 13px; font-weight: 700; }
+.pha-rail-row { position: relative; display: flex; align-items: center; min-height: 40px; border-radius: 8px; }
+.pha-rail-row:not([data-disabled]):hover { background: var(--pha-hover); }
+.pha-rail-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pha-rail-count { flex: none; font-size: 12px; font-weight: 400; color: var(--pha-textFaint); }
+.pha-rail-slot { position: relative; flex: none; display: flex; justify-content: center; align-items: center; width: 36px; }
+.pha-rail-more.pha-btn { width: 28px; min-height: 28px; height: 28px; padding: 0; color: var(--pha-text); opacity: 0; }
+.pha-rail-row:hover .pha-rail-more, .pha-rail-row:focus-within .pha-rail-more, .pha-rail-more.pha-rail-always, .pha-rail-more[aria-expanded="true"] { opacity: 1; }
+.pha-rail-folder { color: var(--pha-text); font-weight: 700; }
+.pha-rail-chevron { display: flex; flex: none; transition: transform var(--pha-base) var(--pha-ease); }
+.pha-rail-chevron[data-open] { transform: rotate(90deg); }
+@media (max-width: 1100px) { .pha-rail { width: 220px; } .pha-rail-wide { display: none; } }
 .pha-bar {
   display: flex; align-items: center; flex-wrap: wrap; gap: 12px; box-sizing: border-box; padding: 14px 18px;
   border: 1px solid var(--pha-buttonBorder); border-radius: 14px; background: var(--pha-overlay); box-shadow: 0 -6px 30px var(--pha-shadow);
@@ -198,14 +226,21 @@ tbody tr:hover {
 .pha-lib-row:hover .pha-pick input:not(:disabled) ~ span, .pha-pick input:focus-visible ~ span, .pha-picking .pha-pick input:not(:disabled) ~ span { opacity: 0; }
 .pha-title-button { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pha-title-button:not(:disabled):active { transform: none; }
+.pha-order-row { cursor: grab; }
+.pha-order-row[data-dragging] { background: var(--pha-selected); }
+.pha-order-place { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--pha-textFaint); }
+.pha-order-btn.pha-btn { width: 28px; min-height: 28px; height: 28px; padding: 0; color: var(--pha-text); }
+.pha-order-btn.pha-btn:disabled { color: var(--pha-textFaint); opacity: 0.45; }
 
 .pha-rail-item {
-  position: relative; display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 12px;
+  position: relative; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; box-sizing: border-box; min-height: 40px; padding: 0 0 0 12px;
   border: 0; border-radius: 8px; background: transparent; color: var(--pha-textDim); font-size: 13px; text-align: left; cursor: pointer;
 }
-.pha-rail-item:not(:disabled):hover { background: var(--pha-hover); filter: none; }
+.pha-rail-item:not(:disabled):hover { filter: none; }
+.pha-rail-item:not(:disabled):active { transform: none; }
 .pha-rail-item:disabled { color: var(--pha-textFaint); cursor: default; }
 .pha-rail-item[aria-pressed="true"] { color: var(--pha-text); font-weight: 700; }
+.pha-rail-item[aria-pressed="true"] .pha-rail-count { font-weight: 700; }
 
 .pha-write-row { transition: background var(--pha-base) var(--pha-ease); }
 .pha-write-row:hover { background: var(--pha-raised); }
@@ -220,6 +255,10 @@ tbody tr:hover {
 @starting-style { .pha-dialog[open] { opacity: 0; transform: translateY(8px); } }
 .pha-dialog::backdrop { background: var(--pha-scrim); }
 .pha-dialog-body { padding: 20px; }
+.pha-dialog.pha-dialog-wheel { width: min(824px, calc(100vw - 32px)); }
+.pha-dialog-wheel .pha-dialog-body { padding: 24px; }
+[data-color-wheel] [data-arc] { cursor: pointer; }
+[data-color-wheel] [data-arc]:focus { outline: none; }
 
 /* Discover: one release per row (ResultRow.tsx) */
 .pha-disc-row { display: grid; grid-template-columns: 40px minmax(0, 1.5fr) minmax(0, 1.5fr) 130px 236px 36px; gap: 12px; align-items: center; min-height: 58px; padding: 6px 4px; }

@@ -123,11 +123,11 @@ class StartOverTests(unittest.TestCase):
         real = so._empty
         calls = []
 
-        def fails_once(root, item):
+        def fails_once(root, item, copies, ours):
             calls.append(item)
             if len(calls) == 6:
                 raise OSError("in use")
-            real(root, item)
+            real(root, item, copies, ours)
 
         with mock.patch.object(so, "_empty", side_effect=fails_once):
             with self.assertRaisesRegex(so.StartOverError, "COULD_NOT_EMPTY"):
@@ -148,6 +148,28 @@ class StartOverTests(unittest.TestCase):
         self.assertEqual(now, before)
         self.assertEqual((Path(done["keptNow"]) / "data/harm_plans/2.json").read_text(encoding="utf-8"), '{"new": 2}')
         self.assertIsNone(so.status(self.root)["copy"])
+
+    def test_what_is_written_after_the_copy_is_neither_removed_nor_written_over(self):
+        """An answer given in another window while it runs is in no copy: it stays, going and coming back."""
+        real = so._copy_everything
+
+        def answered_meanwhile(root, label, now, originals):
+            folder = real(root, label, now, originals)
+            self._write(f"data/vocal_answers/new{label}.json", '{"answer": "si"}')
+            self._write("data/review_decisions/_forgotten.json", f'{{"written": "after the copy{label}"}}')
+            return folder
+
+        with mock.patch.object(so, "_copy_everything", side_effect=answered_meanwhile):
+            self._start()
+            after = self._everything()
+            self.assertEqual(after["data/vocal_answers/new.json"], '{"answer": "si"}')
+            self.assertEqual(after["data/review_decisions/_forgotten.json"], '{"written": "after the copy"}')
+            self.assertNotIn("data/vocal_answers/x.json", after)
+            so.go_back(True, root=self.root)
+        now = self._everything()
+        self.assertEqual(now["data/vocal_answers/new_antes_de_volver.json"], '{"answer": "si"}')
+        self.assertEqual(now["data/review_decisions/_forgotten.json"], '{"written": "after the copy_antes_de_volver"}')
+        self.assertEqual(now["data/vocal_answers/x.json"], "{}")
 
     def test_a_changed_copy_is_not_put_back(self):
         done = self._start()

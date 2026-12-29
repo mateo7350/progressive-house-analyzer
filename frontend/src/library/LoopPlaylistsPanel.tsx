@@ -4,7 +4,7 @@
 // The rule and the write live in Python; this screen only shows them and sends back what the person decided.
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { ChevronDown, ChevronLeft, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronUp } from '../app/ui/icons'
 import { colors, dotEdge, REKORDBOX_COLOR_HEX } from '../app/theme'
 import { artistLabel } from '../app/trackLabel'
 import { reviewApi } from '../prepare/reviewApi'
@@ -140,7 +140,7 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten, onMarkSec
     <div data-loop-playlists style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '28px 32px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
-          <Button kind="text" onClick={onClose} disabled={busy === 'writing'}><ChevronLeft size={16} aria-hidden />{b.titulo}</Button>
+          <Button kind="text" onClick={onClose} disabled={busy === 'writing'}><ChevronLeft aria-hidden />{b.titulo}</Button>
           <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>{b.loops}</h1>
           {busy === 'loading' && <LoadingIndicator label={state ? b.actualizando : b.loopsCargando} />}
         </div>
@@ -176,7 +176,7 @@ export default function LoopPlaylistsPanel({ view, onClose, onWritten, onMarkSec
                       <b style={{ fontSize: 14 }}>{p.name}</b>
                       <span style={{ color: colors.textDim }}>{b.tracks(p.entries.length)}</span>
                       <b>{changeText(planned)}</b>
-                      {isOpen ? <ChevronUp size={15} aria-hidden /> : <ChevronDown size={15} aria-hidden />}
+                      {isOpen ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
                     </button>
                     <AnimatePresence initial={false}>{isOpen && (
                       <Folding key="rows">

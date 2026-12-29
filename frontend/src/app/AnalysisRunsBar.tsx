@@ -9,7 +9,7 @@ import { apiTry } from '../api/client'
 import { AnalysisQueueSchema, AnalysisQueueStopSchema, type AnalysisQueueStatus } from '../api/phaSchemas'
 import { T } from '../texts'
 import { Notice } from './Notice'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert } from './ui/icons'
 import { Button } from './ui/Button'
 
 const STAGE_LABEL: Record<string, string> = {
@@ -190,7 +190,7 @@ export default function AnalysisRunsBar({ sidebarWidth, onQueueChanged }: { side
       ))}
       {failed.map((item) => (
         <div key={item.id} style={{ padding: '6px 16px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
-          <CircleAlert size={13} aria-hidden style={{ flex: 'none' }} />
+          <CircleAlert aria-hidden style={{ flex: 'none' }} />
           <span style={{ color: colors.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>{item.label}</span>
           <span style={{ color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.error}</span>
           <Button onClick={() => retry(item.id)} small>

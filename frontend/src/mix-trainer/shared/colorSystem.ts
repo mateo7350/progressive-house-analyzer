@@ -3,9 +3,11 @@
 // (HARMONIC_COMPAT_STATE_COLOR_BY_BITS and harmonic_comment_v1.ARC_TEXT). Which arcs mix with which is NOT here: it
 // lives inside game 6, the only screen allowed to say it.
 import { T } from '../../texts'
+import { REKORDBOX_COLOR_HEX } from '../../app/theme'
 export interface MixColor {
   /** Rekordbox's colour label. */
   name: string
+  /** the same tone as everywhere in the app */
   hex: string
   /** HARM state bits of a cue with this colour. */
   bits: string
@@ -18,14 +20,14 @@ export interface MixColor {
 }
 
 export const COLORS: MixColor[] = [
-  { name: 'RED', hex: '#e64b4b', bits: '100', title: T.mixTrainer.colorSystem.rojo, keys: T.mixTrainer.colorSystem.fCDmAm, camelot: '7–8', help: T.mixTrainer.colorSystem.arcoDeFaYDo },
-  { name: 'ORANGE', hex: '#e88635', bits: '200', title: T.mixTrainer.colorSystem.naranja, keys: T.mixTrainer.colorSystem.gDEmBm, camelot: '9–10', help: T.mixTrainer.colorSystem.arcoDeSolYRe },
-  { name: 'YELLOW', hex: '#e2bc2d', bits: '300', title: T.mixTrainer.colorSystem.amarillo, keys: T.mixTrainer.colorSystem.aEFMDbm, camelot: '11–12', help: T.mixTrainer.colorSystem.arcoDeLaYMi },
-  { name: 'AQUAMARINE', hex: '#25cdb4', bits: '400', title: T.mixTrainer.colorSystem.aqua, keys: T.mixTrainer.colorSystem.bFAbmEbm, camelot: '1–2', help: T.mixTrainer.colorSystem.arcoDeSiYFa },
-  { name: 'BLUE', hex: '#3777dd', bits: '500', title: T.mixTrainer.colorSystem.azul, keys: T.mixTrainer.colorSystem.dbAbBbmFm, camelot: '3–4', help: T.mixTrainer.colorSystem.arcoDeRebYLab },
-  { name: 'PURPLE', hex: '#9b59c8', bits: '600', title: T.mixTrainer.colorSystem.violeta, keys: T.mixTrainer.colorSystem.ebBbCmGm, camelot: '5–6', help: T.mixTrainer.colorSystem.arcoDeMibYSib },
-  { name: 'GREEN', hex: '#31b65b', bits: '000', title: T.mixTrainer.colorSystem.verde, keys: null, camelot: null, help: T.mixTrainer.colorSystem.neutroSinUnArcoClaro },
-  { name: 'PINK', hex: '#e86eae', bits: '010', title: T.mixTrainer.colorSystem.rosa, keys: null, camelot: null, help: T.mixTrainer.colorSystem.vozAlgoCantadoQueChocaria },
+  { name: 'RED', hex: REKORDBOX_COLOR_HEX.red!, bits: '100', title: T.mixTrainer.colorSystem.rojo, keys: T.mixTrainer.colorSystem.fCDmAm, camelot: '7–8', help: T.mixTrainer.colorSystem.arcoDeFaYDo },
+  { name: 'ORANGE', hex: REKORDBOX_COLOR_HEX.orange!, bits: '200', title: T.mixTrainer.colorSystem.naranja, keys: T.mixTrainer.colorSystem.gDEmBm, camelot: '9–10', help: T.mixTrainer.colorSystem.arcoDeSolYRe },
+  { name: 'YELLOW', hex: REKORDBOX_COLOR_HEX.yellow!, bits: '300', title: T.mixTrainer.colorSystem.amarillo, keys: T.mixTrainer.colorSystem.aEFMDbm, camelot: '11–12', help: T.mixTrainer.colorSystem.arcoDeLaYMi },
+  { name: 'AQUAMARINE', hex: REKORDBOX_COLOR_HEX.aqua!, bits: '400', title: T.mixTrainer.colorSystem.aqua, keys: T.mixTrainer.colorSystem.bFAbmEbm, camelot: '1–2', help: T.mixTrainer.colorSystem.arcoDeSiYFa },
+  { name: 'BLUE', hex: REKORDBOX_COLOR_HEX.blue!, bits: '500', title: T.mixTrainer.colorSystem.azul, keys: T.mixTrainer.colorSystem.dbAbBbmFm, camelot: '3–4', help: T.mixTrainer.colorSystem.arcoDeRebYLab },
+  { name: 'PURPLE', hex: REKORDBOX_COLOR_HEX.purple!, bits: '600', title: T.mixTrainer.colorSystem.violeta, keys: T.mixTrainer.colorSystem.ebBbCmGm, camelot: '5–6', help: T.mixTrainer.colorSystem.arcoDeMibYSib },
+  { name: 'GREEN', hex: REKORDBOX_COLOR_HEX.green!, bits: '000', title: T.mixTrainer.colorSystem.verde, keys: null, camelot: null, help: T.mixTrainer.colorSystem.neutroSinUnArcoClaro },
+  { name: 'PINK', hex: REKORDBOX_COLOR_HEX.pink!, bits: '010', title: T.mixTrainer.colorSystem.rosa, keys: null, camelot: null, help: T.mixTrainer.colorSystem.vozAlgoCantadoQueChocaria },
 ]
 
 /** The six arcs, in the order of the wheel. */

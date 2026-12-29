@@ -11,7 +11,7 @@ import { SendQueueSchema, SendQueueStopSchema } from '../api/phaSchemas'
 import { setSendQueue, useSendQueue } from './sendQueue'
 import { T } from '../texts'
 import { Notice } from './Notice'
-import { CircleAlert, TriangleAlert } from 'lucide-react'
+import { CircleAlert, TriangleAlert } from './ui/icons'
 import { Button } from './ui/Button'
 
 
@@ -122,7 +122,7 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
       ))}
       {blocked.map((item) => (
         <div key={item.id} style={{ padding: '6px 16px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
-          <TriangleAlert size={13} aria-hidden style={{ flex: 'none' }} />
+          <TriangleAlert aria-hidden style={{ flex: 'none' }} />
           <span style={{ color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.label}</span>
           <span style={{ color: colors.textDim }}>{T.app.sendToRekordboxBar.pendienteDeQueCierresRekordbox}</span>
           <Button onClick={() => cancelItem(item.id)} small>
@@ -132,7 +132,7 @@ export default function SendToRekordboxBar({ sidebarWidth }: { sidebarWidth: num
       ))}
       {failed.map((item) => (
         <div key={item.id} style={{ padding: '6px 16px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11 }}>
-          <CircleAlert size={13} aria-hidden style={{ flex: 'none' }} />
+          <CircleAlert aria-hidden style={{ flex: 'none' }} />
           <span style={{ color: colors.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>{item.label}</span>
           <span style={{ color: colors.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{item.error}</span>
           <Button onClick={() => retry(item.id)} small>

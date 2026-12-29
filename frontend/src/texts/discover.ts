@@ -125,7 +125,7 @@ export const discoverTexts = {
     conHttps: (direccion: string) => `https://${direccion}`,
     abrirEnBandcamp: 'Abrir en Bandcamp',
     bajarloAManoEnBandcamp: 'Bajarlo a mano en Bandcamp (poné $0)',
-    abiertoEnBandcampAbrirDe: 'Abierto en Bandcamp ↗ (abrir de nuevo)',
+    abiertoEnBandcampAbrirDe: 'Abierto en Bandcamp (abrir de nuevo)',
   },
   inlineAudioPlayer: {
     velocidadX1X15X2: 'Velocidad: x1 → x1.5 → x2',

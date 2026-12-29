@@ -130,6 +130,31 @@ class PlaylistEditTests(unittest.TestCase):
             self.assertEqual(cm.exception.code, code)
         self.assertEqual(list(self.tmp.glob("*.bak")), [])
 
+    def test_loops_is_never_edited_by_this_writer_whatever_the_screen_asks(self):
+        """PHA's "Loops": the folder, what is inside and the playlists PHA made for it (also one moved out of the folder)."""
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        try:
+            db.add(make_row(tables.DjmdPlaylist, ID="loops", Name="Loops", Attribute=1, ParentID="root", SmartList="0", Seq=4))
+            db.add(make_row(tables.DjmdPlaylist, ID="naranja", Name="Naranja", Attribute=0, ParentID="loops", SmartList="0", Seq=1))
+            db.add(make_row(tables.DjmdPlaylist, ID="moved", Name="Azul", Attribute=0, ParentID="root", SmartList="0", Seq=5))
+            db.flush()
+            db.add(make_row(tables.DjmdSongPlaylist, ID="n1", PlaylistID="naranja", ContentID="A", TrackNo=1))
+            db.commit()
+        finally:
+            sync._release_db(db)
+        state = {"folder_id": "loops", "playlists": {"0": "naranja", "3": "moved"}}
+        for kw, order in (({"playlist_id": "naranja"}, "AB"),   # add
+                          ({"playlist_id": "naranja"}, ""),     # take out
+                          ({"playlist_id": "moved"}, "A"),      # PHA's, out of the folder
+                          ({"create_name": "Otra", "parent_id": "loops"}, "A")):
+            for loops_state in (state, None) if kw.get("playlist_id") != "moved" else (state,):
+                with self.assertRaises(pe.PlaylistEditError) as cm:
+                    self._edit(order, loops_state=loops_state, **kw)
+                self.assertEqual(cm.exception.code, "LOOPS_PROTECTED", (kw, loops_state))
+        self.assertEqual(list(self.tmp.glob("*.bak")), [])
+        self.assertEqual(self._order("naranja"), [(1, "A")])
+        self.assertTrue(self._edit("BA", playlist_id="other", loops_state=state)["passed"])
+
     def test_a_failed_check_before_the_commit_rolls_everything_back(self):
         import hashlib
         sha = hashlib.sha256(self.db_path.read_bytes()).hexdigest()
@@ -244,6 +269,25 @@ class ReviewApiPlaylistEditTests(PlaylistEditTests):
         with self.assertRaises(self.api.ApiError) as cm:
             self.api.cmd_playlist_add({"playlistId": "other", "add": ["C"], "expectedBefore": ["A", "B"], "confirm": True})
         self.assertIn("Cerrá Rekordbox", cm.exception.message)
+
+    def test_the_destinations_of_an_import_leave_loops_and_what_is_in_it_out(self):
+        db = Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False)
+        try:
+            db.add(make_row(tables.DjmdPlaylist, ID="loops", Name="Loops", Attribute=1, ParentID="root", SmartList="0", Seq=4))
+            db.add(make_row(tables.DjmdPlaylist, ID="naranja", Name="Naranja", Attribute=0, ParentID="loops", SmartList="0", Seq=1))
+            db.add(make_row(tables.DjmdPlaylist, ID="moved", Name="Azul", Attribute=0, ParentID="root", SmartList="0", Seq=5))
+            db.commit()
+        finally:
+            sync._release_db(db)
+        state = self.api.lpw.load_state
+        self.api.lpw.load_state = lambda *a, **k: {"folder_id": "loops", "playlists": {"3": "moved"}}
+        self.addCleanup(setattr, self.api.lpw, "load_state", state)
+        opened = self.api._open_db  # the test database is not encrypted, like the writer opens it in these tests
+        self.api._open_db = lambda: (Rekordbox6Database(path=self.db_path, db_dir=self.tmp, unlock=False), tables, 0)
+        self.addCleanup(setattr, self.api, "_open_db", opened)
+        out = self.api.cmd_playlists({})
+        self.assertEqual([p["id"] for p in out["playlists"]], ["other"])
+        self.assertEqual([f["id"] for f in out["folders"]], ["folder"])
 
     def test_moves_and_removes(self):
         out = self.api.cmd_playlist_edit(self._req(order=["B"]))

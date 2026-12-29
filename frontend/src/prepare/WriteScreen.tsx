@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
-import { Check, ChevronLeft, MoreHorizontal } from 'lucide-react'
+import { ChevronLeft, DoneCheck, Ellipsis } from '../app/ui/icons'
 import { colors, transitionOf } from '../app/theme'
 import { Button } from '../app/ui/Button'
 import { Checkbox } from '../app/ui/Checkbox'
@@ -260,10 +260,10 @@ export default function WriteScreen({ tracks, preparing, nothingNewWritten, revi
   return (
     <div data-write-screen style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 1040, width: '100%', margin: '0 auto' }}>
       <header style={{ display: 'flex', alignItems: 'center', gap: '8px 18px', flexWrap: 'wrap' }}>
-        <Button kind="text" data-back onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><ChevronLeft size={16} aria-hidden />{T.prepare.preparar.titulo}</Button>
+        <Button kind="text" data-back onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}><ChevronLeft aria-hidden />{T.prepare.preparar.titulo}</Button>
         <h1 style={{ margin: 0, flex: 1, fontSize: 24, fontWeight: 800, letterSpacing: '-0.01em' }}>{t.listosTitulo}</h1>
         {last && !writing && (
-          <Menu data-write-more label={t.masOpciones} trigger={<MoreHorizontal size={18} aria-hidden />}
+          <Menu data-write-more label={t.masOpciones} trigger={<Ellipsis aria-hidden />}
             items={[{ id: 'undo', label: t.deshacerUltima, detail: t.cuandoYCuantos(whenWords(last.writtenAt, new Date()), last.tracks.length), onSelect: () => { setUndone(null); setAsking(true) } }]} />
         )}
       </header>
@@ -273,7 +273,7 @@ export default function WriteScreen({ tracks, preparing, nothingNewWritten, revi
       {run.at === 'done' && (
         <m.section data-write-done role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
           style={{ padding: '30px 28px', borderRadius: 14, border: `1px solid ${colors.cardBorder}`, background: colors.card, display: 'flex', flexWrap: 'wrap', gap: '20px 24px', alignItems: 'center' }}>
-          <span aria-hidden="true" style={{ flex: 'none', display: 'grid', placeItems: 'center', width: 52, height: 52, borderRadius: '50%', background: colors.lime, color: colors.onLime }}><Check size={30} strokeWidth={3} /></span>
+          <span aria-hidden="true" style={{ flex: 'none', display: 'grid', placeItems: 'center', width: 52, height: 52, borderRadius: '50%', background: colors.lime, color: colors.onLime }}><DoneCheck /></span>
           <div style={{ flex: '1 1 320px' }}>
             <h2 data-write-result style={{ margin: 0, fontSize: 24, lineHeight: 1.25, fontWeight: 800 }}>{run.written ? t.escritos(run.written) : t.soloPlaylistsEscritas}</h2>
             <p style={{ margin: '4px 0 0', color: colors.textDim }}>{t.exportaUsb}</p>
