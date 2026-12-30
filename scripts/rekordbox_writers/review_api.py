@@ -1558,7 +1558,37 @@ def cmd_loop_playlists_write(req: dict) -> dict:
             "lists": lists, "others": others, "backup": report.get("backup")}
 
 
-COMMANDS = {"health": cmd_health, "review-list": cmd_review_list, "preview": cmd_preview,
+def cmd_section_marks(req: dict) -> dict:
+    """Read-only, for the game «Encastrar fragmentos»: the tracks whose four section transitions are all marked and none
+    waits to be marked again, each with its four marks in seconds and what Rekordbox says of it today. Asked again every
+    time the game is opened, so a track just marked is there. Reads mate's decisions and Rekordbox, nothing else."""
+    import human_decisions_v1 as hd
+    marks = {}
+    for path in sorted(hd.DEFAULT_STORE_DIR.glob("*.json")):
+        content_id = path.name[:-len(".json")]
+        if "." in content_id:  # a backup of a decisions file
+            continue
+        answered = hd.section_decisions(content_id)
+        if all(d is not None and d.get("answer") == "marcado" for d in answered.values()) and hd.sections_to_remark(content_id) is None:
+            marks[content_id] = [float(answered[tipo]["seconds"]) for tipo in hd.SECCION_TIPOS]
+    if not marks:
+        return {"ok": True, "tracks": []}
+    tracks = []
+    db, tables, _pid = _open_db()
+    try:
+        for content_id, seconds in marks.items():
+            row = db.session.query(tables.DjmdContent).filter_by(ID=content_id).one_or_none()
+            if row is None or getattr(row, "rb_local_deleted", 0):
+                continue
+            tracks.append({"contentId": content_id, "marks": seconds, "title": str(row.Title or ""),
+                           "artist": str(row.ArtistName or ""), "key": str(row.KeyName or ""),
+                           "bpm": float(row.BPM or 0) / 100.0, "path": str(row.FolderPath or "")})
+    finally:
+        _close(db)
+    return {"ok": True, "tracks": tracks}
+
+
+COMMANDS = {"health": cmd_health, "section-marks": cmd_section_marks, "review-list": cmd_review_list, "preview": cmd_preview,
             "decision": cmd_decision, "fix-grid": cmd_fix_grid, "write": cmd_write,
             "confirm-write-reviewed": cmd_confirm_write_reviewed,
             "write-screen": cmd_write_screen, "rekordbox-open": cmd_rekordbox_open,

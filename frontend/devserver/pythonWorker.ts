@@ -30,7 +30,7 @@ export const WORKER_ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   'health',
   'preview', 'delete-preview-batch', 'waveform-3band', 'unanalyzed-tracks', 'review-list',
   'question-list', 'playlists', 'playlist-view', 'loop-playlists-state', 'write-screen', 'rekordbox-open',
-  'start-over-state',
+  'start-over-state', 'section-marks',
 ])
 
 const LONG_COMMANDS: ReadonlySet<string> = new Set(['review-list', 'unanalyzed-tracks', 'question-list'])

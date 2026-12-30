@@ -2,7 +2,7 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import { skinColors, type WaveformSource } from './waveformSource'
 import { SPAN_DEFAULT_OPACITY, type WaveformMode, type WaveformSpan } from './CDJWaveform'
 import type { RealTrackWaveform } from '../data/realWaveformData'
-import { REKORDBOX_VISUAL_APPROXIMATION_WEIGHTS } from './rekordboxVisualApproximation'
+import { OVERVIEW_3BAND_GAIN, REKORDBOX_VISUAL_APPROXIMATION_WEIGHTS } from './rekordboxVisualApproximation'
 import type { Marker } from './markers'
 
 interface CDJOverviewProps {
@@ -101,7 +101,6 @@ function gain(unit: number, mode: WaveformMode): number {
 // canvas at typical levels without permanently clipping (max observed
 // weighted-stack unit on Escape Velocity's real PWV6 data is ~0.49; this
 // gain brings that close to, but not over, the top of the drawable area).
-const OVERVIEW_3BAND_GAIN = 2.0
 
 export default function CDJOverview({ source, real, currentTimeSeconds, mode, pxPerSecond, playheadRatio, markers, minimal, onOverviewPointer, spans }: CDJOverviewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)

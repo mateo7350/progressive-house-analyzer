@@ -7,9 +7,11 @@ import type { Middleware, Next } from './middleware'
 import { createAnalysisProxyApi } from './analysisProxyPlugin'
 import { createBandcampProxyApi } from './bandcampProxyPlugin'
 import { createDiscoverRecommendationsApi } from './discoverRecommendationsPlugin'
+import { createFitAudioApi } from './fitAudio'
+import { createFitTracksApi, markedTracks } from './fitTracks'
 import { createLocalFileImportApi } from './localFileImportPlugin'
 import { createLibraryWaveformPreviewApi } from './localAudioPreview'
-import { createReviewApi, type ReviewApiOptions } from './rekordboxReviewPlugin'
+import { activeReviewRunner, createReviewApi, type ReviewApiOptions } from './rekordboxReviewPlugin'
 import { createRequestGuard } from './requestGuard'
 import { createTabCrashApi } from './tabCrashApi'
 import type { SubsonicCredentials } from './subsonicClient'
@@ -87,6 +89,7 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
   // Plans of newly analyzed tracks, computed on their own (see harmPlanPoller.ts).
   const plans = new HarmPlanPoller({ registryPath: options.sendToRekordboxRegistryPath, onPlanned: (n) => trackRegistry.analyzedPoller.noteAdvanced(n) })
   plans.start()
+  const fitTracks = markedTracks((command, payload) => activeReviewRunner().runPython(command, payload))
   const handle = chainMiddlewares([
     createRequestGuard(), // first: /api/* only from the PHA page or a local program (see requestGuard.ts)
     (req, res, next) => {
@@ -99,6 +102,8 @@ export function createPhaApi(options: PhaApiOptions = {}): PhaApi {
     createBandcampProxyApi(options.subsonicCreds),
     createLocalFileImportApi(),
     createLibraryWaveformPreviewApi(),
+    createFitTracksApi(fitTracks),
+    createFitAudioApi(fitTracks),
     analysis.handle,
     trackRegistry.handle,
     createDiscoverRecommendationsApi(),

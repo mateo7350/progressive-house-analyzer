@@ -131,6 +131,35 @@ export const waveMarker = {
   wave: '#0a53ff', // the low band, and the black behind every waveform (only to draw the Apariencia previews)
   black: '#050607',
 }
+/** «Encastrar fragmentos»: what is drawn over waveforms and on its black boards, the same in both modes. A colour per
+ *  correction, a soft one per section (its own screen only; everywhere else the sections stay grey). */
+export const fitColors = {
+  lime: '#c8f031',
+  corrections: ['#ff5fb0', '#35d6ff', '#b98bff', '#ff6b5e', '#ffd83d', '#45e6c0'],
+  sections: ['#8fd6cb', '#f3cf86', '#f59aa9', '#bcabf5', '#a9bdd8'],
+  board: '#000000',
+  boardEdge: '#2a2d33',
+  boardText: '#e8e8ea',
+  boardLine: '#3a3d44',
+  tick: '#6d7178',
+  tickOver: '#b4b7bd',
+  dashed: '#9a9ea5',
+  bad: '#ff6b5e',
+  clash: '#ef6a5e',
+  offPiece: 'rgba(5,6,7,0.72)',
+  offDeck: 'rgba(5,6,7,0.6)',
+  pieceLabel: 'rgba(0,0,0,0.78)',
+  pieceEdge: 'rgba(255,255,255,0.55)',
+  loopFill: 'rgba(200,240,49,0.1)',
+  badFill: 'rgba(255,107,94,0.16)',
+  shadow: 'rgba(0,0,0,0.45)',
+}
+
+/** The same, for the game's style sheet: `var(--fit-bad)` and the like. */
+export function fitCssVars(): CSSProperties {
+  return Object.fromEntries(Object.entries(fitColors).flatMap(([name, value]) => (typeof value === 'string' ? [[`--fit-${name}`, value]] : [])))
+}
+
 /** The greys of the section strip: Intro, Build Up, Main, Build Down, Outro. */
 export const SECTION_GREY = ['#c9c9c9', '#8e8e8e', '#555555', '#8e8e8e', '#c9c9c9'] as const
 

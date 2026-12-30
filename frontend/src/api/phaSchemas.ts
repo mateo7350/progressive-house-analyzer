@@ -123,6 +123,16 @@ export const LibraryScanSchema = z.object({
 })
 
 
+/** «Encastrar fragmentos»: every track with its sections marked (devserver/fitTracks.ts). */
+export const FitTracksSchema = z.object({
+  ok: z.literal(true),
+  tracks: z.array(z.object({
+    contentId: z.string(), title: z.string(), artist: z.string(), key: z.string(), bpm: z.number(),
+    marks: z.array(z.number()).length(4), beats: z.array(z.number()),
+    cues: z.array(z.object({ start_seconds: z.number(), color: z.string() })),
+  })),
+})
+
 export const TrainerEligibleSchema = z.object({
   tracks: z.array(z.object({
     registryTrackId: z.string(), analysisTrackId: z.string(), artist: z.string().nullable(), title: z.string().nullable(),

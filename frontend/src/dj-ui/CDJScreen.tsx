@@ -5,7 +5,8 @@
 // the only intentional change is the waveform/overview canvases, which use
 // the new continuous per-pixel renderer instead of the export's inline
 // canvas-drawing code.
-import CDJWaveform, { type WaveformMode } from './CDJWaveform'
+import type { ReactNode } from 'react'
+import CDJWaveform, { type WaveformMode, type WaveformSpan } from './CDJWaveform'
 import CDJOverview from './CDJOverview'
 import { DetailMarks, OverviewMarks } from './MarkStrip'
 import { fmtClock, fmtElapsed, type DeckState } from './mockData'
@@ -31,12 +32,25 @@ interface CDJScreenProps {
    * CDJOverview.tsx for the pointer->fraction mapping. Undefined elsewhere
    * (unaffected). */
   onOverviewPointer?: (fracX: number, phase: 'down' | 'move' | 'up') => void
+  /** The next five are for «Encastrar fragmentos»; leaving them out changes nothing. The time the header and REMAIN
+   * show, when it must not follow the waveform's (there the minute of a mark is never told). */
+  clockSeconds?: number
+  /** Room for the section squares in the mark strips. */
+  markSections?: boolean
+  /** Translucent ranges behind the overview's waveform (CDJOverview's own `spans`). */
+  overviewSpans?: WaveformSpan[]
+  /** Drawn over the overview (it takes no clicks) and right under it. */
+  overviewOver?: ReactNode
+  overviewUnder?: ReactNode
+  /** No «REKORDBOX DATA» tag beside the name: in the game's narrower decks a long name pushed it into the clock. */
+  noSourceTag?: boolean
 }
 
 const PX_PER_SECOND = 55
 const PLAYHEAD_RATIO = 0.27
 
-export default function CDJScreen({ deck, mode, isMaster, markers, markStrip, minimal, onOverviewPointer }: CDJScreenProps) {
+export default function CDJScreen({ deck, mode, isMaster, markers, markStrip, minimal, onOverviewPointer, clockSeconds, markSections, overviewSpans, overviewOver, overviewUnder, noSourceTag }: CDJScreenProps) {
+  const clock = clockSeconds ?? deck.currentTime
   return (
     <div style={{ background: '#1c1e22', border: '1px solid #2a2d33', borderRadius: 6, padding: 10 }}>
       {/* black in both modes, so its text has its own light colour: the app's is dark in light mode */}
@@ -46,6 +60,7 @@ export default function CDJScreen({ deck, mode, isMaster, markers, markStrip, mi
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: noSourceTag ? 10 : undefined,
             paddingBottom: 8,
             borderBottom: '1px solid #1c1e22',
           }}
@@ -79,7 +94,7 @@ export default function CDJScreen({ deck, mode, isMaster, markers, markStrip, mi
             >
               ♪ {deck.trackName}
             </div>
-            {deck.real && (
+            {deck.real && !noSourceTag && (
               <div
                 title={T.djUi.cDJScreen.rekordboxAnlz(deck.real.provenance.anlzExtFile)}
                 style={{ fontSize: 8, background: '#1f6e5c', color: '#d7fff2', padding: '2px 5px', borderRadius: 2, fontWeight: 700, flex: 'none' }}
@@ -89,13 +104,13 @@ export default function CDJScreen({ deck, mode, isMaster, markers, markStrip, mi
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12, color: '#c7c9cd', flex: 'none' }}>
-            <span style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace' }}>{fmtElapsed(deck.currentTime)}</span>
+            <span style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace' }}>{fmtElapsed(clock)}</span>
             <span style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace' }}>{deck.bpm.toFixed(1)}</span>
             <span style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace' }}>{deck.key}</span>
           </div>
         </div>
 
-        {markStrip && <div style={{ marginTop: 6 }}><DetailMarks markers={markers ?? []} currentTimeSeconds={deck.currentTime} pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} /></div>}
+        {markStrip && <div style={{ marginTop: 6 }}><DetailMarks markers={markers ?? []} currentTimeSeconds={deck.currentTime} pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} sections={markSections} /></div>}
         <div style={{ height: 85, marginTop: markStrip ? 0 : 6 }}>
           <CDJWaveform
             source={deck.waveform}
@@ -125,7 +140,7 @@ export default function CDJScreen({ deck, mode, isMaster, markers, markStrip, mi
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontSize: 9, color: '#8b8f97', letterSpacing: 1 }}>{T.djUi.cDJScreen.remain}</div>
             <div style={{ fontFamily: 'ui-monospace,"SF Mono","Courier New",monospace', fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>
-              {fmtClock(deck.durationSeconds - deck.currentTime)}
+              {fmtClock(deck.durationSeconds - clock)}
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>
@@ -158,10 +173,12 @@ export default function CDJScreen({ deck, mode, isMaster, markers, markStrip, mi
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 8 }}>
           <div style={{ fontSize: 9, background: '#2a2d33', color: '#9a9ea5', padding: '3px 6px', borderRadius: 2, flex: 'none' }}>{T.djUi.cDJScreen.quantize12}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            {markStrip && <OverviewMarks markers={markers ?? []} durationSeconds={deck.real ? deck.real.meta.durationSeconds : deck.waveform.durationSeconds} onPointer={onOverviewPointer} />}
-            <div style={{ height: 55 }}>
-            <CDJOverview source={deck.waveform} real={deck.real} currentTimeSeconds={deck.currentTime} mode={mode} pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} markers={markers} minimal={minimal} onOverviewPointer={onOverviewPointer} />
+            {markStrip && <OverviewMarks markers={markers ?? []} durationSeconds={deck.real ? deck.real.meta.durationSeconds : deck.waveform.durationSeconds} onPointer={onOverviewPointer} sections={markSections} />}
+            <div style={{ height: 55, position: overviewOver ? 'relative' : undefined }}>
+            <CDJOverview source={deck.waveform} real={deck.real} currentTimeSeconds={deck.currentTime} mode={mode} pxPerSecond={PX_PER_SECOND} playheadRatio={PLAYHEAD_RATIO} markers={markers} minimal={minimal} onOverviewPointer={onOverviewPointer} spans={overviewSpans} />
+            {overviewOver && <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{overviewOver}</div>}
             </div>
+            {overviewUnder}
           </div>
           <div style={{ textAlign: 'right', flex: 'none' }}>
             <div style={{ fontSize: 9, color: '#8b8f97' }}>{T.djUi.cDJScreen.key}</div>

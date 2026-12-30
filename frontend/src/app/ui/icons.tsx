@@ -44,6 +44,8 @@ import {
   Settings as SettingsGlyph,
   Star as StarGlyph,
   Trash2 as Trash2Glyph,
+  TrendingDown as TrendingDownGlyph,
+  TrendingUp as TrendingUpGlyph,
   TriangleAlert as TriangleAlertGlyph,
   Volume2 as Volume2Glyph,
   Wrench as WrenchGlyph,
@@ -106,6 +108,8 @@ export const Search = icon(SearchGlyph)
 export const Settings = icon(SettingsGlyph)
 export const Star = icon(StarGlyph)
 export const Trash2 = icon(Trash2Glyph)
+export const TrendingDown = icon(TrendingDownGlyph)
+export const TrendingUp = icon(TrendingUpGlyph)
 export const TriangleAlert = icon(TriangleAlertGlyph)
 export const Volume2 = icon(Volume2Glyph)
 export const Wrench = icon(WrenchGlyph)

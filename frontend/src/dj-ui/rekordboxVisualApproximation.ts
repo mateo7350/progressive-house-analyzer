@@ -33,3 +33,6 @@ export const REKORDBOX_VISUAL_APPROXIMATION_WEIGHTS = {
   mid: 0.7,
   high: 0.5,
 } as const
+
+/** Global vertical gain of the 3-band overview, the same for the three bands after their weights (CDJOverview). */
+export const OVERVIEW_3BAND_GAIN = 2.0

@@ -332,6 +332,7 @@ export function createReviewHandler(deps: { runPython: RunPython; registry?: Pre
       if (route === 'playlists' && method === 'GET') return safe('playlists', {})
       if (route === 'playlist-view' && method === 'GET') return safe('playlist-view', {})
       if (route === 'health' && method === 'GET') return safe('health', {})
+      // «Encastrar fragmentos»: where each track's four section marks are (read-only)
       if (route === 'loop-playlists-state' && method === 'GET') return safe('loop-playlists-state', {})
       if (route === 'start-over-state' && method === 'GET') return safe('start-over-state', {})
       if (route === 'last-write' && method === 'GET') return safe('last-write', {})

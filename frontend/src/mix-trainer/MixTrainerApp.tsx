@@ -13,6 +13,7 @@ import ColorMeaningGame from './games/game5/ColorMeaningGame'
 import ColorCompatibilityGame from './games/game6/ColorCompatibilityGame'
 import WhatSoundsGame from './games/game7/WhatSoundsGame'
 import WhatChangedGame from './games/game8/WhatChangedGame'
+import FitFragmentsGame from './games/game9/FitFragmentsGame'
 import { getHighScore as quadratureRecord } from './games/game1/highScoreStorage'
 import { getHighScore as pivotRecord } from './games/game2/pivotMatchHighScoreStorage'
 import { getHighScore as meaningRecord } from './games/game5/highScoreStorage'
@@ -25,7 +26,7 @@ import { colors, FONT_UI } from '../app/theme'
 import './trainerChrome.css'
 import { T } from '../texts'
 
-type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility' | 'what-sounds' | 'what-changed'
+type Screen = 'menu' | 'quadrature-count' | 'pivot-match' | 'free-pivot' | 'full-mix-planning' | 'color-meaning' | 'color-compatibility' | 'what-sounds' | 'what-changed' | 'fit-fragments'
 
 const t = T.mixTrainer.mixTrainerApp
 
@@ -38,6 +39,7 @@ const GAMES: Record<Exclude<Screen, 'menu'>, ComponentType<{ active?: boolean }>
   'color-compatibility': ColorCompatibilityGame,
   'what-sounds': WhatSoundsGame,
   'what-changed': WhatChangedGame,
+  'fit-fragments': FitFragmentsGame,
 }
 
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` })
@@ -74,6 +76,18 @@ const planArt = (
     <rect className="soft" x="55" y="8" width="62" height="14" rx="2" />
     <rect className="soft enter" x="40" y="30" width="62" height="14" rx="2" />
     <rect className="enter" x="107" y="30" width="50" height="14" rx="2" style={delay(400)} />
+  </Art>
+)
+
+/** Two rows of two blocks: the lower one slides until the cuts fall together. */
+const fitArt = (
+  <Art>
+    <rect x="0" y="8" width="96" height="14" rx="2" />
+    <rect className="soft" x="100" y="8" width="60" height="14" rx="2" />
+    <g className="slide" style={slide(48)}>
+      <rect className="soft" x="0" y="28" width="48" height="14" rx="2" />
+      <rect x="52" y="28" width="80" height="14" rx="2" />
+    </g>
   </Art>
 )
 
@@ -134,6 +148,7 @@ const GROUPS: { title: string; cards: Card[] }[] = [
       { screen: 'pivot-match', title: t.calzarElPivot, description: t.dondeLanzasElTrackB, art: pivotArt(104, 60, 112), record: () => some(pivotRecord(), t.record) },
       { screen: 'free-pivot', title: t.pivotLibre, description: t.elegisVosLosDosPivots, art: pivotArt(44, 122, 160), record: () => null },
       { screen: 'full-mix-planning', title: t.planificarUnaMezcla, description: t.dePuntaAPunta, art: planArt, record: () => null },
+      { screen: 'fit-fragments', title: T.mixTrainer.fitFragments.titulo, description: T.mixTrainer.fitFragments.descripcion, art: fitArt, record: () => null },
     ],
   },
   {
